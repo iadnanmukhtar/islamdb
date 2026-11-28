@@ -1,0 +1,16 @@
+node_modules/
+dist/
+var/
+.env
+.DS_Store
+
+client/.output/
+client/.vinxi/
+client/test-results/
+
+client/public/static/vendor/bootstrap.min.css
+
+.history/
+dumps/
+.env.*
+!.env.example

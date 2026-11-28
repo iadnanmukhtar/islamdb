@@ -1,0 +1,52 @@
+import type { APIEvent } from "@solidjs/start/server";
+async function forward({ request }: APIEvent) {
+  const url = new URL(request.url);
+  const write = !["GET", "HEAD"].includes(request.method);
+  if (write && request.headers.get("origin") !== url.origin)
+    return new Response("Invalid origin", { status: 403 });
+  const headers = new Headers();
+  for (const name of [
+    "authorization",
+    "cookie",
+    "content-type",
+    "if-none-match",
+  ])
+    if (request.headers.has(name))
+      headers.set(name, request.headers.get(name)!);
+  const res = await fetch(
+    (process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005") +
+      url.pathname +
+      url.search,
+    {
+      method: request.method,
+      headers,
+      body: write ? await request.arrayBuffer() : undefined,
+      redirect: "manual",
+    },
+  );
+  const out = new Headers();
+  for (const key of [
+    "content-type",
+    "cache-control",
+    "etag",
+    "referrer-policy",
+    "x-robots-tag",
+  ])
+    if (res.headers.has(key)) out.set(key, res.headers.get(key)!);
+  return new Response(res.body, { headers: out, status: res.status });
+}
+export function GET(event: APIEvent) {
+  return forward(event);
+}
+export function POST(event: APIEvent) {
+  return forward(event);
+}
+export function PUT(event: APIEvent) {
+  return forward(event);
+}
+export function DELETE(event: APIEvent) {
+  return forward(event);
+}
+export function PATCH(event: APIEvent) {
+  return forward(event);
+}

@@ -1,0 +1,383 @@
+.quran-memorization-welcome {
+	padding-bottom: 3rem;
+}
+
+.quran-memorization-welcome-hero {
+	max-width: 46rem;
+	padding: clamp(.75rem, 1.5vw, 1.25rem) 1rem clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.quran-memorization-welcome-hero .lead {
+	max-width: 42rem;
+	font-size: 1.1rem;
+}
+
+.quran-memorization-welcome-logo {
+	display: block;
+	width: 5.5rem;
+	height: 5.5rem;
+	margin-bottom: 1rem;
+	margin-inline: auto;
+	border-radius: 1.25rem;
+	clip-path: inset(0 round 1.25rem);
+	filter: drop-shadow(0 .55rem .7rem rgba(20, 82, 55, .22));
+}
+
+.quran-memorization-welcome-feature {
+	padding: 1.25rem;
+	border-radius: .8rem;
+	background: color-mix(in srgb, var(--bs-body-bg) 94%, var(--bs-primary) 6%);
+}
+
+.quran-memorization-welcome-feature > i {
+	display: block;
+	margin-bottom: .75rem;
+	font-size: 1.35rem;
+}
+
+.quran-memorization-welcome-feature p {
+	margin-bottom: 0;
+	color: var(--bs-secondary-color);
+	font-size: .92rem;
+}
+
+.quran-memorization-preview-section {
+	margin-block: clamp(2.75rem, 7vw, 4.75rem);
+}
+
+.quran-ayah-hero.quran-memorization-preview-ayah {
+	max-width: 48rem;
+	margin: 0 auto clamp(2rem, 5vw, 3.5rem);
+}
+
+.quran-memorization-preview-header {
+	max-width: 38rem;
+	margin-bottom: 1.5rem;
+}
+
+.quran-memorization-preview-gallery {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: clamp(.8rem, 2vw, 1.25rem);
+}
+
+.quran-memorization-preview-card {
+	container-type: inline-size;
+	min-width: 0;
+	margin: 0;
+	overflow: hidden;
+	border: 1px solid color-mix(in srgb, var(--bs-border-color) 82%, transparent);
+	border-radius: 1.15rem;
+	background: var(--bs-body-bg);
+	box-shadow: 0 .7rem 1.8rem color-mix(in srgb, var(--bs-body-color) 9%, transparent);
+}
+
+.quran-memorization-preview-card > img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 2 / 3;
+	background: color-mix(in srgb, var(--bs-primary) 5%, var(--bs-body-bg));
+}
+
+.quran-memorization-preview-visual {
+	display: flex;
+	flex-direction: column;
+	gap: 3.2cqw;
+	width: 100%;
+	padding: 6.5cqw 5.3cqw 5.8cqw;
+	overflow: hidden;
+}
+
+.quran-memorization-preview-visual-memorize {
+	background: #edf5ff;
+}
+
+.quran-memorization-preview-visual-review {
+	background: #eef8f2;
+}
+
+.quran-memorization-preview-visual-progress {
+	background: #f2efff;
+}
+
+.quran-memorization-preview-concept {
+	display: grid;
+	gap: 1.1cqw;
+	color: #17202b;
+	font-family: var(--ux-font-ui);
+}
+
+.quran-memorization-preview-concept .quran-memorization-preview-kicker {
+	color: var(--c-accent);
+	font-size: var(--ux-caption-size);
+	font-weight: var(--ux-emphasis-weight);
+	letter-spacing: .01em;
+	line-height: 1;
+	text-transform: uppercase;
+}
+
+.quran-memorization-preview-visual-progress .quran-memorization-preview-kicker {
+	color: #7041c9;
+}
+
+.quran-memorization-preview-visual-review .quran-memorization-preview-kicker {
+	color: var(--bs-success);
+}
+
+.quran-memorization-preview-concept strong {
+	font-size: 1.12rem;
+	font-weight: var(--ux-heading-weight);
+	line-height: 1.08;
+}
+
+.quran-memorization-preview-concept > span:last-child {
+	color: #5d6772;
+	font-size: var(--ux-secondary-size);
+	font-weight: var(--ux-body-weight);
+	line-height: 1.4;
+}
+
+.quran-memorization-preview-screenshot {
+	flex: 0 0 auto;
+	width: 100%;
+	aspect-ratio: 572 / 722;
+	overflow: hidden;
+	border-radius: clamp(.55rem, 4cqw, 1.55rem);
+	background: #fff;
+	box-shadow: 0 1.9cqw 4.4cqw rgba(16, 45, 83, .16);
+}
+
+.quran-memorization-preview-screenshot img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.quran-memorization-preview-visual-memorize .quran-memorization-preview-screenshot img {
+	object-position: center top;
+}
+
+.quran-memorization-preview-visual-review .quran-memorization-preview-screenshot img {
+	object-position: center bottom;
+}
+
+.quran-memorization-preview-visual-progress .quran-memorization-preview-screenshot img {
+	object-position: center bottom;
+}
+
+.quran-memorization-preview-card figcaption {
+	display: grid;
+	gap: .2rem;
+	padding: .9rem 1rem 1rem;
+	font-family: var(--ux-font-ui);
+}
+
+.quran-memorization-preview-card figcaption strong {
+	font-size: .95rem;
+	font-weight: var(--ux-emphasis-weight);
+	line-height: 1.4;
+}
+
+.quran-memorization-preview-card figcaption span {
+	color: var(--bs-secondary-color);
+	font-size: var(--ux-caption-size);
+	font-weight: var(--ux-body-weight);
+	line-height: 1.35;
+}
+
+@media (max-width: 767.98px) {
+	.quran-memorization-preview-gallery {
+		display: flex;
+		gap: .9rem;
+		margin-inline: calc(var(--bs-gutter-x) * -.5);
+		padding: .35rem calc(var(--bs-gutter-x) * .5) 1.15rem;
+		overflow-x: auto;
+		overflow-y: hidden;
+		scroll-padding-inline: calc(var(--bs-gutter-x) * .5);
+		scroll-snap-type: inline mandatory;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.quran-memorization-preview-card {
+		flex: 0 0 min(78vw, 20rem);
+		scroll-snap-align: center;
+	}
+}
+
+.quran-memorization-help-article {
+	background: var(--bs-body-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: .8rem;
+	box-shadow: 0 .2rem .8rem rgba(0, 0, 0, .045);
+	font-family: var(--ux-font-ui);
+	margin-top: 2.5rem;
+	max-width: 58rem;
+	overflow: hidden;
+}
+
+.quran-memorization-help-article-header {
+	background: color-mix(in srgb, var(--bs-body-bg) 94%, var(--bs-primary) 6%);
+	border-bottom: 1px solid var(--bs-border-color);
+	padding: 1rem 1.15rem;
+}
+
+.quran-memorization-help-article .quran-memorization-help-body {
+	padding: 1.15rem;
+}
+
+.quran-memorization-help-kicker {
+	color: var(--bs-secondary-color);
+	font-size: var(--ux-caption-size);
+	font-weight: var(--ux-emphasis-weight);
+	letter-spacing: .025em;
+}
+
+.quran-memorization-help-body {
+	display: grid;
+	font-size: 1rem;
+	gap: 1.35rem;
+	line-height: 1.5;
+}
+
+.quran-memorization-help-body > .lead {
+	font-size: 1rem !important;
+	line-height: 1.55;
+}
+
+.quran-memorization-help-body > p,
+.quran-memorization-help-body section,
+.quran-memorization-help-body section > p {
+	margin-bottom: 0;
+}
+
+.quran-memorization-help-body h3 {
+	font-size: 1rem;
+	font-weight: var(--ux-emphasis-weight);
+	margin: 0 0 .65rem;
+}
+
+.quran-memorization-help-body section > p,
+.quran-memorization-help-body section > ul {
+	font-size: var(--ux-secondary-size);
+	line-height: 1.5;
+}
+
+.quran-memorization-help-steps {
+	display: grid;
+	gap: .55rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.quran-memorization-help-steps li {
+	align-items: flex-start;
+	background: var(--bs-tertiary-bg);
+	border-radius: .55rem;
+	display: flex;
+	gap: .65rem;
+	padding: .7rem;
+}
+
+.quran-memorization-help-steps li > span {
+	align-items: center;
+	background: var(--bs-primary);
+	border-radius: 50%;
+	color: #fff;
+	display: inline-flex;
+	flex: 0 0 1.45rem;
+	font-size: var(--ux-secondary-size);
+	font-weight: var(--ux-emphasis-weight);
+	height: 1.45rem;
+	justify-content: center;
+}
+
+.quran-memorization-help-steps strong {
+	display: block;
+	font-size: 1rem;
+	margin-bottom: .16rem;
+}
+
+.quran-memorization-help-steps p {
+	color: var(--bs-secondary-color);
+	font-size: var(--ux-secondary-size);
+	line-height: 1.45;
+	margin: 0;
+}
+
+.quran-memorization-help-states {
+	display: grid;
+	gap: .45rem;
+	margin: .65rem 0;
+}
+
+.quran-memorization-help-states > div {
+	--quran-help-state-color: var(--bs-secondary);
+	background: color-mix(in srgb, var(--bs-body-bg) 94%, var(--quran-help-state-color) 6%);
+	border-inline-start: .24rem solid var(--quran-help-state-color);
+	border-radius: .35rem;
+	display: grid;
+	gap: .12rem .65rem;
+	grid-template-columns: minmax(7.5rem, .28fr) minmax(0, 1fr);
+	padding: .55rem .7rem;
+}
+
+.quran-memorization-help-states .is-learning { --quran-help-state-color: var(--quran-memory-learning); }
+.quran-memorization-help-states .is-weak { --quran-help-state-color: var(--quran-memory-weak); }
+.quran-memorization-help-states .is-review { --quran-help-state-color: var(--quran-memory-good); }
+.quran-memorization-help-states .is-relearning { --quran-help-state-color: var(--quran-memory-relearning); }
+.quran-memorization-help-states .is-suspended { --quran-help-state-color: #6c757d; }
+.quran-memorization-help-states .is-core { --quran-help-state-color: var(--quran-memory-easy); }
+.quran-memorization-help-states .is-later { --quran-help-state-color: #adb5bd; }
+
+.quran-memorization-help-states dt {
+	align-items: center;
+	display: flex;
+	font-size: var(--ux-secondary-size);
+	gap: .38rem;
+	white-space: nowrap;
+}
+
+.quran-memorization-help-states dt > span {
+	background: var(--quran-help-state-color);
+	border-radius: 50%;
+	flex: 0 0 .48rem;
+	height: .48rem;
+}
+
+.quran-memorization-help-states dd {
+	color: var(--bs-secondary-color);
+	font-size: var(--ux-secondary-size);
+	line-height: 1.45;
+	margin: 0;
+}
+
+.quran-memorization-help-grades th {
+	width: 5rem;
+}
+
+.quran-memorization-help-grades td {
+	color: var(--bs-secondary-color);
+	font-size: var(--ux-secondary-size);
+}
+
+.quran-memorization-help-grades th span {
+	border-radius: .3rem;
+	color: #fff;
+	display: inline-block;
+	font-size: var(--ux-caption-size);
+	min-width: 3.6rem;
+	padding: .26rem .42rem;
+	text-align: center;
+}
+.quran-memorization-welcome {max-width:62rem; margin:auto; padding:1.5rem;}
+.quran-memorization-welcome-hero,.quran-memorization-preview-header {text-align:center;margin:auto;}
+.quran-memorization-welcome-logo {margin-inline:auto;}
+.quran-memorization-welcome-hero .btn {display:inline-block;padding:.6rem 1rem;margin:.3rem;border-radius:.4rem;}
+.quran-memorization-welcome-hero .btn-primary {background:#293456;color:white;}
+.quran-memorization-welcome-features {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem;margin-top:2rem;}
+.quran-memorization-preview-ayah [lang="ar"] {font-family:Hafs,Kitab,serif;font-size:1.8rem;}
+.quran-memorization-preview-ayah aside {display:flex;flex-wrap:wrap;gap:1rem;}

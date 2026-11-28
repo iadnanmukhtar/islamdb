@@ -1,0 +1,29 @@
+{
+  "name": "islamdb",
+  "version": "1.0.0",
+  "description": "IslamDB API and corpus search",
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "start": "node dist/server/main.js",
+    "dev": "tsx server/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "sync:search": "tsx scripts/sync-search.ts",
+    "federation:deliver": "tsx scripts/federation.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "meilisearch": "^0.63.0",
+    "mysql2": "^3.24.6"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

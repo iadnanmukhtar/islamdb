@@ -1,0 +1,86 @@
+// The same ownership joins are used by direct readers and the indexer.
+export const sharhJoin = `JOIN hdith_sharh_sources ss ON ss.id=s.source_id
+  LEFT JOIN sharh_book_mappings m ON m.source_id=ss.id
+    AND m.source_title=IF(ss.source_book_id=-1,COALESCE(s.title,''),'')
+  JOIN books b ON b.id=COALESCE(s.book_id,m.book_id) AND b.type='sharh'`;
+export const publicPosts = `community_posts p JOIN community_authors a ON a.uid=p.author_uid
+  LEFT JOIN community_blog_imports l ON l.post_id=p.id`;
+export const published = "p.status='published' AND p.kind='article'";
+export const postPath =
+  "IF(l.slug IS NOT NULL,CONCAT('/blog/',l.slug),IF(p.guid IS NOT NULL,CONCAT('/community/p/',LOWER(p.guid)),CONCAT('/community/@',a.handle,'/',p.id)))";
+export const bookIntro = `t.level=2 AND t.h1=0
+  AND NOT EXISTS (SELECT 1 FROM hadiths h WHERE h.tocId=t.id)
+  AND NOT EXISTS (SELECT 1 FROM hadiths_virtual v WHERE v.tocId=t.id)
+  AND NOT EXISTS (SELECT 1 FROM toc e JOIN hadiths h ON h.tocId=e.id WHERE e.bookId=t.bookId AND e.ordinal<t.ordinal)
+  AND NOT EXISTS (SELECT 1 FROM toc e JOIN hadiths_virtual h ON h.tocId=e.id WHERE e.bookId=t.bookId AND e.ordinal<t.ordinal)`;
+export const tafsirSlug = "REGEXP_REPLACE(b.alias,'^((en|ar)-)?(tafsir-)?','')";
+export const bookPrefix = `CASE b.type WHEN 'tafsir' THEN CONCAT('/quran/tafsir/',${tafsirSlug})
+  WHEN 'trans' THEN CONCAT('/quran/',b.alias) WHEN 'sharh' THEN CONCAT('/sharh/',b.alias) ELSE CONCAT('/',b.alias) END`;
+const headingPath = [1, 2, 3]
+  .map(
+    (i) =>
+      `IF(t.level>=${i},CONCAT('/',TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST(t.h${i} AS CHAR)))), '')`,
+  )
+  .join(",");
+export interface Source {
+  from: string;
+  id: string;
+  where: string;
+  fields: string;
+}
+function sharhSource(heading: boolean): Source {
+  const owner = heading ? "toc" : "hadiths";
+  const url = heading
+    ? "CONCAT('/sharh/',b.alias,'/heading/',s.id)"
+    : "CONCAT('/sharh/',b.alias,'/',hb.alias,':',h.num)";
+  return {
+    id: "s.id",
+    from: `hdith_${heading ? "toc" : "hadith"}_sharh s ${sharhJoin}
+    JOIN ${owner} h ON h.id=s.${heading ? "toc" : "hadith"}_id JOIN books hb ON hb.id=h.bookId`,
+    where: "(COALESCE(s.text,'')<>'' OR COALESCE(s.text_en,'')<>'')",
+    fields: `'sharh' corpus,b.alias book,${url} url,CONCAT_WS(' ',s.title,s.title_en) title,CONCAT_WS('\n',s.text,s.text_en) original`,
+  };
+}
+export const sources: Record<string, Source> = {
+  record: {
+    id: "h.id",
+    from: "hadiths h JOIN books b ON b.id=h.bookId",
+    where: "b.hidden=0 AND b.type IN ('quran','hadith','sirah')",
+    fields: `b.type corpus,b.alias book,CONCAT('/',b.alias,':',h.num) url,CONCAT_WS(' ',h.title,h.title_en,b.shortName_en,h.num) title,
+      CONCAT_WS('\n',h.chain,h.body,h.chain_en,h.body_en,h.footnote,h.footnote_en) original,
+      IF(b.type='quran',(SELECT GROUP_CONCAT(CONCAT_WS(' ',w.lemma,w.root,w.stem) SEPARATOR ' ')
+        FROM quran_corpus_words w WHERE w.surah=h.h1 AND w.ayah=h.numInChapter),'') morphology`,
+  },
+  virtual: {
+    id: "v.id",
+    from: "hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId JOIN books b ON b.id=v.bookId",
+    where: "b.hidden=0",
+    fields: `'hadith' corpus,b.alias book,CONCAT('/',b.alias,':',v.num) url,CONCAT_WS(' ',b.shortName_en,v.num,h.title,h.title_en) title,
+      CONCAT_WS('\n',h.chain,h.body,h.chain_en,h.body_en,v.note,v.note_en) original`,
+  },
+  commentary: {
+    id: "c.id",
+    from: "hadiths_commentary c JOIN books b ON b.id=c.bookId",
+    where: "b.hidden=0 AND b.type IN ('tafsir','trans')",
+    fields: `IF(b.type='trans','translation','tafsir') corpus,b.alias book,
+      CONCAT(${bookPrefix},'/quran:',c.surah,':',c.ayahFrom,IF(c.ayahTo>c.ayahFrom,CONCAT('-',c.ayahTo),'')) url,
+      CONCAT_WS(' ',b.shortName,b.shortName_en) title,CONCAT_WS('\n',c.text,c.text_en,c.text_ur,c.footnotes,c.footnotes_en,c.footnotes_ur) original`,
+  },
+  intro: {
+    id: "t.id",
+    from: "toc t JOIN books b ON b.id=t.bookId",
+    where:
+      "b.hidden=0 AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')",
+    fields: `'intro' corpus,b.alias book,CONCAT(${bookPrefix},IF(${bookIntro},'/introduction',CONCAT(${headingPath}))) url,
+      CONCAT_WS(' ',t.title,t.title_en) title,CONCAT_WS('\n',t.intro,t.intro_en) original`,
+  },
+  sharh: sharhSource(false),
+  headingSharh: sharhSource(true),
+  article: {
+    id: "p.id",
+    from: publicPosts,
+    where: published,
+    fields: `'community' corpus,'community' book,${postPath} url,
+    p.public_title title,p.public_subtitle subtitle,p.public_markdown original,p.public_category category`,
+  },
+};

@@ -1,0 +1,76 @@
+import express from "express";
+import { shared } from "../shared.js";
+import { HttpError, integer, pool } from "../db.js";
+
+export const studyTools = express.Router();
+async function identity(req: express.Request) {
+  const user = await shared("./lib/GoogleAuth")
+    .verifyRequest(req)
+    .catch(() => null);
+  if (!user) throw new HttpError(401, "Please sign in.");
+  return user.uid;
+}
+async function notebook(uid: string) {
+  const drive = shared("./lib/NotebookDrive");
+  const status = await drive.connectionStatus(uid);
+  // A disconnected migrated notebook still belongs to Drive.
+  return status.migrated ? drive : shared("./lib/UserNotebook");
+}
+studyTools.get("/study/notes", async (req, res) => {
+  const uid = await identity(req);
+  const store = await notebook(uid);
+  if (typeof req.query.source === "string") {
+    res.json({ note: await store.get(uid, req.query.source) });
+    return;
+  }
+  const offset = integer(String(req.query.offset || 0), 0, 1000000);
+  res.json(
+    await store.list(uid, offset, req.query.q || "", req.query.tag || ""),
+  );
+});
+studyTools.put("/study/notes", async (req, res) => {
+  const uid = await identity(req);
+  res.json({ note: await (await notebook(uid)).save(uid, req.body) });
+});
+
+let practiceTable: Promise<unknown> | undefined;
+studyTools.put("/study/practice/:attempt", async (req, res) => {
+  const uid = await identity(req);
+  const attempt = req.params.attempt;
+  const { ref, grade, mistake_count, at } = req.body;
+  const match = typeof ref === "string" && ref.match(/^(\d{1,3}):(\d{1,3})$/);
+  if (
+    !/^[a-f0-9-]{36}$/.test(attempt) ||
+    !match ||
+    !shared("./packages/quran-review-core").parseRef(+match[1], +match[2]) ||
+    !["again", "hard", "good", "easy"].includes(grade) ||
+    !Number.isSafeInteger(mistake_count) ||
+    mistake_count < 0 ||
+    mistake_count > 65535 ||
+    !Number.isSafeInteger(at) ||
+    at < 0 ||
+    at > Date.now() + 86400000
+  )
+    throw new HttpError(400, "Invalid practice result");
+  practiceTable ??= pool
+    .query(
+      `CREATE TABLE IF NOT EXISTS islamdb_range_practice (
+    user_uid VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    attempt CHAR(36) CHARACTER SET ascii NOT NULL, surah SMALLINT UNSIGNED NOT NULL,
+    ayah SMALLINT UNSIGNED NOT NULL, grade VARCHAR(8) NOT NULL,
+    mistakes SMALLINT UNSIGNED NOT NULL, practiced_ms BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY(user_uid,attempt))`,
+    )
+    .catch((error) => {
+      practiceTable = undefined;
+      throw error;
+    });
+  await practiceTable;
+  await pool.execute(
+    `INSERT INTO islamdb_range_practice
+    (user_uid,attempt,surah,ayah,grade,mistakes,practiced_ms) VALUES (?,?,?,?,?,?,?)
+    ON DUPLICATE KEY UPDATE attempt=attempt`,
+    [uid, attempt, +match[1], +match[2], grade, mistake_count, at],
+  );
+  res.json({ saved: true });
+});

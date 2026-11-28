@@ -1,0 +1,55 @@
+import { Title } from "@solidjs/meta";
+import { onMount, createResource, createEffect } from "solid-js";
+import { json } from "../data";
+import markup from "../public-pages/mcp.html?raw";
+import "../public-pages/mcp.css";
+
+export default function McpOverview() {
+  let root!: HTMLDivElement;
+  const [tools] = createResource(
+    async () => (await json("/mcp-schema")).tools as { name: string }[],
+  );
+  onMount(() =>
+    createEffect(() => {
+      const list = root.querySelector("[data-tool-list]");
+      if (list && tools())
+        list.replaceChildren(
+          ...tools()!.map((tool) => {
+            const pill = document.createElement("span");
+            pill.className = "ux-pill";
+            pill.textContent = tool.name;
+            return pill;
+          }),
+        );
+    }),
+  );
+  async function activate(e: MouseEvent) {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    if (!button) return;
+    if (button.dataset.mcpCopyTarget) {
+      const target = document.getElementById(button.dataset.mcpCopyTarget);
+      if (!target) return;
+      let status = "Copied to clipboard.";
+      try {
+        await navigator.clipboard.writeText(target.textContent?.trim() || "");
+      } catch {
+        status =
+          "Could not copy automatically. Select and copy the text manually.";
+      }
+      root
+        .querySelectorAll("[data-mcp-copy-status]")
+        .forEach((e) => (e.textContent = status));
+    }
+  }
+  return (
+    <>
+      <Title>Ask Islamic questions with sources | Hadith Unlocked for AI</Title>
+      <div
+        class="mcp-marketing-page"
+        ref={root}
+        onClick={activate}
+        innerHTML={markup}
+      />
+    </>
+  );
+}

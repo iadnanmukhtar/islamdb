@@ -1,0 +1,26 @@
+import type { APIEvent } from "@solidjs/start/server";
+
+export async function GET({ request }: APIEvent) {
+  const { pathname } = new URL(request.url);
+  if (
+    !/^\/quran-library\/(editions\/[\w-]+|files\/[a-f0-9]{64})$/.test(pathname)
+  )
+    return new Response(null, { status: 404 });
+  const headers = new Headers({ "Accept-Encoding": "identity" });
+  const etag = request.headers.get("if-none-match");
+  if (etag) headers.set("If-None-Match", etag);
+  const origin = process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005";
+  const response = await fetch(origin + "/api/v1" + pathname, {
+    headers,
+    redirect: "manual",
+  });
+  const output = new Headers();
+  for (const key of ["cache-control", "content-type", "etag", "vary"]) {
+    const value = response.headers.get(key);
+    if (value) output.set(key, value);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    headers: output,
+  });
+}

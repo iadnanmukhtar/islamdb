@@ -1,0 +1,1 @@
+import {useLocation} from "@solidjs/router";import {Show} from "solid-js";import {Library} from "../library";import {Reader} from "../reader";export default function Home(){const loc=useLocation();return <Show when={new URLSearchParams(loc.search).has("q")} fallback={<Library/>}><Reader/></Show>;}
