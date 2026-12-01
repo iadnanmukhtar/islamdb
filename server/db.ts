@@ -20,6 +20,12 @@ export const pool = mysql.createPool({
   charset: "utf8mb4_unicode_ci",
   supportBigNumbers: true,
   bigNumberStrings: true,
+  typeCast(field: { name: string }, next: () => unknown) {
+    // Community uses these EXISTS columns as flags. Keep BIGINT record IDs as strings.
+    if (field.name === "is_hadith_activity" || field.name === "is_blog")
+      return Number(next()) === 1;
+    return next();
+  },
   multipleStatements: false,
 });
 

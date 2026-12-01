@@ -204,7 +204,7 @@
 }
 .history-note-preview a { color: inherit; text-decoration: underline; }
 
-.history-passage-text .markdown-video-previews {
+:is(.history-passage-text, .community-reading-body) .markdown-video-previews {
   padding: 0;
   border: 0;
   display: grid;
@@ -212,7 +212,7 @@
   margin-block: 1.5rem;
   text-indent: 0;
 }
-.history-passage-text .markdown-video-preview {
+:is(.history-passage-text, .community-reading-body) .markdown-video-preview {
   margin: 0;
   width: 100%;
   display: grid;
@@ -236,6 +236,7 @@
 }
 .markdown-video-play { padding: .2rem .9rem; border-radius: .6rem; color: white; background: #000b; font-size: 1.5rem; }
 .markdown-video-thumbnail img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.markdown-video-thumbnail img + .markdown-video-play { display: none; }
 .markdown-video-copy { display: grid; gap: .35rem; min-width: 0; padding-block: .05rem; line-height: 1.4; }
 .markdown-video-copy strong { font-size: inherit; font-weight: 650; }
 .markdown-video-description { font-size: .95rem; white-space: pre-line; }
@@ -243,6 +244,6 @@
 .markdown-video-preview:hover strong { text-decoration: underline; text-underline-offset: .15em; }
 .markdown-video-preview:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 @media (max-width: 575px) {
-  .history-passage-text .markdown-video-preview { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: .7rem; }
+  :is(.history-passage-text, .community-reading-body) .markdown-video-preview { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: .7rem; }
   .markdown-video-copy small { font-size: .8rem; }
 }

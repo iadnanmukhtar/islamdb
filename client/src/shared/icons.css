@@ -212,3 +212,25 @@
 .bi-intersect { --glyph:url("./icons/intersect.svg"); }
 .bi-subtract { --glyph:url("./icons/subtract.svg"); }
 .bi-caret-down-square-fill { --glyph:url("./icons/caret-down-square-fill.svg"); }
+.bi-globe2 { --glyph: url("./icons/globe2.svg"); }
+.bi-play-btn { --glyph: url("./icons/play-btn.svg"); }
+.bi-file-earmark-text { --glyph: url("./icons/file-earmark-text.svg"); }
+.bi-type-bold { --glyph: url("./icons/type-bold.svg"); }
+.bi-type-italic { --glyph: url("./icons/type-italic.svg"); }
+.bi-type-underline { --glyph: url("./icons/type-underline.svg"); }
+.bi-type-strikethrough { --glyph: url("./icons/type-strikethrough.svg"); }
+.bi-brush { --glyph: url("./icons/brush.svg"); }
+.bi-text-center { --glyph: url("./icons/text-center.svg"); }
+.bi-list-ol { --glyph: url("./icons/list-ol.svg"); }
+.bi-list-ul { --glyph: url("./icons/list-ul.svg"); }
+.bi-quote { --glyph: url("./icons/quote.svg"); }
+.bi-hr { --glyph: url("./icons/hr.svg"); }
+.bi-eraser { --glyph: url("./icons/eraser.svg"); }
+.bi-question-circle { --glyph: url("./icons/question-circle.svg"); }
+.bi-fullscreen-exit { --glyph: url("./icons/fullscreen-exit.svg"); }
+
+.ux-app-icon {
+  flex: none;
+  border-radius: 23%;
+  box-shadow: 0 2px 5px rgb(24 46 88 / 14%);
+}

@@ -43,6 +43,9 @@ function sharhSource(heading: boolean): Source {
     fields: `'sharh' corpus,b.alias book,${url} url,CONCAT_WS(' ',s.title,s.title_en) title,CONCAT_WS('\n',s.text,s.text_en) original`,
   };
 }
+export const supportedCommentary = ["c.text", "c.text_en", "c.footnotes", "c.footnotes_en"]
+  .map(field => `NULLIF(TRIM(${field}), '') IS NOT NULL`)
+  .join(" OR ");
 export const sources: Record<string, Source> = {
   record: {
     id: "h.id",
@@ -63,10 +66,10 @@ export const sources: Record<string, Source> = {
   commentary: {
     id: "c.id",
     from: "hadiths_commentary c JOIN books b ON b.id=c.bookId",
-    where: "b.hidden=0 AND b.type IN ('tafsir','trans')",
+    where: `b.hidden=0 AND b.type IN ('tafsir','trans') AND (${supportedCommentary})`,
     fields: `IF(b.type='trans','translation','tafsir') corpus,b.alias book,
       CONCAT(${bookPrefix},'/quran:',c.surah,':',c.ayahFrom,IF(c.ayahTo>c.ayahFrom,CONCAT('-',c.ayahTo),'')) url,
-      CONCAT_WS(' ',b.shortName,b.shortName_en) title,CONCAT_WS('\n',c.text,c.text_en,c.text_ur,c.footnotes,c.footnotes_en,c.footnotes_ur) original`,
+      CONCAT_WS(' ',b.shortName,b.shortName_en) title,CONCAT_WS('\n',c.text,c.text_en,c.footnotes,c.footnotes_en) original`,
   },
   intro: {
     id: "t.id",

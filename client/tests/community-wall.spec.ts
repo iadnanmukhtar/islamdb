@@ -1,0 +1,316 @@
+import { expect, test } from "@playwright/test";
+
+for (const width of [390, 1440]) {
+  test(
+    "Community profile, Following alerts, and publishing at " + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 880 });
+      await page.addInitScript(() => {
+        sessionStorage.setItem("sunnah-seen", "1");
+        sessionStorage.setItem(
+          "islamdb-session",
+          JSON.stringify({ uid: "reader", token: "fixture" }),
+        );
+      });
+      let finishPost!: () => void;
+      const pendingPost = new Promise<void>((resolve) => {
+        finishPost = resolve;
+      });
+      let author = {
+        handle: "reader",
+        name: "Reader",
+        bio: "",
+        followers: 1,
+        following: 1,
+        posts: 1,
+        comments: 0,
+      };
+      const other = { handle: "writer", name: "Writer", contributions: 5 };
+      let subscribed = true,
+        unread = true,
+        posted = false;
+      await page.route("**/api/v1/login/session", (route) =>
+        route.fulfill({ json: { user: { uid: "reader" } } }),
+      );
+      await page.route("**/api/v1/community/**", async (route) => {
+        const req = route.request(),
+          url = new URL(req.url()),
+          path = url.pathname.replace("/api/v1/community", "");
+        let data;
+        if (path === "/me")
+          data = { author, subscriptions: subscribed ? [other] : [] };
+        else if (path === "/alerts")
+          data = {
+            count: unread ? 1 : 0,
+            through: "stamp",
+            items: unread
+              ? [
+                  {
+                    id: "a",
+                    kind: "reply",
+                    author: other,
+                    title: "A reflection",
+                    url: "/community/p/10#comment-2",
+                  },
+                ]
+              : [],
+          };
+        else if (path === "/alerts/read") {
+          expect(req.postDataJSON()).toEqual({ through: "stamp" });
+          unread = false;
+          data = {};
+        } else if (path === "/contributors") data = { contributors: [other] };
+        else if (path === "/authors") data = { authors: [other] };
+        else if (path === "/me/followers")
+          data = { items: [other], hasMore: false };
+        else if (path === "/profile/handle-availability")
+          data = { handle: author.handle, available: true };
+        else if (path === "/profile") {
+          expect(req.method()).toBe("PUT");
+          expect(req.postDataJSON().photo).toMatch(/^data:image\/png;base64,/);
+          author = { ...author, bio: req.postDataJSON().bio };
+          data = { author };
+        } else if (path === "/authors/writer/follow") {
+          subscribed = req.postDataJSON().following;
+          data = { following: subscribed, email: false };
+        } else if (path === "/posts") {
+          expect(req.postDataJSON()).toMatchObject({
+            kind: "note",
+            markdown: "A new reflection",
+            action: "publish",
+          });
+          await pendingPost;
+          posted = true;
+          data = { post: { id: 21, status: "pending" } };
+        } else if (path === "/feed") {
+          const kind = url.searchParams.get("kind"),
+            scope = url.searchParams.get("scope");
+          const rows =
+            scope === "mine" && (kind === "draft" || posted)
+              ? [
+                  {
+                    id: "21",
+                    kind: "note",
+                    activity: "post",
+                    author,
+                    title: posted ? "New reflection" : "Draft reflection",
+                    status: posted ? "pending" : "draft",
+                    activityAt: "2026-11-30T10:00:00Z",
+                  },
+                ]
+              : [];
+          data = { items: rows, hasMore: false, offset: rows.length };
+        } else return route.abort();
+        await route.fulfill({ json: data });
+      });
+      await page.goto("/community/mine");
+      await page
+        .getByRole("button", { name: "Edit profile", exact: true })
+        .click();
+      const profile = page.getByRole("dialog", { name: "Edit profile" });
+      await profile
+        .getByLabel("Profile picture", { exact: true })
+        .setInputFiles({
+          name: "avatar.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9wAAAABJRU5ErkJggg==",
+            "base64",
+          ),
+        });
+      await profile.getByRole("button", { name: "Apply crop" }).click();
+      await profile.getByLabel("Bio", { exact: true }).fill("A new bio");
+      await profile.getByRole("button", { name: "Save profile" }).click();
+      await expect(page.getByText("A new bio", { exact: true })).toBeVisible();
+      await page.reload();
+      await expect(page.getByText("A new bio", { exact: true })).toBeVisible();
+      await page
+        .getByRole("button", { name: "1 follower", exact: true })
+        .click();
+      await expect(
+        page.getByRole("dialog").getByRole("link", { name: "Writer" }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await page.getByLabel("Filter activity").selectOption("draft");
+      await expect(
+        page.getByRole("link", { name: "Draft reflection" }),
+      ).toHaveAttribute("href", "/community/write?edit=21");
+      if (width < 992)
+        await page
+          .getByLabel("Community section", { exact: true })
+          .selectOption("/community/following");
+      else
+        await page
+          .getByRole("navigation", { name: "Community sections" })
+          .getByRole("link", { name: /Following/ })
+          .click();
+      await expect(
+        page.getByText("Writer replied on A reflection.", { exact: false }),
+      ).toBeVisible();
+      await expect.poll(() => unread).toBe(false);
+      await page
+        .getByRole("button", { name: "Unfollow Writer", exact: true })
+        .click();
+      await expect(
+        page.getByRole("button", { name: "Follow Writer", exact: true }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: "Search Contributors" }).click();
+      await page
+        .getByRole("searchbox", { name: "Name or handle" })
+        .fill("writer");
+      await expect(
+        page.getByRole("dialog").getByRole("link", { name: /Writer/ }),
+      ).toHaveAttribute("href", "/community/@writer");
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "What's on your mind?" }).click();
+      await page
+        .getByRole("button", { name: "Switch to Markdown editing" })
+        .click();
+      await page
+        .getByRole("textbox", { name: "Post text" })
+        .fill("A new reflection");
+      await page.getByRole("button", { name: "Post", exact: true }).click();
+      const saving = page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Saving…" });
+      await expect(saving).toBeDisabled();
+      await expect(saving).toBeInViewport();
+      finishPost();
+      await expect(page).toHaveURL(/\/community\/mine$/);
+      await expect(
+        page.getByRole("link", { name: "New reflection" }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    },
+  );
+}
+
+test("A wall appends cursor pages, groups activity, and keeps a reply attached to its source", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem(
+      "islamdb-session",
+      JSON.stringify({ uid: "reader", token: "fixture" }),
+    );
+  });
+  const author = { name: "Writer", handle: "writer" },
+    article = {
+      id: 42,
+      kind: "article",
+      activity: "post",
+      title: "Fixture article",
+      author,
+      url: "/community/p/fixture",
+      likeSource: "post",
+      likeId: 42,
+      activityAt: "2026-11-30T09:00:00Z",
+    };
+  let replied = false,
+    liked = false;
+  await page.route("**/api/v1/login/session", (r) =>
+    r.fulfill({ json: { user: { uid: "reader" } } }),
+  );
+  await page.route("**/api/v1/community/**", async (route) => {
+    const request = route.request(),
+      url = new URL(request.url()),
+      path = url.pathname.replace("/api/v1/community", "");
+    let data;
+    if (path === "/me")
+      data = {
+        author: { name: "Reader", handle: "reader" },
+        subscriptions: [],
+      };
+    else if (path === "/contributors") data = { contributors: [] };
+    else if (path === "/alerts") data = { count: 0, items: [] };
+    else if (path === "/feed") {
+      if (url.searchParams.has("cursor")) {
+        expect(url.searchParams.get("cursor")).toBe("next-page");
+        expect(url.searchParams.get("offset")).toBe("12");
+        data = { items: [article], offset: 13, hasMore: false };
+      } else
+        data = {
+          items: Array.from({ length: 12 }, (_, id) => ({
+            ...article,
+            id: id + 1,
+            kind: "note",
+            microinteraction: "revision",
+            hadithUrl: "/bukhari:100",
+            hadithTitle: "Revision " + (id + 1),
+          })),
+          offset: 12,
+          cursor: "next-page",
+          hasMore: true,
+        };
+    } else if (path === "/votes/post/42") {
+      expect(request.postDataJSON()).toEqual({ direction: "up" });
+      liked = true;
+      data = { liked, likeCount: 1 };
+    } else if (path === "/discussion/post/42")
+      data = {
+        items: [
+          {
+            id: 9,
+            author,
+            likeSource: "comment",
+            likeId: 9,
+            html: "<p>Parent reflection</p>",
+          },
+          ...(replied
+            ? [
+                {
+                  id: 10,
+                  parentId: 9,
+                  author,
+                  likeSource: "comment",
+                  likeId: 10,
+                  html: "<p>My reply</p>",
+                },
+              ]
+            : []),
+        ],
+        offset: 50,
+        hasMore: false,
+      };
+    else if (path === "/discussion/comment/9") {
+      expect(request.postDataJSON()).toEqual({ markdown: "My reply" });
+      replied = true;
+      data = { saved: true };
+    } else return route.abort();
+    await route.fulfill({ json: data });
+  });
+  await page.goto("/community/following");
+  const extra = page.locator(".community-activity-overflow");
+  await expect(extra.getByText("Revision 12")).toBeHidden();
+  await extra.locator(":scope > summary").click();
+  await expect(extra.getByText("Revision 12")).toBeVisible();
+  await page.getByRole("button", { name: "Load more", exact: true }).click();
+  const card = page.locator(".community-wall-entry").filter({
+    has: page.getByRole("link", { name: "Fixture article", exact: true }),
+  });
+  await card.getByRole("button", { name: "Like", exact: true }).click();
+  await expect(
+    card.getByRole("button", { name: "Like", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await card.getByRole("button", { name: "Add a comment" }).click();
+  const thread = card.getByRole("region", { name: "Replies" });
+  const field = thread.getByRole("textbox", { name: "Write a reply" });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fieldBox = (await field.boundingBox())!;
+    const threadBox = (await thread.boundingBox())!;
+    expect(fieldBox.width).toBeCloseTo(threadBox.width, 0);
+    expect((await thread.getByRole("button", { name: "Post", exact: true }).boundingBox())!.y)
+      .toBeGreaterThanOrEqual(fieldBox.y + fieldBox.height);
+  }
+  await thread.getByRole("button", { name: "Reply", exact: true }).click();
+  await thread.getByRole("textbox", { name: "Write a reply" }).fill("My reply");
+  await thread.getByRole("button", { name: "Post", exact: true }).click();
+  await expect(thread.getByText("My reply", { exact: true })).toBeVisible();
+  expect(liked && replied).toBe(true);
+});

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { HttpError, rows, settings, type Page } from "../../db.js";
 import { publicArticle } from "../../shared.js";
 import { expandModalFilters } from "./modal.js";
+import { searchText } from "./searchText.js";
 import { sources } from "./sources.js";
 
 const searchSettingsPath = join(homedir(), ".config/islamdb/search.json");
@@ -27,6 +28,7 @@ export function searchClient(access: "search" | "write" = "search") {
     );
   return new Meilisearch({ host, apiKey, timeout: 30000 });
 }
+export const maxSearchResults = 1000;
 export const indexName = process.env.ISLAMDB_SEARCH_INDEX || "islamdb_v1";
 if (!/^islamdb_[A-Za-z0-9_-]{1,120}$/.test(indexName))
   throw new Error("Expected an islamdb_ search index name");
@@ -48,14 +50,42 @@ const escapeHtml = (s: string) =>
         c
       ]!,
   );
-export function snippet(text: string, query: string) {
-  const terms = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
+export function snippet(text: string, query: string, full = false) {
+  const terms: string[] = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
   const tokens = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
-  const matches = tokens.filter((token) =>
-    terms.some((term) => normalize(token[0]).includes(term)),
+  const words = tokens.map(token => normalize(token[0]));
+  const matches = tokens.filter((_, i) =>
+    terms.some(term => words[i].includes(term)),
   );
-  const start = Math.max(0, (matches[0]?.index ?? 0) - 65);
-  const end = Math.min(text.length, start + 260);
+  let matchStart = matches[0]?.index ?? 0;
+  let matchEnd = matchStart;
+  if (!full && terms.length > 1) {
+    // Prefer nearby words in query order, allowing omissions in quoted variants.
+    let bestCount = 0, bestSpan = Infinity;
+    for (let i = 0; i < words.length; i++) {
+      let term = terms.indexOf(words[i]);
+      if (term < 0) continue;
+      let count = 1, last = i;
+      for (let j = i + 1; j < Math.min(words.length, i + terms.length + 4); j++) {
+        const next = terms.indexOf(words[j], term + 1);
+        if (next < 0) continue;
+        term = next;
+        count++;
+        last = j;
+        if (term === terms.length - 1) break;
+      }
+      const span = last - i;
+      if (count > bestCount || (count === bestCount && span < bestSpan)) {
+        bestCount = count;
+        bestSpan = span;
+        matchStart = tokens[i].index;
+        matchEnd = tokens[last].index + tokens[last][0].length;
+        if (count === terms.length && span === count - 1) break;
+      }
+    }
+  }
+  const start = full ? 0 : Math.max(0, matchStart - 65);
+  const end = full ? text.length : Math.min(text.length, Math.max(start + 260, matchEnd));
   let cursor = start,
     html = start ? "…" : "";
   for (const token of matches) {
@@ -127,8 +157,9 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
     filter.push(field + " = " + JSON.stringify(value));
   }
   let articleScope = "";
-  if (filters.b !== undefined || filters.tafsir !== undefined) {
-    const { books, commentaries } = await expandModalFilters(filters);
+  const { books, commentaries } = filters.b !== undefined || filters.tafsir !== undefined
+    ? await expandModalFilters(filters) : { books: [], commentaries: [] };
+  if (books.length || commentaries.length) {
     const clauses = new Set<string>();
     const corpora = [
       "quran",
@@ -174,7 +205,7 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
     if (books.includes("blog") !== books.includes("community"))
       articleScope = books.includes("blog") ? "blog" : "community";
   }
-  return { filter, articleScope };
+  return { filter, articleScope, books, commentaries };
 }
 
 export async function search(q: unknown, filters: Record<string, unknown>, page: Page) {
@@ -184,7 +215,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
     index.search(normalize(q as string), {
       filter,
       facets: ["corpus", "book", "category"],
-      limit: page.size + 1,
+      limit: Math.min(page.size + 1, Math.max(0, maxSearchResults - offset)),
       offset,
       attributesToRetrieve: [
         "id",
@@ -218,7 +249,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
       }
       offset++;
     }
-    if (nextOffset !== null || result.hits.length < page.size + 1) break;
+    if (nextOffset !== null || offset >= maxSearchResults || result.hits.length < page.size + 1) break;
     result = await fetchHits(offset);
   }
   // An article can be edited or withdrawn between index generations.
@@ -247,8 +278,8 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
         book: h.book,
         category: h.category,
         url: h.url,
-        title: h.title,
-        snippet: snippet(h.original, String(q)),
+        title: searchText(h.title),
+        snippet: snippet(searchText(h.original), String(q)),
       })),
     facets: result.facetDistribution,
     nextOffset,

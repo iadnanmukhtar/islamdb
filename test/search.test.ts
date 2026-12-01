@@ -41,3 +41,33 @@ test("public article data removes drafting comments, private notebook links and 
     /HIDDENTEXT|PRIVATEFIELD|drive\.google/,
   );
 });
+
+test("search excerpts prefer the strongest ordered phrase across languages", () => {
+  const cases = [
+    ["the", "the day of judgment", "the day of judgment"],
+    ["في", "فإن كان في دينه صلبا اشتد بلاؤه", "فإن كان دينه صلبا اشتد بلاؤه"],
+    ["کے", "اللہ کے رسول", "اللہ کے رسول"],
+  ];
+  for (const [earlyWord, query, passage] of cases) {
+    const text = earlyWord + " " + "… ".repeat(180) + passage;
+    const excerpt = snippet(text, query);
+    assert.ok(excerpt.startsWith("…"));
+    assert.ok(excerpt.replace(/<\/?mark>/g, "").includes(passage));
+    assert.ok(excerpt.includes("<mark>"));
+    assert.equal(snippet(text, query, true).replace(/<\/?mark>/g, ""), text);
+  }
+});
+
+test("search flattens Markdown before cropping and highlighting the visible text", async () => {
+  const { searchText } = await import("../server/features/search/searchText.js");
+  const source = [
+    "## **A _heading_**",
+    "> - ==Find== [the phrase](https://example.org) in `code`.",
+    "",
+    "| English | Arabic |", "| --- | --- |", "| ~~old~~ | __الْعَرَبِيَّة__ |",
+    "", "A note[^1] and \\[\\[تفصيل\\]\\].", "[^1]: *Explanation*",
+  ].join("\n");
+  const plain = searchText(source);
+  assert.equal(plain, "A heading Find the phrase in code. English Arabic old الْعَرَبِيَّة A note and تفصيل. Explanation");
+  assert.match(snippet(plain, "the phrase"), /<mark>the<\/mark> <mark>phrase<\/mark>/);
+});

@@ -2,7 +2,7 @@ import { For, Show, createResource } from "solid-js";
 import { Marked, marked } from "marked";
 import sanitize from "sanitize-html";
 import { load } from "./data";
-export function html(value: string) {
+export function html(value: string, article = false) {
   return sanitize(value, {
     allowedTags: [
       ...sanitize.defaults.allowedTags,
@@ -27,9 +27,10 @@ export function html(value: string) {
       }),
     },
     allowedAttributes: {
-      a: ["href", "title"],
+      aside: article ? ["aria-label"] : [],
+      a: article ? ["href", "title", "rel", {name:"target",values:["_blank"]}] : ["href", "title"],
       img: ["src", "alt", "loading"],
-      "*": ["dir", "lang"],
+      "*": article ? ["dir", "lang", "class", "id"] : ["dir", "lang"],
     },
   });
 }

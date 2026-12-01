@@ -17,6 +17,7 @@ import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shell/unlocked-shell";
 export function ReadingActions(p: {
   item: Row;
+  shareItem?: () => Promise<Row>;
   book: Row;
   full?: boolean;
   embedded?: boolean;
@@ -200,6 +201,10 @@ export function ReadingActions(p: {
   function reflect() {
     if (allowed()) showDiscussion();
   }
+  const [shareRecord, {refetch:retryShare}] = createResource(
+    () => sharing() && !ayah() && p.shareItem,
+    resolve => resolve().then(item => ({item})).catch(() => ({item:undefined})),
+  );
   const toolbar = () => (
       <div class="reading-action-bar">
         <button
@@ -280,8 +285,8 @@ export function ReadingActions(p: {
       <Show when={prompt()}>
         <ReaderSignInPrompt close={() => setPrompt(false)}/>
       </Show>
-      <Show when={ayah()} fallback={<RecordShare open={sharing()} close={()=>setSharing(false)} book={p.book} item={p.item} context={p.context}
-        bookReading={!!p.contentsReminder || (!!p.renderPassage && !reportActions())}/>}>
+      <Show when={ayah()} fallback={<Show when={!p.shareItem || shareRecord()?.item} fallback={<Show when={sharing()}><p role="status">{shareRecord.loading ? "Loading share text…" : <button onClick={() => retryShare()}>Retry loading share text</button>}</p></Show>}><RecordShare open={sharing()} close={()=>setSharing(false)} book={p.book} item={shareRecord()?.item || p.item} context={p.context}
+        bookReading={!!p.contentsReminder || (!!p.renderPassage && !reportActions())}/></Show>}>
         <QuranShare alias={p.quranTranslation} reference={p.item.num} item={p.item} open={sharing()} close={()=>setSharing(false)}/>
       </Show>
       <Show when={open() && !p.ayahDiscussion && !p.quranPassage && !(reportActions() && !p.contentsReminder && !p.embedded)}>

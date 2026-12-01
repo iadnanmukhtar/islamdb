@@ -169,6 +169,7 @@ test("mobile API serves timed audio and requires identity for scheduled review",
 test("first publication displays pending moderation and retains the draft", async ({
   page,
 }) => {
+  await page.addInitScript(()=>sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"fixture",token:"fixture"})));
   await page.route("**/api/v1/community/posts", async (route) => {
     expect(route.request().postDataJSON().action).toBe("publish");
     await route.fulfill({
@@ -184,12 +185,10 @@ test("first publication displays pending moderation and retains the draft", asyn
   });
   await page.goto("/community/write");
   await page.getByLabel("Title", { exact: true }).fill("Fixture");
-  await page.getByLabel("Markdown").fill("Article text");
+  await page.getByRole("textbox",{name:"Article",exact:true}).fill("Article text");
   await page.getByRole("button", { name: "Publish", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText(
-    "Submitted for moderation.",
-  );
-  await expect(page).toHaveURL(/community\/write$/);
+  await expect(page).toHaveURL(/community\/mine$/);
+  await expect(page.getByText("Submitted for moderation.",{exact:true})).toBeVisible();
 });
 
 test("translation estimate precedes generation and renders the returned balance", async ({

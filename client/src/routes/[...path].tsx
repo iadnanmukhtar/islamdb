@@ -1,10 +1,11 @@
 import { SearchResults } from "../features/search/search-results";
 import { Settings } from "../features/settings/settings";
 import { Bookmarks } from "../features/account/bookmarks";
+import { EmailUnsubscribe } from "../features/account/email-unsubscribe";
 import { EmailPreferences } from "../features/account/personal";
 import { PublicPage } from "../features/public-pages/public-pages";
 import { Navigate, useLocation } from "@solidjs/router";
-import { ErrorBoundary, Switch, Match, createResource } from "solid-js";
+import { ErrorBoundary, Switch, Match, Show, createResource } from "solid-js";
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
 import { isServer } from "solid-js/web";
 import { Meta } from "@solidjs/meta";
@@ -51,7 +52,9 @@ export default function Page() {
         </section>
       )}
     >
-      <Switch fallback={<Reader />}>
+      <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<Reader/>}>
+        <Navigate href={"/" + loc.search}/>
+      </Show>}>
         <Match when={/^\/quran\/?$/.test(path()) && new URLSearchParams(loc.search).has("q")}><SearchResults/></Match>
         <Match when={path() === "/quran/translations" && !new URLSearchParams(loc.search).has("q")}>
           <Navigate href={"/books?translation" + (loc.search ? "&" + loc.search.slice(1) : "")}/>
@@ -68,6 +71,9 @@ export default function Page() {
         </Match>
         <Match when={path() === "/bookmarks"}>
           <Bookmarks />
+        </Match>
+        <Match when={/^\/community\/(?:unsubscribe\/[^/]+|email-unsubscribe\/[^/]+\/[^/]+)\/?$/.test(path())}>
+          <EmailUnsubscribe />
         </Match>
         <Match when={path() === "/community/email-preferences"}>
           <EmailPreferences />

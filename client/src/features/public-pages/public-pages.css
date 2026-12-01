@@ -1,3 +1,60 @@
-.public-info .about-page-logos { display:flex; gap:1rem; }
-.public-info h2 { margin-top:1.3rem; }
-.public-info code {white-space:normal; overflow-wrap:anywhere;}
+.public-info h2 { margin-top: 1.3rem; }
+.public-info code { white-space: normal; overflow-wrap: anywhere; }
+
+.about-intro p { max-width: 70ch; }
+.about-library, .about-study-tools, .about-notes {
+  display: grid;
+  gap: clamp(1rem, 3vw, 2rem);
+  margin-block: clamp(1.5rem, 4vw, 3rem);
+}
+.about-library, .about-notes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.about-study-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.about-library section, .about-study-tools section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.about-library section {
+  padding: clamp(1.15rem, 3vw, 2rem);
+  background: color-mix(in srgb, var(--bs-body-bg) 93%, var(--bs-primary));
+  border-radius: 1rem;
+}
+.about-library section:nth-child(2) {
+  background: color-mix(in srgb, var(--bs-body-bg) 93%, var(--bs-success));
+}
+.about-page .ux-section-title {
+  margin: .85rem 0 .45rem;
+  padding: 0;
+  border: 0;
+}
+.about-library a, .about-study-tools a { margin-top: auto; }
+.about-study-tools .ux-app-icon {
+  width: 3rem;
+  height: 3rem;
+}
+.about-notebook-icon, .about-community-icon {
+  display: grid;
+  place-items: center;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+.about-notebook-icon { background: #fff8db; color: #634800; }
+.about-community-icon { background: var(--ux-accent); color: #fff; }
+.about-study-tools .bi-sticky::before, .about-study-tools .bi-people-fill::before { display: block; }
+.about-notes {
+  background: var(--bs-tertiary-bg);
+  border-radius: 1rem;
+  padding: clamp(1.15rem, 3vw, 2rem);
+}
+.about-notes h2 { margin-top: 0; }
+.about-notes p:last-child { margin-bottom: 0; }
+@media (max-width: 767.98px) {
+  .about-study-tools { grid-template-columns: 1fr; gap: 1.75rem; }
+}
+@media (max-width: 575.98px) {
+  .about-library, .about-notes { grid-template-columns: 1fr; }
+}
+
+.about-community-icon .bi::before { background-color: #fff; }

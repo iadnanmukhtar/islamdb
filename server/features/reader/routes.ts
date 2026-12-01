@@ -2,12 +2,12 @@ import { Router } from "express";
 import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { shared } from "../../shared.js";
 import { sendPublic } from "../../http/sendPublic.js";
-import { articles } from "../community/articles.js";
+import { articles, importedArticleId } from "../community/articles.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
 import { catalog } from "../library/books.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
-import { communityPage, initialize } from "../study/studyGateway.js";
+import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
 import { reader } from "./reader.js";
 
 export const readerRoutes = Router();
@@ -68,11 +68,20 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     return;
   }
   if (parts[0] === "blog" && parts.length <= 2) {
-    res.json(await articles(parts[1], page));
+    if (!parts[1]) {
+      res.json(await articles(page));
+      return;
+    }
+    await initialize();
+    const id = await importedArticleId(parts[1]);
+    const user = await shared("./lib/GoogleAuth").verifyRequest(req).catch(() => null);
+    const post = await communityReading(id, user);
+    const [state] = await shared("./lib/BlogFeed").states([post.id], user);
+    res.set("Cache-Control", "private, no-store").json({ ...post, ...state, blogCommentSlug: parts[1], published_at: post.publishedAt });
     return;
   }
   if (parts[0] === "community") {
-    res.json(await communityPage(parts, req));
+    res.set("Cache-Control", "private, no-store").json(await communityPage(parts, req));
     return;
   }
   const route = parts.join("/");

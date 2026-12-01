@@ -30,7 +30,7 @@ import { HttpStatusCode } from "@solidjs/start";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";
 import { Title, Meta } from "@solidjs/meta";
 import { load, json, type Row } from "../../shared/data";
-import { Markdown, html } from "../../shared/text";
+import { Markdown } from "../../shared/text";
 const links = [
   ["Quran", "/quran"],
   ["Tafsir", "/quran/tafsir"],
@@ -66,12 +66,11 @@ export function Reader() {
   const loc = useLocation(),
     go = useNavigate(),
     path = () => loc.pathname,
-    query = () => new URLSearchParams(loc.search),
-    search = () => query().get("q") || "";
+    query = () => new URLSearchParams(loc.search);
   const catalog = () =>
     ["/", "/books", "/sharh", "/quran/tafsir", "/quran/translations"].includes(
       path(),
-    ) && !search();
+    );
   const studyRoute = () =>
     path().match(
       /^\/(?:quran\/(?!translations\/|tafsir\/)([^/]+)\/)?((?:quran|passage):\d+:\d+(?:-\d+)?)$/,
@@ -89,13 +88,11 @@ export function Reader() {
         ? "/quran/" + studySection()![2]
         : path();
   const api = () =>
-    search()
-      ? (path() === "/quran" ? "/pages/quran" : "/search") + loc.search
-      : "/pages" + (path() === "/" ? "/books" : path()) + loc.search;
+    "/pages" + (path() === "/" ? "/books" : path()) + loc.search;
   const [result] = createResource(api, async (key) => {
     try {
       const source =
-        work() && !search() ? "/pages" + basePath() + loc.search : key;
+        work() ? "/pages" + basePath() + loc.search : key;
       const data =
         source === key
           ? await load(key)
@@ -110,9 +107,7 @@ export function Reader() {
     selected = () => data().item,
     rows = () => data().passage?.items || data().items || [];
   const title = createMemo(() =>
-    search()
-      ? "Search results for " + search()
-      : studyRoute()
+    studyRoute()
         ? "Quran " + studyRoute()![2].split(":").slice(1).join(":")
         : /^\/quran\/translations\/quran:/.test(path())
           ? "Quran " + path().split("quran:")[1] + " · Translations"
@@ -547,10 +542,6 @@ export function Reader() {
                 </BookHeadingRail>
                 <section class="reader-workspace col-lg" data-reader-quran-ref={data().heading?.start || (data().words?.length ? data().words[0].surah + ":" + data().words[0].ayah : chapter() ? chapter() + ":1" : undefined)}
                   data-reader-quran-book={work() || (book()?.type === "trans" ? book()?.alias : (study() || book()?.alias === "quran" && data().heading) ? translation() : undefined)} data-reader-quran-page={data().heading?.mushafPage}>
-                  <Show when={search()}>
-                    <button type="button" class="ux-secondary-action" aria-haspopup="dialog"
-                      onClick={() => window.dispatchEvent(new Event("islamdb-edit-search"))}>Edit search</button>
-                  </Show>
                   <Show when={study()}>
                     <label class="study-phone-nav">
                       Passages{" "}
@@ -642,7 +633,7 @@ export function Reader() {
                       </p>
                     )}
                   </Show>
-                  <Show when={!catalog() && !search() && !result()?.error}>
+                  <Show when={!catalog() && !result()?.error}>
                     <div class="ui-toolbar d-flex flex-wrap align-items-center">
                       <Show when={/^\/quran\/tafsir\/[^/]+\/(?:quran:)?\d+/.test(path()) && rows()[0]?.surah && book()}>
                         <BookPrint book={book()} page={data()} tafsir />
@@ -777,15 +768,7 @@ export function Reader() {
                   </For>
                   <For each={rows()}>
                     {(r) =>
-                      search() ? (
-                        <article>
-                          <a href={r.url}>
-                            <b>{r.title}</b>
-                          </a>{" "}
-                          <Show when={r.corpus === "hadith"}><HadithDetailLink href={r.url} /></Show>
-                          <p dir="auto" innerHTML={html(r.snippet || "")} />
-                        </article>
-                      ) : catalog() ? (
+                      catalog() ? (
                         <a class="ui-list-entry" href={bookUrl(r)}>
                           <div>
                             <small>{r.type}</small>
@@ -843,9 +826,6 @@ export function Reader() {
                       </p>
                     )}
                   </For>
-                  <Show when={search() && !rows().length && !result.loading}>
-                    <p>No matching records.</p>
-                  </Show>
                   <div class="ui-toolbar d-flex flex-wrap align-items-center">
                     <Show when={Number(query().get("offset")) > 0}>
                       <a

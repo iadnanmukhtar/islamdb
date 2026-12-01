@@ -1,4 +1,5 @@
 import { BookContentsSearch } from "../reader/book-contents-search";
+import { MudhakkirHelp } from "./mudhakkir-help";
 import { MudhakkirLanding } from "./mudhakkir-landing";
 import "./mudhakkir.css";
 import "./practice.css";
@@ -377,13 +378,13 @@ export default function Memorizer() {
       class={
         signed() && !params().has("help")
           ? "mudhakkir-home"
-          : "mudhakkir-landing"
+          : params().has("help") ? "mudhakkir-help ui-narrow-page ux-system" : "mudhakkir-landing"
       }
     >
-      <Title>Mudhakkir · IslamDB</Title>
+      <Title>{params().has("help") ? "Mudhakkir Help" : "Mudhakkir"} · IslamDB</Title>
       <Show
         when={signed() && !params().has("help")}
-        fallback={<MudhakkirLanding signed={signed()} />}
+        fallback={params().has("help") ? <MudhakkirHelp signed={signed()} /> : <MudhakkirLanding signed={signed()} />}
       >
         <header class="mudhakkir-dashboard-heading">
           <div>

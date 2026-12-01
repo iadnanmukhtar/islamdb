@@ -407,3 +407,54 @@
   .quran-memorization-preview-ayah .quran-ayah-action { min-height: 2rem; }
   .quran-memorization-preview-ayah .quran-study-hero-translation { padding-inline: 0; }
 }
+
+.mudhakkir-help-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+.mudhakkir-help-layout {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+.mudhakkir-help-topics {
+  position: sticky;
+  top: 5rem;
+  display: grid;
+  gap: .45rem;
+  background: var(--bs-tertiary-bg);
+  padding: 1rem;
+  border-radius: .8rem;
+}
+.mudhakkir-help-heading p { margin-bottom: .85rem; }
+.mudhakkir-help .ux-section-title { border: 0; padding: 0; }
+.mudhakkir-help-layout .quran-memorization-help-article {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.mudhakkir-help-layout .quran-memorization-help-article-header {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.mudhakkir-help-layout .quran-memorization-help-body { padding: .75rem 0 0; }
+.mudhakkir-help-layout .quran-memorization-help-body h3 { font-size: var(--ux-section-size); }
+.mudhakkir-help-layout .quran-memorization-help-grades :is(th, td) {
+  border: 0;
+  padding-block: .55rem;
+}
+.mudhakkir-help-layout .quran-memorization-help-grades tr:nth-child(odd) > * {
+  background: var(--bs-tertiary-bg);
+}
+.mudhakkir-help-layout h3[id] { scroll-margin-top: 6rem; }
+@media (max-width: 767.98px) {
+  .mudhakkir-help-heading img { width: 44px; height: 44px; }
+  .mudhakkir-help-layout { grid-template-columns: minmax(0, 1fr); }
+  .mudhakkir-help-topics { position: static; display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+  .mudhakkir-help-topics h2 { width: 100%; margin-bottom: 0; }
+}

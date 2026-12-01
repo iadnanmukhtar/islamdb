@@ -1,3 +1,4 @@
+import { CommunityNav } from "../features/community/community-nav";
 import { QuranAudioDock, useQuranAudio } from "../features/quran/quran-study-audio";
 import { GoogleHeader } from "../features/account/google-header";
 import { createSunnahReminder } from "../features/hadith/sunnah-reminder";
@@ -64,8 +65,9 @@ export function Shell() {
     go = useNavigate(),
     quran = () => /^\/quran(?:[:/]|$)/.test(loc.pathname),
     mud = () => loc.pathname === "/quran/review" || (/^\/quran\/page(?:\/|$)/.test(loc.pathname) && ["memorize","review","reviewRef"].some(key => new URLSearchParams(loc.search).has(key))),
+    blogArticle = () => /^\/blog\/[^/]+/.test(loc.pathname),
     brand = () =>
-      mud() ? "Mudhakkir" : quran() ? "Quran Unlocked" : "Ḥadīth Unlocked";
+      blogArticle() ? "Pearls of the Deep" : mud() ? "Mudhakkir" : quran() ? "Quran Unlocked" : "Ḥadīth Unlocked";
   const sunnah = createSunnahReminder();
   const [searchLabel, setSearchLabel] = createSignal(""),
     [size, setSize] = createSignal(18),
@@ -233,7 +235,7 @@ export function Shell() {
             onClick={() => setSignedIn(!!auth())}>
             <Icon name="list" />
           </button>
-          <a class="unlocked-brand" href={quran() ? "/quran" : "/"}>
+          <a class="unlocked-brand" href={blogArticle() ? "/blog" : quran() ? "/quran" : "/"}>
             <img
               src={
                 "/static/img/" +
@@ -306,23 +308,7 @@ export function Shell() {
           <BookCollectionNav collection={activeCollection(loc.search)[0]} />
         </Show>
         <Show when={community()}>
-          <nav class="site-section-nav">
-            <For
-              each={[
-                ["My Notebook", "/notebook"],
-                ["My Profile", "/community/mine"],
-                ["Following", "/community/following"],
-                ["Everyone", "/community"],
-                ["Blog", "/blog"],
-              ]}
-            >
-              {([label, url]) => (
-                <a classList={{ current: loc.pathname === url }} href={url}>
-                  {label}
-                </a>
-              )}
-            </For>
-          </nav>
+          <CommunityNav />
         </Show>
       </header>
       <Show when={quran()}><QuranNavigationDrawer /></Show>

@@ -115,6 +115,7 @@ test("draft article editor preserves the returned identity and embeds a real cit
   page,
   context,
 }) => {
+  await context.addInitScript(()=>sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"fixture",token:"fixture"})));
   let saved: any;
   const calls: string[] = [];
   await context.route("**/api/v1/community/posts**", async (route) => {
@@ -126,9 +127,10 @@ test("draft article editor preserves the returned identity and embeds a real cit
   });
   await page.goto("/community/write");
   await page.getByLabel("Title", { exact: true }).fill("Review draft");
+  await page.locator("summary").filter({hasText:"Insert passage"}).click();
   await page.getByLabel("Citation", { exact: true }).fill("bukhari:1");
   await page.getByRole("button", { name: "Insert passage" }).click();
-  await expect(page.getByLabel("Markdown")).toHaveValue(/intentions/);
+  await expect(page.locator("textarea[aria-label=Article]")).toHaveValue(/intentions/);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toHaveText("Draft saved.");
   await page.getByLabel("Title", { exact: true }).fill("Updated draft");

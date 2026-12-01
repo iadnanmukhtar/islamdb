@@ -1,0 +1,193 @@
+import { expect, test } from "@playwright/test";
+
+for (const width of [390, 1440]) {
+  test(
+    "Blog archive opens its article and original reflection thread at " + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(() =>
+        sessionStorage.setItem("sunnah-seen", "1"),
+      );
+      await page.goto("/blog");
+      const dest = page
+        .locator('a[href*="Iddah"]')
+        .filter({ hasText: "The Iddah and the Mourning Period for a Widow" })
+        .first();
+      await dest.click();
+      await expect(
+        page.getByRole("heading", {
+          name: "The Iddah and the Mourning Period for a Widow",
+          level: 1,
+        }),
+      ).toBeVisible();
+      const contents = page.getByRole("navigation", {
+        name: "Article contents",
+      });
+      if (width === 1440) {
+        const link = contents.getByRole("link").nth(2);
+        await link.click();
+        await expect(link).toHaveAttribute("aria-current", "location");
+      }
+      await expect(page.locator(".unlocked-brand")).toHaveText("Pearls of the Deep");
+      await expect(page.locator("article blockquote .notebook-arabic").first()).toHaveCSS("font-family",/Kitab, serif/);
+      await page.getByRole("button",{name:"Share",exact:true}).click();
+      const sharing=page.getByRole("dialog",{name:"Share",exact:true});
+      await expect(sharing.getByText("Adnan (@i.adnan.mukhtar)")).toBeVisible();
+      await expect(sharing.getByRole("button",{name:"Post",exact:true})).toHaveCount(0);
+      await sharing.getByRole("button",{name:"Close"}).click();
+      await page.locator("#comments summary").click();
+      await expect(page.getByText("Sign-in required",{exact:true})).toBeVisible();
+      await expect(page.locator("#comments")).not.toHaveAttribute("open","");
+      await page.evaluate(()=>sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"reader",token:"fixture"})));
+      await page.reload();
+      const threadRequest = page.waitForRequest((r) =>
+        new URL(r.url()).pathname.includes("/api/v1/blog-comments/Iddah"),
+      );
+      await page.locator("#comments summary").click();
+      await threadRequest;
+      await expect(
+        page.locator("#comments").getByRole("textbox", { name: "Write a reply" }),
+      ).toBeVisible();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBe(width);
+    },
+  );
+}
+
+test("article edits made during autosave survive preview and publication", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 860 });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem(
+      "islamdb-session",
+      JSON.stringify({ uid: "writer", token: "fixture" }),
+    );
+  });
+  let release!: () => void;
+  const pending = new Promise<void>((r) => (release = r));
+  let writes: Record<string, any>[] = [];
+  await page.route("**/api/v1/community/posts**", async (route) => {
+    const body = route.request().postDataJSON();
+    writes.push(body);
+    if (writes.length === 1) await pending;
+    await route.fulfill({
+      json: {
+        post: {
+          id: 88,
+          version: writes.length,
+          status: body.action === "publish" ? "published" : "draft",
+          url: "/community/p/example",
+        },
+      },
+    });
+  });
+  await page.route("**/api/v1/community/preview", (r) =>
+    r.fulfill({ json: { html: "<p>Latest text</p>" } }),
+  );
+  await page.route("**/api/v1/pages/community/p/example", (r) =>
+    r.fulfill({
+      json: {
+        id: 88,
+        kind: "article",
+        title: "Latest title",
+        html: "<p>Latest text</p>",
+        url: "/community/p/example",
+        author: { name: "Writer", handle: "writer" },
+      },
+    }),
+  );
+  await page.goto("/community/write?kind=article");
+  const workspace = page.getByRole("region", { name: "Publication editor" });
+  const editor = workspace.locator(".community-rich-input");
+  await workspace.getByRole("button", { name: "Expand article" }).click();
+  await expect(workspace.getByRole("button", { name: "Restore article size" })).toHaveAttribute("aria-pressed", "true");
+  expect((await workspace.boundingBox())?.width).toBe(390);
+  await workspace.getByRole("button", { name: "Markdown help" }).click();
+  await expect(page.getByRole("dialog", { name: "Markdown help" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(workspace.getByRole("button", { name: "Restore article size" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(workspace.getByRole("button", { name: "Expand article" })).toBeFocused();
+  await editor.fill("First text");
+  await expect.poll(() => writes.length).toBe(1);
+  await editor.fill("Latest text");
+  await page.getByLabel("Title", { exact: true }).fill("Latest title");
+  release();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1]).toMatchObject({
+    markdown: "Latest text",
+    title: "Latest title",
+    action: "draft",
+    version: 1,
+  });
+  await page.getByRole("button", { name: "Article actions" }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("Latest text")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page).toHaveURL(/community\/p\/example$/);
+  await expect(
+    page.getByRole("heading", { name: "Latest title", level: 1 }),
+  ).toBeVisible();
+  expect(writes.at(-1)).toMatchObject({ action: "publish", version: 2 });
+});
+
+test("a post permalink keeps replies attached to the post and parent comment",async({page})=>{
+  const path="/community/p/ebd65944-a87b-4f3c-8e9c-37c1e5ec243a";
+  const data=await (await page.request.get("/api/v1/pages"+path)).json();
+  expect(data.kind).toBe("note");
+  const author={name:"Reader",handle:"reader"};
+  const comments=[{id:21,html:"<p>Parent reflection</p>",author,likeSource:"comment",likeId:21}];
+  await page.addInitScript(()=>{sessionStorage.setItem("sunnah-seen","1");sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"reader",token:"fixture"}));});
+  await page.route("**/api/v1/community/posts/"+data.id+"/comments",async route=>{
+    if(route.request().method()==="POST"){
+      expect(route.request().postDataJSON()).toEqual({markdown:"A nested reply",parentId:21});
+      comments.push({...comments[0],id:22,likeId:22,html:"<p>A nested reply</p>",...{parentId:21}});
+    }
+    await route.fulfill({json:{comments}});
+  });
+  await page.goto(path+"#comments");
+  const section=page.locator("#comments");
+  await section.locator("#comment-21").getByRole("button",{name:"Reply",exact:true}).click();
+  await section.getByRole("textbox",{name:"Write a reply"}).fill("A nested reply");
+  await section.getByRole("button",{name:"Post",exact:true}).click();
+  await expect(section.locator("#comment-22")).toHaveText(/A nested reply/);
+});
+
+test("article owner can open More actions, edit, and update the same Blog article", async ({page}) => {
+  const path="/blog/Iddah%20and%20Mourning";
+  const article=await (await page.request.get("/api/v1/pages"+path)).json();
+  expect(article.generatedActivity).toBe(false);
+  await page.addInitScript(()=>{
+    sessionStorage.setItem("sunnah-seen","1");
+    sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"author-fixture",token:"fixture"}));
+  });
+  await page.route("**/api/v1/login/session",route=>route.fulfill({json:{user:{uid:"author-fixture"}}}));
+  await page.route("**/api/v1/community/me",route=>route.fulfill({json:{author:article.author,admin:true}}));
+  let updated=false;
+  await page.route("**/api/v1/community/posts/"+article.id+"*",async route=>{
+    const req=route.request();
+    const post={...article,markdown:"Original text",draftTitle:article.title,version:7,status:"published"};
+    if(req.method()==="GET"){
+      expect(new URL(req.url()).searchParams.get("edit")).toBe("1");
+      return route.fulfill({json:{post}});
+    }
+    expect(req.method()).toBe("PUT");
+    expect(req.postDataJSON()).toMatchObject({version:7,action:"publish",markdown:"Revised article text"});
+    updated=true;
+    return route.fulfill({json:{post:{...post,markdown:"Revised article text",version:8}}});
+  });
+  await page.goto(path);
+  const menu=page.locator("article details").filter({has:page.getByLabel("More actions")});
+  await menu.locator("summary").click();
+  await menu.getByRole("link",{name:"Edit article"}).click();
+  await expect(page).toHaveURL(new RegExp("/community/write\\?post="+article.id+"$"));
+  await expect(page.getByLabel("Title",{exact:true})).toHaveValue(article.title);
+  await page.locator(".community-rich-input").fill("Revised article text");
+  await page.getByRole("button",{name:"Update",exact:true}).click();
+  await expect(page).toHaveURL(new RegExp(path+"$"));
+  expect(updated).toBe(true);
+});

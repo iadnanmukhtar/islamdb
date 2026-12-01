@@ -1,3 +1,4 @@
+import { HomeArticleLink } from "./home-article-link";
 import { BookBookmark } from "../account/location-bookmark";
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import { BookHeadingRail } from "../reader/book-heading-rail";
@@ -554,23 +555,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
             <nav class="home-articles-list" aria-label="Latest articles and blog posts">
             <For each={data()?.articles}>
               {(r) => (
-                <a class="home-article" href={r.url}>
-                  <img
-                    class="home-article-thumbnail" width="52" height="52" loading="lazy"
-                    src={r.coverUrl?.replace(
-                      /^\/community\/media\//,
-                      "/api/v1/community/media/",
-                    )}
-                    alt=""
-                  />
-                  <span class="home-article-copy">
-                    <span class="home-article-title" dir="auto" title={r.title}>{r.title}</span>
-                    <Show when={r.category || r.authorHandle}><span class="home-article-meta">
-                      <Show when={r.category}><span class="ux-pill">{r.category}</span></Show>
-                      <Show when={r.authorHandle}><span class="home-article-author">@{r.authorHandle}</span></Show>
-                    </span></Show>
-                  </span>
-                </a>
+                <HomeArticleLink article={r}/>
               )}
             </For></nav>
             <a class="home-community-explore" href="/community"><Icon name="people" /> <strong>Explore the community</strong> <Icon name="arrow-right" /></a></div>

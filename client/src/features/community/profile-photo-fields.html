@@ -1,0 +1,84 @@
+<div class="community-photo-editor mb-3">
+  <img
+    id="community-photo-preview"
+    class="community-profile-photo-preview"
+    alt="Profile photo preview"
+  />
+  <label class="form-label" for="community-photo-file">Profile picture</label>
+  <input
+    id="community-photo-file"
+    type="file"
+    accept="image/png,image/jpeg,image/webp,image/gif"
+    class="form-control mb-2"
+  />
+  <button
+    id="community-photo-remove"
+    type="button"
+    class="btn btn-sm btn-outline-secondary"
+    disabled
+  >
+    Use account photo
+  </button>
+  <div id="community-photo-crop" hidden>
+    <p class="small text-muted mt-2">
+      Drag to position your photo, or use the sliders. Your picture appears in a
+      circle.
+    </p>
+    <canvas
+      id="community-photo-canvas"
+      width="512"
+      height="512"
+      aria-label="Profile picture crop preview"
+    ></canvas>
+    <label for="community-photo-zoom">Zoom</label
+    ><input
+      id="community-photo-zoom"
+      type="range"
+      min="1"
+      max="4"
+      step="0.01"
+      value="1"
+    />
+    <label for="community-photo-x">Horizontal position</label
+    ><input
+      id="community-photo-x"
+      type="range"
+      min="0"
+      max="100"
+      step="0.1"
+      value="50"
+    />
+    <label for="community-photo-y">Vertical position</label
+    ><input
+      id="community-photo-y"
+      type="range"
+      min="0"
+      max="100"
+      step="0.1"
+      value="50"
+    />
+    <div class="d-flex gap-2">
+      <button
+        id="community-photo-reset"
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        disabled
+      >
+        Reset crop</button
+      ><button
+        id="community-photo-apply"
+        type="button"
+        class="btn btn-sm btn-primary"
+        disabled
+      >
+        Apply crop
+      </button>
+    </div>
+  </div>
+  <p
+    id="community-photo-error"
+    class="small mt-2"
+    role="status"
+    aria-live="polite"
+  ></p>
+</div>

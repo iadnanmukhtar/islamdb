@@ -11,6 +11,12 @@ export function ShareOptions(p: {
   path: string;
   text: string;
   draft?: ShareDraft;
+  community?: {
+    author: string;
+    handle?: string;
+    image?: string;
+    excerpt: string;
+  };
   image?: () => void;
   print?: () => void;
   close: () => void;
@@ -104,57 +110,82 @@ export function ShareOptions(p: {
             <Icon name="x-lg" />
           </button>
         </header>
-        <p class="share-source-title" dir="auto">
-          {p.title}
-        </p>
-        <div
-          class="hadith-share-choices"
-          style={{ "--share-columns": p.image ? 6 : 5 }}
-        >
-          <Show when={p.image}>
-            <button onClick={p.image}>
-              <Icon name="image" />
-              Image
+        <Show when={p.community}>
+          {(card) => (
+            <div class="community-sharing-card">
+              <Show when={card().image}>
+                <img src={card().image} alt="" referrerpolicy="no-referrer" />
+              </Show>
+              <div>
+                <strong>
+                  {card().author}
+                  {card().handle && " (@" + card().handle + ")"}
+                </strong>
+                <p dir="auto">{card().excerpt || p.title}</p>
+                <small>{new URL(url).hostname}</small>
+              </div>
+            </div>
+          )}
+        </Show>
+        <Show when={!p.community}>
+          <p class="share-source-title" dir="auto">
+            {p.title}
+          </p>
+          <div
+            class="hadith-share-choices"
+            style={{ "--share-columns": p.image ? 6 : 5 }}
+          >
+            <Show when={p.image}>
+              <button onClick={p.image}>
+                <Icon name="image" />
+                Image
+              </button>
+            </Show>
+            <button
+              class="share-community-action"
+              onClick={() => {
+                setComposing(true);
+                dialog.close();
+              }}
+            >
+              <Icon name="people" />
+              Post
             </button>
-          </Show>
-          <button
-            class="share-community-action"
-            onClick={() => {
-              setComposing(true);
-              dialog.close();
-            }}
-          >
-            <Icon name="people" />
-            Post
-          </button>
-          <button onClick={() => copy(p.text, "Text copied")}>
-            <Icon name="card-text" />
-            Text
-          </button>
-          <button onClick={() => copy(url, "Link copied")}>
-            <Icon name="link-45deg" />
-            Copy link
-          </button>
-          <button
-            onClick={() => {
-              dialog.close();
-              requestAnimationFrame(() => {
-                if (p.print) { p.print(); return; }
-                const range = document.getElementById("chapter-print");
-                if (range) range.click();
-                else window.print();
-              });
-            }}
-          >
-            <Icon name="printer" />
-            Print
-          </button>
-          <button onClick={share}>
-            <Icon name="three-dots" />
-            More…
-          </button>
-        </div>
-        <div class="hadith-share-social">
+            <button onClick={() => copy(p.text, "Text copied")}>
+              <Icon name="card-text" />
+              Text
+            </button>
+            <button onClick={() => copy(url, "Link copied")}>
+              <Icon name="link-45deg" />
+              Copy link
+            </button>
+            <button
+              onClick={() => {
+                dialog.close();
+                requestAnimationFrame(() => {
+                  if (p.print) {
+                    p.print();
+                    return;
+                  }
+                  const range = document.getElementById("chapter-print");
+                  if (range) range.click();
+                  else window.print();
+                });
+              }}
+            >
+              <Icon name="printer" />
+              Print
+            </button>
+            <button onClick={share}>
+              <Icon name="three-dots" />
+              More…
+            </button>
+          </div>
+        </Show>
+        <div
+          class="hadith-share-social"
+          classList={{ "community-sharing-options": !!p.community }}
+        >
           <For each={social}>
             {([name, icon, href]) => (
               <a href={href} target="_blank" rel="noopener noreferrer">
@@ -163,6 +194,18 @@ export function ShareOptions(p: {
               </a>
             )}
           </For>
+          <Show when={p.community}>
+            <button onClick={() => copy(url, "Link copied")}>
+              <Icon name="link-45deg" />
+              Copy link
+            </button>
+            <Show when={typeof navigator.share === "function"}>
+              <button onClick={share}>
+                <Icon name="three-dots" />
+                More…
+              </button>
+            </Show>
+          </Show>
         </div>
         <p role="status">{status()}</p>
       </dialog>

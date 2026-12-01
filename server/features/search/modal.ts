@@ -46,6 +46,13 @@ export async function modalCatalog() {
     groups.list(type).map((g: Book) => ({ value: g.id, label: g.label }));
   return [
     {
+      title: "Hadith Book Groups",
+      field: "b",
+      options: groupOptions("hadith"),
+    },
+    { title: "Hadith Books", field: "b", options: works("hadith") },
+    { title: "Sharh Books", field: "b", options: works("sharh") },
+    {
       title: "Tafsir Book Groups",
       field: "tafsir",
       options: groupOptions("tafsir"),
@@ -60,13 +67,6 @@ export async function modalCatalog() {
       field: "tafsir",
       options: commentaries(tafsir.visibleTranslationsSync(), "trans"),
     },
-    {
-      title: "Hadith Book Groups",
-      field: "b",
-      options: groupOptions("hadith"),
-    },
-    { title: "Hadith Books", field: "b", options: works("hadith") },
-    { title: "Sharh Books", field: "b", options: works("sharh") },
     { title: "History Books", field: "b", options: works("sirah") },
   ];
 }

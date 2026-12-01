@@ -1,5 +1,7 @@
+import { blogArchive } from "../community/blogArchive.js";
+import { emailUnsubscribe } from "../community/emailUnsubscribe.js";
 import express, { type RequestHandler } from "express";
-import { pool, rows, settings } from "../../db.js";
+import { pageOf, pool, rows, settings } from "../../db.js";
 import { shared } from "../../shared.js";
 import { syncPost, syncAuthor } from "../community/communityIndex.js";
 
@@ -49,7 +51,12 @@ const adminAccess = shared("./lib/AdminAccess");
 study.get("/account/admin-link", adminAccess.privateResponse, adminAccess.authorize, (_req, res) => {
   res.json({ href: new URL("/admin", settings.site.url).href });
 });
-study.use(studyTools);
+study.use(studyTools, emailUnsubscribe);
+study.get("/blog/archive", async (req, res) => {
+  const user = await shared("./lib/GoogleAuth").verifyRequest(req);
+  res.set("Cache-Control", "private, no-store");
+  res.json(await blogArchive(pageOf({ offset: req.query.offset }).offset, user));
+});
 study.post("/bookmarks/metadata", async (req, res, next) => {
   // Bookmark previews need the source record, without the grading aggregates in v_hadiths.
   if (Array.isArray(req.body?.hadithIds) && !req.body.headingIds?.length && !req.body.tafsirRefs?.length) {
@@ -105,6 +112,16 @@ for (const [path, file] of Object.entries(owners)) {
     (path === "community" ? router.api : router) as RequestHandler,
   );
 }
+export async function communityReading(id: string, user: unknown) {
+  const domain = shared("./lib/Community");
+  const post = await domain.post(id, user);
+  if (post.kind === "article") {
+    post.html = shared("./lib/Utils").articleBodyHtml(post.html);
+    Object.assign(post, await shared("./lib/HomeArticles").forArticle(post.id));
+  }
+  return { ...post, moderationEnabled: domain.moderationEnabled() };
+}
+
 export async function communityPage(parts: string[], req: express.Request) {
   await initialize();
   const domain = shared("./lib/Community"),
@@ -115,13 +132,11 @@ export async function communityPage(parts: string[], req: express.Request) {
     if(!user)return {signedOut:true};
     return domain.moderation(user);
   }
-  if (parts[1] === "p" && parts.length === 3)
-    return domain.post(parts[2], user);
+  if (parts.length === 3 && (parts[1] === "p" || parts[1]?.startsWith("@"))) {
+    const post = await communityReading(parts[2], user);
+    return post.url && post.url !== "/"+parts.join("/") ? { redirect: post.url } : post;
+  }
   if (parts[1]?.startsWith("@")) {
-    if (parts.length === 3) {
-      const post=await domain.post(parts[2], user);
-      return post.url?.startsWith("/community/p/") ? {redirect:post.url} : post;
-    }
     if (parts.length === 2) return domain.profile(parts[1].slice(1), user);
   }
   if (parts.length === 1 || ["following", "mine"].includes(parts[1]))

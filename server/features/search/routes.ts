@@ -2,7 +2,7 @@ import { modalCatalog, expandModalFilters } from "./modal.js";
 import { shared } from "../../shared.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { Router } from "express";
-import { pageOf } from "../../db.js";
+import { pageOf, settings } from "../../db.js";
 import { resultPage } from "./resultPage.js";
 import { search } from "./searchService.js";
 
@@ -13,7 +13,12 @@ searchRoutes.get("/search", async (req, res) => {
     const filters = { ...req.query };
     if (filters.area === "quran" && !filters.b && !filters.tafsir && !filters.corpus)
       Object.assign(filters, { b: ["quran", "translations", "tafsir"] });
-    res.json(await resultPage(req.query.q, filters, pageOf({...filters, offset: filters.offset ?? filters.o})));
+    const page = pageOf({
+      ...filters,
+      limit: filters.limit ?? String(settings.search?.itemsPerPage || 50),
+      offset: filters.offset ?? filters.o,
+    });
+    res.json(await resultPage(req.query.q, filters, page));
     return;
   }
   res.json(await search(req.query.q, req.query, pageOf(req.query)));
