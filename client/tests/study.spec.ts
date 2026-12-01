@@ -1,10 +1,7 @@
 import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() =>
-    localStorage.setItem(
-      "unlocked-sunnah-day",
-      String(Math.floor((Date.now() - 5 * 36e5) / 864e5)),
-    ),
+    sessionStorage.setItem("sunnah-seen", "1"),
   );
 });
 test("Arabic reader, comparison, keyboard turns and offline reload", async ({
@@ -13,14 +10,12 @@ test("Arabic reader, comparison, keyboard turns and offline reload", async ({
 }) => {
   await page.goto("/quran:2:255");
   await expect(page.locator("h1")).toHaveText("Quran 2:255");
-  await expect(page.locator(".reading .arabic")).toContainText("ٱللَّهُ");
-  await page.getByRole("link", { name: "Compare translations" }).click();
-  await expect(page.locator(".parallel")).toContainText("Primary text");
+  await expect(page.locator(".reader-passage .arabic")).toContainText("ٱللَّهُ");
+  await page.locator(".quran-study-hero").getByRole("button",{name:"View translations"}).click();
+  await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
+  await expect(page.locator(".passage-parallel")).toContainText("Primary text");
   await page.goto("/quran:2:255");
-  await page.getByRole("button", { name: "Vowel marks" }).click();
-  await expect(
-    page.getByRole("button", { name: "Vowel marks" }),
-  ).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Vowel marks" })).toHaveCount(0);
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL(/2:256$/);
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -31,11 +26,11 @@ test("Arabic reader, comparison, keyboard turns and offline reload", async ({
     const d = await indexedDB.databases();
     return d.some((x) => x.name === "islamdb-study");
   });
-  await expect(page.locator(".reading .arabic")).toBeVisible();
+  await expect(page.locator(".reader-passage .arabic")).toBeVisible();
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator("h1")).toHaveText("Quran 2:256");
-  await expect(page.locator(".reading .arabic")).toBeVisible();
+  await expect(page.locator(".reader-passage .arabic")).toBeVisible();
 });
 test("search from the library on a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -43,9 +38,9 @@ test("search from the library on a narrow screen", async ({ page }) => {
   await page
     .getByRole("button", { name: "Search the library", exact: true })
     .click();
-  await page.getByRole("dialog").getByRole("textbox").fill("mercy");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.locator("h1")).toHaveText("Search results for mercy");
+  await page.getByRole("dialog").getByRole("searchbox", {name:"Search the library"}).fill("mercy");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("h1")).toHaveText("Search results for “mercy”");
   await expect(page.locator("article a").first()).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -67,48 +62,45 @@ test("local notebook citation, links and persisted draft", async ({ page }) => {
     .click();
   await expect(page.getByLabel("Markdown")).toHaveValue("See [[Mercy]].");
 });
-test("scheduled review uses the server attempt token and records mistakes", async ({
-  page,
-  context,
-}) => {
-  await context.addInitScript(() =>
-    sessionStorage.setItem(
-      "islamdb-session",
-      JSON.stringify({ uid: "fixture", token: "fixture" }),
-    ),
-  );
-  let grade: any;
-  await context.route("**/api/v1/memorization/**", async (route) => {
-    const url = route.request().url();
-    let data: any = {};
-    if (url.endsWith("/active")) data = { session: { session_id: "session" } };
-    else if (url.endsWith("/next"))
-      data = grade
-        ? { complete: true }
-        : {
-            ayah: {
-              surah_number: 2,
-              ayah_number: 255,
-              attempt_token: "issued-token",
-            },
-          };
-    else if (url.endsWith("/reviews")) grade = route.request().postDataJSON();
-    else throw Error(url);
-    await route.fulfill({ json: data });
+for (const width of [390, 1280]) {
+  test("Mudhakkir restores, reveals and grades a printed ayah at "+width, async ({page,context}) => {
+    await page.setViewportSize({width,height:850});
+    await context.addInitScript(()=>sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"fixture",token:"fixture"})));
+    await context.route("**/api/v1/login/session",r=>r.fulfill({json:{user:{uid:"fixture"}}}));
+    let grade:any;
+    await context.route("**/api/v1/memorization/**",async route=>{
+      const path=new URL(route.request().url()).pathname.split("/memorization")[1];
+      let result:any;
+      switch(path) {
+        case "/progress/groups": result={progress:{due_today:1},groups:[]};break;
+        case "/review/stats": result={stats:{today:"2026-11-30",activity:[]}};break;
+        case "/review/sessions/open": result={sessions:grade?[]:[{session_id:"session",is_active:1,remaining_count:1}]};break;
+        case "/review/sessions/active": result={session:{session_id:"session"}};break;
+        case "/review/sessions/session/next":result={ayah:{page_number:542,surah_number:58,ayah_number:4}};break;
+        case "/ayahs":result={ayahs:[]};break;
+        case "/review/active/58/4/reviewed":result={session_id:"session",attempt_token:"issued-token",reviewed_refs:[],session_progress:{queued:1,completed:0}};break;
+        case "/ayahs/58/4/reviews":grade=route.request().postDataJSON();result={next_review:{complete:true}};break;
+        default:throw Error(path);
+      }
+      await route.fulfill({json:result});
+    });
+    await page.goto("/quran/review");
+    await page.getByRole("button",{name:"Continue Mudhakkir"}).click();
+    await page.getByRole("button",{name:"Regular Review",exact:true}).click();
+    await expect(page).toHaveURL(/page\/542\?review=58:4/);
+    await page.reload();
+    await expect(page.getByText("Previous page",{exact:true})).toBeVisible();
+    const answer=page.locator(".mudhakkir-target.concealed");
+    await expect(answer.first()).toBeVisible();
+    await expect(page.locator('[data-ayah="58:3"].concealed')).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Good",exact:true})).toHaveCount(0);
+    await page.getByRole("button",{name:"Reveal",exact:true}).click();
+    await expect(answer).toHaveCount(0);
+    await page.getByRole("button",{name:"Good",exact:true}).click();
+    await expect(page.getByText("You completed this review session.")).toBeVisible();
+    expect(grade).toMatchObject({grade:"good",session_id:"session",attempt_token:"issued-token"});
   });
-  await page.goto("/quran/review");
-  await expect(page.getByRole("link", { name: "Quran 2:255" })).toBeVisible();
-  await page.getByRole("button", { name: "Reveal word", exact: true }).click();
-  await page.getByRole("button", { name: "Mistakes · 0" }).click();
-  await page.getByRole("button", { name: "good", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Review complete.");
-  expect(grade).toMatchObject({
-    grade: "good",
-    mistake_count: 1,
-    session_id: "session",
-    attempt_token: "issued-token",
-  });
-});
+}
 test("public Community and article SSR", async ({ request }) => {
   const feed = await request.get("/community");
   expect(feed.ok()).toBeTruthy();
@@ -224,7 +216,9 @@ test("Bukhari contents, expansion, canonical chapter and scrolling in both direc
   page,
 }) => {
   await page.goto("/bukhari");
-  const toc = page.locator(".hu-toc");
+  const footer = page.locator(".site-footer");
+  await expect(footer).toBeVisible();
+  const toc = page.locator(".hadith-contents-table");
   await expect(toc.locator("tr")).toHaveCount(97);
   const toggle = toc.getByRole("button", {
     name: "Show sections for chapter 1",
@@ -239,9 +233,10 @@ test("Bukhari contents, expansion, canonical chapter and scrolling in both direc
   await page
     .getByRole("searchbox", { name: "Search chapters", exact: true })
     .fill("Tawḥīd");
-  await expect(page.locator(".hu-toc tr")).toHaveCount(59);
+  await expect(page.locator(".hadith-contents-table tr")).toHaveCount(59);
   await page.goto("/bukhari/1");
   await expect(page).toHaveURL(/\/bukhari\/1\/1$/);
+  await expect(footer).toBeHidden();
   const second = page.locator('[data-section-url="/bukhari/1/2"]');
   await page
     .locator(".chapter-stream .hadith-record")
@@ -249,6 +244,7 @@ test("Bukhari contents, expansion, canonical chapter and scrolling in both direc
     .scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 600));
   await expect(second).toBeAttached();
+  await expect(footer).toBeHidden();
   await second.evaluate((e) => e.scrollIntoView());
   await expect(page).toHaveURL(/\/1\/2$/);
   await page.keyboard.press("ArrowLeft");
@@ -283,14 +279,17 @@ test("independent homepage reminder and single hadith language, grades and refer
 }) => {
   await page.goto("/");
   const reminder = page.locator(".home-reading-layout .hadith-record");
-  await expect(reminder.locator(".record-chain a").first()).toBeVisible();
+  await expect(reminder.locator(".hadith-narrator a").first()).toBeVisible();
   const refreshed = page.waitForResponse(
     (r) => r.url().includes("/library-reminder") && r.ok(),
   );
-  await page.getByRole("button", { name: "Another reminder" }).click();
+  await page.getByRole("link", { name: "Show another reminder" }).click();
   await refreshed;
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await page.goto("/bukhari:1");
+  const report = page.locator("#reading > .hadith-record");
+  await expect(report.locator('[lang="en"] .prose em').first()).toHaveCSS("font-style", "italic");
+  await expect(report.locator('[lang="ar"] .prose em').first()).toHaveCSS("font-style", "normal");
   await page
     .locator("#reading > .hadith-record")
     .getByRole("button", { name: "Hide Arabic", exact: true })
@@ -307,8 +306,8 @@ test("independent homepage reminder and single hadith language, grades and refer
   ).toBeVisible();
   await expect(page.locator("#grades")).toContainText("Agreed Upon");
   await expect(page.locator("#narrators")).toContainText("عمر");
-  await expect(page.locator("#also a")).toHaveCount(4);
-  await expect(page.locator("#explanations details").first()).toBeVisible();
+  await expect(page.locator("#also .hadith-parallel-reference")).toHaveCount(4);
+  await expect(page.locator("#explanations .reminder-explanation").first()).toBeVisible();
   await expect(page.locator("#similar a").first()).toBeVisible();
 });
 
@@ -323,8 +322,11 @@ test("share card opens with both languages and can export a PNG without publishi
     .locator("#reading > .hadith-record")
     .getByRole("button", { name: "Share", exact: true })
     .click();
+  await page.getByRole("dialog", {name:"Share",exact:true}).getByRole("button",{name:"Image",exact:true}).click();
   const dialog = page.getByRole("dialog", { name: "Share hadith" });
   await expect(dialog).toContainText("intentions");
+  await expect(dialog.locator('[lang="en"] .hadith-share-text em').first()).toHaveCSS("font-style", "italic");
+  await expect(dialog.locator('[lang="ar"] .hadith-share-text em').first()).toHaveCSS("font-style", "normal");
   await expect(dialog.locator('[lang="ar"]').first()).toBeVisible();
   await dialog.getByRole("button", { name: "Edit text" }).click();
   await expect(dialog.locator("h2[contenteditable=true]")).toBeVisible();
@@ -332,7 +334,400 @@ test("share card opens with both languages and can export a PNG without publishi
   await dialog
     .getByRole("button", { name: "Share image", exact: true })
     .click();
-  expect((await download).suggestedFilename()).toBe("bukhari-1.png");
+  expect((await download).suggestedFilename()).toBe("bukhari_1.png");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).not.toBeVisible();
+});
+
+for (const width of [390, 1440]) {
+  test(`Also found in section dividers at ${width}`, async ({page}) => {
+    await page.setViewportSize({width, height: 900});
+    const rows = page.locator("#also .hadith-parallel-reference");
+    const heading = page.locator("#explanations > .passage-heading");
+    await page.goto("/bukhari:5587");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toHaveCSS("border-bottom-width", "0px");
+    await expect(heading).toHaveCSS("border-top-width", "1px");
+    await page.goto("/bukhari:1");
+    await expect(rows).toHaveCount(4);
+    for (const row of await rows.all()) {
+      await expect(row).toHaveCSS("border-bottom-width", "1px");
+    }
+    await expect(heading).toHaveCSS("border-top-width", "1px");
+  });
+
+  test(`Hadith source detail evidence and linked collection at ${width}`, async ({page}) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    await page.goto("/bukhari:1");
+    const details = page.locator(".hadith-details");
+    await expect(details.locator(".reminder-narrator")).toHaveCount(7);
+    await expect(details.locator(".hadith-reference-index a")).toHaveCount(31);
+    const explanation = details.locator(".reminder-explanation").first();
+    const fullLink = explanation.getByRole("link", {name: /^Read full explanation/});
+    const title = explanation.locator("header a[lang=en]");
+    await expect(fullLink).toHaveAttribute("href", (await title.getAttribute("href"))!);
+    const iconBox = (await fullLink.locator("i").boundingBox())!;
+    const titleBox = (await title.boundingBox())!;
+    expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(titleBox.x);
+    expect(iconBox.y + iconBox.height / 2).toBeGreaterThan(titleBox.y);
+    expect(iconBox.y + iconBox.height / 2).toBeLessThan(titleBox.y + titleBox.height);
+    const more = explanation.getByRole("button", {name:/More|مزيد/}).first();
+    await more.click();
+    await expect(explanation.locator(".reminder-explanation-body.expanded")).toHaveCount(2);
+    await expect(explanation.getByRole("button", {name:/Less|أقل/}).first()).toHaveAttribute("aria-expanded", "true");
+    await explanation.getByRole("button", {name:/Less|أقل/}).first().click();
+    await expect(details.locator('#also a[href="/ibnrajab50/1/1"]').first()).toBeVisible();
+    await expect(details.locator('#also a[href="/ibnrajab50/1"]').first()).toBeVisible();
+    const parallel = details.getByRole("link", {name:"ibnrajab50:11",exact:true});
+    await expect(parallel).toHaveAttribute("href", "/ibnrajab50/1/1#11");
+    await parallel.click();
+    await expect(page.locator('[id="11"].hadith-record')).toContainText("ibnrajab50:11");
+    await page.goBack();
+    await expect(details.locator(".hadith-reference-index a")).toHaveCount(31);
+    await page.goto("/bukhari:41");
+    await expect(details.locator("#narrators")).toHaveCount(0);
+    await details.locator("#definitions summary").first().click();
+    await expect(details.locator("#definitions details[open] p").first()).toBeVisible();
+  });
+}
+
+test("Hadith source detail uses the displayed reference and source ID for signed-in actions", async ({page}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem("islamdb-session", JSON.stringify({uid:"fixture",token:"fixture"}));
+  });
+  await page.route("**/api/v1/user-settings", route => route.fulfill({json:{settings:{}}}));
+  await page.route("**/api/v1/likes/**", route => route.fulfill({json:{likes:0,liked:false}}));
+  await page.route("**/api/v1/comments/**", route => route.fulfill({json:[]}));
+  await page.route("**/api/v1/study/notes?source=item:95542", route => route.fulfill({json:{note:{markdown:"Source note",version:1}}}));
+  await page.goto("/ibnrajab50:11");
+  const card = page.locator(".hadith-source-record");
+  await expect(card.getByRole("link",{name:"ibnrajab50:11",exact:true})).toBeVisible();
+  await card.getByLabel("Add note").click();
+  await expect(page.getByLabel("Note",{exact:true})).toHaveValue("Source note");
+  await page.getByRole("dialog",{name:"Personal note"}).getByLabel("Close").click();
+  await card.locator("#comments > summary").click();
+  await expect(card.getByLabel("Your reflection")).toBeVisible();
+});
+
+test("Hadith source detail explanation actions use the explanation's own reference", async ({page}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
+  await page.goto("/bukhari:1");
+  const actions = page.locator("#explanations .hadith-explanation-actions").first();
+  await actions.scrollIntoViewIfNeeded();
+  for (const label of ["Bookmark this item","Add note","Like this item","View reflections"]) {
+    await actions.getByLabel(label,{exact:true}).click();
+    await expect(actions.getByRole("status")).toContainText("sign in");
+    await actions.getByLabel("Dismiss").click();
+  }
+  await actions.getByLabel("Share this item").click();
+  const share = page.getByRole("dialog",{name:"Share",exact:true});
+  await expect(share).toContainText("Sharḥ al-Arbaʿīn");
+  await share.getByRole("button",{name:"Post",exact:true}).click();
+  const composer = page.getByRole("dialog",{name:"Share a Community post"});
+  await expect(composer.locator(".share-source-preview")).toHaveAttribute("href",/\/sharh\/arbain-ibndaqiq\/bukhari:1#note-sharh-87429$/);
+  await expect(composer.getByRole("textbox",{name:"Post text"})).toBeEmpty();
+  await composer.getByLabel("Close post editor").click();
+});
+
+test("signed-in explanation bookmark, note and reflection stay attached to the Sharḥ entry", async ({page}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen","1");
+    sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"fixture",token:"fixture"}));
+  });
+  await page.route("**/api/v1/content-items/bookmarks",route=>route.fulfill({json:{items:[]}}));
+  let saved = false;
+  await page.route("**/api/v1/content-items/86/bookmark",route=>{
+    saved = route.request().postDataJSON().enabled;
+    return route.fulfill({json:{saved:true}});
+  });
+  await page.route("**/api/v1/likes/**",route=>route.fulfill({json:{liked:false,likes:0}}));
+  await page.route("**/api/v1/user-settings",route=>route.fulfill({json:{settings:{}}}));
+  await page.route("**/api/v1/study/notes?source=sharh:87429",route=>route.fulfill({json:{note:{markdown:"Explanation note",version:1}}}));
+  await page.route("**/api/v1/comments/86?type=content",route=>route.fulfill({json:[]}));
+  await page.goto("/bukhari:1");
+  const footer = page.locator(".hadith-explanation-actions").first();
+  await footer.scrollIntoViewIfNeeded();
+  const bookmarkIcon = footer.getByLabel("Bookmark this item").locator("i");
+  const mask = () => bookmarkIcon.evaluate(el => getComputedStyle(el, "::before").maskImage);
+  const outline = await mask();
+  expect(outline).toContain("svg");
+  await footer.getByLabel("Bookmark this item").click();
+  await expect(footer.getByLabel("Bookmark this item")).toHaveAttribute("aria-pressed","true");
+  expect(await mask()).toContain("svg");
+  expect(await mask()).not.toBe(outline);
+  expect(saved).toBe(true);
+  await footer.getByLabel("Add note").click();
+  await expect(footer.getByLabel("Note",{exact:true})).toHaveValue("Explanation note");
+  await footer.getByLabel("Close").click();
+  await footer.getByLabel("View reflections").click();
+  await expect(footer.getByLabel("Your reflection")).toBeVisible();
+});
+
+for (const width of [390, 1440]) {
+  test(`Hadith source detail typography, disclosures and related reports at ${width}`, async ({page}) => {
+    await page.setViewportSize({width,height:900});
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
+    await page.goto("/bukhari:41");
+    const arSize = width === 390 ? 21.6667 : 23.4;
+    const termSize = width === 390 ? 17.5 : 18.9;
+    const definition = page.locator("#definitions details").first();
+    const term = definition.locator("summary");
+    await expect(definition).not.toHaveAttribute("open","");
+    await expect(definition).toHaveCSS("border-top-width","1px");
+    await expect(term).toHaveCSS("font-family","Kitab, serif");
+    await expect(term).toHaveCSS("font-size",termSize+"px");
+    await term.press("Enter");
+    await expect(definition).toHaveAttribute("open","");
+    await expect(definition.locator("h4")).toHaveCount(2);
+    await expect(definition.locator("h4").first()).toContainText("النهاية");
+    await expect(definition.locator("article + article")).toHaveCSS("border-top-width","1px");
+    await expect(definition.locator("article p").first()).toHaveCSS("font-size",termSize+"px");
+    await term.press("Space");
+    await expect(definition).not.toHaveAttribute("open","");
+    await expect(page.locator("#explanations header [lang=ar]").first()).toHaveCSS("font-size",arSize+"px");
+    const rail = page.locator("main.detail > aside");
+    if (width === 1440) {
+      await expect(rail.locator("small a")).toHaveCSS("font-size","14px");
+      await expect(rail.locator("small a")).toHaveCSS("text-transform","uppercase");
+      await expect(rail.getByRole("link",{name:/Īmān/})).toHaveCSS("font-weight","600");
+      const link = rail.getByRole("link",{name:/Similar Hadiths/});
+      await expect(link.locator(".badge")).toHaveCSS("font-size","11.07px");
+      await expect(link.locator(".badge")).toHaveCSS("border-radius","6.75px");
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current","location");
+    } else {
+      await expect(rail).toBeHidden();
+    }
+    const related = page.locator("#similar .hadith-record").first();
+    await expect(related.locator(".reading-action-bar")).toHaveCount(0);
+    const main = page.locator(".hadith-source-record");
+    const actions = main.locator("section[lang=en] .reading-action-bar");
+    const note = actions.getByLabel("Add note");
+    const englishEye = main.locator(".language-column-toggle[dir=ltr]");
+    for (const control of [note, englishEye]) {
+      await expect(control.locator(".bi")).toHaveCSS("color", "rgb(94, 96, 104)");
+      await control.hover();
+      await expect(control).toHaveCSS("background-color", "rgb(234, 234, 245)");
+    }
+    await expect(englishEye.locator(".language-column-letter")).toHaveCSS("color", "rgb(94, 96, 104)");
+    await expect(actions.getByLabel("Bookmark this hadith")).toHaveCSS("height", "44px");
+    const bookmarkGlyph = actions.getByLabel("Bookmark this hadith").locator(".bi");
+    const glyphSize = await bookmarkGlyph.evaluate(e => getComputedStyle(e).fontSize);
+    await expect(actions.getByLabel("Share", {exact:true}).locator(".bi")).toHaveCSS("font-size", glyphSize);
+    const last = page.locator("#similar .hadith-record").last();
+    for (const card of [main, related, last]) {
+      const controls = card.locator(".passage-language-controls");
+      const gap = await controls.evaluate(e => {
+        const next = e.nextElementSibling!;
+        return next.getBoundingClientRect().top - e.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBeCloseTo(width === 390 ? 23.33 : 25.2, 1);
+    }
+    const toggle = related.getByRole("button", {name: "Hide English"});
+    const arabicToggle = related.getByRole("button", {name: "Hide Arabic"});
+    await expect(toggle).toHaveText("A");
+    await expect(arabicToggle).toHaveText("ض");
+    for (const [button, edge] of [[toggle, "left"], [arabicToggle, "right"]] as const) {
+      const inset = await button.evaluate((el, side) => {
+        const mark = el.querySelector(".language-column-letter")!.getBoundingClientRect();
+        return Math.abs(mark[side] - el.parentElement!.getBoundingClientRect()[side]);
+      }, edge);
+      expect(inset).toBeLessThan(1);
+    }
+    await expect(toggle).toHaveCSS("font-size", "20px");
+    await expect(toggle).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(toggle).toHaveCSS("border-top-width", "0px");
+    await expect(toggle).toHaveCSS("width", "44px");
+    await toggle.press("Enter");
+    await expect(related.locator("section[lang=en]")).toHaveCount(0);
+    await expect(main.getByRole("button", {name: "Hide English"})).toBeVisible();
+    await expect(last.getByRole("button", {name: "Hide English"})).toBeVisible();
+    await related.getByRole("button", {name: "Hide Arabic"}).click();
+    await expect(related.locator("section[lang=en]")).toBeVisible();
+    await expect(related.locator("section[lang=ar]")).toHaveCount(0);
+    await related.getByRole("button", {name: "Show Arabic"}).click();
+    await expect(related.locator(".bi-reception-2")).toBeVisible();
+    await expect(related.locator("[lang=en] .prose p").first()).toHaveCSS("font-size","15px");
+    await expect(related.locator("[lang=en] .prose p").first()).toHaveCSS("text-indent","30px");
+    await expect(related.locator("[lang=ar] .prose p").first()).toHaveCSS("font-size",arSize+"px");
+    await expect(related.locator(".hadith-classification").first()).toHaveCSS("font-weight","700");
+    const info = related.getByLabel("View hadith details");
+    await expect(info).toHaveCount(1);
+    await info.click();
+    await expect(page).toHaveURL(/\/nasai:4998$/);
+    await page.goBack();
+    await expect(related).toContainText("nasai:4998");
+    await page.goForward();
+    await expect(page).toHaveURL(/\/nasai:4998$/);
+  });
+}
+
+test("a history chapter opening continues into its first section without repeating its opening passage", async ({
+  page,
+}) => {
+  await page.goto("/ibnhisham/10");
+  const opening = page.locator('[data-section-url="/ibnhisham/10"]');
+  await expect(opening.locator(".hadith-record")).toHaveCount(1);
+  await expect(
+    opening.locator('.hadith-record a[href="/ibnhisham:275"]').first(),
+  ).toBeVisible();
+  await opening
+    .locator(".hadith-record")
+    .last()
+    .evaluate((el) => el.scrollIntoView({ block: "end" }));
+  const section = page.locator('[data-section-url="/ibnhisham/10/1"]');
+  await expect(
+    section.locator('.hadith-record a[href="/ibnhisham:276"]').first(),
+  ).toBeAttached();
+  await section.evaluate((el) => el.scrollIntoView());
+  await expect(page).toHaveURL(/\/ibnhisham\/10\/1$/);
+  await expect(page.locator(".chapter-stream")).toHaveAttribute(
+    "data-active-previous",
+    "/ibnhisham/10",
+  );
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(/\/ibnhisham\/10$/);
+  await expect(opening.locator(".hadith-record")).toHaveCount(1);
+});
+
+test("paginated sections expose every report once and link later subheadings to their page", async ({
+  page,
+}) => {
+  await page.goto("/bukhari/65/2/1");
+  await expect(page).toHaveURL(/\/bukhari\/65\/2$/);
+  const first = page.locator('[data-section-url="/bukhari/65/2"]');
+  await expect(first.locator(".hadith-record")).toHaveCount(50);
+  const lastSubheading = page
+    .locator('.chapter-rail-subheading[href^="/bukhari/65/2?o=50#"]')
+    .last();
+  await lastSubheading.click();
+  await expect(page).toHaveURL(/\/bukhari\/65\/2\?o=50#heading-\d+$/);
+  const heading = page.locator(new URL(page.url()).hash);
+  await expect(heading).toBeInViewport();
+  const last = page.locator('[data-section-url="/bukhari/65/2?o=50"]');
+  await expect(last.locator(".hadith-record")).toHaveCount(17);
+  await expect(last.locator(".hadith-record").last()).toHaveAttribute(
+    "id",
+    "4546",
+  );
+  await page.goBack();
+  await expect(first.locator(".hadith-record")).toHaveCount(50);
+});
+
+test("scrolling backward across a section boundary joins the final page of the previous section", async ({
+  page,
+}) => {
+  await page.goto("/history/2/2");
+  const current = page.locator('[data-section-url="/history/2/2"]');
+  await expect(current.locator(".hadith-record").first()).toHaveAttribute(
+    "id",
+    "633",
+  );
+  await expect(page.locator(".chapter-stream")).toHaveAttribute(
+    "data-active-previous",
+    "/history/2/1",
+  );
+  await current.locator("h2").first().hover();
+  await page.mouse.wheel(0, -400);
+  const previous = page.locator('[data-section-url="/history/2/1?o=200"]');
+  await expect(previous.locator(".hadith-record").last()).toHaveAttribute(
+    "id",
+    "632",
+  );
+  await expect(current.locator(".hadith-record").first()).toHaveAttribute(
+    "id",
+    "633",
+  );
+  await expect(page.locator('[data-section-url="/history/2/1"]')).toHaveCount(
+    0,
+  );
+});
+
+test("a hadith chapter with nested-only opening sections keeps chapter pagination", async ({
+  page,
+}) => {
+  await page.goto("/bukhari/65?o=50");
+  const chunk = page.locator('[data-section-url="/bukhari/65?o=50"]');
+  await expect(chunk.locator(".hadith-record")).toHaveCount(50);
+  await expect(chunk.locator(".chapter-heading-block").first()).toContainText(
+    "Tafsir",
+  );
+  await expect(
+    chunk
+      .locator(".chapter-heading-block")
+      .filter({ hasText: "Surat al-Baqarah" })
+      .first(),
+  ).toBeAttached();
+  await expect(page.locator(".chapter-stream")).toHaveAttribute(
+    "data-active-previous",
+    "/bukhari/65?o=0",
+  );
+  await expect(page.locator(".chapter-stream")).toHaveAttribute(
+    "data-active-next",
+    "/bukhari/65?o=100",
+  );
+});
+
+test("a delayed chapter rail leaves the new reading page available", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let started = false;
+  await page.route("**/reader/hadith/nawawi40/outline/2", async (route) => {
+    started = true;
+    await pending;
+    await route.continue();
+  });
+  try {
+    await page.goto("/nawawi40/1");
+    const first = page.locator('[data-section-url="/nawawi40/1"]');
+    await first
+      .locator(".hadith-record")
+      .last()
+      .evaluate((el) => el.scrollIntoView({ block: "end" }));
+    const next = page.locator('[data-section-url="/nawawi40/2"]');
+    await next.waitFor();
+    await next.evaluate((el) => el.scrollIntoView());
+    await expect.poll(() => started).toBe(true);
+    await expect(page).toHaveURL(/\/nawawi40\/2$/);
+    await expect(next.locator(".hadith-record").first()).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(
+    page.locator('.chapter-rail a[aria-current="location"]'),
+  ).toHaveAttribute("href", "/nawawi40/2");
+});
+
+test("an explicit page size follows the reader across offset aliases and section boundaries", async ({ request }) => {
+  for (const query of ["o=2&limit=2", "offset=2&limit=2"]) {
+    const page = await (await request.get("/api/v1/pages/history/2/2?" + query)).json();
+    expect(page.items.map((item: {num: string}) => item.num)).toEqual(["635", "636"]);
+    expect(page.previous).toBe("/history/2/2?o=0&limit=2");
+    expect(page.next).toBe("/history/2/2?o=4&limit=2");
+    const next = await (await request.get("/api/v1/pages" + page.next)).json();
+    expect(next.items.map((item: {num: string}) => item.num)).toEqual(["637", "638"]);
+  }
+  const opening = await (await request.get("/api/v1/pages/history/2/2?limit=2")).json();
+  expect(opening.previous).toBe("/history/2/1?limit=2");
+  const previous = await (await request.get("/api/v1/pages" + opening.previousStream)).json();
+  expect(previous.items.at(-1).num).toBe("632");
+  expect(previous.next).toBe("/history/2/2?limit=2");
+});
+
+test("each Sharḥ preview controls its own available languages", async ({page}) => {
+  await page.goto("/bukhari:1#explanations");
+  const first = page.locator("#note-sharh-87429");
+  await first.getByRole("button", {name:"Hide English"}).click();
+  await expect(first.locator(".hadith-explanation-columns > [lang=en]")).toHaveCount(0);
+  await expect(first.locator(".hadith-explanation-columns > [lang=ar]")).toBeVisible();
+  await expect(page.locator("#note-sharh-87563").getByRole("button", {name:"Hide English"})).toBeVisible();
+  await expect(page.locator("#note-sharh-85891 .language-column-toggle")).toHaveCount(0);
+  await first.getByRole("button", {name:"Show English"}).press("Enter");
+  await expect(first.locator(".hadith-explanation-columns > [lang=en]")).toBeVisible();
 });

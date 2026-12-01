@@ -1,0 +1,45 @@
+.library-shelf[data-deck] .library-volumes {
+  --deck-width: clamp(9rem, 48%, 13rem);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  max-width: 42rem;
+  margin-inline: auto;
+  gap: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-block: .65rem .35rem;
+}
+.library-shelf[data-deck] .library-volumes::-webkit-scrollbar { display: none; }
+.library-shelf[data-deck] .library-volumes::before,
+.library-shelf[data-deck] .library-volumes::after {
+  content: '';
+  flex: 0 0 calc((100% - var(--deck-width)) / 2);
+}
+.library-shelf[data-deck] .library-volume {
+  flex: 0 0 var(--deck-width);
+  scroll-snap-align: center;
+  text-align: center;
+}
+.library-shelf[data-deck] .library-book-content { display: flex; flex-direction: column; gap: .2rem; position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .library-shelf[data-deck] .library-book-content { transition: transform .18s ease-out; }
+}
+.library-shelf[data-deck] .library-volume[data-position="center"] { z-index: 1; }
+.library-shelf[data-deck] .library-book-cover {
+  box-shadow: inset 2px 0 #fff3, inset 0 -3px #0002, 0 .3rem .55rem #17203926;
+}
+.library-shelf[data-deck] .library-volume[data-position="before"] .library-book-content { transform: translateX(24%) perspective(32rem) rotateY(16deg) scale(.78); }
+.library-shelf[data-deck] .library-volume[data-position="after"] .library-book-content { transform: translateX(-24%) perspective(32rem) rotateY(-16deg) scale(.78); }
+.library-shelf[data-deck] .library-volume:not([data-position="center"]) :is(.library-book-title, .library-book-author) { visibility: hidden; }
+.library-shelf[data-deck] .library-book-title { margin-top: .75rem; }
+.library-deck-controls { display: flex; justify-content: center; align-items: center; gap: .6rem; }
+.library-deck-controls button {
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--ux-border);
+  color: var(--ux-secondary-ink); background: var(--ux-surface);
+}
+.library-deck-controls button:enabled:hover { background: var(--ux-midnight-deep); color: white; }
+.library-deck-controls button:disabled { opacity: .4; }
+.library-deck-controls [role="status"] { font-size: var(--ux-caption-size); color: var(--ux-muted); font-variant-numeric: tabular-nums; }

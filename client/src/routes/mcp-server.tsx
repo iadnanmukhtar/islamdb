@@ -1,8 +1,8 @@
 import { Title } from "@solidjs/meta";
 import { onMount, createResource, createEffect } from "solid-js";
-import { json } from "../data";
-import markup from "../public-pages/mcp.html?raw";
-import "../public-pages/mcp.css";
+import { json } from "../shared/data";
+import markup from "../features/public-pages/mcp.html?raw";
+import "../features/public-pages/mcp.css";
 
 export default function McpOverview() {
   let root!: HTMLDivElement;

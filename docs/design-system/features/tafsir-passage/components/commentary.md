@@ -1,0 +1,7 @@
+# Authored commentary
+
+Each linked ayah has a raised reference and a single numbered ending. Uthmani uses the regular Hafs face for the ayah and bold Hafs for its ending. Indo-Pak and Warsh use their own typefaces and marker conventions. A group includes every ayah in order, with the original requested ayah identified. An authored surah introduction, when supplied, precedes the article. English and Arabic use separate language columns. Their A and ض controls occupy the outer margins. English reads left to right; the original Arabic reads right to left in Kitab. The columns stack on phones. One supplied language occupies the whole reading column. An unavailable explanation retains the verse and reports the absence.
+
+The explanation preserves authored subheadings, paragraphs, Arabic quotations and numbered footnotes. Ibn Kathir 1:1 has 87 English paragraphs, six English subheadings and 138 Arabic endnotes. The Arabic contains 224 paragraphs including the endnotes. Tabari 1:1 has one Arabic article with 45 endnotes. A verse-level reflection disclosure follows the article’s own actions. Sharing identifies the work and citation. Print opens the range controls for the selected commentary.
+
+[Desktop Tabari](../evidence/local-1440-tabari.webp) · [Phone Ibn Kathir](../evidence/local-390-ibnkathir11.webp) · [Grouped passage](../evidence/local-390-group.webp) · [Unavailable explanation](../evidence/local-390-sparse.webp)

@@ -1,0 +1,34 @@
+.memorizer-welcome {
+  text-align: center;
+  padding: 3.2rem 1rem 2rem;
+}
+.memorizer-welcome > img {
+  width: 5.5rem;
+}
+.memorizer-welcome > p {
+  max-width: 42rem;
+  margin: 1rem auto;
+  color: #686b70;
+}
+.memorizer-welcome .eyebrow {
+  font-size: 0.72rem;
+  color: #248bbf;
+  font-weight: 600;
+}
+.memorizer-welcome h1 {
+  margin-bottom: 0.4rem;
+}
+.signin,
+.memorizer-welcome div a {
+  display: inline-block;
+  padding: 0.45rem 0.85rem;
+  border-radius: 0.4rem;
+  background: #eaeaf5;
+  color: #444d85;
+  text-decoration: none;
+}
+.memorizer-welcome .signin {
+  background: #1973db;
+  color: white;
+  border-radius: 1.5rem;
+}

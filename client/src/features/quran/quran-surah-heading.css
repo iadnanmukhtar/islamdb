@@ -1,0 +1,58 @@
+.quran-surah-heading .chapter-heading-title[lang="ar"] {
+  margin-left: auto;
+  text-align: right;
+}
+.book-reader-layout .quran-surah-heading {
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: .25rem;
+  color: var(--ux-secondary-ink);
+}
+.quran-surah-heading .chapter-heading-title {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+.quran-surah-heading .chapter-heading-title h2,
+.quran-surah-heading .reading-action-bar {
+  margin: 0;
+}
+.quran-surah-heading .reading-action-bar button {
+  min-width: 2rem;
+  min-height: 2rem;
+}
+.quran-surah-heading .reading-action-bar .bi {
+  font-size: 1rem;
+}
+.quran-surah-heading .quran-surah-navigation-title::after {
+  width: .4em;
+  height: .4em;
+}
+.book-reader-layout .quran-surah-heading [lang="en"] h2 {
+  display: inline-flex;
+  align-items: center;
+  font-size: calc(.933333rem * var(--chapter-font-scale, 1));
+}
+@media (max-width: 767px) {
+  .book-reader-layout .quran-surah-heading [lang="en"] h2 {
+    font-size: calc(.972rem * var(--chapter-font-scale, 1));
+  }
+}
+@font-face {
+  font-family: SurahNameV2;
+  src: url("/static/fonts/surah-name-v2.woff2") format("woff2");
+  font-display: swap;
+}
+.quran-surah-name {
+  display: inline-block;
+  flex: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+  font: 400 1.625em/1.15 SurahNameV2, serif;
+  font-feature-settings: "liga" 1, "clig" 1;
+  unicode-bidi: isolate;
+}

@@ -1,0 +1,59 @@
+import { createResource, createSignal, For, onMount, Show } from "solid-js";
+import { useLocation } from "@solidjs/router";
+import { json, type Row } from "../../shared/data";
+import { setAccountEditMode, signOut } from "./google-sign-in";
+
+export function AvatarMenu(p: { user: Row }) {
+  const location = useLocation();
+  const [failedPhoto, setFailedPhoto] = createSignal("");
+  const avatar = () => p.user.photo && p.user.photo !== failedPhoto() && p.user.photo;
+  const [editMode, setEditMode] = createSignal(false);
+  const [admin] = createResource(() => p.user.admin === true && p.user.uid, async () =>
+    json("/account/admin-link").catch(() => null));
+  onMount(() => {
+    if (p.user.admin) setEditMode(localStorage.getItem("hadithdb_edit_mode") === "1");
+    else setAccountEditMode(false);
+  });
+  const settingsPath = () => /^\/quran(?:[:/]|$)/.test(location.pathname) ? "/quran/settings" : "/settings";
+  const links = () => [
+    ["Profile", "person", "/community/mine"],
+    ["Notebook", "sticky", "/notebook"],
+    ["Bookmarks", "bookmark", "/bookmarks"],
+    ["Settings", "gear", settingsPath()],
+  ];
+  return <div class="dropdown avatar-menu">
+    <button class="site-account-trigger avatar-menu-toggle" type="button" aria-label="Profile menu"
+      aria-expanded="false" data-bs-toggle="dropdown">
+      <Show when={avatar()} fallback={<i class="bi bi-person" aria-hidden="true" />}>
+        {photo => <img class="account-avatar" src={photo()} width="32" height="32" alt=""
+          referrerpolicy="no-referrer" onError={() => setFailedPhoto(photo())} />}
+      </Show>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end ux-menu-list avatar-menu-list" aria-label="Profile menu">
+      <li class="avatar-menu-identity">
+        <small>Signed in as</small>
+        <strong dir="auto">{p.user.name || p.user.email || "User"}</strong>
+      </li>
+      <For each={links()}>{([label, icon, href]) =>
+        <li><a class="dropdown-item" href={href} aria-current={location.pathname === href ? "page" : undefined}>
+          <i class={"app-menu-icon bi bi-" + icon} aria-hidden="true" />{label}
+        </a></li>}
+      </For>
+      <Show when={admin()?.href}>{href => <>
+        <li><a class="dropdown-item avatar-menu-admin" href={href()} rel="nofollow">Admin</a></li>
+        <li class="avatar-menu-mode">
+          <label class="form-check form-switch d-flex align-items-center gap-2 ps-0 mb-0">
+            View<input class="form-check-input float-none ms-0 mt-0" type="checkbox" role="switch"
+              aria-label="Edit mode" checked={editMode()} onChange={event => {
+                setAccountEditMode(event.currentTarget.checked);
+                window.location.reload();
+              }} />Edit
+          </label>
+        </li>
+      </>}</Show>
+      <li class="avatar-menu-signout"><button type="button" class="dropdown-item" onClick={signOut}>
+        <i class="app-menu-icon bi bi-box-arrow-right" aria-hidden="true" />Sign out
+      </button></li>
+    </ul>
+  </div>;
+}

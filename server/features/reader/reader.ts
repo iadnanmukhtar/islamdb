@@ -1,0 +1,116 @@
+import { tafsirPassage } from "../quran/tafsirPassage.js";
+import { tafsirContents } from "../quran/tafsirContents.js";
+import { required, rows, settings, type Page } from "../../db.js";
+import { quranSubdivisions } from "../quran/quranSubdivisions.js";
+import { book, catalog } from "../library/books.js";
+import { mushaf, passage } from "../quran/passages.js";
+import { headingPath } from "../hadith/hadithNavigation.js";
+import { historySequence } from "../hadith/historySequence.js";
+import { hadith } from "../hadith/hadith.js";
+import { contents } from "./contents.js";
+import { sharh } from "../sharh/sharh.js";
+
+export async function reader(
+  parts: string[],
+  page: Page,
+  sourceBook?: string,
+): Promise<unknown> {
+  const [first, second, ...rest] = parts;
+  if (!first || (first === "books" && !second)) return catalog(page);
+  if (first === "sharh")
+    return second
+      ? sharh(second, rest, page, sourceBook)
+      : catalog(page, "sharh");
+  if (first === "quran" && second === "page" && rest.length === 1)
+    return mushaf(rest[0]);
+  const tafsir = first === "quran" && second === "tafsir",
+    compare = first === "quran" && second === "translations";
+  if ((tafsir || compare) && !rest.length)
+    return catalog(page, tafsir ? "tafsir" : "trans");
+  const ref = parts.at(-1)?.match(/^(?:quran|passage):(\d+):(\d+)(?:-(\d+))?$/);
+  const tafsirEntry = (surah: string, ayah: string, end = ayah) =>
+    tafsirPassage(rest[0], Number(surah), Number(ayah), Number(end));
+  if (tafsir && ref && parts.length === 4)
+    return tafsirEntry(ref[1], ref[2], ref[3]);
+  if (
+    ref &&
+    (parts.length === 1 ||
+      (first === "quran" && !tafsir && parts.length === 3))
+  )
+    return passage(
+      ref[1],
+      ref[2],
+      ref[3] || ref[2],
+      page,
+      compare ? undefined : second,
+      compare ? "compare" : "trans",
+    );
+  if (compare && rest.length === 2 && rest.every((p) => /^\d+$/.test(p)))
+    return passage(rest[0], rest[1], rest[1], page, undefined, "compare");
+  const division = parts.at(-2);
+  const divisionNumber = parts.at(-1);
+  if (first === "quran" && (division === "juz" || division === "manzil") &&
+      divisionNumber && /^\d+$/.test(divisionNumber) &&
+      (parts.length === 3 || (!tafsir && !compare && parts.length === 4) || (tafsir && parts.length === 5))) {
+    const entry = required((await quranSubdivisions()).find(r=>r.kind===division && Number(r.number)===Number(divisionNumber)));
+    const [surah, ayah] = String(entry.start).split(":");
+    if(tafsir && division==="manzil")return {canonicalHref:"/quran/tafsir/"+encodeURIComponent(rest[0])+"/"+surah};
+    const section=required((await rows(`SELECT h2 FROM toc WHERE bookId=(SELECT id FROM books WHERE alias='quran') AND level=2 AND quran_subdivision IS NULL AND h1=? AND CAST(SUBSTRING_INDEX(start,':',-1) AS UNSIGNED)<=? AND CAST(SUBSTRING_INDEX(end,':',-1) AS UNSIGNED)>=? ORDER BY ordinal LIMIT 1`,[surah,ayah,ayah]))[0]);
+    if(tafsir)return tafsirEntry(surah,String(Number(section.h2)));
+    if(parts.length===4)await book(second,"trans");
+    return {canonicalHref:"/quran/"+(parts.length===4?encodeURIComponent(second)+"/":"")+surah+"/"+Number(section.h2)};
+  }
+  if(tafsir && rest.length===2 && /^\d+$/.test(rest[1])){
+    const owner=await book(rest[0],"tafsir");
+    const first=required((await rows("SELECT ayahFrom FROM hadiths_commentary WHERE bookId=? AND surah=? ORDER BY ayahFrom,passageNum,id LIMIT 1",[owner.id,rest[1]]))[0]);
+    return tafsirEntry(rest[1],String(first.ayahFrom));
+  }
+  if (tafsir && rest.length === 3 && rest.slice(1).every(p => /^\d+$/.test(p)))
+    return tafsirEntry(rest[1], rest[2]);
+  if (tafsir && rest.length === 1) return tafsirContents(rest[0]);
+  if (tafsir) return contents(rest[0], rest.slice(1), page, "tafsir");
+  if (
+    first === "quran" &&
+    second !== "introduction" &&
+    second &&
+    !/^\d+$/.test(second)
+  )
+    return contents(second, rest, page, "trans");
+  const record = first.match(/^([^:]+):(.+)$/);
+  if (record && parts.length === 1) {
+    const result = await hadith(record[1], record[2]);
+    const { book: owner, item } = result;
+    if (owner.type !== "sirah") return result;
+
+    const chapter = String(Number(item.h1));
+    const section = item.h2 == null ? null : Number(item.h2);
+    const groups = await historySequence(owner.id, owner.alias, chapter);
+    const group = required(groups.find(g => g.section === section &&
+      item.ordinal >= g.firstOrdinal && item.ordinal <= g.lastOrdinal));
+    const withinGroup = section == null
+      ? "h2 IS NULL AND ordinal BETWEEN ? AND ? AND (ordinal,id) < (?,?)"
+      : "h2=? AND (COALESCE(numInChapter,-1),ordinal,id) < (?,?,?)";
+    const bounds = section == null
+      ? [group.firstOrdinal, group.lastOrdinal]
+      : [section, item.numInChapter ?? -1];
+    const [position] = await rows(
+      `SELECT COUNT(*) n FROM hadiths WHERE bookId=? AND h1=? AND ${withinGroup}`,
+      [owner.id, chapter, ...bounds, item.ordinal, item.id],
+    );
+    const size = page.explicitLimit ? page.size : Number(settings.search?.itemsPerPage || 50);
+    const offset = Math.floor(Number(position.n) / size) * size;
+    const path = new URL(group.href, "http://localhost");
+    const readingPage = await contents(owner.alias, path.pathname.split("/").slice(2), {
+      size, offset, explicitLimit: page.explicitLimit, passage: path.searchParams.get("passage") || undefined,
+    });
+    if (offset) path.searchParams.set("o", String(offset));
+    if (page.explicitLimit) path.searchParams.set("limit", String(size));
+    const headings = await rows(
+      "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
+      [owner.id, item.h1, item.h2],
+    );
+    const context = headings.map(h => ({ ...h, href: section == null ? group.href : headingPath(owner.alias, h) }));
+    return { ...result, context, readingPage, readingPageUrl: path.pathname + path.search };
+  }
+  return contents(first, parts.slice(1), page);
+}

@@ -1,0 +1,110 @@
+import { Router } from "express";
+import { HttpError, pageOf, settings as appSettings } from "../../db.js";
+import { shared } from "../../shared.js";
+import { sendPublic } from "../../http/sendPublic.js";
+import { articles } from "../community/articles.js";
+import { hadithOutline } from "../hadith/hadithNavigation.js";
+import { catalog } from "../library/books.js";
+import { search } from "../search/searchService.js";
+import { sharhOutline } from "../sharh/sharh.js";
+import { communityPage, initialize } from "../study/studyGateway.js";
+import { reader } from "./reader.js";
+
+export const readerRoutes = Router();
+
+readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) =>
+  sendPublic(res, await sharhOutline(req.params.alias, typeof req.query.book === "string" ? req.query.book : undefined)),
+);
+readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
+  sendPublic(res, await hadithOutline(req.params.alias, req.params.chapter)),
+);
+readerRoutes.get("/pages{/*path}", async (req, res) => {
+  const parts = req.params.path || [];
+  const bookHeading =
+    parts.length > 1 &&
+    /^\d+(?:\.\d+)?$/.test(parts[1]) &&
+    !["quran", "sharh"].includes(parts[0]);
+  const page = pageOf({
+    ...req.query,
+    limit:
+      req.query.limit ??
+      (bookHeading
+        ? String(appSettings.search?.itemsPerPage || 50)
+        : undefined),
+    offset: req.query.offset ?? req.query.o,
+  });
+  if (bookHeading && typeof req.query.passage === "string") page.passage = req.query.passage;
+  if ((bookHeading || parts[0] === "sharh" || (parts.length === 1 && parts[0].includes(":"))) && req.query.limit !== undefined) page.explicitLimit = true;
+  if (
+    bookHeading &&
+    req.query.o !== undefined &&
+    req.query.offset === undefined
+  ) {
+    page.requestedOffset = page.offset;
+    page.offset = Math.floor(page.offset / page.size) * page.size;
+  }
+  if (
+    (!parts.length || parts.join("/") === "quran") &&
+    req.query.q !== undefined
+  ) {
+    res.json(
+      await search(
+        req.query.q,
+        parts[0] === "quran" && !req.query.b && !req.query.tafsir && !req.query.corpus && !req.query.book ? { ...req.query, b: ["quran", "tafsir"] } : req.query,
+        page,
+      ),
+    );
+    return;
+  }
+  if (parts.join("/") === "books" && req.query.type !== undefined) {
+    if (
+      typeof req.query.type !== "string" ||
+      !["hadith", "sirah", "tafsir", "trans", "sharh", "quran"].includes(
+        req.query.type,
+      )
+    )
+      throw new HttpError(400, "Unknown collection");
+    sendPublic(res, await catalog(page, req.query.type));
+    return;
+  }
+  if (parts[0] === "blog" && parts.length <= 2) {
+    res.json(await articles(parts[1], page));
+    return;
+  }
+  if (parts[0] === "community") {
+    res.json(await communityPage(parts, req));
+    return;
+  }
+  const route = parts.join("/");
+  if (
+    ["settings", "quran/settings", "bookmarks", "quran/review"].includes(route)
+  ) {
+    await initialize();
+    const user = await shared("./lib/GoogleAuth").verifyRequest(req);
+    const settings = user
+      ? await shared("./lib/UserSettings").getSettings(user.uid)
+      : {};
+    if (route === "quran/review")
+      res.json({
+        signedIn: !!user,
+        progress: user
+          ? await shared("./lib/QuranAyahMemorization").progress(user.uid)
+          : null,
+      });
+    else
+      res.json(
+        route === "bookmarks"
+          ? { bookmarks: settings.bookmarks || {} }
+          : { settings },
+      );
+    return;
+  }
+  sendPublic(
+    res,
+    await reader(
+      parts,
+      page,
+      typeof req.query.book === "string" ? req.query.book : undefined,
+    ),
+  );
+});

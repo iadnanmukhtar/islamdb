@@ -1,21 +1,12 @@
-import { bookCatalog } from "./services/bookCatalog.js";
-import { hadithOutline } from "./services/hadithNavigation.js";
-import { libraryHome, randomReading } from "./services/libraryHome.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
-import { createHash } from "node:crypto";
-import {
-  HttpError,
-  integer,
-  pageOf,
-  rows,
-  settings as appSettings,
-} from "./db.js";
-import { articles, catalog, mushaf, reader, sharhOutline } from "./services/reader.js";
+import { HttpError, settings as appSettings } from "./db.js";
 import { shared } from "./shared.js";
-import { search } from "./services/searchService.js";
-import { quranResource } from "./services/quran.js";
-import { study, communityPage, initialize } from "./services/studyGateway.js";
+import { initialize, initializeDomain, study } from "./features/study/studyGateway.js";
+import { libraryRoutes } from "./features/library/routes.js";
+import { quranRoutes } from "./features/quran/routes.js";
+import { searchRoutes } from "./features/search/routes.js";
+import { readerRoutes } from "./features/reader/routes.js";
 
 process.env.CACHE_DISK = "false";
 export const app = express();
@@ -28,7 +19,6 @@ app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   });
   next();
 });
-const initializeDomain: express.RequestHandler = async (_req,_res,next) => {await initialize();next();};
 app.use((req,res,next)=>{
   if(req.path === "/.well-known/webfinger" || req.path.startsWith("/activitypub/"))
     return initialize().then(()=>shared("./routes/activitypub")(req,res,next)).catch(next);
@@ -57,14 +47,6 @@ app.get(["/quran/api/proxy/quran-audio/:resource","/api/v1/proxy/quran-audio/:re
 });
 const api = express.Router();
 app.use("/api/v1", api);
-function sendPublic(res: express.Response, data: unknown) {
-  const body = JSON.stringify(data);
-  res.set({
-    ETag: '"' + createHash("sha256").update(body).digest("base64url") + '"',
-    "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
-  });
-  res.type("application/json").send(body);
-}
 api.get("/announcements/masjidalhusna",async (_req,res)=>{
   const upstream=await fetch("https://masjidal.com/api/v2/masjids/5AvPx2KX?date_end=2024-06-21&date_start=2024-06-11&expand=slideshow,announcements",{signal:AbortSignal.timeout(8000)});
   if(!upstream.ok) throw new HttpError(503,"Announcements unavailable");
@@ -81,167 +63,10 @@ api.get("/account/config", (_req, res) => {
       appSettings.google?.clientId || appSettings.google?.client_id || "",
   });
 });
-api.get("/catalog/:collection", async (req, res) => {
-  if (!["hadith", "history", "sharh", "tafsir", "translation", "mushaf"].includes(req.params.collection))
-    throw new HttpError(404, "Unknown collection");
-  sendPublic(res, await bookCatalog(req.params.collection));
-});
-api.get("/library/:area", async (req, res) => {
-  if (!["hadith", "quran"].includes(req.params.area))
-    throw new HttpError(404, "Unknown library");
-  res.json(await libraryHome(req.params.area === "quran"));
-});
-api.get("/library-reminder", async (_req, res) =>
-  res.json(await randomReading()),
-);
-api.get("/sunnah", async (req, res) => {
-  await initialize();
-  const reminder = await shared("./lib/SunnahReminder").get({
-    day: req.query.day,
-    id: req.query.id,
-    another: req.query.another === "1",
-  });
-  const format = shared("./lib/Utils").heroReadingText;
-  res.json(
-    reminder && {
-      ...reminder,
-      arabic: format(reminder.body),
-      english: format(reminder.body_en),
-    },
-  );
-});
 api.get("/health", (_req, res) => {
   res.json({ service: "IslamDB", apiVersion: 1 });
 });
-api.get("/search", async (req, res) => {
-  res.json(await search(req.query.q, req.query, pageOf(req.query)));
-});
-api.get("/reader/quran/drawer", initializeDomain, (req, res, next) =>
-  shared("./lib/QuranNavigationRail").data(req, res, next));
-api.get("/reader/quran/navigate", initializeDomain, (req, res, next) =>
-  shared("./lib/QuranNavigationRail").navigate(req, res, next));
-api.get("/reader/quran/page-data/:page", async (req, res) => {
-  sendPublic(res, await mushaf(req.params.page));
-});
-api.get("/reader/quran/page-batch/:pages", async (req, res) => {
-  const pages = req.params.pages.split(",");
-  if (pages.length > 5)
-    throw new HttpError(400, "Request at most five pages at once");
-  sendPublic(res, await Promise.all(pages.map(mushaf)));
-});
-api.get("/reader/quran/audio/:surah/:ayah", async (req, res) => {
-  const s = integer(req.params.surah, 1, 114),
-    a = integer(req.params.ayah, 0, 286);
-  sendPublic(
-    res,
-    await rows(
-      `SELECT r.slug,r.reciter_name,t.audio_url,g.start_ms,g.end_ms FROM quran_recitation_segments g
-    JOIN quran_recitations r ON r.id=g.recitation_id AND r.enabled=1 JOIN quran_recitation_tracks t ON t.recitation_id=r.id
-    AND t.surah=g.surah WHERE g.surah=? AND g.ayah=? ORDER BY r.ordinal,r.id`,
-      [s, a],
-    ),
-  );
-});
-api.use("/reader/quran", async (req, res) => {
-  if (req.method !== "GET" && req.method !== "HEAD")
-    throw new HttpError(405, "Read-only resource");
-  sendPublic(res, await quranResource(req));
-});
-api.get("/reader/sharh/:alias/outline", async (req, res) =>
-  sendPublic(res, await sharhOutline(req.params.alias, typeof req.query.book === "string" ? req.query.book : undefined)),
-);
-api.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
-  sendPublic(res, await hadithOutline(req.params.alias, req.params.chapter)),
-);
-api.get("/reader/autocomplete", async (req, res) => {
-  res.json(await search(req.query.q, {}, { size: 8, offset: 0 }));
-});
-api.get("/pages{/*path}", async (req, res) => {
-  const parts = req.params.path || [];
-  const bookHeading =
-    parts.length > 1 &&
-    /^\d+(?:\.\d+)?$/.test(parts[1]) &&
-    !["quran", "sharh"].includes(parts[0]);
-  const page = pageOf({
-    ...req.query,
-    limit:
-      req.query.limit ??
-      (bookHeading
-        ? String(appSettings.search?.itemsPerPage || 50)
-        : undefined),
-    offset: req.query.offset ?? req.query.o,
-  });
-  if (
-    bookHeading &&
-    req.query.o !== undefined &&
-    req.query.offset === undefined
-  )
-    page.offset = Math.floor(page.offset / page.size) * page.size;
-  if (
-    (!parts.length || parts.join("/") === "quran") &&
-    req.query.q !== undefined
-  ) {
-    res.json(
-      await search(
-        req.query.q,
-        parts[0] === "quran" ? { ...req.query, corpus: "quran" } : req.query,
-        page,
-      ),
-    );
-    return;
-  }
-  if (parts.join("/") === "books" && req.query.type !== undefined) {
-    if (
-      typeof req.query.type !== "string" ||
-      !["hadith", "sirah", "tafsir", "trans", "sharh", "quran"].includes(
-        req.query.type,
-      )
-    )
-      throw new HttpError(400, "Unknown collection");
-    sendPublic(res, await catalog(page, req.query.type));
-    return;
-  }
-  if (parts[0] === "blog" && parts.length <= 2) {
-    res.json(await articles(parts[1], page));
-    return;
-  }
-  if (parts[0] === "community") {
-    res.json(await communityPage(parts, req));
-    return;
-  }
-  const route = parts.join("/");
-  if (
-    ["settings", "quran/settings", "bookmarks", "quran/review"].includes(route)
-  ) {
-    await initialize();
-    const user = await shared("./lib/GoogleAuth").verifyRequest(req);
-    const settings = user
-      ? await shared("./lib/UserSettings").getSettings(user.uid)
-      : {};
-    if (route === "quran/review")
-      res.json({
-        signedIn: !!user,
-        progress: user
-          ? await shared("./lib/QuranAyahMemorization").progress(user.uid)
-          : null,
-      });
-    else
-      res.json(
-        route === "bookmarks"
-          ? { bookmarks: settings.bookmarks || {} }
-          : { settings },
-      );
-    return;
-  }
-  sendPublic(
-    res,
-    await reader(
-      parts,
-      page,
-      typeof req.query.book === "string" ? req.query.book : undefined,
-    ),
-  );
-});
+api.use(libraryRoutes, searchRoutes, quranRoutes, readerRoutes);
 api.use(study);
 app.use((_req, res) => {
   res

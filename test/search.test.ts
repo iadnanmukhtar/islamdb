@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 process.env.ISLAMDB_MYSQL_URL ||= "mysql://test@127.0.0.1/islamdb_test";
 const { normalize, snippet, toDocument } =
-  await import("../server/services/searchService.js");
+  await import("../server/features/search/searchService.js");
 const { publicArticle } = await import("../server/shared.js");
 test("normalizes vocalized search while keeping the original text and escaped snippet", () => {
   assert.equal(normalize("إِلَى الْمَدِينَةِ"), "الي المدينه");

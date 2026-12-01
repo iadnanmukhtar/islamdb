@@ -1,0 +1,182 @@
+.hadith-record {
+  padding: 0.5rem 0 1.2rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+}
+.hadith-record h2 {
+  font-size: 1.35rem;
+  margin: 0.75rem 0;
+}
+.hadith-metadata,
+[data-section-url],
+.footnote-item,
+.footnote-ref {
+  scroll-margin-top: 8rem;
+}
+.hadith-metadata {
+  margin: 2rem 0;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+.hadith-metadata > div {
+  padding: 0.45rem 0;
+}
+.chapter-stream > section > section {
+  padding-bottom: 1rem;
+}
+.hadith-record .hadith-narrator a {
+  color: #185d96;
+}
+a.hadith-detail-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  vertical-align: middle;
+  text-decoration: none;
+}
+
+main.hadith-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-start: .8rem; }
+.hadith-contents-layout .ux-page-title { margin: 0; }
+:is(.hadith-contents-layout, .sharh-contents) .toc-arabic-title { font-family: Kitab, serif; font-size: 1.577rem; }
+@media (min-width: 992px) {
+  main.hadith-contents-layout {
+    padding-inline: 6.6667vw .9vw;
+    column-gap: 8.2vw;
+  }
+  .hadith-contents-layout.row > aside { width: 25vw; padding-block-start: 0; }
+  .hadith-contents-layout .ux-rail-title { margin-inline: 0; }
+  .hadith-contents-layout aside .book-contents-search { margin-block-start: 0; }
+}
+@media (max-width: 575.98px) {
+  main.hadith-contents-layout.ux-book-toc { padding-block-start: 1.2rem; }
+  :is(.hadith-contents-layout, .sharh-contents) .toc-arabic-title { font-size: 1.485rem; }
+  .hadith-contents-layout section > .book-contents-search { margin-block: 0 1rem; }
+}
+.hadith-contents-layout > aside { display:flex; flex-direction:column; overflow:hidden; }
+.hadith-contents-layout > aside nav { overflow:auto; }
+.hadith-contents-layout .book-contents-search { margin-block: .5rem; }
+.hadith-contents-layout .book-contents-search input { margin: 0; }
+.book-contents-reminder { margin-block:2rem; }
+@media(max-width:991.98px) {
+  .hadith-contents-layout > aside { display:none; }
+  .collection-nav:has(.collection-mobile) .collection-mobile { display:flex; width:100%; align-items:center; justify-content:space-between; }
+  .collection-mobile select { display:block; }
+}
+
+.book-reader-layout .chapter-breadcrumbs,
+.book-reader-layout .passage-section-heading {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: .75rem;
+}
+.book-reader-layout .chapter-breadcrumbs { margin: .65rem 0; }
+.book-reader-layout .passage-section-heading h2,
+.book-reader-layout .passage-section-heading h3 { font-size: 1.25rem; line-height: 1.5; }
+.book-reader-layout .passage-section-heading a { color: inherit; text-decoration: none; }
+.chapter-heading-block, .book-reader-layout .hadith-record { scroll-margin-top: 8rem; }
+.chapter-introduction { margin-block: .65rem; }
+.chapter-rail strong { display: block; margin: .45rem 0; }
+.book-reader-layout .chapter-rail-book { font-weight: 650; text-transform: uppercase; }
+.book-reader-layout .chapter-rail-subheading { padding-inline-start: 1.35rem; }
+.chapter-sections details > div { width: min(56rem, 95vw); }
+.chapter-sections table { width: 100%; border-collapse: collapse; }
+.chapter-sections td { padding: .35rem; border-bottom: 1px solid var(--line); }
+.chapter-sections tr[aria-current] { background: #edf0f5; }
+.chapter-sections td[lang="ar"] { font: 1.1rem/1.55 Kitab, serif; }
+.chapter-sections td a { padding: 0; }
+@media (max-width: 767px) {
+  .book-reader-layout .chapter-breadcrumbs, .book-reader-layout .passage-section-heading {
+    grid-template-columns: minmax(0,1fr); gap: .25rem;
+  }
+}
+
+.hadith-contents-layout > aside nav {
+  display:block;
+  position:static;
+  height:auto;
+  min-height:0;
+  background:transparent;
+  border:0;
+}
+.hadith-contents-layout > aside nav a {
+  display:block;
+  width:100%;
+  padding:.35rem .7rem;
+  font-size:.9rem;
+  line-height:1.4;
+  font-weight:500;
+}
+.hadith-contents-table { border-collapse: collapse; width: 100%; }
+.hadith-contents-table td {
+  padding: .6rem .5rem;
+  border-bottom: 1px solid var(--ux-border);
+  color: var(--ux-text);
+  font: 500 15px/1.5 var(--ux-font-ui);
+  overflow-wrap: anywhere;
+}
+.hadith-contents-table .book-outline-number { white-space: nowrap; }
+:is(.hadith-contents-layout, .sharh-contents) .toc-section-row td { font-size: 13px; font-weight: 400; padding-inline-start: var(--toc-section-indent); }
+:is(.hadith-contents-layout, .sharh-contents) .hadith-contents-table td.hadith-start-number {
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding-inline: .35rem;
+}
+:is(.hadith-contents-layout, .sharh-contents) #toc:has(.toc-start-column) { table-layout: auto; }
+:is(.hadith-contents-layout, .sharh-contents) #toc .toc-start-column { width: 1%; }
+:is(.hadith-contents-layout, .sharh-contents) .toc-section-row td[lang="ar"] { font-size: 1rem; }
+.hadith-contents-layout .book-language-controls { margin-block: .5rem; }
+.book-contents-reminder .passage-columns > :only-child { grid-column: 1 / -1; }
+.hadith-contents-layout .ux-rail-title { font-size: 1.12rem; font-weight: 500; }
+.book-contents-reminder > h3 { margin: 0 0 .5rem; font: 500 max(16.2px, .933333rem)/1.18 var(--ux-font-ui); }
+.book-introduction [id^="article-"] {scroll-margin-top:8rem; margin:1.5rem 0;}
+@media(max-width:991.98px) {
+  .collection-nav:has(+ .hadith-contents-layout) {min-height:0; padding:.15rem .25rem;}
+  .collection-nav:has(+ .hadith-contents-layout) .collection-mobile {padding:0; margin:0; }
+  .collection-nav:has(+ .hadith-contents-layout) select {width:auto; font-weight:500; margin-left:auto; }
+  .hadith-contents-layout {padding-inline:1.5rem;}
+}
+
+.chapter-heading-title > :is(h2,h3),
+.chapter-heading-title > .reading-actions,
+.chapter-heading-block > .hadith-explanation-actions .reading-actions { display: inline; }
+.chapter-heading-title:not(:has(+ .chapter-heading-title)):first-child { grid-column: 1 / -1; }
+.book-reader-layout .chapter-heading-title h2 { font-size: 1.52rem; }
+.book-reader-layout .chapter-heading-title[lang="en"] h3 { font-size: .98rem; }
+.book-reader-layout .chapter-heading-title[lang="ar"] h3 { font-size: 1.5rem; }
+.chapter-heading-block .hadith-explanation-actions .reading-action-bar { display: flex; justify-content: flex-start; gap: .15rem; }
+.chapter-hide-en-notes .chapter-introduction > [lang="en"],
+.chapter-hide-ar-notes .chapter-introduction > [lang="ar"] { display: none; }
+.chapter-note-languages button {
+  font-size: .75rem; padding: .1rem .55rem; color: white;
+  background: #6c757d; border: 1px solid #6c757d; border-radius: .3rem;
+}
+.chapter-stream .hadith-record > h2[lang="ar"] { font: 1.4rem/1.6 Kitab,serif; }
+.chapter-stream .hadith-record > h2:not([lang]) { font-size: .94rem; }
+@media (max-width: 767px) {
+  .chapter-sections details > div { left: 0; transform: none; }
+}
+
+.book-contents-reminder .passage-heading > a {
+  text-decoration:none;
+  font-weight:500;
+}
+.book-contents-reminder .passage-heading > a:hover {text-decoration:underline;}
+.book-contents-reminder .passage-heading > a[lang="ar"] {
+  margin-inline-start:0;
+  margin-left:auto;
+  text-align:right;
+  font:1.35rem/1.65 Kitab,serif;
+}
+@media(max-width:767.98px) {
+  .book-contents-reminder .passage-heading {display:grid; grid-template-columns:minmax(0,1fr); gap:.25rem;}
+  .book-contents-reminder .passage-heading > a[lang="ar"] {width:100%;}
+}
+
+/* Scroll tracking and browser history must settle on the selected page immediately. */
+html:has(.chapter-stream) { scroll-behavior: auto; }

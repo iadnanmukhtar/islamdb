@@ -5,9 +5,9 @@ import {
   searchClient,
   toDocument,
   type Document,
-} from "../server/services/searchService.js";
-import { acquirePublicationLock } from "../server/services/communityIndex.js";
-import { sources } from "../server/services/sources.js";
+} from "../server/features/search/searchService.js";
+import { acquirePublicationLock } from "../server/features/community/communityIndex.js";
+import { sources } from "../server/features/search/sources.js";
 
 const meili = searchClient("write");
 const sample = process.argv.includes("--sample");

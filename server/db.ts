@@ -16,7 +16,8 @@ export const pool = mysql.createPool({
   ...connection,
   connectionLimit: 6,
   timezone: "Z",
-  charset: "utf8mb4",
+  // Match corpus text columns when domain queries combine textual references and numeric IDs.
+  charset: "utf8mb4_unicode_ci",
   supportBigNumbers: true,
   bigNumberStrings: true,
   multipleStatements: false,
@@ -51,6 +52,9 @@ export function integer(value: unknown, min: number, max: number) {
   return Number(value);
 }
 export interface Page {
+  passage?: string;
+  requestedOffset?: number;
+  explicitLimit?: boolean;
   size: number;
   offset: number;
 }

@@ -1,0 +1,5 @@
+.book-heading-rail .book-heading-list { display:block; position:static; }
+.reader-rail.book-heading-rail, .hadith-detail-rail.book-heading-rail { display:flex; flex-direction:column; }
+.reader-rail.book-heading-rail > nav, .hadith-detail-rail.book-heading-rail > nav { overflow:auto; min-height:0; }
+@media(max-width:991px) { .hadith-detail-rail.book-heading-rail { display:none; } }
+@media(max-width:800px) { .reader-rail.book-heading-rail { display:none; } }

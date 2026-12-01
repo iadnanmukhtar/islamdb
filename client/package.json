@@ -12,12 +12,12 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@hadithdb/quran-review-core": "file:../../hadithdb/packages/quran-review-core",
     "@solidjs/meta": "^0.29.8",
     "@solidjs/router": "^0.15.4",
     "@solidjs/start": "^1.5.1",
     "autoprefixer": "^10.7.0",
     "bootstrap": "5.3.9",
-    "bootstrap-icons": "^1.13.2",
     "dexie": "^4.4.7",
     "html-to-image": "^1.11.13",
     "markdown-it": "^15.0.3",

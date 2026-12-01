@@ -1,0 +1,175 @@
+.ui-dialog.ayah-dialog {
+  width: min(1140px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100dvh - 3rem);
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--bs-body-bg);
+  font: 400 1rem/1.5 var(--ux-font-ui);
+  text-align: start;
+}
+.ayah-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.ayah-dialog-header,
+.ayah-dialog-heading,
+.ayah-dialog-header nav,
+.ayah-dialog-heading [role="group"] {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.ayah-dialog-header,
+.ayah-dialog-heading {
+  justify-content: space-between;
+}
+.ayah-dialog-header {
+  flex: none;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.ayah-dialog-header h2 {
+  font: 600 1.15rem/1.35 var(--ux-font-ui);
+  margin: 0;
+}
+.ayah-dialog-body {
+  padding: 1rem;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ayah-dialog-header nav :is(button, a) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+.ayah-dialog-heading {
+  padding: 0.5rem 0.65rem;
+  margin-block: 0.75rem;
+  font-size: 0.95rem;
+}
+.ayah-dialog-heading button[aria-pressed="true"] {
+  background: var(--ux-secondary-fill);
+  font-weight: 600;
+}
+.ayah-dialog-tafsir-switcher {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  padding-inline: 1rem;
+}
+.ayah-dialog-tafsir-switcher .commentary-book-switcher {
+  margin-bottom: 0;
+  position: relative;
+  top: auto;
+}
+.ayah-dialog-hero {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  box-shadow: 0 0.25rem 0.75rem #0001;
+}
+.ayah-dialog-hero-translation {
+  font-size: var(--section-english);
+  line-height: var(--section-body-leading);
+  margin-top: 0.7rem;
+}
+.ayah-dialog-hero-translation .prose,
+.ayah-dialog-hero-translation p {
+  display: inline;
+  margin: 0;
+}
+.ayah-translation-entry {
+  padding: 0.65rem 0.2rem;
+  border-bottom: 1px solid var(--line);
+}
+.ayah-translation-entry summary {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  list-style: none;
+}
+.ayah-translation-entry summary::-webkit-details-marker {
+  display: none;
+}
+.ayah-translation-entry[open] summary > .bi {
+  transform: rotate(90deg);
+}
+.ayah-translation-entry summary small {
+  color: var(--ux-secondary-ink);
+  line-height: 1.3;
+}
+.ayah-translation-entry summary button {
+  background: transparent;
+  border: 0;
+  padding: 0.3rem;
+  color: var(--ux-secondary-ink);
+}
+.ayah-translation-entry summary button[aria-pressed="true"] {
+  color: #ae303f;
+}
+.ayah-dialog .ayah-translation-entry .prose,
+.ayah-dialog .tafsir-commentary .prose {
+  display: block;
+  margin: 0.6rem 0 0;
+}
+.ayah-dialog .ayah-translation-entry .prose > p,
+.ayah-dialog .tafsir-commentary .prose > p {
+  display: block;
+  margin: 0.3rem 0;
+}
+.ayah-dialog [data-script="body_indopak"] {
+  font-family: QuranIndoPak, serif;
+}
+.ayah-dialog [data-script="body_warsh"] {
+  font-family: QuranWarsh, serif;
+}
+@media (max-width: 575.98px) {
+  .ui-dialog.ayah-dialog {
+    width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+  .ayah-dialog-header,
+  .ayah-dialog-body {
+    padding: 0.65rem;
+  }
+  .ayah-dialog-header nav {
+    gap: 0.2rem;
+  }
+  .ayah-translation-entry summary {
+    flex-wrap: wrap;
+  }
+  .ayah-translation-entry summary small {
+    flex-basis: 100%;
+  }
+}
+@media (min-width: 576px) {
+  .ui-dialog.ayah-dialog {
+    width: 540px;
+  }
+}
+@media (min-width: 768px) {
+  .ui-dialog.ayah-dialog {
+    width: 720px;
+  }
+}
+@media (min-width: 992px) {
+  .ui-dialog.ayah-dialog {
+    width: 960px;
+  }
+}
+@media (min-width: 1200px) {
+  .ui-dialog.ayah-dialog {
+    width: 1140px;
+  }
+}
+@media (min-width: 1400px) {
+  .ui-dialog.ayah-dialog {
+    width: 1320px;
+  }
+}

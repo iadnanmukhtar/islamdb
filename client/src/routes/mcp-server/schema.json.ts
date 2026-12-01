@@ -1,4 +1,4 @@
-import { request } from "../../data";
+import { request } from "../../shared/data";
 export async function GET() {
   const { data } = await request("/mcp-schema");
   return Response.json(data, {

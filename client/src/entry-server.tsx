@@ -13,7 +13,7 @@ export default createHandler(
             <meta name="theme-color" content="#202e54" />
             <link rel="manifest" href="/manifest.webmanifest" />
             <link rel="stylesheet" href="/static/vendor/bootstrap.min.css" />
-            {["kitab","hafs","ux-foundations","ivory","home-library","book-toc"].map(file=><link rel="stylesheet" href={"/static/css/"+file+".css"}/>)}{p.assets}
+            {["kitab","hafs","ux-foundations","ivory","home-library","book-carousel","book-toc"].map(file=><link rel="stylesheet" href={"/static/css/"+file+".css"}/>)}{p.assets}
           </head>
           <body>
             <div id="app">{p.children}</div>

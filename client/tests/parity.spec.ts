@@ -2,10 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ context }) => {
   await context.addInitScript(() =>
-    localStorage.setItem(
-      "unlocked-sunnah-day",
-      String(Math.floor((Date.now() - 5 * 36e5) / 864e5)),
-    ),
+    sessionStorage.setItem("sunnah-seen", "1"),
   );
 });
 for (const width of [390, 1440]) {
@@ -42,6 +39,12 @@ for (const width of [390, 1440]) {
       await expect(
         page.locator('.catalog-rows a[href="/quran/page/1?script=warsh"]'),
       ).toBeVisible();
+      await expect(page.locator(".site-mode-switcher")).toHaveCount(0);
+      await page.locator('.catalog-rows a[href="/quran/page/1?script=warsh"]').click();
+      await expect(page.getByRole("button", { name: "Navigate Quran" })).toBeVisible();
+      await page.goBack();
+      await expect(page.getByRole("heading", { name: "Quran Mushafs" })).toBeVisible();
+      await expect(page.locator(".site-mode-switcher")).toHaveCount(0);
     },
   );
 }
@@ -49,14 +52,15 @@ test("Practice reveals and hides words without leaving the printed page", async 
   page,
 }) => {
   await page.goto("/quran/page/42?memorize");
-  const hidden = page.locator(".practice-word.concealed");
+  const sheet = page.locator('[data-mushaf-page="42"]');
+  const hidden = sheet.locator(".quran-practice-word.concealed");
   const count = await hidden.count();
   expect(count).toBeGreaterThan(10);
   await hidden.first().click();
   await expect(hidden).toHaveCount(count - 1);
-  await page.getByRole("button", { name: "View all words" }).click();
+  await sheet.locator("header").getByRole("button", { name: "View all words" }).click();
   await expect(hidden).toHaveCount(0);
-  await page.getByRole("button", { name: "Hide one ayah" }).click();
+  await sheet.locator("footer").getByRole("button", { name: "Hide one ayah" }).click();
   await expect(hidden.first()).toBeVisible();
   await expect(page).toHaveURL(/page\/42\?memorize$/);
 });
@@ -79,12 +83,12 @@ test("Mushaf opens the facing pages around page 42 and advances by a spread", as
   await page.goto("/quran/page/42");
   await page.getByRole("button", { name: "Open full-screen book" }).click();
   const spread = page.locator(".mushaf-spread");
-  await expect(spread.locator(".facing-pages > div > small")).toHaveText([
+  await expect(spread.locator(".quran-mushaf-leaf .quran-mushaf-page-number")).toHaveText([
     "41",
     "42",
   ]);
   await spread.getByRole("button", { name: "Next spread" }).click();
-  await expect(spread.locator(".facing-pages > div > small")).toHaveText([
+  await expect(spread.locator(".quran-mushaf-leaf .quran-mushaf-page-number")).toHaveText([
     "43",
     "44",
   ]);
@@ -92,6 +96,7 @@ test("Mushaf opens the facing pages around page 42 and advances by a spread", as
     .getByRole("button", { name: "Close full-screen Mushaf" })
     .click();
   await expect(spread).toBeHidden();
+  await expect(page).toHaveURL(/\/quran\/page\/43$/);
 });
 test("MCP overview opens connection instructions and serves the tool schema", async ({
   page,
@@ -237,7 +242,7 @@ test("Quran contents restores the shelf, filtered outline and scroll position th
 for (const opener of ["Open menu", "Navigate Quran", "Search the library"]) {
   test("browser Back dismisses " + opener + " and releases page scrolling", async ({ page }) => {
     await page.goto("/bookmarks");
-    await page.locator('.primary a[href="/quran"]').click();
+    await page.locator('.site-primary-nav a[href="/quran"]').click();
     await expect(page.locator("#toc-juz tr.chapter")).toHaveCount(30);
     await page.getByRole("button", { name: opener, exact: true }).click();
     await expect(page.locator("dialog[open],.offcanvas.show")).toHaveCount(1);
@@ -264,6 +269,7 @@ test("desktop contents rail follows the visible heading without moving the page"
 });
 
 test("reader mode can reopen the same destination after Back", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/quran");
   const mode = page.getByRole("combobox", { name: "Reader mode" });
   for (let visit = 0; visit < 2; visit++) {
@@ -302,3 +308,74 @@ for (const width of [390, 1440]) {
     }
   });
 }
+
+test("Hadith catalog highlights, group links and filtered return", async ({ page }) => {
+  await page.goto("/books");
+  const shelf = page.getByRole("navigation", { name: "Book shelf" });
+  await expect(shelf.locator("a").first()).toHaveAttribute("href", "/nawawi40");
+  await page.getByRole("button", { name: "Next book" }).click();
+  await expect(shelf.locator('[data-position="center"]')).toHaveAttribute("href", "/ibnrajab50");
+  await expect(page.getByRole("navigation", { name: "Books by group" }).getByRole("link", { name: "Bukhari", exact: true }).first()).toHaveAttribute("href", "/bukhari");
+  const search = page.getByRole("searchbox", { name: "Search books in this collection" });
+  await search.fill("البخاري");
+  const entry = page.locator(".book-catalog-entry").filter({ has: page.locator('a[href="/adab"]') });
+  await entry.getByRole("button").click();
+  await page.getByRole("dialog").getByRole("link", { name: "Beginner Books" }).click();
+  await expect(search).toHaveValue("البخاري");
+  await expect(page.locator(".book-catalog-entry")).toHaveCount(1);
+  await entry.getByRole("link").click();
+  await page.goBack();
+  await expect(search).toHaveValue("البخاري");
+  await expect(entry).toBeVisible();
+  await search.fill("no-such-book-xyz");
+  await expect(page.getByText("No books match your search.", { exact: true }).last()).toBeVisible();
+  await page.getByRole("button", { name: "Clear book filter" }).click();
+  await page.getByRole("button", { name: "Beginner Books" }).click();
+  await expect(shelf).toBeVisible();
+});
+
+test("Mushaf collection opens with previously cached book records", async ({ page }) => {
+  await page.route("**/api/v1/catalog/mushaf*", async route => {
+    const response = await route.fetch();
+    const catalog = await response.json();
+    for (const book of catalog.books) delete book.railName;
+    await route.fulfill({ json: catalog });
+  });
+  await page.goto("/books");
+  await page.getByRole("navigation", { name: "Book collections" }).getByRole("link", { name: "Mushaf" }).click();
+  const rail = page.getByRole("navigation", { name: "Books by group" });
+  await expect(rail.getByRole("link")).toHaveText(["Mushaf Indo-Pak", "Mushaf Uthmani", "Mushaf Warsh"]);
+  await expect(rail.getByRole("link", { name: "Mushaf Warsh" })).toHaveAttribute("href", "/quran/page/1?script=warsh");
+});
+
+test("Mushaf search and page navigation keep the reader inside the fullscreen book", async ({ page }) => {
+  await page.goto("/quran/page/2");
+  await page.locator('[data-mushaf-page="2"]').getByRole("button", { name: "Open full-screen book" }).click();
+  const book = page.getByRole("dialog", { name: "Full-screen Mushaf" });
+  await expect(book.getByRole("button", { name: "Previous spread" })).toBeDisabled();
+  await book.getByRole("button", { name: "Search Quran" }).last().click();
+  const search = page.getByRole("dialog", { name: "Search Quran", exact: true });
+  await search.getByRole("textbox", { name: "Search Quran" }).fill("2:255");
+  await search.getByRole("link", { name: /2:255/ }).first().click();
+  await expect(book.locator('[data-mushaf-page="42"] .quran-study-selected').first()).toBeVisible();
+  await book.getByRole("button",{name:"Choose a Mushaf page. Current page 42."}).click();
+  const drawer = page.getByRole("dialog",{name:"Navigate Quran"});
+  await drawer.getByRole("link",{name:"Page 58",exact:true}).click();
+  await expect(book.locator('[data-mushaf-page="58"]')).toBeVisible();
+  await book.getByRole("slider").fill("604");
+  await expect(book.getByRole("button",{name:"Next spread"})).toBeDisabled();
+  await book.getByRole("button",{name:"Close full-screen Mushaf"}).click();
+  await expect(page).toHaveURL(/\/quran\/page\/604$/);
+});
+
+test("Phone Mushaf keeps printed lines and opens the selected ayah's translations", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto("/quran/page/2");
+  const sheet=page.locator('[data-mushaf-page="2"]');
+  await expect(sheet.locator(".quran-mushaf-ayah-line")).toHaveCount(6);
+  await expect(sheet.locator(".quran-mushaf-opener")).toBeHidden();
+  await expect(sheet.getByRole("link",{name:"Scripture guides those who heed the unseen"})).toHaveAttribute("href","/quran/2/1");
+  await sheet.getByRole("button",{name:"Ayah actions for Quran 2:3",exact:true}).click();
+  await page.getByRole("menuitem",{name:"Translations"}).click();
+  await expect(page.getByRole("dialog").getByText("Translations of Quran 2:3").first()).toBeVisible();
+});

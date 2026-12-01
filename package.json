@@ -8,10 +8,13 @@
   "scripts": {
     "test": "tsx --test test/*.test.ts",
     "start": "node dist/server/main.js",
+    "start:all": "python3 scripts/services.py start",
     "dev": "tsx server/main.ts",
     "build": "tsc -p tsconfig.json",
     "sync:search": "tsx scripts/sync-search.ts",
-    "federation:deliver": "tsx scripts/federation.ts"
+    "federation:deliver": "tsx scripts/federation.ts",
+    "stop:all": "sh scripts/stop-all.sh",
+    "restart:all": "python3 scripts/services.py restart"
   },
   "dependencies": {
     "cors": "^2.8.6",

@@ -1,0 +1,3 @@
+.public-info .about-page-logos { display:flex; gap:1rem; }
+.public-info h2 { margin-top:1.3rem; }
+.public-info code {white-space:normal; overflow-wrap:anywhere;}

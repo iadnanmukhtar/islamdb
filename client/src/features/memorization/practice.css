@@ -1,0 +1,651 @@
+.mudhakkir-reader-heading {
+  text-align: center;
+  margin-bottom: 1rem;
+}
+.mudhakkir-home {
+  width: min(100%, 60rem);
+  max-width: none;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+.mudhakkir-home > section,
+.mudhakkir-home > header {
+  margin-bottom: 1rem;
+}
+.mudhakkir-home h2,
+.mudhakkir-recall h2,
+.quran-practice-footer h2,
+.mudhakkir-dialog h2 {
+  font: 600 1.15rem/1.4 var(--bs-body-font-family);
+}
+.mudhakkir-dialog {
+  width: min(32rem, 94vw);
+}
+.mudhakkir-dialog fieldset {
+  margin: 1.25rem 0;
+}
+.mudhakkir-dialog legend {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.mudhakkir-dialog label {
+  display: block;
+  margin: 0.4rem 0;
+}
+.mudhakkir-dialog footer {
+  text-align: right;
+}
+.mudhakkir-marker-actions,
+.mudhakkir-launch-actions,
+.mudhakkir-session,
+.mudhakkir-statistics,
+.mudhakkir-state-legend,
+.mudhakkir-recall-actions,
+.mudhakkir-grade-controls,
+.quran-practice-tools {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.mudhakkir-session,
+.mudhakkir-activity,
+.mudhakkir-recall {
+  padding: 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+}
+.mudhakkir-stage-filters {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+.mudhakkir-stage-filters button {
+  flex: 1;
+  padding: 0.5rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.4rem;
+  background: var(--bs-body-bg);
+  color: inherit;
+}
+.mudhakkir-stage-filters strong {
+  display: block;
+  font-size: 1.2rem;
+}
+.mudhakkir-stage-filters [aria-pressed="true"],
+.quran-practice-tools [aria-pressed="true"] {
+  background: var(--bs-secondary);
+  color: white;
+}
+.mudhakkir-heatmap {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, 0.7rem);
+  grid-auto-columns: 0.7rem;
+  gap: 3px;
+  overflow-x: auto;
+}
+.mudhakkir-heatmap button {
+  border: 0;
+  border-radius: 2px;
+  background: var(--bs-secondary-bg);
+  padding: 0;
+}
+.mudhakkir-heatmap [data-count="1"] {
+  background: #a6daba;
+}
+.mudhakkir-heatmap [data-count="2"] {
+  background: #71ba89;
+}
+.mudhakkir-heatmap [data-count="3"] {
+  background: #45915f;
+}
+.mudhakkir-heatmap [data-count="4"] {
+  background: #26683e;
+}
+.quran-practice-tools {
+  justify-content: flex-start;
+  gap: 0.15rem;
+}
+.quran-practice-tools button,
+.mudhakkir-marker-actions button,
+.mudhakkir-recall-actions button:not(.btn) {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.35rem;
+  color: inherit;
+  background: var(--bs-body-bg);
+  padding: 0.25rem 0.5rem;
+  font: inherit;
+}
+.quran-practice-footer,
+.mudhakkir-state-picker {
+  font: normal 0.85rem/1.45 var(--bs-body-font-family);
+  color: var(--bs-body-color);
+}
+.quran-practice-footer {
+  margin-top: 1rem;
+  border-top: 1px solid var(--bs-border-color);
+  padding-top: 0.6rem;
+}
+.quran-practice-footer h2 {
+  margin: 0.8rem 0 0.35rem;
+}
+.quran-practice-footer .mudhakkir-launch-actions {
+  justify-content: flex-end;
+}
+.mudhakkir-state-legend,
+.mudhakkir-statistics {
+  margin-top: 0.6rem;
+}
+.mudhakkir-state-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  margin-right: 0.25em;
+  background: var(--stage-color, #adb5bd);
+}
+.quran-practice-word[data-memorization-state="learning"],
+.mudhakkir-stage-learning {
+  --stage-color: #efad40;
+}
+.quran-practice-word[data-memorization-state="relearning"],
+.quran-practice-word[data-memorization-state="weak"],
+.mudhakkir-stage-weak {
+  --stage-color: #dc3545;
+}
+.quran-practice-word[data-memorization-state="review"],
+.mudhakkir-stage-review {
+  --stage-color: #0d6efd;
+}
+.quran-practice-word[data-memorization-state="core"],
+.mudhakkir-stage-core {
+  --stage-color: #198754;
+}
+.quran-practice-word[data-memorization-state="suspended"],
+.mudhakkir-stage-suspended {
+  --stage-color: #555;
+}
+.quran-mushaf-sheet .quran-practice-word.concealed {
+  background: #6c757d0a;
+  color: transparent;
+  text-decoration: underline var(--bs-border-color);
+  text-underline-offset: 0.22em;
+  border-radius: 0.12em;
+}
+.quran-practice-word[data-memorization-state="later"] { --stage-color: #adb5bd; }
+.mudhakkir-review-layout .quran-practice-word.concealed:not(.mudhakkir-target) { opacity: .28; }
+.mudhakkir-stage-again { --stage-color: var(--bs-dark); }
+.quran-mushaf-sheet .quran-practice-word:is([data-memorization-state], .mudhakkir-target) {
+  --state-ink: var(--stage-color, var(--bs-secondary));
+  background: color-mix(in srgb, var(--state-ink) 11%, var(--bs-body-bg));
+  box-shadow: inset 0 -.075em color-mix(in srgb, var(--state-ink) 60%, transparent);
+  text-decoration: none;
+}
+.quran-mushaf-sheet .quran-practice-word.mudhakkir-target {
+  background: color-mix(in srgb, var(--state-ink) 24%, var(--bs-body-bg));
+  box-shadow: inset 0 -.11em var(--state-ink);
+  border-radius: .12em;
+}
+.quran-practice-continuity,
+.mudhakkir-recall {
+  max-width: 832px;
+  margin: 0 auto 1rem;
+}
+.quran-practice-continuity .quran-mushaf-sheet {
+  padding-block: 0.35em;
+  margin: 0;
+  opacity: 0.75;
+}
+.quran-practice-continuity [hidden] {
+  display: none !important;
+}
+main.book-reader-layout.quran-mushaf-layout.mudhakkir-review-layout {
+  display: block;
+}
+.mudhakkir-review-layout > .quran-mushaf-stream {
+  width: min(38rem, 100%);
+  margin-inline: auto;
+}
+.mudhakkir-continuity-label {
+  margin-bottom: .5rem;
+  text-align: start;
+  font: 600 .85rem/1.4 var(--ux-font-ui);
+  color: var(--bs-secondary-color);
+}
+.mudhakkir-review-loading,
+.mudhakkir-review-starting {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .8rem 1.2rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .65rem;
+  background: var(--bs-body-bg);
+  box-shadow: var(--bs-box-shadow);
+}
+@media (max-width: 767px) {
+  .mudhakkir-grade-controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: var(--bs-body-bg);
+    z-index: 1001;
+    justify-content: center;
+    padding: 0.4rem 0.25rem max(0.4rem, env(safe-area-inset-bottom));
+    box-shadow: 0 -1px 4px #0002;
+  }
+  .mudhakkir-review-layout {
+    padding-bottom: 4rem !important;
+  }
+}
+.quran-practice-word[data-recitation="correct"] {
+  color: var(--bs-success);
+}
+.quran-practice-word[data-recitation="different"],
+.quran-practice-word[data-recitation="missed"] {
+  color: var(--bs-danger);
+  text-decoration: underline;
+}
+.mudhakkir-guide-dialog {
+  max-height: 85dvh;
+  width: min(52rem, 94vw);
+  padding: 1.25rem;
+}
+.mudhakkir-guide-dialog footer {
+  position: sticky;
+  bottom: 0;
+  padding: 0.55rem;
+  background: var(--bs-body-bg);
+  text-align: right;
+}
+.mudhakkir-home .quran-memorization-help-article {
+  max-width: 58rem;
+}
+body:has(.mudhakkir-grade-controls)
+  .reading-dock:not(.mudhakkir-grade-controls) {
+  display: none;
+}
+.reading-dock.mudhakkir-grade-controls {
+  position: fixed;
+  display: flex;
+  left: 50%;
+  right: auto;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(38rem, 100%);
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 0.25rem;
+  height: auto;
+  min-height: var(--reading-dock-height);
+  padding: 0.35rem 0.45rem max(0.35rem, env(safe-area-inset-bottom));
+  z-index: 1041;
+  min-width: 0;
+  margin: 0;
+}
+.mudhakkir-grade-controls button {
+  flex: 1;
+  font-size: 0.85rem;
+}
+.reading-dock.mudhakkir-grade-controls .btn {
+  min-width: 0;
+  padding: .45rem .15rem;
+  font: 600 .85rem/1.3 var(--bs-body-font-family);
+  color: var(--bs-btn-color);
+  background-color: var(--bs-btn-bg);
+  border: 1px solid var(--bs-btn-border-color);
+}
+.reading-dock.mudhakkir-grade-controls .btn:enabled:hover {
+  color: var(--bs-btn-hover-color);
+  background-color: var(--bs-btn-hover-bg);
+}
+.mudhakkir-grade-controls .mudhakkir-icon-action {
+  flex: 0 0 clamp(2.25rem, 8vw, 3rem);
+}
+.mudhakkir-grade-controls i { color: inherit; }
+.mudhakkir-grade-notice {
+  position: absolute;
+  bottom: 100%;
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  padding: .4rem .75rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .5rem;
+}
+.quran-practice-tools [aria-label*="recitation"] {
+  color: var(--bs-danger);
+}
+.quran-mushaf-sheet .mudhakkir-learning-target {
+  outline: 1px solid var(--bs-warning);
+}
+.mudhakkir-surah-heading th {
+  background: var(--bs-tertiary-bg);
+}
+.mudhakkir-surah-heading small {
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+  margin-inline-start: 0.5rem;
+}
+.quran-practice-footer {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.4rem;
+}
+.quran-practice-footer .mudhakkir-launch-actions {
+  grid-column: 2;
+  grid-row: 1;
+}
+.quran-practice-footer .quran-practice-tools {
+  grid-column: 1;
+  grid-row: 1;
+}
+.quran-practice-footer h2,
+.quran-practice-footer [role="status"],
+.quran-practice-footer .mudhakkir-state-legend {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.quran-practice-footer [role="status"]:empty {
+  display: none;
+}
+.quran-practice-footer button,
+.quran-practice-footer select {
+  justify-self: start;
+}
+.quran-practice-footer .mudhakkir-page-summary {
+  grid-column: 1/-1;
+  padding: 0.5rem;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.5rem;
+}
+.mudhakkir-page-summary header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.mudhakkir-page-summary h2 {
+  flex: 1;
+  font-size: 0.86rem;
+}
+.mudhakkir-page-summary h2 small {
+  font-size: 0.8em;
+  color: var(--bs-secondary-color);
+}
+.mudhakkir-page-summary .mudhakkir-state-legend {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  margin-top: 0.35rem;
+}
+.quran-practice-footer .mudhakkir-launch-actions {
+  gap: 0.22rem;
+}
+@media (max-width: 600px) {
+  .quran-practice-footer .btn,
+  .quran-practice-footer .quran-practice-tools button,
+  .mudhakkir-page-summary header button {
+    font-size: 0.67rem;
+    padding: 0.2rem 0.32rem;
+  }
+  .quran-practice-footer {
+    gap: 0.22rem;
+  }
+  .quran-practice-footer .quran-practice-tools {
+    flex-wrap: nowrap;
+  }
+}
+.quran-practice-ayah-menu:popover-open {
+  min-width: 9rem;
+  padding: 0;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+.quran-practice-ayah-menu > button + button {
+  border-top: 0;
+}
+.quran-practice-ayah-menu > .quran-practice-visibility {
+  border-bottom: 1px solid #fff3;
+}
+.quran-practice-ayah-menu [aria-checked="true"] {
+  background: var(--bs-primary);
+}
+.quran-practice-state-dot {
+  width: 0.52rem;
+  height: 0.52rem;
+  border-radius: 50%;
+  background: var(--stage-color, #adb5bd);
+}
+
+.quran-mushaf-sheet .surah-header > .mudhakkir-state-picker {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  direction: ltr;
+  background-color: #20252b;
+  color: white;
+  border: 0;
+  border-radius: 0.3rem;
+  height: 1.35rem;
+  min-height: 0;
+  padding: 0 0.25rem;
+  font: 650 0.64rem/1 var(--bs-body-font-family);
+}
+.ui-dialog.mudhakkir-dashboard-dialog {
+  text-align: start;
+  width: min(500px, 95vw);
+  padding: 0;
+}
+.mudhakkir-dashboard-dialog :is(.modal-header, .modal-body, .modal-footer) {
+  padding: 1rem;
+}
+.mudhakkir-dashboard-dialog .modal-header {
+  margin: 0;
+  border-bottom: 1px solid var(--bs-border-color);
+}
+.mudhakkir-dashboard-dialog .modal-footer {
+  gap: 0.5rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+.mudhakkir-onboarding .modal-body [role="status"]:not(:empty) {
+  margin-top: 0.5rem;
+}
+.mudhakkir-onboarding-search {
+  position: relative;
+}
+.mudhakkir-onboarding-results:not([hidden]) {
+  display: block;
+  inset-inline: 0;
+  top: 100%;
+  margin: 0;
+  max-height: min(24rem, 42dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mudhakkir-onboarding-results .dropdown-item {
+  cursor: pointer;
+  padding: .55rem .65rem;
+  line-height: 1.32;
+}
+.mudhakkir-onboarding-results small [lang="ar"] {
+  display: block;
+  text-align: right;
+  font: .86rem Kitab, serif;
+}
+.mudhakkir-onboarding-results small {
+  text-transform: none;
+  display: block;
+  color: var(--bs-secondary-color);
+}
+.mudhakkir-onboarding-results [aria-selected="true"] {
+  background: var(--bs-tertiary-bg);
+}
+@media (max-height: 450px) {
+  .ui-dialog.mudhakkir-onboarding {
+    max-height: 95dvh;
+    overflow: auto;
+  }
+  .mudhakkir-onboarding-results:not([hidden]) {
+    position: static;
+    max-height: 32dvh;
+  }
+}
+
+.mudhakkir-dashboard-heading > div > p,
+.mudhakkir-activity-heading p {
+  margin-bottom: 0;
+  color: var(--bs-secondary-color);
+  font-size: .88rem;
+}
+.mudhakkir-dashboard-heading .mudhakkir-launch-actions { justify-content: flex-end; margin-top: .85rem; }
+.mudhakkir-secondary-action span { display: none; }
+.mudhakkir-activity-heading {
+  display: flex; justify-content: space-between; flex-wrap: wrap;
+  align-items: baseline; gap: .35rem .8rem; margin-bottom: .65rem;
+}
+.mudhakkir-activity-heading h2 { margin: 0; }
+.mudhakkir-activity, .mudhakkir-session { background: var(--bs-body-bg); }
+.mudhakkir-session { margin-top: .5rem; }
+.mudhakkir-session .btn-primary { margin-inline-start: auto; }
+.mudhakkir-heatmap button[aria-pressed="true"] { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.mudhakkir-statistics { gap: .5rem 1.25rem; font-size: .85rem; }
+.mudhakkir-home .mudhakkir-stage-filters {
+  display: grid; grid-template-columns: repeat(7,minmax(0,1fr));
+}
+.mudhakkir-stage-filters button {
+  border-top: .22rem solid var(--stage-color,var(--bs-secondary-color));
+  text-align: start; font-size: .82rem;
+}
+.mudhakkir-stage-filters button[aria-pressed="true"] {
+  color: var(--bs-body-color);
+  background: var(--bs-primary-bg-subtle);
+  outline: 1px solid var(--bs-primary);
+}
+.mudhakkir-home .table-responsive { border: 1px solid var(--bs-border-color); border-radius: .65rem; }
+.mudhakkir-progress-table { margin: 0; font-size: .84rem; }
+.mudhakkir-progress-table thead button {
+  background: transparent; border: 0; color: inherit; padding: 0; text-align: start; font-weight: 600;
+}
+.mudhakkir-progress-unit [lang="ar"] { display: block; font: 1.15rem/1.65 Hafs, serif; }
+@media (min-width:768px) and (max-width:991.98px) {
+  .mudhakkir-home .mudhakkir-stage-filters { grid-template-columns: repeat(12,minmax(0,1fr)); }
+  .mudhakkir-stage-filters button { grid-column: span 3; }
+  .mudhakkir-stage-filters button:nth-child(n+5) { grid-column: span 4; }
+}
+@media (max-width:767.98px) {
+  .mudhakkir-home { padding-inline: .75rem; }
+  .mudhakkir-home .mudhakkir-stage-filters { grid-template-columns: repeat(12,minmax(0,1fr)); }
+  .mudhakkir-stage-filters button { grid-column: span 4; }
+  .mudhakkir-stage-filters button:nth-child(n+4) { grid-column: span 3; }
+  .mudhakkir-home .table-responsive { border: 0; }
+  .mudhakkir-progress-table, .mudhakkir-progress-table tbody,
+  .mudhakkir-surah-heading, .mudhakkir-surah-heading th { display: block; }
+  .mudhakkir-progress-table thead { display: none; }
+  .mudhakkir-progress-unit {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-areas: "unit state" "next opening" "reviews opening" "difficulty stability";
+    align-items: center; gap: .25rem .5rem; margin-block: .45rem;
+    padding: .55rem; border: 1px solid var(--bs-border-color); border-radius: .55rem; background: var(--bs-body-bg);
+  }
+  .mudhakkir-progress-table .mudhakkir-progress-unit td { padding: 0; border: 0; background: transparent; }
+  .mudhakkir-progress-unit [data-label="Unit"] { grid-area: unit; }
+  .mudhakkir-progress-unit [data-label="State"] { grid-area: state; justify-self: end; }
+  .mudhakkir-progress-unit [data-label="Starting ayah"] { grid-area: opening; text-align: end; }
+  .mudhakkir-progress-unit [data-label="Next review"] { grid-area: next; }
+  .mudhakkir-progress-unit [data-label="Reviews"] { grid-area: reviews; }
+  .mudhakkir-progress-unit [data-label="Difficulty"] { grid-area: difficulty; }
+  .mudhakkir-progress-unit [data-label="Stability"] { grid-area: stability; text-align: end; }
+  .mudhakkir-progress-unit td:nth-child(n+4)::before { content: attr(data-label) ": "; color: var(--bs-secondary-color); }
+}
+.mudhakkir-home .mudhakkir-session { display: grid; grid-template-columns: minmax(0,1fr) auto auto; }
+.mudhakkir-session-details small, .mudhakkir-activity small, .mudhakkir-activity-heading small {
+  text-transform: none; letter-spacing: normal;
+}
+.mudhakkir-stage-due_today { --stage-color: var(--bs-primary); }
+@media (max-width: 575.98px) {
+  .mudhakkir-session-details { grid-column: 1/-1; }
+  .mudhakkir-home .mudhakkir-session { grid-template-columns: 1fr auto; }
+  .mudhakkir-session .btn-primary { margin: 0; }
+}
+
+.ui-dialog.mudhakkir-onboarding { overflow: visible; }
+.ui-dialog.mudhakkir-settings-dialog { width: min(44rem, 95vw); }
+.mudhakkir-dashboard-dialog .modal-title { margin: 0; }
+.mudhakkir-dashboard-dialog .modal-footer > * { margin: 0; }
+.mudhakkir-dashboard-dialog .modal-body fieldset:last-child { margin-bottom: 0; }
+.mudhakkir-dashboard-dialog fieldset label:has(> input[type="radio"]) {
+  display: flex;
+  gap: .5rem;
+  align-items: baseline;
+}
+.mudhakkir-settings-dialog [role="status"]:empty { margin: 0; }
+.mudhakkir-group-state { white-space: nowrap; }
+.mudhakkir-state-option { display: flex; align-items: center; gap: .5rem; }
+@media (min-width: 768px) {
+  .mudhakkir-heatmap {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(7, auto);
+  }
+  .mudhakkir-heatmap button { aspect-ratio: 1; min-width: 0; }
+}
+@media (max-height: 450px) {
+  .ui-dialog.mudhakkir-onboarding { overflow: auto; }
+}
+.mudhakkir-dashboard-dialog fieldset input[type="radio"] {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin: 0;
+}
+.mudhakkir-dashboard-dialog fieldset label:has(> input[type="radio"]) {
+  align-items: center;
+  min-height: 1.75rem;
+}
+
+.quran-practice-footer .mudhakkir-session-buttons {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quran-practice-footer .mudhakkir-session-summary {
+  text-align: start;
+  padding: .7rem;
+}
+.mudhakkir-session-summary header { justify-content: space-between; flex-wrap: wrap; }
+.mudhakkir-session-summary h2 small { display: inline-block; white-space: nowrap; text-transform: none; letter-spacing: normal; }
+.mudhakkir-session-summary .mudhakkir-state-legend {
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+  gap: .35rem;
+}
+.mudhakkir-session-summary .mudhakkir-state-legend:empty { display: none; }
+.mudhakkir-session-summary .ux-pill { justify-content: center; white-space: nowrap; }
+@media (max-width: 420px) {
+  .quran-practice-footer:has(.mudhakkir-session-summary) { row-gap: .5rem; }
+  .mudhakkir-session-buttons .btn, .mudhakkir-session-summary header .btn {
+    font-size: .78rem;
+    padding: .36rem .5rem;
+  }
+  .quran-practice-footer .mudhakkir-session-buttons {
+    grid-column: 1/-1;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+}

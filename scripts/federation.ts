@@ -1,4 +1,4 @@
-import { initialize } from "../server/services/studyGateway.js";
+import { initialize } from "../server/features/study/studyGateway.js";
 import { shared } from "../server/shared.js";
 import { pool } from "../server/db.js";
 try {

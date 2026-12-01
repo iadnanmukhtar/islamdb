@@ -1,0 +1,59 @@
+.notebook-layout {
+  max-width: 1440px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1rem 0.8rem 4rem;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2rem;
+}
+.notebook-content {
+  padding-top: 3rem;
+}
+.notebook-title-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.notebook-layout aside {
+  border-left: 1px solid var(--line);
+  padding: 0 .6rem;
+}
+.notebook-search,
+.note-row,
+.notebook-general-note {
+  display: block;
+  width: 100%;
+  margin: 0.8rem 0;
+}
+.notebook-general-note,
+.note-row {
+  text-align: left;
+  padding: 1rem;
+}
+.notebook-general-note {
+  background: #faf6e9;
+  color: #79632c;
+  border-color: #dfd6b9;
+}
+@media (max-width: 800px) {
+  .notebook-layout {
+    display: block;
+  }
+  .notebook-layout aside {
+    display: none;
+  }
+  .notebook-content {
+    padding-top: 1rem;
+  }
+}
+
+[data-note-theme="note"] textarea { background:#fff8db; color:#634800; }
+[data-note-theme="paper"] textarea { background:#f3f1ec; color:#332f2a; }
+[data-note-theme="calm"] textarea { background:#f3dfbd; color:#3f3023; }
+[data-note-theme="focus"] textarea { background:#fffdf4; color:#211f18; }
+[data-note-theme="sage"] textarea { background:#e8eee5; color:#263426; }
+[data-note-theme="quiet"] textarea { background:#505155; color:#f1edf0; }
+.notebook-layout.row { display: flex; flex-wrap: nowrap; }
+@media (max-width: 991.98px) { .notebook-layout.row { display: block; } }

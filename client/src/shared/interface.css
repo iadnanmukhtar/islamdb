@@ -1,0 +1,218 @@
+:root {
+  font:
+    18px/1.5 "Inter Display",
+    Kitab,
+    system-ui,
+    sans-serif;
+  --ink: #20263a;
+  --line: #d8dde6;
+  --paper: #fafaf9;
+  --green: #323c6b;
+  --bs-body-color: var(--ink);
+  --bs-border-color: var(--line);
+  --bs-body-bg: #fff;
+  --bs-secondary-color: #5e6068;
+  --bs-tertiary-bg: #f3f5fa;
+  color: var(--ink);
+  background: var(--paper);
+}
+body {
+  font: 400 0.9rem/1.5 var(--ux-font-ui);
+  color: var(--ink);
+}
+header {
+  background: transparent;
+  color: inherit;
+  border: 0;
+}
+nav a,
+a {
+  color: #185d96;
+}
+h1,
+h2,
+h3,
+.ui-list-entry b,
+.reader-passage {
+  font-family: var(--ux-font-ui);
+}
+h1 {
+  font-size: 1.72rem;
+  color: #202e54;
+  font-weight: 600;
+  margin: 0.4rem 0 1rem;
+}
+h2 {
+  font-size: 1.3rem;
+  font-weight: 500;
+}
+h3 {
+  font-size: 1.16rem;
+  font-weight: 500;
+}
+.arabic {
+  line-height: 1.75;
+}
+.prose em {
+  color: #24670c;
+}
+.ui-byline,
+small {
+  color: #5e6068;
+}
+input,
+select,
+textarea,
+button {
+  font: inherit;
+  border-color: var(--line);
+  border-radius: 0.45rem;
+}
+button:hover,
+button[aria-pressed="true"] {
+  background: #edf1f7;
+}
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+#app {
+  --reading-dock-height: 50px;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.page-body > .ui-narrow-page,
+.page-body > h1,
+.page-body > .ui-sidebar-layout:not(.corpus-layout) {
+  width: min(95%, 68rem);
+  margin: 1.8rem auto;
+}
+.page-body { flex: 1 0 auto; min-width: 0; }
+.ui-narrow-page {
+  max-width: 60rem;
+}
+aside {
+  border: 0;
+}
+.page-body nav {
+  color: inherit;
+}
+.page-body [hidden] {
+  display: none !important;
+}
+.ui-dialog {
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+  background: #fff;
+  color: var(--ink);
+  width: min(48rem, 95vw);
+  padding: 1rem;
+  max-height: 90dvh;
+  overflow: auto;
+}
+.ui-dialog::backdrop {
+  background: #0007;
+}
+.ui-dialog-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+.ui-dialog-heading h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.quran-library,
+.corpus-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 24%);
+  gap: clamp(1rem, 8vw, 7rem);
+  padding: 0;
+  margin: 1rem 2.5vw 2rem 10vw;
+  max-width: 1450px;
+}
+.book-rail,
+.reader-rail {
+  border-inline-start: 1px solid var(--line);
+  padding-left: 0.65rem;
+  max-height: 75dvh;
+  overflow: auto;
+  position: sticky;
+  top: 8rem;
+  align-self: start;
+}
+.ui-list-entry:hover {
+  background: #f0f2f5;
+}
+.ux-primary-action {
+  display: inline-flex;
+  justify-content: center;
+}
+@media (max-width: 800px) {
+  .quran-library,
+  .corpus-layout {
+    display: block;
+    margin: 1rem;
+    padding: 0;
+  }
+  .reader-rail,
+  .book-rail {
+    display: none;
+  }
+  .ui-dialog {
+    padding: 0.8rem;
+  }
+  #app { --reading-dock-height: 46px; }
+  .page-body > .ui-narrow-page {
+    width: calc(100% - 2rem);
+  }
+}
+.quran-library,
+.corpus-layout {
+  gap: clamp(1rem, 11.3vw, 10rem);
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 23.5%);
+}
+@media (max-width: 800px) {
+  .quran-library,
+  .corpus-layout {
+    margin-inline: 1rem;
+  }
+}
+@media (max-width: 800px) {
+  :root {
+    font-size: 16.6667px;
+  }
+}
+@media(min-width:992px){
+  .quran-library:has(.catalog-rows), .settings-page {margin:1rem 2vw 2rem 6.6vw;grid-template-columns:minmax(0,1fr) 25%;gap:9%;}
+}
+.public-info a, .reader-workspace h1, .reader-workspace .ui-toolbar {overflow-wrap:anywhere;}
+
+.collection-nav select, .ui-mobile-search { display:none; }
+.ui-detail-dialog { max-height:80dvh; overflow:auto; padding:1rem; }
+.ui-detail-dialog > button:first-child { float:right; }
+@media(max-width:991px) {
+  .collection-nav select,.ui-mobile-search { display:block; }
+}
+
+.ui-disclosure-summary { list-style: none; cursor: pointer; }
+.ui-disclosure-summary::-webkit-details-marker { display: none; }
+.ui-disclosure-summary::after {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: .4em;
+  vertical-align: -.12em;
+  background: currentColor;
+  mask: var(--icon-chevron-down) center / contain no-repeat;
+}
+details[open] > .ui-disclosure-summary::after { transform: rotate(180deg); }

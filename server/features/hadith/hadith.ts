@@ -1,0 +1,186 @@
+import { shared } from "../../shared.js";
+import { initialize } from "../study/studyGateway.js";
+import { required, rows } from "../../db.js";
+import { decorateHadiths, headingPath } from "./hadithNavigation.js";
+import { sharhJoin } from "../search/sources.js";
+import { book } from "../library/books.js";
+import { textFields } from "../reader/fields.js";
+
+export async function hadith(alias: string, num: string) {
+  const owner = await book(alias);
+  const item = required(
+    (
+      await rows(
+        owner.virtual
+          ? `SELECT ${textFields},h.books,h.remark,source.shortName_en sourceShortName_en,v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
+     JOIN hadiths h ON h.id=v.hadithId JOIN books source ON source.id=h.bookId WHERE v.bookId=? AND v.num=? ORDER BY v.ordinal,v.id LIMIT 1`
+          : `SELECT ${textFields},h.books,h.remark,h.num displayNumber FROM hadiths h WHERE h.bookId=? AND h.num=? ORDER BY h.ordinal,h.id LIMIT 1`,
+        [owner.id, num],
+      )
+    )[0],
+  );
+  const [grades, legacyGrades, narrators, sharh] = await Promise.all([
+    rows(
+      "SELECT grader,grader_en,grade,grade_en,source_name,source_url FROM hdith_hadith_grades WHERE hadith_id=? ORDER BY ordinal,id",
+      [item.id],
+    ),
+    rows(
+      "SELECT g.grade,g.grade_en,r.shortName,r.shortName_en,hg.comment FROM hadiths_grades hg JOIN grades g ON g.id=hg.gradeId LEFT JOIN graders r ON r.id=hg.graderId WHERE hg.hadithId=? ORDER BY hg.id",
+      [item.id],
+    ),
+    rows(
+      "SELECT n.id,n.name,n.fullname,n.reliability,n.death_text,n.generation_name,n.name_tashkil,n.source_url,hn.ordinal,hn.formula FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=? ORDER BY hn.ordinal",
+      [item.id],
+    ),
+    rows(
+      `SELECT DISTINCT b.alias,b.shortName,b.shortName_en,b.authorShortName_en,CONCAT('/sharh/',b.alias,'/',parent.alias,':',h.num) href
+       FROM hdith_hadith_sharh s ${sharhJoin} JOIN hadiths h ON h.id=s.hadith_id JOIN books parent ON parent.id=h.bookId WHERE s.hadith_id=?`,
+      [item.id],
+    ),
+  ]);
+  const table = owner.virtual ? "hadiths_virtual" : "hadiths";
+  const ordinal = item.displayOrdinal ?? item.ordinal;
+  const id = item.virtualId ?? item.id;
+  async function neighbor(forward: boolean) {
+    const op = forward ? ">" : "<",
+      order = forward ? "ASC" : "DESC";
+    const [row] = owner.virtual
+      ? await rows(
+          `SELECT num FROM hadiths_virtual WHERE bookId=? AND (num0,ordinal,id) ${op} (?,?,?) ORDER BY num0 ${order},ordinal ${order},id ${order} LIMIT 1`,
+          [owner.id, item.viewNum0, ordinal, id],
+        )
+      : await rows(
+          `SELECT num FROM ${table} WHERE bookId=? AND (ordinal ${op} ? OR (ordinal=? AND id ${op} ?))
+       ORDER BY ordinal ${order},id ${order} LIMIT 1`,
+          [owner.id, ordinal, ordinal, id],
+        );
+    return row
+      ? "/" +
+          encodeURIComponent(owner.alias) +
+          ":" +
+          encodeURIComponent(row.num)
+      : null;
+  }
+  const [previous, next] = await Promise.all([neighbor(false), neighbor(true)]);
+  if (owner.type !== "hadith")
+    return {
+      book: owner,
+      item,
+      grades,
+      legacyGrades,
+      narrators,
+      sharh,
+      previous,
+      next,
+    };
+  await initialize();
+  const metadataOwner = shared("./lib/HdithMetadata");
+  const virtualLookup = {
+    id: item.id,
+    num: item.displayNumber,
+    book_alias: alias,
+    virtualReferences: [] as Record<string, any>[],
+  };
+  const [metadata, , similar, context] = await Promise.all([
+    metadataOwner.forHadith(item.id),
+    shared("./lib/HadithVirtualReferences").addVirtualReferences([
+      virtualLookup,
+    ]),
+    rows(
+      `WITH direct AS (
+        SELECT hadithId2 id,1 rating FROM hadiths_sim WHERE hadithId1=?
+        UNION SELECT hadithId1,1 FROM hadiths_sim WHERE hadithId2=?
+        UNION SELECT hadithId2,rating FROM hadiths_sim_candidates WHERE hadithId1=? AND rating>=0.6
+        UNION SELECT hadithId1,rating FROM hadiths_sim_candidates WHERE hadithId2=? AND rating>=0.6
+        UNION SELECT h.id,1 FROM hadiths h WHERE h.part=? AND NOT EXISTS (SELECT 1 FROM hadiths_sim_suppressed s WHERE (s.hadithId1=? AND s.hadithId2=h.id) OR (s.hadithId2=? AND s.hadithId1=h.id))
+       ) SELECT ${textFields},h.books,d.similarity,b.alias,b.shortName,b.shortName_en,CONCAT(b.alias,':',h.num) internal_ref FROM (SELECT id,MAX(rating) similarity FROM direct GROUP BY id) d JOIN hadiths h ON h.id=d.id JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id<>? ORDER BY b.ordinal,h.ordinal,h.id`,
+      [
+        item.id,
+        item.id,
+        item.id,
+        item.id,
+        item.part && String(item.part).trim().toLowerCase() !== "null"
+          ? item.part
+          : null,
+        item.id,
+        item.id,
+        item.id,
+      ],
+    ),
+    rows(
+      "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
+      [owner.id, item.viewH1 ?? item.h1, item.viewH2 ?? item.h2],
+    ),
+  ]);
+  await decorateHadiths([item, ...similar]);
+  const primary = legacyGrades[0] || {};
+  const opinions = metadataOwner.withPrimaryGrade(metadata?.grades || grades, {
+    ...item,
+    grade_grade: primary.grade,
+    grader_shortName: primary.shortName,
+    grade_grade_en: primary.grade_en,
+    grader_shortName_en: primary.shortName_en,
+  });
+  const also = virtualLookup.virtualReferences.map((ref) => {
+    const chapter = "/" + ref.path.split("/").slice(0, 2).join("/");
+    const context = [];
+    if (Number(ref.h2))
+      context.push({
+        href: "/" + ref.path,
+        title: ref.h2_title,
+        title_en: ref.h2_title_en || "Section " + ref.h2,
+      });
+    context.push({
+      href: chapter,
+      title: ref.h1_title,
+      title_en: ref.h1_title_en || "Chapter " + ref.h1,
+    });
+    return {
+      alias: ref.book_alias,
+      shortName: ref.book_shortName,
+      shortName_en: ref.book_shortName_en,
+      num: ref.num,
+      href: "/" + ref.referencePath,
+      context,
+    };
+  });
+  const explanations = (metadata?.sharh || []).map(
+    (entry: Record<string, any>) => {
+      const source = entry.sharh_book;
+      const href =
+        sharh.find((row) => row.alias === source?.alias)?.href ||
+        entry.full_page_url;
+      return {
+        id: entry.id,
+        alias: source?.alias,
+        href,
+        shortName: source
+          ? shared("./lib/Utils").sharhArabicDisplayName(source)
+          : entry.title,
+        shortName_en: source
+          ? shared("./lib/Utils").sharhDisplayName(source)
+          : entry.title_en,
+        text: entry.text,
+        text_en: entry.text_en,
+        page_num: entry.page_num,
+      };
+    },
+  );
+  return {
+    book: owner,
+    item,
+    grades,
+    opinions,
+    legacyGrades,
+    narrators: metadata?.narrators || narrators,
+    sharh,
+    previous,
+    next,
+    also,
+    similar,
+    context: context.map((h) => ({ ...h, href: headingPath(alias, h) })),
+    explanations,
+    definitions: metadata?.gharib || [],
+    isnad: metadata?.sourceIsnadHtml,
+  };
+}

@@ -1,3 +1,3 @@
 import type {APIEvent} from "@solidjs/start/server";
-import { forwardProtocol } from "../../../../../protocol-proxy";
+import { forwardProtocol } from "../../../../../shared/protocol-proxy";
 export function GET(event:APIEvent){ return forwardProtocol(event); }

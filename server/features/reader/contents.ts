@@ -1,0 +1,307 @@
+import { HttpError, list, required, rows, type Page } from "../../db.js";
+import { decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
+import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
+import { bookIntro, readingHeading, sharhJoin } from "../search/sources.js";
+import { book } from "../library/books.js";
+import { headingFields, textFields } from "./fields.js";
+import { passage } from "../quran/passages.js";
+
+export async function contents(
+  alias: string,
+  parts: string[],
+  page: Page,
+  role?: string,
+) {
+  const owner = await book(alias, role);
+  if (!role && !parts.length && owner.type === "tafsir")
+    return { canonicalHref: "/quran/tafsir/" + encodeURIComponent(owner.alias.replace(/^((en|ar)-)?(tafsir-)?/, "")) };
+  if (parts[0] === "introduction") {
+    const result = await list(
+      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${bookIntro}
+      AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'') ORDER BY t.h2,t.ordinal,t.id`,
+      [owner.id],
+      page,
+    );
+    if (!result.items.length && !page.offset)
+      throw new HttpError(404, "No authored introduction");
+    return { book: owner, ...result };
+  }
+  if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
+    throw new HttpError(404, "Unknown heading");
+  if (role === "trans" || role === "tafsir") {
+    // The chapter/section numbers are Quran Study headings. A commentary
+    // book may have authored introductions without having a parallel TOC.
+    const quran = await book("quran");
+    const chapterIntro = parts.length
+      ? (
+          await rows(
+            `SELECT ${headingFields} FROM toc t
+      WHERE t.bookId=? AND t.level=1 AND t.h1=? ORDER BY t.ordinal,t.id LIMIT 1`,
+            [owner.id, parts[0]],
+          )
+        )[0]
+      : null;
+    if (!parts.length)
+      return {
+        book: owner,
+        headings: await list(
+          `SELECT ${headingFields} FROM toc t
+      WHERE t.bookId=? AND t.level=1 AND t.quran_subdivision IS NULL ORDER BY t.ordinal,t.id`,
+          [quran.id],
+          page,
+        ),
+      };
+    const selected = required(
+      (
+        await rows(
+          `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND t.level=?
+      AND t.quran_subdivision IS NULL AND ${parts.map((_, i) => "t.h" + (i + 1) + "=?").join(" AND ")} ORDER BY t.ordinal,t.id LIMIT 1`,
+          [quran.id, parts.length, ...parts],
+        )
+      )[0],
+    );
+    const start = String(selected.start).split(":"),
+      end = String(selected.end).split(":");
+    return {
+      book: owner,
+      heading: selected,
+      chapterIntroduction: chapterIntro ?? null,
+      passage: await passage(
+        parts[0],
+        start[1] || "1",
+        end[1] || String(selected.count),
+        page,
+        alias,
+        role,
+      ),
+    };
+  }
+  const where = [
+    "t.bookId=?",
+    "t.quran_subdivision IS NULL",
+    ...parts.map((_, i) => "t.h" + (i + 1) + "=?"),
+  ].join(" AND ");
+  const args = [owner.id, ...parts];
+  const heading = parts.length
+    ? required(
+        (
+          await rows(
+            `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ORDER BY t.ordinal,t.id LIMIT 1`,
+            [...args, parts.length],
+          )
+        )[0],
+      )
+    : null;
+  const headings = await list(
+    `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ${owner.type === "hadith" && parts.length === 1 ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id`,
+    [...args, parts.length + 1],
+    page,
+  );
+  if (!heading) {
+    const introductions = await rows(
+      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${bookIntro}
+       AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')
+       ORDER BY t.h2,t.ordinal,t.id`,
+      [owner.id],
+    );
+    const details = ["hadith", "sirah"].includes(owner.type)
+      ? (
+          await rows(
+            `SELECT b.title,b.title_en,b.author,b.author_en,b.size,b.death,b.publisher,b.published_year,b.description,b.aqidah,(SELECT COUNT(*) FROM ${owner.virtual ? "hadiths_virtual" : "hadiths"} h WHERE h.bookId=b.id) total FROM books b WHERE b.id=?`,
+            [owner.id],
+          )
+        )[0]
+      : {};
+    return {
+      book: { ...owner, ...details },
+      headings,
+      introduction: introductions[0] ?? null,
+      introductions: introductions.map(({ id, h2, title, title_en }) => ({
+        id,
+        h2,
+        title,
+        title_en,
+      })),
+    };
+  }
+  const table = owner.virtual ? "hadiths_virtual" : "hadiths";
+  const readingBook = ["hadith", "sirah"].includes(owner.type);
+  const sequence = owner.type === "sirah" && parts.length <= 2
+    ? await historySequence(owner.id, alias, parts[0])
+    : [];
+  const current = parts.length === 2
+    ? sequence.find(group => group.section === Number(parts[1]))
+    : owner.type === "sirah" && page.passage
+      ? required(sequence.find(group => group.section === null && group.start === page.passage))
+      : sequence[0];
+  const chapterOpening = parts.length === 1 && current?.section === null;
+  const itemConditions =
+    where.replace(" AND t.quran_subdivision IS NULL", "") +
+    (chapterOpening ? " AND t.tocId=? AND t.ordinal BETWEEN ? AND ?" : "");
+  const items = await list(
+    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2${owner.virtual ? ",source.shortName_en sourceShortName_en,t.num displayNumber,t.id virtualId,t.note,t.note_en" : ""} FROM ${table} t
+    JOIN hadiths h ON h.id=t.${owner.virtual ? "hadithId" : "id"} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : ""} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
+    chapterOpening ? [...args, heading.id, current.firstOrdinal, current.lastOrdinal] : args,
+    page,
+  );
+  if (readingBook) {
+    if (
+      (page.requestedOffset || page.offset) > 0 &&
+      parts.length !== 3 &&
+      items.nextOffset == null &&
+      (page.requestedOffset ?? page.offset) >= page.offset + items.items.length
+    )
+      throw new HttpError(416, "This heading has no content at that offset");
+    let canonical =
+      parts.length === 3 ? headingPath(alias, { ...heading, level: 2 }) : null;
+    if (parts.length === 1 && !chapterOpening) {
+      const [first] = await rows(
+        `SELECT t.h1,t.h2,t.level,t.count FROM toc t WHERE t.bookId=? AND t.h1=? AND t.level=2
+         AND t.h2>=1 AND ${readingHeading} ORDER BY t.ordinal,t.id LIMIT 1`,
+        args,
+      );
+      if (Number(first?.count) > 0) canonical = headingPath(alias, first);
+      else if (Number.isInteger(Number(heading.h1)) && Number(heading.h1) > 0) {
+        const [decimal] = await rows(
+          "SELECT t.h1,t.level FROM toc t WHERE t.bookId=? AND t.level=1 AND t.h1>? AND t.h1<? AND t.count>0 ORDER BY t.ordinal,t.id LIMIT 1",
+          [owner.id, heading.h1, Number(heading.h1) + 1],
+        );
+        if (decimal) canonical = headingPath(alias, decimal);
+      }
+    }
+    if (owner.type === "hadith") await decorateHadiths(items.items);
+    const index = current ? sequence.indexOf(current) : -1;
+    const [previousGroup, nextGroup] = current ? await Promise.all([
+      sequence[index - 1] || adjacentHistoryChapter(owner.id, alias, parts[0], false),
+      sequence[index + 1] || adjacentHistoryChapter(owner.id, alias, parts[0], true),
+    ]) : [];
+    const [previousHeading, nextHeading] = current
+      ? [previousGroup?.href || null, nextGroup?.href || null]
+      : await Promise.all([false, true].map(f =>
+          neighboringHeading(owner.id, alias, heading, f, owner.type === "sirah")));
+    const chapter =
+      parts.length === 1
+        ? heading
+        : (
+            await rows(
+              `SELECT ${headingFields},(SELECT MIN(s.h2) FROM toc s WHERE s.bookId=t.bookId AND s.h1=t.h1 AND s.level=2) firstSection FROM toc t WHERE bookId=? AND level=1 AND h1=? LIMIT 1`,
+              [owner.id, heading.h1],
+            )
+          )[0];
+    let subheadings: Awaited<ReturnType<typeof rows>> = [];
+    if (parts.length === 2) {
+      subheadings = await rows(
+        `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND t.h1=? AND t.h2=? AND t.level=3 ORDER BY t.ordinal,t.id`,
+        args,
+      );
+    } else if (parts.length === 1 && !canonical && !chapterOpening) {
+      // A chapter whose first section only contains subsections is a readable page
+      // of its own. Keep the section and subsection context around each report.
+      const pageSections = [
+        ...new Set(
+          items.items.map((r) => r.readingH2).filter((v) => v != null),
+        ),
+      ];
+      if (pageSections.length)
+        subheadings = await rows(
+          `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND t.h1=? AND t.level IN (2,3)
+         AND t.h2 IN (${pageSections.map(() => "?").join(",")}) ORDER BY t.ordinal,t.id`,
+          [...args, ...pageSections],
+        );
+    }
+    const displayed = [chapter, heading, ...subheadings].filter(Boolean);
+    const ids = [...new Set(displayed.map((h) => h.id))];
+    if (owner.type === "hadith" && ids.length) {
+      const annotations = await rows(
+        `SELECT s.toc_id,s.id,s.text,s.text_en,b.name,b.name_en,b.shortName,b.shortName_en,b.alias FROM hdith_toc_sharh s ${sharhJoin}
+        WHERE s.toc_id IN (${ids.map(() => "?").join(",")}) AND (TRIM(COALESCE(s.text,''))<>'' OR TRIM(COALESCE(s.text_en,''))<>'')
+        ORDER BY s.toc_id,s.ordinal,s.id`,
+        ids,
+      );
+      for (const h of displayed)
+        h.explanations = annotations.filter((a) => a.toc_id === h.id);
+    }
+    const introduction =
+      (!previousHeading || !nextHeading) &&
+      (
+        await rows(
+          `SELECT 1 FROM toc t WHERE t.bookId=? AND ${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'') LIMIT 1`,
+          [owner.id],
+        )
+      ).length
+        ? "/" + alias + "/introduction"
+        : null;
+    const url = current?.href || headingPath(alias, heading);
+    const offsetLink = (href: string, offset: number) =>
+      href + (href.includes("?") ? "&" : "?") + "o=" + offset;
+    const previous = page.offset
+      ? offsetLink(url, Math.max(0, page.offset - page.size))
+      : previousHeading || introduction;
+    const next =
+      items.nextOffset != null
+        ? offsetLink(url, items.nextOffset)
+        : nextHeading || introduction;
+    let previousStream = previous;
+    if (!page.offset && previousGroup) {
+      const offset = Math.floor((previousGroup.count - 1) / page.size) * page.size;
+      if (offset > 0) previousStream = offsetLink(previousGroup.href, offset);
+    } else if (!page.offset && previousHeading) {
+      // A previous-section link opens that section at its beginning. Scrolling backward
+      // must instead join the last page of that section to the current one.
+      const coords = previousHeading.split("/").slice(2);
+      const conditions = [
+        "bookId=?",
+        ...coords.map((_, i) => "h" + (i + 1) + "=?"),
+      ];
+      if (owner.type === "sirah" && coords.length === 1)
+        conditions.push("h2 IS NULL");
+      const [count] = await rows(
+        `SELECT COUNT(*) total FROM ${table} WHERE ${conditions.join(" AND ")}`,
+        [owner.id, ...coords],
+      );
+      const lastOffset =
+        Math.floor(Math.max(0, Number(count.total) - 1) / page.size) *
+        page.size;
+      if (lastOffset) previousStream = previousHeading + "?o=" + lastOffset;
+    }
+    function readingLink(path: string | null) {
+      if (!path || !page.explicitLimit || path.endsWith("/introduction"))
+        return path;
+      return path + (path.includes("?") ? "&" : "?") + "limit=" + page.size;
+    }
+    function navigationTitle(direction: string, path: string | null) {
+      if (!path) return undefined;
+      const [chapterNum, sectionNum] = path.split("?")[0].split("/").slice(2);
+      const ref = sectionNum
+        ? "§" + chapterNum + "." + sectionNum
+        : chapterNum === "introduction"
+          ? "0"
+          : chapterNum;
+      return (
+        direction +
+        (path.includes("?o=") ? " Page: " : ": ") +
+        owner.shortName_en +
+        " " +
+        ref
+      );
+    }
+    return {
+      book: owner,
+      heading,
+      chapter,
+      headings,
+      ...items,
+      offset: page.offset,
+      pageSize: page.size,
+      chapterOpening,
+      subheadings,
+      canonical,
+      previous: readingLink(previous),
+      previousStream: readingLink(previousStream),
+      next: readingLink(next),
+      previousTitle: navigationTitle("Prev", previous),
+      nextTitle: navigationTitle("Next", next),
+    };
+  }
+  return { book: owner, heading, headings, ...items };
+}

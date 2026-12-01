@@ -1,0 +1,463 @@
+import { searchBookContext } from "../search/search-book-context";
+import { createLocationBookmarks } from "../account/location-bookmark";
+import { BookOutlineRow, outlineCode as code } from "../reader/book-outline-row";
+import { formatHeadingNumber as number } from "../reader/book-heading-number";
+import { BookHeadingRail } from "../reader/book-heading-rail";
+import {
+  For,
+  Show,
+  Suspense,
+  createMemo,
+  createResource,
+  createSignal,
+  onMount,
+  onCleanup,
+  createEffect,
+} from "solid-js";
+import { useBeforeLeave, useLocation } from "@solidjs/router";
+import { load, type Row } from "../../shared/data";
+import { Markdown } from "../../shared/text";
+import { Icon } from "../../shell/unlocked-shell";
+import { BookCollectionNav } from "../library/book-collection-nav";
+import { BookContentsSearch } from "../reader/book-contents-search";
+import { normalizeContentFilter } from "../quran/quran-toc";
+import { publishBookPagination } from "../reader/book-pagination";
+import { BookDetails } from "./book-details";
+import { LanguageColumns, type ColumnLanguage } from "./language-columns";
+import { BookReminder } from "./book-reminder";
+
+const matches = (r: Row, term: string) =>
+  normalizeContentFilter(
+    [code(r), r.start, r.title_en, r.title].join(" "),
+  ).includes(term);
+const abbreviated = (title: string, max: number) =>
+  title?.length > max ? title.slice(0, max) + "…" : title;
+type TocState = {
+  alias: string;
+  filter: string;
+  expanded: number[];
+  collapsed: number[];
+  details: boolean;
+  outlineLanguage?: ColumnLanguage;
+  y: number;
+  rail: number;
+};
+
+export function HadithToc(p: { data: Row }) {
+  return (
+    <Show when={p.data.book.alias} keyed>
+      {(_alias) => <BookContents data={p.data} />}
+    </Show>
+  );
+}
+async function readOutline(path: string): Promise<Row> {
+  try {
+    return await load(path);
+  } catch {
+    return { unavailable: true };
+  }
+}
+function BookContents(p: { data: Row }) {
+  const book = p.data.book,
+    collection = book.type === "sirah" ? "history" : "hadith";
+  const base = "/reader/hadith/" + encodeURIComponent(book.alias) + "/outline";
+  const [roots, { refetch: reloadRoots }] = createResource(() =>
+    readOutline(base),
+  );
+  const chapters = (): Row[] => roots()?.items || [];
+  const [filter, setFilter] = createSignal(""),
+    [expanded, setExpanded] = createSignal<number[]>([]);
+  const [collapsed, setCollapsed] = createSignal<number[]>([]),
+    [details, setDetails] = createSignal(false);
+  const [outlineLanguage, setOutlineLanguage] = createSignal<ColumnLanguage>();
+  const bilingualOutline = () => chapters().some(row => row.title?.trim()) &&
+    chapters().some(row => row.title_en?.trim());
+  const term = () => normalizeContentFilter(filter());
+  const [children, { refetch: reloadChildren }] = createResource(
+    () => (term() ? base + "/children" : false),
+    readOutline,
+    { initialValue: {} as Row },
+  );
+  const intros: Row[] =
+    p.data.introductions || (p.data.introduction ? [p.data.introduction] : []);
+  const introHref = (i: Row) =>
+    "/" +
+    book.alias +
+    "/introduction" +
+    (intros.length > 1 ? "#article-" + number(i.h2) : "");
+  const introVisible = (i: Row) =>
+    !term() ||
+    normalizeContentFilter(
+      ["Ci", i.title_en || "Introduction", i.title || "المقدمة"].join(" "),
+    ).includes(term());
+  const matching = createMemo(() => {
+    const groups = new Map<number, Row[]>();
+    const parents = new Set(
+      chapters()
+        .filter((c) => matches(c, term()))
+        .map((c) => Number(c.h1)),
+    );
+    for (const r of (children.latest?.items || []) as Row[]) {
+      const key = Number(r.h1);
+      if (parents.has(key) || matches(r, term())) {
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(r);
+      }
+    }
+    return groups;
+  });
+  const found = (c: Row) =>
+    !term() || matches(c, term()) || matching().has(Number(c.h1));
+  const changeFilter = (value: string) => {
+    setFilter(value);
+    setCollapsed([]);
+  };
+  const toggle = (list: number[], id: number) =>
+    list.includes(id) ? list.filter((n) => n !== id) : [...list, id];
+  let rail!: HTMLElement, table!: HTMLTableElement;
+  const [active, setActive] = createSignal<number>();
+  const [restore, setRestore] = createSignal<TocState>();
+  const [bound, setBound] = createSignal(false);
+  let depth: number;
+  function save() {
+    if (
+      !bound() ||
+      history.state?._depth !== depth ||
+      location.pathname !== "/" + book.alias
+    )
+      return;
+    const state: TocState = {
+      alias: book.alias,
+      filter: filter(),
+      expanded: expanded(),
+      collapsed: collapsed(),
+      details: details(),
+      outlineLanguage: outlineLanguage(),
+      y: scrollY,
+      rail: rail?.scrollTop || 0,
+    };
+    history.replaceState({ ...history.state, bookContents: state }, "");
+  }
+  useBeforeLeave(save);
+  onMount(() => {
+    function bind() {
+      if (location.pathname !== "/" + book.alias) return;
+      depth = history.state?._depth;
+      const previous = history.state?.bookContents as TocState | undefined;
+      if (previous && previous.alias === book.alias) {
+        setFilter(previous.filter);
+        setExpanded(previous.expanded);
+        setCollapsed(previous.collapsed);
+        setDetails(previous.details);
+        setOutlineLanguage(previous.outlineLanguage);
+        setRestore(previous);
+      }
+      setBound(true);
+    }
+    const bindFrame =
+      location.pathname === "/" + book.alias
+        ? (bind(), 0)
+        : requestAnimationFrame(bind);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const rows = Array.from(
+        table.querySelectorAll<HTMLElement>("[data-chapter]"),
+      );
+      const row =
+        rows.findLast((r) => r.getBoundingClientRect().top <= 160) || rows[0];
+      if (row) setActive(Number(row.dataset.chapter));
+    };
+    const scroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const resize = new ResizeObserver(scroll);
+    resize.observe(table);
+    window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("pagehide", save);
+    document.addEventListener("scrollend", save, true);
+    onCleanup(() => {
+      cancelAnimationFrame(bindFrame);
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("scrollend", save, true);
+    });
+  });
+  // Back can leave the page without a link click. Store UI changes on this entry as they happen.
+  createEffect(() => {
+    if (bound() && !restore()) save();
+  });
+  createEffect(() => {
+    const previous = restore();
+    if (!previous || !roots() || (term() && !children.latest.items)) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: previous.y, behavior: "instant" });
+      rail.scrollTop = previous.rail;
+      setRestore(undefined);
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
+  function titleCells(english: string, arabic: string, href?: string) {
+    // A row with only one translation stays readable in every column view.
+    const both = () => !!(english && arabic) && !outlineLanguage();
+    const title = (value: string, max: number) => href
+      ? <a href={href} title={value}>{abbreviated(value, max)}</a>
+      : <span title={value}>{abbreviated(value, max)}</span>;
+    return <>
+      <Show when={english && (!arabic || outlineLanguage() !== "ar")}>
+        <td class="toc-outline-cell" lang="en" colSpan={both() ? 1 : 2}>{title(english, 75)}</td>
+      </Show>
+      <Show when={arabic && (!english || outlineLanguage() !== "en")}>
+        <td lang="ar" dir="rtl" colSpan={both() ? 1 : 2}>{title(arabic, 150)}</td>
+      </Show>
+    </>;
+  }
+  function chapter(c: Row) {
+    const id = Number(c.h1);
+    const open = () =>
+      term()
+        ? !!matching().get(id)?.length && !collapsed().includes(id)
+        : expanded().includes(id);
+    const [sub, { refetch: reloadSection }] = createResource(
+      () => (!term() && expanded().includes(id) ? base + "/" + id : false),
+      readOutline,
+      { initialValue: {} as Row },
+    );
+    function row(r: Row, root: boolean) {
+      const href = root && !r.start ? undefined : r.href;
+      return (
+        <BookOutlineRow heading={r} chapterId={root ? id : undefined} open={open()}
+          disclosureLabel={root && c.firstSection != null ? "chapter " + id : undefined}
+          toggle={() => term() ? setCollapsed(toggle(collapsed(), id)) : setExpanded(toggle(expanded(), id))}>
+          {titleCells(r.title_en || (!r.title ? (root ? "Chapter" : "Passage") : ""), r.title, href)}
+        </BookOutlineRow>
+      );
+    }
+    return (
+      <Show when={found(c)}>
+        {row(c, true)}
+        <Show
+          when={open() && !term() && (sub.loading || sub.latest?.unavailable)}
+        >
+          <tr>
+            <td colSpan={4}>
+              <Show
+                when={sub.latest?.unavailable}
+                fallback={<span role="status">Loading sections…</span>}
+              >
+                <span role="alert">
+                  Sections could not load.{" "}
+                  <button onClick={() => reloadSection()}>Try again</button>
+                </span>
+              </Show>
+            </td>
+          </tr>
+        </Show>
+        <Show when={open()}>
+          <For each={term() ? matching().get(id) : sub.latest?.items}>
+            {(r) => row(r, false)}
+          </For>
+        </Show>
+      </Show>
+    );
+  }
+  return (
+    <>
+      <BookCollectionNav collection={collection} />
+      <main {...searchBookContext(book, "b")} class="passage-layout row g-0 hadith-contents-layout ux-system ux-book-toc">
+        <section class="col-lg">
+          <header class="ux-page-heading ux-book-heading">
+            <h1 class="ux-page-title">
+              {book.name_en}
+              <Show when={book.size}>
+                <span
+                  class={
+                    "hadith-size-indicator hadith-size-indicator-" + book.size
+                  }
+                  title={
+                    (
+                      { sm: "Small", md: "Medium", lg: "Large" } as Record<
+                        string,
+                        string
+                      >
+                    )[book.size] + (book.type === "sirah" ? " passages" : " hadith")
+                  }
+                />
+              </Show>
+            </h1>
+            <p class="toc-arabic-title" lang="ar" dir="rtl">
+              {book.name}
+            </p>
+          </header>
+          <BookContentsSearch mobile label="Filter chapter table" value={filter()} onChange={changeFilter} />
+          <BookDetails
+            book={book}
+            expanded={details()}
+            onExpandedChange={setDetails}
+            start={chapters().find((chapter) => chapter.start)?.href}
+          />
+          <h2 class="ux-section-title">Chapters</h2>
+          <Show when={bilingualOutline()}>
+            <LanguageColumns label="Chapter title languages" controls="toc" only={outlineLanguage()} onChange={setOutlineLanguage} />
+          </Show>
+          <table ref={table} id="toc" class="hadith-contents-table ux-toc-table">
+            <colgroup><col class="toc-start-column" /><col class="toc-number-column" /><col /><col /></colgroup>
+            <tbody>
+              <For each={intros.filter(introVisible)}>
+                {(i) => (
+                  <tr>
+                    <td />
+                    <td class="book-outline-number">Ci</td>
+                    {titleCells(i.title_en || "Introduction", i.title || "المقدمة", introHref(i))}
+                  </tr>
+                )}
+              </For>
+              <For each={chapters()}>{chapter}</For>
+            </tbody>
+          </table>
+          <Show
+            when={
+              roots()?.unavailable || (term() && children.latest?.unavailable)
+            }
+          >
+            <p role="alert">
+              Chapters could not load.{" "}
+              <button
+                onClick={() =>
+                  roots()?.unavailable ? reloadRoots() : reloadChildren()
+                }
+              >
+                Try again
+              </button>
+            </p>
+          </Show>
+          <Show when={roots.loading || children.loading}>
+            <p role="status">Loading chapters…</p>
+          </Show>
+          <Show
+            when={
+              roots()?.items &&
+              !(term() && children.latest?.unavailable) &&
+              !children.loading &&
+              !chapters().some(found) &&
+              !intros.some(introVisible)
+            }
+          >
+            <p role="status">
+              {term() ? "No matching entries." : "No chapters available."}
+            </p>
+          </Show>
+          <Suspense fallback={<p role="status">Loading reminder…</p>}>
+            <BookReminder book={book} />
+          </Suspense>
+        </section>
+        <BookHeadingRail class="col-lg-3" label="Contents" listRef={el => rail = el}
+          header={<><h2 class="ux-rail-title">Book contents</h2><BookContentsSearch label="Search chapters" value={filter()} onChange={changeFilter} /></>}>
+                    <For each={intros.filter(introVisible)}>
+              {(i) => (
+                <a href={introHref(i)}>
+                  {i.title_en || i.title || "Introduction"}
+                </a>
+              )}
+            </For>
+            <For each={chapters().filter(found)}>
+              {(h) => (
+                <a
+                  data-index={Number(h.h1)}
+                  aria-current={
+                    active() === Number(h.h1) ? "location" : undefined
+                  }
+                  href={h.href}
+                  dir="auto"
+                >
+                  {number(h.h1)} {h.title_en || h.title || "Chapter"}
+                </a>
+              )}
+            </For>
+        </BookHeadingRail>
+      </main>
+    </>
+  );
+}
+
+export function BookIntroduction(p: { data: Row }) {
+  const location = useLocation();
+  const IntroductionBookmark = createLocationBookmarks(() => true);
+  const book = () => p.data.book;
+  const [outline] = createResource(
+    () => book().alias,
+    (alias) => load("/reader/hadith/" + encodeURIComponent(alias) + "/outline"),
+  );
+  const next = () => outline()?.items?.[0];
+  publishBookPagination(() => ({
+    next: next()?.href,
+    nextTitle: next()?.title_en || next()?.title,
+  }));
+  return (
+    <main {...searchBookContext(book(), "b")} class="passage-layout row g-0 book-introduction">
+      <section class="col-lg">
+        <header class="passage-heading">
+          <h1>
+            <a href={"/" + book().alias}>{book().name_en}</a>
+          </h1>
+          <p lang="ar" dir="rtl">
+            <a href={"/" + book().alias}>{book().title || book().shortName}</a>
+          </p>
+        </header>
+        <nav aria-label="Breadcrumb">
+          <a href={"/" + book().alias}>{book().shortName_en}</a> <Icon name="chevron-right" /> Introduction
+        </nav>
+        <For each={p.data.items}>
+          {(r) => (
+            <article id={"article-" + number(r.h2)}>
+              <div class="passage-heading">
+                <h2>{r.title_en}</h2>
+                <h2 lang="ar" dir="rtl">
+                  {r.title}
+                </h2>
+              </div>
+              <div class="passage-columns">
+                <Markdown text={r.intro_en} />
+                <Markdown arabic text={r.intro} />
+              </div>
+              <IntroductionBookmark label="Bookmark this introduction" location={{key:"intro:" + r.id, metadata:{
+                type:"intro", title:r.title_en || "Introduction", titleAr:r.title, ref:book().shortName_en,
+                url:location.pathname + location.search + "#article-" + number(r.h2),
+              }}} />
+            </article>
+          )}
+        </For>
+        <Show when={p.data.nextOffset != null}>
+          <a href={"?offset=" + p.data.nextOffset}>
+            More introduction articles
+          </a>
+        </Show>
+        <Show when={next()}>
+          {(h) => (
+            <a data-reader-next href={h().href}>
+              Next · {h().title_en || h().title}
+            </a>
+          )}
+        </Show>
+      </section>
+      <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a href={"/" + book().alias}>{book().shortName_en}</a>}>
+        <For each={p.data.items}>
+          {(r) => (
+            <a href={"#article-" + number(r.h2)}>
+              {r.title_en || r.title || "Introduction"}
+            </a>
+          )}
+        </For>
+        <Show when={next()}>
+          {(h) => (
+            <a href={h().href}>
+              {number(h().h1)} {h().title_en || h().title}
+            </a>
+          )}
+        </Show>
+      </BookHeadingRail>
+    </main>
+  );
+}

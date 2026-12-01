@@ -1,0 +1,40 @@
+.reader-commentary .hadith-explanation-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+.reader-commentary .hadith-explanation-columns > :only-child {
+  grid-column: 1/-1;
+}
+.reader-commentary .prose {
+  margin: 0;
+  min-width: 0;
+  font: 400 var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
+}
+.reader-commentary .prose.arabic {
+  font:
+    400 calc(1.3rem * var(--chapter-font-scale, 1))/1.8 Kitab,
+    serif;
+}
+.reader-commentary .prose p {
+  font: inherit;
+  margin-block: 0 1rem;
+}
+.reader-commentary .prose :is(h3, h4) {
+  font-family: inherit;
+  font-size: 1.15em;
+}
+.reader-commentary .footnotes {
+  font-size: 0.9em;
+}
+.reader-commentary [id] {
+  scroll-margin-top: 14rem;
+}
+@media (max-width: 767px) {
+  .reader-commentary .hadith-explanation-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.reader-commentary .book-language-controls {
+  border-block: 0;
+}

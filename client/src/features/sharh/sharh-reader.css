@@ -1,0 +1,48 @@
+.sharh-contents .ux-toc-table tr[id] { scroll-margin-top:6rem; }
+
+.sharh-contents .ux-view-selector { gap: 0; }
+.sharh-contents .toc-details {
+  display: grid;
+  grid-template-columns: minmax(min-content, max-content) minmax(0, 1fr);
+  column-gap: .5rem;
+  align-items: center;
+}
+.sharh-contents .toc-details > details.toc-details-toolbar { display: contents; }
+.sharh-contents .toc-details-toolbar > summary { grid-area: 1 / 1; max-width: 100%; }
+.sharh-contents .toc-details-toolbar::details-content { grid-area: 2 / 1 / auto / -1; }
+.sharh-contents .toc-details > nav.toc-actions {
+  grid-area: 1 / 2;
+  position: static;
+  justify-self: end;
+}
+@media (min-width: 801px) and (max-width: 991.98px) {
+  main.sharh-contents.row { display: block; }
+}
+
+.sharh-layout { --commentary-en:calc(.833333rem * var(--chapter-font-scale,1)); }
+.sharh-page { min-width:0; overflow-wrap:anywhere; scroll-margin-top:8rem; }
+.sharh-page + .sharh-page { border-top:1px solid var(--line); margin-top:2rem; padding-top:1.5rem; }
+.sharh-attribution small { display:block; color:var(--muted); }
+.sharh-layout .sharh-introduction, .sharh-layout details.passage-parallel {
+  margin:0; padding:0; border:0; border-block:1px solid var(--line); background:transparent;
+}
+.sharh-layout :is(.sharh-introduction,.passage-parallel) > summary {
+  display:flex; justify-content:space-between; align-items:center; min-height:3rem; gap:.75rem; padding:.75rem 0;
+  font-size:var(--commentary-en); font-weight:600;
+}
+.sharh-layout :is(.sharh-introduction,.passage-parallel) > summary small {
+  font:400 1em/1.5 Kitab,serif; color:var(--bs-secondary-color); margin-inline-start:.75rem;
+}
+.sharh-source-summary { flex:1; min-width:0; }
+.sharh-source-preview {
+  display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  text-align:start; font:400 calc(1.2rem * var(--chapter-font-scale,1))/1.65 Kitab,serif;
+}
+.passage-parallel[open] .sharh-source-preview { display:none; }
+@media(max-width:767px) {
+  .sharh-layout { --commentary-en:calc(.9rem * var(--chapter-font-scale,1)); }
+  .sharh-layout.book-reader-layout.passage-layout.row { padding-block-start:1.5rem; }
+}
+@media(min-width:992px) {
+  main.sharh-layout.book-reader-layout > section { padding-block-start:1.5rem; }
+}

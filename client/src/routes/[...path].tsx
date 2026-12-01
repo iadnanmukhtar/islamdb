@@ -1,18 +1,25 @@
-import { Settings } from "../settings";
-import { Bookmarks, EmailPreferences } from "../personal";
-import { PublicPage } from "../public-pages";
+import { SearchResults } from "../features/search/search-results";
+import { Settings } from "../features/settings/settings";
+import { Bookmarks } from "../features/account/bookmarks";
+import { EmailPreferences } from "../features/account/personal";
+import { PublicPage } from "../features/public-pages/public-pages";
 import { Navigate, useLocation } from "@solidjs/router";
 import { ErrorBoundary, Switch, Match, createResource } from "solid-js";
+import { HttpHeader, HttpStatusCode } from "@solidjs/start";
+import { isServer } from "solid-js/web";
 import { Meta } from "@solidjs/meta";
-import Notebook from "../notebook";
-import Community from "../community";
-import Memorizer from "../memorizer";
-import Account from "../account";
-import { Library } from "../library";
-import { SharhContents } from "../sharh-contents";
-import { Reader } from "../reader";
-import { json } from "../data";
-import { html } from "../text";
+import Notebook from "../features/notebook/notebook";
+import Community from "../features/community/community";
+import Memorizer from "../features/memorization/memorizer";
+import { Library } from "../features/library/library";
+import { TafsirContents } from "../features/quran/tafsir-contents";
+import { SharhContents } from "../features/sharh/sharh-contents";
+import { QuranTranslations } from "../features/quran/quran-translations";
+import { QuranStudyPage } from "../features/quran/quran-study";
+import { studyAddress } from "../features/quran/quran-study-data";
+import { Reader } from "../features/reader/reader";
+import { json } from "../shared/data";
+import { html } from "../shared/text";
 function Shared() {
   const loc = useLocation();
   const [note] = createResource(
@@ -20,7 +27,7 @@ function Shared() {
     jsonRead,
   );
   return (
-    <section class="narrow">
+    <section class="ui-narrow-page">
       <Meta name="robots" content="noindex,nofollow" />
       <Meta name="referrer" content="no-referrer" />
       <h1>{note()?.title}</h1>
@@ -45,6 +52,14 @@ export default function Page() {
       )}
     >
       <Switch fallback={<Reader />}>
+        <Match when={/^\/quran\/?$/.test(path()) && new URLSearchParams(loc.search).has("q")}><SearchResults/></Match>
+        <Match when={path() === "/quran/translations" && !new URLSearchParams(loc.search).has("q")}>
+          <Navigate href={"/books?translation" + (loc.search ? "&" + loc.search.slice(1) : "")}/>
+        </Match>
+        <Match when={!new URLSearchParams(loc.search).has("q") && path().match(/^\/quran\/translations\/(?:quran:|passage:)?(\d+)[:/](\d+)\/?$/)}>
+          {match => <QuranTranslations reference={match()[1] + ":" + match()[2]}/>}
+        </Match>
+        <Match when={studyAddress(path()) && !new URLSearchParams(loc.search).has("q")}><QuranStudyPage/></Match>
         <Match when={path() === "/quran/page"}>
           <Navigate href={"/quran/page/1" + loc.search} />
         </Match>
@@ -73,6 +88,15 @@ export default function Page() {
         <Match when={/^\/sharh\/[^/]+\/?$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>
           <SharhContents />
         </Match>
+        <Match when={/^\/quran\/tafsir\/?$/.test(path()) && !loc.search}>
+          {isServer ? <>
+            <HttpStatusCode code={301} />
+            <HttpHeader name="Location" value="/books?tafsir" />
+          </> : <Navigate href="/books?tafsir" />}
+        </Match>
+        <Match when={/^\/quran\/tafsir\/[^/]+\/?$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>
+          <TafsirContents />
+        </Match>
         <Match when={path() === "/books"}>
           <Library catalog />
         </Match>
@@ -89,14 +113,15 @@ export default function Page() {
         <Match when={/^\/(quran\/)?notebook$/.test(path())}>
           <Notebook />
         </Match>
-        <Match when={["/quran/review", "/mudhakkir"].includes(path())}>
+        <Match when={path() === "/mudhakkir"}><Navigate href={"/quran/review" + loc.search + loc.hash} /></Match>
+        <Match when={path() === "/quran/review"}>
           <Memorizer />
         </Match>
         <Match when={/^\/(community|blog)(\/|$)/.test(path())}>
           <Community />
         </Match>
-        <Match when={path() === "/account"}>
-          <Account />
+        <Match when={["/account", "/signin", "/sign-in", "/signout", "/sign-out", "/logout"].includes(path().replace(/\/$/, ""))}>
+          <Navigate href="/" />
         </Match>
       </Switch>
     </ErrorBoundary>

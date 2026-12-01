@@ -7,7 +7,27 @@
   src: url(../fonts/inter/InterVariable.woff2) format('woff2');
 }
 
+/* Pair Inter Display with Literata for italic Latin text and transliteration. */
+@font-face {
+  font-family: 'Inter Display';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url(../fonts/literata/literata-latin-ext-italic.woff2) format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Inter Display';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 200 900;
+  src: url(../fonts/literata/literata-latin-italic.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 :root {
+  --cover-gold: #efd291;
   --ux-font-ui: 'Inter Display', Kitab, system-ui, sans-serif;
   --bs-font-sans-serif: var(--ux-font-ui);
   --bs-body-font-family: var(--ux-font-ui);
@@ -450,13 +470,20 @@ body:has(.ux-masthead[data-edit-mode]) {
   }
   select::picker-icon {
     content: "";
-    inline-size: .48em;
-    block-size: .48em;
+    inline-size: .85em;
+    block-size: .85em;
     flex: none;
-    margin-inline: auto .2em;
-    border: solid currentColor;
-    border-width: 0 .1em .1em 0;
-    transform: translateY(-.12em) rotate(45deg);
+    margin-inline: auto .1em;
+    background-color: currentColor;
+    mask: var(--icon-chevron-down) center / contain no-repeat;
+  }
+  select:open::picker-icon { transform: rotate(180deg); }
+  select:not([multiple]):is(:not([size]), [size="1"]) option::checkmark {
+    content: "";
+    inline-size: 1em;
+    block-size: 1em;
+    background: currentColor;
+    mask: var(--icon-check) center / contain no-repeat;
   }
   select::picker(select) {
     background: var(--bs-body-bg);
@@ -499,9 +526,9 @@ body:has(.ux-masthead[data-edit-mode]) {
 .book-switch-item:nth-child(8n + 7 of .book-switch-item:not(.d-none, .book-carousel-filter-hidden, .tafsir-carousel-language-hidden, [hidden])) { --binding: #254748; }
 .library-volume:nth-child(8n),
 .book-switch-item:nth-child(8n of .book-switch-item:not(.d-none, .book-carousel-filter-hidden, .tafsir-carousel-language-hidden, [hidden])) { --binding: #59352c; }
-.library-shelf[data-layout="covers"] .volume-face,
+.library-shelf[data-layout="covers"] .library-book-cover,
 .book-switch-picker .book-switch-item::before,
-.book-switch-summary > .bi-book {
+.book-switch-summary > .bi:first-child {
   background-color: var(--binding, #283b2b);
   background-image: url('../img/bookbinding-grain.webp'),
     linear-gradient(90deg, #0004, transparent 3%, #fff2 4%, #0003 5%, transparent 8%),
@@ -518,9 +545,11 @@ body:has(.ux-masthead[data-edit-mode]) {
   font-size: .875rem; cursor: pointer; list-style: none;
 }
 .book-switch-summary::-webkit-details-marker { display: none; }
-.book-switch-summary > .bi-book {
+.book-switch-summary > .bi:first-child {
   display: grid; place-items: center; width: 1.8rem; height: 1.8rem;
-  border-radius: .22rem; color: #fff4db;
+  border-radius: .22rem;
+  --body-icon-surface-ink: var(--cover-gold);
+  color: var(--cover-gold);
 }
 .book-switch-summary strong { color: var(--ux-heading-ink, var(--bs-body-color)); font-weight: 500; }
 .book-switch-summary .bi-chevron-down { font-size: .7rem; }
@@ -536,13 +565,12 @@ body:has(.ux-masthead[data-edit-mode]) {
   padding: .4rem; max-height: min(18rem,45dvh); overflow: auto; scrollbar-width: thin;
 }
 .book-switch-picker .btn-group.h-menu::-webkit-scrollbar { display: block; width: .25rem; }
-.book-switch-picker .h-menu:has(.tafsir-carousel-language-switch) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .book-switch-picker .h-menu > [data-book-carousel-filter] {
   grid-column: 1 / -1; position: sticky; top: 0; left: auto; z-index: 3;
 }
 .book-switch-picker .h-menu:has(.tafsir-carousel-language-switch) > [data-book-carousel-filter] { margin-left: 3rem; grid-row: 1; }
 .book-switch-picker .btn-group.h-menu > .tafsir-carousel-language-switch {
-  grid-column: 1; grid-row: 1; top: 0; left: auto; z-index: 4;
+  grid-column: 1; grid-row: 1; position: sticky; top: 0; left: auto; z-index: 4;
   width: 2.6rem; height: 2.1rem; border-radius: .35rem;
   color: var(--ux-secondary-ink); background: var(--ux-secondary-fill); border: 0;
 }
@@ -558,7 +586,7 @@ body:has(.ux-masthead[data-edit-mode]) {
 .book-switch-picker .btn-group.h-menu > .book-switch-item:is(.active,:hover,:focus-visible) {
   background: var(--ux-secondary-fill); color: var(--ux-secondary-ink);
 }
-.book-switch-picker .book-switch-item.active::after { content: "✓" / ""; margin-inline-start: auto; }
+.book-switch-picker .book-switch-item.active::after { content: ""; margin-inline-start: auto; width: 1em; height: 1em; background: currentColor; mask: var(--icon-check) center / contain no-repeat; }
 
 /* Reader annotations share a scale across Markdown, plain footers and editors. */
 :root {
@@ -608,6 +636,8 @@ body .footnotes-list {
   margin-block: 0;
   padding-inline-start: 1.35em;
 }
+body a.footnote-backref { display:inline; margin:0; padding:0; white-space:nowrap; }
+body .footnote-item > p:has(+ .footnote-backref) { display:inline; }
 body .footnote-item p { margin-block: 0; }
 body .footnote-item + .footnote-item, body .footnote-item p + p { margin-block-start: .35em; }
 body :is(.footnote-ref, sup[data-footnote-ref]) {

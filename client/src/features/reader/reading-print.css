@@ -1,0 +1,10 @@
+.book-printout {display:none}
+@media print {
+  body:has(.book-printout)>:not(:has(>.book-printout)) {display:none!important}
+  .book-printout {display:block;color:#111;background:white}
+  .book-printout h2,.book-printout h3 {break-after:avoid}
+}
+@media print {
+  body:has(.book-printout) dialog,
+  body:has(.book-printout) dialog::backdrop { display:none!important; }
+}

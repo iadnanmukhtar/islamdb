@@ -1,0 +1,214 @@
+/* Soft Outline uses the same masks for server markup, JSX and generated controls. */
+:root {
+  --icon-arrow-clockwise: url("./icons/arrow-clockwise.svg");
+  --icon-arrow-counterclockwise: url("./icons/arrow-counterclockwise.svg");
+  --icon-arrow-down-short: url("./icons/arrow-down-short.svg");
+  --icon-arrow-left-short: url("./icons/arrow-left-short.svg");
+  --icon-arrow-repeat: url("./icons/arrow-repeat.svg");
+  --icon-arrow-right: url("./icons/arrow-right.svg");
+  --icon-arrow-up-right: url("./icons/arrow-up-right.svg");
+  --icon-arrows-fullscreen: url("./icons/arrows-fullscreen.svg");
+  --icon-bar-chart-line: url("./icons/bar-chart-line.svg");
+  --icon-book: url("./icons/book.svg");
+  --icon-bookmark: url("./icons/bookmark.svg");
+  --icon-bookmark-dash: url("./icons/bookmark-dash.svg");
+  --icon-bookmark-fill: url("./icons/bookmark-fill.svg");
+  --icon-box-arrow-right: url("./icons/box-arrow-right.svg");
+  --icon-box-arrow-up-right: url("./icons/box-arrow-up-right.svg");
+  --icon-square: url("./icons/square.svg");
+  --icon-card-text: url("./icons/card-text.svg");
+  --icon-chat-heart: url("./icons/chat-heart.svg");
+  --icon-chat-left-text: url("./icons/chat-left-text.svg");
+  --icon-chat-right-text: url("./icons/chat-left-text.svg");
+  --icon-check: url("./icons/check.svg");
+  --icon-check-circle-fill: url("./icons/check-circle-fill.svg");
+  --icon-chevron-down: url("./icons/chevron-down.svg");
+  --icon-chevron-left: url("./icons/chevron-left.svg");
+  --icon-chevron-right: url("./icons/chevron-right.svg");
+  --icon-chevron-up: url("./icons/chevron-up.svg");
+  --icon-clipboard: url("./icons/clipboard.svg");
+  --icon-clock: url("./icons/clock.svg");
+  --icon-clock-history: url("./icons/clock-history.svg");
+  --icon-compass: url("./icons/compass.svg");
+  --icon-dash: url("./icons/dash.svg");
+  --icon-diagram-3: url("./icons/diagram-3.svg");
+  --icon-envelope: url("./icons/envelope.svg");
+  --icon-envelope-fill: url("./icons/envelope-fill.svg");
+  --icon-eye: url("./icons/eye.svg");
+  --icon-eye-slash: url("./icons/eye-slash.svg");
+  --icon-facebook: url("./icons/facebook.svg");
+  --icon-funnel: url("./icons/funnel.svg");
+  --icon-gear: url("./icons/gear.svg");
+  --icon-hadith: url("/static/img/hadith.svg");
+  --icon-hand-thumbs-down: url("./icons/hand-thumbs-down.svg");
+  --icon-hand-thumbs-down-fill: url("./icons/hand-thumbs-down-fill.svg");
+  --icon-hand-thumbs-up: url("./icons/hand-thumbs-up.svg");
+  --icon-hand-thumbs-up-fill: url("./icons/hand-thumbs-up-fill.svg");
+  --icon-headphones: url("./icons/headphones.svg");
+  --icon-heart: url("./icons/heart.svg");
+  --icon-heart-fill: url("./icons/heart-fill.svg");
+  --icon-image: url("./icons/image.svg");
+  --icon-info-circle: url("./icons/info-circle.svg");
+  --icon-journal-bookmark: url("./icons/journal-bookmark.svg");
+  --icon-journal-check: url("./icons/journal-check.svg");
+  --icon-journal-text: url("./icons/sticky.svg");
+  --icon-layers: url("./icons/layers.svg");
+  --icon-layout-text-sidebar-reverse: url("./icons/layout-text-sidebar-reverse.svg");
+  --icon-link-45deg: url("./icons/link-45deg.svg");
+  --icon-list: url("./icons/list.svg");
+  --icon-list-nested: url("./icons/list-nested.svg");
+  --icon-map: url("./icons/map.svg");
+  --icon-moon-stars: url("./icons/moon-stars.svg");
+  --icon-newspaper: url("./icons/newspaper.svg");
+  --icon-pencil: url("./icons/pencil.svg");
+  --icon-people: url("./icons/people.svg");
+  --icon-people-fill: url("./icons/people.svg");
+  --icon-person: url("./icons/person.svg");
+  --icon-person-badge: url("./icons/person-badge.svg");
+  --icon-person-check-fill: url("./icons/person-check-fill.svg");
+  --icon-person-circle: url("./icons/person-circle.svg");
+  --icon-person-lines-fill: url("./icons/person-lines-fill.svg");
+  --icon-person-plus: url("./icons/person-plus.svg");
+  --icon-play: url("./icons/play.svg");
+  --icon-plus: url("./icons/plus.svg");
+  --icon-printer: url("./icons/printer.svg");
+  --icon-reception-0: url("./icons/reception-0.svg");
+  --icon-reception-1: url("./icons/reception-1.svg");
+  --icon-reception-2: url("./icons/reception-2.svg");
+  --icon-reception-3: url("./icons/reception-3.svg");
+  --icon-reception-4: url("./icons/reception-4.svg");
+  --icon-reddit: url("./icons/reddit.svg");
+  --icon-reply: url("./icons/reply.svg");
+  --icon-search: url("./icons/search.svg");
+  --icon-share: url("./icons/share.svg");
+  --icon-shield-check: url("./icons/shield-check.svg");
+  --icon-signpost-split: url("./icons/signpost-split.svg");
+  --icon-sticky: url("./icons/sticky.svg");
+  --icon-study: url("/static/img/study.svg");
+  --icon-sun: url("./icons/sun.svg");
+  --icon-tafsir: url("/static/img/tafsir.svg");
+  --icon-telegram: url("./icons/telegram.svg");
+  --icon-threads: url("./icons/threads.svg");
+  --icon-three-dots: url("./icons/three-dots.svg");
+  --icon-translate: url("./icons/translate.svg");
+  --icon-twitter-x: url("./icons/twitter-x.svg");
+  --icon-unlock: url("./icons/unlock.svg");
+  --icon-whatsapp: url("./icons/whatsapp.svg");
+  --icon-x-lg: url("./icons/x-lg.svg");
+}
+
+.bi::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -.125em;
+  background-color: currentColor;
+  mask: var(--glyph) center / contain no-repeat;
+  forced-color-adjust: none;
+}
+
+.bi-arrow-clockwise { --glyph: var(--icon-arrow-clockwise); }
+.bi-arrow-counterclockwise { --glyph: var(--icon-arrow-counterclockwise); }
+.bi-arrow-down-short { --glyph: var(--icon-arrow-down-short); }
+.bi-arrow-left-short { --glyph: var(--icon-arrow-left-short); }
+.bi-arrow-repeat { --glyph: var(--icon-arrow-repeat); }
+.bi-arrow-right { --glyph: var(--icon-arrow-right); }
+.bi-arrow-up-right { --glyph: var(--icon-arrow-up-right); }
+.bi-arrows-fullscreen { --glyph: var(--icon-arrows-fullscreen); }
+.bi-bar-chart-line { --glyph: var(--icon-bar-chart-line); }
+.bi-book { --glyph: var(--icon-book); }
+.bi-bookmark { --glyph: var(--icon-bookmark); }
+.bi-bookmark-dash { --glyph: var(--icon-bookmark-dash); }
+.bi-bookmark-fill { --glyph: var(--icon-bookmark-fill); }
+.bi-box-arrow-right { --glyph: var(--icon-box-arrow-right); }
+.bi-box-arrow-up-right { --glyph: var(--icon-box-arrow-up-right); }
+.bi-square { --glyph: var(--icon-square); }
+.bi-card-text { --glyph: var(--icon-card-text); }
+.bi-chat-heart { --glyph: var(--icon-chat-heart); }
+.bi-chat-left-text, .bi-chat-right-text { --glyph: var(--icon-chat-left-text); }
+.bi-check { --glyph: var(--icon-check); }
+.bi-check-circle-fill { --glyph: var(--icon-check-circle-fill); }
+.bi-chevron-down { --glyph: var(--icon-chevron-down); }
+.bi-chevron-left { --glyph: var(--icon-chevron-left); }
+.bi-chevron-right { --glyph: var(--icon-chevron-right); }
+.bi-chevron-up { --glyph: var(--icon-chevron-up); }
+.bi-clipboard { --glyph: var(--icon-clipboard); }
+.bi-clock { --glyph: var(--icon-clock); }
+.bi-clock-history { --glyph: var(--icon-clock-history); }
+.bi-compass { --glyph: var(--icon-compass); }
+.bi-dash { --glyph: var(--icon-dash); }
+.bi-diagram-3 { --glyph: var(--icon-diagram-3); }
+.bi-envelope { --glyph: var(--icon-envelope); }
+.bi-envelope-fill { --glyph: var(--icon-envelope-fill); }
+.bi-eye { --glyph: var(--icon-eye); }
+.bi-eye-slash { --glyph: var(--icon-eye-slash); }
+.bi-facebook { --glyph: var(--icon-facebook); }
+.bi-funnel { --glyph: var(--icon-funnel); }
+.bi-gear { --glyph: var(--icon-gear); }
+.bi-hadith { --glyph: var(--icon-hadith); }
+.bi-hand-thumbs-down { --glyph: var(--icon-hand-thumbs-down); }
+.bi-hand-thumbs-down-fill { --glyph: var(--icon-hand-thumbs-down-fill); }
+.bi-hand-thumbs-up { --glyph: var(--icon-hand-thumbs-up); }
+.bi-hand-thumbs-up-fill { --glyph: var(--icon-hand-thumbs-up-fill); }
+.bi-headphones { --glyph: var(--icon-headphones); }
+.bi-heart { --glyph: var(--icon-heart); }
+.bi-heart-fill { --glyph: var(--icon-heart-fill); }
+.bi-image { --glyph: var(--icon-image); }
+.bi-info-circle { --glyph: var(--icon-info-circle); }
+.bi-journal-bookmark { --glyph: var(--icon-journal-bookmark); }
+.bi-journal-check { --glyph: var(--icon-journal-check); }
+.bi-journal-text, .bi-sticky { --glyph: var(--icon-journal-text); }
+.bi-layers { --glyph: var(--icon-layers); }
+.bi-layout-text-sidebar-reverse { --glyph: var(--icon-layout-text-sidebar-reverse); }
+.bi-link-45deg { --glyph: var(--icon-link-45deg); }
+.bi-list { --glyph: var(--icon-list); }
+.bi-list-nested { --glyph: var(--icon-list-nested); }
+.bi-map { --glyph: var(--icon-map); }
+.bi-moon-stars { --glyph: var(--icon-moon-stars); }
+.bi-newspaper { --glyph: var(--icon-newspaper); }
+.bi-pencil { --glyph: var(--icon-pencil); }
+.bi-people, .bi-people-fill { --glyph: var(--icon-people); }
+.bi-person { --glyph: var(--icon-person); }
+.bi-person-badge { --glyph: var(--icon-person-badge); }
+.bi-person-check-fill { --glyph: var(--icon-person-check-fill); }
+.bi-person-circle { --glyph: var(--icon-person-circle); }
+.bi-person-lines-fill { --glyph: var(--icon-person-lines-fill); }
+.bi-person-plus { --glyph: var(--icon-person-plus); }
+.bi-play { --glyph: var(--icon-play); }
+.bi-plus { --glyph: var(--icon-plus); }
+.bi-printer { --glyph: var(--icon-printer); }
+.bi-reception-0 { --glyph: var(--icon-reception-0); }
+.bi-reception-1 { --glyph: var(--icon-reception-1); }
+.bi-reception-2 { --glyph: var(--icon-reception-2); }
+.bi-reception-3 { --glyph: var(--icon-reception-3); }
+.bi-reception-4 { --glyph: var(--icon-reception-4); }
+.bi-reddit { --glyph: var(--icon-reddit); }
+.bi-reply { --glyph: var(--icon-reply); }
+.bi-search { --glyph: var(--icon-search); }
+.bi-share { --glyph: var(--icon-share); }
+.bi-shield-check { --glyph: var(--icon-shield-check); }
+.bi-signpost-split { --glyph: var(--icon-signpost-split); }
+.bi-study { --glyph: var(--icon-study); }
+.bi-sun { --glyph: var(--icon-sun); }
+.bi-tafsir { --glyph: var(--icon-tafsir); }
+.bi-telegram { --glyph: var(--icon-telegram); }
+.bi-threads { --glyph: var(--icon-threads); }
+.bi-three-dots { --glyph: var(--icon-three-dots); }
+.bi-translate { --glyph: var(--icon-translate); }
+.bi-twitter-x { --glyph: var(--icon-twitter-x); }
+.bi-unlock { --glyph: var(--icon-unlock); }
+.bi-whatsapp { --glyph: var(--icon-whatsapp); }
+.bi-x-lg { --glyph: var(--icon-x-lg); }
+
+.bi-play-fill { --glyph:url("./icons/play-fill.svg"); }
+.bi-pause-fill { --glyph:url("./icons/pause-fill.svg"); }
+.bi-stop-fill { --glyph:url("./icons/stop-fill.svg"); }
+.bi-skip-backward-fill { --glyph:url("./icons/skip-backward-fill.svg"); }
+.bi-skip-forward-fill { --glyph:url("./icons/skip-forward-fill.svg"); }
+.bi-repeat { --glyph:url("./icons/repeat.svg"); }
+.bi-text-paragraph { --glyph:url("./icons/text-paragraph.svg"); }
+.bi-book-half { --glyph:url("./icons/book-half.svg"); }
+.bi-intersect { --glyph:url("./icons/intersect.svg"); }
+.bi-subtract { --glyph:url("./icons/subtract.svg"); }
+.bi-caret-down-square-fill { --glyph:url("./icons/caret-down-square-fill.svg"); }

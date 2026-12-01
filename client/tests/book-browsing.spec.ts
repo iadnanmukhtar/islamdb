@@ -1,0 +1,464 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+});
+
+for (const [alias, query, href] of [
+  ["history", "heavens", "/history/1/1"],
+  ["bukhari", "revelation", "/bukhari/1/1"],
+]) {
+  test(
+    alias + " restores the filtered, expanded contents entry after reading",
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto("/" + alias);
+      const toggle = page.getByRole("button", {
+        name: "Show sections for chapter 1",
+        exact: true,
+      });
+      await toggle.click();
+      await page.getByRole("button", { name: "Book details" }).click();
+      const search = page.getByRole("searchbox", {
+        name: "Filter chapter table",
+      });
+      await search.fill("unmatched chapter title zzz");
+      await expect(page.getByText("No matching entries.")).toBeVisible();
+      await search.fill(query);
+      const link = page
+        .locator('tr[data-level="2"] a[href="' + href + '"]')
+        .first();
+      await link.click();
+      await expect(page.locator(".chapter-stream")).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(new RegExp("/" + alias + "$"));
+      await expect(search).toHaveValue(query);
+      await expect(
+        page.getByRole("button", { name: "Book details" }),
+      ).toHaveAttribute("aria-expanded", "true");
+      await page.getByRole("button", { name: "Clear search" }).click();
+      await expect(
+        page.getByRole("button", {
+          name: "Hide sections for chapter 1",
+          exact: true,
+        }),
+      ).toBeVisible();
+      await page.goForward();
+      await expect(page).toHaveURL(new RegExp(href + "$"));
+      await expect(page.locator(".chapter-stream")).toBeVisible();
+    },
+  );
+}
+test("history pagination appends the correct records and prepends without duplicates", async ({
+  page,
+}) => {
+  const first = "/history/2/1",
+    second = first + "?o=50";
+  await page.goto(second);
+  const chunk = page.locator('[data-section-url="' + second + '"]');
+  await expect(chunk.locator("article.hadith-record").first()).toHaveAttribute(
+    "id",
+    "466",
+  );
+  await expect(chunk.locator("article.hadith-record").last()).toHaveAttribute(
+    "id",
+    "515",
+  );
+  await page
+    .locator(".reading-dock")
+    .getByRole("link", { name: "Previous page" })
+    .click();
+  const previous = page.locator('[data-section-url="/history/2/1?o=0"]');
+  await expect(
+    previous.locator("article.hadith-record").first(),
+  ).toHaveAttribute("id", "416");
+  await previous
+    .locator("article.hadith-record")
+    .last()
+    .scrollIntoViewIfNeeded();
+  await expect(
+    page
+      .locator('[data-section-url="' + second + '"] article.hadith-record')
+      .first(),
+  ).toBeAttached();
+  await page
+    .locator('[data-section-url="' + second + '"]')
+    .evaluate((el) => el.scrollIntoView());
+  await expect(page).toHaveURL(/\/history\/2\/1\?o=50$/);
+  await expect(page.locator('article.hadith-record[id="466"]')).toHaveCount(1);
+});
+test("chapter outline failure is retryable in place", async ({ page }) => {
+  await page.route("**/api/v1/reader/hadith/history/outline/1", (route) =>
+    route.fulfill({ status: 503, json: { error: "unavailable" } }),
+  );
+  await page.goto("/history");
+  await page
+    .getByRole("button", { name: "Show sections for chapter 1", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Sections could not load",
+  );
+  await page.unroute("**/api/v1/reader/hadith/history/outline/1");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.locator('tr[data-level="3"] a[href="/history:9"]').first(),
+  ).toBeVisible();
+});
+
+test("an authored introduction and a readable chapter zero have separate destinations", async ({
+  page,
+}) => {
+  await page.goto("/lulu-marjan");
+  const table = page.locator(".hadith-contents-table");
+  await expect(
+    table.getByRole("link", { name: "Introduction", exact: true }),
+  ).toHaveAttribute("href", "/lulu-marjan/introduction");
+  await expect(
+    page.getByRole("link", { name: "Start reading" }),
+  ).toHaveAttribute("href", "/lulu-marjan/0/1");
+  await table
+    .getByRole("button", { name: "Show sections for chapter 0", exact: true })
+    .click();
+  await expect(table.locator('tr[data-level="2"]')).toHaveCount(1);
+  await page.goto("/lulu-marjan/0");
+  await expect(page).toHaveURL(/\/lulu-marjan\/0\/1$/);
+  await expect(page.locator("article.hadith-record").first()).toHaveAttribute(
+    "id",
+    "1",
+  );
+});
+
+test("loading more contents keeps the book and active search field on screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/yqsirah");
+  const main = page.locator("main.hadith-contents-layout");
+  const search = main.getByRole("searchbox", { name: "Filter chapter table" });
+  for (const [path, trigger] of [
+    [
+      "outline/25",
+      () =>
+        main
+          .getByRole("button", {
+            name: "Show sections for chapter 25",
+            exact: true,
+          })
+          .click(),
+    ],
+    ["outline/children", () => search.fill("Ta’if")],
+  ] as const) {
+    let release!: () => void;
+    const pending = new Promise<void>((r) => (release = r));
+    const pattern = "**/api/v1/reader/hadith/yqsirah/" + path;
+    await page.route(pattern, async (route) => {
+      await pending;
+      await route.continue();
+    });
+    const request = page.waitForRequest(pattern);
+    const response = page.waitForResponse(pattern);
+    await trigger();
+    await request;
+    try {
+      await expect(main).toBeVisible();
+      if (path.endsWith("children")) await expect(search).toBeFocused();
+      else expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    } finally {
+      release();
+    }
+    await response;
+  }
+});
+
+test("fetching a book reminder preserves the long contents page", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let release!: () => void;
+  const pending = new Promise<void>((r) => (release = r));
+  const pattern = "**/api/v1/library-reminder/yqsirah";
+  await page.route(pattern, async (route) => {
+    await pending;
+    await route.fulfill({ json: {} });
+  });
+  await page.goto("/yqsirah");
+  const request = page.waitForRequest(pattern);
+  await page.locator(".book-contents-reminder").scrollIntoViewIfNeeded();
+  await request;
+  try {
+    await expect(page.locator(".hadith-contents-table")).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(800);
+  } finally {
+    release();
+  }
+  await expect(page.getByText("No reminder available.")).toBeVisible();
+});
+
+for (const width of [390, 1440]) {
+  test(`book contents preserves filter dimensions and heading hierarchy at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:900});
+    await page.goto("/bukhari");
+    const search = page.getByRole("searchbox", {name: width === 390 ? "Filter chapter table" : "Search chapters"});
+    const rects = () => search.evaluate(input => [input.parentElement!, input].map(el => {
+      const {width, height} = el.getBoundingClientRect();
+      return [width, height];
+    }));
+    await expect(page.locator("#toc tr[data-chapter]")).toHaveCount(97);
+    // This page follows an in-flow collection bar. A second masthead offset
+    // would push both the book details and the phone search down by a full row.
+    const titleGap = await page.locator("main h1").evaluate(title =>
+      title.getBoundingClientRect().top - document.querySelector(".collection-nav")!.getBoundingClientRect().bottom);
+    expect(titleGap).toBeGreaterThanOrEqual(0);
+    expect(titleGap).toBeLessThan(28);
+    const empty = await rects();
+    for (const term of ["Revelation", "S65.1.1", "zzzznoheading"]) {
+      await search.fill(term);
+      if (term === "zzzznoheading") await expect(page.getByText("No matching entries.")).toBeVisible();
+      else await expect(page.locator('#toc tr[data-level="2"], #toc tr[data-level="3"]').first()).toBeVisible();
+      expect(await rects()).toEqual(empty);
+      await expect(search).toBeFocused();
+    }
+    await page.getByRole("button", {name:"Clear search"}).click();
+    expect(await rects()).toEqual(empty);
+    const chapter = page.locator('#toc tr[data-chapter="65"]');
+    await chapter.getByRole("button").click();
+    const section = chapter.locator('~ tr[data-level="2"]').first();
+    const sub = chapter.locator('~ tr[data-level="3"]').first();
+    const en = (row: typeof chapter) => row.locator('td[lang="en"]');
+    await expect(en(chapter)).toHaveCSS("font-size","15px");
+    for (const row of [section, sub]) {
+      await expect(en(row)).toHaveCSS("font-size","13px");
+      await expect(en(row)).toHaveCSS("font-weight","400");
+      await expect(row.locator('td[lang="ar"]')).toHaveCSS("direction","rtl");
+    }
+    const inset = (row: typeof chapter) => en(row).evaluate(el => parseFloat(getComputedStyle(el).paddingInlineStart));
+    expect(await inset(sub)).toBeGreaterThan(await inset(section));
+    await expect(page.getByRole("heading", {name:"Chapters", level:2,exact:true})).toBeVisible();
+    await expect(page.getByRole("heading", {name:/Hadith Reminder/,level:3})).toBeAttached();
+    const languages = page.getByRole("group",{name:"Chapter title languages"});
+    await languages.getByRole("button",{name:"Hide Arabic"}).click();
+    await expect(chapter.locator("[lang=ar]")).toHaveCount(0);
+    await expect(en(chapter)).toHaveAttribute("colspan","2");
+    await languages.getByRole("button",{name:"Hide English"}).click();
+    await expect(chapter.locator("[lang=ar]")).toBeVisible();
+    await languages.getByRole("button",{name:"Hide Arabic"}).click();
+    await languages.getByRole("button",{name:"Show Arabic"}).click();
+    await languages.getByRole("button",{name:"Hide English"}).click();
+    await expect(chapter.locator("[lang=en]")).toHaveCount(0);
+    await expect(chapter.locator("[lang=ar]")).toHaveAttribute("colspan","2");
+    await languages.getByRole("button",{name:"Show English"}).click();
+    await expect(en(chapter)).toHaveAttribute("colspan","1");
+    await page.goto("/yqsirah");
+    await expect(page.locator("#toc tr[data-chapter]")).toHaveCount(54);
+    await expect(languages).toHaveCount(0);
+    await expect(page.locator("#toc [lang=en]").first()).toHaveAttribute("colspan","2");
+  });
+}
+
+test("chapter language selection and a numbered history reminder work independently", async ({ page, request }) => {
+  const source = await (await request.get("/api/v1/pages/history/1/1?limit=1")).json();
+  const {alias, type, shortName, shortName_en} = source.book;
+  const item = {...source.items[0], alias, type, shortName, shortName_en};
+  await page.route("**/api/v1/library-reminder/history", route => route.fulfill({json: {item}}));
+  await page.goto("/history");
+  const outline = page.getByRole("group", {name: "Chapter title languages"});
+  await outline.getByRole("button", {name:"Hide English"}).click();
+  const reminder = page.locator(".book-contents-reminder");
+  await reminder.scrollIntoViewIfNeeded();
+  await expect(reminder.getByRole("link", {name:"history:1", exact:true})).toHaveAttribute("href", "/history:1");
+  const controls = reminder.getByRole("group");
+  await controls.getByRole("button", {name:"Hide Arabic"}).press("Enter");
+  await expect(reminder.getByText(item.title_en, {exact:true})).toBeVisible();
+  await expect(reminder.getByText(item.title, {exact:true})).toHaveCount(0);
+  await expect(outline.getByRole("button", {name:"Show English"})).toHaveAttribute("aria-pressed","false");
+  await controls.getByRole("button", {name:"Hide English"}).click();
+  await expect(reminder.getByText(item.title, {exact:true})).toBeVisible();
+  await expect(reminder.getByText(item.title_en, {exact:true})).toHaveCount(0);
+  await controls.getByRole("button", {name:"Show English"}).click();
+  await expect(reminder.getByText(item.title_en, {exact:true})).toBeVisible();
+});
+
+test("history chapter links start at the numbered passage listed in the outline", async ({page}) => {
+  await page.goto("/ibnhisham");
+  for (const [chapter, first, href] of [[2, "186", "/ibnhisham/2/1"], [10, "275", "/ibnhisham/10"]] as const) {
+    const row = page.locator(`#toc tr[data-chapter="${chapter}"]`);
+    await expect(row.locator(".hadith-start-number")).toHaveText(first);
+    const link = row.locator("a").first();
+    await expect(link).toHaveAttribute("href", href);
+    await link.click();
+    await expect(page.locator("article.hadith-record").first()).toHaveAttribute("id", first);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/ibnhisham$/);
+  }
+});
+
+test("an English-only Sirah book reminder cites a real numbered passage from that work", async ({page}) => {
+  await page.goto("/yqsirah");
+  const reminder = page.locator(".book-contents-reminder");
+  const pending = page.waitForResponse(response => response.url().endsWith("/api/v1/library-reminder/yqsirah"));
+  await reminder.scrollIntoViewIfNeeded();
+  const {item} = await (await pending).json();
+  expect(item.alias).toBe("yqsirah");
+  expect(item.type).toBe("sirah");
+  const link = reminder.getByRole("link", {name: "yqsirah:" + item.num, exact:true});
+  await expect(link).toHaveAttribute("href", "/yqsirah:" + item.num);
+  await expect(reminder.locator(".passage-columns > section[lang=en]")).toBeVisible();
+  await expect(reminder.locator(".passage-columns > section[lang=ar]")).toHaveCount(0);
+  await expect(reminder.getByRole("group")).toHaveCount(0);
+  await link.click();
+  const target = page.locator('.chapter-stream article.hadith-record[id="' + item.num + '"]');
+  await expect(target).toBeInViewport();
+  await expect(target).toContainText(item.title_en);
+});
+
+test("book details is a keyboard disclosure with book-specific bilingual metadata", async ({ page }) => {
+  await page.goto("/bukhari");
+  const trigger = page.getByRole("button", {name:"Book details"});
+  const panel = page.locator("#book-details");
+  await expect(panel).toBeHidden();
+  await trigger.press("Space");
+  await expect(panel.getByText("Total ahadith: 7,276", {exact:true})).toBeVisible();
+  await expect(panel.locator(".prose em").first()).toHaveCSS("font-style", "normal");
+  await expect(panel.getByText("عدد الأحاديث: 7,276", {exact:true})).toHaveAttribute("dir","rtl");
+  await expect(panel.getByText(/Abu Abdullah Muhammad b. Ismail al-Bukhari/).first()).toBeVisible();
+  await expect(page.getByRole("link", {name:"Start reading"})).toHaveAttribute("href","/bukhari/1/1");
+  await trigger.press("Enter");
+  await expect(panel).toBeHidden();
+  await page.goto("/yqsirah");
+  await page.getByRole("button", {name:"Book details"}).click();
+  await expect(panel.getByText("Total passages: 1,033", {exact:true})).toBeVisible();
+  await expect(panel.getByText("عدد المقاطع: 1,033", {exact:true})).toHaveAttribute("dir","rtl");
+  await expect(panel.locator(".prose a")).toHaveCount(2);
+});
+
+test("the first Space opens Book details before hydration and keeps it open through hydration", async ({ page }) => {
+  let releaseScripts!: () => void;
+  const scriptsReady = new Promise<void>((resolve) => { releaseScripts = resolve; });
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "script") await scriptsReady;
+    await route.continue();
+  });
+  try {
+    await page.goto("/bukhari", { waitUntil: "commit" });
+    const summary = page.getByRole("button", { name: "Book details" });
+    const body = page.locator("#book-details");
+    const start = page.getByRole("link", { name: "Start reading" });
+    await summary.focus();
+    await page.keyboard.press("Space");
+    await expect(body).toBeVisible();
+    await expect(start).toHaveAttribute("href", "/bukhari/1/1");
+    releaseScripts();
+    await expect(summary).toHaveAttribute("aria-expanded", "true");
+    await expect(body).toBeVisible();
+    await summary.press("Enter");
+    await expect(body).toBeHidden();
+    await expect(summary).toHaveAttribute("aria-expanded", "false");
+    await expect(start).toBeVisible();
+  } finally {
+    releaseScripts();
+  }
+});
+
+test("starting hadith numbers fit on one line beside their chapter labels", async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/bukhari");
+    for (const [chapter, reference] of [[15, "1005"], [16, "1040"], [17, "1067"], [18, "1080"]]) {
+      const row = page.locator(`#toc tr[data-chapter="${chapter}"]`);
+      const cell = row.locator(".hadith-start-number");
+      await expect(cell).toHaveText(String(reference));
+      await expect(cell).toHaveCSS("font-size", "12px");
+      expect(await cell.evaluate(el => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const lines = text.getClientRects();
+        return lines.length === 1 && lines[0].right <= el.getBoundingClientRect().right;
+      })).toBe(true);
+    }
+  }
+});
+
+test("printing an Ibn Hisham chapter includes its opening and its section in order", async ({page}) => {
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.goto("/ibnhisham/10");
+  await page.getByText("Headings", {exact:true}).click();
+  await page.getByRole("button", {name: "Print book"}).click();
+  const dialog = page.getByRole("dialog", {name:"Print book"});
+  await dialog.getByRole("button", {name:"Print range"}).click();
+  await page.emulateMedia({media:"print"});
+  const output = page.locator(".book-printout");
+  await expect(output.locator("article > h3")).toHaveText(["ibnhisham:275", "ibnhisham:276"]);
+  await expect(output.locator("article").first().locator("h4[lang=en]")).toBeVisible();
+});
+
+test("printing the current page on a history permalink uses its chapter segment", async ({page}) => {
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.goto("/history:734");
+  await expect(page.locator('.chapter-stream article[id="734"]')).toBeInViewport();
+  await page.getByText("Headings", {exact:true}).click();
+  await page.getByRole("button", {name:"Print book"}).click();
+  await page.getByRole("dialog", {name:"Print book"}).getByRole("button", {name:"Print current page"}).click();
+  await page.emulateMedia({media:"print"});
+  await expect(page.locator(".book-printout article > h3")).toHaveText(["history:734"]);
+});
+
+test("phone section menu keeps both destinations in view and supports Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const book of ["bukhari", "ibnhisham"]) {
+    await page.goto("/" + book + "/1/1");
+    const menu = page.getByRole("navigation", { name: "Book navigation" });
+    const summary = menu.locator("summary");
+    await summary.click();
+    const destination = menu.locator('td[lang="ar"] a').nth(1);
+    const bounds = await destination.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await destination.focus();
+    await page.keyboard.press("Escape");
+    await expect(summary).toBeFocused();
+    await expect(destination).toBeHidden();
+    await summary.click();
+    await destination.click();
+    await expect(page).toHaveURL(new RegExp("/" + book + "/1/2$"));
+  }
+});
+
+test("section text sizing persists independently of the toolbar and Share opens the book print range", async ({ page }) => {
+  await page.goto("/bukhari/1/1");
+  const dock = page.getByRole("navigation", { name: "Reading controls" });
+  const reset = dock.getByRole("button", { name: "Reset text size" });
+  const body = page.locator(".chapter-introduction section[lang=en] p").first();
+  const font = (element: typeof body) => element.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await expect(reset).toBeDisabled();
+  const normal = await font(body);
+  const toolbar = await font(reset);
+  await dock.getByRole("button", { name: "Increase text size" }).click();
+  await expect.poll(() => font(body)).toBeGreaterThan(normal);
+  expect(await font(reset)).toBe(toolbar);
+  await page.reload();
+  await expect(reset).toBeEnabled();
+  await expect.poll(() => font(body)).toBeGreaterThan(normal);
+  await reset.click();
+  await expect.poll(() => font(body)).toBe(normal);
+  await page.locator(".hadith-record").first().locator(".reading-action-bar").getByLabel(/Share/i).click();
+  await page.getByRole("dialog", { name: "Share", exact: true }).getByText("Print", { exact: true }).click();
+  const print = page.getByRole("dialog", { name: "Print book" });
+  await expect(print).toBeVisible();
+  await expect(print.getByLabel("Range")).toHaveValue("sections");
+});
+
+test("desktop rail keeps the current section selected at its chapter opening", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const book of ["bukhari", "ibnhisham"]) {
+    const path = "/" + book + "/1/1";
+    await page.goto(path);
+    await page.evaluate(() => window.scrollBy(0, 1));
+    const rail = page.getByRole("navigation", { name: "Chapter headings" });
+    await expect(rail.locator('[aria-current="location"]')).toHaveAttribute("href", path);
+    await rail.locator('a[href="/' + book + '/1/2"]').first().click();
+    await expect(rail.locator('[aria-current="location"]')).toHaveAttribute("href", "/" + book + "/1/2");
+    await page.goBack();
+    await expect(rail.locator('[aria-current="location"]')).toHaveAttribute("href", path);
+  }
+});

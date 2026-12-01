@@ -1,0 +1,489 @@
+import { searchBookContext } from "../search/search-book-context";
+import { QuranSurahHeading } from "./quran-surah-heading";
+import {
+  createMemo,
+  createSignal,
+  For,
+  onCleanup,
+  onMount,
+  Show,
+  Suspense,
+} from "solid-js";
+import { Title } from "@solidjs/meta";
+import sanitize from "sanitize-html";
+import { auth, load, type Row } from "../../shared/data";
+import { script } from "../settings/reader-settings";
+import { TafsirBookSwitcher } from "./tafsir-book-switcher";
+import { ChapterHeading } from "../reader/book-headings";
+import { BookHeadingMenu } from "../reader/book-heading-menu";
+import { SourceHeadingRail } from "../reader/source-heading-rail";
+import { publishBookPagination } from "../reader/book-pagination";
+import { PassageText } from "../reader/passage-text";
+import { BookPrint } from "../hadith/book-print";
+import { ExplanationActions } from "../hadith/explanation-actions";
+import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
+import { ReaderSignInPrompt, ReminderDiscussion } from "../library/home-reminder-discussion";
+import { ItemTranslation } from "../reader/item-translation";
+import { Icon } from "../../shell/unlocked-shell";
+import { createTafsirTools } from "./tafsir-passage-tools";
+import "./tafsir-passage.css";
+
+const digits = (value: number) =>
+  String(value).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
+const workPath = (d: Row) => "/quran/tafsir/" + encodeURIComponent(d.book.slug);
+const at = (d: Row, ref: string) => workPath(d) + "/quran:" + ref;
+const range = (d: Row) =>
+  d.surah + ":" + d.start + (d.end > d.start ? "-" + d.end : "");
+function focused(d: Row, url: string) {
+  const value = new URL(url, "http://localhost").searchParams.get("ayah");
+  const match = value?.match(/^(\d+):(\d+)$/);
+  return match &&
+    +match[1] === d.surah &&
+    +match[2] >= d.start &&
+    +match[2] <= d.end
+    ? +match[2]
+    : d.start;
+}
+function section(d: Row, n: number, level = 2) {
+  return d.sections.find(
+    (h: Row) =>
+      h.level === level &&
+      h.start &&
+      h.end &&
+      Number(h.start.split(":")[1]) <= n &&
+      Number(h.end.split(":")[1]) >= n,
+  );
+}
+function closestSection(d: Row, verse: number) {
+  return section(d, verse, 3) || section(d, verse);
+}
+
+function SourceAyah(p: { verse: Row; current: boolean }) {
+  const edition = () => p.verse[script()] ? script() : "body";
+  const text = () => {
+    const body = p.verse[edition()] || "";
+    return edition() === "body_indopak"
+      ? body.replace(/\s+(?:۝\S*|\S*[\uE000-\uF8FF]\S*)\s*$/u, "")
+      : body;
+  };
+  return (
+    <a href={"/quran:" + p.verse.num} title={"Read Quran " + p.verse.num}
+      data-script={edition()} aria-current={p.current ? "location" : undefined}>
+      <bdi dir="ltr">{p.verse.num}</bdi>{" "}<span>{text()}</span>{" "}
+      <span class="tafsir-ayah-ending">{edition() === "body_warsh" ? "" : "۝"}{digits(Number(p.verse.numInChapter))}</span>
+    </a>
+  );
+}
+
+export function CommentaryBody(p: { entry: Row; lang: string }) {
+  const markup = createMemo(() =>
+    sanitize(p.entry["html_" + p.lang] || "", {
+      allowedTags: [...sanitize.defaults.allowedTags, "sup", "sub", "mark"],
+      allowedAttributes: {
+        "*": ["id", "lang", "dir", "class"],
+        a: ["href", "title", "aria-label"],
+        li: ["value"],
+        ol: ["start"],
+      },
+    }),
+  );
+  return (
+    <section
+      class="prose"
+      classList={{ arabic: p.lang === "ar" }}
+      lang={p.lang}
+      dir={p.lang === "en" ? "ltr" : "rtl"}
+      onClick={(e) => {
+        if ((e.target as Element).closest('a[href^="#"]')) e.stopPropagation();
+      }}
+      innerHTML={markup()}
+    />
+  );
+}
+
+function Passage(p: { data: Row; url: string; previous?: { data: Row; url: string } }) {
+  const d = p.data,
+    book = d.book,
+    verse = focused(d, p.url);
+  const activeSection = section(d, verse);
+  const sameChapter = () => p.previous?.data.surah === d.surah;
+  const heading = closestSection(d, verse);
+  const showHeading = () => {
+    const previous = p.previous;
+    return heading && (!previous || !sameChapter() ||
+      closestSection(previous.data, focused(previous.data, previous.url))?.id !== heading.id);
+  };
+  const title =
+    "Tafsir " +
+    (book.shortName_en || book.name_en) +
+    " " +
+    range(d) +
+    " " +
+    d.chapter.title_en;
+  const Tools = createTafsirTools(d, title);
+  const first = d.verses[0];
+  const [count, setCount] = createSignal(Number(first?.commented || 0)),
+    [signed, setSigned] = createSignal(false);
+  const [prompt, setPrompt] = createSignal(false);
+  const printId = "tafsir-print-" + d.surah + "-" + d.start;
+  onMount(() => setSigned(!!auth()));
+  return (
+    <section class="tafsir-passage" data-passage-url={d.canonicalHref}>
+      <Show when={!sameChapter()}><QuranSurahHeading chapter={d.chapter} surah={d.surah} /></Show>
+      <nav
+        class="passage-context chapter-breadcrumbs"
+        aria-label="Reading location"
+      >
+        <For each={["en", "ar"]}>
+          {(lang) => {
+            const ar = lang === "ar";
+            return (
+              <div lang={lang} dir={ar ? "rtl" : "ltr"}>
+                <a href={workPath(d)} title={ar ? book.name : book.name_en}>
+                  {ar ? book.shortName : book.shortName_en}
+                </a>{" "}
+                ›{" "}
+                <a href={workPath(d) + "/" + d.surah} title={ar ? d.chapter.title : d.chapter.title_en}>
+                  {ar
+                    ? digits(d.surah) + " " + d.chapter.title
+                    : d.surah + " " + d.chapter.title_en}
+                </a>
+                <Show when={activeSection}>
+                  {" "}
+                  ›{" "}
+                  <a href={d.canonicalHref} title={ar ? activeSection.title || activeSection.title_en : activeSection.title_en || activeSection.title}>
+                    {ar
+                      ? "مقطع " + digits(Number(activeSection.h2))
+                      : "Passage " + Number(activeSection.h2)}
+                  </a>
+                </Show>
+              </div>
+            );
+          }}
+        </For>
+      </nav>
+      <Show when={showHeading()}>
+        <ChapterHeading book={{ alias: "quran" }} heading={heading}
+          headingHref={at(d, heading.start)}
+          bookmarkLocation={{key:"tafsir-heading:" + book.slug + ":" + [heading.h1, heading.h2, heading.h3].slice(0, heading.level).map(Number).join("."),
+            title:(book.shortName_en || book.name_en) + " · " + (heading.title_en || heading.start)}}
+          contextOnly />
+      </Show>
+      <Show when={d.intro?.intro || d.intro?.intro_en}>
+        <section
+          class="chapter-introduction-panel"
+          id={"note-intro-" + d.intro.id}
+        >
+          <div class="passage-columns chapter-introduction">
+            <For each={["en", "ar"]}>
+              {(lang) => (
+                <Show when={lang === "en" ? d.intro.intro_en : d.intro.intro}>
+                  {(body) => (
+                    <section lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+                      <PassageText
+                        lang={lang}
+                        prefix={"intro-" + d.intro.id + lang}
+                        body={body()}
+                      />
+                    </section>
+                  )}
+                </Show>
+              )}
+            </For>
+          </div>
+          <Suspense>
+            <ExplanationActions hideDiscussion
+              entryId={d.intro.id}
+              sourceKey={"intro:" + d.intro.id}
+              text={d.intro.intro_en || d.intro.intro}
+            />
+          </Suspense>
+        </section>
+      </Show>
+      <div class="tafsir-source-ayahs" lang="ar" dir="rtl">
+        <For each={d.verses}>
+          {(v) => <SourceAyah verse={v} current={d.end > d.start && Number(v.numInChapter) === verse} />}
+        </For>
+      </div>
+      <For
+        each={d.items}
+        fallback={
+          <p role="status">No tafsir text is available for this passage.</p>
+        }
+      >
+        {(entry) => {
+          const id =
+            "tafsir-entry-" + (entry.id || d.surah + "-" + entry.ayahFrom);
+          const body = [entry.text_en, entry.text]
+            .filter(Boolean)
+            .join("\n\n");
+          return (
+            <article class="reader-commentary tafsir-commentary" id={id}>
+              <SharhLanguageColumns
+                id={id + "-columns"}
+                english={entry.html_en}
+                arabic={entry.html_ar}
+                render={(lang) => <CommentaryBody entry={entry} lang={lang} />}
+              />
+              <Show when={!entry.html_en && !entry.html_ar}>
+                <p>No tafsir text is available for this passage.</p>
+              </Show>
+              <Show when={entry.ayahFrom > 0}>
+                <Suspense>
+                  <ExplanationActions hideDiscussion
+                    entryId={entry.id || first?.id}
+                    sourceKey={[
+                      "tafsir",
+                      book.alias,
+                      d.surah,
+                      entry.ayahFrom,
+                    ].join(":")}
+                    text={body}
+                    introductionActions={() => <Tools />}
+                    print={() => document.getElementById(printId)?.click()}
+                  />
+                </Suspense>
+              </Show>
+              <Show when={entry.id}>
+                <ItemTranslation type="tafsir" id={entry.id} />
+              </Show>
+            </article>
+          );
+        }}
+      </For>
+      <Show when={first}>
+        <ReminderDiscussion
+          id={first.id}
+          elementId={"tafsir-reflections-" + d.surah + "-" + d.start}
+          label="Reflect on this tafsir passage"
+          count={count()}
+          signed={signed()}
+          onCount={setCount}
+          citation={"[" + title + "](" + d.canonicalHref + ")"}
+          requireSignIn={() => setPrompt(true)}
+        />
+        <Show when={prompt()}>
+          <ReaderSignInPrompt close={() => setPrompt(false)} reason="to reflect on this passage."/>
+        </Show>
+      </Show>
+      <Show when={d.items.length}>
+        <BookPrint book={book} page={d} tafsir triggerId={printId} />
+      </Show>
+    </section>
+  );
+}
+
+export function TafsirPassage(p: { data: Row; url: string }) {
+  const initial = { data: p.data, url: p.url };
+  const [pages, setPages] = createSignal([initial]),
+    [active, setActive] = createSignal(initial);
+  const [busy, setBusy] = createSignal(false),
+    [failed, setFailed] = createSignal<"prev" | "next">();
+  const [bar, setBar] = createSignal<HTMLElement>();
+  let main!: HTMLElement,
+    disposed = false;
+  const d = () => active().data;
+  const verse = () => focused(d(), active().url);
+  const current = () =>
+    closestSection(d(), verse()) || d().chapter;
+  const headingHref = (h: Row) => at(d(), h.start);
+  const title = () => {
+    const passage = section(d(), verse());
+    const number = passage ? " §" + d().surah + "." + Number(passage.h2) : "";
+    return "Tafsir " + (d().book.shortName_en || d().book.name_en) + number + " | Ayat " + range(d());
+  };
+  const neighbor = (direction: "next" | "prev") =>
+    (direction === "prev" ? pages()[0] : pages().at(-1)!).data.navigation[
+      direction
+    ];
+  async function extend(direction: "next" | "prev") {
+    const url = neighbor(direction);
+    if (
+      !url ||
+      busy() ||
+      !url.includes("/quran:") ||
+      pages().some((p) => p.data.canonicalHref === url)
+    )
+      return;
+    setFailed(undefined);
+    setBusy(true);
+    try {
+      const data = await load("/pages" + url);
+      if (
+        disposed ||
+        !data.tafsirReader ||
+        pages().some((p) => p.data.canonicalHref === data.canonicalHref)
+      )
+        return;
+      const anchor = main.querySelector<HTMLElement>(".tafsir-passage .chapter-breadcrumbs");
+      const top = anchor?.getBoundingClientRect().top;
+      const page = { data, url: data.canonicalHref };
+      setPages(direction === "prev" ? [page, ...pages()] : [...pages(), page]);
+      if (direction === "prev" && anchor && top != null)
+        window.scrollBy({
+          top: anchor.getBoundingClientRect().top - top,
+          behavior: "instant",
+        });
+    } catch {
+      if (!disposed) setFailed(direction);
+    } finally {
+      if (!disposed) setBusy(false);
+    }
+  }
+  publishBookPagination(() => ({
+    chapterReader: true,
+    tafsirLocation: { url: active().url, reference: d().surah + ":" + verse() },
+    previous: d().navigation.prev,
+    next: d().navigation.next,
+    previousTitle: "Previous tafsir passage",
+    nextTitle: "Next tafsir passage",
+  }));
+  onMount(() => {
+    const masthead = document.querySelector(".unlocked-header");
+    if (masthead) {
+      const placeHeadings = () => bar()?.style.setProperty("--tafsir-masthead-height", masthead.getBoundingClientRect().height + "px");
+      const observer = new ResizeObserver(placeHeadings);
+      observer.observe(masthead);
+      placeHeadings();
+      onCleanup(() => observer.disconnect());
+    }
+    let lastY = scrollY,
+      frame = 0;
+    function update() {
+      frame = 0;
+      const nodes = Array.from(
+        main.querySelectorAll<HTMLElement>("[data-passage-url]"),
+      );
+      let index = 0;
+      while (
+        index + 1 < nodes.length &&
+        nodes[index + 1].getBoundingClientRect().top < innerHeight * 0.35
+      )
+        index++;
+      const page = pages()[index];
+      if (page && active() !== page) {
+        setActive(page);
+        history.replaceState(history.state, "", page.url);
+      }
+      if (!failed()) {
+        if (scrollY < lastY && nodes[0]?.getBoundingClientRect().top > -350)
+          void extend("prev");
+        if (
+          scrollY > lastY &&
+          nodes.at(-1)!.getBoundingClientRect().bottom < innerHeight + 400
+        )
+          void extend("next");
+      }
+      lastY = scrollY;
+    }
+    const scroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const wheel = (e: WheelEvent) => {
+      if (!failed() && e.deltaY < 0 && scrollY < 10) void extend("prev");
+      else if (
+        !failed() &&
+        e.deltaY > 0 &&
+        main.getBoundingClientRect().bottom < innerHeight + 100
+      )
+        void extend("next");
+    };
+    window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("wheel", wheel, { passive: true });
+    onCleanup(() => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("wheel", wheel);
+    });
+  });
+  return (
+    <>
+      <BookHeadingMenu
+        navRef={setBar}
+        current={current().title_en || current().title}
+        activeId={Number(current().id)}
+        items={d().sections}
+        href={headingHref}
+        canOpen={(h) => !!h.start}
+      />
+      <main {...searchBookContext(d().book, "tafsir")}
+        ref={main}
+        class="passage-layout book-reader-layout tafsir-passage-layout row g-0 ux-system"
+        data-reader-quran-ref={d().surah + ":" + verse()}
+      >
+        <Title>{title()}</Title>
+        <section class="col-lg">
+          <h1 class="visually-hidden">{title()}</h1>
+          <TafsirBookSwitcher
+            book={d().book}
+            headingsBar={bar()}
+            passage={d().canonicalHref}
+            search={new URL(active().url, "http://localhost").search}
+          />
+          <For each={pages()}>
+            {(page, index) => (
+              <Passage {...page} previous={pages()[index() - 1]} />
+            )}
+          </For>
+          <Show when={busy()}>
+            <p role="status">Loading tafsir passage…</p>
+          </Show>
+          <Show when={failed()}>
+            {(direction) => (
+              <p role="alert">
+                The passage could not load.{" "}
+                <button onClick={() => extend(direction())}>Retry</button>
+              </p>
+            )}
+          </Show>
+          <nav class="tafsir-adjacent" aria-label="Adjacent tafsir passages">
+            <Show when={d().navigation.prev}>
+              {(href) => (
+                <a href={href()} rel="prev">
+                  ← Previous
+                </a>
+              )}
+            </Show>
+            <Show when={d().navigation.next}>
+              {(href) => (
+                <a href={href()} rel="next">
+                  Next →
+                </a>
+              )}
+            </Show>
+          </nav>
+        </section>
+        <SourceHeadingRail
+          book={d().book}
+          bookHref={workPath(d())}
+          chapter={d().chapter}
+          heading={current()}
+          previous={d().previousChapter}
+          next={d().nextChapter}
+          items={d().sections}
+          activeId={Number(current().id)}
+          href={headingHref}
+          bookLinks={
+            <Show when={d().surah === 1}>
+              <For each={d().introductions}>
+                {(article) => (
+                  <a
+                    href={
+                      d().introductionHref +
+                      (d().introductions.length > 1
+                        ? "#article-" + article.h2
+                        : "")
+                    }
+                  >
+                    {article.title || "Introduction"}
+                  </a>
+                )}
+              </For>
+            </Show>
+          }
+        />
+      </main>
+    </>
+  );
+}

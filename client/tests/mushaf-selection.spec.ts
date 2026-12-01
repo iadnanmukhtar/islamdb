@@ -1,0 +1,241 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({context})=>{
+  await context.addInitScript(()=>sessionStorage.setItem("sunnah-seen","1"));
+});
+
+for (const width of [390, 800, 1440]) {
+  test(
+    "Mushaf translation, ayah selection and page alignment at " + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/quran/page/21");
+      const fullscreen = width > 600;
+      const reader = page.locator(
+        fullscreen ? ".quran-mushaf-book" : ".quran-mushaf-stream",
+      );
+      if (fullscreen)
+        await page
+          .locator('[data-mushaf-page="21"] .quran-mushaf-opener')
+          .click();
+      const word = reader.locator('button[data-ayah="2:135"]').nth(4);
+      await word.hover();
+      await expect(page.getByRole("tooltip")).toHaveText("Christians");
+      await word.click();
+      const marquee = reader.getByRole("complementary", {
+        name: "Translation of Quran 2:135",
+      });
+      await expect(marquee).toContainText("Follow our faith");
+      await expect(
+        marquee.locator(".quran-mushaf-marquee-credit").first(),
+      ).toContainText("Khattab");
+      expect(
+        await marquee
+          .locator(".quran-mushaf-marquee-track")
+          .evaluate((el) => el.getAnimations().length),
+      ).toBe(1);
+      const selected = reader.locator(
+        '[data-ayah="2:135"].quran-study-selected',
+      );
+      await expect(selected).toHaveCount(
+        await reader.locator('[data-ayah="2:135"]').count(),
+      );
+      if (fullscreen) {
+        const numbers = reader.locator(".quran-mushaf-page-number");
+        const bottom = (selector: string) =>
+          reader
+            .locator(selector)
+            .evaluateAll((elements) =>
+              elements.map((el) => el.getBoundingClientRect().bottom),
+            );
+        await expect(numbers).toHaveText(["21", "22"]);
+        for (const selector of [
+          ".quran-mushaf-page-number",
+          ".quran-mushaf-sheet",
+        ]) {
+          const [odd, even] = await bottom(selector);
+          expect(Math.abs(odd - even)).toBeLessThan(1);
+        }
+        expect(
+          (await marquee.boundingBox())!.y +
+            (await marquee.boundingBox())!.height,
+        ).toBeCloseTo((await reader.locator(".quran-audio-dock").boundingBox())!.y, 0);
+        const margins = reader.locator(".quran-mushaf-passages").first();
+        await expect(margins.getByRole("link").first()).toHaveText(
+          "God’s hue and the faith of Abraham",
+        );
+        await expect(margins.getByRole("link").first()).toHaveCSS("color","rgba(33, 37, 41, 0.75)");
+      }
+      await word.click();
+      await expect(marquee).toHaveCount(0);
+      await expect(selected).toHaveCount(0);
+      await word.click();
+      await expect(marquee).toBeVisible();
+      await reader.locator(".quran-mushaf-sheet").first().click({ position: { x: 3, y: 3 } });
+      await expect(reader.getByRole("button", { name: "Word details" })).toHaveCount(0);
+    },
+  );
+}
+
+test("Scrolling updates the Mushaf URL and preserves passage ink on appended sheets", async ({ page }) => {
+  await page.goto("/quran/page/2?script=uthmani&ayah=2:2");
+  const historyLength = await page.evaluate(() => history.length);
+  const sheet = (n: number) => page.locator(`.quran-mushaf-stream article[data-mushaf-page="${n}"]`);
+  for (const [n, brown, plain] of [[3, "2:6", "2:8"], [4, "2:17", "2:21"]] as const) {
+    await page.locator(".quran-mushaf-stream > [role=status]").scrollIntoViewIfNeeded();
+    await sheet(n).evaluate(el => el.scrollIntoView());
+    await expect(page).toHaveURL(new RegExp("/quran/page/" + n + "\\?script=uthmani$"));
+    const word = sheet(n).locator(`button[data-ayah="${brown}"]`).first();
+    const marker = sheet(n).locator(`[data-ayah="${brown}"] .quran-study-ending`);
+    await expect(word).toHaveCSS("color", "rgb(139, 69, 19)");
+    await expect(marker).toHaveCSS("color", "rgb(139, 69, 19)");
+    await word.hover();
+    await expect(word).toHaveCSS("color", "rgb(139, 69, 19)");
+    await expect(sheet(n).locator(`button[data-ayah="${plain}"]`).first()).not.toHaveCSS("color", "rgb(139, 69, 19)");
+  }
+  await sheet(3).evaluate(el => el.scrollIntoView());
+  await expect(page).toHaveURL(/\/quran\/page\/3\?script=uthmani$/);
+  expect(await page.evaluate(() => history.length)).toBe(historyLength);
+  await page.reload();
+  await expect(page.locator(".quran-mushaf-stream article").first()).toHaveAttribute("data-mushaf-page", "3");
+});
+
+test("Full-screen Mushaf page turns update the URL and reopen at that page", async ({ page }) => {
+  await page.goto("/quran/page/21?script=uthmani");
+  await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
+  await page.getByRole("button", {name:"Next spread"}).click();
+  await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
+  const book = page.locator(".quran-mushaf-book");
+  await expect(book.locator(".quran-mushaf-page-number").first()).toHaveText("23");
+  await book.getByRole("button", {name:"Close full-screen Mushaf"}).click();
+  await expect(page.locator(".quran-mushaf-stream article").first()).toHaveAttribute("data-mushaf-page", "23");
+  await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
+});
+
+test("Page 551 uses reader link colors and aligns its facing-page margins", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/quran/page/551");
+  const footer = page.getByRole("navigation", { name: "Passages on page 551" });
+  await expect(footer.getByRole("link").first()).toHaveCSS("color", "rgb(24, 93, 150)");
+  await page.locator('[data-mushaf-page="551"] .quran-mushaf-opener').click();
+  const book = page.locator(".quran-mushaf-book");
+  for (const width of [1440, 1080, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    const text = book.locator(".quran-mushaf-leaf .quran-mushaf-ayah-line");
+    const separator = book.locator(".surah-header").first();
+    await expect(separator).toBeVisible();
+    const size = (await separator.boundingBox())!;
+    const line = (await text.first().boundingBox())!;
+    expect(size.width / size.height).toBeCloseTo(1120 / 110.25, 1);
+    expect(size.width).toBeCloseTo(Math.min(line.width, line.height * 0.9 * 1120 / 110.25), 0);
+    const even = (await book.locator('[data-mushaf-page="552"] .quran-mushaf-ayah-line').first().boundingBox())!;
+    expect(line.x - even.x - even.width).toBeGreaterThan(line.height * 1.25);
+    for (const leaf of await book.locator(".quran-mushaf-leaf").all()) {
+      const notes = leaf.locator(".quran-mushaf-passages");
+      await expect(notes.getByRole("link").first()).toHaveCSS("color", "rgba(33, 37, 41, 0.75)");
+      if (width >= 1050) {
+        const row = (await leaf.locator(".quran-mushaf-ayah-line").first().boundingBox())!;
+        const note = (await notes.locator("span").first().boundingBox())!;
+        const lineHeight = await notes.evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+        expect(Math.abs(note.y + lineHeight / 2 - row.y - row.height / 2)).toBeLessThan(1);
+      }
+    }
+  }
+});
+
+test("The full-screen Mushaf turns the leaf around the spine in both directions", async ({page}) => {
+  await page.emulateMedia({reducedMotion: "no-preference"});
+  await page.goto("/quran/page/21");
+  await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
+  const book = page.locator(".quran-mushaf-book");
+  const leaf = (n: number) => book.locator(".quran-mushaf-leaf").filter({has: page.locator(`article[data-mushaf-page="${n}"]`)});
+  await expect(leaf(21)).toHaveCSS("animation-name", "none");
+  await book.evaluate(el => {
+    el.addEventListener("animationstart", event => {
+      const animation = event as AnimationEvent;
+      if (animation.animationName !== "quran-mushaf-page-turn") return;
+      const turningLeaf = animation.target as HTMLElement;
+      const number = turningLeaf.querySelector("article")?.dataset.mushafPage;
+      el.setAttribute("data-observed-turn", String(number));
+    });
+  });
+  await book.getByRole("button", {name:"Next spread"}).click();
+  await expect(book).toHaveAttribute("data-observed-turn", "23");
+  await expect(leaf(23)).toHaveCSS("transform-origin", /^0px /);
+  await expect(leaf(24)).toHaveCSS("animation-name", "none");
+  await page.keyboard.press("ArrowRight");
+  await expect(book).toHaveAttribute("data-observed-turn", "22");
+  const origin = await leaf(22).evaluate(el => parseFloat(getComputedStyle(el).transformOrigin));
+  expect(origin).toBeCloseTo(await leaf(22).evaluate(el => parseFloat(getComputedStyle(el).width)), 0);
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await book.getByRole("button", {name:"Next spread"}).click();
+  await expect(leaf(23)).toBeVisible();
+  await expect(leaf(23)).toHaveCSS("animation-name", "none");
+});
+
+for (const fullScreen of [false, true]) {
+  test("Clicking a Mushaf ayah cues its recorded start in " + (fullScreen ? "full screen" : "single-page view"), async ({ page }) => {
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        document.documentElement.dataset.cuedSeconds = String(this.currentTime);
+        return play.call(this);
+      };
+    });
+    await page.goto("/quran/page/21");
+    if (fullScreen) await page.locator(".quran-mushaf-opener").first().click();
+    const reader = page.locator(fullScreen ? ".quran-mushaf-book" : ".quran-mushaf-stream");
+    for (const ayah of [139, fullScreen ? 144 : 137]) {
+      const reference = "2:" + ayah;
+      const passage = page.waitForResponse(r => r.url().includes("/quran-audio/passage?"));
+      await reader.locator('button[data-ayah="' + reference + '"]').nth(1).click();
+      const { audio } = await (await passage).json();
+      const clip = audio.find((row: {verseKey: string}) => row.verseKey === reference);
+      await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.cuedSeconds)))
+        .toBeCloseTo(clip.startMs / 1000, 2);
+      await expect(reader.getByRole("complementary", {name:"Translation of Quran " + reference})).toBeVisible();
+    }
+  });
+}
+
+test("Reading modes retain the selected ayah across a spread and practice", async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const mode = (label: string) => page.locator(".site-mode-switcher").getByRole("link", {name: label, exact: true});
+  await page.goto("/quran:2:135");
+  await expect(mode("Mushaf")).toHaveAttribute("href", /ref=2%3A135/);
+  await mode("Mushaf").click();
+  const sheet = page.locator('.quran-mushaf-stream article[data-mushaf-page="21"]');
+  await expect(sheet).toBeVisible();
+  await expect(mode("Study")).toHaveAttribute("href", "/quran:2:135");
+  await sheet.locator(".quran-mushaf-opener").click();
+  const book = page.getByRole("dialog", {name: "Full-screen Mushaf"});
+  const secondLeaf = book.locator('[data-mushaf-page="22"] button[data-ayah="2:145"]').first();
+  await secondLeaf.click();
+  await book.getByRole("button", {name: "Close full-screen Mushaf"}).click();
+  await expect(mode("Study")).toHaveAttribute("href", "/quran:2:145");
+  await mode("Practice").click();
+  await expect(page.locator('[data-mushaf-page="22"] header').getByRole("button", {name: "Reveal one ayah"})).toBeVisible();
+  await expect(mode("Study")).toHaveAttribute("href", "/quran:2:145");
+  await page.getByRole("button", {name: "Reveal one ayah"}).click();
+  await expect(page.locator('button[data-ayah="2:145"].concealed')).toHaveCount(0);
+  await expect(page.locator('button[data-ayah="2:144"].concealed').first()).toBeVisible();
+  await page.getByRole("button", {name: "Toggle ayah 2:144", exact: true}).click();
+  await mode("Mushaf").click();
+  await expect(page.locator(".quran-mushaf-stream")).toBeVisible();
+  await expect(mode("Study")).toHaveAttribute("href", "/quran:2:144");
+  await mode("Study").click();
+  await expect(page).toHaveURL(/\/quran:2:144$/);
+});
+
+test("The mobile mode picker carries a practice ayah into Study and back", async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto("/quran/page/22?memorize&ayah=2:145");
+  const picker = page.getByLabel("Reader mode");
+  await expect(picker.locator("option", {hasText: "Study"})).toHaveAttribute("value", "/quran:2:145");
+  await picker.selectOption({label: "Study"});
+  await expect(page).toHaveURL(/\/quran:2:145$/);
+  await expect(picker.locator("option", {hasText: "Practice"})).toHaveAttribute("value", /ref=2%3A145/);
+  await picker.selectOption({label: "Practice"});
+  await expect(page.locator('[data-mushaf-page="22"] header').getByRole("button", {name: "Reveal one ayah"})).toBeVisible();
+  await expect(picker.locator("option", {hasText: "Study"})).toHaveAttribute("value", "/quran:2:145");
+});

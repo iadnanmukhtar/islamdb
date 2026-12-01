@@ -1,0 +1,105 @@
+.arabic,
+.ui-list-entry span,
+.mushaf {
+  font-family: Kitab, serif;
+}
+.mushaf {
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  background: linear-gradient(90deg, #ededed, #fff 18%);
+  box-shadow: 0 0.7rem 2.2rem #202e542e;
+  padding: 2rem 1rem;
+  font-family: Hafs, Kitab, serif;
+  color: #171717;
+}
+.mushaf p {
+  margin: 0.2rem 0;
+}
+.surah-header {
+  background: url("/static/img/quran/surah-header/border.svg") center/100% 100%
+    no-repeat;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+}
+.surah-header img {
+  width: 35%;
+  height: 70%;
+}
+.translation-switch {
+  display: inline-flex;
+  gap: 0.65rem;
+  align-items: center;
+  font-size: 0.83rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.22rem 0.5rem;
+  background: white;
+}
+.translation-switch select {
+  border: none;
+  width: auto;
+  max-width: 12rem;
+}
+.surah-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #444d85;
+  padding: 1rem 0 0;
+}
+.surah-heading span {
+  font:
+    1.65rem Kitab,
+    serif;
+}
+.verse-reader h1,
+.mushaf-layout h1 {
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #185d96;
+}
+.verse-reader .reader-passage {
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  border-radius: 0.8rem;
+  box-shadow: 0 0.3rem 0.8rem #0001;
+  padding: 1rem 1.4rem;
+}
+.verse-reader .reader-passage > .arabic {
+  font-family: Hafs, Kitab, serif;
+}
+@media (max-width: 800px) {
+  .translation-switch select {
+    max-width: 9rem;
+  }
+  .mushaf {
+    padding: 1rem 0.5rem;
+  }
+}
+.quran-practice-word { appearance:none; background:none; border:0; font:inherit; color:inherit; padding:0; }
+.quran-practice-word.concealed { color:transparent; background:var(--line); border-radius:.2rem; }
+.quran-practice-tools { justify-content:center; }
+.mushaf-spread { width:100vw; max-width:none; height:100dvh; max-height:none; margin:0; border:0; background:var(--paper); }
+.mushaf-spread > .ui-toolbar { justify-content:center; position:sticky; z-index:1; top:0; background:var(--paper); }
+.mushaf-spread input {width:4rem;}
+.facing-pages {display:flex; align-items:flex-start; justify-content:center; margin:auto; max-width:76rem;}
+.facing-pages > div {width:50%; text-align:center;}
+.facing-pages .mushaf {margin:0; max-width:none;}
+@media(max-width:700px){.facing-pages {display:block;} .facing-pages > div {width:100%;}}
+.ayah-disclosures details {border-top:1px solid var(--line);padding:.45rem 0}
+.ayah-disclosures summary {cursor:pointer}
+.reader-passage.selected-ayah > .prose {background:#fff4d2}
+.verse-reader .sr-reading-title {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.verse-reader .reader-rail [aria-current=page] {background:#e1e4ec;border-radius:.3rem}
+.verse-reader .reader-passage > .prose:not(.arabic) {font-size:1.04rem;line-height:1.65}
+.verse-reader .reader-workspace {display:flex;flex-direction:column;align-items:stretch}
+.verse-reader .reader-workspace > .ui-toolbar {order:1}
+.verse-reader .translation-switch {align-self:flex-start}
+.verse-reader .reader-passage > .ui-toolbar:first-child {font-size:.8rem}
+@media(min-width:992px) {
+ .verse-reader.corpus-layout {margin:2.1rem 2vw 2rem 6.6vw;grid-template-columns:minmax(0,1fr) 26%;gap:9%}
+ .verse-reader .reader-passage {padding:1.25rem 3rem}
+}
+.ayah-dialog {max-width:min(42rem,92vw)}
+.surah-name-art {height:2.3rem;max-width:7rem;object-fit:contain}

@@ -1,0 +1,26 @@
+.quran-translations .ayah-translation-entry {
+  margin-block: .45rem;
+  padding: .65rem .8rem;
+  border: 1px solid var(--line);
+  border-radius: .3rem;
+  background: var(--bs-body-bg);
+}
+.quran-translations .ayah-translation-entry summary { flex-wrap: wrap; }
+.quran-translations .ayah-translation-entry summary small {
+  flex: 1 1 100%;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .15rem .75rem;
+  text-align: start;
+  letter-spacing: normal;
+  text-transform: none;
+}
+.quran-translations .ayah-translation-entry .ayah-translation-text {
+  margin-block: .55rem 0;
+  padding-top: .5rem;
+  border-top: 1px solid var(--line);
+}
+.quran-translations .ayah-translation-entry:has(input:not(:checked)) { background: var(--bs-tertiary-bg); }
+.quran-translations .quran-translations-ayah-link { color: inherit; text-decoration: none; }
+.quran-translations .quran-translations-drag { cursor: grab; }

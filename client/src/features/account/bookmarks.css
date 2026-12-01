@@ -1,0 +1,38 @@
+.bookmarks-header, .bookmarks-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+.bookmarks-section { margin-block: 1.75rem; }
+.bookmarks-section-heading { border-bottom: 1px solid var(--ux-line, var(--line)); }
+.bookmarks-section-heading small, .bookmarks-content small { color: var(--ux-muted); }
+.bookmarks-list { list-style: none; padding: 0; margin: 0; }
+.bookmarks-entry {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: .5rem;
+  padding-block: .65rem;
+  border-bottom: 1px solid var(--ux-line, var(--line));
+}
+.bookmarks-content { align-self: center; overflow-wrap: anywhere; }
+.bookmarks-content h3 { font: inherit; font-weight: 600; margin: 0; }
+.bookmarks-content p { margin: .35rem 0 0; }
+.bookmarks-entry .bookmarks-remove, .bookmarks-location-button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: .375rem;
+  background: transparent;
+  color: var(--ux-accent, currentColor);
+}
+.bookmarks-remove:hover, .bookmarks-location-button:hover { background: var(--bs-tertiary-bg); }
+
+.bookmarks-content .bookmarks-ayah {
+  font-family: Hafs, Kitab, serif;
+  font-size: 1.45rem;
+  line-height: 1.9;
+}

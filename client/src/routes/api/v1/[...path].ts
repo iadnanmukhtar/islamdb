@@ -13,6 +13,11 @@ async function forward({ request }: APIEvent) {
   ])
     if (request.headers.has(name))
       headers.set(name, request.headers.get(name)!);
+  if (write && url.pathname === "/api/v1/notebook/drive/connect") {
+    headers.set("origin", url.origin);
+    const requestedWith = request.headers.get("x-requested-with");
+    if (requestedWith) headers.set("x-requested-with", requestedWith);
+  }
   const res = await fetch(
     (process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005") +
       url.pathname +

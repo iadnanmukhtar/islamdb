@@ -1,0 +1,772 @@
+import { searchBookContext } from "../search/search-book-context";
+import { BookHeadingMenu, ReaderSectionsMenu } from "../reader/book-heading-menu";
+import { SourceHeadingRail } from "../reader/source-heading-rail";
+import { BookHeadingRail } from "../reader/book-heading-rail";
+import { BookBreadcrumbs, ChapterHeading, chapterNumber } from "../reader/book-headings";
+import { HadithCard, passageHasLanguage } from "./hadith-card";
+import { LanguageColumns, type ColumnLanguage } from "./language-columns";
+import { HadithDetails, metadataSections } from "./hadith-details";
+import { publishBookPagination } from "../reader/book-pagination";
+import { Title } from "@solidjs/meta";
+import { BookPrint } from "./book-print";
+import {
+  For,
+  Show,
+  createSignal,
+  createResource,
+  createMemo,
+  createEffect,
+  type JSX,
+  onMount,
+  onCleanup,
+} from "solid-js";
+import { Navigate, useBeforeLeave } from "@solidjs/router";
+import { load, type Row } from "../../shared/data";
+import { getRequestEvent, isServer } from "solid-js/web";
+import { Icon } from "../../shell/unlocked-shell";
+const n = (value: unknown) => Number(value);
+const label = (r: Row) =>
+  r.title_en ||
+  { 1: "Chapter", 2: "Section", 3: "Subsection" }[Number(r.level)] ||
+  "Section";
+function outline(alias: string, chapter?: number) {
+  return load(
+    "/reader/hadith/" +
+      encodeURIComponent(alias) +
+      "/outline" +
+      (chapter == null ? "" : "/" + chapter),
+  );
+}
+export { HadithToc } from "./hadith-contents";
+export function HadithDetail(p: { data: Row }) {
+  const d = () => p.data,
+    b = () => d().book,
+    g = () => d().opinions || [...(d().legacyGrades || []), ...(d().grades || [])],
+    sections = () => metadataSections(d());
+  const [active, setActive] = createSignal("reading");
+  const sectionTitle = () => sections().find(([id]) => id === active())?.[1] || (active() === "comments" ? "Reflection" : "Hadith");
+  onMount(() => {
+    let frame = 0;
+    function update() {
+      frame = 0;
+      const targets = document.querySelectorAll<HTMLElement>("#reading, #reading > article #comments, #reading > .hadith-details > section");
+      let current = "reading";
+      for (const target of targets) {
+        if (target.getBoundingClientRect().top > 150) break;
+        current = target.id;
+      }
+      // A short final section can reach the bottom of the page before its top reaches the sticky bar.
+      if (destination && Array.from(targets).includes(destination)) {
+        const bounds = destination.getBoundingClientRect();
+        if (bounds.top < innerHeight && bounds.bottom > 150) current = destination.id;
+      }
+      setActive(current);
+    }
+    function scroll() { if (!frame) frame = requestAnimationFrame(update); }
+    // Sharḥ previews can grow above a section after the browser follows its anchor.
+    let destination: HTMLElement | null = null;
+    const trackFragment = (hash: string) => {
+      destination = document.getElementById(hash.slice(1));
+      if (!destination?.closest("#reading")) destination = null;
+      scroll();
+    };
+    const followFragment = () => trackFragment(location.hash);
+    const releaseFragment = (event: Event) => {
+      // Reopening the menu while an anchor scrolls should keep its destination highlighted.
+      if (event.target instanceof Element && event.target.closest(".reader-section-nav")) return;
+      destination = null;
+    };
+    const followLink = (event: MouseEvent) => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+      if (link) trackFragment(link.hash);
+    };
+    const resize = new ResizeObserver(() => {
+      destination?.scrollIntoView({ block: "start", behavior: "instant" });
+      scroll();
+    });
+    document.querySelectorAll("#reading, #reading > .hadith-details > section").forEach(section => resize.observe(section));
+    followFragment();
+    update();
+    window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("hashchange", followFragment);
+    document.addEventListener("click", followLink);
+    for (const type of ["wheel", "pointerdown", "keydown"]) window.addEventListener(type, releaseFragment, { passive: true });
+    onCleanup(() => {
+      resize.disconnect();
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("hashchange", followFragment);
+      document.removeEventListener("click", followLink);
+      for (const type of ["wheel", "pointerdown", "keydown"]) window.removeEventListener(type, releaseFragment);
+      cancelAnimationFrame(frame);
+    });
+  });
+  return (
+    <>
+      <SectionMenu
+        current={sectionTitle()}
+        activeId={active()}
+        links={[
+          [b().shortName_en, "/" + b().alias],
+          ...(d().context || []).map((h: Row) => [label(h), h.href]),
+          ["Hadith", "#reading"],
+          ["Reflection", "#comments"],
+          ...sections()
+            .filter((s) => s[2]?.length)
+            .map((s) => [s[1], "#" + s[0]]),
+        ]}
+      />
+      <main {...searchBookContext(b(), "b")} class="passage-layout row g-0 detail">
+        <section class="col-lg" id="reading">
+          <h1>
+            {b().shortName_en} {d().item.displayNumber || d().item.num}
+          </h1>
+          <HadithCard
+            full
+            book={b()}
+            item={d().item}
+            grades={g().slice(0, 1)}
+            context={d().context}
+            also={d().also}
+          />
+          <HadithDetails data={d()} />
+          <div class="ui-toolbar d-flex flex-wrap align-items-center">
+            <Show when={d().previous}>
+              <a data-reader-prev href={d().previous}>
+                Previous
+              </a>
+            </Show>
+            <Show when={d().next}>
+              <a data-reader-next href={d().next}>
+                Next
+              </a>
+            </Show>
+          </div>
+        </section>
+        <BookHeadingRail class="col-lg-3 hadith-detail-rail" label="Report contents" header={<>
+          <small><a class="hadith-rail-book" href={"/" + b().alias}>{b().shortName_en}</a></small>
+          <For each={d().context}>
+            {(h) => (
+              <a classList={{"hadith-rail-chapter": Number(h.level) === 1}} href={h.href}>
+                {n(h.h2 || h.h1)} {label(h)}
+              </a>
+            )}
+          </For>
+          </>}>
+          <a aria-current={active() === "reading" ? "location" : undefined} href="#reading">Hadith</a>
+          <a aria-current={active() === "comments" ? "location" : undefined} href="#comments">Reflection <span class="badge text-bg-secondary">{d().item.commented || 0}</span></a>
+          <For each={sections()}>
+            {([id, title, entries]) => (
+              <Show when={entries?.length}>
+                <a aria-current={active() === id ? "location" : undefined} href={"#" + id}>
+                  {title} <span class="badge text-bg-secondary">{entries.length}</span>
+                </a>
+              </Show>
+            )}
+          </For>
+        </BookHeadingRail>
+      </main>
+    </>
+  );
+}
+export function HadithChapter(p: { data: Row; url: string; focusNumber?: string; sectionUrl?: string }) {
+  const canonical = () => {
+    const q = new URLSearchParams(p.url.split("?")[1]);
+    if (Number(p.data.heading.level) === 1) {
+      q.delete("o");
+      q.delete("passage");
+    }
+    return p.data.canonical + (q.size ? "?" + q : "");
+  };
+  return (
+    <Show
+      when={!p.data.canonical}
+      fallback={<CanonicalChapter href={canonical()} />}
+    >
+      <Show when={p.url} keyed>
+        {(url) => <ChapterStream initial={p.data} focusNumber={p.focusNumber} sectionUrl={p.sectionUrl} url={url} />}
+      </Show>
+    </Show>
+  );
+}
+function CanonicalChapter(p: { href: string }) {
+  if (isServer) {
+    const event = getRequestEvent();
+    if (event) {
+      event.response.status = 301;
+      event.response.headers.set("Location", p.href);
+    }
+    return null;
+  }
+  return <Navigate href={p.href} />;
+}
+function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sectionUrl?: string }) {
+  type Segment = { url: string; data: Row };
+  const [language, setLanguage] = createSignal<ColumnLanguage>();
+  const languageKey = "hadithdb.readerLanguageColumns";
+  onMount(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(languageKey) || "{}");
+      if (saved?.english === false && saved.arabic !== false) setLanguage("ar");
+      if (saved?.arabic === false && saved.english !== false) setLanguage("en");
+    } catch { /* Keep both languages available when storage is unavailable. */ }
+  });
+  function changeLanguage(value?: ColumnLanguage) {
+    setLanguage(value);
+    try {
+      localStorage.setItem(languageKey, JSON.stringify({english: value !== "ar", arabic: value !== "en"}));
+    } catch { /* The current reader still uses the selection. */ }
+  }
+  const [segments, setSegments] = createSignal<Segment[]>([
+      { url: p.sectionUrl || p.url, data: p.initial },
+    ]),
+    [active, setActive] = createSignal(p.initial),
+    [failed, setFailed] = createSignal<"previous" | "next">(),
+    [loading, setLoading] = createSignal<"previous" | "next">();
+  let root!: HTMLElement,
+    sentinel!: HTMLDivElement,
+    disposed = false;
+  async function loadRail(chapter?: number) {
+    try {
+      const data = await outline(p.initial.book.alias, chapter);
+      return { chapter, items: data.items as Row[], failed: false };
+    } catch {
+      return { chapter, items: [] as Row[], failed: true };
+    }
+  }
+  const [chapters, { refetch: retryChapters }] = createResource(
+    () => p.initial.book.alias,
+    () => loadRail(),
+  );
+  const [sections, { refetch: retrySections }] = createResource(
+    () => Number(active().heading.h1),
+    (ch) => loadRail(ch),
+  );
+  // Keep the text mounted while the rail changes to a newly visible chapter.
+  const currentSections = () =>
+    sections.latest?.chapter === Number(active().heading.h1)
+      ? sections.latest
+      : undefined;
+  const flat = () =>
+    !!currentSections() &&
+    !currentSections()?.failed &&
+    !currentSections()?.items.length;
+  const railItems = (): Row[] =>
+    flat() ? chapters.latest?.items || [] : currentSections()?.items.filter(h => h.hasReaderTarget !== false) || [];
+  const chapterIndex = () =>
+    (chapters.latest?.items || []).findIndex(
+      (h: Row) => Number(h.h1) === Number(active().heading.h1),
+    );
+  const [activeId, setActiveId] = createSignal(Number(p.initial.heading.id));
+  const selectedHeading = () => railItems().find(h => Number(h.id) === activeId()) || active().heading;
+  const headingTitle = (h: Row) => h.title_en || h.title || label(h) + " " + chapterNumber(h).join(".");
+  const menuHeadings = () => {
+    const items = railItems();
+    const current = active().heading;
+    if (current.level === 1 && items.length && !flat())
+      return [{ ...current, path: "/" + active().book.alias + "/" + n(current.h1) }, ...items];
+    return items;
+  };
+  function railUrl(h: Row) {
+    if (h.level !== 3) return h.path;
+    const size = active().pageSize || 50;
+    const offset = Math.floor((h.itemOffset || 0) / size) * size;
+    const params = new URLSearchParams(p.url.split("?")[1]);
+    params.delete("offset");
+    if (offset) params.set("o", String(offset));
+    else params.delete("o");
+    return (
+      h.path.split("/").slice(0, 4).join("/") +
+      (params.size ? "?" + params : "") +
+      "#heading-" +
+      h.id
+    );
+  }
+  publishBookPagination(() => ({
+    chapterReader: true,
+    previous: active().previous,
+    next: active().next,
+    previousTitle: active().previousTitle,
+    nextTitle: active().nextTitle,
+  }));
+  const readingTitle = () => {
+    const { book, chapter, heading, offset, pageSize, nextOffset } = active();
+    const pageNumber = Math.floor((offset || 0) / (pageSize || 50)) + 1;
+    const ref =
+      (heading.level > 1 ? "§" : "") + chapterNumber(heading).join(".");
+    const titles = [
+      chapter?.title_en || chapter?.title,
+      heading.level > 1 && (heading.title_en || heading.title),
+    ].filter(Boolean);
+    return (
+      book.shortName_en +
+      " " +
+      ref +
+      (pageNumber > 1 || nextOffset ? ", pg. " + pageNumber : "") +
+      (titles.length ? " | " + titles.join(": ") : "")
+    );
+  };
+  let entryDepth: number | undefined,
+    entryUrl = p.url,
+    bound = false;
+  const browserPath = () => window.location.pathname + window.location.search;
+  const ownsEntry = () =>
+    !disposed &&
+    bound &&
+    browserPath() === entryUrl &&
+    window.history.state?._depth === entryDepth;
+  // The first page can be entered via the section URL or ?o=0.
+  const pageKey = (url: string) => {
+    const [path, query] = url.split("?");
+    const params = new URLSearchParams(query);
+    if (params.has("offset")) {
+      params.set("o", params.get("offset")!);
+      params.delete("offset");
+    }
+    if (params.has("o") && Number(params.get("o")) === 0) params.delete("o");
+    params.sort();
+    return path + (params.size ? "?" + params : "");
+  };
+  const nodeFor = (url: string) =>
+    root.querySelector<HTMLElement>(`[data-section-url="${CSS.escape(url)}"]`);
+  async function extend(direction: "previous" | "next", navigate = false) {
+    const previous = direction === "previous";
+    const edge = previous ? segments()[0] : segments().at(-1)!;
+    let dest =
+      previous && !navigate
+        ? edge.data.previousStream || edge.data.previous
+        : edge.data[direction];
+    if (dest?.endsWith("/introduction")) return;
+    if (
+      !ownsEntry() ||
+      loading() ||
+      !dest ||
+      segments().some((s) => pageKey(s.url) === pageKey(dest))
+    )
+      return;
+    setLoading(direction);
+    setFailed(undefined);
+    try {
+      let data = await load("/pages" + dest);
+      if (data.canonical) {
+        dest = data.canonical;
+        if (segments().some((s) => pageKey(s.url) === pageKey(dest))) return;
+        data = await load("/pages" + dest);
+      }
+      if (!ownsEntry()) return;
+      const anchor = nodeFor(edge.url);
+      const top = anchor?.getBoundingClientRect().top;
+      const next = { url: dest, data };
+      setSegments((s) => (previous ? [next, ...s] : [...s, next]));
+      if (navigate) nodeFor(dest)?.scrollIntoView({ behavior: "instant" });
+      else if (previous && anchor && top != null)
+        window.scrollBy({
+          top: anchor.getBoundingClientRect().top - top,
+          behavior: "instant",
+        });
+    } catch {
+      if (!disposed) setFailed(direction);
+    } finally {
+      if (!disposed) setLoading(undefined);
+    }
+  }
+  function rememberPosition() {
+    if (!ownsEntry()) return;
+    const url = browserPath();
+    const chunk = nodeFor(url === p.url && p.sectionUrl ? p.sectionUrl : url);
+    if (!chunk) return;
+    const top = chunk.getBoundingClientRect().top;
+    window.history.replaceState(
+      { ...window.history.state, chapterPosition: { url, top } },
+      "",
+    );
+  }
+  useBeforeLeave((event) => {
+    rememberPosition();
+    if (
+      typeof event.to === "number" ||
+      new URL(event.to, window.location.href).pathname !==
+        window.location.pathname ||
+      new URL(event.to, window.location.href).search !== window.location.search
+    )
+      bound = false;
+  });
+  onMount(() => {
+    let frame = 0,
+      bindFrame = 0;
+    let fragment: HTMLElement | null = null;
+    const releaseFragment = () => {
+      fragment = null;
+    };
+    const alignFragment = () => {
+      if (ownsEntry())
+        fragment?.scrollIntoView({ block: "start", behavior: "instant" });
+    };
+    const resize = new ResizeObserver(alignFragment);
+    resize.observe(root);
+    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"])
+      window.addEventListener(type, releaseFragment, { passive: true });
+    const hashTarget = () => {
+      const id = window.location.hash.slice(1);
+      if (!id) return null;
+      const target = document.getElementById(id);
+      if (target || p.initial.book.type !== "sirah") return target;
+      // Keep older section footnote links usable after unifying the two reader entry paths.
+      return document.getElementById(id.replace(/^(fn(?:ref)?)-hadith-/, "$1-sirah-"));
+    };
+    const bindEntry = () => {
+      if (browserPath() !== p.url || disposed) return;
+      entryDepth = window.history.state?._depth;
+      bound = true;
+      if (window.location.hash || (p.focusNumber && window.history.state?.chapterPosition?.url !== p.url)) {
+        fragment = hashTarget() || (p.focusNumber ? document.getElementById(p.focusNumber) : null);
+        if (fragment) requestAnimationFrame(alignFragment);
+      }
+    };
+    bindEntry();
+    if (!bound) bindFrame = requestAnimationFrame(bindEntry);
+    const pop = () => {
+      // Same-document footnote navigation can add a history entry while this reader is mounted.
+      if (browserPath() === entryUrl && window.location.hash) {
+        entryDepth = window.history.state?._depth;
+        bound = true;
+        fragment = hashTarget();
+        if (fragment) requestAnimationFrame(alignFragment);
+      } else if (!ownsEntry()) bound = false;
+    };
+    window.addEventListener("popstate", pop);
+    window.addEventListener("hashchange", pop);
+    const track = () => {
+      frame = 0;
+      if (!ownsEntry()) return;
+      let current = segments()[0];
+      for (const [i, el] of [
+        ...root.querySelectorAll<HTMLElement>("[data-section-url]"),
+      ].entries()) {
+        if (el.getBoundingClientRect().top > innerHeight * 0.3) break;
+        current = segments()[i];
+      }
+      setActive(current.data);
+      let headingId = Number(current.data.heading.id);
+      const chunk = root.querySelector<HTMLElement>(
+        `[data-section-url="${CSS.escape(current.url)}"]`,
+      );
+      for (const heading of chunk?.querySelectorAll<HTMLElement>(
+        "[data-reading-heading]",
+      ) || []) {
+        if (heading.getBoundingClientRect().top > innerHeight * 0.3) break;
+        // Section streams can begin with their parent chapter's contextual title.
+        if (Number(heading.dataset.readingLevel) >= Number(current.data.heading.level))
+          headingId = Number(heading.dataset.readingHeading);
+      }
+      setActiveId(headingId);
+      const visibleUrl = current.url === p.sectionUrl ? p.url : current.url;
+      if (entryUrl !== visibleUrl) {
+        window.history.replaceState(window.history.state, "", visibleUrl);
+        entryUrl = visibleUrl;
+      }
+      if (
+        sentinel.getBoundingClientRect().top < innerHeight + 500 &&
+        failed() !== "next"
+      )
+        void extend("next");
+    };
+    const scroll = () => {
+      if (!frame) frame = requestAnimationFrame(track);
+    };
+    // Only an upward reading gesture loads pages above this entry. Browser restoration,
+    // following a footnote and the page arrows also scroll, and must keep their exact target.
+    const nearStart = () => window.scrollY < 200 && failed() !== "previous";
+    const wheel = (event: WheelEvent) => {
+      if (event.deltaY < 0 && nearStart()) void extend("previous");
+    };
+    let touchY = 0;
+    const touchStart = (event: TouchEvent) => {
+      touchY = event.touches[0]?.clientY || 0;
+    };
+    const touchMove = (event: TouchEvent) => {
+      const y = event.touches[0]?.clientY || 0;
+      if (y > touchY && nearStart()) void extend("previous");
+      touchY = y;
+    };
+    root.addEventListener("wheel", wheel, { passive: true });
+    root.addEventListener("touchstart", touchStart, { passive: true });
+    root.addEventListener("touchmove", touchMove, { passive: true });
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && failed() !== "next")
+          void extend("next");
+      },
+      { rootMargin: "500px" },
+    );
+    const restored = window.history.state?.chapterPosition;
+    if (restored?.url === p.url && !window.location.hash) {
+      requestAnimationFrame(() => {
+        const chunk = ownsEntry() && nodeFor(p.sectionUrl || p.url);
+        if (chunk)
+          window.scrollBy({
+            top: chunk.getBoundingClientRect().top - restored.top,
+            behavior: "instant",
+          });
+      });
+    }
+    window.addEventListener("pagehide", rememberPosition);
+    obs.observe(sentinel);
+    window.addEventListener("scroll", scroll, { passive: true });
+    onCleanup(() => {
+      disposed = true;
+      obs.disconnect();
+      cancelAnimationFrame(bindFrame);
+      resize.disconnect();
+      for (const type of ["wheel", "pointerdown", "keydown", "touchstart"])
+        window.removeEventListener(type, releaseFragment);
+      root.removeEventListener("wheel", wheel);
+      root.removeEventListener("touchstart", touchStart);
+      root.removeEventListener("touchmove", touchMove);
+      window.removeEventListener("popstate", pop);
+      window.removeEventListener("hashchange", pop);
+      window.removeEventListener("pagehide", rememberPosition);
+      window.removeEventListener("scroll", scroll);
+      cancelAnimationFrame(frame);
+    });
+  });
+  return (
+    <>
+      <Title>{readingTitle()} · IslamDB</Title>
+      <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
+        href={railUrl} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
+      <Show when={currentSections()?.failed || chapters.latest?.failed}>
+        <p role="alert" class="text-center">
+          Book navigation could not load.{" "}
+          <button
+            onClick={() => {
+              if (currentSections()?.failed) void retrySections();
+              if (chapters.latest?.failed) void retryChapters();
+            }}
+          >
+            Try again
+          </button>
+        </p>
+      </Show>
+      <main {...searchBookContext(active().book, "b")}
+        class="passage-layout row g-0 chapter-stream book-reader-layout"
+        ref={root}
+        data-active-previous={active().previous}
+        data-active-next={active().next}
+      >
+        <section class="col-lg">
+          <h1 class="visually-hidden">{readingTitle()}</h1>
+          <Show when={segments()[0].data.previous}>
+            <a
+              classList={{ "visually-hidden-focusable chapter-stream-continuation": failed() !== "previous" }}
+              data-reader-prev
+              href={segments()[0].data.previous}
+              onClick={(e) => {
+                if (
+                  e.metaKey ||
+                  e.ctrlKey ||
+                  e.shiftKey ||
+                  e.altKey ||
+                  e.currentTarget.pathname.endsWith("/introduction")
+                )
+                  return;
+                e.preventDefault();
+                void extend("previous", true);
+              }}
+            >
+              {failed() === "previous"
+                ? "Retry loading the previous page"
+                : <><Icon name="chevron-left" /> Previous</>}
+            </a>
+          </Show>
+          <For each={segments()}>
+            {(segment, index) => (
+              <ChapterPage
+                url={segment.url}
+                language={language()}
+                onLanguageChange={changeLanguage}
+                data={segment.data}
+                focusNumber={segment.url === p.sectionUrl ? p.focusNumber : undefined}
+                showChapter={
+                  index() === 0 ||
+                  segments()[index() - 1]?.data.chapter?.id !==
+                    segment.data.chapter?.id
+                }
+              />
+            )}
+          </For>
+          <div ref={sentinel}>
+            <Show when={loading()}>
+              <span role="status">Loading {loading()} page… </span>
+            </Show>
+            <Show when={segments().at(-1)?.data.next}>
+              <a
+                classList={{ "visually-hidden-focusable chapter-stream-continuation": failed() !== "next" }}
+                data-reader-next
+                href={segments().at(-1)!.data.next}
+                onClick={(e) => {
+                  if (
+                    e.metaKey ||
+                    e.ctrlKey ||
+                    e.shiftKey ||
+                    e.altKey ||
+                    e.currentTarget.pathname.endsWith("/introduction")
+                  )
+                    return;
+                  e.preventDefault();
+                  void extend("next", true);
+                }}
+              >
+                {failed() === "next"
+                  ? "Retry loading the next section"
+                  : "Next"}
+              </a>
+            </Show>
+          </div>
+        </section>
+        <SourceHeadingRail book={active().book} chapter={active().chapter} heading={active().heading}
+          items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage
+          previous={chapters.latest?.items[chapterIndex()-1]} next={chapters.latest?.items[chapterIndex()+1]} />
+      </main>
+    </>
+  );
+}
+function SectionMenu(p: { current: string; activeId: string; links: string[][] }) {
+  return (
+    <ReaderSectionsMenu label="Sections" name="Hadith sections" current={p.current} activeId={p.activeId}>
+      <table class="hadith-sections-list"><tbody>
+        <For each={p.links}>{([title, href]) => (
+          <tr aria-current={href === "#" + p.activeId ? "location" : undefined}>
+            <td><a href={href}>{title}</a></td>
+          </tr>
+        )}</For>
+      </tbody></table>
+    </ReaderSectionsMenu>
+  );
+}
+
+function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNumber?: string; language?: ColumnLanguage; onLanguageChange: (language?: ColumnLanguage) => void }) {
+  const book = () => p.data.book,
+    heading = () => p.data.heading,
+    chapter = () => p.data.chapter || heading();
+  const section = () => Number(heading().level) === 2;
+  const breadcrumbs = () => <BookBreadcrumbs book={book()} href={"/" + book().alias}
+    headings={section() ? [chapter(), heading()] : [chapter()]}
+    headingHref={h => "/" + book().alias + "/" + chapterNumber(h).join("/")} />;
+  const sequence = createMemo(() => {
+    const items: Row[] = p.data.items || [];
+    const children: Row[] = p.data.subheadings || [];
+    const before = new Map<number, Row[]>(),
+      tail: Row[] = [];
+    for (const sub of children) {
+      if (
+        sub.level === 3 &&
+        !Number(sub.count) &&
+        !sub.explanations?.length &&
+        !items.some((r) => Number(r.readingHeadingId) === Number(sub.id))
+      )
+        continue;
+      const pos = items.findIndex(
+        (r) =>
+          (sub.level === 2 && Number(sub.h2) === Number(r.readingH2)) ||
+          Number(r.readingHeadingId) === Number(sub.id) ||
+          String(r.displayNumber || r.num) === String(sub.start),
+      );
+      if (pos < 0) {
+        if (
+          !sub.start &&
+          !sub.count &&
+          sub.explanations?.length &&
+          !p.data.nextOffset
+        )
+          tail.push(sub);
+        continue;
+      }
+      if (!before.has(pos)) before.set(pos, []);
+      before.get(pos)!.push(sub);
+    }
+    return { items, before, tail };
+  });
+  const showChapterIntro = () =>
+    !p.data.offset &&
+    (!section() || Number(chapter().firstSection) === Number(heading().h2));
+  const continued = () => Number(p.data.offset) > 0 || !!sequence().items[0]?.h3;
+  const displayedHeadings = () => [
+    ...(p.showChapter && showChapterIntro() ? [chapter()] : []),
+    ...(section() && !continued() ? [heading()] : []),
+    ...Array.from(sequence().before.values()).flat(),
+    ...sequence().tail,
+  ];
+  const firstNote = () => displayedHeadings().find(h => h.intro_en || h.intro);
+  const hasLanguage = (suffix: string) => displayedHeadings().some(h => h["intro" + suffix] ||
+    h.explanations?.some((entry: Row) => entry["text" + suffix])) ||
+    sequence().items.some(item => passageHasLanguage(item, suffix));
+  const languageControls = () => (
+    <Show when={hasLanguage("_en") && hasLanguage("")}>
+      <LanguageColumns keepLastVisible label="Section text languages" only={p.language} onChange={p.onLanguageChange} />
+    </Show>
+  );
+  const introControls = (h: Row) => <Show when={h.id === firstNote()?.id}>{languageControls()}</Show>;
+  return (
+    <section
+      data-section-url={p.url}
+      classList={{
+        "chapter-hide-en-notes": p.language === "ar" && hasLanguage(""),
+        "chapter-hide-ar-notes": p.language === "en" && hasLanguage("_en"),
+      }}
+    >
+      <Show when={p.showChapter} fallback={breadcrumbs()}>
+        <ChapterHeading
+          book={book()}
+          language={p.language} heading={chapter()}
+          contextOnly={!showChapterIntro()}
+          languageControls={() => introControls(chapter())}
+        >
+          {breadcrumbs()}
+        </ChapterHeading>
+      </Show>
+      <Show when={section()}>
+        <ChapterHeading
+          book={book()}
+          language={p.language} heading={heading()}
+          languageControls={() => introControls(heading())}
+          continued={continued()}
+        />
+      </Show>
+      <For each={sequence().items}>
+        {(r, i) => (
+          <>
+            <For each={sequence().before.get(i())}>
+              {(sub) => (
+                <ChapterHeading
+                  book={book()}
+                  language={p.language} heading={sub}
+                  languageControls={() => introControls(sub)}
+                  hideTitle={
+                    sub.level === 3 &&
+                    book().type === "sirah" &&
+                    !!(r.title || r.title_en) &&
+                    r.readingHeadingId === sub.id
+                  }
+                />
+              )}
+            </For>
+            <Show when={i() === 0 && !firstNote()}>{languageControls()}</Show>
+            <HadithCard book={book()} item={r} context={section() ? [chapter(), heading()] : [chapter(), ...(p.data.subheadings || []).filter((h:Row) => Number(h.level) === 2 && Number(h.h2) === Number(r.readingH2))]} chapter sectionLanguage={p.language} linkedPassage={p.focusNumber === String(r.num)} />
+          </>
+        )}
+      </For>
+      <For each={sequence().tail}>
+        {(sub) => <ChapterHeading book={book()} language={p.language} heading={sub} languageControls={() => introControls(sub)} />}
+      </For>
+      <Show
+        when={
+          !sequence().items.length &&
+          !sequence().tail.length &&
+          !heading().explanations?.length
+        }
+      >
+        <p>This is an empty {section() ? "section" : "chapter"}.</p>
+      </Show>
+    </section>
+  );
+}

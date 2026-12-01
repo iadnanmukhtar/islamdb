@@ -1,0 +1,57 @@
+/* The book print dialog is mounted in a portal outside the route's page body. */
+:is(.page-body, .book-print-dialog) {
+  --body-icon-ink: #5e6068;
+  --body-icon-hover: #eaeaf5;
+  --body-icon-on-dark: #dedee4;
+}
+
+:is(.page-body, .book-print-dialog) :is(.bi, .language-column-letter, .community-parallel-icon, .community-script-icon) {
+  /* Bootstrap utilities and local selected states can also set icon ink. */
+  color: var(--body-icon-surface-ink, var(--body-icon-ink)) !important;
+}
+
+.page-body :is(.btn-primary, .ux-primary-action, .library-support-remove,
+  .markdown-video-play, .mcp-endpoint-card, .mcp-question-card, .mcp-platform-mark,
+  .mcp-code-block, .mcp-skills-section, .mcp-final-copy-row) {
+  --body-icon-surface-ink: var(--body-icon-on-dark);
+}
+
+.page-body .library-shelf[data-layout="covers"] .library-book-cover {
+  --body-icon-surface-ink: var(--cover-gold);
+}
+
+.page-body .quran-revelation-icon,
+.page-body .quran-mushaf-navigation-chevron,
+.page-body .quran-surah-navigation-title::after,
+.page-body .ui-disclosure-summary::after,
+.page-body .accordion-button::after,
+.page-body .book-switch-item.active::after {
+  background-color: var(--body-icon-ink);
+}
+
+:is(.page-body, .book-print-dialog) select::picker-icon,
+:is(.page-body, .book-print-dialog) select option::checkmark {
+  color: var(--body-icon-ink);
+}
+
+@media (hover: hover) {
+  :is(.page-body, .book-print-dialog)
+    :is(a[href], button, summary, [role="button"]):is(:has(.bi, .community-parallel-icon, .community-script-icon, .library-support-cup, .quran-revelation-icon, .quran-mushaf-navigation-chevron),
+      .bi, .ui-disclosure-summary, .accordion-button, .quran-surah-navigation-title, .book-switch-item):not(:disabled, [aria-disabled="true"]):hover,
+  :is(.page-body, .book-print-dialog) select:not([multiple], :disabled):hover {
+    --body-icon-surface-ink: var(--body-icon-ink);
+    background-color: var(--body-icon-hover) !important;
+    background-image: none !important;
+    color: var(--body-icon-ink) !important;
+  }
+
+  .page-body .hadith-share-choices button:hover i {
+    background: var(--body-icon-hover);
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.page-body, .book-print-dialog) .bi::before {
+    background-color: CanvasText;
+  }
+}

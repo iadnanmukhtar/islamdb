@@ -1,0 +1,224 @@
+import { book } from "../library/books.js";
+import { studyOutline } from "./studyOutline.js";
+import { quranSubdivisions } from "./quranSubdivisions.js";
+import { HttpError, integer, list, pageOf, required, rows } from "../../db.js";
+import { shared } from "../../shared.js";
+import { initialize } from "../study/studyGateway.js";
+import type { Request } from "express";
+
+export async function quranResource(req: Request) {
+  const [resource, ...parts] = req.path.split("/").filter(Boolean);
+  const page = pageOf(req.query);
+  switch (resource) {
+    case "practice-settings":
+      await initialize();
+      return {recitationFeedback:shared("./lib/QuranRecitationFeedback").isEnabled()};
+    case "mushaf-search": {
+      await initialize();
+      const source=shared("./lib/Search");
+      const term=source.truncateQuery(String(req.query.q || "").trim());
+      if(term.length<2) return {items:[]};
+      const matches=await source.a_withQuranMushafPages(await source.a_autocomplete(term,["quran"],10,{generalSearch:false}));
+      return {items:matches.filter((r:{is_quran:boolean;mushaf_page:number;ref:string})=>r.is_quran && r.mushaf_page && /^quran:\d+:\d+(?:-\d+)?$/.test(r.ref))};
+    }
+    case "study-outline":
+      if (parts.length !== 1) break;
+      return studyOutline(integer(parts[0], 1, 114));
+    case "reciters": return rows("SELECT slug,reciter_name FROM quran_recitations WHERE enabled=1 ORDER BY ordinal,id");
+    case "tajwid": {
+      if (parts.length !== 2) break;
+      const ref = integer(parts[0], 1, 114) + ":" + integer(parts[1], 1, 286);
+      const upstream = await fetch("https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?verse_key=" + ref, {signal:AbortSignal.timeout(6000)});
+      if (!upstream.ok) throw new HttpError(503, "Tajwid edition unavailable");
+      const verse = (await upstream.json()).verses?.[0];
+      if (verse?.verse_key !== ref || typeof verse.text_uthmani_tajweed !== "string")
+        throw new HttpError(404, "Tajwid verse unavailable");
+      const $ = shared("cheerio").load(verse.text_uthmani_tajweed, null, false);
+      const segments: {text:string,rule:string}[] = [];
+      function read(nodes: {type:string,name?:string,data?:string,attribs?:Record<string,string>,children?:any[]}[], rule="") {
+        for (const node of nodes) {
+          if (node.type === "text") segments.push({text:node.data || "",rule});
+          else if (node.children) read(node.children,node.name==="tajweed" ? node.attribs?.class || "" : rule);
+        }
+      }
+      read($.root().contents().toArray());
+      return {ref,segments};
+    }
+    case "text": {
+      await initialize();
+      const [script, part] = parts;
+      if (
+        parts.length !== 2 ||
+        !["uthmani", "indo-pak", "warsh"].includes(script)
+      )
+        break;
+      return shared("./lib/QuranScripts").editionPart(
+        script,
+        integer(part, 0, 28),
+      );
+    }
+    case "script": {
+      await initialize();
+      const scripts = shared("./lib/QuranScripts");
+      const script = scripts.normalizeSlug(parts[0]);
+      if (!script || parts.length !== 1) break;
+      const refs = scripts.normalizeRefs(req.query.refs);
+      const surah =
+        req.query.surah === undefined
+          ? undefined
+          : integer(req.query.surah, 1, 114);
+      if (!refs.length && !surah)
+        throw new HttpError(400, "Supply a surah or ayah references");
+      return scripts.passage(script, refs, surah);
+    }
+    case "study-words": {
+      if (parts.length !== 3) break;
+      const surah = integer(parts[0], 1, 114);
+      const first = integer(parts[1], 0, 286);
+      const last = integer(parts[2], first, 286);
+      return {items: await rows(
+        "SELECT ayah,word,text,meaning_en FROM quran_corpus_words WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah,word,id",
+        [surah,first,last],
+      )};
+    }
+    case "corpus-chapter":
+    case "corpus": {
+      const chapter = integer(parts[0], 1, 114);
+      let first = 0,
+        last = 286;
+      if (resource === "corpus") {
+        const section = integer(parts[1], 1, 1000);
+        const h = required(
+          (
+            await rows(
+              `SELECT t.start,t.end FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran'
+          AND t.level=2 AND t.h1=? AND t.h2=? AND t.quran_subdivision IS NULL LIMIT 1`,
+              [chapter, section],
+            )
+          )[0],
+        );
+        first = Number(h.start.split(":")[1]);
+        last = Number(h.end.split(":")[1]);
+      }
+      return list(
+        `SELECT id,surah,ayah,word,text,simple_text,meaning_en,lemma,root,stem,pos FROM quran_corpus_words
+        WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah,word,id`,
+        [chapter, first, last],
+        page,
+      );
+    }
+    case "page-for-ref": {
+      if (parts.length !== 2) break;
+      const surah = integer(parts[0], 1, 114);
+      const ayah = integer(parts[1], surah === 1 ? 0 : 1, 286);
+      await initialize();
+      return { page: await shared("./lib/QuranMushaf").pageForRef(surah, Math.max(1, ayah)) };
+    }
+    case "page-outlines": {
+      const chapter = integer(parts[0], 1, 114);
+      await initialize();
+      const headings = await rows(
+        "SELECT * FROM v_toc WHERE book_alias='quran' AND h1=? AND level IN (2,3) ORDER BY ordinal,id",
+        [chapter],
+      );
+      return shared("./lib/QuranHeadingOutlines").buildOutlines(
+        [chapter],
+        headings,
+      );
+    }
+    case "ayah-study": {
+      if(parts.length!==3)break;
+      const surah=integer(parts[0],1,114), ayah=integer(parts[1],0,286), kind=parts[2];
+      if(kind==="words") return list("SELECT word,text,meaning_en,root,lemma FROM quran_corpus_words WHERE surah=? AND ayah=? ORDER BY word,id",[surah,ayah],page);
+      const ref=surah+":"+ayah;
+      if(kind==="counts") return required((await rows(`
+        SELECT (SELECT COUNT(*) FROM hadiths_sim s WHERE s.hadithId1=h.id AND s.similarity_source='qul_similar_ayah') AS similar,
+          (SELECT COUNT(DISTINCT o.phrase_id) FROM quran_mutashabihat_occurrences o WHERE o.hadith_id=h.id
+           AND EXISTS (SELECT 1 FROM quran_mutashabihat_occurrences m WHERE m.phrase_id=o.phrase_id AND m.hadith_id<>h.id)) AS phrases
+        FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref]))[0]);
+      if (kind === "similar" || kind === "phrase-groups") {
+        const work = await book(String(req.query.work || "en-khattab"), "trans");
+        const verseFields = `d.num ref,d.num,COALESCE(NULLIF(d.body_ar_alt,''),d.body) body,
+          d.body_indopak,d.body_warsh,d.body_en,c.text,c.text_en,c.text_ur`;
+        const translationJoin = `LEFT JOIN hadiths_commentary c ON c.id=(
+          SELECT t.id FROM hadiths_commentary t WHERE t.bookId=? AND t.surah=d.h1
+          AND t.ayahFrom<=d.numInChapter AND t.ayahTo>=d.numInChapter ORDER BY t.ayahFrom,t.passageNum,t.id LIMIT 1)`;
+        if (kind === "similar")
+          return list(`SELECT ${verseFields},s.matched_words_count,s.coverage,s.similarity_score
+            FROM hadiths h JOIN books b ON h.bookId=b.id JOIN hadiths_sim s ON s.hadithId1=h.id
+            JOIN hadiths d ON d.id=s.hadithId2 ${translationJoin}
+            WHERE b.alias='quran' AND h.num=? AND s.similarity_source='qul_similar_ayah'
+            ORDER BY s.similarity_ordinal,s.id`, [work.id,ref],page);
+        const groups = await list(`SELECT p.id,o.hadith_id,o.word_from,o.word_to,
+            p.occurrence_count,p.ayah_count,p.surah_count
+          FROM books b JOIN hadiths h ON h.bookId=b.id
+          JOIN quran_mutashabihat_occurrences o ON o.hadith_id=h.id
+          JOIN quran_mutashabihat_phrases p ON p.id=o.phrase_id
+          WHERE b.alias='quran' AND h.num=? AND o.occurrence_ordinal=(
+            SELECT MIN(x.occurrence_ordinal) FROM quran_mutashabihat_occurrences x
+            WHERE x.phrase_id=o.phrase_id AND x.hadith_id=h.id)
+          AND EXISTS (SELECT 1 FROM quran_mutashabihat_occurrences x WHERE x.phrase_id=p.id AND x.hadith_id<>h.id)
+          ORDER BY o.ayah_phrase_ordinal,p.id`,[ref],page);
+        if (!groups.items.length) return groups;
+        const ids = groups.items.map(group => group.id);
+        const matches = await rows(`SELECT m.phrase_id,${verseFields} FROM
+          (SELECT DISTINCT phrase_id,hadith_id FROM quran_mutashabihat_occurrences
+           WHERE hadith_id<>? AND phrase_id IN (${ids.map(() => "?").join(",")})) m
+          JOIN hadiths d ON d.id=m.hadith_id ${translationJoin}
+          ORDER BY m.phrase_id,d.h1,d.numInChapter`,[groups.items[0].hadith_id,...ids,work.id]);
+        return {...groups, items: groups.items.map(group => ({
+          ...group, matches: matches.filter(match => match.phrase_id === group.id)
+        }))};
+      }
+      if(kind==="phrases")return list(`SELECT DISTINCT o.phrase_id,o.word_from,o.word_to,d.num ref,m.word_from match_from,m.word_to match_to,d.body
+        FROM books b JOIN hadiths h ON h.bookId=b.id JOIN quran_mutashabihat_occurrences o ON o.hadith_id=h.id
+        JOIN quran_mutashabihat_occurrences m ON m.phrase_id=o.phrase_id AND m.hadith_id<>h.id JOIN hadiths d ON d.id=m.hadith_id
+        WHERE b.alias='quran' AND h.num=? ORDER BY o.word_from,o.phrase_id,d.num,m.word_from`,[ref],page);
+      break;
+    }
+    case "relationships":
+      return list(
+        `SELECT h.num ref,d.num target,s.matched_words_count,s.coverage,s.similarity_score
+        FROM hadiths_sim s JOIN hadiths h ON h.id=s.hadithId1 JOIN hadiths d ON d.id=s.hadithId2
+        WHERE s.similarity_source='qul_similar_ayah' ORDER BY s.hadithId1,s.similarity_ordinal,s.id`,
+        [],
+        page,
+      );
+    case "study-index":
+      return list(
+        `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.start,t.end,t.title,t.title_en,t.intro,t.intro_en,t.count
+        FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.quran_subdivision IS NULL
+        ORDER BY t.ordinal,t.id`,
+        [],
+        page,
+      );
+    case "contents": {
+      await initialize();
+      const source = shared("./lib/QuranTocSubdivisions");
+      const [juz, manzil, sections, subsections, surahs] = await Promise.all([
+        source.juzRows(), source.manzilRows(), source.quranSectionRangesBySurah(),
+        source.quranSubsectionRangesBySurah(),
+        rows(`SELECT t.h1 number,t.title,t.title_en,t.surah_revelation revelation
+          FROM toc t JOIN books b ON b.id=t.bookId
+          WHERE b.alias='quran' AND t.level=1 AND t.quran_subdivision IS NULL ORDER BY t.h1`),
+      ]);
+      return { juz, manzil, sections, subsections, surahs };
+    }
+    case "navigation": {
+      const surahs =
+        await rows(`SELECT t.h1 number,t.title,t.title_en,t.surah_ayahs ayahs,t.surah_aliases aliases
+        FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=1 AND t.quran_subdivision IS NULL ORDER BY t.h1`);
+      const subdivisions = await quranSubdivisions();
+      return { surahs, subdivisions, pages: 604 };
+    }
+    case "introductions":
+      return list(
+        `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.title,t.title_en,t.intro,t.intro_en
+        FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias=? AND b.hidden=0 AND
+        (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'') ORDER BY t.ordinal,t.id`,
+        [parts[0]],
+        page,
+      );
+  }
+  throw new HttpError(404, "Unknown Quran resource");
+}

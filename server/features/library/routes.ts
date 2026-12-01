@@ -1,0 +1,45 @@
+import { Router } from "express";
+import { HttpError } from "../../db.js";
+import { shared } from "../../shared.js";
+import { initialize } from "../study/studyGateway.js";
+import { sendPublic } from "../../http/sendPublic.js";
+import { bookCatalog } from "./bookCatalog.js";
+import { bookReminder, libraryHome, randomReading } from "./libraryHome.js";
+
+export const libraryRoutes = Router();
+
+libraryRoutes.get("/catalog/:collection", async (req, res) => {
+  if (!["hadith", "history", "sharh", "tafsir", "translation", "mushaf"].includes(req.params.collection))
+    throw new HttpError(404, "Unknown collection");
+  sendPublic(res, await bookCatalog(req.params.collection));
+});
+libraryRoutes.get("/library/:area", async (req, res) => {
+  if (!["hadith", "quran"].includes(req.params.area))
+    throw new HttpError(404, "Unknown library");
+  res.json(await libraryHome(req.params.area === "quran"));
+});
+libraryRoutes.get("/library-reminder/:alias", async (req,res) =>
+  res.set("Cache-Control","no-store").json(await bookReminder(req.params.alias)),
+);
+libraryRoutes.get("/library-reminder", async (_req, res) =>
+  res.json(await randomReading()),
+);
+libraryRoutes.get("/sunnah", async (req, res) => {
+  await initialize();
+  const reminder = await shared("./lib/SunnahReminder").get({
+    day: req.query.day,
+    id: req.query.id,
+    another: req.query.another === "1",
+  });
+  res.set("Cache-Control", "no-store");
+  if (!reminder) return res.sendStatus(204);
+  const format = shared("./lib/Utils").heroReadingText;
+  res.json(
+    {
+      alias: reminder.alias, bookName: reminder.bookName, num: reminder.num,
+      day: reminder.day, id: reminder.id, more: reminder.more,
+      arabic: format(reminder.body),
+      english: format(reminder.body_en),
+    },
+  );
+});

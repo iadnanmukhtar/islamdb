@@ -12,7 +12,7 @@ Refactor and migrate the existing `hadithdb` repository into **IslamDB**—a hig
 3. **Scale (Hundreds of Thousands of Pages):** Do NOT attempt to pre-build or load the entire corpus into client memory at once. Use **on-demand chunked JSON payloads**, **database/edge JSON caching**, and **bounded IndexedDB (Dexie.js) LRU caching** on the client.
 4. **Retain MySQL:** Keep MySQL as the canonical source of truth for all classical texts, metadata, user accounts, community posts, and study data.
 5. **Replace Server-Side EJS HTML Caching:** Replace legacy full-page HTML disk/memory caches with **versioned JSON API responses** (`ETag` + `Cache-Control` + Redis/in-memory or CDN edge caching for immutable classical text payloads) paired with client-side **Dexie.js** caching.
-6. **Replace Elasticsearch:** Migrate search to **Meilisearch** (recommended for 500k+ Arabic/English documents) or **Orama**, abstracted behind `server/services/searchService.ts`, with full Arabic morphological/diacritic normalization.
+6. **Replace Elasticsearch:** Migrate search to **Meilisearch** (recommended for 500k+ Arabic/English documents) or **Orama**, abstracted behind `server/features/search/searchService.ts`, with full Arabic morphological/diacritic normalization.
 
 ---
 
@@ -68,7 +68,7 @@ Unified, keyboard-navigable browsing across all text types, preserving hierarchi
 - **Predictive Prefetching:**
   - When viewing any page/chapter/hadith, silently prefetch `current + 1` and `current - 1` (plus linked Tafsir/Sharh summaries) into Dexie during browser idle time (`requestIdleCallback`) for **0ms page turns**.
 
-### C. Search Architecture (`server/services/searchService.ts`)
+### C. Search Architecture (`server/features/search/searchService.ts`)
 - Index across all corpora (**Quran, Tafsir, Translations, Hadith, Sharh, Intros, and Public Community Articles**) with corpus-type facets so users can search globally or filter to a specific book/category.
 - Strip Arabic diacritics (tashkeel) and normalize characters (`أ إ آ -> ا`, `ى -> ي`, `ة -> ه`) into a `normalized_text` field while returning highlighted `<mark>` snippets of the original vocalized text.
 
@@ -82,7 +82,7 @@ Inspect the repository first and execute step-by-step, pausing after each phase 
    - Scan all existing Express routes, URL patterns, server-side HTML cache middleware, and MySQL tables.
    - Produce a **URL Compatibility Matrix** mapping every legacy `hadithdb` EJS URL (Quran, Tafsir, Translations, Hadith, Sharh, Intros, Mudhakkir, Community, Notebook) to its new SolidStart route and `/api/v1/...` data endpoint.
 2. **Phase 2: API Layer & Search Migration**
-   - Extract data-fetching logic from EJS controllers into clean JSON services (`server/services/...`) backed by the existing MySQL pool.
+   - Extract data-fetching logic from EJS controllers into clean JSON services (`server/features/...`) backed by the existing MySQL pool.
    - Replace the old server-side HTML caching middleware with JSON/ETag caching headers.
    - Replace Elasticsearch with `searchService.ts` + a batch MySQL sync script (`scripts/sync-search.ts`) handling hundreds of thousands of records cleanly in chunks.
 3. **Phase 3: SolidJS / SolidStart Reader & Study Modules**

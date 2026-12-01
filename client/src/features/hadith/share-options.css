@@ -1,0 +1,355 @@
+.ui-dialog.hadith-share-options,
+.ui-dialog.share-composer {
+  width: min(560px, 90vw);
+  max-height: calc(100dvh - 24px);
+  border-radius: 20px;
+  padding: 24px;
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 18px 70px #0003;
+  text-align: start;
+  direction: ltr;
+}
+.hadith-share-options .ui-dialog-heading {
+  margin: 0;
+}
+.hadith-share-options .ui-dialog-heading button,
+.share-composer-heading button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  min-width: 40px;
+  min-height: 40px;
+}
+.share-source-title {
+  margin: 4px 0 24px;
+  color: #606875;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.hadith-share-choices,
+.hadith-share-social {
+  display: grid;
+  grid-template-columns: repeat(var(--share-columns, 6), minmax(0, 1fr));
+  gap: 8px;
+}
+.hadith-share-choices button,
+.hadith-share-social a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+  line-height: 1.35;
+}
+.hadith-share-choices i {
+  display: grid;
+  place-items: center;
+  width: min(52px, 100%);
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: #edf2f6;
+  color: #375671;
+  font-size: 1.4rem;
+}
+.hadith-share-choices .share-community-action {
+  color: #334c69;
+  font-weight: 600;
+}
+.share-community-action i,
+.hadith-share-choices button:hover i {
+  background: #dfe8f0;
+}
+.hadith-share-social {
+  margin-top: 24px;
+  padding-top: 16px;
+  gap: 4px;
+}
+.hadith-share-social a {
+  gap: 5px;
+  color: #545e68;
+  min-height: 44px;
+  font-size: 0.75rem;
+}
+.hadith-share-social i {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  font-size: 1.05rem;
+}
+.hadith-share-social a:hover {
+  color: #185d96;
+}
+.hadith-share-options :is(a, button):focus-visible,
+.share-composer :focus-visible {
+  outline: 2px solid #185d96;
+  outline-offset: 2px;
+}
+.hadith-share-options [role="status"],
+.share-composer [role="status"] {
+  margin: 1rem 0 0;
+  font-size: 0.88rem;
+}
+.hadith-share-options [role="status"]:empty,
+.share-composer [role="status"]:empty {
+  display: none;
+}
+.share-composer-heading,
+.share-composer footer,
+.share-source-preview {
+  display: flex;
+  gap: 0.7rem;
+  align-items: center;
+}
+.share-composer-heading {
+  margin-bottom: 0.75rem;
+}
+.share-composer-heading > i {
+  border-radius: 50%;
+  padding: 0.55rem;
+  background: #edf2f6;
+}
+.share-composer small,
+.share-source-preview strong,
+.share-source-preview span {
+  display: block;
+}
+.share-composer-heading button {
+  margin-left: auto;
+}
+.share-composer textarea {
+  width: 100%;
+  padding: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  resize: vertical;
+}
+.share-source-preview {
+  margin: 0.65rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  padding: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.share-source-preview img {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+.share-source-preview span span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.share-image-preview {
+  display: block;
+  margin: 0.75rem auto;
+  max-height: 50dvh;
+  max-width: 100%;
+  object-fit: contain;
+}
+.share-composer footer {
+  padding-top: 0.7rem;
+}
+.share-composer footer a {
+  margin-right: auto;
+}
+@media (max-width: 575px) {
+  .ui-dialog.hadith-share-options {
+    margin: auto auto 12px;
+    padding: 18px 14px 22px;
+  }
+  .hadith-share-choices {
+    gap: 4px;
+  }
+  .hadith-share-choices i {
+    width: min(46px, 100%);
+    border-radius: 14px;
+  }
+  .hadith-share-choices button {
+    font-size: 0.77rem;
+  }
+  .hadith-share-social a {
+    font-size: 0.68rem;
+  }
+}
+
+.community-short-editor [hidden] {
+  display: none !important;
+}
+.community-short-editor {
+  position: relative;
+  min-width: 0;
+  color: var(--community-ink);
+}
+.community-rich-input {
+  min-height: 5rem;
+  max-height: 45dvh;
+  overflow: auto;
+  padding: 0.75rem 0;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.community-rich-input:empty::before {
+  content: attr(data-placeholder);
+  color: var(--community-muted);
+  pointer-events: none;
+}
+.community-rich-input > p:last-child {
+  margin-bottom: 0;
+}
+.community-rich-input center [dir] {
+  text-align: center;
+}
+.community-rich-input[aria-disabled="true"] {
+  opacity: 0.6;
+}
+.community-rich-input[aria-invalid="true"] {
+  outline: 1px solid var(--bs-danger);
+}
+.community-rich-input:focus-visible {
+  box-shadow: inset 2px 0 var(--community-accent);
+  padding-inline-start: 0.6rem;
+}
+.community-composer .community-rich-input {
+  min-height: 180px;
+}
+.community-short-tools {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: var(--ux-caption-size);
+  color: var(--community-muted);
+}
+.community-editor-mode {
+  border: 1px solid var(--community-line, var(--bs-border-color, #ccc));
+  border-radius: 0.35rem;
+  background: var(--community-paper, var(--bs-body-bg, white));
+  padding: 0.35rem 0.65rem;
+  color: var(--community-accent, var(--bs-body-color, #222));
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.community-short-editor > .community-short-tools {
+  padding-block: 0.5rem;
+}
+.community-selection-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--community-line);
+  border-radius: 0.5rem;
+  background: var(--community-paper);
+  box-shadow: 0 3px 14px #0002;
+  padding: 0.25rem;
+}
+.community-selection-tools button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--community-ink);
+}
+.community-selection-tools button:hover,
+.community-selection-tools button:focus-visible {
+  background: var(--c-primary-soft-08);
+  color: var(--community-accent);
+}
+.community-selection-tools .community-format-more {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.community-format-secondary {
+  position: fixed;
+  max-height: calc(100dvh - 1rem);
+  overflow-y: auto;
+  z-index: 3;
+  display: grid;
+  gap: 0.15rem;
+  min-width: 11rem;
+  padding: 0.3rem;
+  border: 1px solid var(--community-line);
+  border-radius: 0.5rem;
+  background: var(--community-paper);
+  box-shadow: 0 3px 14px #0002;
+}
+.community-selection-tools .community-format-secondary button {
+  display: flex;
+  gap: 0.65rem;
+  width: 100%;
+  padding-inline: 0.6rem;
+  text-align: start;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.community-post-options {
+  margin: 0.5rem 0;
+  color: var(--community-muted);
+  font-size: 0.8rem;
+}
+.share-composer {
+  --community-accent: #375671;
+  --community-line: var(--line);
+  --community-paper: white;
+  --community-ink: var(--ink);
+  --community-muted: #58616a;
+}
+.ui-dialog.share-composer {
+  width: min(640px, 94vw);
+}
+.share-post-label {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.share-composer .community-rich-input {
+  min-height: 9rem;
+}
+.share-composer .community-rich-input p {
+  direction: inherit;
+}
+.share-composer .community-rich-input [dir="rtl"] {
+  direction: rtl;
+}
+.share-composer .community-rich-input [dir="ltr"] {
+  direction: ltr;
+}
+.share-composer .community-selection-tools button {
+  width: auto;
+  min-width: 32px;
+  padding: 0.25rem;
+}
+.share-composer .community-rich-input em {
+  color: #185d96;
+}
+@media (max-width: 575px) {
+  .ui-dialog.share-composer {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    border-radius: 0;
+  }
+}
