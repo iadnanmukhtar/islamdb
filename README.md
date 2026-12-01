@@ -53,7 +53,7 @@ Signed-in notes use MySQL through the existing notebook domain model. Accounts t
 
 ## Source layout
 
-Reader components live in `client/src/features/<feature>/`. SolidStart maps URLs through `client/src/routes/`. The navigation shell lives in `client/src/shell/`. Feature styles live beside their components. Shared interface styles, rendering, and data access live in `client/src/shared/`. See [AGENTS.md](AGENTS.md) for the style and script ownership map.
+Reader components live in `client/src/features/<feature>/`. SolidStart maps URLs through `client/src/routes/`. The navigation shell lives in `client/src/shell/`. Feature styles live beside their components. Shared interface styles, rendering, and data access live in `client/src/shared/`.
 
 The Express API keeps queries and route handlers in `server/features/<feature>/`. The reader feature resolves public reading URLs and calls the Quran, hadith, Sharḥ, and library modules. `server/app.ts` mounts the routers and configures middleware.
 

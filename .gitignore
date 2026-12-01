@@ -14,3 +14,25 @@ client/public/static/vendor/bootstrap.min.css
 dumps/
 .env.*
 !.env.example
+
+# Local AI agent instructions, configuration, and working directories
+AGENTS.md
+AGENTS.override.md
+.agent/
+.agents/
+.agents.*/
+.codex/
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+GEMINI.md
+.gemini/
+.cursor/
+.cursorrules
+.windsurf/
+.windsurfrules
+.github/copilot-instructions.md
+.github/instructions/
+.github/agents/
+.github/prompts/
+.github/skills/
