@@ -10,14 +10,6 @@ Rows follow application mount order. USE matches a prefix. ALL matches every met
 | GET | `/quran-library/editions/:book` | HTTP handler | Preserve protocol, redirect, or status | `lib/QuranPublication.js:132` |
 | GET | `/quran-library/files/:hash([0-9a-f]{64})` | HTTP handler | Preserve protocol, redirect, or status | `lib/QuranPublication.js:140` |
 | USE | `/static` | HTTP handler | Preserve status, headers and representation | `app.js:403` |
-| GET | `/.well-known/webfinger` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:15` |
-| GET | `/activitypub/actors/:id` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:16` |
-| GET | `/activitypub/actors/:id/outbox` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:17` |
-| GET | `/activitypub/actors/:id/followers` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:18` |
-| GET | `/activitypub/objects/:source/:id/:token` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:23` |
-| GET | `/activitypub/activities/:id` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:24` |
-| POST | `/activitypub/actors/:id/inbox` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:25` |
-| ALL | `/activitypub/*` | HTTP handler | Preserve protocol, redirect, or status | `routes/activitypub.js:34` |
 | GET | `/manifests/:app.webmanifest` | HTTP handler | Preserve status, headers and representation | `app.js:439` |
 | GET | `/robots.txt` | HTTP handler | Preserve status, headers and representation | `app.js:471` |
 | USE | `/` | HTTP handler | Preserve status, headers and representation | `app.js:481` |
@@ -361,7 +353,6 @@ Rows follow application mount order. USE matches a prefix. ALL matches every met
 | POST | `/quran/api/memorization/fsrs/optimize` | Express adapter | `/api/v1/memorization/fsrs/optimize` | `routes/quranMemorization.js:313` |
 | GET | `/quran/api/memorization/review/active/:surah/:ayah/reviewed` | Express adapter | `/api/v1/memorization/review/active/:surah/:ayah/reviewed` | `routes/quranMemorization.js:332` |
 | GET | `/quran/api/memorization/review/sessions/:session/next` | Express adapter | `/api/v1/memorization/review/sessions/:session/next` | `routes/quranMemorization.js:343` |
-| POST | `/quran/api/memorization/pages/:page/transcribe` | Express adapter | `/api/v1/memorization/pages/:page/transcribe` | `routes/quranMemorization.js:348` |
 | GET | `/api/payments/config` | Express adapter | `/api/v1/payments/config` | `routes/payments.js:38` |
 | GET | `/api/payments/summary` | Express adapter | `/api/v1/payments/summary` | `routes/payments.js:43` |
 | POST | `/api/payments/checkout` | Express adapter | `/api/v1/payments/checkout` | `routes/payments.js:58` |

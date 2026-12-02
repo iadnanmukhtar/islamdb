@@ -54,9 +54,11 @@ test("verified admin has a console link and a persistent edit mode",async ({page
   await trigger.click();
   const menu=page.locator(".avatar-menu-list");
   await expect(menu.getByRole("link",{name:"Admin"})).toHaveAttribute("href","https://hadithunlocked.com/admin");
+  await page.evaluate(()=>document.body.dataset.editModePage="kept");
   await menu.getByRole("switch",{name:"Edit mode"}).click();
   await expect(menu).toBeHidden();
   await trigger.click();
   await expect(menu.getByRole("switch")).toBeChecked();
   expect(await page.evaluate(()=>document.cookie.split("; ").includes("editMode=1"))).toBe(true);
+  expect(await page.evaluate(()=>document.body.dataset.editModePage)).toBe("kept");
 });

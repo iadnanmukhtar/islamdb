@@ -1,9 +1,15 @@
-import { PageMetadata, latestRevision } from "../../shared/page-metadata";
+import { ActionMenu } from "../admin/action-menu";
+import { readerResource, segmentLoader } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { RecordAction } from "../admin/record-action";
+import { ContentEditor } from "../admin/content-editor";
+import { bookEntity, quranPassage } from "../../shared/structured-data";
+import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { AyahHero } from "./ayah-hero";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { useQuranReadingKeys } from "./quran-reading-keys";
-import { ArabicVerse, verseEnding } from "./quran-verse-words";
+import { verseField, ArabicVerse, verseEnding } from "./quran-verse-words";
 import type { OpenAyahDialog } from "./ayah-dialog";
 import { AyahMarker } from "./ayah-marker";
 import { QuranAudioControls, useQuranAudio } from "./quran-study-audio";
@@ -118,8 +124,9 @@ function StudyPassage(p: {
 
   const display = (r: Row) => r.text_en || r.text_ur || r.text;
   const language = (r: Row) => (r.text_en ? "en" : r.text_ur ? "ur" : "ar");
+  const fragments = createMemo(()=>{
   let nextNote = 0;
-  const fragments = d.translations.map((t) => {
+  return d.translations.map((t) => {
     const parts = passageFragments(
       display(t) || "",
       t.footnotes_en || t.footnotes_ur || t.footnotes,
@@ -136,7 +143,7 @@ function StudyPassage(p: {
       (_, n) => '<li value="' + (base + Number(n)) + '"',
     );
     return { entry: t, ...parts };
-  });
+  });});
   const focusRows = d.source.filter(
     (v) =>
       d.address.start != null &&
@@ -146,6 +153,10 @@ function StudyPassage(p: {
   return (
     <section class="quran-study-passage" data-passage-url={d.path}>
       <Show when={p.showSurah}>
+        <ActionMenu label="Surah actions" edge>
+        <ContentEditor kind="heading" id={d.chapter.id} label="surah"/>
+        <ContentEditor kind="book" id={d.book.id} label="translation book"/>
+        </ActionMenu>
         <QuranSurahHeading chapter={d.chapter} surah={d.address.surah} />
       </Show>
       <nav
@@ -194,7 +205,7 @@ function StudyPassage(p: {
                   >
                     <sup>{v.num}</sup>
                     {" "}
-                    <div
+                    <InlineText block kind="commentary" id={t().id} field={language(t())==="ar"?"text":"text_"+language(t())}><div
                       class="quran-study-verse-text"
                       innerHTML={
                         passageFragments(
@@ -203,10 +214,10 @@ function StudyPassage(p: {
                           "hero-" + v.id,
                         ).body
                       }
-                    />
+                    /></InlineText>
                     <span class="quran-study-attribution">
                       {" "}
-                      — {d.book.shortName_en}
+                      — {d.book.shortName_en} <ContentEditor kind="commentary" id={t().id} label="translation"/>
                     </span>
                   </div>
                 )}
@@ -241,6 +252,14 @@ function StudyPassage(p: {
           heading={d.parent}
           headingHref={sectionHref(d, d.parent)}
           contextOnly
+          adminActions={<Show when={Number(d.parent.level) === 2 && !d.parent.quran_subdivision}>
+          <ContentEditor kind="heading" id={d.parent.id} action="toc.passageRange" actionLabel="Change passage range" icon="signpost-split"/>
+          <ContentEditor kind="heading" id={d.parent.id} action="toc.sectionAdd" actionLabel="Add passage" icon="plus"/>
+          <ContentEditor kind="heading" id={d.parent.id} action="toc.subsectionAdd" actionLabel="Add subsection" icon="list-nested"/>
+          <Show when={Number(d.parent.h2)>1}><RecordAction kind="heading" id={d.parent.id} op="toc.sectionDemote" label="Demote passage" icon="chevron-down"/></Show>
+          <RecordAction kind="heading" id={d.parent.id} op="toc.sectionDelete" label="Delete passage heading" icon="trash"/>
+          <RecordAction kind="heading" id={d.parent.id} op="toc.surahReindex" label="Reindex surah" icon="arrow-repeat"/>
+          </Show>}
         />
         <div class="quran-section-heading-actions">
           <AyahDialog
@@ -279,8 +298,8 @@ function StudyPassage(p: {
       <For each={d.groups}>
         {(h, i) => {
           const verses = d.source.filter((v) => inHeading(h, v));
-          const entries = fragments.filter(
-            ({ entry: t }) =>
+          const entries = () => d.translations.filter(
+            t =>
               Math.max(t.ayahFrom, ayahNumber(d.heading.start)) >=
                 ayahNumber(h.start) && t.ayahFrom <= ayahNumber(h.end),
           );
@@ -292,15 +311,19 @@ function StudyPassage(p: {
             >
               <header>
                 <Show when={h.level === 3}>
-                  <h4>{h.title_en || h.title}</h4>
+                  <h4>{h.title_en || h.title} <ActionMenu label="Subsection actions"><ContentEditor kind="heading" id={h.id} label="subsection"/>
+                  <ContentEditor kind="heading" id={h.id} action="toc.subsectionRange" actionLabel="Change subsection range" icon="signpost-split"/>
+                  <RecordAction kind="heading" id={h.id} op="toc.subsectionPromote" label="Promote subsection" icon="chevron-up"/>
+                  <RecordAction kind="heading" id={h.id} op="toc.subsectionMerge" label="Merge with next subsection" icon="intersect"/>
+                  <RecordAction kind="heading" id={h.id} op="toc.subsectionDelete" label="Delete subsection" icon="trash"/></ActionMenu></h4>
                 </Show>
                 <Show when={i() > 0}>{player(h, "desktop")}</Show>
               </header>
               <div class="ui-reading-columns quran-study-columns">
                 <Show when={only() !== "ar"}>
                   <div class="quran-study-translation" dir="auto">
-                    <For each={entries}>
-                      {({ entry: t, body }, i) => {
+                    <For each={entries()}>
+                      {(t, i) => {
                         const n = Math.max(t.ayahFrom, ayahNumber(h.start)),
                           ref = d.address.surah + ":" + n;
                         return (
@@ -333,7 +356,7 @@ function StudyPassage(p: {
                                 {t.ayahTo > n ? "–" + t.ayahTo : ""}
                               </sup>
                             </a>{" "}
-                            <span
+                            <InlineText kind="commentary" id={t.id} field={language(t)==="ar"?"text":"text_"+language(t)}><span
                               class="quran-study-verse-text"
                               lang={language(t)}
                               dir={language(t) === "en" ? "ltr" : "rtl"}
@@ -351,8 +374,8 @@ function StudyPassage(p: {
                                   );
                                 else choose(ref);
                               }}
-                              innerHTML={body}
-                            />
+                              innerHTML={fragments().find(f=>f.entry.id===t.id)?.body || ""}
+                            /></InlineText>
                           </div>
                         );
                       }}
@@ -376,7 +399,7 @@ function StudyPassage(p: {
                             }}
                             {...hoverEvents(ayahNumber(v.num))}
                           >
-                            <a
+                            <InlineText kind="ayah" id={v.id} field={verseField(v)}><a
                               href={verseHref(d, v.num)}
                               title={"Study Quran " + v.num}
                               onClick={(e) => {
@@ -387,7 +410,7 @@ function StudyPassage(p: {
                               }}
                             >
                               <ArabicVerse verse={v} words={d.words[ayahNumber(v.num)]} />
-                            </a>
+                            </a></InlineText>
                             {" "}
                             <AyahMarker
                               openDialog={(ref, view) => openDialog(ref, view)}
@@ -396,7 +419,7 @@ function StudyPassage(p: {
                               ending={verseEnding(v)}
                               href={verseHref(d, v.num)}
                             />
-                          </span>{" "}
+                          </span> <ContentEditor kind="ayah" id={v.id} label={"ayah " + v.num}/>{" "}
                         </>
                       )}
                     </For>
@@ -407,9 +430,9 @@ function StudyPassage(p: {
           );
         }}
       </For>
-      <Show when={only() !== "ar" && fragments.some((t) => t.notes)}>
+      <Show when={only() !== "ar" && fragments().some((t) => t.notes)}>
         <aside class="quran-study-endnotes">
-          <For each={fragments.filter((t) => t.notes)}>
+          <For each={fragments().filter((t) => t.notes)}>
             {(t) => <div innerHTML={t.notes} />}
           </For>
         </aside>
@@ -439,6 +462,7 @@ function StudyPassage(p: {
 }
 
 function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
+  const loadSegment=segmentLoader((url:string)=>loadStudy(url,p.alias));
   useQuranReadingKeys();
   const audio = useQuranAudio();
   onCleanup(audio.stop);
@@ -551,7 +575,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
     setBusy(true);
     setFailure(undefined);
     try {
-      const page = await loadStudy(url, p.alias);
+      const page = await loadSegment(url);
       if (disposed) return;
       const anchor = main.querySelector(".quran-study-passage"),
         before = anchor?.getBoundingClientRect().top;
@@ -681,7 +705,10 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
         data-reader-quran-ref={reference()}
         data-reader-quran-book={p.alias}
       >
-        <PageMetadata title={metadataTitle()} description={current().chapter.title_en + " " + metaReference() + ": " + translationExcerpt()}
+        <PageMetadata entity={{ "@type": "CreativeWork", "@id": canonicalStudy() + "#translation", name: metadataTitle(),
+          isPartOf: bookEntity(current().book, "/quran/" + encodeURIComponent(p.alias)),
+          translationOfWork: quranPassage(current().chapter, metaReference()) }}
+          title={metadataTitle()} description={current().chapter.title_en + " " + metaReference() + ": " + translationExcerpt()}
           path={canonicalStudy()} previous={current().previous || undefined} next={current().next || undefined} modified={revision()} />
         <section class="col-lg">
           <h1 class="visually-hidden">{title()}</h1>
@@ -723,8 +750,9 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
               {(url) => <a href={url()}>Next →</a>}
             </Show>
           </nav>
+          <PageUpdated date={revision()} />
         </section>
-        <SourceHeadingRail modified={revision()}
+        <SourceHeadingRail
           book={current().book}
           bookHref={"/quran/" + p.alias}
           previous={current().previousChapter}
@@ -751,7 +779,7 @@ export function QuranStudyPage() {
   });
   const catalog = "/pages/quran/translations?limit=100";
   const [books] = createResource(() => load(catalog).catch(() => undefined));
-  const [result, { refetch }] = createResource(
+  const [result, { refetch }] = readerResource(
     () =>
       [loc.pathname, studyAddress(loc.pathname)?.work || preferred()] as const,
     async ([path, alias]) => {

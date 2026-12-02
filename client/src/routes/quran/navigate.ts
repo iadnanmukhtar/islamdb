@@ -1,8 +1,9 @@
+import { apiOrigin } from "../../shared/api-origin";
 import type { APIEvent } from "@solidjs/start/server";
 
 export async function GET({ request }: APIEvent) {
   const url = new URL(request.url);
-  const origin = process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005";
+  const origin = apiOrigin();
   const result = await fetch(origin + "/api/v1/reader/quran/navigate" + url.search, {
     redirect: "manual",
     signal: request.signal,

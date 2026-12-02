@@ -1,6 +1,7 @@
-import { Link, Meta, Title } from "@solidjs/meta";
+import { serializePage, type Entity } from "./structured-data";
+import { Link, Meta, Title, useHead } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
-import { Show, createMemo } from "solid-js";
+import { Show, createMemo, createUniqueId } from "solid-js";
 import { getRequestEvent, isServer } from "solid-js/web";
 import MarkdownIt from "markdown-it";
 import sanitize from "sanitize-html";
@@ -21,18 +22,24 @@ export function latestRevision(values: unknown[]) {
   return times.length ? new Date(Math.max(...times)).toISOString() : undefined;
 }
 
-export function PageUpdated(p: { date?: string; class?: string }) {
-  return <Show when={p.date}>{date => <small class={p.class || "page-updated d-block text-muted"}>
+export function PageUpdated(p: { date?: string }) {
+  return <Show when={p.date}>{date => <p class="page-updated">
     Last updated <time datetime={date()}>{new Date(date()).toLocaleString("en-US", {
       timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
     })} UTC</time>
-  </small>}</Show>;
+  </p>}</Show>;
+}
+
+function StructuredData(p: { json: string }) {
+  useHead({ tag: "script", id: createUniqueId(), setting: { close: true, escape: false },
+    props: { type: "application/ld+json", get children() { return p.json; } } });
+  return null;
 }
 
 export function PageMetadata(p: {
   title: string; description: string; path?: string; image?: string; imageAlt?: string; largeImage?: boolean;
   robots?: string; article?: boolean; modified?: string; published?: string;
-  previous?: string; next?: string;
+  previous?: string; next?: string; entity?: Entity; pageType?: string;
 }) {
   const loc = useLocation();
   const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : location.origin;
@@ -52,6 +59,10 @@ export function PageMetadata(p: {
   };
   const description = createMemo(() => excerpt(p.description || p.title));
   return <>
+    <Show when={!p.robots?.includes("noindex")}>
+      <StructuredData json={serializePage({ url: canonical(), title: p.title, description: description(),
+        image: image(), modified: p.modified, published: p.published, entity: p.entity, pageType: p.pageType })} />
+    </Show>
     <Title>{p.title}</Title>
     <Meta name="description" content={description()} />
     <Link rel="canonical" href={canonical()} />

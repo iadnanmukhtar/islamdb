@@ -2,18 +2,17 @@ import { FormSwitch } from "../../shared/form-switch";
 import { createResource, createSignal, For, onMount, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
-import { setAccountEditMode, signOut } from "./google-sign-in";
+import { accountEditMode, setAccountEditMode, signOut } from "./google-sign-in";
 
 export function AvatarMenu(p: { user: Row }) {
   const location = useLocation();
   const [failedPhoto, setFailedPhoto] = createSignal("");
   const avatar = () => p.user.photo && p.user.photo !== failedPhoto() && p.user.photo;
-  const [editMode, setEditMode] = createSignal(false);
+  let menuToggle!: HTMLButtonElement;
   const [admin] = createResource(() => p.user.admin === true && p.user.uid, async () =>
     json("/account/admin-link").catch(() => null));
   onMount(() => {
-    if (p.user.admin) setEditMode(localStorage.getItem("hadithdb_edit_mode") === "1");
-    else setAccountEditMode(false);
+    if (!p.user.admin) setAccountEditMode(false);
   });
   const settingsPath = () => /^\/quran(?:[:/]|$)/.test(location.pathname) ? "/quran/settings" : "/settings";
   const links = () => [
@@ -23,7 +22,7 @@ export function AvatarMenu(p: { user: Row }) {
     ["Settings", "gear", settingsPath()],
   ];
   return <div class="dropdown avatar-menu">
-    <button class="site-account-trigger avatar-menu-toggle" type="button" aria-label="Profile menu"
+    <button ref={menuToggle} class="site-account-trigger avatar-menu-toggle" type="button" aria-label="Profile menu"
       aria-expanded="false" data-bs-toggle="dropdown">
       <Show when={avatar()} fallback={<i class="bi bi-person" aria-hidden="true" />}>
         {photo => <img class="account-avatar" src={photo()} width="32" height="32" alt=""
@@ -45,9 +44,9 @@ export function AvatarMenu(p: { user: Row }) {
         <li class="avatar-menu-mode">
           <FormSwitch wrapperClass="d-flex align-items-center gap-2 ps-0 mb-0" leadingLabel="View"
             class="float-none ms-0 mt-0" role="switch"
-              aria-label="Edit mode" checked={editMode()} onChange={event => {
+              aria-label="Edit mode" checked={accountEditMode()} onChange={event => {
                 setAccountEditMode(event.currentTarget.checked);
-                window.location.reload();
+                if(menuToggle.getAttribute("aria-expanded")==="true")menuToggle.click();
               }}>Edit</FormSwitch>
         </li>
       </>}</Show>

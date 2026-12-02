@@ -1,3 +1,7 @@
+import { InlineText } from "../admin/inline-text";
+import { readerResource } from "../admin/reader-refresh";
+import { ContentEditor } from "../admin/content-editor";
+import { catalogEntity, quranWork } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { BookSizeIndicator, bookSizeLabel } from "../reader/book-contents-heading";
@@ -76,7 +80,7 @@ function AyahReminder(p: { item: Row }) {
 export function Library(p: { quran?: boolean; catalog?: boolean }) {
   const loc = useLocation();
   const collection = () => activeCollection(loc.search);
-  const [data] = createResource(
+  const [data] = readerResource(
     () =>
       p.catalog
         ? "/catalog/" + collection()[0] + (collection()[0] === "mushaf" ? "?v=3" : "?v=2")
@@ -101,7 +105,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       p.catalog
         ? collection()[2]
         : p.quran
-          ? "Quran contents"
+          ? "Quranic studies library"
           : "Hadith library",
     shelves = () => data()?.shelves || [];
   const selectedShelf = () => {
@@ -134,6 +138,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   let details!: HTMLDialogElement;
   const groups = (): Row[] => data()?.groups || [];
   const catalogBooks = (): Row[] => data()?.books || [];
+  const metadata = (b: Row, field: string, text: string, action?: string) =>
+    <InlineText kind="book" id={b.id} field={field} action={action} label={action ? "Edit " + field : undefined}>{text}</InlineText>;
   const memberships = (book: Row) => groups().filter(g => g.aliases.includes(book.alias));
   const directory = createMemo(() => {
     const query = normalizeContentFilter(filter());
@@ -310,7 +316,9 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
     <BookPage layout={p.quran ? "quranContents" : p.catalog ? "contents" : "libraryHome"}
       class={p.catalog ? "book-catalog" : undefined}>
       <Show when={!p.catalog}><LibrarySupport /></Show>
-      <PageMetadata title={p.catalog ? "Hadith Unlocked | " + title() : p.quran ? "Quran Unlocked | Your Companion for Deeper Quran Study" : "Ḥadīth Unlocked | A comprehensive collection and search for Hadith"}
+      <PageMetadata title={p.catalog ? "Hadith Unlocked | " + title() : p.quran ? "Quran Unlocked | Read the Quran and tafsir" : "Hadith Unlocked | Search the hadith collections"}
+        pageType={p.catalog || !p.quran ? "CollectionPage" : undefined}
+        entity={p.catalog ? catalogEntity("/books?" + collection()[0], catalogBooks()) : p.quran ? quranWork : undefined}
         path={p.catalog ? "/books?" + collection()[0] : undefined}
         description={p.catalog ? collection()[3] : p.quran
           ? "Browse the Quran table of contents by surah and passage, with Arabic text, English translation, and tafsir."
@@ -448,6 +456,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 <Show when={section.label}><h2 class="ux-section-title">{section.label}</h2></Show>
                 <div class="book-catalog-grid"><For each={section.books}>{b =>
                   <article class="book-catalog-entry">
+                    <ContentEditor kind="book" id={b.id} label={"book metadata for " + b.name_en}/>
                     <a class="library-volume" href={href(b)}>
                       <span class="library-book-cover"><Icon name={volumeIcons[b.type] || "book"}/></span>
                       <span class="library-book-title">{b.name_en}
@@ -469,7 +478,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
             if (e.target === details) details.close();
           }}>
             <Show when={detail()}>{b => <>
-              <header><h2 id="book-catalog-detail-title">{b().name_en}</h2><span lang="ar" dir="rtl">{b().name}</span>
+              <header><h2 id="book-catalog-detail-title">{metadata(b(),"name_en",b().name_en)}</h2><span lang="ar" dir="rtl">{metadata(b(),"name",b().name)}</span>
                 <button class="book-catalog-info" aria-label="Close" onClick={() => details.close()}><Icon name="x-lg"/></button>
               </header>
               <div class="book-catalog-detail-body">
@@ -481,11 +490,11 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                   }</For>
                   <Show when={bookSizeLabel(b().size, "book")}><button class="ux-pill" onClick={() => { setSize(b().size); details.close(); }}>{bookSizeLabel(b().size, "book")}</button></Show>
                 </div>
-                <div>{b().title_en}</div><div lang="ar" dir="rtl">{b().title}</div>
-                <div>{[b().fullAuthor || b().author, b().deathLabel].filter(Boolean).join(" · ")}</div>
-                <div lang="ar" dir="rtl">{b().fullAuthorAr || b().authorAr}</div>
+                <div>{metadata(b(),"title_en",b().title_en)}</div><div lang="ar" dir="rtl">{metadata(b(),"title",b().title)}</div>
+                <div>{metadata(b(),"author_en",b().fullAuthor || b().author)} {metadata(b(),"death",b().deathLabel,"book.death")}</div>
+                <div lang="ar" dir="rtl">{metadata(b(),"author",b().fullAuthorAr || b().authorAr)}</div>
                 <Show when={b().publication}><p>{b().publication}</p></Show>
-                <Show when={b().description}><Markdown text={b().description}/></Show>
+                <Show when={b().description}><InlineText block kind="book" id={b().id} field="description" action="book.description" label="Edit description"><Markdown text={b().description}/></InlineText></Show>
               </div>
               <footer><BookBookmark book={b()} href={href(b())} /><a class="ux-primary-action" href={href(b())}>Open book</a></footer>
             </>}</Show>

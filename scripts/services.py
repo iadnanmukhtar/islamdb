@@ -1,4 +1,5 @@
 """Manage the local API and reader on macOS and Linux."""
+import json
 import fcntl
 import os
 from pathlib import Path
@@ -18,7 +19,7 @@ ENTRIES = {
     "API": (ROOT, "dist/server/main.js"),
     "reader": (ROOT / "client", ".output/server/index.mjs"),
 }
-PORTS = {"API": 3005, "reader": 3006}
+PORTS = {}
 
 
 def output(*args, empty_ok=False):
@@ -101,7 +102,7 @@ def start():
         deadline = time.monotonic() + 30
         while launcher.poll() is None and time.monotonic() < deadline:
             if ready(processes()):
-                print(f"IslamDB started. Reader http://127.0.0.1:3006/\nLog: {LOG}")
+                print(f"IslamDB started. Reader port {PORTS['reader']}\nLog: {LOG}")
                 return
             time.sleep(0.2)
         raise RuntimeError(f"IslamDB startup failed. See {LOG}")
@@ -118,6 +119,7 @@ def main(action):
         if action in ("stop", "restart"):
             stop()
         if action in ("start", "restart"):
+            PORTS.update(json.loads(output("node", str(ROOT / "scripts/start-all.mjs"), "--ports")))
             start()
 
 

@@ -1,9 +1,11 @@
+import { readerResource } from "../admin/reader-refresh";
+import { bookEntity } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
 import { PagePending } from "../../shared/page-pending";
 import { BookPage } from "../reader/book-page";
 import { BookContentsHeading, BookSizeIndicator } from "../reader/book-contents-heading";
 import { searchBookContext } from "../search/search-book-context";
-import { createResource, createSignal, onMount, onCleanup, Show } from "solid-js";
+import { createSignal, onMount, onCleanup, Show } from "solid-js";
 import { HttpStatusCode } from "@solidjs/start";
 
 import { useBeforeLeave, useLocation } from "@solidjs/router";
@@ -14,7 +16,7 @@ import { createQuranToc } from "./quran-toc";
 
 export function TafsirContents() {
   const loc = useLocation();
-  const [data, { refetch }] = createResource(() => "/pages" + loc.pathname.replace(/\/$/, ""), async path => {
+  const [data, { refetch }] = readerResource(() => "/pages" + loc.pathname.replace(/\/$/, ""), async path => {
     try { return { work: await json(path) as Row }; }
     catch (error) {
       const status = (error as { status?: number }).status || 503;
@@ -60,7 +62,7 @@ function Contents(p: {data: Row}) {
     next: p.data.next?.href, nextTitle: p.data.next?.title,
   }));
   return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} class="tafsir-contents">
-    <PageMetadata title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
+    <PageMetadata entity={bookEntity(book, "/quran/tafsir/" + encodeURIComponent(book.slug || book.alias))} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
       description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
       path={"/quran/tafsir/" + encodeURIComponent(book.slug || book.alias)} previous={p.data.previous?.href} next={p.data.next?.href} />
     <section class="col-lg">

@@ -1,3 +1,7 @@
+import { ActionMenu } from "../admin/action-menu";
+import { RecordAction } from "../admin/record-action";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor, editorEnabled } from "../admin/content-editor";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
 import type { ColumnLanguage } from "./language-columns";
@@ -7,6 +11,7 @@ import {
   Show,
   Suspense,
   createResource,
+  createMemo,
   createSignal,
   onMount,
   onCleanup,
@@ -31,7 +36,7 @@ export function metadataSections(data: Row) {
     [
       "explanations",
       "Explanations",
-      data.explanations?.filter((r: Row) => r.text || r.text_en),
+      data.explanations?.filter((r: Row) => r.text || r.text_en || editorEnabled("sharh", r.id)),
     ],
     ["definitions", "Definitions", data.definitions],
     ["similar", "Similar Hadiths", data.similar],
@@ -39,7 +44,7 @@ export function metadataSections(data: Row) {
 }
 
 function ExplanationBody(p: {
-  lang: string;
+  entryId:unknown; heading?:boolean; lang: string;
   body: string;
   id: string;
   expanded: boolean;
@@ -64,23 +69,19 @@ function ExplanationBody(p: {
         class="reminder-explanation-body"
         classList={{ expanded: p.expanded }}
       >
-        <PassageText prefix={p.id} lang={p.lang} body={p.body} />
+        <InlineText block kind={p.heading?"headingSharh":"sharh"} id={p.entryId} field={ar?"text":"text_en"}><PassageText prefix={p.id} lang={p.lang} body={p.body} /></InlineText>
       </div>
       <Show when={long() || p.expanded}>
         <button
-          class="btn btn-link"
+          type="button"
+          class="hadith-explanation-toggle ui-disclosure-summary"
           aria-controls={p.controls}
           aria-expanded={p.expanded}
           onClick={p.toggle}
         >
           {ar
-            ? p.expanded
-              ? "أقل..."
-              : "مزيد..."
-            : p.expanded
-              ? "Less..."
-              : "More..."}{" "}
-          <Icon name={p.expanded ? "chevron-up" : "chevron-down"} />
+            ? p.expanded ? "عرض أقل" : "عرض المزيد"
+            : p.expanded ? "Show less" : "Read more"}
         </button>
       </Show>
     </div>
@@ -93,6 +94,12 @@ export function Explanation(p: { entry: Row; href?: string; heading?: boolean; p
   const bodyId = (lang: string) => (p.heading ? "heading-sharh-" : "reminder-sharh-") + p.entry.id + "-" + lang;
   return (
     <article class="reminder-explanation" id={anchor()}>
+      <ActionMenu label="Explanation actions" edge>
+      <ContentEditor kind={p.heading ? "headingSharh" : "sharh"} id={p.entry.id}/><RecordAction kind={p.heading?"headingSharh":"sharh"} id={p.entry.id} op={p.heading?"hdith_toc_sharh.revise":"hdith_sharh.revise"} label="Revise explanation" icon="arrow-repeat"/>
+      <RecordAction kind={p.heading ? "headingSharh" : "sharh"} id={p.entry.id} op={p.heading ? "hdith_toc_sharh.delete" : "hdith_sharh.delete"} icon="trash" label="Remove explanation"/>
+      <ContentEditor kind={p.heading ? "headingSharh" : "sharh"} id={p.entry.id} action={p.heading ? "hdith_toc_sharh.title" : "hdith_sharh.title"} icon="link-45deg" actionLabel="Change explanation source"/>
+      <ContentEditor kind="book" id={p.entry.sourceBookId} label="explanation book metadata"/>
+      </ActionMenu>
       <header>
         <div class="passage-heading">
           <span class="hadith-explanation-title">
@@ -118,7 +125,7 @@ export function Explanation(p: { entry: Row; href?: string; heading?: boolean; p
       </header>
       <SharhLanguageColumns id={anchor() + "-columns"} english={p.entry.text_en} arabic={p.entry.text}
         preferred={p.preferred} render={(lang, visible) => (
-          <ExplanationBody lang={lang} body={lang === "en" ? p.entry.text_en : p.entry.text}
+          <ExplanationBody entryId={p.entry.id} heading={p.heading} lang={lang} body={lang === "en" ? p.entry.text_en : p.entry.text}
             id={bodyId(lang)} controls={visible().map(bodyId).join(" ")}
             expanded={expanded()} toggle={() => setExpanded(!expanded())} />
         )} />
@@ -130,18 +137,40 @@ export function Explanation(p: { entry: Row; href?: string; heading?: boolean; p
 
 export function HadithDetails(p: { data: Row; reminder?: boolean }) {
   const d = () => p.data;
+  const sections = createMemo(() => metadataSections(d()));
   return (
     <div class="hadith-details">
       <For
-        each={metadataSections(d()).filter(
+        each={sections().filter(
           ([id]) => !p.reminder || (id !== "also" && id !== "similar"),
-        )}
+        ).map(([id]) => id)}
       >
-        {([id, title, entries]) => (
-          <Show when={entries?.length}>
+        {(id) => {
+          const section = () => sections().find(([key]) => key === id)!;
+          const title = section()[1];
+          const entries = () => section()[2] || [];
+          return (
+          <Show when={entries().length || (["similar", "grades", "narrators", "explanations"].includes(id) && d().book?.type === "hadith" && editorEnabled("item", d().item.id))}>
             <section id={id} class="hadith-metadata">
               <div class="passage-heading">
-                <h2>{title}</h2>
+                <h2>{title}
+                  <ActionMenu label={title + " actions"}>
+                  <Show when={id === "grades"}>
+                    <RecordAction kind="item" id={d().item.id} op="hdith_grade.add" icon="plus" label="Add scholarly grade"/>
+                    <Show when={entries().filter((g: Row) => g.id).length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_grade.reorder" icon="list-nested" actionLabel="Reorder scholarly grades"/></Show>
+                  </Show>
+                  <Show when={id === "narrators"}><ContentEditor kind="item" id={d().item.id} action="hdith_narrator.add" icon="plus" actionLabel="Add chain narrator"/></Show>
+                  <Show when={id === "explanations"}>
+                    <ContentEditor kind="item" id={d().item.id} action="hdith_sharh.add" icon="plus" actionLabel="Add explanation"/>
+                    <ContentEditor kind="item" id={d().item.id} action="hdith_sharh.import_dorar" icon="link-45deg" actionLabel="Import Dorar explanation"/>
+                    <Show when={entries().length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_sharh.reorder" icon="list-nested" actionLabel="Reorder explanations"/></Show>
+                  </Show>
+                  <Show when={id === "similar"}>
+                  <ContentEditor kind="item" id={d().item.id} action="hadiths_sim.add" icon="plus" actionLabel="Add similar hadith"/>
+                  <Show when={entries().some((r: Row) => r.similarCandidate)}>
+                    <RecordAction kind="item" id={d().item.id} op="hadiths_sim.delall" icon="trash" label="Clear similar candidates"/>
+                  </Show>
+                </Show></ActionMenu></h2>
                 <h2 lang="ar" dir="rtl">
                   {
                     {
@@ -177,7 +206,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                 <p class="hadith-reference-index">
                   <For
                     each={Object.entries(
-                      Object.groupBy(entries as Row[], (r) => String(r.alias)),
+                      Object.groupBy(entries() as Row[], (r) => String(r.alias)),
                     )}
                   >
                     {([alias, records], group) => (
@@ -197,16 +226,26 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                   </For>
                 </p>
               </Show>
-              <For each={entries}>
+              <For each={entries()}>
                 {(r, index) => (
                   <div>
                     {id === "grades" ? (
                       <div class="passage-heading hadith-grade-opinion">
+                        <ActionMenu label="Grade actions">
+                        <Show when={r.id}>
+                          <ContentEditor kind="item" id={d().item.id} target={r.id} action="hdith_grade.grader_en" icon="person-badge" actionLabel="Choose bilingual grader"/>
+                          <ContentEditor kind="item" id={d().item.id} target={r.id} action="hdith_grade.grade_category_id" icon="palette" actionLabel="Grade category"/>
+                          <RecordAction kind="item" id={d().item.id} target={r.id} op="hdith_grade.delete" icon="trash" label="Remove scholarly grade"/>
+                        </Show>
+                        <Show when={r.primary || !r.id}><ContentEditor kind="item" id={d().item.id} action="hadith.graderId" icon="person" actionLabel="Legacy grader"/></Show>
+                        <Show when={r.primary || !r.id}><ContentEditor kind="item" id={d().item.id} label="scholarly grade" icon="gear"
+                          action="hadith.gradeId"/></Show>
+                        </ActionMenu>
                         <Show
-                          when={r.grade_en && (r.grader_en || r.shortName_en)}
+                          when={(r.grade_en && (r.grader_en || r.shortName_en)) || (r.id && editorEnabled("item", d().item.id))}
                         >
                           <span lang="en">
-                            {r.grade_en} (<span class="hadith-grader">{r.grader_en || r.shortName_en}</span>)
+                            <InlineText kind="item" id={d().item.id} gradeId={r.id} field="grade_en">{r.grade_en}</InlineText> (<InlineText kind="item" id={d().item.id} gradeId={r.id} field="grader_en"><span class="hadith-grader">{r.grader_en || r.shortName_en}</span></InlineText>)
                           </span>
                         </Show>
                         <span lang="ar" dir="rtl">
@@ -224,8 +263,8 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                               />
                             )}
                           </Show>
-                          {r.grade} (
-                          <Show
+                          <InlineText kind="item" id={d().item.id} gradeId={r.id} field="grade">{r.grade}</InlineText> (
+                          <InlineText kind="item" id={d().item.id} gradeId={r.id} field="grader"><Show
                             when={r.source_url}
                             fallback={<span class="hadith-grader">{r.grader || r.shortName}</span>}
                           >
@@ -237,7 +276,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                             >
                               {r.grader || r.shortName}
                             </a>
-                          </Show>
+                          </Show></InlineText>
                           )
                         </span>
                       </div>
@@ -254,6 +293,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                           >
                             {r.vocalized_name || r.name_tashkil || r.name}
                           </a>{" "}
+                          <Show when={r.local || r.source_slug?.startsWith("admin-")}><RecordAction kind="item" id={d().item.id} target={r.id} op="hdith_narrator.delete" icon="trash" label="Remove chain narrator"/></Show>
                           <small>{r.display_fullname ?? r.fullname}</small>
                           <p>
                             <em>
@@ -272,7 +312,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                           aria-hidden="true"
                         >
                           <b>{digits(String(index() + 1))}</b>
-                          <Show when={index() + 1 < entries.length}>
+                          <Show when={index() + 1 < entries().length}>
                             <span>{r.formula}</span>
                           </Show>
                         </div>
@@ -280,7 +320,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                     ) : id === "also" ? (
                       <div
                         class="passage-heading hadith-parallel-reference"
-                        classList={{ "hadith-parallel-divider": entries.length > 1 }}
+                        classList={{ "hadith-parallel-divider": entries().length > 1 }}
                       >
                         <For each={["en", "ar"]}>
                           {(lang) => {
@@ -331,7 +371,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                         </For>
                       </details>
                     ) : id === "similar" ? (
-                      <HadithCard similar book={r} item={r} />
+                      <HadithCard similar similarParentId={d().item.id} book={r} item={r} />
                     ) : (
                       <Explanation
                         entry={r}
@@ -346,7 +386,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
               </For>
             </section>
           </Show>
-        )}
+        );}}
       </For>
     </div>
   );

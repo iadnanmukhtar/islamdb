@@ -264,3 +264,9 @@ input:focus-visible {
 .tajwid [data-rule="laam_shamsiyah"] {
   color: #69746c;
 }
+
+.page-updated {
+  margin: 1rem 0 0;
+  color: var(--bs-secondary-color);
+  font: var(--ux-light-weight) var(--ux-caption-size)/1.5 var(--ux-font-ui);
+}

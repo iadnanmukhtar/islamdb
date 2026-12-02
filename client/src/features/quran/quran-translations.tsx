@@ -1,4 +1,6 @@
-import { PageMetadata, latestRevision } from "../../shared/page-metadata";
+import { readerResource } from "../admin/reader-refresh";
+import { quranPassage } from "../../shared/structured-data";
+import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { AyahHero } from "./ayah-hero";
 import { BookPage } from "../reader/book-page";
 import { useQuranReadingKeys } from "./quran-reading-keys";
@@ -102,7 +104,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
   }
   const preview = () => visible().find(entry => entry.alias === preference.preferred()) || visible()[0];
   const audio = useQuranAudio();
-  const title = "Surah " + study.chapter.title_en + " " + reference + " | " + study.parent.title_en + " | Quran Translations";
+  const title = "Surah " + study.chapter.title_en + " " + reference + " | " + study.parent.title_en + " | Quran translations";
   const headings = study.headings;
   const activeHeading = study.focusHeading;
   const headingHref = (heading: Row) => base + "/quran:" + heading.start;
@@ -114,7 +116,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
       items={headings} href={headingHref}/>
     <BookPage layout="reader" class="quran-translations quran-study-layout ux-system" data-reader-quran-ref={reference}>
     <section class="col-lg">
-    <PageMetadata title={title} path={base + "/quran:" + reference}
+    <PageMetadata entity={quranPassage(study.chapter, reference)} title={title} path={base + "/quran:" + reference}
       description={study.chapter.title_en + " " + reference + ": " + (verse.body_en || verse.body)}
       previous={study.previous ? base + study.previous : undefined} next={study.next ? base + study.next : undefined}
       modified={latestRevision([verse.lastfixed])} />
@@ -166,8 +168,9 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
         </For>
         <Show when={preference.error()}><p role="alert">{preference.error()}</p></Show>
       </>}/>
+      <PageUpdated date={latestRevision([verse.lastfixed])} />
     </section>
-    <SourceHeadingRail modified={latestRevision([verse.lastfixed])} book={{alias:"quran", shortName_en:"Quran Translations"}} bookHref="/books?translation" chapter={study.chapter}
+    <SourceHeadingRail book={{alias:"quran", shortName_en:"Quran Translations"}} bookHref="/books?translation" chapter={study.chapter}
       heading={activeHeading} activeId={Number(activeHeading.id)} items={headings} href={headingHref}
       previous={adjacentSurah(study.previousChapter)} next={adjacentSurah(study.nextChapter)}/>
     </BookPage>
@@ -176,7 +179,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
 
 export function QuranTranslations(p: { reference: string }) {
   const [catalog] = createResource(() => load("/catalog/translation").catch(() => undefined));
-  const [result, {refetch}] = createResource(() => p.reference, async reference => {
+  const [result, {refetch}] = readerResource(() => p.reference, async reference => {
     try { return { data: await loadTranslations(reference) }; }
     catch (e) { return { error: (e as Error).message, status: (e as Row).status || 503 }; }
   });

@@ -147,6 +147,7 @@ export async function tafsirPassage(
       id,
       alias: work.alias,
       slug,
+      source: work.source,
       type,
       shortName,
       shortName_en,

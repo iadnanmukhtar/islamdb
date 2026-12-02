@@ -1,4 +1,10 @@
-import { PageMetadata, latestRevision } from "../../shared/page-metadata";
+import { ActionMenu } from "../admin/action-menu";
+import { RecordAction } from "../admin/record-action";
+import { segmentLoader } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
+import { bookEntity, quranPassage } from "../../shared/structured-data";
+import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
@@ -90,7 +96,7 @@ export function CommentaryBody(p: { entry: Row; lang: string }) {
     }),
   );
   return (
-    <section
+    <InlineText explicitSave block kind="commentary" id={p.entry.id} field={p.lang==="ar"?"text":"text_" + p.lang}><section
       class="prose"
       classList={{ arabic: p.lang === "ar" }}
       lang={p.lang}
@@ -99,7 +105,7 @@ export function CommentaryBody(p: { entry: Row; lang: string }) {
         if ((e.target as Element).closest('a[href^="#"]')) e.stopPropagation();
       }}
       innerHTML={markup()}
-    />
+    /></InlineText>
   );
 }
 
@@ -171,6 +177,13 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
             title:(book.shortName_en || book.name_en) + " · " + (heading.title_en || heading.start)}}
           contextOnly />
       </Show>
+      <ActionMenu label="Tafsir actions" edge>
+      <Show when={book.source === "local" && !d.items?.length}><For each={["en","ar"]}>{lang =>
+        <ContentEditor kind="book" id={book.id} action={"newCommentary." + lang} preset={{surah:String(d.surah), start:String(d.start), end:String(d.end)}} icon={lang === "en" ? "card-text" : "translate"} actionLabel={"Add " + (lang === "en" ? "English" : "Arabic") + " passage"}/>
+      }</For></Show>
+      <Show when={!d.intro?.id}><ContentEditor kind="book" id={book.id} action="toc.commentarySurahEnsure" preset={{surah:String(d.surah)}} icon="plus" actionLabel="Add surah introduction"/></Show>
+      <ContentEditor kind="heading" id={d.intro?.id} label="tafsir introduction"/>
+      </ActionMenu>
       <Show when={d.intro?.intro || d.intro?.intro_en}>
         <section
           class="chapter-introduction-panel"
@@ -221,6 +234,9 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
             .join("\n\n");
           return (
             <article class="reader-commentary tafsir-commentary" id={id}>
+              <ActionMenu label="Commentary actions" edge>
+              <ContentEditor kind="commentary" id={entry.id} label="tafsir"/><RecordAction kind="commentary" id={entry.id} op="commentary.revise" label="Revise tafsir passage" icon="arrow-repeat"/>
+              </ActionMenu>
               <SharhLanguageColumns
                 id={id + "-columns"}
                 english={entry.html_en}
@@ -299,6 +315,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     (direction === "prev" ? pages()[0] : pages().at(-1)!).data.navigation[
       direction
     ];
+  const loadSegment=segmentLoader();
   async function extend(direction: "next" | "prev") {
     const url = neighbor(direction);
     if (
@@ -311,7 +328,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     setFailed(undefined);
     setBusy(true);
     try {
-      const data = await load("/pages" + url);
+      const data = await loadSegment("/pages" + url);
       if (
         disposed ||
         !data.tafsirReader ||
@@ -415,7 +432,9 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         class="tafsir-passage-layout ux-system"
         data-reader-quran-ref={d().surah + ":" + verse()}
       >
-        <PageMetadata title={title()} description={"Tafsir " + (d().book.shortName_en || d().book.name_en).replace(/^Tafsir\s+/i, "") + " — " + d().chapter.title_en + " " + range(d()) + ": " + (d().items[0]?.text_en || d().items[0]?.html_en || d().items[0]?.text || d().items[0]?.html_ar || "")}
+        <PageMetadata entity={{ "@type": "CreativeWork", "@id": d().canonicalHref + "#commentary", name: title(),
+          isPartOf: bookEntity(d().book, workPath(d())), about: quranPassage(d().chapter, range(d())) }}
+          title={title()} description={"Tafsir " + (d().book.shortName_en || d().book.name_en).replace(/^Tafsir\s+/i, "") + " — " + d().chapter.title_en + " " + range(d()) + ": " + (d().items[0]?.text_en || d().items[0]?.html_en || d().items[0]?.text || d().items[0]?.html_ar || "")}
           path={d().canonicalHref} article modified={revision()} previous={d().navigation.prev} next={d().navigation.next} />
         <section class="col-lg">
           <h1 class="visually-hidden">{title()}</h1>
@@ -457,8 +476,9 @@ export function TafsirPassage(p: { data: Row; url: string }) {
               )}
             </Show>
           </nav>
+          <PageUpdated date={revision()} />
         </section>
-        <SourceHeadingRail modified={revision()}
+        <SourceHeadingRail
           book={d().book}
           bookHref={workPath(d())}
           chapter={d().chapter}

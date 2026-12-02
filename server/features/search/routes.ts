@@ -4,7 +4,7 @@ import { sendPublic } from "../../http/sendPublic.js";
 import { Router } from "express";
 import { pageOf, settings } from "../../db.js";
 import { resultPage } from "./resultPage.js";
-import { search } from "./searchService.js";
+import { autocompleteSuggestions, search } from "./searchService.js";
 
 export const searchRoutes = Router();
 
@@ -15,7 +15,7 @@ searchRoutes.get("/search", async (req, res) => {
       Object.assign(filters, { b: ["quran", "translations", "tafsir"] });
     const page = pageOf({
       ...filters,
-      limit: filters.limit ?? String(settings.search?.itemsPerPage || 50),
+      limit: filters.limit ?? String(settings.search.itemsPerPage),
       offset: filters.offset ?? filters.o,
     });
     res.json(await resultPage(req.query.q, filters, page));
@@ -42,8 +42,8 @@ searchRoutes.get("/search/suggestions", async (req, res) => {
   const scopes = books.map(book => book === "tafsir" ? "commentaries" : book);
   if (commentaries.length && !scopes.includes("commentaries")) scopes.push("commentaries");
   const textOnly = scopes.length === 1 && scopes[0] === "quran";
-  const lookup = (filters: string[], aliases: string[]) => source.a_autocomplete(
-    term, quran ? filters : source.generalContentFilters(filters), 10,
+  const lookup = (filters: string[], aliases: string[]) => autocompleteSuggestions(
+    term, quran ? filters : source.generalContentFilters(filters),
     { tafsirAliases: aliases, generalSearch: !quran },
   );
 

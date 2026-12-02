@@ -1,5 +1,6 @@
+import { settings } from "#settings";
 import { randomUUID, createHash } from "node:crypto";
-import { pool, rows, integer } from "../server/db.js";
+import { pool, rows } from "../server/db.js";
 import {
   indexName,
   searchClient,
@@ -15,7 +16,7 @@ if (process.argv.slice(2).some((v) => v !== "--sample"))
   throw new Error("Usage: npm run sync:search -- [--sample]");
 const target = sample ? indexName + "_sample" : indexName;
 const staging = target + "_build_" + randomUUID().replaceAll("-", "");
-const batchSize = integer(process.env.ISLAMDB_BATCH_SIZE || "200", 1, 1000);
+const batchSize = settings.meilisearch.batchSize;
 async function done(task: PromiseLike<{ taskUid: number }>) {
   const t = await meili.tasks.waitForTask((await task).taskUid, {
     timeout: 3600000,

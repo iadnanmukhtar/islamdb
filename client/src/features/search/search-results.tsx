@@ -513,7 +513,7 @@ export function SearchResults() {
   };
   return (
     <main class="search-results-layout ui-sidebar-page ux-system">
-      <PageMetadata title={"Search Results for " + term()} description={"Search results for “" + term() + (loc.pathname === "/quran" ? "” across the Quran and tafsir." : "” across Hadith, Sharh, History, Tafsir, Quran, Blog, and Community articles.")} robots="noindex,follow" />
+      <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + (loc.pathname === "/quran" ? "” across the Quran and tafsir." : "” across Hadith, Sharh, History, Tafsir, Quran, Blog, and Community articles.")} robots="noindex,follow" />
       <div class="search-results-main">
         <header class="ux-page-heading search-results-heading">
           <h1 class="ux-page-title">

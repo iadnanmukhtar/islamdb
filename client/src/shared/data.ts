@@ -1,3 +1,4 @@
+import { apiOrigin } from "./api-origin";
 import Dexie, { type Table } from "dexie";
 import { isServer } from "solid-js/web";
 export type Row = Record<string, any>;
@@ -30,17 +31,17 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (session) headers.set("Authorization", "Bearer " + session.token);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   const origin = isServer
-    ? process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005"
+    ? apiOrigin()
     : "";
   return fetch(origin + "/api/v1" + path, {
-    cache: options?.cache,
+    cache: options?.cache ?? (!isServer && localStorage.getItem("hadithdb_edit_mode") === "1" ? "no-store" : undefined),
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 }
-export async function request(path: string, method = "GET", body?: unknown) {
-  const res = await fetchApi(path, method, body);
+export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache">) {
+  const res = await fetchApi(path, method, body, options);
   const data = await res.json();
   if (!res.ok)
     throw Object.assign(Error(data.error || data.message || "Request failed"), {
@@ -51,9 +52,14 @@ export async function request(path: string, method = "GET", body?: unknown) {
 export async function json(path: string, method = "GET", body?: unknown) {
   return (await request(path, method, body)).data;
 }
+function missingVirtualSource(data?: Row) {
+  if (!data?.book?.virtual) return false;
+  const missing = (item: Row) => item.virtualId != null && !item.sourceAlias;
+  return (data.item && missing(data.item)) || data.items?.some(missing);
+}
 export async function load(path: string): Promise<Row> {
   const cacheable =
-    !isServer &&
+    !isServer && localStorage.getItem("hadithdb_edit_mode") !== "1" &&
     (path.startsWith("/pages/") ||
       path.startsWith("/reader/quran/study-outline/") ||
       path.startsWith("/reader/quran/study-words/") ||
@@ -72,15 +78,18 @@ export async function load(path: string): Promise<Row> {
     cached?.data.book?.type === "hadith" || /^\/pages\/quran:\d/.test(path);
   const tafsirPassage = /^\/pages\/quran\/tafsir\/[^/]+\/(?:quran:|\d)/.test(path);
   const currentTafsir = !tafsirPassage || cached?.data.tafsirReader || cached?.data.canonicalHref && !cached?.data.items;
-  const currentShape = (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
+  const currentShape = !missingVirtualSource(cached?.data) && (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
     (!/^\/pages\/quran\/page\/\d+/.test(path) || cached?.data.words?.[0]?.passageTone != null);
-  if (currentTafsir && currentShape && cached && cached.expires > Date.now() && (!(bookReader || tafsirPassage || path.startsWith("/pages/sharh/")) || cached.readerRevision === 7)) {
+  if (currentTafsir && currentShape && cached && cached.expires > Date.now() && (!(bookReader || tafsirPassage || path.startsWith("/pages/sharh/")) || (cached.readerRevision ?? 0) >= (cached.data.book?.virtual ? 8 : 7))) {
     await db.pages.update(path, { used: Date.now() }).catch(() => {});
     return cached.data;
   }
   let response;
   try {
     response = await request(path);
+    // The browser HTTP cache can outlive the IndexedDB reader revision.
+    if (!isServer && missingVirtualSource(response.data))
+      response = await request(path, "GET", undefined, { cache: "reload" });
   } catch (error) {
     if (currentTafsir && cached && error instanceof TypeError && !(cached.data.book?.type === "sirah" && cached.data.item && !cached.data.readingPage)) return cached.data;
     throw error;
@@ -91,7 +100,7 @@ export async function load(path: string): Promise<Row> {
         const now = Date.now();
         await db.pages.put({
           key: path,
-          readerRevision: 7,
+          readerRevision: 8,
           data: response.data,
           used: now,
           expires: now + 86400000,

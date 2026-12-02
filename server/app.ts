@@ -1,8 +1,9 @@
+import { memorizationRoutes } from "./features/study/memorizationRoutes.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
 import { HttpError, settings as appSettings } from "./db.js";
 import { shared } from "./shared.js";
-import { initialize, initializeDomain, study } from "./features/study/studyGateway.js";
+import { initializeDomain, study } from "./features/study/studyGateway.js";
 import { libraryRoutes } from "./features/library/routes.js";
 import { quranRoutes } from "./features/quran/routes.js";
 import { searchRoutes } from "./features/search/routes.js";
@@ -21,11 +22,6 @@ app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   });
   next();
 });
-app.use((req,res,next)=>{
-  if(req.path === "/.well-known/webfinger" || req.path.startsWith("/activitypub/"))
-    return initialize().then(()=>shared("./routes/activitypub")(req,res,next)).catch(next);
-  next();
-});
 const paymentRoutes=shared("./routes/payments");
 app.post(["/api/payments/webhook","/quran/api/payments/webhook","/api/v1/payments/webhook"], initializeDomain,express.raw({type:"application/json",limit:"1mb"}),(req,res,next)=>{
   Object.assign(req,{rawBody:req.body});
@@ -41,7 +37,7 @@ app.use("/quran/api/memorization",initializeDomain,express.json(),(_req,res,next
     return send(body);
   };
   next();
-},shared("./routes/quranMemorization"));
+},memorizationRoutes);
 app.get(["/quran/api/proxy/quran-audio/:resource","/api/v1/proxy/quran-audio/:resource"],initializeDomain,(req,res,next)=>{
   if(!["recitations","passage"].includes(String(req.params.resource)))return res.sendStatus(404);
   req.url=req.originalUrl.slice(req.originalUrl.indexOf("/quran-audio/"));
@@ -50,7 +46,7 @@ app.get(["/quran/api/proxy/quran-audio/:resource","/api/v1/proxy/quran-audio/:re
 const api = express.Router();
 app.use("/api/v1", api);
 api.get("/announcements/masjidalhusna",async (_req,res)=>{
-  const upstream=await fetch("https://masjidal.com/api/v2/masjids/5AvPx2KX?date_end=2024-06-21&date_start=2024-06-11&expand=slideshow,announcements",{signal:AbortSignal.timeout(8000)});
+  const upstream=await fetch(appSettings.upstreams.announcementsUrl,{signal:AbortSignal.timeout(8000)});
   if(!upstream.ok) throw new HttpError(503,"Announcements unavailable");
   res.set("Cache-Control","public, max-age=300").json(await upstream.json());
 });

@@ -1,5 +1,12 @@
 import { spawn } from "node:child_process";
 
+import config from "./config.cjs";
+
+if (process.argv.includes("--ports")) {
+  console.log(JSON.stringify({ API: config.apiPort, reader: config.readerPort }));
+  process.exit(0);
+}
+
 const children = new Set();
 let stopping = false;
 
@@ -13,7 +20,7 @@ function stop(exitCode) {
 function start(name, entry, cwd, port) {
   const child = spawn(process.execPath, [entry], {
     cwd,
-    env: { ...process.env, HOST: "127.0.0.1", PORT: port },
+    env: { ...process.env, HOST: config.host, PORT: String(port), ISLAMDB_API_ORIGIN: config.apiOrigin },
     stdio: "inherit",
   });
   children.add(child);
@@ -31,5 +38,5 @@ function start(name, entry, cwd, port) {
 
 process.on("SIGINT", () => stop(0));
 process.on("SIGTERM", () => stop(0));
-start("API", "dist/server/main.js", ".", "3005");
-start("Reader", ".output/server/index.mjs", "client", "3006");
+start("API", "dist/server/main.js", ".", config.apiPort);
+start("Reader", ".output/server/index.mjs", "client", config.readerPort);

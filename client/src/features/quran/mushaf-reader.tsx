@@ -1,3 +1,4 @@
+import { quranWork } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
 import { BookPage } from "../reader/book-page";
 import {
@@ -35,20 +36,13 @@ export function MushafReader(p: { initial: Row }) {
       ? createRecall(reviewRef, preparePassage)
       : undefined;
   const practice = params.has("memorize") || !!recall;
-  const [practiceSettings, setPracticeSettings] = createSignal<Row>();
-  onMount(() => {
-    if (practice)
-      void json("/reader/quran/practice-settings")
-        .then(setPracticeSettings)
-        .catch(() => {});
-  });
   const focus =
     reviewRef || params.get("learningRef") || params.get("ayah")?.split("-")[0];
   const first = p.initial.words[0],
     last = p.initial.words.at(-1);
   const title = recall
-    ? "Mudhakkir " + reviewRef + " | Mushaf Page " + p.initial.page
-    : "Quran Practice Page " +
+    ? "Mudhakkir " + reviewRef + " | Mushaf page " + p.initial.page
+    : "Quran practice page " +
       p.initial.page +
       " | Ayat " +
       first.surah +
@@ -229,7 +223,7 @@ export function MushafReader(p: { initial: Row }) {
         class="quran-mushaf-stream"
         data-reader-quran-ref={active().surah + ":" + active().ayah}
       >
-        <PageMetadata title={recall ? title : "Quran " + (practice ? "Practice" : "Mushaf") + " Page " + metadataPage() + " | Ayat " + pageRange()}
+        <PageMetadata entity={quranWork} title={recall ? title : "Quran " + (practice ? "practice" : "mushaf") + " page " + metadataPage() + " | Ayat " + pageRange()}
           description={recall ? "Strengthen your recall of Quran " + reviewRef + " in the Digital Khatt Mushaf with adaptive spaced repetition."
             : (practice ? "Practice memorizing" : "Read") + " Quran page " + metadataPage() + ", ayat " + pageRange() + (practice ? ", in the 15-line Digital Khatt Mushaf with focused hide-and-reveal controls." : ", in the 15-line Digital Khatt Arabic Mushaf.")}
           path={recall ? "/quran/review" : "/quran/page/" + metadataPage() + (practice ? "?memorize" : "")} robots={recall ? "noindex,follow" : undefined} />
@@ -269,7 +263,6 @@ export function MushafReader(p: { initial: Row }) {
                 lines={page.lines}
                 words={page.words}
                 practice={practice}
-                recitationEnabled={practiceSettings()?.recitationFeedback}
                 recall={recall}
                 showReviewFooter={!!recall && page.page === pages().at(-1)?.page}
                 openBook={practice ? undefined : setBook}

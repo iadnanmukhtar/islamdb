@@ -259,9 +259,6 @@ export function WallProfile(p: { account: Row; changed: () => void }) {
           </button>{" "}
           · {a().posts} posts · {a().comments} reflections
         </small>
-        <Show when={a().federatedAddress}>
-          <p>Follow from the fediverse: {a().federatedAddress}</p>
-        </Show>
       </div>
       <button
         class="btn btn-sm btn-outline-secondary"

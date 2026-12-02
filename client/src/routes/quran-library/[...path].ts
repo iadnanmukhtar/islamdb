@@ -1,3 +1,4 @@
+import { apiOrigin } from "../../shared/api-origin";
 import type { APIEvent } from "@solidjs/start/server";
 
 export async function GET({ request }: APIEvent) {
@@ -9,7 +10,7 @@ export async function GET({ request }: APIEvent) {
   const headers = new Headers({ "Accept-Encoding": "identity" });
   const etag = request.headers.get("if-none-match");
   if (etag) headers.set("If-None-Match", etag);
-  const origin = process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005";
+  const origin = apiOrigin();
   const response = await fetch(origin + "/api/v1" + pathname, {
     headers,
     redirect: "manual",

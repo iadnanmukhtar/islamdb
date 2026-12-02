@@ -1,13 +1,17 @@
+import { ActionMenu } from "../admin/action-menu";
+import { RecordAction } from "../admin/record-action";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { type Row } from "../../shared/data";
 import { Markdown } from "../../shared/text";
+import { chapterNumber } from "../reader/book-heading-number";
 import { PassageText } from "../reader/passage-text";
 import { ReadingActions } from "../reader/reading-actions";
 import { ItemTranslation } from "../reader/item-translation";
 import { HadithDetailLink } from "./hadith-detail-link";
 import { LanguageColumns, type ColumnLanguage } from "./language-columns";
-const digits = (s: string) =>
-  s.replace(/\d/g, (c) => String.fromCharCode(1632 + Number(c)));
+import { arabicHadithNumber } from "./hadith-number";
 export function passageHasLanguage(item: Row, suffix: string) {
   return ["title", "chain", "body", "footnote", "note", "narrator"].some(field => item[field + suffix]?.trim()) ||
     !!item.hdithNarrator?.["name" + suffix];
@@ -21,6 +25,7 @@ export function HadithCard(p: {
   sectionLanguage?: ColumnLanguage;
   linkedPassage?: boolean;
   similar?: boolean;
+  similarParentId?: number;
   reminder?: boolean;
   contentsReminder?: boolean;
   grades?: Row[];
@@ -53,6 +58,12 @@ export function HadithCard(p: {
   function column(arabic: boolean, toolbar?: () => JSX.Element) {
     const suffix = arabic ? "" : "_en",
       lang = arabic ? "ar" : "en";
+    const collectionLabel = () => arabic
+      ? (p.book.shortName || p.book.alias) + ":" + arabicHadithNumber(num())
+      : ref();
+    const sourceReference = () => (p.chapter || p.full) && r().virtualId && r().sourceAlias
+      ? r().sourceAlias + ":" + r().num
+      : undefined;
     const sourceNote = () => r()["footnote" + suffix];
     const plainChapterNote = () => p.chapter && !historyBook() && sourceNote()?.trim()
       && !/\[\^|\^\[/.test(sourceNote());
@@ -69,39 +80,42 @@ export function HadithCard(p: {
           <Show when={!arabic && p.similar && r().similarity != null}>
             <i class={"hadith-similarity bi bi-reception-" + Math.round((Number(r().similarity) - 0.5) * 8)} aria-label="Similarity rating" />{" "}
           </Show>
-          <a href={url()} title={p.chapter ? r()["title" + suffix] || body() || chain() : undefined}>
-            {arabic
-              ? (p.book.shortName || p.book.alias) + ":" + digits(num())
-              : ref()}
+          <Show when={sourceReference()}>
+            <span class="hadith-virtual-reference">({collectionLabel()})</span>{" "}
+          </Show>
+          <a href={sourceReference() ? "/" + sourceReference() : url()} title={p.chapter ? r()["title" + suffix] || body() || chain() : undefined}>
+            {sourceReference()
+              ? arabic ? (r().sourceShortName || r().sourceAlias) + ":" + arabicHadithNumber(String(r().num)) : sourceReference()
+              : collectionLabel()}
           </a>{" "}
           <Show when={!arabic && (!p.full || p.embedded) && !historyBook()}>
             <HadithDetailLink href={url()} />{" "}
           </Show>
-          {chain() && <>– {chain()}</>}
+          {chain() && <>– <Show when={p.full || historyBook() || chain()===r()["chain"+suffix]} fallback={chain()}><InlineText kind="item" id={r().id} field={"chain"+suffix}>{chain()}</InlineText></Show></>}
         </div>
-        <PassageText
+        <InlineText block kind="item" id={r().id} field={"body"+suffix}><PassageText
           lang={lang}
           history={p.chapter && historyBook()}
           prefix={(p.chapter && historyBook() ? "sirah-" : "hadith-") + (r().virtualId || r().id) + "-" + lang}
           body={body()}
           preserveLines={p.chapter}
           notes={plainChapterNote() ? undefined : sourceNote()}
-        />
+        /></InlineText>
         <Show when={plainChapterNote()}>
           <footer class="chapter-source-footnote" lang={lang} title="Ḥadīth Footnote">
-            <Markdown arabic={arabic} text={sourceNote()} bookDescription preserveLines />
+            <InlineText block kind="item" id={r().id} field={"footnote"+suffix}><Markdown arabic={arabic} text={sourceNote()} bookDescription preserveLines /></InlineText>
           </footer>
         </Show>
         <Show when={p.chapter} fallback={<Markdown arabic={arabic} text={r()["note" + suffix]} />}>
           <Show when={r().virtualId && r()["note" + suffix]?.trim()}>
-            <aside class="chapter-virtual-note" lang={lang} title="Ḥadīth Note">
+            <aside class="chapter-virtual-note" lang={lang} title="Ḥadīth Note"><InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>
               <PassageText
                 body={r()["note" + suffix]}
                 lang={lang}
                 prefix={`virtual-${r().virtualId}-${lang}-note`}
                 preserveLines
               />
-            </aside>
+            </InlineText></aside>
           </Show>
         </Show>
         <div class="hadith-card-footer">
@@ -132,16 +146,16 @@ export function HadithCard(p: {
               </small>
             )}
           </For>
-          <Show when={(p.reminder || p.full) && p.context?.length}>
+          <Show when={p.context?.length}>
             <div class="reminder-context">
               §{" "}
-              <For each={p.context?.slice().reverse()}>
+              <For each={p.context?.filter(h => p.reminder || p.full || h["title" + suffix]).slice().reverse()}>
                 {(heading, index) => {
                   const title = () =>
                     heading["title" + suffix] ||
                     (heading.level === 1 ? "Chapter" : "Section");
                   const short = () =>
-                    title().length > 30
+                    (p.reminder || p.full) && title().length > 30
                       ? title()
                           .slice(0, 29)
                           .replace(/\s+\S*$/, "") + "..."
@@ -149,7 +163,7 @@ export function HadithCard(p: {
                   return (
                     <>
                       {index() > 0 && (arabic ? " في " : " in ")}
-                      <a href={heading.href} title={title()}>
+                      <a href={heading.href || "/" + p.book.alias + "/" + chapterNumber(heading).join("/")} title={title()}>
                         {short()}
                       </a>
                     </>
@@ -157,16 +171,6 @@ export function HadithCard(p: {
                 }}
               </For>
             </div>
-          </Show>
-          <Show when={!(p.reminder || p.full) && p.context?.length}>
-            <a class="passage-context" href={p.context!.at(-1)!.href}>
-              §{" "}
-              {p
-                .context!.map((h) => h["title" + suffix])
-                .filter(Boolean)
-                .reverse()
-                .join(arabic ? " في " : " in ")}
-            </a>
           </Show>
           <Show when={!arabic && alsoIn().length}>
             <small>
@@ -201,9 +205,51 @@ export function HadithCard(p: {
       </div>
     );
   }
+  const hasEnglishTitle = () => r().title_en && en();
+  const hasArabicTitle = () => (showRuling() || p.chapter) && ar() && r().title;
+  const adminActions = (edge = false) => (
+      <ActionMenu label="Passage actions" edge={edge}>
+      <ContentEditor kind="item" id={r().id} label={historyBook() ? "passage" : p.book.virtual ? "source hadith" : "hadith"}/>
+      <ContentEditor kind="virtual" id={r().virtualId}/>
+      <ContentEditor kind="virtual" id={r().virtualId} action="hadith_virtual.num" icon="list-ol" actionLabel="Collection numbering" options={["hadith_virtual.num","hadith_virtual.num0"]}/>
+      <ContentEditor kind="virtual" id={r().virtualId} icon="arrow-repeat" actionLabel="Replace source hadith" action="hadith_virtual.replace_selected"/>
+      <ContentEditor kind="virtual" id={r().virtualId} icon="plus" actionLabel="Insert hadith after this entry" action="hadith_virtual.add_selected"/>
+      <Show when={r().virtualId && String(r().virtualReference).startsWith("misc:" + p.book.alias + "-")}>
+        <ContentEditor kind="virtual" id={r().virtualId} icon="signpost-split" actionLabel="Replace and delete placeholder" action="hadith_virtual.replace_delete"/>
+      </Show>
+      <RecordAction kind="virtual" id={r().virtualId} op="hadith_virtual.del" removedFallback={p.full ? "/" + encodeURIComponent(p.book.alias) : undefined} icon="trash" label="Remove virtual entry"/>
+      <Show when={p.similarParentId}>
+        <RecordAction kind="item" id={p.similarParentId} reference={r().internal_ref} referenceId={r().id}
+          op={r().similarCandidate ? "hadiths_sim.add" : "hadiths_sim.demote"}
+          icon={r().similarCandidate ? "check" : "chevron-down"}
+          label={r().similarCandidate ? "Mark as similar" : "Mark as candidate"}/>
+        <RecordAction kind="item" id={p.similarParentId} reference={r().internal_ref} referenceId={r().id} op="hadiths_sim.del" icon="trash" label="Remove association"/>
+      </Show>
+      <Show when={!p.similar && !historyBook()}>
+        <ContentEditor kind="item" id={r().id} action="hdith_metadata.narrator" icon="person" actionLabel="Primary narrator"/>
+        <ContentEditor kind="item" id={r().id} action="hdith_metadata.attribution_id" icon="tags" actionLabel="Classify hadith" options={["hdith_metadata.attribution_id","hdith_metadata.chain_type"]}/>
+        <RecordAction kind="item" id={r().id} op="hadith.revise" icon="pencil" label="Revise Arabic and English"/>
+        <ContentEditor kind="item" id={r().id} action="hadith.enrich" icon="arrow-repeat" label="enrichment source"/>
+        <ContentEditor kind="item" id={r().id} action="hadiths_sim.add" icon="link-45deg" actionLabel="Add similar hadith"/>
+        <RecordAction kind="item" id={r().id} op="hadith.similar" icon="search" label="Find similar hadiths"/>
+      </Show>
+      <Show when={!p.similar && !r().virtualId}>
+        <ContentEditor kind="item" id={r().id} action="hadith.num" icon="list-ol" actionLabel="Reference number"/>
+        <ContentEditor kind="item" id={r().id} action="hadith.verified" icon="check" actionLabel="Verification"/>
+        <ContentEditor kind="item" id={r().id} action="hadith.highlight" icon="clock" actionLabel="Highlight date"/>
+        <ContentEditor kind="item" id={r().id} action="hadith.tocId" icon="list-nested" actionLabel="Assign source heading"/>
+        <RecordAction kind="item" id={r().id} op="hadith.delete" confirmation={"Permanently delete " + ref() + " and its attached grades, narrators, and explanations?"} icon="trash" label="Delete source passage" removedFallback={p.full ? "/" + encodeURIComponent(p.book.alias) : undefined}/>
+      </Show>
+      <Show when={p.chapter && !p.book.virtual}>
+        <RecordAction kind="item" id={r().id} op="hadith.moveup" icon="chevron-up" label="Move passage up"/>
+        <RecordAction kind="item" id={r().id} op="hadith.movedn" icon="chevron-down" label="Move passage down"/>
+      </Show>
+      </ActionMenu>
+  );
   return (
     <article
       id={p.chapter ? num().replace(/:/g, "-") : undefined}
+      data-similar-pair={p.similarParentId ? p.similarParentId + "-" + r().id : undefined}
       class="hadith-record"
       classList={{
         "reminder-record": p.reminder,
@@ -212,18 +258,19 @@ export function HadithCard(p: {
         "hadith-similar-record": p.similar,
       }}
     >
+      <Show when={!hasEnglishTitle() && !hasArabicTitle()}>{adminActions(true)}</Show>
       <Show when={p.full && !p.embedded}>
         <ItemTranslation type="hadith" id={r().id} />
       </Show>
       <Show when={!p.chapter && bilingual()}>
         <LanguageColumns label={historyBook() ? "Passage text languages" : "Hadith text languages"} only={only()} onChange={setOnly} />
       </Show>
-      <Show when={r().title_en && en()}>
-        <h2>{r().title_en}</h2>
+      <Show when={hasEnglishTitle()}>
+        <h2><InlineText kind="item" id={r().id} field="title_en">{r().title_en}</InlineText> {adminActions()}</h2>
       </Show>
-      <Show when={(showRuling() || p.chapter) && ar() && r().title}>
+      <Show when={hasArabicTitle()}>
         <h2 lang="ar" dir="rtl">
-          {r().title}
+          <InlineText kind="item" id={r().id} field="title">{r().title}</InlineText> <Show when={!hasEnglishTitle()}>{adminActions()}</Show>
         </h2>
       </Show>
       <Show when={!p.similar} fallback={passage()}>

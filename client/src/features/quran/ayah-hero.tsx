@@ -1,7 +1,9 @@
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
 import { Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
-import { ArabicVerse } from "./quran-verse-words";
+import { verseField, ArabicVerse } from "./quran-verse-words";
 
 export function AyahHero(p: {
   verse: Row;
@@ -20,10 +22,11 @@ export function AyahHero(p: {
       <Show when={p.nextHref}>{href => <a href={href()} aria-label="Next ayah"><Icon name="chevron-right" /></a>}</Show>
     </nav>
     <div class="arabic" lang="ar" dir="rtl">
-      <Show when={p.studyHref} fallback={text()}>{href =>
+      <InlineText block kind="ayah" id={p.verse.id} field={verseField(p.verse)}><Show when={p.studyHref} fallback={text()}>{href =>
         <a class="quran-translations-ayah-link" href={href()} title={"View Quran " + p.verse.num}>{text()}</a>
-      }</Show>
+      }</Show></InlineText>
     </div>
+    <ContentEditor kind="ayah" id={p.verse.id} label={"ayah " + p.verse.num}/>
     {p.children}
   </article>;
 }

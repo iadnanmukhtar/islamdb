@@ -1,9 +1,14 @@
+import { ActionMenu } from "../admin/action-menu";
+import { InlineText } from "../admin/inline-text";
+import { RecordAction } from "../admin/record-action";
+import { readerResource } from "../admin/reader-refresh";
+import { ContentEditor, editorEnabled } from "../admin/content-editor";
 import { BookBookmark } from "../account/location-bookmark";
 import { useLocation } from "@solidjs/router";
 import "./book-details.css";
 
-import { Show, createEffect, createSignal, on, onMount } from "solid-js";
-import type { Row } from "../../shared/data";
+import { For, Show, createEffect, createSignal, on, onMount } from "solid-js";
+import {json, type Row} from "../../shared/data";
 import { html, Markdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 
@@ -32,29 +37,43 @@ export function BookDetails(p: {
       { defer: true },
     ),
   );
-  const book = p.book;
-  const death = String(book.death || "").trim();
-  const era = /\b(?:AH|H)\b|هـ/i.test(death) ? death : death + " AH";
-  const englishDeath = /^d\./i.test(era) ? era : "d. " + era;
-  const arabicDeath = death
+  const [drafts] = readerResource(
+    () => p.expanded && editorEnabled("book", p.book.id) && ["trans","tafsir","hadith"].includes(p.book.type) && "/admin/content/intro-drafts/" + p.book.id,
+    async path => json(path) as Promise<Row[]>,
+  );
+  const death = () => String(p.book.death || "").trim();
+  const era = () => /\b(?:AH|H)\b|هـ/i.test(death()) ? death() : death() + " AH";
+  const englishDeath = () => /^d\./i.test(era()) ? era() : "d. " + era();
+  const arabicDeath = () => death()
     .replace(/^d\.\s*/i, "")
     .replace(/\b(?:AH|H)\b|هـ/gi, "")
     .trim();
-  const author = book.author_en || book.author;
-  const publication = [
-    book.published_year && "Pub. " + book.published_year,
-    book.publisher,
+  const author = () => p.book.author_en || p.book.author;
+  const publication = () => [
+    p.book.published_year && "Pub. " + p.book.published_year,
+    p.book.publisher,
   ]
     .filter(Boolean)
     .join(", ");
-  const showCount =
-    book.total != null &&
-    book.total !== "" &&
-    Number.isSafeInteger(Number(book.total)) &&
-    Number(book.total) >= 0;
-  const count = showCount ? Number(book.total).toLocaleString("en-US") : "";
+  const showCount = () =>
+    p.book.total != null &&
+    p.book.total !== "" &&
+    Number.isSafeInteger(Number(p.book.total)) &&
+    Number(p.book.total) >= 0;
+  const count = () => showCount() ? Number(p.book.total).toLocaleString("en-US") : "";
   return (
     <section class="toc-details" aria-labelledby="toc-details-toggle">
+      <ActionMenu label="Book actions">
+      <ContentEditor kind="book" id={p.book.id}/>
+      <Show when={["hadith","sirah"].includes(p.book.type)}><ContentEditor kind="book" id={p.book.id} label="table of contents" icon="list-nested" action="structure.add1"/></Show>
+      <Show when={["hadith","trans","tafsir"].includes(p.book.type)}><ContentEditor kind="book" id={p.book.id} action="toc.commentaryArticleAdd" icon="plus" actionLabel="Add introduction article"/></Show>
+      <Show when={["trans","tafsir"].includes(p.book.type)}>
+        <ContentEditor kind="book" id={p.book.id} action="toc.commentarySurahEnsure" icon="list-nested" actionLabel="Add surah introduction"/>
+        <Show when={p.book.source === "local"}><For each={["en","ar"]}>{lang =>
+          <ContentEditor kind="book" id={p.book.id} action={"newCommentary." + lang} icon={lang === "en" ? "card-text" : "translate"} actionLabel={"Add " + (lang === "en" ? "English" : "Arabic") + " passage"}/>
+        }</For></Show>
+      </Show>
+      </ActionMenu>
       <details
         class="toc-details-toolbar"
         ref={disclosure}
@@ -74,62 +93,66 @@ export function BookDetails(p: {
         <div id="book-details" class="toc-details-body">
           <Show
             when={
-              book.title_en ||
-              book.title ||
-              author ||
-              death ||
-              publication ||
-              book.aqidah ||
-              showCount
+              p.book.title_en ||
+              p.book.title ||
+              author() ||
+              death() ||
+              publication() ||
+              p.book.aqidah ||
+              showCount()
             }
           >
             <div
               class="tafsir-book-meta book-metadata"
               classList={{
                 "book-metadata-single": !(
-                  book.title ||
-                  book.author ||
-                  death ||
-                  showCount
+                  p.book.title ||
+                  p.book.author ||
+                  death() ||
+                  showCount()
                 ),
               }}
             >
-              <Show when={book.title_en}>
-                <div innerHTML={html(book.title_en)} />
+              <Show when={p.book.title_en}>
+                <div><InlineText kind="book" id={p.book.id} field="title_en"><span innerHTML={html(p.book.title_en)} /></InlineText></div>
               </Show>
-              <Show when={book.title}>
-                <div lang="ar" dir="rtl" innerHTML={html(book.title)} />
+              <Show when={p.book.title}>
+                <div lang="ar" dir="rtl"><InlineText kind="book" id={p.book.id} field="title"><span innerHTML={html(p.book.title)} /></InlineText></div>
               </Show>
-              <Show when={author || death}>
+              <Show when={author() || death()}>
                 <div>
-                  <span innerHTML={html(author || "")} />
-                  {death && ` (${englishDeath})`}
+                  <InlineText kind="book" id={p.book.id} field={p.book.author_en ? "author_en" : "author"}><span innerHTML={html(p.book.author_en || p.book.author || "")}/></InlineText>
+                  {death() && ` (${englishDeath()})`}
                 </div>
               </Show>
-              <Show when={book.author || death}>
+              <Show when={p.book.author || death()}>
                 <div lang="ar" dir="rtl">
-                  <span innerHTML={html(book.author || "")} />
-                  {death && ` (ت. ${arabicDeath} هـ)`}
+                  <InlineText kind="book" id={p.book.id} field="author"><span innerHTML={html(p.book.author || "")}/></InlineText>
+                  {death() && ` (ت. ${arabicDeath()} هـ)`}
                 </div>
               </Show>
-              <Show when={publication}>
-                <div>{publication}</div>
+              <Show when={publication()}>
+                <div>{p.book.published_year && "Pub. "}<InlineText kind="book" id={p.book.id} field="published_year" action="book.published_year" label="Edit publication year">{p.book.published_year}</InlineText>{p.book.published_year && p.book.publisher && ", "}<InlineText kind="book" id={p.book.id} field="publisher" action="book.publisher" label="Edit publisher">{p.book.publisher}</InlineText></div>
               </Show>
-              <Show when={book.aqidah}>
-                <div innerHTML={html(book.aqidah)} />
+              <Show when={p.book.aqidah}>
+                <div><InlineText kind="book" id={p.book.id} field="aqidah" action="book.aqidah" label="Edit aqidah"><span innerHTML={html(p.book.aqidah)}/></InlineText></div>
               </Show>
-              <Show when={showCount}>
+              <Show when={showCount()}>
                 <div class="book-metadata-count">
-                  <div>{book.type === "sirah" ? "Total passages" : "Total ahadith"}: {count}</div>
+                  <div>{p.book.type === "sirah" ? "Total passages" : "Total ahadith"}: {count()}</div>
                   <div lang="ar" dir="rtl">
-                    {book.type === "sirah" ? "عدد المقاطع" : "عدد الأحاديث"}: {count}
+                    {p.book.type === "sirah" ? "عدد المقاطع" : "عدد الأحاديث"}: {count()}
                   </div>
                 </div>
               </Show>
             </div>
           </Show>
-          <Markdown bookDescription text={book.description} />
-          <BookBookmark book={book} href={location.pathname + location.search} />
+          <InlineText block kind="book" id={p.book.id} field="description" action="book.description" label="Edit description"><Markdown bookDescription text={p.book.description}/></InlineText>
+          <For each={drafts.error ? [] : drafts()}>{r => <div>
+            {r.title_en || r.title} <ActionMenu label="Draft actions"><ContentEditor kind="heading" id={r.id} label="introduction draft"/>
+            <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" label="Delete introduction draft" icon="trash"/></ActionMenu>
+          </div>}</For>
+          <BookBookmark book={p.book} href={location.pathname + location.search} />
         </div>
       </details>
       <Show when={p.start}>

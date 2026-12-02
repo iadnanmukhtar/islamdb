@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "dev": "vinxi dev",
+    "dev": "node -r ../scripts/reader-env.cjs node_modules/vinxi/bin/cli.mjs dev",
     "build": "vinxi build",
-    "start": "vinxi start",
+    "start": "node -r ../scripts/reader-env.cjs .output/server/index.mjs",
     "check": "tsc --noEmit",
     "test": "playwright test"
   },

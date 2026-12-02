@@ -384,18 +384,17 @@ export default function Memorizer() {
           : params().has("help") ? "mudhakkir-help ui-narrow-page ux-system" : "mudhakkir-landing"
       }
     >
-      <PageMetadata title="Mudhakkir: Keep your Quran hifz fresh" path={params().has("help") ? "/quran/review?help" : "/quran/review"}
-        description={params().has("help") ? "Memorize the Quran ayah by ayah with focused Mushaf practice, adaptive spaced repetition, review scheduling, and progress tracking." : "View your Quran memorization progress, due ayat, recent activity, and adaptive review schedule."} />
+      <PageMetadata title="Mudhakkir | Review your hifz" path={params().has("help") ? "/quran/review?help" : "/quran/review"}
+        description={params().has("help") ? "Learn how to practice in the Mushaf and review what you’ve memorized, ayah by ayah." : "Keep track of your hifz by surah and Mushaf page, and see which ayat to review today."} />
       <Show
         when={signed() && !params().has("help")}
         fallback={params().has("help") ? <MudhakkirHelp signed={signed()} /> : <MudhakkirLanding signed={signed()} />}
       >
         <header class="mudhakkir-dashboard-heading">
           <div>
-            <h1 class="ux-page-title mb-1">Memorization Progress</h1>
+            <h1 class="ux-page-title mb-1">Memorization progress</h1>
             <p>
-              Track every memorized āyah, see what is due now, and begin a
-              guided review. Progress is organized by surah and Mushaf page.
+              See which ayat are due today, start a review, or check your progress by surah and Mushaf page.
             </p>
           </div>
           <div class="mudhakkir-launch-actions">

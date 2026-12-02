@@ -1,7 +1,10 @@
+import { readerResource } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
 import { FilterSearch } from "../../shared/filter-search";
 import { createLocationBookmarks } from "../account/location-bookmark";
 import { BookHeadingRail } from "../reader/book-heading-rail";
-import { batch, createEffect, onCleanup, createMemo, createResource, createSignal, For, Show } from "solid-js";
+import { batch, createEffect, onCleanup, createMemo, createSignal, For, Show } from "solid-js";
 import { json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 
@@ -61,7 +64,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
     const range = commentary.ranges[surah]?.find(([a, b]: number[]) => a <= start && b >= start);
     return base + "/quran:" + surah + ":" + (range ? range[0] + (range[1] > range[0] ? "-" + range[1] : "") : start);
   }
-  const [data] = createResource(enabled, () => json("/reader/quran/contents"));
+  const [data] = readerResource(enabled, () => json("/reader/quran/contents"));
   const [mode, setMode] = createSignal<Mode>(keys.includes(initialMode as Mode) ? initialMode as Mode : "juz");
   const [filter, setFilter] = createSignal("");
   const [expanded, setExpanded] = createSignal(new Set<number>());
@@ -182,10 +185,11 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
       <Show when={!commentary}><div class="d-lg-none" data-toc-mobile-tools>{search()}</div></Show>
       <section role="tabpanel" aria-labelledby={"toc-tab-" + mode()} id={"toc-view-" + mode()}>
         <h2 class="ux-section-title">{modes[mode()]}</h2>
+        <Show when={!commentary}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
         <table class="table ux-toc-table" id={"toc-" + mode()}><tbody>
           <For each={intros()}>{(r: Row) => <tr class="chapter">
-            <td>Ci</td><td><a href={introHref(r)}>{r.title_en || "Introduction by the author"}</a></td>
-            <td lang="ar" dir="rtl"><a href={introHref(r)}>{r.title || "مقدمة المؤلف"}</a></td>
+            <td>Ci</td><td><InlineText kind="heading" id={r.id} field="title_en"><a href={introHref(r)}>{r.title_en || "Introduction by the author"}</a></InlineText> <ContentEditor kind="heading" id={r.id} label="introduction"/></td>
+            <td lang="ar" dir="rtl"><InlineText kind="heading" id={r.id} field="title"><a href={introHref(r)}>{r.title || "مقدمة المؤلف"}</a></InlineText></td>
           </tr>}</For>
           <For each={visible()}>{r => <>
             <tr class="chapter" data-chapter={r.n}>
@@ -203,17 +207,17 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
                 <For each={r.links}>{(s: Row, i) => <>
                 {i() > 0 && <span class="text-body-secondary fw-normal"> · </span>}
                 <span class="quran-juz-surah-link"><span class={"quran-revelation-icon quran-revelation-icon-" + s.revelation} role="img" aria-label={s.revelation === "madani" ? "Madani" : "Makki"}/>
-                  <a href={s.href}>{s.title_en}</a></span>
-              </>}</For></td>
-              <td lang="ar" dir="rtl"><a href={r.href}>{r.title}</a></td>
+                  <InlineText kind="heading" id={s.id} field="title_en"><a href={s.href}>{s.title_en}</a></InlineText></span>
+              </>}</For><ContentEditor kind="heading" id={mode() === "surahs" ? r.links[0]?.id : r.division?.editingId} label={r.label}/></td>
+              <td lang="ar" dir="rtl"><InlineText kind="heading" id={mode() === "surahs" ? r.links[0]?.id : r.division?.editingId} field="title"><a href={r.href}>{r.title}</a></InlineText></td>
             </tr>
             <Show when={open(r)}><For each={matchingPassages(r)}>{(s: Row) => {
               const ref = s.section + (s.subsection ? "." + s.subsection : "");
               const href = passageHref(r.n, s.start, ref.replace(".", "/"));
               return <tr class="toc-section-row" classList={{"toc-subsection-row": !!s.subsection}}>
                 <td class="toc-outline-cell">P{ref} {r.n}:{s.start}{s.end > s.start ? "-" + s.end : ""}</td>
-                <td class="toc-outline-cell"><a href={href}>{truncate(s.title_en, 75)}</a></td>
-                <td lang="ar" dir="rtl"><a href={href}>{truncate(s.title, 150)}</a></td>
+                <td class="toc-outline-cell"><InlineText kind="heading" id={s.id} field="title_en"><a href={href}>{truncate(s.title_en, 75)}</a></InlineText> <ContentEditor kind="heading" id={s.id}/></td>
+                <td lang="ar" dir="rtl"><InlineText kind="heading" id={s.id} field="title"><a href={href}>{truncate(s.title, 150)}</a></InlineText></td>
               </tr>;
             }}</For></Show>
           </>}</For>

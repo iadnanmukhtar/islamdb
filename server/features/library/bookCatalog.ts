@@ -26,7 +26,7 @@ export async function bookCatalog(collection: string) {
           : type === "tafsir"
             ? tafsir.catalogOrder(await tafsir.visibleTafsirs())
             : await rows(
-                `SELECT b.alias,b.type,b.name,b.name_en,b.shortName_en,b.shortName,b.authorShortName_en,b.authorShortName,b.author_en,b.author,b.properties,b.title_en,b.title,b.lang,b.size,b.death,b.published_year,b.publisher,b.description,
+                `SELECT b.id,b.alias,b.type,b.name,b.name_en,b.shortName_en,b.shortName,b.authorShortName_en,b.authorShortName,b.author_en,b.author,b.properties,b.title_en,b.title,b.lang,b.size,b.death,b.published_year,b.publisher,b.description,
                 CASE WHEN b.virtual=1 THEN EXISTS(SELECT 1 FROM v_hadiths_virtual_snapshot v WHERE v.book_id=b.id AND NULLIF(TRIM(v.body_en),'') IS NOT NULL)
                   ELSE EXISTS(SELECT 1 FROM hadiths h WHERE h.bookId=b.id AND NULLIF(TRIM(h.body_en),'') IS NOT NULL) END hasEnglish,
                 CASE WHEN b.virtual=1 THEN EXISTS(SELECT 1 FROM v_hadiths_virtual_snapshot v WHERE v.book_id=b.id AND NULLIF(TRIM(v.body),'') IS NOT NULL)
@@ -41,6 +41,7 @@ export async function bookCatalog(collection: string) {
         ? groups.list(type, entries, { membershipOrder: true })
         : [];
   const books = entries.map((b) => ({
+    id: type === "mushaf" ? undefined : b.id,
     alias: b.alias,
     type,
     name: type === "mushaf" ? mushafArabicNames[b.script] ?? b.name : b.name,

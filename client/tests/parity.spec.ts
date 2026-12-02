@@ -12,7 +12,7 @@ for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto("/books?history");
       await expect(
-        page.getByRole("heading", { name: "History Books" }),
+        page.getByRole("heading", { name: "History books" }),
       ).toBeVisible();
       await page
         .getByRole("searchbox", { name: "Search books in this collection" })
@@ -34,7 +34,7 @@ for (const width of [390, 1440]) {
           .getByRole("link", { name: "Mushaf" })
           .click();
       await expect(
-        page.getByRole("heading", { name: "Quran Mushafs" }),
+        page.getByRole("heading", { name: "Quran mushafs" }),
       ).toBeVisible();
       await expect(
         page.locator('.catalog-rows a[href="/quran/page/1?script=warsh"]'),
@@ -43,7 +43,7 @@ for (const width of [390, 1440]) {
       await page.locator('.catalog-rows a[href="/quran/page/1?script=warsh"]').click();
       await expect(page.getByRole("button", { name: "Navigate Quran" })).toBeVisible();
       await page.goBack();
-      await expect(page.getByRole("heading", { name: "Quran Mushafs" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Quran mushafs" })).toBeVisible();
       await expect(page.locator(".site-mode-switcher")).toHaveCount(0);
     },
   );
@@ -186,7 +186,7 @@ test("Mushaf drawer shortcuts preserve practice mode, edition and selected refer
   expect(query.get("script")).toBe("indo-pak");
 });
 
-test("Quran contents retains its layout and link styling after browser Back", async ({ page }) => {
+test("Quranic studies library retains its layout and link styling after browser Back", async ({ page }) => {
   await page.goto("/quran");
   const contents = page.locator("main", { has: page.locator("#toc-juz") });
   const row = contents.locator("#toc-juz tr.chapter").nth(23);
@@ -208,7 +208,7 @@ test("Quran contents retains its layout and link styling after browser Back", as
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
 });
 
-test("Quran contents restores the shelf, filtered outline and scroll position through history", async ({ page }) => {
+test("Quranic studies library restores the shelf, filtered outline and scroll position through history", async ({ page }) => {
   await page.goto("/quran");
   await page.getByRole("button", { name: "English Tafsirs", exact: true }).click();
   await page.getByRole("button", { name: "Next book" }).click();

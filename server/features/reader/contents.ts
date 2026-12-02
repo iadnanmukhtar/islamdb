@@ -3,7 +3,7 @@ import { decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadi
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
 import { bookIntro, readingHeading, sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
-import { headingFields, textFields } from "./fields.js";
+import { headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
 
 export async function contents(
@@ -139,7 +139,7 @@ export async function contents(
     where.replace(" AND t.quran_subdivision IS NULL", "") +
     (chapterOpening ? " AND t.tocId=? AND t.ordinal BETWEEN ? AND ?" : "");
   const items = await list(
-    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2${owner.virtual ? ",source.shortName_en sourceShortName_en,t.num displayNumber,t.id virtualId,t.note,t.note_en" : ""} FROM ${table} t
+    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2${owner.virtual ? `,${sourceBookFields},t.num displayNumber,t.id virtualId,t.ref_num virtualReference,t.note,t.note_en` : ""} FROM ${table} t
     JOIN hadiths h ON h.id=t.${owner.virtual ? "hadithId" : "id"} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : ""} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
     chapterOpening ? [...args, heading.id, current.firstOrdinal, current.lastOrdinal] : args,
     page,

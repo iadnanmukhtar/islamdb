@@ -1,35 +1,23 @@
 import { Meilisearch } from "meilisearch";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { HttpError, rows, settings, type Page } from "../../db.js";
-import { publicArticle } from "../../shared.js";
+import { publicArticle, shared } from "../../shared.js";
 import { expandModalFilters } from "./modal.js";
 import { searchText } from "./searchText.js";
 import { sources } from "./sources.js";
 
-const searchSettingsPath = join(homedir(), ".config/islamdb/search.json");
-const privateSettings = existsSync(searchSettingsPath)
-  ? JSON.parse(readFileSync(searchSettingsPath, "utf8"))
-  : {};
-
 export function searchClient(access: "search" | "write" = "search") {
-  const config = { ...settings.meilisearch, ...privateSettings };
-  const host = process.env.MEILI_HOST || config.host;
-  const apiKey =
-    access === "write"
-      ? process.env.MEILI_WRITE_KEY || config.writeKey
-      : process.env.MEILI_SEARCH_KEY || config.searchKey;
+  const { host, writeKey, searchKey, timeoutMs } = settings.meilisearch;
+  const apiKey = access === "write" ? writeKey : searchKey;
   if (!host || !apiKey)
     throw new HttpError(
       503,
       "Configure the central Meilisearch endpoint and its " + access + " key",
     );
-  return new Meilisearch({ host, apiKey, timeout: 30000 });
+  return new Meilisearch({ host, apiKey, timeout: timeoutMs });
 }
 export const maxSearchResults = 1000;
-export const indexName = process.env.ISLAMDB_SEARCH_INDEX || "islamdb_v1";
+export const indexName = settings.meilisearch.index as string;
 if (!/^islamdb_[A-Za-z0-9_-]{1,120}$/.test(indexName))
   throw new Error("Expected an islamdb_ search index name");
 
@@ -101,6 +89,27 @@ export function snippet(text: string, query: string, full = false) {
   return (
     html + escapeHtml(text.slice(cursor, end)) + (end < text.length ? "…" : "")
   );
+}
+interface Suggestion {
+  fragment?: string;
+  label?: string;
+  type: string;
+  url: string;
+  ref?: string;
+  is_quran?: boolean;
+  mushaf_page?: number;
+}
+
+export async function autocompleteSuggestions(
+  query: string, filters: string[], options: { generalSearch: boolean; tafsirAliases?: string[] },
+): Promise<Suggestion[]> {
+  const matches: Suggestion[] = await shared("./lib/Search").a_autocomplete(query, filters, 10, options);
+  const { load } = shared("cheerio");
+  return matches.map(row => {
+    // The upstream fragment is HTML with its own match tags around parts of the source Markdown.
+    const source = row.fragment ? load(row.fragment, null, false).text() : row.label || "";
+    return { ...row, fragment: snippet(searchText(source), query, row.type === "Ayah") };
+  });
 }
 export interface Document {
   id: string;

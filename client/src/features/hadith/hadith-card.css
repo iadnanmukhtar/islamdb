@@ -49,3 +49,6 @@
   .hadith-record .passage-columns { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
   .hadith-reading-record .passage-columns > section[lang="en"] { line-height: 1.55; }
 }
+
+.hadith-virtual-reference { color: var(--ink); }
+.hadith-virtual-reference + a { text-decoration: underline; }

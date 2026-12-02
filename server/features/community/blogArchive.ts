@@ -3,7 +3,7 @@ import { shared } from "../../shared.js";
 import { publicPosts, published } from "../search/sources.js";
 
 export async function blogArchive(requestedOffset: number, user: unknown) {
-  const size = Number(settings.blog?.itemsPerPage) || 5;
+  const size = settings.blog.itemsPerPage;
   const offset = Math.floor(requestedOffset / size) * size;
   const { items: records, nextOffset } = await list(
     `SELECT p.id,p.guid,p.public_title,p.public_subtitle,p.public_category,p.public_tags,

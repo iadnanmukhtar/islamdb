@@ -1,3 +1,6 @@
+import { editorEnabled } from "../admin/content-editor";
+import { readerResource, segmentLoader } from "../admin/reader-refresh";
+import { hadithContext } from "../../shared/structured-data";
 import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { CountPill } from "../../shared/count-pill";
 import { BookPage } from "../reader/book-page";
@@ -17,7 +20,6 @@ import {
   For,
   Show,
   createSignal,
-  createResource,
   createMemo,
   createEffect,
   type JSX,
@@ -47,6 +49,7 @@ export function HadithDetail(p: { data: Row }) {
     b = () => d().book,
     g = () => d().opinions || [...(d().legacyGrades || []), ...(d().grades || [])],
     sections = () => metadataSections(d());
+  const editableSection = (id: string) => ["grades","narrators","explanations","similar"].includes(id) && b().type === "hadith" && editorEnabled("item", d().item.id);
   const number = () => d().item.displayNumber || d().item.num;
   const reference = () => b().shortName_en + " " + number();
   const modified = () => latestRevision([d().item.lastfixed]);
@@ -109,7 +112,9 @@ export function HadithDetail(p: { data: Row }) {
   });
   return (
     <>
-      <PageMetadata title={[b().name_en + " " + number(), d().item.title_en || d().context?.at(-1)?.title_en].filter(Boolean).join(" — ")}
+      <PageMetadata entity={{ "@type": "CreativeWork", "@id": "/" + b().alias + ":" + encodeURIComponent(number()) + "#passage",
+        name: reference(), identifier: b().alias + ":" + number(), isPartOf: hadithContext(b(), d().context || []) }}
+        title={[b().name_en + " " + number(), d().item.title_en || d().context?.at(-1)?.title_en].filter(Boolean).join(" — ")}
         description={reference() + ": " + (d().item.body_en || d().item.body || "")}
         path={"/" + b().alias + ":" + encodeURIComponent(number())} article modified={modified()} previous={d().previous} next={d().next} />
       <SectionMenu
@@ -121,7 +126,7 @@ export function HadithDetail(p: { data: Row }) {
           ["Hadith", "#reading"],
           ["Reflection", "#comments"],
           ...sections()
-            .filter((s) => s[2]?.length)
+            .filter((s) => s[2]?.length || editableSection(s[0]))
             .map((s) => [s[1], "#" + s[0]]),
         ]}
       />
@@ -151,7 +156,7 @@ export function HadithDetail(p: { data: Row }) {
               </a>
             </Show>
           </div>
-          <PageUpdated class="page-updated d-block d-lg-none text-muted" date={modified()} />
+          <PageUpdated date={modified()} />
         </section>
         <BookHeadingRail class="col-lg-3 hadith-detail-rail" label="Report contents" header={<>
           <a class="hadith-rail-book book-heading-kicker" href={"/" + b().alias}>{b().shortName_en}</a>
@@ -167,14 +172,13 @@ export function HadithDetail(p: { data: Row }) {
           <a aria-current={active() === "comments" ? "location" : undefined} href="#comments">Reflection <CountPill>{d().item.commented || 0}</CountPill></a>
           <For each={sections()}>
             {([id, title, entries]) => (
-              <Show when={entries?.length}>
+              <Show when={entries?.length || editableSection(id)}>
                 <a aria-current={active() === id ? "location" : undefined} href={"#" + id}>
-                  {title} <CountPill>{entries.length}</CountPill>
+                  {title} <CountPill>{entries?.length || 0}</CountPill>
                 </a>
               </Show>
             )}
           </For>
-          <PageUpdated date={modified()} />
         </BookHeadingRail>
       </BookPage>
     </>
@@ -229,7 +233,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     } catch { /* The current reader still uses the selection. */ }
   }
   const [segments, setSegments] = createSignal<Segment[]>([
-      { url: p.sectionUrl || p.url, data: p.initial },
+      { url: p.sectionUrl || p.url, get data(){return p.initial;} },
     ]),
     [active, setActive] = createSignal(p.initial),
     [failed, setFailed] = createSignal<"previous" | "next">(),
@@ -245,11 +249,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       return { chapter, items: [] as Row[], failed: true };
     }
   }
-  const [chapters, { refetch: retryChapters }] = createResource(
+  const [chapters, { refetch: retryChapters }] = readerResource(
     () => p.initial.book.alias,
     () => loadRail(),
   );
-  const [sections, { refetch: retrySections }] = createResource(
+  const [sections, { refetch: retrySections }] = readerResource(
     () => Number(active().heading.h1),
     (ch) => loadRail(ch),
   );
@@ -360,6 +364,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   };
   const nodeFor = (url: string) =>
     root.querySelector<HTMLElement>(`[data-section-url="${CSS.escape(url)}"]`);
+  const loadSegment=segmentLoader();
   async function extend(direction: "previous" | "next", navigate = false) {
     const previous = direction === "previous";
     const edge = previous ? segments()[0] : segments().at(-1)!;
@@ -378,11 +383,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     setLoading(direction);
     setFailed(undefined);
     try {
-      let data = await load("/pages" + dest);
+      let data = await loadSegment("/pages" + dest);
       if (data.canonical) {
         dest = data.canonical;
         if (segments().some((s) => pageKey(s.url) === pageKey(dest))) return;
-        data = await load("/pages" + dest);
+        data = await loadSegment("/pages" + dest);
       }
       if (!ownsEntry()) return;
       const anchor = nodeFor(edge.url);
@@ -563,7 +568,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   });
   return (
     <>
-      <PageMetadata title={readingTitle()} description={sectionDescription()}
+      <PageMetadata entity={hadithContext(active().book, Number(active().heading.level) === 1 ? [active().heading] : [active().chapter, active().heading])}
+        title={readingTitle()} description={sectionDescription()}
         path={canonicalSection()} previous={active().previous} next={active().next} modified={revision()} />
       <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
         href={railUrl} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
@@ -655,8 +661,9 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
               </a>
             </Show>
           </div>
+          <PageUpdated date={revision()} />
         </section>
-        <SourceHeadingRail modified={revision()} book={active().book} chapter={active().chapter} heading={active().heading}
+        <SourceHeadingRail book={active().book} chapter={active().chapter} heading={active().heading}
           items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage
           previous={chapters.latest?.items[chapterIndex()-1]} next={chapters.latest?.items[chapterIndex()+1]} />
       </BookPage>

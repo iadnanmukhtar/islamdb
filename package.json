@@ -12,7 +12,6 @@
     "dev": "tsx server/main.ts",
     "build": "tsc -p tsconfig.json",
     "sync:search": "tsx scripts/sync-search.ts",
-    "federation:deliver": "tsx scripts/federation.ts",
     "stop:all": "sh scripts/stop-all.sh",
     "restart:all": "python3 scripts/services.py restart"
   },
@@ -28,5 +27,8 @@
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
+  },
+  "imports": {
+    "#settings": "./scripts/config.cjs"
   }
 }

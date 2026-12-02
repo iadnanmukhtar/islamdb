@@ -1,3 +1,4 @@
+import { apiOrigin } from "../../../shared/api-origin";
 import type { APIEvent } from "@solidjs/start/server";
 async function forward({ request }: APIEvent) {
   const url = new URL(request.url);
@@ -19,7 +20,7 @@ async function forward({ request }: APIEvent) {
     if (requestedWith) headers.set("x-requested-with", requestedWith);
   }
   const res = await fetch(
-    (process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005") +
+    apiOrigin() +
       url.pathname +
       url.search,
     {

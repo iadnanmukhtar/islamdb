@@ -27,7 +27,7 @@ Create the following layout under `/mnt/volume_nyc1_1795805848623/islamdb/`, alo
 | `src/hadithdb/` | Pinned sibling source for preparing a release |
 | `releases/<release-id>/` | Versioned builds with adjacent `islamdb/` and `hadithdb/` directories and their runtime dependencies |
 | `current` | Symlink to the active release |
-| `home/` | Service home, including `.hadithdb/settings.json`, `.hadithdb/cache/`, and `.config/islamdb/search.json` |
+| `home/` | Service home, including private IslamDB `settings.json` and the shared modules’ cache |
 | `cache/`, `tmp/` | npm and build caches, temporary files |
 | `pm2/`, `logs/` | PM2 state and saved process list, application logs, and IslamDB virtual-host logs |
 
@@ -76,13 +76,13 @@ The deployment script to be implemented should stage the pulled commit and its m
 2. Check `/api/v1/health` on the API, retrieve a known MySQL-backed passage such as `/api/v1/pages/bukhari:1`, and query `/api/v1/search?q=mercy` for a known result. The health endpoint alone only checks the HTTP process.
 3. Request `/quran:2:255` through the reader, inspect the rendered passage, and verify the reader's API proxy. Confirm new cache, temporary, and log files resolve to the block volume.
 4. Test restoration through the dedicated systemd unit. During an agreed maintenance window, reboot and repeat the checks before an interactive login. Verify Meilisearch and both PM2 processes recovered.
-5. Once the public hostname is chosen, configure its nginx TLS virtual host to forward requests to the reader on `127.0.0.1:3307`. Verify the public reader, search, proxy routes, and Google sign-in for that origin.
+5. Configure the `hadithunlocked.com` nginx TLS virtual host to forward requests to the reader on `127.0.0.1:3307`. Verify the public reader, search, proxy routes, and Google sign-in for that origin.
 
 ## Publication discovery
 
 The reader serves `/feed.atom` and advertises it in the HTML head. It contains the 100 most recently published or publicly updated Community and Blog articles. The existing `/sitemap.xml` covers the archive.
 
-1. Set `ISLAMDB_PUBLIC_ORIGIN` on the API service to the reader's public HTTPS origin. Set `ISLAMDB_WEBSUB_HUB` to the publisher endpoint, for example `https://pubsubhubbub.appspot.com/`. The API enables notifications when both variables are present. The service account needs a writable, persistent `ISLAMDB_STATE_DIR` (default `~/.islamdb`) for its delivery checkpoint.
+1. The feed and publisher use `site.url` (`https://hadithunlocked.com`) by default. Set `publication.websubHub` to `https://pubsubhubbub.appspot.com/` in the production `settings.json` to enable notifications. The service account needs a writable, persistent `ISLAMDB_STATE_DIR` (default `~/.islamdb`) for its delivery checkpoint.
 2. After deployment, fetch `/feed.atom` anonymously on the public reader. Check that its self link and article links use the public domain and its hub link points to the configured endpoint. Allow public requests to this route through the CDN and avoid serving stale cached copies.
 3. Verify the production domain in Google Search Console using its DNS verification record. In **Sitemaps**, submit the public URLs for `/sitemap.xml` and `/feed.atom` once. Subsequent publications update the feed automatically.
 4. After a publication, open its canonical URL in **URL Inspection** to check indexing status and the last crawl. Compare the publication timestamp with the first verified Googlebot request in the production access logs to measure discovery latency. The API logs failed hub notifications and retries with backoff. A successful delivery records a feed fingerprint in the state directory.

@@ -1,3 +1,7 @@
+import { readerResource } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
+import { bookEntity } from "../../shared/structured-data";
 import { HttpStatusCode } from "@solidjs/start";
 import { Meta, Title } from "@solidjs/meta";
 import { PageMetadata } from "../../shared/page-metadata";
@@ -7,7 +11,7 @@ import { BookContentsHeading } from "../reader/book-contents-heading";
 import { searchBookContext } from "../search/search-book-context";
 import { headingNumber } from "../reader/book-heading-number";
 import { BookHeadingRail } from "../reader/book-heading-rail";
-import { For, Show, createMemo, createResource, createSignal, onCleanup, createEffect } from "solid-js";
+import { For, Show, createMemo, createSignal, onCleanup, createEffect } from "solid-js";
 
 import { useLocation, useSearchParams } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
@@ -25,7 +29,7 @@ const normalize = (text: string) => text.normalize("NFKD").toLowerCase()
 export function SharhContents() {
   const loc = useLocation();
   const [params, setParams] = useSearchParams<{book?: string; filter?: string; expanded?: string; collapsed?: string}>();
-  const [result, { refetch }] = createResource(
+  const [result, { refetch }] = readerResource(
     () => "/reader" + loc.pathname.replace(/\/$/, "") + "/outline" + (params.book ? "?book=" + encodeURIComponent(params.book) : ""),
     async path => {
       try { return { data: await json(path) as Row }; }
@@ -92,8 +96,8 @@ export function SharhContents() {
     });
   });
   const titleCells = (r: Row) => <>
-    <td class="toc-outline-cell" lang="en" colSpan={r.title ? 1 : 2}><a href={r.href}>{r.title_en || (r.level === 1 ? "Chapter" : "Section")}</a></td>
-    <Show when={r.title}><td lang="ar" dir="rtl"><a href={r.href}>{r.title}</a></td></Show>
+    <td class="toc-outline-cell" lang="en" colSpan={r.title ? 1 : 2}><InlineText kind="heading" id={r.id} field="title_en"><a href={r.href}>{r.title_en || (r.level === 1 ? "Chapter" : "Section")}</a></InlineText> <ContentEditor kind="heading" id={r.id}/></td>
+    <Show when={r.title}><td lang="ar" dir="rtl"><InlineText kind="heading" id={r.id} field="title"><a href={r.href}>{r.title}</a></InlineText></td></Show>
   </>;
   return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<Show when={result()?.status} fallback={<PagePending />}>{status => <section>
       <HttpStatusCode code={status()} /><Meta name="robots" content="noindex,follow" />
@@ -101,7 +105,7 @@ export function SharhContents() {
       <p role="alert">{status() === 404 ? "Sharḥ not found." : "Unable to load Sharḥ contents."}</p>
       <Show when={status() !== 404}><button onClick={() => refetch()}>Retry</button></Show>
     </section>}</Show>}>{d => <BookPage layout="contents" {...searchBookContext(d().book, "b")} class="sharh-contents">
-    <PageMetadata title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
+    <PageMetadata entity={bookEntity(d().book, "/sharh/" + encodeURIComponent(d().book.alias))} title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
       path={"/sharh/" + encodeURIComponent(d().book.alias) + (params.book && d().source ? "?book=" + encodeURIComponent(d().source.alias) : "")} />
     <section class="col-lg">
       <BookContentsHeading title={label(d().book)} arabic={d().book.shortName || d().book.name} />

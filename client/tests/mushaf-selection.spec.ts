@@ -108,7 +108,7 @@ test("Full-screen Mushaf page turns update the URL and reopen at that page", asy
   await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
   const book = page.locator(".quran-mushaf-book");
   await expect(book.locator(".quran-mushaf-page-number").first()).toHaveText("23");
-  await expect(page).toHaveTitle(/^Quran Mushaf Page 23 \| Ayat /);
+  await expect(page).toHaveTitle(/^Quran mushaf page 23 \| Ayat /);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/quran\/page\/23$/);
   await book.getByRole("button", {name:"Close full-screen Mushaf"}).click();
   await expect(page.locator(".quran-mushaf-stream article").first()).toHaveAttribute("data-mushaf-page", "23");

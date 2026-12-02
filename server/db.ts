@@ -1,20 +1,12 @@
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { settings, connection } from "#settings";
+export { settings };
 import mysql, { type RowDataPacket } from "mysql2/promise";
 
-const uri = process.env.ISLAMDB_MYSQL_URL;
-const settingsPath =
-  process.env.ISLAMDB_SETTINGS || join(homedir(), ".hadithdb/settings.json");
-export const settings = existsSync(settingsPath)
-  ? JSON.parse(readFileSync(settingsPath, "utf8"))
-  : {};
-const connection = uri ? { uri } : settings.mysql?.connection;
 if (!connection)
-  throw new Error("Configure ISLAMDB_MYSQL_URL or ISLAMDB_SETTINGS");
+  throw new Error("Configure mysql.connection in settings.json or set ISLAMDB_MYSQL_URL");
 export const pool = mysql.createPool({
   ...connection,
-  connectionLimit: 6,
+  connectionLimit: settings.mysql.connectionLimit,
   timezone: "Z",
   // Match corpus text columns when domain queries combine textual references and numeric IDs.
   charset: "utf8mb4_unicode_ci",

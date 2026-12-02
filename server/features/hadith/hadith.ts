@@ -4,7 +4,7 @@ import { required, rows } from "../../db.js";
 import { decorateHadiths, headingPath } from "./hadithNavigation.js";
 import { sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
-import { textFields } from "../reader/fields.js";
+import { sourceBookFields, textFields } from "../reader/fields.js";
 
 export async function hadith(alias: string, num: string) {
   const owner = await book(alias);
@@ -12,7 +12,7 @@ export async function hadith(alias: string, num: string) {
     (
       await rows(
         owner.virtual
-          ? `SELECT ${textFields},h.books,h.remark,source.shortName_en sourceShortName_en,v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
+          ? `SELECT ${textFields},h.books,h.remark,${sourceBookFields},v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
      JOIN hadiths h ON h.id=v.hadithId JOIN books source ON source.id=h.bookId WHERE v.bookId=? AND v.num=? ORDER BY v.ordinal,v.id LIMIT 1`
           : `SELECT ${textFields},h.books,h.remark,h.num displayNumber FROM hadiths h WHERE h.bookId=? AND h.num=? ORDER BY h.ordinal,h.id LIMIT 1`,
         [owner.id, num],
@@ -21,7 +21,7 @@ export async function hadith(alias: string, num: string) {
   );
   const [grades, legacyGrades, narrators, sharh] = await Promise.all([
     rows(
-      "SELECT grader,grader_en,grade,grade_en,source_name,source_url FROM hdith_hadith_grades WHERE hadith_id=? ORDER BY ordinal,id",
+      "SELECT id,grader,grader_en,grade,grade_en,source_name,source_url FROM hdith_hadith_grades WHERE hadith_id=? ORDER BY ordinal,id",
       [item.id],
     ),
     rows(
@@ -88,12 +88,12 @@ export async function hadith(alias: string, num: string) {
     ]),
     rows(
       `WITH direct AS (
-        SELECT hadithId2 id,1 rating FROM hadiths_sim WHERE hadithId1=?
-        UNION SELECT hadithId1,1 FROM hadiths_sim WHERE hadithId2=?
-        UNION SELECT hadithId2,rating FROM hadiths_sim_candidates WHERE hadithId1=? AND rating>=0.6
-        UNION SELECT hadithId1,rating FROM hadiths_sim_candidates WHERE hadithId2=? AND rating>=0.6
-        UNION SELECT h.id,1 FROM hadiths h WHERE h.part=? AND NOT EXISTS (SELECT 1 FROM hadiths_sim_suppressed s WHERE (s.hadithId1=? AND s.hadithId2=h.id) OR (s.hadithId2=? AND s.hadithId1=h.id))
-       ) SELECT ${textFields},h.books,d.similarity,b.alias,b.shortName,b.shortName_en,CONCAT(b.alias,':',h.num) internal_ref FROM (SELECT id,MAX(rating) similarity FROM direct GROUP BY id) d JOIN hadiths h ON h.id=d.id JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id<>? ORDER BY b.ordinal,h.ordinal,h.id`,
+        SELECT hadithId2 id,1 rating,0 candidate FROM hadiths_sim WHERE hadithId1=?
+        UNION SELECT hadithId1,1,0 FROM hadiths_sim WHERE hadithId2=?
+        UNION SELECT hadithId2,rating,1 FROM hadiths_sim_candidates WHERE hadithId1=? AND rating>=0.6
+        UNION SELECT hadithId1,rating,1 FROM hadiths_sim_candidates WHERE hadithId2=? AND rating>=0.6
+        UNION SELECT h.id,1,0 FROM hadiths h WHERE h.part=? AND NOT EXISTS (SELECT 1 FROM hadiths_sim_suppressed s WHERE (s.hadithId1=? AND s.hadithId2=h.id) OR (s.hadithId2=? AND s.hadithId1=h.id))
+       ) SELECT ${textFields},h.books,d.similarity,d.similarCandidate,b.alias,b.shortName,b.shortName_en,CONCAT(b.alias,':',h.num) internal_ref FROM (SELECT id,MAX(rating) similarity,MIN(candidate) similarCandidate FROM direct GROUP BY id) d JOIN hadiths h ON h.id=d.id JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id<>? ORDER BY b.ordinal,h.ordinal,h.id`,
       [
         item.id,
         item.id,
@@ -153,6 +153,7 @@ export async function hadith(alias: string, num: string) {
       return {
         id: entry.id,
         alias: source?.alias,
+        sourceBookId: source?.id,
         href,
         shortName: source
           ? shared("./lib/Utils").sharhArabicDisplayName(source)
@@ -177,7 +178,7 @@ export async function hadith(alias: string, num: string) {
     previous,
     next,
     also,
-    similar,
+    similar: similar.map(r => ({ ...r, similarCandidate: Number(r.similarCandidate) === 1 })),
     context: context.map((h) => ({ ...h, href: headingPath(alias, h) })),
     explanations,
     definitions: metadata?.gharib || [],

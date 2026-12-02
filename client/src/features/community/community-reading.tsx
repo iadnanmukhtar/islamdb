@@ -1,4 +1,4 @@
-import { PageMetadata, latestRevision } from "../../shared/page-metadata";
+import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { FormattedBody } from "../../shared/formatted-body";
 import { DiscussionDisclosure } from "../discussion/discussion";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
@@ -196,7 +196,11 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
   return (
     <WallReactionsProvider>
       <main class="community-wall-page community-reading-page">
-        <PageMetadata title={r.blogCommentSlug ? "Pearls | " + title + (author.name ? " — " + author.name : "") : r.social?.title_en || title}
+        <PageMetadata entity={{ "@type": r.blogCommentSlug ? "BlogPosting" : article ? "Article" : "SocialMediaPosting",
+          headline: title, author: author.name ? { "@type": "Person", name: author.name,
+            "@id": author.handle ? "/community/@" + encodeURIComponent(author.handle) + "#person" : undefined } : undefined,
+          datePublished: latestRevision([r.publishedAt]), dateModified: latestRevision([r.publicUpdatedAt, r.publishedAt]) }}
+          title={r.blogCommentSlug ? "Pearls | " + title + (author.name ? " — " + author.name : "") : r.social?.title_en || title}
           description={r.blogCommentSlug ? r.subtitle || r.excerpt || title : r.social?.description_en || r.subtitle || r.excerpt || title}
           image={mediaUrl(previewImage)} imageAlt={previewImage ? title : undefined} largeImage={article} article
           published={latestRevision([r.publishedAt])} modified={latestRevision([r.publicUpdatedAt, r.publishedAt])}
@@ -289,24 +293,6 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                 <p dir="auto">{r.subtitle}</p>
                 <time datetime={r.publishedAt}>{dateLabel}</time>
               </header>
-            </Show>
-            <Show when={r.publicUpdatedAt || r.publishedAt}>
-              {(stamp) => (
-                <small class="community-reading-updated">
-                  Last updated{" "}
-                  <time datetime={stamp()}>
-                    {new Date(stamp()).toLocaleString("en-US", {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                      timeZone: "UTC",
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}{" "}
-                    UTC
-                  </time>
-                </small>
-              )}
             </Show>
             <FormattedBody ref={el => body=el} rendered={r.html} />
             <div class="community-tags">
@@ -423,6 +409,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
             <Show when={message()}>
               <p role="status">{message()}</p>
             </Show>
+            <PageUpdated date={latestRevision([r.publicUpdatedAt, r.publishedAt])} />
           </article>
           <ArticleLinks title="Related posts" articles={r.relatedArticles} />
           <DiscussionDisclosure bind={el => discussion = el} id="comments" title="Reflections"

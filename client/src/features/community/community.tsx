@@ -77,7 +77,7 @@ function CommunityDetail() {
       d().publicName ||
       d().name ||
       (loc.pathname === "/community/mine"
-        ? "My Profile"
+        ? "My profile"
         : loc.pathname === "/community/following"
           ? "Following"
           : profile()
@@ -188,9 +188,6 @@ function CommunityDetail() {
           </Show>
           <Show when={profile() && d().handle}>
             <p>{d().bio}</p>
-            <Show when={d().federatedAddress}>
-              <p>Follow from the fediverse: {d().federatedAddress}</p>
-            </Show>
             <ProfileActions handle={d().handle} />
           </Show>
           <For each={list()}>

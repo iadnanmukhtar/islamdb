@@ -1,3 +1,4 @@
+import { apiOrigin } from "./api-origin";
 import http from "node:http";
 import https from "node:https";
 import { Readable } from "node:stream";
@@ -6,17 +7,12 @@ import type { APIEvent } from "@solidjs/start/server";
 // Keep the request target, signed headers and exact body bytes for verification by the protocol owner.
 export async function forwardProtocol({ request }: APIEvent) {
   const url = new URL(request.url);
-  if (url.pathname === "/webfinger-protocol")
-    url.pathname = "/.well-known/webfinger";
   const webhook = /^\/(?:quran\/)?api\/payments\/webhook$/.test(url.pathname);
   const native = url.pathname.startsWith("/quran/api/memorization/");
   const headers = new Headers();
   for (const name of [
     "accept",
     "content-type",
-    "date",
-    "digest",
-    "signature",
     "stripe-signature",
     ...(native ? ["authorization"] : []),
   ]) {
@@ -25,7 +21,7 @@ export async function forwardProtocol({ request }: APIEvent) {
   }
   if (!webhook && !native) headers.set("host", url.host);
   const target = new URL(
-    process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005",
+    apiOrigin(),
   );
   const transport = target.protocol === "https:" ? https : http;
   const upstream = await new Promise<http.IncomingMessage>(

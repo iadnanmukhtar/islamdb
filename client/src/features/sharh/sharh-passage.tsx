@@ -1,7 +1,13 @@
-import { PageMetadata, latestRevision } from "../../shared/page-metadata";
+import { ActionMenu } from "../admin/action-menu";
+import { RecordAction } from "../admin/record-action";
+import { readerResource, segmentLoader } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
+import { bookEntity } from "../../shared/structured-data";
+import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
-import { For, Show, Suspense, createMemo, createResource, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, Suspense, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 
 import { load, type Row } from "../../shared/data";
 import { CommentaryBookSwitcher } from "../reader/commentary-book-switcher";
@@ -24,8 +30,7 @@ function ExplanationPage(p: {data: Row; url: string}) {
   const contents = "/sharh/" + book.alias + "?book=" + encodeURIComponent(source);
   const hadith = d.kind === "hadith";
   const parentHref = "/" + entry.parentBook + ":" + entry.parentNumber;
-  const [parent, {refetch}] = createResource(async () => {
-    if (!hadith) return;
+  const [parent, {refetch}] = readerResource(()=>hadith && parentHref, async () => {
     try { return await load("/pages" + parentHref); } catch { return {failed:true}; }
   });
   const breadcrumb = (h: Row) => contents + (h.level === 1 ? "#toc-chapter-" : "#toc-section-") + h.id;
@@ -55,8 +60,11 @@ function ExplanationPage(p: {data: Row; url: string}) {
     <For each={d.items}>{r => {
       const id = (hadith ? "note-sharh-" : "note-heading-sharh-") + r.id;
       return <article class="reader-commentary sharh-commentary" id={id} aria-label={"Explanation of " + reference}>
+        <ActionMenu label="Explanation actions" edge>
+        <ContentEditor kind={hadith ? "sharh" : "headingSharh"} id={r.id}/><RecordAction kind={hadith?"sharh":"headingSharh"} id={r.id} op={hadith?"hdith_sharh.revise":"hdith_toc_sharh.revise"} label="Revise explanation" icon="arrow-repeat"/>
+        </ActionMenu>
         <SharhLanguageColumns id={id+"-columns"} english={r.text_en} arabic={r.text} render={lang =>
-          <section lang={lang} dir={lang==="ar"?"rtl":"ltr"}><PassageText lang={lang} prefix={id+lang} body={lang==="en"?r.text_en:r.text} /></section>
+          <section lang={lang} dir={lang==="ar"?"rtl":"ltr"}><InlineText block kind={hadith ? "sharh":"headingSharh"} id={r.id} field={lang==="en"?"text_en":"text"}><PassageText lang={lang} prefix={id+lang} body={lang==="en"?r.text_en:r.text} /></InlineText></section>
         } />
         <Suspense><ExplanationActions entryId={r.id} headingSharh={!hadith} text={r.text_en || r.text}/></Suspense>
       </article>;
@@ -74,8 +82,8 @@ export function SharhPassage(p: {data: Row; url: string}) {
   const next = () => last().data.navigation.next;
   const current = () => active().data;
   const chapter = () => current().context[0];
-  const [rail] = createResource(() => chapter() && "/reader/hadith/"+chapter().sourceAlias+"/outline/"+Number(chapter().h1),load);
-  const [chapters] = createResource(() => chapter()?.sourceAlias && "/reader/hadith/"+chapter().sourceAlias+"/outline",load);
+  const [rail] = readerResource(() => chapter() && "/reader/hadith/"+chapter().sourceAlias+"/outline/"+Number(chapter().h1),load);
+  const [chapters] = readerResource(() => chapter()?.sourceAlias && "/reader/hadith/"+chapter().sourceAlias+"/outline",load);
   const sectionRows = (): Row[] => {
     const rows: Row[] = (rail()?.items || []).filter((h: Row) => h.hasReaderTarget !== false);
     const missing = current().context.filter((h: Row) => h.level > 1 && !rows.some(row => Number(row.id) === Number(h.id)));
@@ -102,12 +110,13 @@ export function SharhPassage(p: {data: Row; url: string}) {
     return current().kind === "hadith" ? book + " " + entry.parentNumber : book + " §" + headingNumber(selected());
   };
   const pageTitle = createMemo(() => [referenceLabel(), current().kind === "heading" && selected()?.title_en, title(current().book)].filter(Boolean).join(" | "));
+  const loadSegment=segmentLoader();
   async function append() {
     const url = next();
     if (!url || busy() || pages().some(page => page.url === url)) return;
     setBusy(true); setFailed(false);
     try {
-      const data = await load("/pages"+url);
+      const data = await loadSegment("/pages"+url);
       if (!disposed && data.book.alias === first.data.book.alias) setPages([...pages(),{url,data}]);
     } catch { if (!disposed) setFailed(true); }
     finally { if (!disposed) setBusy(false); }
@@ -134,7 +143,10 @@ export function SharhPassage(p: {data: Row; url: string}) {
     <Suspense><Show when={selected()}><BookHeadingMenu navRef={setHeadingsBar} current={selected().title_en || selected().title || "Section"}
       activeId={Number(flat() ? chapter()?.id : selected().id)} items={items()} href={railHref} canOpen={h => !!railHref(h)}/></Show></Suspense>
     <BookPage layout="reader" {...searchBookContext(current().book, "b")} ref={main} class="sharh-layout ux-system">
-    <PageMetadata title={pageTitle()} description={title(current().book) + " — " + referenceLabel() + ": " + current().items.map((row: Row) => row.text_en || row.text).join(" ")}
+    <PageMetadata entity={{ "@type": "CreativeWork", "@id": active().url.split("?")[0] + "#commentary", name: pageTitle(),
+      isPartOf: bookEntity(current().book, "/sharh/" + encodeURIComponent(current().book.alias)),
+      about: current().kind === "hadith" ? { "@id": "/" + current().items[0].parentBook + ":" + current().items[0].parentNumber + "#passage" } : undefined }}
+      title={pageTitle()} description={title(current().book) + " — " + referenceLabel() + ": " + current().items.map((row: Row) => row.text_en || row.text).join(" ")}
       path={active().url.split("?")[0]} article modified={revision()} previous={current().navigation.prev} next={current().navigation.next} />
     <section class="col-lg">
       <h1 class="visually-hidden">{pageTitle()}</h1>
@@ -143,8 +155,9 @@ export function SharhPassage(p: {data: Row; url: string}) {
       <For each={pages()}>{page => <Suspense fallback={<p role="status">Loading explanation…</p>}><ExplanationPage {...page}/></Suspense>}</For>
       <div ref={sentinel} aria-live="polite">{busy() && "Loading next explanation…"}{failed() && <>The next explanation could not load. <button onClick={append}>Retry</button></>}</div>
       <Show when={next()}>{url => <a class="visually-hidden-focusable" href={url()}>{last().data.navigation.nextTitle} →</a>}</Show>
+      <PageUpdated date={revision()} />
     </section>
-    <Suspense><Show when={chapter()}><SourceHeadingRail modified={revision()} book={sourceBook()} chapter={chapter()} heading={selected()}
+    <Suspense><Show when={chapter()}><SourceHeadingRail book={sourceBook()} chapter={chapter()} heading={selected()}
       items={items()} activeId={Number(flat() ? chapter().id : selected().id)} href={railHref} flat={flat()}
       previous={chapters()?.items[chapterIndex()-1]} next={chapterIndex() >= 0 ? chapters()?.items[chapterIndex()+1] : undefined}/></Show></Suspense>
   </BookPage></>;

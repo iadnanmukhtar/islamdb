@@ -42,6 +42,9 @@ for (const width of [390, 1280]) {
         name: "Search the library",
       });
       await input.fill("mercy");
+      const highlights = dialog.locator(".command-search-fragment mark");
+      await expect(highlights.first()).toBeVisible();
+      expect((await highlights.allTextContents()).every(word => word.toLowerCase().includes("mercy"))).toBeTruthy();
       await input.press("Enter");
       await expect(page).toHaveURL(/\?q=mercy&b=sahihayn$/);
       await expect(page.locator("article a").first()).toBeVisible();

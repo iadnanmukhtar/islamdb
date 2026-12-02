@@ -15,8 +15,9 @@ export async function mushaf(number: string) {
   );
   required(lines[0]);
   const words = await rows(
-    `SELECT w.*,c.text,c.text_alt,c.meaning_en,c.lemma,c.root FROM quran_mushaf_pages l JOIN quran_mushaf_words w
+    `SELECT w.*,v.id verseId,c.text,c.text_alt,c.meaning_en,c.lemma,c.root FROM quran_mushaf_pages l JOIN quran_mushaf_words w
     ON w.global_word_id BETWEEN l.first_word_id AND l.last_word_id LEFT JOIN quran_corpus_words c ON c.id=w.corpus_word_id
+    LEFT JOIN books qb ON qb.alias='quran' LEFT JOIN hadiths v ON v.bookId=qb.id AND v.num=CONCAT(w.surah,':',w.ayah)
     WHERE l.page_number=? ORDER BY w.global_word_id`,
     [number],
   );

@@ -24,11 +24,11 @@ export async function tafsirContents(alias: string) {
   const { name, name_en, title, title_en, author, author_en, death, size, publisher,
     published_year, aqidah, description, shortName, shortName_en } = work;
   return {
-    book: { alias: work.alias, slug: work.slug, type: "tafsir", name, name_en, title, title_en, author, author_en,
+    book: { id: work.id, source:work.source, alias: work.alias, slug: work.slug, type: "tafsir", name, name_en, title, title_en, author, author_en,
       death, size, publisher, published_year, aqidah, description, shortName, shortName_en },
     ranges, localSource: work.source === "local",
     introductions: articles.filter((a: Work) => a.intro?.trim() || a.intro_en?.trim())
-      .map((a: Work) => ({ h2: Number(a.h2), title: a.title, title_en: a.title_en })),
+      .map((a: Work) => ({ id: a.id, h2: Number(a.h2), title: a.title, title_en: a.title_en })),
     previous: adjacent(works[index - 1]), next: adjacent(works[index + 1]),
   };
 }

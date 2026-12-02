@@ -1,3 +1,9 @@
+import { ActionMenu } from "../admin/action-menu";
+import { readerResource } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { RecordAction } from "../admin/record-action";
+import { ContentEditor, editorEnabled } from "../admin/content-editor";
+import { bookEntity } from "../../shared/structured-data";
 import { PageMetadata, latestRevision } from "../../shared/page-metadata";
 import { BookPage } from "../reader/book-page";
 import { BookContentsHeading, BookSizeIndicator } from "../reader/book-contents-heading";
@@ -11,7 +17,6 @@ import {
   Show,
   Suspense,
   createMemo,
-  createResource,
   createSignal,
   onMount,
   onCleanup,
@@ -64,8 +69,7 @@ function BookContents(p: { data: Row }) {
   const book = p.data.book,
     collection = book.type === "sirah" ? "history" : "hadith";
   const base = "/reader/hadith/" + encodeURIComponent(book.alias) + "/outline";
-  const [roots, { refetch: reloadRoots }] = createResource(() =>
-    readOutline(base),
+  const [roots, { refetch: reloadRoots }] = readerResource(() => base, readOutline,
   );
   const chapters = (): Row[] => roots()?.items || [];
   const [filter, setFilter] = createSignal(""),
@@ -76,7 +80,7 @@ function BookContents(p: { data: Row }) {
   const bilingualOutline = () => chapters().some(row => row.title?.trim()) &&
     chapters().some(row => row.title_en?.trim());
   const term = () => normalizeContentFilter(filter());
-  const [children, { refetch: reloadChildren }] = createResource(
+  const [children, { refetch: reloadChildren }] = readerResource(
     () => (term() ? base + "/children" : false),
     readOutline,
     { initialValue: {} as Row },
@@ -194,7 +198,7 @@ function BookContents(p: { data: Row }) {
   });
   createEffect(() => {
     const previous = restore();
-    if (!previous || !roots() || (term() && !children.latest.items)) return;
+    if (!previous || !roots() || (term() && !children.latest?.items)) return;
     const frame = requestAnimationFrame(() => {
       window.scrollTo({ top: previous.y, behavior: "instant" });
       rail.scrollTop = previous.rail;
@@ -202,18 +206,28 @@ function BookContents(p: { data: Row }) {
     });
     onCleanup(() => cancelAnimationFrame(frame));
   });
-  function titleCells(english: string, arabic: string, href?: string) {
+  function titleCells(english: string, arabic: string, id: unknown, href?: string, row?: Row) {
     // A row with only one translation stays readable in every column view.
+    const tools = () => row && <Show when={editorEnabled("book", book.id)}>
+      <ActionMenu label="Heading actions">
+      <Show when={row.level < 3}><ContentEditor kind="book" id={book.id} preset={{parentId:String(id)}} action={"structure.add" + (Number(row.level)+1)} actionLabel={row.level === 1 ? "Add section under this chapter" : "Add subsection under this section"} icon="plus"/></Show>
+      <ContentEditor kind="book" id={book.id} underHeading={String(id)} action="structure.assign" actionLabel="Move items under this heading" icon="list-ul"/>
+      <Show when={!Number(book.virtual)}>
+        <For each={["up","down"]}>{direction => <RecordAction kind="book" id={book.id} op="structure.moveHeading" preset={{headingId:String(id),direction}} label={"Move heading " + direction} icon={"chevron-" + direction}/>}</For>
+        <ContentEditor kind="book" id={book.id} underHeading={String(id)} action="structure.moveItem" actionLabel="Reorder items under this heading" icon="list-ol"/>
+      </Show>
+      <RecordAction kind="book" id={book.id} op="structure.delete" preset={{headingId:String(id)}} label="Delete empty heading" icon="trash"/>
+        </ActionMenu></Show>;
     const both = () => !!(english && arabic) && !outlineLanguage();
     const title = (value: string, max: number) => href
       ? <a href={href} title={value}>{abbreviated(value, max)}</a>
       : <span title={value}>{abbreviated(value, max)}</span>;
     return <>
       <Show when={english && (!arabic || outlineLanguage() !== "ar")}>
-        <td class="toc-outline-cell" lang="en" colSpan={both() ? 1 : 2}>{title(english, 75)}</td>
+        <td class="toc-outline-cell" lang="en" colSpan={both() ? 1 : 2}><InlineText kind="heading" id={id} field="title_en">{title(english, 75)}</InlineText>{tools()}</td>
       </Show>
       <Show when={arabic && (!english || outlineLanguage() !== "en")}>
-        <td lang="ar" dir="rtl" colSpan={both() ? 1 : 2}>{title(arabic, 150)}</td>
+        <td lang="ar" dir="rtl" colSpan={both() ? 1 : 2}><InlineText kind="heading" id={id} field="title">{title(arabic, 150)}</InlineText>{(!english || outlineLanguage() === "ar") && tools()}</td>
       </Show>
     </>;
   }
@@ -223,7 +237,7 @@ function BookContents(p: { data: Row }) {
       term()
         ? !!matching().get(id)?.length && !collapsed().includes(id)
         : expanded().includes(id);
-    const [sub, { refetch: reloadSection }] = createResource(
+    const [sub, { refetch: reloadSection }] = readerResource(
       () => (!term() && expanded().includes(id) ? base + "/" + id : false),
       readOutline,
       { initialValue: {} as Row },
@@ -234,7 +248,7 @@ function BookContents(p: { data: Row }) {
         <BookOutlineRow heading={r} chapterId={root ? id : undefined} open={open()}
           disclosureLabel={root && c.firstSection != null ? "chapter " + id : undefined}
           toggle={() => term() ? setCollapsed(toggle(collapsed(), id)) : setExpanded(toggle(expanded(), id))}>
-          {titleCells(r.title_en || (!r.title ? (root ? "Chapter" : "Passage") : ""), r.title, href)}
+          {titleCells(r.title_en || (!r.title ? (root ? "Chapter" : "Passage") : ""), r.title, r.id, href,r)}
         </BookOutlineRow>
       );
     }
@@ -270,7 +284,7 @@ function BookContents(p: { data: Row }) {
     <>
       <BookCollectionNav collection={collection} />
       <BookPage layout="contents" {...searchBookContext(book, "b")} class="hadith-contents-layout">
-        <PageMetadata title={[book.name_en, book.author_en].filter(Boolean).join(" | ")} path={"/" + book.alias}
+        <PageMetadata entity={bookEntity(book, "/" + book.alias)} title={[book.name_en, book.author_en].filter(Boolean).join(" | ")} path={"/" + book.alias}
           description={"Browse the table of contents for " + book.name_en + ", with chapter and section links to " + (book.type === "hadith" ? "Arabic hadith and English translations." : "the historical text and translations.")}
           modified={latestRevision([book.content_lastmod])} />
         <section class="col-lg">
@@ -295,7 +309,7 @@ function BookContents(p: { data: Row }) {
                   <tr>
                     <td />
                     <td class="book-outline-number">Ci</td>
-                    {titleCells(i.title_en || "Introduction", i.title || "المقدمة", introHref(i))}
+                    {titleCells(i.title_en || "Introduction", i.title || "المقدمة", i.id, introHref(i))}
                   </tr>
                 )}
               </For>
@@ -371,7 +385,7 @@ export function BookIntroduction(p: { data: Row }) {
   const location = useLocation();
   const IntroductionBookmark = createLocationBookmarks(() => true);
   const book = () => p.data.book;
-  const [outline] = createResource(
+  const [outline] = readerResource(
     () => book().alias,
     (alias) => load("/reader/hadith/" + encodeURIComponent(alias) + "/outline"),
   );
@@ -382,7 +396,7 @@ export function BookIntroduction(p: { data: Row }) {
   }));
   return (
     <BookPage layout="detail" {...searchBookContext(book(), "b")} class="book-introduction">
-      <PageMetadata title={book().name_en + " | Introduction"} description={"Read the introduction to " + book().name_en + "."} next={next()?.href} />
+      <PageMetadata entity={{ "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book(), "/" + book().alias) }} title={book().name_en + " | Introduction"} description={"Read the introduction to " + book().name_en + "."} next={next()?.href} />
       <section class="col-lg">
         <header class="passage-heading">
           <h1>
@@ -395,18 +409,24 @@ export function BookIntroduction(p: { data: Row }) {
         <nav aria-label="Breadcrumb">
           <a href={"/" + book().alias}>{book().shortName_en}</a> <Icon name="chevron-right" /> Introduction
         </nav>
+        <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
         <For each={p.data.items}>
           {(r) => (
             <article id={"article-" + number(r.h2)}>
+              <ActionMenu label="Introduction actions" edge>
+                <ContentEditor kind="heading" id={r.id} label="introduction"/>
+              <RecordAction kind="heading" id={r.id} op="toc.revise" label="Revise introduction" icon="arrow-repeat"/>
+              <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" label="Delete introduction article" icon="trash"/>
+              </ActionMenu>
               <div class="passage-heading">
-                <h2>{r.title_en}</h2>
+                <h2><InlineText kind="heading" id={r.id} field="title_en">{r.title_en}</InlineText></h2>
                 <h2 lang="ar" dir="rtl">
-                  {r.title}
+                  <InlineText kind="heading" id={r.id} field="title">{r.title}</InlineText>
                 </h2>
               </div>
               <div class="passage-columns">
-                <Markdown text={r.intro_en} />
-                <Markdown arabic text={r.intro} />
+                <InlineText block kind="heading" id={r.id} field="intro_en"><Markdown text={r.intro_en}/></InlineText>
+                <InlineText block kind="heading" id={r.id} field="intro"><Markdown arabic text={r.intro}/></InlineText>
               </div>
               <IntroductionBookmark label="Bookmark this introduction" location={{key:"intro:" + r.id, metadata:{
                 type:"intro", title:r.title_en || "Introduction", titleAr:r.title, ref:book().shortName_en,
@@ -429,6 +449,7 @@ export function BookIntroduction(p: { data: Row }) {
         </Show>
       </section>
       <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a class="book-heading-group" href={"/" + book().alias}>{book().shortName_en}</a>}>
+        <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
         <For each={p.data.items}>
           {(r) => (
             <a href={"#article-" + number(r.h2)}>

@@ -1,7 +1,8 @@
+import { autocompleteSuggestions } from "../search/searchService.js";
 import { book } from "../library/books.js";
 import { studyOutline } from "./studyOutline.js";
 import { quranSubdivisions } from "./quranSubdivisions.js";
-import { HttpError, integer, list, pageOf, required, rows } from "../../db.js";
+import { HttpError, integer, list, pageOf, required, rows, settings } from "../../db.js";
 import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import type { Request } from "express";
@@ -10,15 +11,12 @@ export async function quranResource(req: Request) {
   const [resource, ...parts] = req.path.split("/").filter(Boolean);
   const page = pageOf(req.query);
   switch (resource) {
-    case "practice-settings":
-      await initialize();
-      return {recitationFeedback:shared("./lib/QuranRecitationFeedback").isEnabled()};
     case "mushaf-search": {
       await initialize();
       const source=shared("./lib/Search");
       const term=source.truncateQuery(String(req.query.q || "").trim());
       if(term.length<2) return {items:[]};
-      const matches=await source.a_withQuranMushafPages(await source.a_autocomplete(term,["quran"],10,{generalSearch:false}));
+      const matches=await source.a_withQuranMushafPages(await autocompleteSuggestions(term, ["quran"], { generalSearch: false }));
       return {items:matches.filter((r:{is_quran:boolean;mushaf_page:number;ref:string})=>r.is_quran && r.mushaf_page && /^quran:\d+:\d+(?:-\d+)?$/.test(r.ref))};
     }
     case "study-outline":
@@ -28,7 +26,9 @@ export async function quranResource(req: Request) {
     case "tajwid": {
       if (parts.length !== 2) break;
       const ref = integer(parts[0], 1, 114) + ":" + integer(parts[1], 1, 286);
-      const upstream = await fetch("https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?verse_key=" + ref, {signal:AbortSignal.timeout(6000)});
+      const endpoint = new URL(settings.upstreams.tajwidUrl);
+      endpoint.searchParams.set("verse_key", ref);
+      const upstream = await fetch(endpoint, {signal:AbortSignal.timeout(6000)});
       if (!upstream.ok) throw new HttpError(503, "Tajwid edition unavailable");
       const verse = (await upstream.json()).verses?.[0];
       if (verse?.verse_key !== ref || typeof verse.text_uthmani_tajweed !== "string")
@@ -195,14 +195,29 @@ export async function quranResource(req: Request) {
     case "contents": {
       await initialize();
       const source = shared("./lib/QuranTocSubdivisions");
-      const [juz, manzil, sections, subsections, surahs] = await Promise.all([
-        source.juzRows(), source.manzilRows(), source.quranSectionRangesBySurah(),
-        source.quranSubsectionRangesBySurah(),
-        rows(`SELECT t.h1 number,t.title,t.title_en,t.surah_revelation revelation
-          FROM toc t JOIN books b ON b.id=t.bookId
-          WHERE b.alias='quran' AND t.level=1 AND t.quran_subdivision IS NULL ORDER BY t.h1`),
+      const [juz, manzil, headings] = await Promise.all([
+        source.juzRows(), source.manzilRows(),
+        rows(`SELECT t.id,t.bookId,t.h1,t.h2,t.h3,t.level,t.start,t.count,t.title,t.title_en,
+          t.surah_revelation revelation,t.quran_subdivision division FROM toc t JOIN books b ON b.id=t.bookId
+          WHERE b.alias='quran' ORDER BY t.h1,t.h2,t.h3,t.ordinal,t.id`),
       ]);
-      return { juz, manzil, sections, subsections, surahs };
+      const surahs = [], sections: Record<number, object[]> = {}, subsections: Record<number, object[]> = {};
+      for (const h of headings) {
+        if (h.division) continue;
+        if (h.level === 1) {
+          surahs.push({id:h.id, number:h.h1, title:h.title, title_en:h.title_en, revelation:h.revelation});
+          continue;
+        }
+        if (!h.start || !h.count || Number(h.h2) < 1) continue;
+        const start = Number(String(h.start).split(":")[1]);
+        const groups = h.level === 3 ? subsections : sections;
+        (groups[Number(h.h1)] ||= []).push({id:h.id, section:Number(h.h2), ...(h.level === 3 && {subsection:Number(h.h3)}),
+          title:h.title, title_en:h.title_en, start, end:start + Number(h.count) - 1});
+      }
+      const divisionRows = (items: Record<string, any>[], kind: string) => items.map(item => ({
+        ...item, editingId: headings.find(h => h.division === kind && Number(h.h1) === Number(item.num))?.id,
+      }));
+      return { bookId: headings[0]?.bookId, juz: divisionRows(juz, "juz"), manzil: divisionRows(manzil, "manzil"), sections, subsections, surahs };
     }
     case "navigation": {
       const surahs =

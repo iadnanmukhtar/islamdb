@@ -260,14 +260,6 @@ main.book-reader-layout.quran-mushaf-layout.mudhakkir-review-layout {
     padding-bottom: 4rem !important;
   }
 }
-.quran-practice-word[data-recitation="correct"] {
-  color: var(--bs-success);
-}
-.quran-practice-word[data-recitation="different"],
-.quran-practice-word[data-recitation="missed"] {
-  color: var(--bs-danger);
-  text-decoration: underline;
-}
 .mudhakkir-guide-dialog {
   max-height: 85dvh;
   width: min(52rem, 94vw);
@@ -333,9 +325,6 @@ body:has(.mudhakkir-grade-controls)
   padding: .4rem .75rem;
   border: 1px solid var(--bs-border-color);
   border-radius: .5rem;
-}
-.quran-practice-tools [aria-label*="recitation"] {
-  color: var(--bs-danger);
 }
 .quran-mushaf-sheet .mudhakkir-learning-target {
   outline: 1px solid var(--bs-warning);

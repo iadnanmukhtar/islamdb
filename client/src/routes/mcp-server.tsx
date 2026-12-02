@@ -43,7 +43,7 @@ export default function McpOverview() {
   }
   return (
     <>
-      <PageMetadata title="Ask Islamic questions with sources | Hadith Unlocked for AI" description="Connect an AI assistant to search and cite Quran, hadith, tafsir, and scholarly explanations." />
+      <PageMetadata title="Hadith Unlocked for AI | Search the Quran and hadith" description="Use your AI app to find an ayah, look up a hadith, or read tafsir. Follow the references to read the sources yourself." />
       <div
         class="mcp-marketing-page"
         ref={root}

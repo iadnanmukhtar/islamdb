@@ -102,7 +102,6 @@
 }
 main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70rem); }
 .community-wall-page small { text-transform: none; letter-spacing: normal; }
-.community-wall-updated { color: var(--community-muted); font-size: .75rem; }
 .community-person > div { flex: 1; }
 .community-person small { overflow-wrap: normal; }
 .community-wall-entry > .community-entry-actions { display: flex; }
@@ -145,7 +144,7 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .community-reading-cover::before {background:linear-gradient(180deg,transparent 8%,rgba(16,65,101,.2) 30%,#102c47 64%,#10263c 100%);}
 .community-reading-cover h1 { color:white; margin:0 0 .65rem; line-height:1.35; font-size:var(--ux-title-size,1.72rem); }
 .community-reading-cover p { display:block; font-size:15px; line-height:1.55; color:#dde7f0; margin:.5rem 0 0; }
-.community-reading-cover time,.community-reading-updated { display:block; font-size:.8rem; margin-block:.65rem; }
+.community-reading-cover time { display:block; font-size:.8rem; margin-block:.65rem; }
 .community-reading-cover time {margin:.85rem 0 0; color:#dde7f0;}
 .community-reading-category { position:absolute; top:1rem; left:1rem; background:#fff; color:#222; }
 .community-reading-cover a { color:white; }
@@ -177,7 +176,7 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .community-reading-body table {display:block;max-width:100%;overflow:auto}
 .community-reading-body .footnotes { font-size:.9em; }
 .community-reading-body :is(.notebook-parallel,.community-edit-parallel) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;}
-.community-reading-updated,.community-reading-note-byline small {color:var(--bs-secondary-color)}
+.community-reading-note-byline small {color:var(--bs-secondary-color)}
 @media(max-width:767.98px){.community-writer footer {bottom:calc(3.5rem + env(safe-area-inset-bottom));}}
 
 /* Single-article reading and its two navigation rails. */
@@ -185,7 +184,6 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .page-body > main.community-reading-page:has(.community-reading-cover) { padding-top:.55rem; }
 .community-reading-page:has(.community-reading-cover) .community-wall-main { padding-top:2rem; }
 .community-reading-page .community-reading-cover { margin:.5rem 0 1.75rem; }
-.community-reading-page .community-reading-updated { font-size:.875em; line-height:1.58; margin:0 0 1rem; }
 .community-reading-body { line-height:1.8; }
 .community-reading-body :is(p,li) { line-height:1.58; }
 .community-reading-body p { margin:0 0 1rem; }

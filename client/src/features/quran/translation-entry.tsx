@@ -1,3 +1,5 @@
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
 import { FormSwitch } from "../../shared/form-switch";
 import { createSignal, For, Show } from "solid-js";
 import { Icon } from "../../shared/icon";
@@ -31,21 +33,20 @@ export function TranslationBody(p: { entry: Row; prefix: string; preview?: boole
     <For each={["en", "ar", "ur"]}>
       {(lang) => {
         const suffix = lang === "ar" ? "" : "_" + lang;
-        const text = p.entry["text" + suffix];
-        if (!text) return null;
-        const parts = passageFragments(
-          p.preview ? text.replace(/\[\^[^\]]+\]/g, "") : text,
+        const text = () => p.entry["text" + suffix];
+        const parts = () => passageFragments(
+          p.preview ? (text()||"").replace(/\[\^[^\]]+\]/g, "") : text()||"",
           p.preview ? "" : p.entry["footnotes" + suffix],
           p.prefix + "-" + lang,
         );
         return (
-          <div
+          <Show when={text()}><InlineText block kind="commentary" id={p.entry.id} field={"text"+suffix}><div
             class="prose ayah-translation-text"
             classList={{ arabic: lang === "ar" }}
             lang={lang}
             dir={lang === "en" ? "ltr" : "rtl"}
-            innerHTML={parts.body + parts.notes}
-          />
+            innerHTML={parts().body + parts().notes}
+          /></InlineText></Show>
         );
       }}
     </For>
@@ -127,6 +128,7 @@ export function TranslationEntry(p: {
           <span>{[p.entry.name_en, p.book?.deathLabel, p.book?.publication].filter(Boolean).join(", ")}</span>
         </small>
       </summary>
+      <ContentEditor kind="commentary" id={p.entry.id} label="translation"/>
       <TranslationBody
         entry={p.entry}
         prefix={p.prefix}

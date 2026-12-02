@@ -4,7 +4,7 @@ import { shared } from "../../shared.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { articles, importedArticleId } from "../community/articles.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
-import { catalog } from "../library/books.js";
+import { canonicalBookPath, catalog } from "../library/books.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
@@ -18,8 +18,14 @@ readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) =>
 readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
   sendPublic(res, await hadithOutline(req.params.alias, req.params.chapter)),
 );
+readerRoutes.get("/reader/book-redirect", async (req,res) => {
+  await initialize();
+  res.json({path:canonicalBookPath(String(req.query.path || ""))});
+});
 readerRoutes.get("/pages{/*path}", async (req, res) => {
   const parts = req.params.path || [];
+  const canonical = canonicalBookPath("/" + parts.join("/"));
+  if (canonical) return res.json({canonicalHref:canonical});
   const bookHeading =
     parts.length > 1 &&
     /^\d+(?:\.\d+)?$/.test(parts[1]) &&
@@ -29,7 +35,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     limit:
       req.query.limit ??
       (bookHeading
-        ? String(appSettings.search?.itemsPerPage || 50)
+        ? String(appSettings.search.itemsPerPage)
         : undefined),
     offset: req.query.offset ?? req.query.o,
   });

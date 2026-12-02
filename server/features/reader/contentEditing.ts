@@ -1,0 +1,295 @@
+import { catalogAdmin } from "./catalogAdmin.js";
+import { editorActions } from "./editorActions.js";
+import { refreshBookCatalog } from "../library/books.js";
+import { Router } from "express";
+import type { RowDataPacket } from "mysql2/promise";
+import { HttpError, pool, required, rows } from "../../db.js";
+import { shared } from "../../shared.js";
+import { bookIntro, sharhJoin } from "../search/sources.js";
+
+const bilingual = (...fields: string[]) =>
+  fields.flatMap((field) => [field + "_en", field]);
+const specs = {
+  book: {
+    table: "books",
+    fields: bilingual(
+      "name",
+      "shortName",
+      "title",
+      "author",
+      "authorShortName",
+    ),
+  },
+  heading: { table: "toc", fields: bilingual("title", "intro") },
+  item: {
+    table: "hadiths",
+    fields: bilingual("body", "title", "chain", "footnote", "part"),
+  },
+  ayah: {
+    table: "hadiths",
+    fields: [
+      "body_en",
+      "body",
+      "body_ar_alt",
+      "body_indopak",
+      "body_warsh",
+      ...bilingual("footnote"),
+    ],
+  },
+  virtual: { table: "hadiths_virtual", fields: bilingual("note") },
+  commentary: {
+    table: "hadiths_commentary",
+    fields: bilingual("text", "footnotes"),
+  },
+  sharh: { table: "hdith_hadith_sharh", fields: bilingual("text") },
+  headingSharh: { table: "hdith_toc_sharh", fields: bilingual("text") },
+};
+const admin = shared("./lib/AdminAccess");
+export const contentEditing = Router();
+contentEditing.use(admin.privateResponse, admin.authorize);
+contentEditing.use("/catalog", catalogAdmin);
+contentEditing.use("/actions", editorActions);
+contentEditing.get("/hadith-picker", async (req, res) => {
+  const book = req.query.book;
+  const books = Array.isArray(book)
+    ? book.map(String)
+    : book
+      ? [String(book)]
+      : [];
+  res.json(
+    await shared("./lib/Search").a_similarHadithAutocomplete(
+      String(req.query.q || ""),
+      12,
+      { ids: String(req.query.exclude || "").split(",") },
+      { books, grade: req.query.grade || undefined },
+    ),
+  );
+});
+contentEditing.get("/hadith-picker/filters", async (_req, res) => {
+  const [books, grades] = await Promise.all([
+    rows(
+      "SELECT alias value, shortName_en label, shortName arabic FROM books WHERE hidden=0 AND type='hadith' ORDER BY ordinal,id",
+    ),
+    rows(
+      "SELECT id value, grade_en label, grade arabic FROM grades ORDER BY id",
+    ),
+  ]);
+  res.json({ books, grades });
+});
+contentEditing.get("/suggestions/:type", async (req, res) => {
+  const q = String(req.query.q || "").slice(0, 250);
+  const meta = shared("./lib/HdithMetadata");
+  if (req.params.type === "narrator") {
+    const result = await meta.primaryNarratorSuggestions(q, 12);
+    return res.json(
+      result.map((r: Record<string, string>) => ({
+        arabic: r.narrator,
+        english: r.narrator_en,
+      })),
+    );
+  }
+  if (req.params.type === "sharh") {
+    const result = await meta.sharhTitleSuggestions(q, 12);
+    return res.json(
+      result.map((r: Record<string, string>) => ({
+        id: r.book_id,
+        arabic: r.title,
+        english: r.title_en,
+        display: r.display_title_en,
+      })),
+    );
+  }
+  if (req.params.type !== "grader") throw new HttpError(400, "Unknown lookup");
+  const result = await shared("./lib/HadithBilingualPairs").list(
+    "grader",
+    q,
+    12,
+  );
+  res.json(
+    result.map((r: Record<string, string>) => ({
+      arabic: r.value_ar,
+      english: r.value_en,
+    })),
+  );
+});
+contentEditing.get("/preview/:heading/:start/:end", async (req, res) => {
+  const { heading, start, end } = req.params;
+  if (
+    !/^[1-9]\d*$/.test(heading) || ![start, end].every((n) => /^\d+$/.test(n)) ||
+    +end < +start ||
+    +end > 286
+  )
+    throw new HttpError(400, "Invalid ayah range");
+  res.json(
+    await rows(
+      `SELECT h.body,h.body_en FROM toc t JOIN hadiths h ON h.bookId=t.bookId AND h.h1=t.h1
+    WHERE t.id=? AND t.bookId=0 AND h.numInChapter BETWEEN ? AND ? ORDER BY h.numInChapter`,
+      [heading, start, end],
+    ),
+  );
+});
+contentEditing.get("/intro-drafts/:bookId", async (req, res) => {
+  res.json(
+    await rows(
+      `SELECT t.id,t.title,t.title_en FROM toc t WHERE t.bookId=? AND ${bookIntro}
+    AND COALESCE(TRIM(t.intro),'')='' AND COALESCE(TRIM(t.intro_en),'')='' ORDER BY t.h2,t.ordinal,t.id`,
+      [req.params.bookId],
+    ),
+  );
+});
+const route = "/:kind/:id";
+function target(kind: string, id: string) {
+  if (
+    !Object.hasOwn(specs, kind) ||
+    (!(kind === "book" && id === "0") && !/^[1-9]\d{0,19}$/.test(id))
+  )
+    throw new HttpError(400, "Unknown content record");
+  const { table, fields } = specs[kind as keyof typeof specs];
+  const explanation = kind === "sharh" || kind === "headingSharh";
+  const item = table === "hadiths";
+  const joins = explanation
+    ? sharhJoin
+    : item
+      ? "JOIN books b ON b.id=s.bookId"
+      : "";
+  const owner =
+    explanation || item ? "b.id" : kind === "book" ? "s.id" : "s.bookId";
+  const condition =
+    kind === "ayah"
+      ? " AND b.type='quran'"
+      : kind === "item"
+        ? " AND b.type IN ('hadith','sirah','history')"
+        : "";
+  const select = `SELECT ${fields.map((f) => "s." + f).join(",")},${owner} ownerId
+    FROM ${table} s ${joins} WHERE s.id=?${condition}`;
+  return { table, fields, select };
+}
+contentEditing.get(route, async (req, res) => {
+  const { kind, id } = req.params;
+  const { select } = target(kind, id);
+  const { ownerId, ...fields } = required((await rows(select, [id]))[0]);
+  res.json({ fields });
+});
+contentEditing.patch(route, async (req, res) => {
+  const { kind, id } = req.params;
+  const { table, fields, select } = target(kind, id);
+  const { changes } = req.body || {};
+  if (
+    !Array.isArray(changes) ||
+    !changes.length ||
+    changes.length > fields.length ||
+    new Set(changes.map((c) => c?.field)).size !== changes.length ||
+    changes.some(
+      (c) =>
+        !fields.includes(c?.field) ||
+        typeof c.value !== "string" ||
+        !(c.original === null || typeof c.original === "string"),
+    )
+  )
+    throw new HttpError(400, "Invalid content fields");
+  const { prepareEditIndex, queueEditIndex, runEditIndex } = await import(
+    "../search/contentIndex.js"
+  );
+  const { editScope } = await import("../search/editScope.js");
+  await prepareEditIndex();
+  const scope = await editScope(kind, id);
+  const conn = await pool.getConnection();
+  let job: string;
+  let quranHeading = false;
+  try {
+    await conn.beginTransaction();
+    const audited = ["toc", "hadiths", "hadiths_virtual"].includes(table);
+    const [records] = await conn.execute<RowDataPacket[]>(
+      select + " FOR UPDATE",
+      [id],
+    );
+    const record = required(records[0]);
+    quranHeading = kind === "heading" && Number(record.ownerId) === 0;
+    const writes = changes.filter((c) => record[c.field] !== c.value);
+    if (writes.some((c) => record[c.field] !== c.original))
+      throw new HttpError(
+        409,
+        "Another editor changed this field. Copy your draft before reopening the editor.",
+      );
+    if (writes.length) {
+      if (kind === "commentary") {
+        const [owners] = await conn.execute<RowDataPacket[]>(
+          "SELECT format FROM books WHERE id=?",
+          [record.ownerId],
+        );
+        const formats = String(owners[0]?.format || "md")
+          .split(",")
+          .map((f) => f.trim());
+        const tafsir = shared("./lib/Tafsir");
+        for (const lang of ["en", "ar"]) {
+          const suffix = lang === "en" ? "_en" : "";
+          const text = writes.find((c) => c.field === "text" + suffix);
+          const format =
+            formats
+              .find((f) => f.startsWith(lang + ":"))
+              ?.slice(lang.length + 1) ||
+            formats.find((f) => !f.includes(":")) ||
+            "md";
+          if (!text || format !== "md") continue;
+          const field = "footnotes" + suffix;
+          const notes = writes.find((c) => c.field === field);
+          const normalized = tafsir.renumberMarkdownFootnotes(
+            text.value,
+            notes?.value ?? record[field],
+          );
+          text.value = normalized.text;
+          if (notes) notes.value = normalized.footnotes;
+          else if (normalized.footnotes !== (record[field] || ""))
+            writes.push({ field, value: normalized.footnotes });
+        }
+      }
+      const assignments = writes.map((c) => c.field + "=?");
+      const values = writes.map((c) => c.value);
+      const body = writes.find((c) => c.field === "body_en");
+      if (kind === "item" && body) {
+        assignments.push(
+          "text_en=IF(EXISTS(SELECT 1 FROM books b WHERE b.id=hadiths.bookId AND b.type IN ('sirah','history')),?,text_en)",
+        );
+        values.push(body.value);
+      }
+      if (kind === "commentary") assignments.push("lastmod=CURRENT_TIMESTAMP");
+      if (audited) {
+        assignments.push("lastfixed=CURRENT_TIMESTAMP", "lastmod_user=?");
+        values.push((req as typeof req & { user: { uid: string } }).user.uid);
+      }
+      if (kind === "sharh" || kind === "headingSharh")
+        assignments.push("content_updated_at=CURRENT_TIMESTAMP");
+      await conn.execute(
+        `UPDATE ${table} SET ${assignments.join(",")} WHERE id=?`,
+        [...values, id],
+      );
+      await conn.execute(
+        "UPDATE books SET content_lastmod=CURRENT_TIMESTAMP WHERE id=?",
+        [record.ownerId],
+      );
+    }
+    job = await queueEditIndex(conn, scope, { kind, id, structural: false });
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+  try {
+    if (kind === "book") await refreshBookCatalog();
+    if (quranHeading) {
+      shared("./lib/QuranTocSubdivisions").invalidateAll();
+      await shared("./lib/Surahs").load();
+    }
+    res.json({ saved: true, refreshPending: !(await runEditIndex(job)) });
+  } catch (err) {
+    console.error(
+      "Content refresh failed",
+      kind,
+      id,
+      err instanceof Error ? err.name : "Error",
+    );
+    res.json({ saved: true, refreshPending: true });
+  }
+});

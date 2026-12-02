@@ -2,7 +2,7 @@ import type { Row } from "../../shared/data";
 import { html } from "../../shared/text";
 import { printReading } from "../reader/print-reading";
 import { notebookJson } from "./notebook-request";
-import markdownStyles from "../../../../../hadithdb/public/static/css/markdown-content.css?raw";
+import markdownStyles from "./markdown-content.css?raw";
 import printStyles from "./note-print.css?raw";
 
 export async function printNote(note: Row, markdown: string, current: () => boolean) {

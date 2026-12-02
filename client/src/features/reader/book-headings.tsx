@@ -1,3 +1,7 @@
+import { ActionMenu } from "../admin/action-menu";
+import { RecordAction } from "../admin/record-action";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
 import { chapterNumber } from "./book-heading-number";
 export { chapterNumber } from "./book-heading-number";
 import { For, Show, Suspense } from "solid-js";
@@ -37,6 +41,7 @@ export function ChapterHeading(p: {
   commentary?: string;
   continued?: boolean;
   contextOnly?: boolean;
+  adminActions?: import("solid-js").JSX.Element;
   language?: ColumnLanguage;
   languageControls?: () => import("solid-js").JSX.Element;
   children?: import("solid-js").JSX.Element;
@@ -61,12 +66,12 @@ export function ChapterHeading(p: {
           <div class="passage-columns chapter-introduction" id={(p.commentary ? p.commentary + "-" : "") + "note-intro-" + h().id}>
             <Show when={h().intro_en}>
               <section lang="en">
-                <PassageText lang="en" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-en"} body={h().intro_en} />
+                <InlineText block kind="heading" id={h().id} field="intro_en"><PassageText lang="en" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-en"} body={h().intro_en} /></InlineText>
               </section>
             </Show>
             <Show when={h().intro}>
               <section lang="ar" dir="rtl">
-                <PassageText lang="ar" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-ar"} body={h().intro} />
+                <InlineText block kind="heading" id={h().id} field="intro"><PassageText lang="ar" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-ar"} body={h().intro} /></InlineText>
               </section>
             </Show>
           </div>
@@ -86,6 +91,18 @@ export function ChapterHeading(p: {
       data-reading-heading={h().id}
       id={(p.commentary ? p.commentary + "-" : "") + "heading-" + h().id}
     >
+      <ActionMenu label="Heading actions" edge>
+      <ContentEditor kind="heading" id={h().id}/>
+      <RecordAction kind="heading" id={h().id} op="toc.revise" icon="arrow-repeat" label="Revise introduction"/>
+      <Show when={p.book.type === "hadith" || p.book.type === "sirah"}>
+        <ContentEditor kind="heading" id={h().id} action="hdith_toc_sharh.add" icon="plus" actionLabel="Add heading explanation"/>
+        <Show when={Number(h().level) >= 2}>
+          <ContentEditor kind="heading" id={h().id} action="toc.start" icon="signpost-split" actionLabel="Starting reference"/>
+          <ContentEditor kind="heading" id={h().id} action="toc.start0" icon="list-nested" actionLabel="Starting sort number"/>
+        </Show>
+      </Show>
+        {p.adminActions}
+      </ActionMenu>
       <Show when={!p.hideTitle}>
         <div class="passage-heading passage-section-heading">
           <Show when={english()}>
@@ -95,7 +112,7 @@ export function ChapterHeading(p: {
                 when={chapter()}
                 fallback={
                   <h3>
-                    <Show when={p.commentary} fallback={<>{number()} {english()}</>}><a href={url()}>{number()} {english()}</a></Show>{" "}
+                    <InlineText kind="heading" id={h().id} field="title_en"><Show when={p.commentary} fallback={<>{number()} {english()}</>}><a href={url()}>{number()} {english()}</a></Show>{" "}</InlineText>
                     <Show when={p.continued}>
                       <small>(contd …)</small>
                     </Show>
@@ -103,9 +120,9 @@ export function ChapterHeading(p: {
                 }
               >
                 <h2>
-                  <a href={url()}>
+                  <InlineText kind="heading" id={h().id} field="title_en"><a href={url()}>
                     {number()}. {english()}
-                  </a>
+                  </a></InlineText>
                 </h2>
               </Show>
               <Show when={chapter()}>{inlineActions()}</Show>
@@ -116,14 +133,14 @@ export function ChapterHeading(p: {
               when={chapter()}
               fallback={
                 <h3>
-                  <Show when={p.commentary} fallback={<>{arabicNumber()} <span>{h().title}</span></>}><a href={url()}>{arabicNumber()} <span>{h().title}</span></a></Show>
+                  <InlineText kind="heading" id={h().id} field="title"><Show when={p.commentary} fallback={<>{arabicNumber()} <span>{h().title}</span></>}><a href={url()}>{arabicNumber()} <span>{h().title}</span></a></Show></InlineText>
                 </h3>
               }
             >
               <h2>
-                <a href={url()}>
+                <InlineText kind="heading" id={h().id} field="title"><a href={url()}>
                   {arabicNumber()}۔ {h().title}
-                </a>
+                </a></InlineText>
               </h2>
             </Show>
             <Show when={!english()}>{inlineActions()}</Show>
@@ -138,6 +155,7 @@ export function ChapterHeading(p: {
       </Show>
       <Show when={!p.continued && !p.contextOnly && h().explanations?.length}>
         <section class="chapter-explanation" aria-label="Heading explanations">
+          <Show when={h().explanations?.length > 1}><ContentEditor kind="heading" id={h().id} action="hdith_toc_sharh.reorder" icon="list-ol" actionLabel="Reorder heading explanations"/></Show>
           <header class="passage-heading passage-section-heading">
             <h3>Explanations</h3><h3 lang="ar" dir="rtl">الشروح</h3>
           </header>

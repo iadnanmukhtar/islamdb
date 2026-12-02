@@ -97,7 +97,7 @@ export async function reader(
       `SELECT COUNT(*) n FROM hadiths WHERE bookId=? AND h1=? AND ${withinGroup}`,
       [owner.id, chapter, ...bounds, item.ordinal, item.id],
     );
-    const size = page.explicitLimit ? page.size : Number(settings.search?.itemsPerPage || 50);
+    const size = page.explicitLimit ? page.size : settings.search.itemsPerPage;
     const offset = Math.floor(Number(position.n) / size) * size;
     const path = new URL(group.href, "http://localhost");
     const readingPage = await contents(owner.alias, path.pathname.split("/").slice(2), {

@@ -1115,7 +1115,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
       if(Array.from(event.clipboardData?.items || []).some(item=>item.kind==='file' && item.type.startsWith('image/'))) {
         toSource();source.dispatchEvent(new ClipboardEvent('paste',{clipboardData:event.clipboardData,bubbles:true,cancelable:true}));return;
       }
-      const markdown=event.clipboardData.getData('text/x-hadithdb-markdown');
+      const markdown=event.clipboardData.getData('text/x-hadithdb-markdown') || event.clipboardData.getData('text/x-islamdb-markdown');
       const html=event.clipboardData.getData('text/html');
       if(markdown || html){
         const formatted=renderContent(markdown || serialize(clipboardDocument(html)));

@@ -16,14 +16,21 @@ test("crawler HTML identifies the selected Quran translation before hydration", 
 test("the tab title, canonical and sharing fields follow catalog navigation and Back", async ({ page, baseURL }) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/books?tafsir");
+  const catalogId = async () => {
+    const json = await page.locator('head script[type="application/ld+json"]').textContent();
+    return JSON.parse(json!)["@graph"][1].mainEntity["@id"];
+  };
+  await expect.poll(catalogId).toBe(baseURL + "/books?tafsir#catalog");
   const canonical = page.locator('link[rel="canonical"]');
   await expect(canonical).toHaveAttribute("href", baseURL + "/books?tafsir");
   await page.locator('a[href="/books?sharh"]:visible').first().click();
   await expect(canonical).toHaveAttribute("href", baseURL + "/books?sharh");
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Hadith Unlocked | Hadith Explanations");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Hadith Unlocked | Hadith explanations");
+  await expect.poll(catalogId).toBe(baseURL + "/books?sharh#catalog");
   await page.goBack();
+  await expect.poll(catalogId).toBe(baseURL + "/books?tafsir#catalog");
   await expect(canonical).toHaveAttribute("href", baseURL + "/books?tafsir");
-  await expect(page).toHaveTitle("Hadith Unlocked | Tafsir Books");
+  await expect(page).toHaveTitle("Hadith Unlocked | Tafsir books");
 });
 
 for (const path of ["/community/p/03b0f1a0-f5f1-454b-9f84-724997231639", "/blog/Iddah%20and%20Mourning"]) {
@@ -60,4 +67,46 @@ test("robots and sitemap discovery reach public content and its covers", async (
   expect(alias.status()).toBe(301);
   expect(new URL(alias.headers().location, baseURL).pathname).toBe("/books");
   expect(new URL(alias.headers().location, baseURL).search).toBe("?tafsir");
+});
+
+test("crawler HTML connects the catalog, hadith and section to one work", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
+  async function entity(path: string) {
+    await page.goto(path);
+    const graph = JSON.parse(await page.locator('head script[type="application/ld+json"]').innerText())["@graph"];
+    return graph.find((node: { mainEntity?: unknown }) => node.mainEntity).mainEntity;
+  }
+  const catalog = await entity("/books?hadith");
+  const listed = catalog.itemListElement.find((entry: { item: { url: string } }) => entry.item.url === baseURL + "/bukhari").item;
+  const book = await entity("/bukhari");
+  expect(listed["@id"]).toBe(book["@id"]);
+  expect(book.sameAs).toBe("https://www.wikidata.org/entity/Q1023470");
+  const hadith = await entity("/bukhari:100");
+  const section = await entity("/bukhari/3/34");
+  expect(hadith.isPartOf["@id"]).toBe(section["@id"]);
+  expect(section.isPartOf["@type"]).toBe("Chapter");
+  expect(section.isPartOf.isPartOf["@id"]).toBe(book["@id"]);
+  expect(section.isPartOf.isPartOf.author["@id"]).toBe(book.author["@id"]);
+  const translation = await entity("/quran:2:255");
+  expect(translation.translationOfWork["@id"]).toBe((await entity("/quran/translations/quran:2:255"))["@id"]);
+  expect(translation.translationOfWork.isPartOf.isPartOf.sameAs).toBe("https://www.wikidata.org/entity/Q428");
+  expect((await entity("/quran/2"))["@id"]).toBe(translation.translationOfWork.isPartOf["@id"]);
+  await page.goto("/settings");
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
+  await page.close();
+});
+
+test("the Quran translation revision stays in the reading column at both rail layouts", async ({ page }) => {
+  await page.goto("/quran/translations/quran:6:82");
+  const caption = page.locator(".page-updated");
+  const modified = await page.locator('meta[property="og:updated_time"]').getAttribute("content");
+  expect(modified).toBeTruthy();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(caption).toHaveCount(1);
+    await expect(caption).toBeVisible();
+    await expect(page.locator("section.col-lg > .page-updated")).toHaveCount(1);
+    await expect(caption).toHaveCSS("text-transform", "none");
+    await expect(caption.locator("time")).toHaveAttribute("datetime", modified!);
+  }
 });

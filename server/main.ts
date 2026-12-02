@@ -1,12 +1,15 @@
+import { startEditIndexWorker } from "./features/search/contentIndex.js";
 import { startPublicationNotifications, stopPublicationNotifications } from "./features/seo/publications.js";
 import { app } from "./app.js";
 import { pool } from "./db.js";
-const port = Number(process.env.PORT || 3005);
-const host = process.env.HOST || "127.0.0.1";
+import { host as configuredHost, apiPort } from "#settings";
+const stopEditIndexWorker = startEditIndexWorker();
+const port = Number(process.env.PORT || apiPort);
+const host = process.env.HOST || configuredHost;
 const server = app.listen(port, host, (error) => {
   if (error) throw error;
   startPublicationNotifications();
   console.log(`IslamDB API http://${host}:${port}/api/v1`);
 });
 for (const signal of ["SIGINT", "SIGTERM"])
-  process.once(signal, () => { stopPublicationNotifications(); server.close(() => void pool.end()); });
+  process.once(signal, () => { stopPublicationNotifications(); stopEditIndexWorker(); server.close(() => void pool.end()); });

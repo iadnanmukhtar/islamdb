@@ -18,12 +18,14 @@ export function verseEnding(verse: Row) {
   );
 }
 
+export const verseField = (verse:Row) => verse[script()] ? script() : "body";
+
 export function ArabicVerse(p: {
   verse: Row;
   words?: Row[];
   marker?: boolean;
 }) {
-  const field = () => (p.verse[script()] ? script() : "body");
+  const field = () => verseField(p.verse);
   const tokens = createMemo(() => {
     let body: string = p.verse[field()] || "";
     if (field() === "body_indopak")

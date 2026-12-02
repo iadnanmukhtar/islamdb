@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { join } from "node:path";
-import { HttpError, rows } from "../../db.js";
+import { HttpError, rows, settings } from "../../db.js";
 import { shared } from "../../shared.js";
 import { publicPosts, published } from "../search/sources.js";
 
@@ -11,11 +10,13 @@ function escapeXml(value: string) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+const publication = settings.publication;
+
 export async function publicationFeed(requestOrigin?: unknown) {
-  const url = URL.parse(String(process.env.ISLAMDB_PUBLIC_ORIGIN || requestOrigin));
+  const url = URL.parse(String(publication.publicOrigin || requestOrigin));
   if (!url || !["http:", "https:"].includes(url.protocol)) throw new HttpError(400, "Invalid feed origin");
   const topic = url.origin + "/feed.atom";
-  const hub = process.env.ISLAMDB_WEBSUB_HUB;
+  const hub = publication.websubHub;
   const items = await rows(`SELECT p.id,p.guid,l.slug,a.handle,a.name,a.custom_name,
     p.public_title,p.public_subtitle,p.published_at,COALESCE(p.public_updated_at,p.published_at) updated
     FROM ${publicPosts} WHERE ${published} AND p.published_at IS NOT NULL
@@ -93,9 +94,9 @@ export function publicationWorker(topic: string, hub: string, directory: string,
 
 let worker: ReturnType<typeof publicationWorker> | undefined;
 export function startPublicationNotifications() {
-  const origin = process.env.ISLAMDB_PUBLIC_ORIGIN, hub = process.env.ISLAMDB_WEBSUB_HUB;
+  const origin = publication.publicOrigin, hub = publication.websubHub;
   if (origin && hub) worker = publicationWorker(new URL("/feed.atom", origin).href, hub,
-    process.env.ISLAMDB_STATE_DIR || join(homedir(), ".islamdb"), publicationFeed);
+    publication.stateDir, publicationFeed);
 }
 export function publicationsChanged() { worker?.changed(); }
 export function stopPublicationNotifications() { worker?.stop(); }

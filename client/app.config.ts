@@ -9,7 +9,8 @@ mkdirSync(vendor, { recursive: true });
 copyFileSync(resolvePackage.resolve("bootstrap/dist/css/bootstrap.min.css"), new URL("bootstrap.min.css", vendor));
 
 const app = defineConfig({
-  server: { preset: "node-server", routeRules:{"/.well-known/webfinger":{proxy:"/webfinger-protocol"}} },
+  server: { preset: "node-server" },
+  vite: { server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/settings.json", ...(process.env.ISLAMDB_SETTINGS ? [process.env.ISLAMDB_SETTINGS] : [])] } } },
   middleware: "./src/middleware.ts",
   serialization: { mode: "json" },
 });

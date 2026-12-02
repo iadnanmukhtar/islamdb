@@ -1,0 +1,389 @@
+import { expect, test } from "@playwright/test";
+
+for (const width of [390, 1440]) {
+  test(`hadith editor submits one bilingual draft and preserves it on conflict at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.addInitScript(() => {
+      sessionStorage.setItem("sunnah-seen", "1");
+      sessionStorage.setItem(
+        "islamdb-session",
+        JSON.stringify({ uid: "editor", token: "fixture" }),
+      );
+      localStorage.setItem("hadithdb_edit_mode", "1");
+    });
+    await page.route("**/api/v1/login/session", (r) =>
+      r.fulfill({ json: { user: { uid: "editor", admin: true } } }),
+    );
+    await page.route("**/api/v1/account/admin-link", (r) =>
+      r.fulfill({ json: { href: "/admin" } }),
+    );
+    let saves = 0;
+    await page.route("**/api/v1/admin/content/item/*", async (r) => {
+      if (r.request().method() === "GET")
+        return r.fulfill({
+          json: {
+            fields: {
+              body_en: "English source",
+              body: "النص",
+              footnote_en: null,
+              footnote: null,
+            },
+          },
+        });
+      expect(r.request().postDataJSON()).toEqual({
+        changes: [{ field: "body", original: "النص", value: "نص جديد" },
+          { field: "footnote_en", original: null, value: "Source note" }],
+      });
+      saves++;
+      await r.fulfill({
+        status: 409,
+        json: { error: "Another editor changed this field." },
+      });
+    });
+    await page.goto("/bukhari:100");
+    const trigger = page
+      .getByRole("button", { name: "Edit hadith", exact: true })
+      .first();
+    await page.getByRole("button", {name:"Passage actions",exact:true}).first().click();
+    await trigger.click();
+    const panel = page.getByRole("dialog", { name: "Edit hadith", exact: true });
+    await expect(panel.getByLabel("English text", {exact:true})).toHaveValue("English source");
+    const arabic = panel.getByLabel("Arabic text", {exact:true});
+    await expect(arabic).toHaveAttribute("dir", "rtl");
+    await arabic.fill("نص جديد");
+    const footnote = panel.getByLabel("English footnotes", {exact:true});
+    await expect(panel.getByRole("combobox")).toHaveCount(0);
+    await footnote.fill("Source note");
+    await expect(arabic).toHaveValue("نص جديد");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(panel.getByRole("alert")).toContainText("Another editor");
+    await expect(arabic).toHaveValue("نص جديد");
+    await expect(footnote).toHaveValue("Source note");
+    const box = await panel.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await expect(panel).toHaveCount(0);
+    await page.getByRole("button", {name:"Passage actions",exact:true}).first().click();
+    await trigger.click();
+    await expect(panel.getByLabel("Arabic text", {exact:true})).toHaveValue("النص");
+    expect(saves).toBe(1);
+  });
+}
+
+test("edit mode alone grants no access to corpus editing", async ({
+  page,
+  request,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("hadithdb_edit_mode", "1"),
+  );
+  await page.goto("/bukhari:100");
+  await expect(page.locator(".hadith-record").first()).toBeVisible();
+  await expect(page.locator(".content-editor")).toHaveCount(0);
+  const denied = await request.get("/api/v1/admin/content/book/0");
+  expect(denied.status()).toBe(401);
+});
+
+for (const width of [390, 1440]) {
+  test(`edits the visible passage in place at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.addInitScript(() => {
+      sessionStorage.setItem("sunnah-seen", "1");
+      sessionStorage.setItem(
+        "islamdb-session",
+        JSON.stringify({ uid: "editor", token: "fixture" }),
+      );
+      localStorage.setItem("hadithdb_edit_mode", "1");
+    });
+    await page.route("**/api/v1/login/session", (r) =>
+      r.fulfill({ json: { user: { uid: "editor", admin: true } } }),
+    );
+    await page.route("**/api/v1/account/admin-link", (r) =>
+      r.fulfill({ json: { href: "/admin" } }),
+    );
+    let saves = 0;
+    let revised = false;
+    await page.route("**/api/v1/pages/bukhari:100*", async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      if (saves)
+        data.item.body_en = revised ? "Revised source" : "Edited source";
+      return route.fulfill({ response, json: data });
+    });
+    await page.route("**/api/v1/admin/content/actions/item/*", (route) => {
+      const id = new URL(route.request().url()).pathname.split("/").pop();
+      if (route.request().method() === "GET")
+        return route.fulfill({
+          json: {
+            actions: [{ op: "hadith.revise", id, fields: [] }],
+            revision: "",
+          },
+        });
+      expect(route.request().postDataJSON()).toEqual({
+        op: "hadith.revise",
+        id,
+        values: {},
+        revision: "",
+      });
+      revised = true;
+      return route.fulfill({ json: { code: 200 } });
+    });
+    await page.route("**/api/v1/admin/content/item/*", (r) => {
+      if (r.request().method() === "GET")
+        return r.fulfill({
+          json: { fields: { body_en: "Source", body: "نص" } },
+        });
+      expect(r.request().postDataJSON()).toEqual({
+        changes: [
+          { field: "body_en", original: "Source", value: "Edited source" },
+        ],
+      });
+      saves++;
+      return r.fulfill({ json: { saved: true, refreshPending: true } });
+    });
+    await page.goto("/bukhari:100");
+    const article = page.locator("#reading .hadith-record").first();
+    const pencil = article
+      .getByRole("button", { name: "Edit English text", exact: true })
+      .first();
+    await expect(pencil).toHaveAttribute("title", "Edit English text");
+    const ink = () =>
+      pencil
+        .locator("i")
+        .evaluate((i) => getComputedStyle(i, "::before").backgroundColor);
+    expect(await ink()).toBe("rgb(112, 64, 163)");
+    await page.evaluate(() =>
+      document.documentElement.setAttribute("data-bs-theme", "dark"),
+    );
+    expect(await ink()).toBe("rgb(206, 165, 250)");
+    await pencil.scrollIntoViewIfNeeded();
+    const region = article
+      .locator("section[lang=en] .inline-source-block")
+      .first();
+    const before = await region.boundingBox();
+    await page.evaluate(() => {
+      document.body.dataset.readerInstance = "kept";
+    });
+    await region
+      .locator(".inline-source-original")
+      .locator("p")
+      .first()
+      .click();
+    const active = article.locator(".inline-source-editing");
+    await expect(active.getByRole("textbox")).toBeFocused();
+    await expect(active.getByRole("button",{name:"Switch to Markdown editing"})).toBeVisible();
+    await active.getByRole("button",{name:"Switch to Markdown editing"}).click();
+    await expect(active.locator("textarea")).toBeVisible();
+    await active.getByRole("button",{name:"Switch to formatted editing"}).click();
+    await expect(article.locator(".content-editor-panel")).toHaveCount(0);
+    const editingBox = await region.boundingBox();
+    expect(Math.abs(editingBox!.height - before!.height)).toBeLessThan(2);
+    await active.getByRole("textbox").fill("Edited source");
+    const scrollBefore = await page.evaluate(() => scrollY);
+    await active.getByRole("button", { name: "Save" }).click();
+    await expect(active).toHaveCount(0);
+    await expect(region).toContainText("Edited source");
+    await expect(region.getByRole("status")).toContainText("Reindex queued");
+    expect(
+      await page.evaluate(() => document.body.dataset.readerInstance),
+    ).toBe("kept");
+    expect(
+      Math.abs((await page.evaluate(() => scrollY)) - scrollBefore),
+    ).toBeLessThan(3);
+    expect(saves).toBe(1);
+    await article.getByRole("button", {name:"Passage actions"}).click();
+    await article
+      .getByRole("button", { name: "Revise Arabic and English", exact: true })
+      .click();
+    await expect(region).toContainText("Revised source");
+    expect(
+      await page.evaluate(() => document.body.dataset.readerInstance),
+    ).toBe("kept");
+  });
+}
+
+test("editing a TOC title keeps its chapter expanded and its link in place", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem(
+      "islamdb-session",
+      JSON.stringify({ uid: "editor", token: "fixture" }),
+    );
+    localStorage.setItem("hadithdb_edit_mode", "1");
+  });
+  await page.route("**/api/v1/login/session", (r) =>
+    r.fulfill({ json: { user: { uid: "editor", admin: true } } }),
+  );
+  await page.route("**/api/v1/account/admin-link", (r) =>
+    r.fulfill({ json: { href: "/admin" } }),
+  );
+  let saved = false;
+  await page.route("**/api/v1/admin/content/heading/*", (r) => {
+    if (r.request().method() === "GET")
+      return r.fulfill({ json: { fields: { title_en: "Before" } } });
+    saved = true;
+    return r.fulfill({ json: { saved: true } });
+  });
+  await page.route("**/api/v1/reader/hadith/bukhari/outline", async (r) => {
+    const response = await r.fetch(),
+      data = await response.json();
+    if (saved) data.items[0].title_en = "Updated chapter";
+    return r.fulfill({ response, json: data });
+  });
+  await page.goto("/bukhari");
+  const row = page.locator('tr.chapter[data-chapter="1"]').first();
+  const toggle = row.locator("button[aria-expanded]").first();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const title = row.locator("td[lang=en] .inline-source-original a").first();
+  await title.click();
+  const box = row.getByRole("textbox", { name: "Edit English title" });
+  await box.fill("Updated chapter");
+  await toggle.focus();
+  await expect(title).toHaveText("Updated chapter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(new URL(page.url()).pathname).toBe("/bukhari");
+});
+
+test("replacing a virtual source refreshes the mounted collection entry", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem(
+      "islamdb-session",
+      JSON.stringify({ uid: "editor", token: "fixture" }),
+    );
+    localStorage.setItem("hadithdb_edit_mode", "1");
+  });
+  await page.route("**/api/v1/login/session", (r) =>
+    r.fulfill({ json: { user: { uid: "editor", admin: true } } }),
+  );
+  await page.route("**/api/v1/account/admin-link", (r) =>
+    r.fulfill({ json: { href: "/admin" } }),
+  );
+  let replaced = "";
+  await page.route("**/api/v1/admin/content/actions/virtual/*", (r) => {
+    const id = new URL(r.request().url()).pathname.split("/").pop()!;
+    if (r.request().method() === "GET")
+      return r.fulfill({
+        json: {
+          revision: "fixture",
+          actions: [
+            {
+              op: "hadith_virtual.replace_selected",
+              id,
+              label: "Replace source hadith",
+              fields: [
+                {
+                  key: "reference",
+                  label: "Original hadith reference",
+                  type: "reference",
+                  value: "",
+                },
+              ],
+            },
+          ],
+        },
+      });
+    expect(r.request().postDataJSON().values.reference).toBe("bukhari:100");
+    replaced = id;
+    return r.fulfill({ json: { code: 200 } });
+  });
+  await page.route("**/api/v1/pages/riyad/1/1*", async (r) => {
+    const response = await r.fetch(),
+      data = await response.json();
+    const changed = data.items.find(
+      (item: { virtualId: number }) => String(item.virtualId) === replaced,
+    );
+    if (changed) changed.body_en = "Replacement narration";
+    return r.fulfill({ response, json: data });
+  });
+  await page.goto("/riyad/1/1");
+  await page.getByRole("button", {name:"Passage actions",exact:true}).first().click();
+  await page
+    .getByRole("button", { name: "Replace source hadith" })
+    .first()
+    .click();
+  const panel = page.getByRole("dialog", { name: "Replace source hadith" });
+  await panel.getByLabel("Original hadith reference").fill("bukhari:100");
+  await page.evaluate(() => (document.body.dataset.instance = "kept"));
+  const top = await page.evaluate(() => scrollY);
+  await panel.getByRole("button", { name: "Replace source hadith" }).click();
+  await expect(
+    page.getByText("Replacement narration", { exact: true }).first(),
+  ).toBeVisible();
+  expect(await page.evaluate(() => document.body.dataset.instance)).toBe(
+    "kept",
+  );
+  expect(Math.abs((await page.evaluate(() => scrollY)) - top)).toBeLessThan(4);
+});
+
+for (const width of [390, 1440]) {
+  test(`similar hadith actions use the displayed pair at ${width}px`, async ({page}) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.addInitScript(() => {
+      sessionStorage.setItem("sunnah-seen", "1");
+      sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: "editor", token: "fixture" }));
+      localStorage.setItem("hadithdb_edit_mode", "1");
+    });
+    await page.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"editor",admin:true}}}));
+    await page.route("**/api/v1/account/admin-link", r => r.fulfill({json:{href:"/admin"}}));
+    const original = await (await page.request.get("/api/v1/pages/bukhari:100")).json();
+    let parent = String(original.item.id), reference = original.similar.find((row: {similarCandidate:boolean}) => row.similarCandidate).internal_ref, state = "candidate";
+    await page.route("**/api/v1/pages/bukhari:100*", async r => {
+      const response = await r.fetch(), data = await response.json();
+      parent = String(data.item.id);
+      const match = data.similar[0];
+      reference = match.internal_ref;
+      if (state === "removed") data.similar = [];
+      else match.similarCandidate = state === "candidate";
+      await r.fulfill({response, json:data});
+    });
+    await page.route("**/api/v1/admin/content/actions/item/*", async r => {
+      expect(new URL(r.request().url()).pathname.split("/").pop()).toBe(parent);
+      if (r.request().method() === "GET") return r.fulfill({json:{revision:"fixture", actions:
+        ["add", "demote", "del"].map(op => ({ op: "hadiths_sim." + op, id: parent, label:op,
+          destructive: op !== "add", fields:[{key:"reference",label:"Original hadith reference",type:"reference",value:""}] }))}});
+      const {op,values} = r.request().postDataJSON();
+      expect(values.reference).toBe(reference);
+      state = op.endsWith(".add") ? "confirmed" : op.endsWith(".demote") ? "candidate" : "removed";
+      return r.fulfill({json:{code:200}});
+    });
+    await page.route("**/api/v1/admin/content/hadith-picker?*", r => r.fulfill({json:[
+      { id:original.similar[0].id, ref:reference, fragment:"Matching source text" },
+    ]}));
+    page.on("dialog", dialog => dialog.accept());
+    await page.goto("/bukhari:100");
+    const section = page.locator("#similar");
+    // The server-rendered initial page uses the real candidates. Reader refreshes use the fixture.
+    const record = section.locator(".hadith-similar-record").first();
+    const menu = record.getByRole("button", {name:"Passage actions"});
+    await menu.scrollIntoViewIfNeeded();
+    const top = (await menu.boundingBox())!.y;
+    await page.evaluate(() => { document.body.dataset.instance = "kept"; });
+    async function choose(label: string) {
+      await menu.click();
+      await record.getByRole("button", {name:label,exact:true}).click();
+    }
+    await choose("Mark as similar");
+    await expect(record.locator('[title="Mark as candidate"]')).toBeAttached();
+    expect(Math.abs((await menu.boundingBox())!.y - top)).toBeLessThan(5);
+    await choose("Mark as candidate");
+    await expect(record.locator('[title="Mark as similar"]')).toBeAttached();
+    await choose("Remove association");
+    await expect(section.locator(".hadith-similar-record")).toHaveCount(0);
+    await section.locator("h2 .admin-action-toggle").first().click();
+    await section.getByRole("button",{name:"Add similar hadith"}).click();
+    const picker = page.getByRole("dialog",{name:"Add similar hadith"});
+    await picker.getByRole("searchbox").fill("matching text");
+    await picker.getByRole("button",{name:/Matching source text/}).click();
+    await expect(record.locator('[title="Mark as candidate"]')).toBeAttached();
+    expect(await page.evaluate(() => document.body.dataset.instance)).toBe("kept");
+  });
+}

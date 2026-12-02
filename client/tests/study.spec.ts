@@ -382,11 +382,11 @@ for (const width of [390, 1440]) {
     expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(titleBox.x);
     expect(iconBox.y + iconBox.height / 2).toBeGreaterThan(titleBox.y);
     expect(iconBox.y + iconBox.height / 2).toBeLessThan(titleBox.y + titleBox.height);
-    const more = explanation.getByRole("button", {name:/More|مزيد/}).first();
+    const more = explanation.getByRole("button", {name:/Read more|عرض المزيد/}).first();
     await more.click();
     await expect(explanation.locator(".reminder-explanation-body.expanded")).toHaveCount(2);
-    await expect(explanation.getByRole("button", {name:/Less|أقل/}).first()).toHaveAttribute("aria-expanded", "true");
-    await explanation.getByRole("button", {name:/Less|أقل/}).first().click();
+    await expect(explanation.getByRole("button", {name:/Show less|عرض أقل/}).first()).toHaveAttribute("aria-expanded", "true");
+    await explanation.getByRole("button", {name:/Show less|عرض أقل/}).first().click();
     await expect(details.locator('#also a[href="/ibnrajab50/1/1"]').first()).toBeVisible();
     await expect(details.locator('#also a[href="/ibnrajab50/1"]').first()).toBeVisible();
     const parallel = details.getByRole("link", {name:"ibnrajab50:11",exact:true});

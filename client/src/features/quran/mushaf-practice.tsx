@@ -1,6 +1,8 @@
+import { ActionMenu } from "../admin/action-menu";
+import { readerResource } from "../admin/reader-refresh";
+import { ContentEditor } from "../admin/content-editor";
 import { QuranNavigationTrigger } from "./quran-navigation-trigger";
 import { createLocationBookmarks } from "../account/location-bookmark";
-import { createRecitation } from "../memorization/recitation";
 import type { Recall } from "../memorization/recall";
 import { createPracticeAssessment } from "../memorization/practice-assessment";
 import { ReviewLauncher } from "../memorization/review-launcher";
@@ -40,7 +42,6 @@ export function MushafPage(p: {
   continuity?: boolean;
   recall?: Recall;
   showReviewFooter?: boolean;
-  recitationEnabled?: boolean;
   page: number;
   leaf?: boolean;
   openBook?: (n: number) => void;
@@ -107,7 +108,7 @@ export function MushafPage(p: {
             : p.words.some((w) => ref(w) === audio.currentRef())
               ? audio.currentRef()
               : "");
-  const [translation] = createResource(
+  const [translation] = readerResource(
     () =>
       translationRef() &&
       "/pages/quran/" +
@@ -130,7 +131,7 @@ export function MushafPage(p: {
   }
   let dialog!: HTMLDialogElement;
   let openAyah!: OpenAyahDialog;
-  const [alternate] = createResource(
+  const [alternate] = readerResource(
     () => {
       const refs = [...new Set(p.words.map(ref))];
       return refs.length && ["indo-pak", "warsh"].includes(edition())
@@ -171,7 +172,7 @@ export function MushafPage(p: {
       })
       .at(-1);
   };
-  const [headings] = createResource(
+  const [headings] = readerResource(
     () => !p.practice && [...new Set(p.words.map((w) => w.surah))].join(","),
     async (key) => {
       const outlines = await Promise.all(
@@ -482,10 +483,6 @@ export function MushafPage(p: {
         reveal,
       );
   }
-  const mic =
-    p.practice && !p.continuity
-      ? createRecitation(p.page, words, (items) => toggle(items, true))
-      : null;
   const allWordsVisible = () => shown().size === words().length;
   const Tools = () => (
     <div class="quran-practice-tools">
@@ -520,29 +517,6 @@ export function MushafPage(p: {
       <button aria-label="Reveal one ayah" onClick={() => turn(true)}>
         <Icon name="plus" />
       </button>
-      <Show when={mic && p.recitationEnabled}>
-        <button
-          aria-label={
-            mic!.recording() ? "Stop checking recitation" : "Check recitation"
-          }
-          aria-pressed={mic!.recording()}
-          disabled={mic!.starting()}
-          onClick={mic!.toggle}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            width="1em"
-            height="1em"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-          >
-            <rect x="9" y="2" width="6" height="13" rx="3" />
-            <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8" />
-          </svg>
-        </button>
-      </Show>
     </div>
   );
   return (
@@ -924,7 +898,6 @@ export function MushafPage(p: {
                               data-ayah={ref(w)}
                               class="quran-practice-word"
                               data-memorization-state={assessment?.record(ref(w))?.lifecycle_state}
-                              data-recitation={mic?.marks().get(id(w))}
                               classList={{
                                 concealed: !marker && !visible(w),
                                 "mudhakkir-learning-target":
@@ -961,7 +934,6 @@ export function MushafPage(p: {
         <Show when={p.practice && !p.continuity}>
           <footer class="quran-practice-footer" dir="ltr" lang="en">
             <Tools />
-            <span role="status">{mic?.message()}</span>
             <Show
               when={!p.recall}
               fallback={<span role="status">{assessment?.message()}</span>}
@@ -1135,6 +1107,10 @@ export function MushafPage(p: {
                 {token(w())}
               </p>
               <p>{w().source_meaning_en || w().meaning_en}</p>
+              <ActionMenu label="Ayah actions">
+              <ContentEditor kind="ayah" id={w().verseId} label={"ayah " + ref(w())}/>
+              <Show when={translationRef()===ref(w())}><ContentEditor kind="commentary" id={translation()?.id} label="translation"/></Show>
+              </ActionMenu>
               <div class="ui-toolbar d-flex flex-wrap align-items-center">
                 <button
                   onClick={() => {

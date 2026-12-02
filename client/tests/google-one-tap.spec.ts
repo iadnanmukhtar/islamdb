@@ -108,6 +108,6 @@ test("Mudhakkir landing presents the guide and opens progress after sign-in", as
     expect(await gallery.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(width === 390);
   }
   await landing.getByRole("button", { name: "Sign in with Google" }).click();
-  await expect(page.getByRole("heading", { name: "Memorization Progress" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Memorization progress" })).toBeVisible();
   await expect(landing).toHaveCount(0);
 });

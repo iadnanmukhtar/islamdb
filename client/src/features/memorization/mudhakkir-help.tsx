@@ -6,8 +6,8 @@ const topics = [
   ["fsrs", "Review timing"],
   ["limits", "Session limits"],
   ["surah-review", "Custom reviews"],
-  ["states", "Memorization states"],
-  ["grades", "Recall grades"],
+  ["states", "How well you know an ayah"],
+  ["grades", "Review grades"],
   ["settings", "Settings"],
 ];
 
@@ -17,8 +17,8 @@ export function MudhakkirHelp(props: { signed: boolean }) {
       <header class="ux-page-heading mudhakkir-help-heading">
         <img class="ux-app-icon" src="/static/img/quran/mudhakkir.svg" width="64" height="64" alt="" />
         <div>
-          <h1 class="ux-page-title">Mudhakkir Help</h1>
-          <p>Use Practice to learn a passage and Mudhakkir to decide when to review it again.</p>
+          <h1 class="ux-page-title">Mudhakkir help</h1>
+          <p>Learn a passage in Practice, then use Mudhakkir to review it from memory.</p>
           <div class="d-flex flex-wrap gap-2">
             <a class="btn btn-sm btn-primary" href="/quran/page/1?memorize">Open Practice</a>
             <a class="btn btn-sm btn-outline-secondary" href="/quran/review">

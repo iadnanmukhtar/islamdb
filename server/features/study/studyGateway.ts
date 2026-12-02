@@ -1,3 +1,6 @@
+import { refreshBookCatalog } from "../library/books.js";
+import { contentEditing } from "../reader/contentEditing.js";
+import { memorizationRoutes } from "./memorizationRoutes.js";
 import { blogArchive } from "../community/blogArchive.js";
 import { emailUnsubscribe } from "../community/emailUnsubscribe.js";
 import express, { type RequestHandler } from "express";
@@ -18,12 +21,7 @@ export function initialize() {
     globals.query = async (sql: string) => (await pool.query(sql))[0];
     globals.utils = shared("./lib/Utils");
     globals.arabic = shared("./lib/Arabic");
-    const books = await rows("SELECT * FROM books ORDER BY ordinal,id");
-    globals.books = books;
-    globals.commentaries = books.filter(
-      (b) => b.type === "tafsir" || b.type === "trans",
-    );
-    globals.booksByAlias = new Map(books.map((book) => [book.alias, book]));
+    await refreshBookCatalog();
     await shared("./lib/Surahs").load();
     // Legacy domain services call these two hooks after a committed publication.
     // Install the IslamDB backend before mounting any writer.
@@ -50,8 +48,9 @@ study.use(
 );
 const adminAccess = shared("./lib/AdminAccess");
 study.get("/account/admin-link", adminAccess.privateResponse, adminAccess.authorize, (_req, res) => {
-  res.json({ href: new URL("/admin", settings.site.url).href });
+  res.json({ href: "/admin" });
 });
+study.use("/admin/content", contentEditing);
 study.use(studyTools, emailUnsubscribe);
 study.get("/blog/archive", async (req, res) => {
   const user = await shared("./lib/GoogleAuth").verifyRequest(req);
@@ -93,10 +92,10 @@ study.use("/community", (req, res, next) => {
   }
   next();
 });
+study.use("/memorization", memorizationRoutes);
 const owners: Record<string, string> = {
   payments: "payments",
   notebook: "notebook",
-  memorization: "quranMemorization",
   community: "community",
   login: "login",
   "user-settings": "userSettings",

@@ -82,7 +82,9 @@ export async function promptGoogleSignIn() {
   catch (error) { setSignInError(error instanceof Error ? error.message : "Google sign-in could not open."); }
 }
 
+export const [accountEditMode, updateAccountEditMode] = createSignal(typeof window !== "undefined" && localStorage.getItem("hadithdb_edit_mode")==="1");
 export function setAccountEditMode(enabled: boolean) {
+  updateAccountEditMode(enabled);
   if (enabled) localStorage.setItem("hadithdb_edit_mode", "1");
   else localStorage.removeItem("hadithdb_edit_mode");
   document.cookie = enabled ? "editMode=1; Path=/; SameSite=Lax; Max-Age=2592000"

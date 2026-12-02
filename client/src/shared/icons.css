@@ -90,6 +90,7 @@
   --icon-tafsir: url("/static/img/tafsir.svg");
   --icon-telegram: url("./icons/telegram.svg");
   --icon-threads: url("./icons/threads.svg");
+  --icon-menu-button: url("./icons/menu-button.svg");
   --icon-three-dots: url("./icons/three-dots.svg");
   --icon-translate: url("./icons/translate.svg");
   --icon-twitter-x: url("./icons/twitter-x.svg");
@@ -197,6 +198,7 @@
 .bi-tafsir { --glyph: var(--icon-tafsir); }
 .bi-telegram { --glyph: var(--icon-telegram); }
 .bi-threads { --glyph: var(--icon-threads); }
+.bi-menu-button { --glyph: var(--icon-menu-button); }
 .bi-three-dots { --glyph: var(--icon-three-dots); }
 .bi-translate { --glyph: var(--icon-translate); }
 .bi-twitter-x { --glyph: var(--icon-twitter-x); }

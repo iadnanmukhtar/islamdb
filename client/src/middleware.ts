@@ -1,3 +1,4 @@
+import { apiOrigin } from "./shared/api-origin";
 import { createMiddleware } from "@solidjs/start/middleware";
 import rules from "./shared/crawler-rules.txt?raw";
 
@@ -8,7 +9,7 @@ export default createMiddleware({
     if (!["GET", "HEAD"].includes(request.method)) return;
     const url = new URL(request.url);
     const path = url.pathname;
-    const api = process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005";
+    const api = apiOrigin();
     if (path === "/feed.atom") {
       const upstream = await fetch(api + "/api/v1/publications/feed?origin=" + encodeURIComponent(url.origin), {method:request.method});
       return new Response(upstream.body, {status:upstream.status, headers:{
@@ -20,7 +21,19 @@ export default createMiddleware({
         headers: {"Content-Type":"text/plain; charset=utf-8"},
       });
     const match = /^(\/quran)?\/sitemap(?:-([\w-]+))?\.(xml|txt)$/.exec(path);
-    if (!match) return;
+    if (!match) {
+      if (request.headers.get("accept")?.includes("text/html") &&
+          /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
+          !/^\/(?:api|community|admin|blog|books|settings|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
+        const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path)).catch(() => null);
+        const target = response?.ok ? (await response.json()).path : "";
+        if (target && target !== path && /^\/(?!\/)/.test(target)) {
+          url.pathname = target;
+          return Response.redirect(url.href, 301);
+        }
+      }
+      return;
+    }
     const [, prefix, name, ext] = match;
     const index = !name, updates = name === "updates";
     if ((index && ext === "txt") || prefix) {

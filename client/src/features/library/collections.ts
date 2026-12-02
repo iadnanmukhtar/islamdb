@@ -1,10 +1,10 @@
 export const collections = [
-  ["mushaf", "Mushaf", "Quran Mushafs", "Browse Quran mushaf editions and scripts."],
-  ["tafsir", "Tafsir", "Tafsir Books", "Browse Quran tafsir books and explanations in Arabic and English."],
-  ["translation", "Translations", "Quran Translations", "Browse English Quran translations by century, translator, and publication date."],
-  ["hadith", "Hadith", "Hadith Books", "Browse hadith collections with Arabic texts, English translations, and references."],
-  ["sharh", "Sharḥ", "Hadith Explanations", "Browse hadith commentary books grouped by the hadith collection they explain."],
-  ["history", "History & Sirah", "History Books", "Browse Islamic history and Prophetic biography books."],
+  ["mushaf", "Mushaf", "Quran mushafs", "Read the Mushaf in different editions and scripts."],
+  ["tafsir", "Tafsir", "Tafsir books", "Read tafsir in Arabic and English."],
+  ["translation", "Translations", "Quran translations", "Find English translations of the Quran by century, translator, and publication date."],
+  ["hadith", "Hadith", "Hadith books", "Browse hadith collections with Arabic texts, English translations, and references."],
+  ["sharh", "Sharḥ", "Hadith explanations", "Find a sharh by the hadith collection it explains."],
+  ["history", "History & Sirah", "History books", "Read about Islamic history and the life of the Prophet ﷺ."],
 ] as const;
 export function activeCollection(query: string) {
   const params = new URLSearchParams(query);

@@ -425,7 +425,7 @@ export function CommunityWall() {
   const mine = () => scope() === "mine",
     following = () => scope() === "following";
   const title = () =>
-    blog() ? "Pearls of the Deep" : mine() ? "My Profile" : following() ? "Following" : "Community";
+    blog() ? "Pearls of the Deep" : mine() ? "My profile" : following() ? "Following" : "Community";
   const [uid, setUid] = createSignal(""),
     [revision, setRevision] = createSignal(0),
     [composer, setComposer] = createSignal<Row>(),
@@ -544,7 +544,7 @@ export function CommunityWall() {
       }).filter(Boolean);
     return snippets.length ? "Recent community activity — " + snippets.join(" • ") : fallback;
   };
-  const archiveTitle = () => "Pearls of the Deep Blog" + (first()?.pageNumber > 1 ? " | Page " + first()?.pageNumber : "");
+  const archiveTitle = () => "Pearls of the Deep blog" + (first()?.pageNumber > 1 ? " | Page " + first()?.pageNumber : "");
   const archiveDescription = () => "Read Pearls of the Deep articles exploring Islamic faith, spiritual growth, Quran, hadith, and lessons for everyday life." +
     (first()?.pageNumber > 1 ? " Browse page " + first()?.pageNumber + " of the article archive." : "");
   const updated = createMemo(() => {
@@ -613,7 +613,7 @@ export function CommunityWall() {
   });
   return (
     <main class="community-wall-page">
-      <PageMetadata title={blog() ? archiveTitle() : scope() === "everyone" ? "Hadith Unlocked Community" : title()} description={blog() ? archiveDescription() : feedDescription()}
+      <PageMetadata title={blog() ? archiveTitle() : scope() === "everyone" ? "Hadith Unlocked community" : title()} description={blog() ? archiveDescription() : feedDescription()}
         path={blog() ? "/blog/" + (first()?.pageOffset ? "?o=" + first()?.pageOffset : "") : undefined}
         previous={blog() && first()?.previousOffset != null ? "/blog?o=" + first()?.previousOffset : undefined}
         next={blog() && first()?.hasMore ? "/blog?o=" + first()?.offset : undefined}
@@ -629,7 +629,6 @@ export function CommunityWall() {
                   ? "The latest writing and conversations from authors you follow."
                   : "Posts, articles, and discussions from the community."}
             </p>
-            <PageUpdated class="community-wall-updated" date={updated()} />
           </header>
           <Show when={!uid() && (mine() || following())}>
             <p class="community-wall-notice">
@@ -711,6 +710,7 @@ export function CommunityWall() {
               />
             )}
           </Show>
+          <PageUpdated date={updated()} />
         </section>
         <Contributors
           revision={revision() + (uid() ? 1 : 0)}

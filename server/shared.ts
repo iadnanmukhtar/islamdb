@@ -1,10 +1,14 @@
 import { createRequire } from "node:module";
+import { settings } from "#settings";
 import { resolve } from "node:path";
+
+// Keep the shared Community model from advertising remote handles or queuing deliveries.
+process.env.ACTIVITYPUB_ENABLED = "0";
 
 // The migration reuses the sibling's authentication, FSRS and notebook logic.
 // Resolve its own installed dependencies without booting its Express application.
 export const shared = createRequire(
-  resolve(process.env.HADITHDB_ROOT || "../hadithdb", "package.json"),
+  resolve(settings.sharedRoot, "package.json"),
 );
 
 export function publicArticle(markdown: string) {

@@ -181,49 +181,22 @@ test("Cross-page review restores the entire passage, skips, undoes and pauses", 
   await expect(page).toHaveURL(/page\/542\?review=58:6/);
   await page.getByRole("button", { name: "Pause Session" }).click();
   await expect(
-    page.getByRole("heading", { name: "Memorization Progress" }),
+    page.getByRole("heading", { name: "Memorization progress" }),
   ).toBeVisible();
   expect(skipped && undone && paused).toBe(true);
 });
 
-test("A recorded Practice segment reveals matching words on its own page", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
-      value: async () => {
-        const ctx = new AudioContext();
-        const tone = ctx.createOscillator(),
-          out = ctx.createMediaStreamDestination();
-        tone.connect(out);
-        tone.start();
-        await ctx.resume();
-        return out.stream;
-      },
-    });
-  });
-  await page.route("**/api/v1/memorization/**", (r) =>
-    r.fulfill({ json: { ayahs: [], surahs: [] } }),
-  );
-  let bytes = 0;
-  await page.route("**/quran/api/memorization/pages/8/transcribe", (r) => {
-    bytes = r.request().postDataBuffer()?.length || 0;
-    return r.fulfill({ json: { text: "وإذ نجيناكم من آل فرعون" } });
-  });
+test("Practice offers manual reveal and has no recitation upload endpoint", async ({ page, request }) => {
   await page.goto("/quran/page/8?memorize");
-  const sheet = page.locator('[data-mushaf-page="8"]');
-  await sheet
-    .locator("header")
-    .getByRole("button", { name: "Check recitation", exact: true })
-    .click();
-  const stop = sheet
-    .locator("header")
-    .getByRole("button", { name: "Stop checking recitation" });
-  await expect(stop).toBeVisible();
-  await page.waitForTimeout(700);
-  await stop.click();
-  await expect(sheet.locator('[data-recitation="correct"]')).toHaveCount(5);
-  expect(bytes).toBeGreaterThan(0);
+  const header = page.locator('[data-mushaf-page="8"] header').first();
+  await expect(header.getByRole("button", { name: "Reveal one ayah" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /check.*recitation/i })).toHaveCount(0);
+  for (const base of ["/quran/api/memorization", "/api/v1/memorization"]) {
+    const response = await request.post(base + "/pages/8/transcribe", {
+      headers: { Origin: new URL(page.url()).origin },
+    });
+    expect(response.status()).toBe(404);
+  }
 });
 
 test("Progress filters by stage and Juz and opens the first Learning ayah", async ({

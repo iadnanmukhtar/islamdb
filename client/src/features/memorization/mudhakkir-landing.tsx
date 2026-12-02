@@ -36,16 +36,10 @@ export function MudhakkirLanding(props: { signed: boolean }) {
           height="96"
           alt="Mudhakkir"
         />
-        <p class="text-primary fw-semibold small mb-2">
-          <span class="ux-pill me-1">Mudhakkir</span> Adaptive spaced repetition
-          for Quran hifz
-        </p>
         <h1 class="ux-page-title mb-1">Mudhakkir</h1>
-        <p class="fs-5 fw-semibold mb-3">Keep your Quran memorization fresh</p>
+        <p class="fs-5 fw-semibold mb-3">A daily review for your hifz</p>
         <p class="lead text-muted mx-auto mb-4">
-          The app brings each āyah back for review before it is likely to fade.
-          Your answers adjust future timing, helping keep your hifz strong
-          without unnecessary repetition.
+          Recite an ayah from memory, then check it in the Mushaf. Tell Mudhakkir how it went. It brings back the ayat you find difficult sooner.
         </p>
         <div class="d-flex justify-content-center gap-2 flex-wrap">
           <Show
@@ -73,8 +67,7 @@ export function MudhakkirLanding(props: { signed: boolean }) {
           </a>
         </div>
         <p class="small text-muted mt-3 mb-0">
-          Your memorization progress is saved securely to your account and stays
-          available across your devices.
+          Sign in on another device to pick up where you left off.
         </p>
       </section>
       <section
@@ -89,18 +82,16 @@ export function MudhakkirLanding(props: { signed: boolean }) {
             ></i>
             <h2 class="fs-6">Learn at your pace</h2>
             <p>
-              Choose the āyāt and surahs you want to learn, assess them once,
-              and let daily Mudhakkir manage their progress.
+              Choose an ayah or a whole surah. Start by marking how well you already know it.
             </p>
           </article>
         </div>
         <div class="col-md-4">
           <article class="quran-memorization-welcome-feature h-100">
             <i class="bi bi-arrow-repeat text-success" aria-hidden="true"></i>
-            <h2 class="fs-6">Mudhakkir adapts</h2>
+            <h2 class="fs-6">Review what’s due</h2>
             <p>
-              Learning āyāt appear first, then Mudhakkir adjusts review timing
-              to your recall so you can focus on what needs attention.
+              Start with the ayat you’re learning, then go over the ones due for review.
             </p>
           </article>
         </div>
@@ -109,8 +100,7 @@ export function MudhakkirLanding(props: { signed: boolean }) {
             <i class="bi bi-bar-chart-line text-primary" aria-hidden="true"></i>
             <h2 class="fs-6">See your progress</h2>
             <p>
-              Track Learning, Hard, Good, and Easy ayat from a progress view
-              organized by surah and Mushaf page.
+              See which ayat you know well and which need more practice, by surah or Mushaf page.
             </p>
           </article>
         </div>
@@ -170,14 +160,11 @@ export function MudhakkirLanding(props: { signed: boolean }) {
           </aside>
         </article>
         <header class="quran-memorization-preview-header text-center mx-auto">
-          <p class="text-primary fw-semibold small mb-2">
-            Designed for focused Quran practice
-          </p>
           <h2 class="fs-4 mb-2" id="quran-memorization-preview-title">
-            Practice, use Mudhakkir, and see your progress
+            Inside Mudhakkir
           </h2>
           <p class="text-muted mb-0">
-            A calm Mushaf experience for every stage of your memorization.
+            See how to practice an ayah, review it, and find it on your progress page.
           </p>
         </header>
         <div
@@ -189,10 +176,9 @@ export function MudhakkirLanding(props: { signed: boolean }) {
             <div class="quran-memorization-preview-visual quran-memorization-preview-visual-memorize">
               <div class="quran-memorization-preview-concept">
                 <span class="quran-memorization-preview-kicker">Practice</span>
-                <strong>Build your hifz, āyah by āyah</strong>
+                <strong>Hide the words</strong>
                 <span>
-                  Assess each āyah once, then use the green Mudhakkir button
-                  when you are ready to review.
+                  Try reciting the ayah, then reveal the words to check.
                 </span>
               </div>
               <div class="quran-memorization-preview-screenshot">
@@ -206,16 +192,16 @@ export function MudhakkirLanding(props: { signed: boolean }) {
               </div>
             </div>
             <figcaption>
-              <strong>Practice with clarity</strong>
-              <span>Give each Later āyah an honest starting assessment.</span>
+              <strong>Choose a starting point</strong>
+              <span>Mark a new ayah as Learn, Hard, Good, or Easy.</span>
             </figcaption>
           </figure>
           <figure class="quran-memorization-preview-card" role="listitem">
             <div class="quran-memorization-preview-visual quran-memorization-preview-visual-review">
               <div class="quran-memorization-preview-concept">
                 <span class="quran-memorization-preview-kicker">Mudhakkir</span>
-                <strong>Recall before memory fades</strong>
-                <span>Focused reviews keep every āyah fresh.</span>
+                <strong>Recite from memory</strong>
+                <span>Use the words before the ayah to help you begin.</span>
               </div>
               <div class="quran-memorization-preview-screenshot">
                 <img
@@ -228,10 +214,9 @@ export function MudhakkirLanding(props: { signed: boolean }) {
               </div>
             </div>
             <figcaption>
-              <strong>Recall with focus</strong>
+              <strong>Mark how it went</strong>
               <span>
-                Recall in Quran order, then let the app choose the next review
-                time.
+                Your grade helps Mudhakkir choose when to show you the ayah again.
               </span>
             </figcaption>
           </figure>
@@ -240,7 +225,7 @@ export function MudhakkirLanding(props: { signed: boolean }) {
               <div class="quran-memorization-preview-concept">
                 <span class="quran-memorization-preview-kicker">Progress</span>
                 <strong>Know what to review next</strong>
-                <span>Your hifz history stays synced across devices.</span>
+                <span>See how many ayat are due today.</span>
               </div>
               <div class="quran-memorization-preview-screenshot">
                 <img
@@ -253,10 +238,9 @@ export function MudhakkirLanding(props: { signed: boolean }) {
               </div>
             </div>
             <figcaption>
-              <strong>See every step</strong>
+              <strong>Review by surah</strong>
               <span>
-                Follow activity, due reviews, and memorization states across the
-                Quran.
+                Open a surah to see your progress page by page.
               </span>
             </figcaption>
           </figure>

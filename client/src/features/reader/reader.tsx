@@ -1,3 +1,9 @@
+import { ActionMenu } from "../admin/action-menu";
+import { RecordAction } from "../admin/record-action";
+import { readerResource } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { ContentEditor } from "../admin/content-editor";
+import { bookEntity, quranChapter } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
 import { QuranNavigationTrigger } from "../quran/quran-navigation-trigger";
 import { TafsirPassage } from "../quran/tafsir-passage";
@@ -91,7 +97,7 @@ export function Reader() {
         : path();
   const api = () =>
     "/pages" + (path() === "/" ? "/books" : path()) + loc.search;
-  const [result] = createResource(api, async (key) => {
+  const [result] = readerResource(api, async (key) => {
     try {
       const source =
         work() ? "/pages" + basePath() + loc.search : key;
@@ -139,6 +145,12 @@ export function Reader() {
                           "Quran ",
                         )),
   );
+  const mainEntity = () => {
+    const heading = data().heading;
+    if (heading && Number(heading.level) === 1 && (book()?.alias === "quran" || book()?.type === "trans"))
+      return quranChapter(heading, String(Number(heading.h1)));
+    if (book()?.type === "trans" && !heading) return bookEntity(book(), path());
+  };
   const parallelRef = () => {
     if (study() || data().tafsirReader || (book()?.type === "sharh" && data().kind)) return "";
     const r = rows()[0];
@@ -162,7 +174,7 @@ export function Reader() {
         studySection()?.[2].split("/")[0] ||
         data().words?.[0]?.surah,
     ) || 0;
-  const [chapterInfo] = createResource(chapter, async (n) =>
+  const [chapterInfo] = readerResource(chapter, async (n) =>
     n ? load("/pages/quran/" + n + "?limit=100").catch(() => null) : null,
   );
   const [preferred, setPreferred] = createSignal("en-khattab");
@@ -194,7 +206,7 @@ export function Reader() {
   const [translations] = createResource(study, () =>
     load("/pages/quran/translations?limit=100").catch(() => null),
   );
-  const [translated] = createResource(
+  const [translated] = readerResource(
     () => {
       const visible = rows();
       if (!study() || !visible.length || !visible[0].num) return false;
@@ -228,7 +240,7 @@ export function Reader() {
     const ref = studyRoute()?.[2] || studySection()?.[2];
     go("/quran/" + encodeURIComponent(alias) + "/" + ref + loc.search);
   }
-  const [parallel] = createResource(parallelRef, async (ref) =>
+  const [parallel] = readerResource(parallelRef, async (ref) =>
     ref ? await load("/pages" + ref) : null,
   );
   const [tajwid, setTajwid] = createSignal(false);
@@ -353,12 +365,15 @@ export function Reader() {
   }
   function item(r: Row) {
     const headingSharh = () => book()?.type === "sharh" && path().includes("/heading/");
+    const kind = () => path().endsWith("/introduction") ? "heading" : r.ayahFrom != null ? "commentary" : r.parentId ? (headingSharh() ? "headingSharh" : "sharh") : study() || book()?.alias === "quran" ? "ayah" : "item";
     const arabicBody = () => r[edition()] || r.body || r.text || r.intro;
     const englishBody = () => study() ? translationFor(r)?.text_en : r.body_en || r.text_en || r.intro_en;
     const sourceText = (lang: "en" | "ar") => (
+      <InlineText block kind={study() && lang==="en"?"commentary":kind()} id={study() && lang==="en"?translationFor(r)?.id:r.id}
+        field={kind()==="ayah" && lang==="ar" ? (r[edition()]?edition():"body") : (kind()==="heading"?"intro":kind()==="item" || (kind()==="ayah" && !study())?"body":"text")+(lang==="en"?"_en":"")}>
       <PassageText lang={lang} prefix={"source-" + r.id + "-" + lang}
         body={lang === "ar" ? arabicBody() : englishBody()}
-        notes={lang === "ar" ? r.footnotes || r.footnote : study() ? translationFor(r)?.footnotes_en : r.footnotes_en || r.footnote_en} />
+        notes={lang === "ar" ? r.footnotes || r.footnote : study() ? translationFor(r)?.footnotes_en : r.footnotes_en || r.footnote_en} /></InlineText>
     );
     return (
       <article
@@ -369,6 +384,14 @@ export function Reader() {
           if (study()) setHighlight(r.num);
         }}
       >
+        <ActionMenu label="Record actions" edge>
+        <ContentEditor kind={kind()} id={r.id}/>
+        <Show when={kind() === "heading" && path().endsWith("/introduction")}>
+          <RecordAction kind="heading" id={r.id} op="toc.revise" icon="arrow-repeat" label="Revise introduction"/>
+          <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" icon="trash" label="Delete introduction article"/>
+          <Show when={rows()[0]?.id === r.id}><ContentEditor kind="book" id={book()?.id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/></Show>
+        </Show>
+        </ActionMenu>
         <div class="ui-toolbar d-flex flex-wrap align-items-center">
           <Show when={r.num}>
             <a href={recordUrl(r)}>
@@ -401,21 +424,21 @@ export function Reader() {
             <div class="passage-bilingual">
               <div>
                 <Markdown text={r.chain_en} />
-                <PassageText
+                <InlineText block kind="item" id={r.id} field="body_en"><PassageText
                   lang="en"
                   prefix={"sirah-" + r.id + "-en"}
                   body={r.body_en}
                   notes={r.footnote_en}
-                />
+                /></InlineText>
               </div>
               <div>
                 <Markdown arabic text={r.chain} />
-                <PassageText
+                <InlineText block kind="item" id={r.id} field="body"><PassageText
                   lang="ar"
                   prefix={"sirah-" + r.id + "-ar"}
                   body={r.body}
                   notes={r.footnote}
-                />
+                /></InlineText>
               </div>
             </div>
           </Match>
@@ -493,7 +516,7 @@ export function Reader() {
                 }}
               >
                 <Show when={result()?.status === 200 && !data().canonicalHref}>
-                  <PageMetadata title={title()} description={[name(book()), name(data().heading), rows()[0]?.text_en || rows()[0]?.body_en].filter(Boolean).join(" — ") || title()} />
+                  <PageMetadata entity={mainEntity()} title={title()} description={[name(book()), name(data().heading), rows()[0]?.text_en || rows()[0]?.body_en].filter(Boolean).join(" — ") || title()} />
                 </Show>
                 <BookHeadingRail class="reader-rail col-lg-3 order-lg-2" label="Reader contents" title={
                     study()
@@ -622,6 +645,7 @@ export function Reader() {
                     )}
                   </Show>
                   <h1 classList={{ "sr-reading-title": study() }}>{title()}</h1>
+                  <ContentEditor kind="book" id={book()?.id}/>
                   <Show when={result()?.error}>
                     <HttpStatusCode code={result()!.status} />
                     <p role="alert">{result()?.error}</p>
@@ -727,9 +751,9 @@ export function Reader() {
                     </section>
                   </Show>
                   <Show when={data().introduction}>
-                    <h2>Introduction</h2>
-                    <Markdown arabic text={data().introduction.intro} />
-                    <Markdown text={data().introduction.intro_en} />
+                    <h2>Introduction</h2><ContentEditor kind="heading" id={data().introduction.id}/>
+                    <InlineText block kind="heading" id={data().introduction.id} field="intro"><Markdown arabic text={data().introduction.intro} /></InlineText>
+                    <InlineText block kind="heading" id={data().introduction.id} field="intro_en"><Markdown text={data().introduction.intro_en} /></InlineText>
                     <a href={path() + "/introduction"}>Full introduction</a>
                   </Show>
                   <For
@@ -739,8 +763,9 @@ export function Reader() {
                   >
                     {(r) => (
                       <>
-                        <Markdown arabic text={r.intro} />
-                        <Markdown text={r.intro_en} />
+                        <ContentEditor kind="heading" id={r.id}/>
+                        <InlineText block kind="heading" id={r.id} field="intro"><Markdown arabic text={r.intro} /></InlineText>
+                        <InlineText block kind="heading" id={r.id} field="intro_en"><Markdown text={r.intro_en} /></InlineText>
                       </>
                     )}
                   </For>
@@ -761,10 +786,10 @@ export function Reader() {
                   </Show>
                   <For each={data().headings?.items}>
                     {(r) => (
-                      <a class="ui-list-entry" href={headingUrl(r)}>
+                      <><a class="ui-list-entry" href={headingUrl(r)}>
                         <b>{name(r)}</b>
                         <span dir="rtl">{r.title}</span>
-                      </a>
+                      </a><ContentEditor kind="heading" id={r.id}/></>
                     )}
                   </For>
                   <For each={rows()}>

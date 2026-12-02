@@ -293,11 +293,11 @@ export function NotebookLanding(p: {
       class="container notebook-landing ux-system"
       data-note-theme={p.theme}
     >
-      <PageMetadata title="My Notebook" description="Your private reading notes" robots="noindex,nofollow" />
+      <PageMetadata title="My notebook" description="Your private reading notes" robots="noindex,nofollow" />
       <section aria-label="Private notes">
         <header class="notebook-heading ux-page-heading d-flex align-items-center justify-content-between mb-3">
           <div>
-            <h1 class="ux-page-title mb-0">My Notebook</h1>
+            <h1 class="ux-page-title mb-0">My notebook</h1>
             <Show when={stats()}>
               {(s) => (
                 <p
@@ -354,13 +354,11 @@ export function NotebookLanding(p: {
         </div>
         <Show when={!signed()}>
           <p id="notebook-signin" class="text-muted mb-3">
-            Sign-in is required to take notes.
+            Sign in to save your notes.
           </p>
         </Show>
         <p class="small text-muted mb-3">
-          Tip: In addition to creating a general note, you can take notes on
-          hadith, Quran verses, and tafsir using the <Icon name="sticky" /> note
-          icon beside the content.
+          Write a note here, or use the <Icon name="sticky" /> note icon beside a hadith, an ayah, or a passage of tafsir as you read.
         </p>
         <FilterSearch
           class="mb-3"
