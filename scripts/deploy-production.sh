@@ -57,15 +57,25 @@ if libc.renameat2(-100, os.fsencode(sys.argv[1]), -100, os.fsencode(sys.argv[2])
     raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()))
 PY
 }
-healthy() {
-  local i
+restart_and_verify() {
+  pm2 restart islamdb-api || return 1
+  wait_for_service islamdb-api "$active" "http://127.0.0.1:$api_port/api/v1/health" || return 1
+  pm2 restart islamdb-reader || return 1
+  wait_for_service islamdb-reader "$active/client" "http://127.0.0.1:$reader_port/about"
+}
+wait_for_service() {
+  local name=$1 directory=$2 url=$3 pid i
   for i in {1..25}; do
-    if [[ "$(readlink -e "/proc/$(pid_of islamdb-api)/cwd")" == "$active" &&
-          "$(readlink -e "/proc/$(pid_of islamdb-reader)/cwd")" == "$active/client" ]] &&
-       curl -fsS --max-time 4 "http://127.0.0.1:$api_port/api/v1/health" | grep -q '"service":"IslamDB"' &&
-       curl -fsS --max-time 6 "http://127.0.0.1:$reader_port/about" -o /dev/null; then return 0; fi
+    if pid=$(pid_of "$name") && [[ $(readlink -e "/proc/$pid/cwd") == "$directory" ]]; then
+      if [[ $name == islamdb-api ]]; then
+        if curl -fsS --max-time 4 "$url" | grep -q '"service":"IslamDB"'; then return 0; fi
+      elif curl -fsS --max-time 6 "$url" -o /dev/null; then
+        return 0
+      fi
+    fi
     sleep 1
   done
+  echo "$name did not become ready at $url" >&2
   return 1
 }
 finish() {
@@ -74,7 +84,7 @@ finish() {
   trap '' INT TERM HUP
   if [[ $committed == false && $(stat -c "%d:%i" "$active") == "$stage_id" ]]; then
     echo "Deployment interrupted or verification failed. Restoring the previous release." >&2
-    if ! exchange || ! pm2 restart islamdb-api islamdb-reader || ! healthy; then
+    if ! exchange || ! restart_and_verify; then
       echo "Rollback needs attention. Both release directories were retained: $active and $stage" >&2
       exit 1
     fi
@@ -112,8 +122,7 @@ rsync -a --ignore-existing "${assets[@]}" "$active/client/.output/public/_build/
 [[ $(pid_of islamdb-api) == "$api_pid" && $(pid_of islamdb-reader) == "$reader_pid" ]] ||
   { echo "Production processes changed during the build. Run deployment again." >&2; exit 1; }
 exchange
-pm2 restart islamdb-api islamdb-reader
-healthy
+restart_and_verify
 committed=true
 # Retain the original installation, then rotate one backup of script-built releases.
 if [[ -f "$stage/DEPLOYED_REVISION" ]]; then
