@@ -1,4 +1,6 @@
 import { createHandler, StartServer } from "@solidjs/start/server";
+declare const __READER_STYLESHEETS__: string[];
+
 export default createHandler(
   () => (
     <StartServer
@@ -13,8 +15,8 @@ export default createHandler(
             <meta name="theme-color" content="#202e54" />
             <link rel="alternate" type="application/atom+xml" title="IslamDB recent publications" href="/feed.atom" />
             <link rel="manifest" href="/manifest.webmanifest" />
-            <link rel="stylesheet" href="/static/vendor/bootstrap.min.css" />
-            {["kitab","hafs","ux-foundations","ivory","home-library","book-carousel","book-toc"].map(file=><link rel="stylesheet" href={"/static/css/"+file+".css"}/>)}{p.assets}
+            {__READER_STYLESHEETS__.map(href => <link rel="stylesheet" href={href} />)}
+            {p.assets}
           </head>
           <body>
             <div id="app">{p.children}</div>

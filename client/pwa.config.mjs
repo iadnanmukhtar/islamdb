@@ -29,6 +29,15 @@ export default defineConfig({
           "static/img/quran/mudhakkir.svg",
           "manifest.webmanifest",
         ],
+        manifestTransforms: [
+          async entries => ({
+            manifest: entries.map(entry => {
+              if (entry.revision && /^static\/(?:css\/[^/]+|vendor\/bootstrap\.min)\.css$/.test(entry.url))
+                return { ...entry, url: entry.url + "?v=" + entry.revision, revision: null };
+              return entry;
+            }),
+          }),
+        ],
         additionalManifestEntries: [
           { url: "/offline", revision: String(Date.now()) },
         ],
