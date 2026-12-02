@@ -1,3 +1,6 @@
+import { HttpStatusCode } from "@solidjs/start";
+import { Meta, Title } from "@solidjs/meta";
+import { PageMetadata } from "../../shared/page-metadata";
 import { PagePending } from "../../shared/page-pending";
 import { BookPage } from "../reader/book-page";
 import { BookContentsHeading } from "../reader/book-contents-heading";
@@ -5,7 +8,7 @@ import { searchBookContext } from "../search/search-book-context";
 import { headingNumber } from "../reader/book-heading-number";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import { For, Show, createMemo, createResource, createSignal, onCleanup, createEffect } from "solid-js";
-import { Title } from "@solidjs/meta";
+
 import { useLocation, useSearchParams } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
 import { BookDetails } from "../hadith/book-details";
@@ -22,10 +25,14 @@ const normalize = (text: string) => text.normalize("NFKD").toLowerCase()
 export function SharhContents() {
   const loc = useLocation();
   const [params, setParams] = useSearchParams<{book?: string; filter?: string; expanded?: string; collapsed?: string}>();
-  const [data] = createResource(
+  const [result, { refetch }] = createResource(
     () => "/reader" + loc.pathname.replace(/\/$/, "") + "/outline" + (params.book ? "?book=" + encodeURIComponent(params.book) : ""),
-    path => json(path),
+    async path => {
+      try { return { data: await json(path) as Row }; }
+      catch (error) { return { status: (error as {status?: number}).status || 503 }; }
+    },
   );
+  const data = () => result()?.data;
   const [details, setDetails] = createSignal(false);
   const targetChapter = createMemo(() => (data()?.chapters || []).find((c: Row) => c.sections.some((s: Row) => loc.hash === "#toc-section-" + s.id)));
   createEffect(() => {
@@ -88,8 +95,14 @@ export function SharhContents() {
     <td class="toc-outline-cell" lang="en" colSpan={r.title ? 1 : 2}><a href={r.href}>{r.title_en || (r.level === 1 ? "Chapter" : "Section")}</a></td>
     <Show when={r.title}><td lang="ar" dir="rtl"><a href={r.href}>{r.title}</a></td></Show>
   </>;
-  return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<PagePending />}>{d => <BookPage layout="contents" {...searchBookContext(d().book, "b")} class="sharh-contents">
-    <Title>{label(d().book)} · Sharḥ contents · IslamDB</Title>
+  return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<Show when={result()?.status} fallback={<PagePending />}>{status => <section>
+      <HttpStatusCode code={status()} /><Meta name="robots" content="noindex,follow" />
+      <Title>{status() === 404 ? "Sharḥ not found" : "Unable to load Sharḥ"}</Title>
+      <p role="alert">{status() === 404 ? "Sharḥ not found." : "Unable to load Sharḥ contents."}</p>
+      <Show when={status() !== 404}><button onClick={() => refetch()}>Retry</button></Show>
+    </section>}</Show>}>{d => <BookPage layout="contents" {...searchBookContext(d().book, "b")} class="sharh-contents">
+    <PageMetadata title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
+      path={"/sharh/" + encodeURIComponent(d().book.alias) + (params.book && d().source ? "?book=" + encodeURIComponent(d().source.alias) : "")} />
     <section class="col-lg">
       <BookContentsHeading title={label(d().book)} arabic={d().book.shortName || d().book.name} />
       <FilterSearch mobile label="Search chapters and sections" placeholder="Search chapters" value={params.filter || ""} onChange={filter} />

@@ -1,5 +1,6 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { SelectedFilterPills } from "../../shared/selected-filter-pills";
-import { Title, Meta } from "@solidjs/meta";
+
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import {
   createEffect,
@@ -512,8 +513,7 @@ export function SearchResults() {
   };
   return (
     <main class="search-results-layout ui-sidebar-page ux-system">
-      <Title>Search results for {term()} · IslamDB</Title>
-      <Meta name="robots" content="noindex" />
+      <PageMetadata title={"Search Results for " + term()} description={"Search results for “" + term() + (loc.pathname === "/quran" ? "” across the Quran and tafsir." : "” across Hadith, Sharh, History, Tafsir, Quran, Blog, and Community articles.")} robots="noindex,follow" />
       <div class="search-results-main">
         <header class="ux-page-heading search-results-heading">
           <h1 class="ux-page-title">

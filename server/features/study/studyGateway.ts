@@ -3,6 +3,7 @@ import { emailUnsubscribe } from "../community/emailUnsubscribe.js";
 import express, { type RequestHandler } from "express";
 import { pageOf, pool, rows, settings } from "../../db.js";
 import { shared } from "../../shared.js";
+import { publicationsChanged } from "../seo/publications.js";
 import { syncPost, syncAuthor } from "../community/communityIndex.js";
 
 import {studyTools} from "./studyTools.js";
@@ -27,8 +28,8 @@ export function initialize() {
     // Legacy domain services call these two hooks after a committed publication.
     // Install the IslamDB backend before mounting any writer.
     Object.assign(shared("./lib/CommunitySearchIndex"), {
-      syncPost,
-      syncAuthor,
+      syncPost(id: string | number) { publicationsChanged(); return syncPost(id); },
+      syncAuthor(uid: string) { publicationsChanged(); return syncAuthor(uid); },
     });
   })().catch((err) => {
     initialized = undefined;
@@ -119,7 +120,7 @@ export async function communityReading(id: string, user: unknown) {
     post.html = shared("./lib/Utils").articleBodyHtml(post.html);
     Object.assign(post, await shared("./lib/HomeArticles").forArticle(post.id));
   }
-  return { ...post, moderationEnabled: domain.moderationEnabled() };
+  return { ...post, social: shared("./lib/CommunitySocialMetadata")("post", { post }), moderationEnabled: domain.moderationEnabled() };
 }
 
 export async function communityPage(parts: string[], req: express.Request) {

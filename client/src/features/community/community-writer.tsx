@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { FormattedBody } from "../../shared/formatted-body";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import { PagePending } from "../../shared/page-pending";
@@ -15,7 +16,7 @@ import {
   Show,
 } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { Title } from "@solidjs/meta";
+
 import { auth, json, load, type Row } from "../../shared/data";
 import { citationUrl, isCitation } from "../../shared/text";
 import { promptGoogleSignIn } from "../account/google-sign-in";
@@ -370,7 +371,7 @@ export function Writer() {
         : "Write an article";
   return (
     <main class="ux-system ui-narrow-page community-writer">
-      <Title>{heading()} · IslamDB</Title>
+      <PageMetadata title={heading()} description="Write and edit Community articles." robots="noindex,nofollow" />
       <Show when={!signed() || !loaded()}>
         <h1 class="ux-page-title">{heading()}</h1>
       </Show>

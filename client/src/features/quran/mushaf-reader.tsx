@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { BookPage } from "../reader/book-page";
 import {
   createEffect,
@@ -19,7 +20,7 @@ import { MushafPage } from "./mushaf-practice";
 import { MushafBook } from "./mushaf-book";
 import { createRecall } from "../memorization/recall";
 import { ReviewLauncher } from "../memorization/review-launcher";
-import { Title } from "@solidjs/meta";
+
 import "./mushaf-reader.css";
 import "../memorization/practice.css";
 
@@ -112,6 +113,14 @@ export function MushafReader(p: { initial: Row }) {
       )
       .at(-1);
   const [currentPage, setCurrentPage] = createSignal(Number(p.initial.page));
+  const [spreadSheet, setSpreadSheet] = createSignal<Row>();
+  const metadataPage = () => book() ? spreadSheet()?.page || currentPage() : currentPage();
+  const pageRange = () => {
+    const words = (book() && spreadSheet() || pages().find(sheet => Number(sheet.page) === currentPage()))?.words;
+    if (!words?.length) return "";
+    const first = words[0], last = words.at(-1);
+    return first.surah + ":" + first.ayah + "-" + last.surah + ":" + last.ayah;
+  };
   function syncAddress(page: number) {
     const url = new URL(window.location.href);
     const pathname = "/quran/page/" + page;
@@ -220,8 +229,12 @@ export function MushafReader(p: { initial: Row }) {
         class="quran-mushaf-stream"
         data-reader-quran-ref={active().surah + ":" + active().ayah}
       >
+        <PageMetadata title={recall ? title : "Quran " + (practice ? "Practice" : "Mushaf") + " Page " + metadataPage() + " | Ayat " + pageRange()}
+          description={recall ? "Strengthen your recall of Quran " + reviewRef + " in the Digital Khatt Mushaf with adaptive spaced repetition."
+            : (practice ? "Practice memorizing" : "Read") + " Quran page " + metadataPage() + ", ayat " + pageRange() + (practice ? ", in the 15-line Digital Khatt Mushaf with focused hide-and-reveal controls." : ", in the 15-line Digital Khatt Arabic Mushaf.")}
+          path={recall ? "/quran/review" : "/quran/page/" + metadataPage() + (practice ? "?memorize" : "")} robots={recall ? "noindex,follow" : undefined} />
         <Show when={practice}>
-          <Title>{title} · IslamDB</Title>
+
           <header class="mudhakkir-reader-heading">
             <h1 class="visually-hidden">{title}</h1>
             <Show when={!recall}>
@@ -306,7 +319,7 @@ export function MushafReader(p: { initial: Row }) {
                 ? active().surah + ":" + active().ayah
                 : undefined
             }
-            onPage={syncAddress}
+            onPage={syncAddress} onSheet={setSpreadSheet}
             close={(target, reference) => {
               setBook(0);
               const sheet = pages().find((row) => Number(row.page) === target);

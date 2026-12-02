@@ -1,3 +1,4 @@
+import { PageMetadata, latestRevision } from "../../shared/page-metadata";
 import { FormattedBody } from "../../shared/formatted-body";
 import { DiscussionDisclosure } from "../discussion/discussion";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
@@ -10,7 +11,7 @@ import {
   onMount,
   Show,
 } from "solid-js";
-import { Meta, Title } from "@solidjs/meta";
+
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { createLocationBookmarks } from "../account/location-bookmark";
@@ -189,12 +190,17 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
         .format(date)
         .replace(/,/g, "")
     : "";
+  const articleCover = r.coverUrl || "/static/img/pearls_of_the_deep.jpg";
+  const previewImage = article ? articleCover : r.coverUrl || r.social?.cover;
   const title = r.title || r.shareTitle || "Community post";
   return (
     <WallReactionsProvider>
       <main class="community-wall-page community-reading-page">
-        <Title>{title} · IslamDB</Title>
-        <Meta property="og:title" content={title} />
+        <PageMetadata title={r.blogCommentSlug ? "Pearls | " + title + (author.name ? " — " + author.name : "") : r.social?.title_en || title}
+          description={r.blogCommentSlug ? r.subtitle || r.excerpt || title : r.social?.description_en || r.subtitle || r.excerpt || title}
+          image={mediaUrl(previewImage)} imageAlt={previewImage ? title : undefined} largeImage={article} article
+          published={latestRevision([r.publishedAt])} modified={latestRevision([r.publicUpdatedAt, r.publishedAt])}
+          robots={r.status && r.status !== "published" ? "noindex,nofollow" : undefined} />
         <aside
           class="community-reading-author community-wall-rail"
           aria-label="About the author"
@@ -253,9 +259,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
             >
               <header class="community-entry-cover community-reading-cover">
                 <CommunityImage
-                  src={mediaUrl(
-                    r.coverUrl || "/static/img/pearls_of_the_deep.jpg",
-                  )}
+                  src={mediaUrl(articleCover)}
                   alt=""
                   private={!!r.status && r.status !== "published"}
                 />
@@ -264,9 +268,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                   aria-label="View cover image"
                   onClick={() =>
                     setImage(
-                      mediaUrl(
-                        r.coverUrl || "/static/img/pearls_of_the_deep.jpg",
-                      ) || "",
+                      mediaUrl(articleCover) || "",
                     )
                   }
                 />
@@ -506,7 +508,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
               author: author.name,
               handle: author.handle,
               image: mediaUrl(
-                r.coverUrl || author.photo || author.avatarFallback,
+                previewImage || author.photo || author.avatarFallback,
               ),
               excerpt: (r.blogCommentSlug ? r.subtitle : r.excerpt) || title,
             }}

@@ -35,6 +35,6 @@ export async function blogArchive(requestedOffset: number, user: unknown) {
     await shared("./lib/UserAvatar").decorateAuthors(items.map(item => item.author));
     for (const item of items) Object.assign(item, states.find((s: {id: unknown}) => String(s.id) === String(item.id)));
   }
-  return { items, offset: nextOffset ?? offset + items.length, hasMore: nextOffset !== null,
+  return { items, pageNumber: offset / size + 1, pageOffset: offset, offset: nextOffset ?? offset + items.length, hasMore: nextOffset !== null,
     previousOffset: offset ? Math.max(0, offset - size) : null };
 }

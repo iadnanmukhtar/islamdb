@@ -1,0 +1,102 @@
+import { Router } from "express";
+import { HttpError, rows } from "../../db.js";
+import { shared } from "../../shared.js";
+import { initializeDomain } from "../study/studyGateway.js";
+import { headingPath } from "../hadith/hadithNavigation.js";
+
+type Work = Record<string, any>;
+const blockSize = 25000;
+const sources = {
+  records: "hadiths",
+  virtual: "hadiths_virtual",
+  sections: "toc",
+} as const;
+type Source = keyof typeof sources;
+
+function corpusFrom(source: Source) {
+  const filter = source === "sections" ? " AND r.level IN (1,2) AND r.count > 0" : "";
+  return `FROM ${sources[source]} r JOIN books b ON b.id=r.bookId
+    WHERE b.hidden=0 AND b.type IN ('hadith','sirah','history')${filter}`;
+}
+
+async function index(tafsirs: Work[], sharhs: Work[]) {
+  const groups = await Promise.all((Object.keys(sources) as Source[]).map(async source => {
+    const buckets = await rows(`SELECT DISTINCT r.id DIV ${blockSize} bucket ${corpusFrom(source)} ORDER BY bucket`);
+    return buckets.map(row => source + "-" + row.bucket);
+  }));
+  const keys = ["1", "2", "articles", ...groups.flat(),
+    ...tafsirs.map(work => "tafsir-" + work.slug),
+    ...sharhs.map(work => "sharh-" + work.alias)];
+  return [...new Set(keys)].map(key => "/sitemap-" + encodeURIComponent(key) + ".txt").concat("/sitemap-updates.xml");
+}
+
+async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
+  if (key === "1") {
+    const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history') ORDER BY id");
+    return ["/", "/about", "/terms", "/html/privacy.html", "/community", "/blog/", "/mcp-server",
+      ...["hadith","translation","tafsir","sharh","history","mushaf"].map(type => "/books?" + type),
+      ...books.map(b => "/" + encodeURIComponent(b.alias))];
+  }
+  if (key === "articles") return shared("./lib/CommunityBlogImport").publicUrls() as Promise<string[]>;
+  const tafsir = shared("./lib/Tafsir");
+  if (key === "2") {
+    const [verses, sections, pages] = await Promise.all([
+      rows("SELECT h.num FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' ORDER BY h.ordinal,h.id"),
+      rows("SELECT t.h1,t.h2 FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=2 AND t.quran_subdivision IS NULL ORDER BY t.ordinal"),
+      rows("SELECT DISTINCT page_number FROM quran_mushaf_pages ORDER BY page_number"),
+    ]);
+    return ["/quran", "/quran/review", "/quran/review?help",
+      ...verses.flatMap(v => ["/quran/en-khattab/quran:" + v.num, "/quran/translations/quran:" + v.num]),
+      ...sections.map(h => "/quran/en-khattab/" + Number(h.h1) + "/" + Number(h.h2)),
+      ...pages.flatMap(p => ["/quran/page/" + p.page_number, "/quran/page/" + p.page_number + "?memorize"]),
+      ...tafsir.visibleTranslationsSync().map((b: Work) => "/quran/" + encodeURIComponent(b.alias))];
+  }
+  const group = /^(records|virtual|sections)-(\d+)$/.exec(key);
+  if (group) {
+    const source = group[1] as Source;
+    const start = Number(group[2]) * blockSize;
+    if (!Number.isSafeInteger(start)) throw new HttpError(404, "Unknown sitemap");
+    const section = source === "sections";
+    const items = await rows(`SELECT b.alias,${section ? "r.level,r.h1,r.h2" : "r.num"}
+      ${corpusFrom(source)} AND r.id>=? AND r.id<? ORDER BY r.id`, [start, start + blockSize]);
+    if (!items.length) throw new HttpError(404, "Unknown sitemap");
+    return items.map(r => section ? headingPath(r.alias, r) : "/" + encodeURIComponent(r.alias) + ":" + encodeURIComponent(r.num));
+  }
+  const work = tafsirs.find(b => "tafsir-" + b.slug === key);
+  if (work) {
+    const entries = await tafsir.sitemapPassages(work, {source:"db"});
+    return ["/quran/tafsir/" + encodeURIComponent(work.slug),
+      ...entries.map((r: Work) => tafsir.passageUrl(work, r.surah, r.ayah, r.endAyah, tafsirs))];
+  }
+  const commentary = sharhs.find(b => "sharh-" + b.alias === key);
+  if (commentary) {
+    const sharh = shared("./lib/Sharh");
+    const entries = await sharh.readerSequence(commentary);
+    return ["/sharh/" + encodeURIComponent(commentary.alias),
+      ...entries.map((r: Work) => sharh.passageUrl(commentary, r.reference, r.kind))];
+  }
+  throw new HttpError(404, "Unknown sitemap");
+}
+
+export const sitemapRoutes = Router();
+sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
+  const key = String(req.params.key);
+  if (key === "updates") {
+    const freshness = shared("./lib/FreshnessSitemap");
+    const results = await Promise.all([false, true].map(quranOnly => freshness.entries({base: "", quranOnly})));
+    const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history')");
+    const visible = new Set(books.map(book => book.alias));
+    const entries = results.flat().filter((r: Work) => {
+      const record = /^\/([^/:]+):/.exec(r.url);
+      return !record || record[1] === "quran" || visible.has(record[1]);
+    }).map((r: Work) => ({
+      path: r.url.replace(/^\/quran:/, "/quran/en-khattab/quran:"), modified: r.modified,
+    }));
+    res.json({entries});
+    return;
+  }
+  const tafsirs = shared("./lib/Tafsir").visibleTafsirsSync();
+  const sharhs = await shared("./lib/Sharh").catalog();
+  const urls = key === "index" ? await index(tafsirs, sharhs) : await paths(key, tafsirs, sharhs);
+  res.json({ paths: [...new Set(urls)] });
+});

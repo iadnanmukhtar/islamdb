@@ -1,7 +1,8 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { PagePending } from "../../shared/page-pending";
 import { For, Show, createSignal, onMount } from "solid-js";
-import { Meta, Title } from "@solidjs/meta";
+
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
@@ -213,8 +214,7 @@ export function Bookmarks() {
   }
   return (
     <main class="bookmarks-page ui-narrow-page ux-system">
-      <Title>Bookmarks</Title>
-      <Meta name="robots" content="noindex, follow" />
+      <PageMetadata title="Bookmarks" description="View and manage your saved Quran passages, tafsir passages, hadith, and reading locations." robots="noindex,follow" />
       <header class="ux-page-heading bookmarks-header">
         <div><h1 class="ux-page-title">Bookmarks</h1>
           <p>Your saved reading positions, passages and commentary.</p></div>

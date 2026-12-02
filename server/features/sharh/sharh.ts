@@ -77,7 +77,7 @@ export async function sharh(
       ? " AND hb.alias=? AND h.num=?"
       : "";
   const items = await rows(
-    `SELECT s.id,s.ordinal,s.title,s.title_en,s.page_num,s.source_url,s.text,s.text_en,
+    `SELECT s.id,s.content_updated_at,s.ordinal,s.title,s.title_en,s.page_num,s.source_url,s.text,s.text_en,
     hb.alias parentBook,h.id parentId,${heading ? "h.id" : "COALESCE(v.tocId,h.tocId)"} tocId
     ${heading ? "" : ",h.num parentNumber"} FROM ${table} s ${sharhJoin}
     JOIN ${heading ? "toc" : "hadiths"} h ON h.id=s.${heading ? "toc" : "hadith"}_id JOIN books hb ON hb.id=h.bookId

@@ -1,7 +1,8 @@
 import { PagePending } from "./shared/page-pending";
 import { Router } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
-import { MetaProvider, Title } from "@solidjs/meta";
+import { PageHeadProvider } from "./shared/page-head-provider";
+import { Title } from "@solidjs/meta";
 import { HttpHeader } from "@solidjs/start";
 import { installFootnotePreview } from "./shared/footnote-preview";
 import { Suspense, onCleanup, onMount } from "solid-js";
@@ -45,7 +46,7 @@ export default function App() {
   return (
     <Router
       root={(p) => (
-        <MetaProvider>
+        <PageHeadProvider>
           <HttpHeader name="Cache-Control" value="private, no-store" />
           <Title>IslamDB</Title>
           <BookPaginationProvider><QuranAudioProvider>
@@ -57,7 +58,7 @@ export default function App() {
             </div>
             <Footer />
           </QuranAudioProvider></BookPaginationProvider>
-        </MetaProvider>
+        </PageHeadProvider>
       )}
     >
       <FileRoutes />

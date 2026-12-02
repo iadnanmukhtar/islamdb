@@ -6,6 +6,8 @@ import { initialize, initializeDomain, study } from "./features/study/studyGatew
 import { libraryRoutes } from "./features/library/routes.js";
 import { quranRoutes } from "./features/quran/routes.js";
 import { searchRoutes } from "./features/search/routes.js";
+import { publicationFeed } from "./features/seo/publications.js";
+import { sitemapRoutes } from "./features/seo/sitemaps.js";
 import { readerRoutes } from "./features/reader/routes.js";
 
 process.env.CACHE_DISK = "false";
@@ -66,7 +68,10 @@ api.get("/account/config", (_req, res) => {
 api.get("/health", (_req, res) => {
   res.json({ service: "IslamDB", apiVersion: 1 });
 });
-api.use(libraryRoutes, searchRoutes, quranRoutes, readerRoutes);
+api.get("/publications/feed", async (req, res) => {
+  res.type("application/atom+xml").send(await publicationFeed(req.query.origin));
+});
+api.use(sitemapRoutes, libraryRoutes, searchRoutes, quranRoutes, readerRoutes);
 api.use(study);
 app.use((_req, res) => {
   res

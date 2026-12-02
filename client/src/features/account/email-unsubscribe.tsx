@@ -1,7 +1,7 @@
 import { Show, createResource } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
-import { Title } from "@solidjs/meta";
+import { PageMetadata } from "../../shared/page-metadata";
 import { json } from "../../shared/data";
 import "./email-preferences.css";
 
@@ -19,7 +19,7 @@ export function EmailUnsubscribe() {
   const done = () => new URLSearchParams(loc.search).has("unsubscribed");
   const category = () => state()?.category;
   return <main class="email-preferences ux-system">
-    <Title>Email preferences</Title>
+    <PageMetadata title="Email preferences" description="Manage email subscriptions." path="/community/email-preferences" robots="noindex,nofollow" />
     <HttpHeader name="Referrer-Policy" value="no-referrer" />
     <HttpHeader name="X-Robots-Tag" value="noindex, nofollow" />
     <h1 class="ux-page-title">Email preferences</h1>

@@ -55,6 +55,11 @@ export default function Page() {
       <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<Reader/>}>
         <Navigate href={"/" + loc.search}/>
       </Show>}>
+        <Match when={path().length > 1 && path() !== "/blog/" && path().endsWith("/") && !path().startsWith("//")}>
+          {isServer ? <>
+            <HttpStatusCode code={301} /><HttpHeader name="Location" value={path().replace(/\/+$/, "") + loc.search} />
+          </> : <Navigate href={path().replace(/\/+$/, "") + loc.search + loc.hash} />}
+        </Match>
         <Match when={/^\/quran\/?$/.test(path()) && new URLSearchParams(loc.search).has("q")}><SearchResults/></Match>
         <Match when={path() === "/quran/translations" && !new URLSearchParams(loc.search).has("q")}>
           <Navigate href={"/books?translation" + (loc.search ? "&" + loc.search.slice(1) : "")}/>

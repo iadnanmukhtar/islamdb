@@ -1,7 +1,8 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { FormSwitch } from "../../shared/form-switch";
 import { For, Show, createSignal, onMount } from "solid-js";
 import "./email-preferences.css";
-import { Meta, Title } from "@solidjs/meta";
+
 import { useLocation } from "@solidjs/router";
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
@@ -80,8 +81,7 @@ export function EmailPreferences() {
   }
   return (
     <main class="email-preferences ux-system ux-fields">
-      <Title>Email preferences</Title>
-      <Meta name="robots" content="noindex" />
+      <PageMetadata title="Email preferences" description="Manage your email notification preferences." robots="noindex,follow" />
       <header class="ux-page-heading">
         <a class="email-back" href={
           (new URLSearchParams(loc.search).get("from") === "/quran/settings"

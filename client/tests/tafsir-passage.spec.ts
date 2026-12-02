@@ -202,6 +202,8 @@ for (const width of [390, 1440]) {
     await expect(next.getByRole("link", { name: "Passage 10", exact: true })).toBeVisible();
     await next.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
     await expect(page).toHaveTitle("Tafsir Mokhtasar §2.10 | Ayat 2:144");
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/quran:2:144$/);
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/quran:2:144$/);
   });
 }
 

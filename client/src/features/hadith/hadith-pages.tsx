@@ -1,6 +1,8 @@
+import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { CountPill } from "../../shared/count-pill";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
+import { formatHeadingNumber } from "../reader/book-heading-number";
 import { BookHeadingMenu, ReaderSectionsMenu } from "../reader/book-heading-menu";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { BookHeadingRail } from "../reader/book-heading-rail";
@@ -9,7 +11,7 @@ import { HadithCard, passageHasLanguage } from "./hadith-card";
 import { LanguageColumns, type ColumnLanguage } from "./language-columns";
 import { HadithDetails, metadataSections } from "./hadith-details";
 import { publishBookPagination } from "../reader/book-pagination";
-import { Title } from "@solidjs/meta";
+
 import { BookPrint } from "./book-print";
 import {
   For,
@@ -45,6 +47,9 @@ export function HadithDetail(p: { data: Row }) {
     b = () => d().book,
     g = () => d().opinions || [...(d().legacyGrades || []), ...(d().grades || [])],
     sections = () => metadataSections(d());
+  const number = () => d().item.displayNumber || d().item.num;
+  const reference = () => b().shortName_en + " " + number();
+  const modified = () => latestRevision([d().item.lastfixed]);
   const [active, setActive] = createSignal("reading");
   const sectionTitle = () => sections().find(([id]) => id === active())?.[1] || (active() === "comments" ? "Reflection" : "Hadith");
   onMount(() => {
@@ -104,6 +109,9 @@ export function HadithDetail(p: { data: Row }) {
   });
   return (
     <>
+      <PageMetadata title={[b().name_en + " " + number(), d().item.title_en || d().context?.at(-1)?.title_en].filter(Boolean).join(" — ")}
+        description={reference() + ": " + (d().item.body_en || d().item.body || "")}
+        path={"/" + b().alias + ":" + encodeURIComponent(number())} article modified={modified()} previous={d().previous} next={d().next} />
       <SectionMenu
         current={sectionTitle()}
         activeId={active()}
@@ -143,6 +151,7 @@ export function HadithDetail(p: { data: Row }) {
               </a>
             </Show>
           </div>
+          <PageUpdated class="page-updated d-block d-lg-none text-muted" date={modified()} />
         </section>
         <BookHeadingRail class="col-lg-3 hadith-detail-rail" label="Report contents" header={<>
           <a class="hadith-rail-book book-heading-kicker" href={"/" + b().alias}>{b().shortName_en}</a>
@@ -165,6 +174,7 @@ export function HadithDetail(p: { data: Row }) {
               </Show>
             )}
           </For>
+          <PageUpdated date={modified()} />
         </BookHeadingRail>
       </BookPage>
     </>
@@ -306,6 +316,26 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       (pageNumber > 1 || nextOffset ? ", pg. " + pageNumber : "") +
       (titles.length ? " | " + titles.join(": ") : "")
     );
+  };
+  const sectionDescription = () => {
+    const { book, chapter, heading } = active();
+    const names = [chapter?.title_en || chapter?.title, heading.level > 1 && (heading.title_en || heading.title)].filter(Boolean).join(": ");
+    const shortened = names.length > 55 ? names.slice(0, 54).replace(/\s+\S*$/, "") + "..." : names;
+    const ref = (heading.level > 1 ? "section " : "chapter ") + chapterNumber(heading).join(".");
+    return "Read " + (book.name_en || book.shortName_en) + " " + ref + (shortened ? ", " + shortened : "") + ", with Arabic text, English translation, and source references.";
+  };
+  const revision = () => latestRevision((active().items || []).map((r: Row) => r.lastfixed));
+  const canonicalSection = () => {
+    const segment = segments().find(s => s.data === active());
+    const url = new URL(segment?.url === p.sectionUrl ? p.url : segment?.url || p.url, "http://localhost");
+    const query = new URLSearchParams();
+    if (!url.searchParams.has("o") && url.searchParams.has("offset")) url.searchParams.set("o", url.searchParams.get("offset")!);
+    for (const key of ["passage", "o", "limit"]) {
+      const value = url.searchParams.get(key);
+      if (value && !(key === "o" && value === "0")) query.set(key, value);
+    }
+    const path = url.pathname.split("/").map((part, index) => index >= 2 && /^\d+(?:\.\d+)?$/.test(part) ? formatHeadingNumber(part) : part).join("/");
+    return path + (query.size ? "?" + query : "");
   };
   let entryDepth: number | undefined,
     entryUrl = p.url,
@@ -533,7 +563,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   });
   return (
     <>
-      <Title>{readingTitle()} · IslamDB</Title>
+      <PageMetadata title={readingTitle()} description={sectionDescription()}
+        path={canonicalSection()} previous={active().previous} next={active().next} modified={revision()} />
       <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
         href={railUrl} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
       <Show when={currentSections()?.failed || chapters.latest?.failed}>
@@ -625,7 +656,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
             </Show>
           </div>
         </section>
-        <SourceHeadingRail book={active().book} chapter={active().chapter} heading={active().heading}
+        <SourceHeadingRail modified={revision()} book={active().book} chapter={active().chapter} heading={active().heading}
           items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage
           previous={chapters.latest?.items[chapterIndex()-1]} next={chapters.latest?.items[chapterIndex()+1]} />
       </BookPage>

@@ -1,7 +1,8 @@
+import { PageMetadata, latestRevision } from "../../shared/page-metadata";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { For, Show, Suspense, createMemo, createResource, createSignal, onCleanup, onMount } from "solid-js";
-import { Title } from "@solidjs/meta";
+
 import { load, type Row } from "../../shared/data";
 import { CommentaryBookSwitcher } from "../reader/commentary-book-switcher";
 import { PassageText } from "../reader/passage-text";
@@ -94,10 +95,13 @@ export function SharhPassage(p: {data: Row; url: string}) {
   const chapterIndex = () => (chapters()?.items || []).findIndex((h:Row) => Number(h.h1)===Number(chapter()?.h1));
   publishBookPagination(() => ({chapterReader:true, previous:current().navigation.prev, next:current().navigation.next,
     previousTitle:current().navigation.prevTitle, nextTitle:current().navigation.nextTitle}));
-  const pageTitle = createMemo(() => {
-    const d = current(), r = d.items[0];
-    return (d.kind === "hadith" ? r.parentBook + ":" + r.parentNumber : (chapter()?.sourceName || "") + " §" + headingNumber(d.context.at(-1))) + " · " + title(d.book);
-  });
+  const revision = () => latestRevision(current().items.map((r: Row) => r.content_updated_at));
+  const referenceLabel = () => {
+    const entry = current().items[0];
+    const book = chapter()?.sourceName || entry.parentBook;
+    return current().kind === "hadith" ? book + " " + entry.parentNumber : book + " §" + headingNumber(selected());
+  };
+  const pageTitle = createMemo(() => [referenceLabel(), current().kind === "heading" && selected()?.title_en, title(current().book)].filter(Boolean).join(" | "));
   async function append() {
     const url = next();
     if (!url || busy() || pages().some(page => page.url === url)) return;
@@ -130,7 +134,8 @@ export function SharhPassage(p: {data: Row; url: string}) {
     <Suspense><Show when={selected()}><BookHeadingMenu navRef={setHeadingsBar} current={selected().title_en || selected().title || "Section"}
       activeId={Number(flat() ? chapter()?.id : selected().id)} items={items()} href={railHref} canOpen={h => !!railHref(h)}/></Show></Suspense>
     <BookPage layout="reader" {...searchBookContext(current().book, "b")} ref={main} class="sharh-layout ux-system">
-    <Title>{pageTitle()} · IslamDB</Title>
+    <PageMetadata title={pageTitle()} description={title(current().book) + " — " + referenceLabel() + ": " + current().items.map((row: Row) => row.text_en || row.text).join(" ")}
+      path={active().url.split("?")[0]} article modified={revision()} previous={current().navigation.prev} next={current().navigation.next} />
     <section class="col-lg">
       <h1 class="visually-hidden">{pageTitle()}</h1>
       <Show when={current().choices.length > 1}><CommentaryBookSwitcher headingsBar={headingsBar()} choices={current().choices} alias={current().book.alias}
@@ -139,7 +144,7 @@ export function SharhPassage(p: {data: Row; url: string}) {
       <div ref={sentinel} aria-live="polite">{busy() && "Loading next explanation…"}{failed() && <>The next explanation could not load. <button onClick={append}>Retry</button></>}</div>
       <Show when={next()}>{url => <a class="visually-hidden-focusable" href={url()}>{last().data.navigation.nextTitle} →</a>}</Show>
     </section>
-    <Suspense><Show when={chapter()}><SourceHeadingRail book={sourceBook()} chapter={chapter()} heading={selected()}
+    <Suspense><Show when={chapter()}><SourceHeadingRail modified={revision()} book={sourceBook()} chapter={chapter()} heading={selected()}
       items={items()} activeId={Number(flat() ? chapter().id : selected().id)} href={railHref} flat={flat()}
       previous={chapters()?.items[chapterIndex()-1]} next={chapterIndex() >= 0 ? chapters()?.items[chapterIndex()+1] : undefined}/></Show></Suspense>
   </BookPage></>;

@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { CommunityReading } from "./community-reading";
 import { CommunityWall } from "./community-wall";
 import { SignInButton } from "../account/sign-in-button";
@@ -5,7 +6,7 @@ import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
 import { For, Show, onMount, createResource, createSignal } from "solid-js";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";
-import { Meta, Title } from "@solidjs/meta";
+
 import { HttpStatusCode } from "@solidjs/start";
 import { auth, json, load, type Row } from "../../shared/data";
 import { Writer } from "./community-writer";
@@ -122,8 +123,8 @@ function CommunityDetail() {
     <Show when={!write()} fallback={<Writer />}>
       <Show when={d().id && d().kind && d()} keyed fallback={<main class="community-page">
         <section class="community-content">
-          <Title>{title()} · IslamDB</Title>
-          <Meta property="og:title" content={title()} />
+          <Show when={res()?.status === 200 && !d().redirect}><PageMetadata title={title()} description={d().bio || "Reader posts, articles, and conversations about Quran and hadith."}
+            robots="noindex,follow" /></Show>
           <Show when={d().redirect}>{(url) => <Navigate href={url() + loc.search + loc.hash} />}</Show>
           <h1>
             {loc.pathname === "/community/moderation"

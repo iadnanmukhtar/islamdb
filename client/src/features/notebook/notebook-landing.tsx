@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { CountPill } from "../../shared/count-pill";
 import {
   createEffect,
@@ -12,7 +13,7 @@ import {
 import { Portal } from "solid-js/web";
 import type { Row } from "../../shared/data";
 import { notebookJson as json, notebookResponse } from "./notebook-request";
-import { Title, Meta } from "@solidjs/meta";
+
 import { DialogHeading } from "../../shared/dialog-heading";
 import { FilterSearch } from "../../shared/filter-search";
 import { IconButton } from "../../shared/icon-button";
@@ -292,8 +293,7 @@ export function NotebookLanding(p: {
       class="container notebook-landing ux-system"
       data-note-theme={p.theme}
     >
-      <Title>My Notebook</Title>
-      <Meta name="robots" content="noindex, nofollow" />
+      <PageMetadata title="My Notebook" description="Your private reading notes" robots="noindex,nofollow" />
       <section aria-label="Private notes">
         <header class="notebook-heading ux-page-heading d-flex align-items-center justify-content-between mb-3">
           <div>

@@ -11,6 +11,7 @@ export default createHandler(
               content="width=device-width, initial-scale=1"
             />
             <meta name="theme-color" content="#202e54" />
+            <link rel="alternate" type="application/atom+xml" title="IslamDB recent publications" href="/feed.atom" />
             <link rel="manifest" href="/manifest.webmanifest" />
             <link rel="stylesheet" href="/static/vendor/bootstrap.min.css" />
             {["kitab","hafs","ux-foundations","ivory","home-library","book-carousel","book-toc"].map(file=><link rel="stylesheet" href={"/static/css/"+file+".css"}/>)}{p.assets}

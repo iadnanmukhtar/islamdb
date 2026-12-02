@@ -1,3 +1,4 @@
+import { PageMetadata, latestRevision } from "../../shared/page-metadata";
 import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
@@ -11,7 +12,7 @@ import {
   Show,
   Suspense,
 } from "solid-js";
-import { Title } from "@solidjs/meta";
+
 import sanitize from "sanitize-html";
 import { auth, load, type Row } from "../../shared/data";
 import { script } from "../settings/reader-settings";
@@ -284,6 +285,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
   let main!: HTMLElement,
     disposed = false;
   const d = () => active().data;
+  const revision = () => latestRevision(d().items.map((r: Row) => r.lastmod));
   const verse = () => focused(d(), active().url);
   const current = () =>
     closestSection(d(), verse()) || d().chapter;
@@ -413,7 +415,8 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         class="tafsir-passage-layout ux-system"
         data-reader-quran-ref={d().surah + ":" + verse()}
       >
-        <Title>{title()}</Title>
+        <PageMetadata title={title()} description={"Tafsir " + (d().book.shortName_en || d().book.name_en).replace(/^Tafsir\s+/i, "") + " — " + d().chapter.title_en + " " + range(d()) + ": " + (d().items[0]?.text_en || d().items[0]?.html_en || d().items[0]?.text || d().items[0]?.html_ar || "")}
+          path={d().canonicalHref} article modified={revision()} previous={d().navigation.prev} next={d().navigation.next} />
         <section class="col-lg">
           <h1 class="visually-hidden">{title()}</h1>
           <TafsirBookSwitcher
@@ -455,7 +458,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
             </Show>
           </nav>
         </section>
-        <SourceHeadingRail
+        <SourceHeadingRail modified={revision()}
           book={d().book}
           bookHref={workPath(d())}
           chapter={d().chapter}

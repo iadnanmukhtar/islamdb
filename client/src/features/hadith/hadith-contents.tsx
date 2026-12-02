@@ -1,3 +1,4 @@
+import { PageMetadata, latestRevision } from "../../shared/page-metadata";
 import { BookPage } from "../reader/book-page";
 import { BookContentsHeading, BookSizeIndicator } from "../reader/book-contents-heading";
 import { searchBookContext } from "../search/search-book-context";
@@ -269,6 +270,9 @@ function BookContents(p: { data: Row }) {
     <>
       <BookCollectionNav collection={collection} />
       <BookPage layout="contents" {...searchBookContext(book, "b")} class="hadith-contents-layout">
+        <PageMetadata title={[book.name_en, book.author_en].filter(Boolean).join(" | ")} path={"/" + book.alias}
+          description={"Browse the table of contents for " + book.name_en + ", with chapter and section links to " + (book.type === "hadith" ? "Arabic hadith and English translations." : "the historical text and translations.")}
+          modified={latestRevision([book.content_lastmod])} />
         <section class="col-lg">
           <BookContentsHeading title={book.name_en} arabic={book.name}
             indicator={<BookSizeIndicator size={book.size} unit={book.type === "sirah" ? "passages" : "hadith"} />} />
@@ -378,6 +382,7 @@ export function BookIntroduction(p: { data: Row }) {
   }));
   return (
     <BookPage layout="detail" {...searchBookContext(book(), "b")} class="book-introduction">
+      <PageMetadata title={book().name_en + " | Introduction"} description={"Read the introduction to " + book().name_en + "."} next={next()?.href} />
       <section class="col-lg">
         <header class="passage-heading">
           <h1>

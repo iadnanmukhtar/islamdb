@@ -1,0 +1,84 @@
+import { Link, Meta, Title } from "@solidjs/meta";
+import { useLocation } from "@solidjs/router";
+import { Show, createMemo } from "solid-js";
+import { getRequestEvent, isServer } from "solid-js/web";
+import MarkdownIt from "markdown-it";
+import sanitize from "sanitize-html";
+
+const markdown = new MarkdownIt({ html: true });
+export function excerpt(value: string, limit = 360) {
+  const markup = markdown.render(value.replace(/^\[\^[^\]]+\]:.*(?:\n[ \t]+.*)*/gm, "").replace(/\[\^[^\]]+\]/g, ""));
+  const plain = sanitize(markup.replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, " "), {
+    allowedTags: [], allowedAttributes: {},
+  }).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const chars = Array.from(plain);
+  return chars.length > limit ? chars.slice(0, limit).join("").replace(/\s+\S*$/, "") + "…" : plain;
+}
+
+export function latestRevision(values: unknown[]) {
+  const times = values.map(v => typeof v === "string" ? Date.parse(v) : NaN)
+    .filter(t => t > 0 && t <= Date.now());
+  return times.length ? new Date(Math.max(...times)).toISOString() : undefined;
+}
+
+export function PageUpdated(p: { date?: string; class?: string }) {
+  return <Show when={p.date}>{date => <small class={p.class || "page-updated d-block text-muted"}>
+    Last updated <time datetime={date()}>{new Date(date()).toLocaleString("en-US", {
+      timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    })} UTC</time>
+  </small>}</Show>;
+}
+
+export function PageMetadata(p: {
+  title: string; description: string; path?: string; image?: string; imageAlt?: string; largeImage?: boolean;
+  robots?: string; article?: boolean; modified?: string; published?: string;
+  previous?: string; next?: string;
+}) {
+  const loc = useLocation();
+  const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : location.origin;
+  // Only the owning route supplies query parameters that identify distinct content.
+  const canonical = () => origin + (p.path || loc.pathname);
+  const review = () => loc.pathname === "/quran/review" || loc.pathname.startsWith("/quran/page/") &&
+    ["memorize", "review", "reviewRef"].some(key => new URLSearchParams(loc.search).has(key));
+  const quran = () => /^\/(quran|passage:)/.test(loc.pathname);
+  const brand = () => /^\/blog(?:\/|$)/.test(loc.pathname) ? "Pearls of the Deep" : review() ? "Mudhakkir" : quran() ? "Quran Unlocked" : "Ḥadīth Unlocked";
+  const image = () => {
+    const fallback = review() ? "/static/img/quran/mudhakkir.png" : "/static/img/pwa/" + (quran() ? "quran" : "hadith") + "-512.png";
+    try {
+      const url = new URL(p.image || fallback, origin);
+      if (["https:", "http:"].includes(url.protocol)) return url.href;
+    } catch { /* Use the site image for malformed covers. */ }
+    return origin + fallback;
+  };
+  const description = createMemo(() => excerpt(p.description || p.title));
+  return <>
+    <Title>{p.title}</Title>
+    <Meta name="description" content={description()} />
+    <Link rel="canonical" href={canonical()} />
+    <Show when={p.previous}><Link rel="prev" href={p.previous} /></Show>
+    <Show when={p.next}><Link rel="next" href={p.next} /></Show>
+    <Show when={p.robots}><Meta name="robots" content={p.robots!} /></Show>
+    <Meta property="og:site_name" content={brand()} />
+    <Meta property="og:locale" content="en_US" />
+    <Meta property="og:url" content={canonical()} />
+    <Meta property="og:title" content={p.title} />
+    <Meta property="og:description" content={description()} />
+    <Meta property="og:type" content={p.article ? "article" : "website"} />
+    <Meta property="og:image" content={image()} />
+    <Meta property="og:image:alt" content={p.imageAlt || brand()} />
+    <Show when={!p.image && !review()}>
+      <Meta property="og:image:type" content="image/png" />
+      <Meta property="og:image:width" content="512" />
+      <Meta property="og:image:height" content="512" />
+    </Show>
+    <Show when={p.modified}><Meta property="og:updated_time" content={p.modified!} />
+      <Show when={p.article}><Meta property="article:modified_time" content={p.modified!} /></Show>
+    </Show>
+    <Show when={p.article && p.published}><Meta property="article:published_time" content={p.published!} /></Show>
+    <Meta name="twitter:card" content={p.largeImage ? "summary_large_image" : "summary"} />
+    <Meta name="twitter:image" content={image()} />
+    <Meta name="twitter:image:alt" content={p.imageAlt || brand()} />
+    <Meta name="twitter:title" content={p.title} />
+    <Meta name="twitter:description" content={description()} />
+  </>;
+}

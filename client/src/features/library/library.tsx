@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { BookSizeIndicator, bookSizeLabel } from "../reader/book-contents-heading";
 import { BookPage } from "../reader/book-page";
@@ -23,7 +24,7 @@ import {
   createResource,
   createSignal,
 } from "solid-js";
-import { Title } from "@solidjs/meta";
+
 import { json, type Row } from "../../shared/data";
 import { Markdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
@@ -309,7 +310,11 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
     <BookPage layout={p.quran ? "quranContents" : p.catalog ? "contents" : "libraryHome"}
       class={p.catalog ? "book-catalog" : undefined}>
       <Show when={!p.catalog}><LibrarySupport /></Show>
-      <Title>{title()} · IslamDB</Title>
+      <PageMetadata title={p.catalog ? "Hadith Unlocked | " + title() : p.quran ? "Quran Unlocked | Your Companion for Deeper Quran Study" : "Ḥadīth Unlocked | A comprehensive collection and search for Hadith"}
+        path={p.catalog ? "/books?" + collection()[0] : undefined}
+        description={p.catalog ? collection()[3] : p.quran
+          ? "Browse the Quran table of contents by surah and passage, with Arabic text, English translation, and tafsir."
+          : "Search and study hadith collections with Arabic text, English translations, references, chapter headings, and related narrations."} />
       <section class="library-shelf-column" classList={{"col-lg": p.quran || p.catalog}}>
         <Show when={p.catalog}><div class="d-lg-none">{catalogFilter()}</div></Show>
         <div class={p.quran ? "quran-library-header" : p.catalog ? "ux-page-heading" : "home-library-heading"}>

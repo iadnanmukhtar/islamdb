@@ -22,6 +22,7 @@ export function MushafBook(p: {
   entryRef?: string;
   close: (page: number, reference?: string) => void;
   onPage: (page: number) => void;
+  onSheet: (sheet?: Row) => void;
   bookmark: ReturnType<typeof createLocationBookmarks>;
 }) {
   const audio = useQuranAudio();
@@ -43,6 +44,8 @@ export function MushafBook(p: {
       return { pages: [], error: "Couldn’t load the spread." };
     }
   });
+  createEffect(() => p.onSheet(spread()?.pages.find(sheet => Number(sheet.page) === page())));
+  onCleanup(() => p.onSheet(undefined));
   // Compare completed spreads so rapid navigation turns from the page on screen.
   const displayed = createMemo((previous: { first: number; direction: number }) => {
     const start = Number(spread.latest?.pages[0]?.page);

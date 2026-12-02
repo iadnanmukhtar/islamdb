@@ -30,7 +30,7 @@ export async function tafsirPassage(
   let items: RecordData[];
   if (local) {
     items = await rows(
-      `SELECT id,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
+      `SELECT id,lastmod,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
       FROM hadiths_commentary WHERE bookId=? AND surah=? AND ayahFrom<=? AND ayahTo>=?
       ORDER BY ayahFrom,passageNum,id`,
       [work.id, surah, ayah, ayah],
@@ -62,6 +62,7 @@ export async function tafsirPassage(
       const remote = await tafsir.tafsirEntries(work, surah, ayah);
       items = remote.map((r: RecordData) => ({
         alias: work.alias,
+        lastmod: r.lastmod,
         surah,
         ayahFrom: r.startAyah,
         ayahTo: r.endAyah,

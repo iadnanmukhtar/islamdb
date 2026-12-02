@@ -1,11 +1,14 @@
+import { PageUpdated } from "../../shared/page-metadata";
 import { BookHeadingRail } from "./book-heading-rail";
 import { For, Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { formatHeadingNumber } from "./book-heading-number";
 const label = (h: Row) => h.level === 1 ? "Chapter" : h.level === 3 ? "Subsection" : "Section";
 
-export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JSX.Element; chapter?: Row;heading: Row;items: Row[];activeId: number;href:(h:Row)=>string;previous?: Row;next?: Row;flat?: boolean;inPage?:boolean}) {
-  return <BookHeadingRail class="col-lg-3 chapter-rail" label="Chapter headings" listClass="book-heading-list ux-menu-list chapter-rail-list" header={<>
+export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JSX.Element; chapter?: Row;heading: Row;items: Row[];activeId: number;href:(h:Row)=>string;previous?: Row;next?: Row;flat?: boolean;inPage?:boolean; modified?: string}) {
+  return <>
+    <PageUpdated class="page-updated d-block d-lg-none text-muted" date={p.modified} />
+    <BookHeadingRail class="col-lg-3 chapter-rail" label="Chapter headings" listClass="book-heading-list ux-menu-list chapter-rail-list" header={<>
           <a class={p.flat ? "book-heading-group" : "book-heading-kicker"} href={p.bookHref || "/" + p.book.alias}>
             {p.book.shortName_en}
           </a>
@@ -58,5 +61,6 @@ export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JS
               </a>
             )}
           </Show>
-  </BookHeadingRail>;
+    <PageUpdated date={p.modified} />
+  </BookHeadingRail></>;
 }

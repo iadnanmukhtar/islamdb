@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /*?json*
+Allow: /*&json*
+Allow: /*?md*
+Allow: /*&md*
+Disallow: /admin
+Disallow: /do
+Disallow: /quran/do
+Disallow: /reinit
+Disallow: /api$
+Disallow: /api/
+Disallow: /quran/api$
+Disallow: /quran/api/
+Disallow: /quran/corpus
+Disallow: /quran-corpus
+Disallow: /blog-comments/
+Disallow: /bookmarks
+Disallow: /quran/bookmarks
+Disallow: /_app_restarting.html
+
+Allow: /api/v1/community/media/
+Allow: /api/v1/community/profile-photo/

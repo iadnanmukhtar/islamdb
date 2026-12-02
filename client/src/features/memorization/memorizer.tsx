@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { ReviewNotice } from "./review-notice";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { FilterSearch } from "../../shared/filter-search";
@@ -5,7 +6,7 @@ import { MudhakkirHelp } from "./mudhakkir-help";
 import { MudhakkirLanding } from "./mudhakkir-landing";
 import "./mudhakkir.css";
 import "./practice.css";
-import { Title } from "@solidjs/meta";
+
 import {
   createEffect,
   on,
@@ -383,7 +384,8 @@ export default function Memorizer() {
           : params().has("help") ? "mudhakkir-help ui-narrow-page ux-system" : "mudhakkir-landing"
       }
     >
-      <Title>{params().has("help") ? "Mudhakkir Help" : "Mudhakkir"} · IslamDB</Title>
+      <PageMetadata title="Mudhakkir: Keep your Quran hifz fresh" path={params().has("help") ? "/quran/review?help" : "/quran/review"}
+        description={params().has("help") ? "Memorize the Quran ayah by ayah with focused Mushaf practice, adaptive spaced repetition, review scheduling, and progress tracking." : "View your Quran memorization progress, due ayat, recent activity, and adaptive review schedule."} />
       <Show
         when={signed() && !params().has("help")}
         fallback={params().has("help") ? <MudhakkirHelp signed={signed()} /> : <MudhakkirLanding signed={signed()} />}

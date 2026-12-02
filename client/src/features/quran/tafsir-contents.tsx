@@ -1,10 +1,11 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { PagePending } from "../../shared/page-pending";
 import { BookPage } from "../reader/book-page";
 import { BookContentsHeading, BookSizeIndicator } from "../reader/book-contents-heading";
 import { searchBookContext } from "../search/search-book-context";
 import { createResource, createSignal, onMount, onCleanup, Show } from "solid-js";
 import { HttpStatusCode } from "@solidjs/start";
-import { Title } from "@solidjs/meta";
+
 import { useBeforeLeave, useLocation } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
 import { BookDetails } from "../hadith/book-details";
@@ -59,7 +60,9 @@ function Contents(p: {data: Row}) {
     next: p.data.next?.href, nextTitle: p.data.next?.title,
   }));
   return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} class="tafsir-contents">
-    <Title>{book.name_en || book.shortName_en} · Tafsir contents · IslamDB</Title>
+    <PageMetadata title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
+      description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
+      path={"/quran/tafsir/" + encodeURIComponent(book.slug || book.alias)} previous={p.data.previous?.href} next={p.data.next?.href} />
     <section class="col-lg">
       <BookContentsHeading title={book.name_en || book.shortName_en || book.alias} arabic={book.name || book.shortName}
         indicator={<BookSizeIndicator size={book.size} unit="tafsir" />} />

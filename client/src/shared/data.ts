@@ -74,7 +74,7 @@ export async function load(path: string): Promise<Row> {
   const currentTafsir = !tafsirPassage || cached?.data.tafsirReader || cached?.data.canonicalHref && !cached?.data.items;
   const currentShape = (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
     (!/^\/pages\/quran\/page\/\d+/.test(path) || cached?.data.words?.[0]?.passageTone != null);
-  if (currentTafsir && currentShape && cached && cached.expires > Date.now() && (!bookReader || cached.readerRevision === 6)) {
+  if (currentTafsir && currentShape && cached && cached.expires > Date.now() && (!(bookReader || tafsirPassage || path.startsWith("/pages/sharh/")) || cached.readerRevision === 7)) {
     await db.pages.update(path, { used: Date.now() }).catch(() => {});
     return cached.data;
   }
@@ -91,7 +91,7 @@ export async function load(path: string): Promise<Row> {
         const now = Date.now();
         await db.pages.put({
           key: path,
-          readerRevision: 6,
+          readerRevision: 7,
           data: response.data,
           used: now,
           expires: now + 86400000,

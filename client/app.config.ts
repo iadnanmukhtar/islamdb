@@ -10,6 +10,7 @@ copyFileSync(resolvePackage.resolve("bootstrap/dist/css/bootstrap.min.css"), new
 
 const app = defineConfig({
   server: { preset: "node-server", routeRules:{"/.well-known/webfinger":{proxy:"/webfinger-protocol"}} },
+  middleware: "./src/middleware.ts",
   serialization: { mode: "json" },
 });
 app.hooks.hook("app:build:nitro:assets:copy:end", async () => {

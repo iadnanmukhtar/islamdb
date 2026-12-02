@@ -1,4 +1,4 @@
-import { Title } from "@solidjs/meta";
+import { PageMetadata } from "../shared/page-metadata";
 import { onMount, createResource, createEffect } from "solid-js";
 import { json } from "../shared/data";
 import markup from "../features/public-pages/mcp.html?raw";
@@ -43,7 +43,7 @@ export default function McpOverview() {
   }
   return (
     <>
-      <Title>Ask Islamic questions with sources | Hadith Unlocked for AI</Title>
+      <PageMetadata title="Ask Islamic questions with sources | Hadith Unlocked for AI" description="Connect an AI assistant to search and cite Quran, hadith, tafsir, and scholarly explanations." />
       <div
         class="mcp-marketing-page"
         ref={root}

@@ -1,3 +1,4 @@
+import { PageMetadata, latestRevision, PageUpdated, excerpt } from "../../shared/page-metadata";
 import { publishBookPagination } from "../reader/book-pagination";
 import { SelectedFilterPills } from "../../shared/selected-filter-pills";
 import { WallReactionsProvider } from "./wall-reactions";
@@ -12,7 +13,7 @@ import {
   onCleanup,
 } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { Title } from "@solidjs/meta";
+
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { FilterSearch } from "../../shared/filter-search";
@@ -531,29 +532,25 @@ export function CommunityWall() {
       }
     },
   );
+  const feedDescription = () => {
+    const fallback = "Reader posts, articles, and conversations about Quran and hadith.";
+    if (scope() !== "everyone" || uid()) return fallback;
+    const snippets = (first()?.items || []).filter((r: Row) => !r.status || r.status === "published").slice(0, 3)
+      .map((r: Row) => {
+        const author = r.activity === "repost" ? r.repostedBy : r.author;
+        const verb = r.activity === "repost" ? "reposted" : r.kind === "like" ? "liked" : r.kind === "comment" ? "commented" : "posted";
+        const subject = excerpt(r.excerpt || r.title || "", 90);
+        return subject && (author?.name || "A reader") + " " + verb + ": " + subject;
+      }).filter(Boolean);
+    return snippets.length ? "Recent community activity — " + snippets.join(" • ") : fallback;
+  };
+  const archiveTitle = () => "Pearls of the Deep Blog" + (first()?.pageNumber > 1 ? " | Page " + first()?.pageNumber : "");
+  const archiveDescription = () => "Read Pearls of the Deep articles exploring Islamic faith, spiritual growth, Quran, hadith, and lessons for everyday life." +
+    (first()?.pageNumber > 1 ? " Browse page " + first()?.pageNumber + " of the article archive." : "");
   const updated = createMemo(() => {
     if (scope() !== "everyone" || first.loading) return "";
-    const stamps = (first()?.items || [])
-      .filter((r: Row) => !r.status || r.status === "published")
-      .flatMap((r: Row) => [
-        r.publicUpdatedAt,
-        r.activityAt,
-        r.publishedAt,
-        r.createdAt,
-      ])
-      .filter(Boolean)
-      .map((v: string) => Date.parse(v))
-      .filter(Number.isFinite);
-    return stamps.length
-      ? new Date(Math.max(...stamps)).toLocaleString("en-US", {
-          timeZone: "UTC",
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-        }) + " UTC"
-      : "";
+    return latestRevision((first()?.items || []).filter((r: Row) => !r.status || r.status === "published")
+      .flatMap((r: Row) => [r.publicUpdatedAt, r.activityAt, r.publishedAt, r.createdAt]));
   });
   function tagHref(tag: string) {
     if (blog()) return "/community?filter=article&tag=" + encodeURIComponent(tag);
@@ -616,7 +613,11 @@ export function CommunityWall() {
   });
   return (
     <main class="community-wall-page">
-      <Title>{title()} · IslamDB</Title>
+      <PageMetadata title={blog() ? archiveTitle() : scope() === "everyone" ? "Hadith Unlocked Community" : title()} description={blog() ? archiveDescription() : feedDescription()}
+        path={blog() ? "/blog/" + (first()?.pageOffset ? "?o=" + first()?.pageOffset : "") : undefined}
+        previous={blog() && first()?.previousOffset != null ? "/blog?o=" + first()?.previousOffset : undefined}
+        next={blog() && first()?.hasMore ? "/blog?o=" + first()?.offset : undefined}
+        modified={updated()} robots={mine() || following() ? "noindex,follow" : undefined} />
       <div class="community-wall-columns">
         <section class="community-wall-main">
           <header class="ux-page-heading">
@@ -628,11 +629,7 @@ export function CommunityWall() {
                   ? "The latest writing and conversations from authors you follow."
                   : "Posts, articles, and discussions from the community."}
             </p>
-            <Show when={updated()}>
-              <small class="community-wall-updated">
-                Last updated {updated()}
-              </small>
-            </Show>
+            <PageUpdated class="community-wall-updated" date={updated()} />
           </header>
           <Show when={!uid() && (mine() || following())}>
             <p class="community-wall-notice">

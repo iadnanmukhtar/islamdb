@@ -1,3 +1,4 @@
+import { PageMetadata, latestRevision } from "../../shared/page-metadata";
 import { AyahHero } from "./ayah-hero";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
@@ -16,7 +17,7 @@ import {
   Show,
 } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { Title } from "@solidjs/meta";
+
 import { HttpStatusCode } from "@solidjs/start";
 import { load, type Row } from "../../shared/data";
 import { BookHeadingMenu } from "../reader/book-heading-menu";
@@ -486,6 +487,28 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
           ? "-" + current().address.end
           : "")
       : current().chapter.title_en + " · " + current().heading.title_en;
+  const metaReference = () => {
+    const { address, heading } = current();
+    if (address.start == null) return verseRange(heading.start, heading.end);
+    return verseRange(address.surah + ":" + address.start, address.surah + ":" + address.end);
+  };
+  const canonicalStudy = () => "/quran/" + encodeURIComponent(p.alias) + "/" +
+    (current().address.start == null ? headingPath(current().heading) : "quran:" + metaReference());
+  const metadataTitle = () => {
+    const { address, book, chapter, heading, parent, focusHeading } = current();
+    const surah = "Surah " + chapter.title_en;
+    const section = "§" + headingPath(parent).replaceAll("/", ".");
+    if (address.start == null)
+      return [surah + " " + section, book.shortName_en, heading.title_en].filter(Boolean).join(" | ");
+    const detail = focusHeading.title_en || heading.title_en;
+    return [surah + " " + metaReference(), address.end !== address.start ? section + " " + detail : detail].filter(Boolean).join(" | ");
+  };
+  const translationExcerpt = () => {
+    const { address, translations } = current();
+    return translations.filter(row => address.start == null || row.ayahFrom <= address.end! && row.ayahTo >= address.start)
+      .map(row => row.text_en || row.text).filter(Boolean).join(" ");
+  };
+  const revision = () => latestRevision(current().source.map(row => row.lastfixed));
   const [visibleAyah, setVisibleAyah] = createSignal<string>();
   const reference = () =>
     current().address.start != null
@@ -658,7 +681,8 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
         data-reader-quran-ref={reference()}
         data-reader-quran-book={p.alias}
       >
-        <Title>{title()} · IslamDB</Title>
+        <PageMetadata title={metadataTitle()} description={current().chapter.title_en + " " + metaReference() + ": " + translationExcerpt()}
+          path={canonicalStudy()} previous={current().previous || undefined} next={current().next || undefined} modified={revision()} />
         <section class="col-lg">
           <h1 class="visually-hidden">{title()}</h1>
           <CommentaryBookSwitcher
@@ -700,7 +724,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
             </Show>
           </nav>
         </section>
-        <SourceHeadingRail
+        <SourceHeadingRail modified={revision()}
           book={current().book}
           bookHref={"/quran/" + p.alias}
           previous={current().previousChapter}

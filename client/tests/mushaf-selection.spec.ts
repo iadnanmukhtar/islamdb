@@ -85,6 +85,7 @@ test("Scrolling updates the Mushaf URL and preserves passage ink on appended she
     await page.locator(".quran-mushaf-stream > [role=status]").scrollIntoViewIfNeeded();
     await sheet(n).evaluate(el => el.scrollIntoView());
     await expect(page).toHaveURL(new RegExp("/quran/page/" + n + "\\?script=uthmani$"));
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp("/quran/page/" + n + "$"));
     const word = sheet(n).locator(`button[data-ayah="${brown}"]`).first();
     const marker = sheet(n).locator(`[data-ayah="${brown}"] .quran-study-ending`);
     await expect(word).toHaveCSS("color", "rgb(139, 69, 19)");
@@ -107,6 +108,8 @@ test("Full-screen Mushaf page turns update the URL and reopen at that page", asy
   await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
   const book = page.locator(".quran-mushaf-book");
   await expect(book.locator(".quran-mushaf-page-number").first()).toHaveText("23");
+  await expect(page).toHaveTitle(/^Quran Mushaf Page 23 \| Ayat /);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/quran\/page\/23$/);
   await book.getByRole("button", {name:"Close full-screen Mushaf"}).click();
   await expect(page.locator(".quran-mushaf-stream article").first()).toHaveAttribute("data-mushaf-page", "23");
   await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);

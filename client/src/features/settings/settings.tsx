@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { SectionNavigation } from "../../shared/section-navigation";
 import {
   For,
@@ -10,7 +11,7 @@ import {
   onMount,
   onCleanup,
 } from "solid-js";
-import { Title } from "@solidjs/meta";
+
 import { useLocation } from "@solidjs/router";
 import { currentUser, signedInUser } from "../account/google-sign-in";
 import { auth, json, type Row } from "../../shared/data";
@@ -333,9 +334,7 @@ export function Settings() {
   }));
   return (
     <>
-      <Title>
-        {loc.pathname.startsWith("/quran") ? "Quran Settings" : "Settings"}
-      </Title>
+      <PageMetadata title={loc.pathname.startsWith("/quran") ? "Quran Settings" : "Settings"} description="Manage your account settings." robots="noindex,follow" />
       <SectionNavigation navRef={el => navigation = el} class="settings-navigation"
         label="Settings sections" caption="Category" pickerLabel="Settings category" placeholder="Choose category"
         locationLinks items={destinations} onSelect={id => { location.hash = id; }} />

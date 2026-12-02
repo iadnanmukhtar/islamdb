@@ -1,3 +1,4 @@
+import { PageMetadata } from "../../shared/page-metadata";
 import { QuranNavigationTrigger } from "../quran/quran-navigation-trigger";
 import { TafsirPassage } from "../quran/tafsir-passage";
 import { BookHeadingRail } from "./book-heading-rail";
@@ -29,7 +30,7 @@ import {
 } from "solid-js";
 import { HttpStatusCode } from "@solidjs/start";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";
-import { Title, Meta } from "@solidjs/meta";
+
 import { load, json, type Row } from "../../shared/data";
 import { Markdown } from "../../shared/text";
 const links = [
@@ -472,8 +473,6 @@ export function Reader() {
           return <Navigate href={dest() + (params.size ? "?" + params : "")} />;
         }}
       </Show>
-      <Title>{title()} · IslamDB</Title>
-      <Meta property="og:title" content={title() + " · IslamDB"} />
       <Show
         when={
           (book()?.type === "hadith" || book()?.type === "sirah") &&
@@ -493,6 +492,9 @@ export function Reader() {
                   "mushaf-layout": !!data().lines,
                 }}
               >
+                <Show when={result()?.status === 200 && !data().canonicalHref}>
+                  <PageMetadata title={title()} description={[name(book()), name(data().heading), rows()[0]?.text_en || rows()[0]?.body_en].filter(Boolean).join(" — ") || title()} />
+                </Show>
                 <BookHeadingRail class="reader-rail col-lg-3 order-lg-2" label="Reader contents" title={
                     study()
                       ? translationName()
