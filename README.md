@@ -125,6 +125,8 @@ On the production server, run this from the IslamDB checkout:
 git pull --ff-only && ~/bin/deploy-islamdb
 ```
 
+The API and the shared HadithDB libraries in `sharedRoot` must be deployed together for the Meilisearch migration. The build preflight checks the shared autocomplete API before switching the running services.
+
 The installed command builds the pulled commit in a separate directory, restarts the API and reader, and checks both before reporting success. It restores the previous release if the new services fail verification. Use `~/bin/deploy-islamdb --check` to build without activating. The script source is `scripts/deploy-production.sh`.
 
 ## Source layout

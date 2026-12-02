@@ -1,3 +1,4 @@
+import { hadithPicker } from "../search/hadithPicker.js";
 import { logFailure } from "../../logFailure.js";
 import { catalogAdmin } from "./catalogAdmin.js";
 import { editorActions } from "./editorActions.js";
@@ -58,12 +59,7 @@ contentEditing.get("/hadith-picker", async (req, res) => {
       ? [String(book)]
       : [];
   res.json(
-    await shared("./lib/Search").a_similarHadithAutocomplete(
-      String(req.query.q || ""),
-      12,
-      { ids: String(req.query.exclude || "").split(",") },
-      { books, grade: req.query.grade || undefined },
-    ),
+    await hadithPicker(String(req.query.q || ""), books, String(req.query.grade || ""), String(req.query.exclude || "")),
   );
 });
 contentEditing.get("/hadith-picker/filters", async (_req, res) => {

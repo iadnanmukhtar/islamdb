@@ -13,6 +13,6 @@ The live reader includes the episode preview on both opening routes and preserve
 
 Local Chrome checks use pointer activation at 390px and keyboard activation at 1440px. Both verify the exact popup URL and the original reader’s location after closing it. The remote watch destination is intercepted in the browser regression. Separate browser observations confirmed that the real 480-pixel YouTube thumbnail loaded at both widths on the local and reference sites. Video playback runs on the provider's site.
 
-Functional QA accepted build `1RQ9nB43`. All twelve [section reader tests](../../../../../client/tests/section-reader-parity.spec.ts) passed, including four video-preview cases. The keyboard footnote test also passed three consecutive repetitions. Passage 73’s footnote URL remained independently clickable, and the separate preview for passage 351 retained its 2,831-second start time.
+Functional QA accepted build `1RQ9nB43`. All twelve section reader tests passed, including four video-preview cases. The keyboard footnote test also passed three consecutive repetitions. Passage 73’s footnote URL remained independently clickable, and the separate preview for passage 351 retained its 2,831-second start time.
 
 Across all 1,033 local YQ Sirah passages, 1,022 contained at least one linked video and 11 contained none. The read-only renderer audit found 1,027 previews. Passages 73, 74, 351, 531 and 882 each displayed two. The destinations and order matched the visible video links including passage 73’s footnote.

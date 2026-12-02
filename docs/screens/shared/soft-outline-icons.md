@@ -16,7 +16,7 @@ Functional QA accepted the icon behavior on the local reader serving `client-D2u
 | [Bukhari 1](http://127.0.0.1:3006/bukhari:1) | Signed-in state on a phone | Saved and liked states survive reload, and changing a reflection vote fills the newly selected direction | Bookmark and Like toggled into their filled states, stayed filled after reloading and reading the saved status, and switching an upvote to a downvote restored the upvote outline. | Fixture passed |
 | [MCP overview](http://127.0.0.1:3006/mcp-server) | Static HTML accordion and tool listing | The connection instructions open for the selected platform | Codex connection instructions and schema checks passed. | Pass |
 
-The ten focused Playwright regressions were drawn from [book browsing](../../../client/tests/book-browsing.spec.ts), [permalinks](../../../client/tests/book-reader-parity.spec.ts), [Hadith home](../../../client/tests/hadith-home.spec.ts), [Quran and shell](../../../client/tests/parity.spec.ts) and [reader actions](../../../client/tests/study.spec.ts). Signed-in verification used local response fixtures. The appearance reference for this change is the owner’s [selected Soft Outline study](../../design-system/explorations/item-actions/icon-studies.html).
+The ten focused Playwright regressions were drawn from [book browsing](../../../client/tests/book-browsing.spec.ts), permalinks, [Hadith home](../../../client/tests/hadith-home.spec.ts), Quran and shell and [reader actions](../../../client/tests/study.spec.ts). Signed-in verification used local response fixtures. The appearance reference for this change is the owner’s [selected Soft Outline study](../../design-system/explorations/item-actions/icon-studies.html).
 
 
 ## Full-screen icon revision

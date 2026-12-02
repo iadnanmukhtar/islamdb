@@ -32,13 +32,7 @@
     }
   },
   "search": {
-    "itemsPerPage": 50,
-    "domain": "",
-    "username": "",
-    "password": "",
-    "queryTimeoutMs": 5000,
-    "graderDictionaryEnabled": false,
-    "reindex": false
+    "itemsPerPage": 50
   },
   "meilisearch": {
     "host": "",

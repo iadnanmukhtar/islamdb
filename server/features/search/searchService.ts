@@ -100,16 +100,48 @@ interface Suggestion {
   mushaf_page?: number;
 }
 
-export async function autocompleteSuggestions(
-  query: string, filters: string[], options: { generalSearch: boolean; tafsirAliases?: string[] },
-): Promise<Suggestion[]> {
-  const matches: Suggestion[] = await shared("./lib/Search").a_autocomplete(query, filters, 10, options);
-  const { load } = shared("cheerio");
-  return matches.map(row => {
-    // The upstream fragment is HTML with its own match tags around parts of the source Markdown.
-    const source = row.fragment ? load(row.fragment, null, false).text() : row.label || "";
-    return { ...row, fragment: snippet(searchText(source), query, row.type === "Ayah") };
-  });
+export async function autocompleteSuggestions(term: string, filters: Record<string, unknown>, quran: boolean) {
+  const source = shared("./lib/Search");
+  if (term.trim().length < 2 || source.isExpressionQuery(term)) return [];
+  const { books, commentaries } = await expandModalFilters(filters);
+  const scopes = books.map(book => book === "tafsir" ? "commentaries" : book);
+  if (commentaries.length && !scopes.includes("commentaries")) scopes.push("commentaries");
+  const exact = ["book", "corpus", "category"].some(key => filters[key] !== undefined);
+  const options = { generalSearch: !quran, tafsirAliases: commentaries };
+  const catalog = (globalThis as typeof globalThis & { booksByAlias: Map<string, {type: string; shortName: string; shortName_en: string}> }).booksByAlias;
+  const aliases = scopes.filter(scope => scope === "hadith" || catalog.get(scope)?.type === "hadith");
+  const other = scopes.filter(scope => !aliases.includes(scope));
+  const groups = !quran && aliases.length && other.length ? [aliases, other] : [scopes];
+  const generated: Suggestion[] = exact ? [] : groups.flatMap(group =>
+    source.catalogSuggestions(term, quran ? group : source.generalContentFilters(group), options));
+  const allowsTranslations = scopes.includes("translations") ||
+    commentaries.some(alias => catalog.get(alias)?.type === "trans");
+  const matches = new Map<string, Suggestion>();
+  for (const row of generated) {
+    if (row.type === "Translation" && scopes.includes("quran") && !allowsTranslations) continue;
+    matches.set(row.url, row);
+  }
+
+  const page = { size: 10, offset: 0 };
+  const mixedQuran = quran && !exact && scopes.includes("quran") && scopes.length > 1;
+  const searches = mixedQuran ? [{...filters, corpus: "quran"}, filters] : [filters];
+  const items = (await Promise.all(searches.map(scope => search(term, scope, page, "all"))))
+    .flatMap(result => result.items);
+  for (const hit of items) {
+    if (matches.has(hit.url)) continue;
+    const ref = hit.url.match(/(?:^|\/)(quran:\d+:\d+(?:-\d+)?)(?:$|\?)/)?.[1];
+    const type = hit.corpus === "quran" ? "Ayah" : hit.corpus === "translation" ? "Translation" : hit.corpus;
+    const book = catalog.get(hit.book);
+    const surah = ref && shared("./lib/Surahs").find(ref.split(":")[1]);
+    const row = {
+      url: hit.url, ref, is_quran: !!ref, type, label: hit.title, fragment: hit.snippet,
+      lang: /\p{Script=Arabic}/u.test(term) ? "ar" : "en",
+      metadata_ar: [book?.shortName, surah?.name_ar].filter(Boolean).join(" · "),
+      metadata_en: [ref || hit.url.slice(1), book?.shortName_en || hit.book].filter(Boolean).join(" · "),
+    };
+    matches.set(row.url, row);
+  }
+  return [...matches.values()].slice(0, 10);
 }
 export interface Document {
   id: string;
@@ -217,11 +249,12 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
   return { filter, articleScope, books, commentaries };
 }
 
-export async function search(q: unknown, filters: Record<string, unknown>, page: Page) {
+export async function search(q: unknown, filters: Record<string, unknown>, page: Page, matchingStrategy?: "all") {
   const { filter, articleScope } = await searchFilters(q, filters);
   const index = searchClient().index<Document>(indexName);
   const fetchHits = (offset: number) =>
     index.search(normalize(q as string), {
+      matchingStrategy,
       filter,
       facets: ["corpus", "book", "category"],
       limit: Math.min(page.size + 1, Math.max(0, maxSearchResults - offset)),

@@ -13,7 +13,7 @@ Hover or focus a numbered marker to preview its note. Escape dismisses the previ
 
 ## Functional acceptance
 
-Functional QA accepted build `BWPc2mv9`. Four [targeted browser regressions](../../../../../client/tests/section-reader-parity.spec.ts) and the [existing footnote regression](../../../../../client/tests/study.spec.ts) passed. Checks at 390px and 1440px also followed the Riyad virtual detail link and returned to the selected note. Riyad 20 preserved both kinds of notes in order, and Riyad 1004a preserved its Arabic note without creating an English counterpart.
+Functional QA accepted build `BWPc2mv9`. Four targeted browser regressions and the [existing footnote regression](../../../../../client/tests/study.spec.ts) passed. Checks at 390px and 1440px also followed the Riyad virtual detail link and returned to the selected note. Riyad 20 preserved both kinds of notes in order, and Riyad 1004a preserved its Arabic note without creating an English counterpart.
 
 The four YQ Sirah 1 blockquotes matched the live passage’s source text, direction and linked ayah destinations. The two source comment separators remained invisible. Each of the nine numbered references had a distinct target and a return link. Direct entry, hover, keyboard focus, Escape and navigation between historical and current fragment spellings worked. On YQ Sirah 6 the Arabic Prophetic wording and English translation had separate directions, and the source’s private draft block remained hidden. A controlled Sirah response exercised the standalone textual endnote because all populated Sirah footnote fields in the visible local corpus use definitions.
 

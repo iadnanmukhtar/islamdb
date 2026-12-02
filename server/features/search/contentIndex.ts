@@ -34,12 +34,13 @@ export async function queueEditIndex(
 }
 async function updateSearch(scope: EditScope, conn: PoolConnection) {
   const client = searchClient("write"),
-    index = client.index(indexName),
-    elastic = shared("./lib/Index");
-  const snapshots = shared("./lib/VirtualHadithSnapshot"),
-    navigation = shared("./lib/SharhNavigationIndex");
-  const virtualBooks = new Set(),
-    headingBooks = new Set();
+    index = client.index(indexName);
+  const snapshots = shared("./lib/VirtualHadithSnapshot");
+  const virtualBooks = new Set();
+  if (scope.sharh.length || scope.headingSharh.length) {
+    const catalog = await shared("./lib/SharhBooks").sync();
+    if (catalog.created) await shared("./lib/Model").Library.reloadBooks();
+  }
   for (const name of [
     "intro",
     "record",
@@ -77,56 +78,11 @@ async function updateSearch(scope: EditScope, conn: PoolConnection) {
         if (done.status !== "succeeded")
           throw Error("Content search update failed");
       }
-      if (name === "intro") {
-        const h = await query(`SELECT * FROM v_toc WHERE tId IN (${slots})`);
-        if (h.length) await elastic.updateBulk("toc", h);
-        for (const r of h) headingBooks.add(r.book_id);
-        const live = new Set(h.map((r) => String(r.tId)));
-        for (const id of batch.filter((id) => !live.has(id)))
-          await elastic.delete("toc", id);
-      } else if (name === "record") {
-        const h = await shared("./lib/HadithTranslationIndexView").byIds(batch);
-        if (h.length) await elastic.updateBulkPartial("hadiths", h);
-        const live = new Set(h.map((r: Record<string, any>) => String(r.hId)));
-        for (const id of batch.filter((id) => !live.has(id)))
-          await elastic.delete("hadiths", id);
-        if (h.length) await shared("./lib/HadithSharhIndex").syncHadiths(h);
-      } else if (name === "virtual") {
+      if (name === "virtual") {
         for (const r of await query(
           `SELECT DISTINCT bookId FROM hadiths_virtual WHERE id IN (${slots})`,
         ))
           virtualBooks.add(r.bookId);
-      } else if (name === "commentary") {
-        const h =
-          await query(`SELECT c.*,c.id hId,'commentary' doctype,0 book_id,'quran' book_alias,
-          b.ordinal,b.alias commentary_alias,b.type commentary_type,b.shortName commentary_shortName,b.shortName_en commentary_shortName_en,
-          b.name_en commentary_name_en,b.title commentary_name,b.author commentary_author,b.author_en commentary_author_en,
-          b.death commentary_author_death,b.lang,b.source,b.format,q.h1,q.h2,q.h2_id,q.h2_title,q.h2_title_en,q.path section_path,
-          CONCAT('quran:',c.surah,':',c.ayahFrom,IF(c.ayahTo>c.ayahFrom,CONCAT('-',c.ayahTo),'')) ref
-          FROM hadiths_commentary c JOIN books b ON b.id=c.bookId JOIN hadiths h ON h.id=c.hadithId JOIN v_toc q ON q.tId=h.tocId
-          WHERE c.id IN (${slots}) AND b.hidden=0 AND b.source='local'`);
-        for (const r of h) {
-          r.path = r.ref;
-          for (const field of ["text", "text_en", "footnotes", "footnotes_en"])
-            if (r[field])
-              r[field] = shared("./lib/Tafsir").stripPageMarkers(r[field]);
-        }
-        if (h.length) await elastic.updateBulkPartial("commentaries", h);
-        const live = new Set(h.map((r) => String(r.hId)));
-        for (const id of batch.filter((id) => !live.has(id)))
-          await elastic.delete("commentaries", id);
-      } else if (name === "sharh") {
-        const sh = shared("./lib/HadithSharhIndex");
-        const docs = await sh.documents(
-          "hs.id IN (" + batch.map(Number).join(",") + ")",
-          batch.length,
-        );
-        if (docs.length) await sh.writeBatch(docs);
-        const live = new Set(
-          docs.map((r: Record<string, any>) => String(r.id)),
-        );
-        for (const id of batch.filter((id) => !live.has(id)))
-          await elastic.delete("sharhs", id);
       }
     }
   }
@@ -139,15 +95,6 @@ async function updateSearch(scope: EditScope, conn: PoolConnection) {
     if (books.length) virtualBooks.add(books[0].id);
   }
   for (const id of virtualBooks) await snapshots.refreshBook(id);
-  if (headingBooks.size) await navigation.syncSourceBooks([...headingBooks]);
-  if (scope.books.length) await navigation.refreshBooks(scope.books);
-  for (const [type, affected] of [
-    ["toc", scope.intro],
-    ["hadiths", scope.record],
-    ["commentaries", scope.commentary],
-    ["sharhs", scope.sharh],
-  ] as const)
-    if (affected.length) await elastic.refresh(type);
 }
 export async function runEditIndex(id: string) {
   const conn = await pool.getConnection();

@@ -9,7 +9,7 @@ Enter from the [book contents](../hadith-book-contents/README.md), from a number
 - In YQ Sirah, open an episode from its source citation or the [video previews](components/video-previews.md) following the passage.
 - The [print dialog](components/book-print.md) can print the current page or a selected range in reading order.
 
-[Browser regression cases](../../../../client/tests/book-reader-parity.spec.ts) · [Section and pagination cases](../../../../client/tests/study.spec.ts)
+[Section and pagination cases](../../../../client/tests/study.spec.ts)
 
 ## Functional QA decision
 

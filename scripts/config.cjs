@@ -42,6 +42,7 @@ meili.batchSize = positiveInteger("meilisearch.batchSize", env.ISLAMDB_BATCH_SIZ
 meili.timeoutMs = positiveInteger("meilisearch.timeoutMs", meili.timeoutMs ?? 30000);
 
 const search = settings.search ??= {};
+search.backend = "meilisearch";
 search.itemsPerPage = positiveInteger("search.itemsPerPage", search.itemsPerPage ?? 50, 100);
 const blog = settings.blog ??= {};
 blog.itemsPerPage = positiveInteger("blog.itemsPerPage", blog.itemsPerPage ?? 5);
