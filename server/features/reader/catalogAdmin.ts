@@ -1,3 +1,4 @@
+import { logFailure } from "../../logFailure.js";
 import { Router } from "express";
 import { HttpError, pool } from "../../db.js";
 import { shared } from "../../shared.js";
@@ -72,7 +73,7 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
       });
       result.refreshPending = !(await runEditIndex(job)) || result.warning;
     } catch (error) {
-      console.error("Catalog change saved; reindex registration failed", type, ids, error);
+      logFailure("Catalog reindex registration failed after save", error, { type, command, affectedCount: ids.length, firstId: ids[0] });
       result.warning = true;
       result.message = "Saved. Search refresh needs attention.";
     }

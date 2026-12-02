@@ -1,3 +1,4 @@
+import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
 import http from "node:http";
 import https from "node:https";
@@ -39,7 +40,15 @@ export async function forwardProtocol({ request, clientAddress }: FetchEvent) {
         },
         resolve,
       );
-      outgoing.on("error", reject);
+      outgoing.on("error", (error) => {
+        if (!request.signal.aborted) {
+          logFailure("Reader proxy request failed", error, {
+            method: request.method,
+            service: webhook ? "payment webhook" : mcp ? "MCP" : native ? "memorization" : "API",
+          });
+        }
+        reject(error);
+      });
       if (request.body && !["GET", "HEAD"].includes(request.method)) {
         const body = Readable.from(
           request.body as unknown as AsyncIterable<Uint8Array>,

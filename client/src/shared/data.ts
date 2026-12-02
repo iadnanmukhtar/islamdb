@@ -1,3 +1,4 @@
+import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
 import Dexie, { type Table } from "dexie";
 import { isServer } from "solid-js/web";
@@ -33,12 +34,19 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   const origin = isServer
     ? apiOrigin()
     : "";
-  return fetch(origin + "/api/v1" + path, {
+  const pending = fetch(origin + "/api/v1" + path, {
     cache: options?.cache ?? (!isServer && localStorage.getItem("hadithdb_edit_mode") === "1" ? "no-store" : undefined),
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (!isServer) return pending;
+  try {
+    return await pending;
+  } catch (error) {
+    logFailure("Reader could not reach the API", error, { method });
+    throw error;
+  }
 }
 export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache">) {
   const res = await fetchApi(path, method, body, options);

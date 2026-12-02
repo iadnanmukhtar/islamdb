@@ -68,8 +68,8 @@ export async function tafsirPassage(
         ayahTo: r.endAyah,
         ["html_" + work.lang]: r.html,
       }));
-    } catch {
-      throw new HttpError(503, "Unable to load this tafsir passage");
+    } catch (cause) {
+      throw new HttpError(503, "Unable to load this tafsir passage", { cause });
     }
   }
   const start = items.length ? Math.min(...items.map((r) => r.ayahFrom)) : ayah;

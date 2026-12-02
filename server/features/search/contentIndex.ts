@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
+import { logFailure } from "../../logFailure.js";
 import { pool, rows } from "../../db.js";
 import { shared } from "../../shared.js";
 import { indexName, searchClient, toDocument } from "./searchService.js";
@@ -195,11 +196,7 @@ export async function runEditIndex(id: string) {
         [id],
       )
       .catch(() => {});
-    console.error(
-      "Content reindex pending",
-      id,
-      e instanceof Error ? e.message : "Index unavailable",
-    );
+    logFailure("Content reindex pending", e, { jobId: id });
     return false;
   } finally {
     conn.destroy();
@@ -221,7 +218,7 @@ export function startEditIndexWorker() {
       }
     } catch (e) {
       if ((e as { code?: string }).code !== "ER_NO_SUCH_TABLE")
-        console.error("Content reindex worker unavailable");
+        logFailure("Content reindex worker unavailable", e);
     } finally {
       busy = false;
     }

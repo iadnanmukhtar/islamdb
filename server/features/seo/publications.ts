@@ -1,3 +1,4 @@
+import { logFailure } from "../../logFailure.js";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -77,7 +78,7 @@ export function publicationWorker(topic: string, hub: string, directory: string,
       failures = 0;
     } catch (error) {
       failures++;
-      console.error("Publication notification will retry", error instanceof Error ? error.message : error);
+      logFailure("Publication notification will retry", error, { consecutiveFailures: failures });
     } finally {
       running = false;
       if (failures) schedule(Math.min(300000, 1000 * 2 ** Math.min(failures, 9)));

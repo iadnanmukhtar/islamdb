@@ -117,6 +117,16 @@ To run them separately, use `npm run build && npm start` for the API. In a secon
 
 For local development, open the reader on port 3006. The frontend proxies API calls to port 3005 by default. Set `ISLAMDB_API_ORIGIN` on the frontend process to use another API server. Register the preview origin with the existing Google client ID to use account sign-in.
 
+### Updating the production PM2 services
+
+On the production server, run this from the IslamDB checkout:
+
+```sh
+git pull --ff-only && ~/bin/deploy-islamdb
+```
+
+The installed command builds the pulled commit in a separate directory, restarts the API and reader, and checks both before reporting success. It restores the previous release if the new services fail verification. Use `~/bin/deploy-islamdb --check` to build without activating. The script source is `scripts/deploy-production.sh`.
+
 ## Source layout
 
 The reader uses SolidStart and Bootstrap. The Express API reads the HadithDB MySQL corpus, and Meilisearch provides full-text search. The optional Tajwid color edition retrieves verse text from Quran.com on first use.

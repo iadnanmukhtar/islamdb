@@ -1,6 +1,7 @@
 import { memorizationRoutes } from "./features/study/memorizationRoutes.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
+import { logFailure } from "./logFailure.js";
 import { mcpRoutes } from "./features/mcp/routes.js";
 import { HttpError, settings as appSettings } from "./db.js";
 import { shared } from "./shared.js";
@@ -16,6 +17,18 @@ process.env.CACHE_DISK = "false";
 export const app = express();
 app.disable("x-powered-by");
 app.disable("etag");
+// Some shared routers send a 5xx response directly instead of calling next(error).
+const reportedFailures = new WeakSet<express.Response>();
+app.use((req, res, next) => {
+  res.once("finish", () => {
+    if (res.statusCode >= 500 && !reportedFailures.has(res)) {
+      logFailure("IslamDB API returned a server error", undefined, {
+        method: req.method, route: req.route?.path ?? "(before route match)", status: res.statusCode,
+      });
+    }
+  });
+  next();
+});
 app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   res.set({
     "Cache-Control": "private, no-store",
@@ -49,7 +62,7 @@ const api = express.Router();
 app.use("/api/v1", api);
 api.get("/announcements/masjidalhusna",async (_req,res)=>{
   const upstream=await fetch(appSettings.upstreams.announcementsUrl,{signal:AbortSignal.timeout(8000)});
-  if(!upstream.ok) throw new HttpError(503,"Announcements unavailable");
+  if(!upstream.ok) throw new HttpError(503,"Announcements unavailable", { cause: new Error("Upstream HTTP " + upstream.status) });
   res.set("Cache-Control","public, max-age=300").json(await upstream.json());
 });
 api.use("/quran-library",shared("./lib/QuranPublication").router);
@@ -77,7 +90,7 @@ app.use((_req, res) => {
     .set("Cache-Control", "no-store")
     .json({ error: "Unknown URL" });
 });
-const errors: ErrorRequestHandler = (err, _req, res, next) => {
+const errors: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent) {
     next(err);
     return;
@@ -88,7 +101,14 @@ const errors: ErrorRequestHandler = (err, _req, res, next) => {
       : Number.isInteger(err.status) && err.status >= 400 && err.status <= 599
         ? err.status
         : 503;
-  if (status >= 500) console.error("IslamDB API failure", err.code || err.name);
+  if (status >= 500) {
+    reportedFailures.add(res);
+    logFailure("IslamDB API failure", err, {
+      method: req.method,
+      route: req.route?.path ?? "(before route match)",
+      status,
+    });
+  }
   res
     .status(status)
     .set("Cache-Control", "no-store")

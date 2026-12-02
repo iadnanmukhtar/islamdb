@@ -1,3 +1,4 @@
+import { logFailure } from "../../logFailure.js";
 import { decorateHadiths, headingPath } from "../hadith/hadithNavigation.js";
 import { book } from "./books.js";
 import { textFields } from "../reader/fields.js";
@@ -74,7 +75,7 @@ export async function libraryHome(quran: boolean) {
   try {
     articles = await shared("./lib/HomeArticles").latest();
   } catch (error) {
-    console.error("Loading homepage articles failed", error);
+    logFailure("Loading homepage articles failed", error);
     articlesUnavailable = true;
   }
   return {

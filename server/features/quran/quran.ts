@@ -29,7 +29,7 @@ export async function quranResource(req: Request) {
       const endpoint = new URL(settings.upstreams.tajwidUrl);
       endpoint.searchParams.set("verse_key", ref);
       const upstream = await fetch(endpoint, {signal:AbortSignal.timeout(6000)});
-      if (!upstream.ok) throw new HttpError(503, "Tajwid edition unavailable");
+      if (!upstream.ok) throw new HttpError(503, "Tajwid edition unavailable", { cause: new Error("Upstream HTTP " + upstream.status) });
       const verse = (await upstream.json()).verses?.[0];
       if (verse?.verse_key !== ref || typeof verse.text_uthmani_tajweed !== "string")
         throw new HttpError(404, "Tajwid verse unavailable");

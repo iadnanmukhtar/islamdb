@@ -1,3 +1,4 @@
+import { logFailure } from "../../logFailure.js";
 import { catalogAdmin } from "./catalogAdmin.js";
 import { editorActions } from "./editorActions.js";
 import { refreshBookCatalog } from "../library/books.js";
@@ -284,12 +285,7 @@ contentEditing.patch(route, async (req, res) => {
     }
     res.json({ saved: true, refreshPending: !(await runEditIndex(job)) });
   } catch (err) {
-    console.error(
-      "Content refresh failed",
-      kind,
-      id,
-      err instanceof Error ? err.name : "Error",
-    );
+    logFailure("Content refresh failed after save", err, { kind, id, jobId: job });
     res.json({ saved: true, refreshPending: true });
   }
 });
