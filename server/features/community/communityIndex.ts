@@ -1,6 +1,6 @@
 import { pool, rows } from "../../db.js";
 import { indexName, searchClient, toDocument } from "../search/searchService.js";
-import { sources } from "../search/sources.js";
+import { authoredPost, sources } from "../search/sources.js";
 import { createHash } from "node:crypto";
 import { type PoolConnection, type RowDataPacket } from "mysql2/promise";
 
@@ -57,7 +57,7 @@ export async function syncAuthor(uid: string) {
   let cursor = "0";
   for (;;) {
     const batch = await rows(
-      `SELECT p.id FROM ${sources.article.from} WHERE p.author_uid=? AND (${sources.article.where}) AND p.id>? ORDER BY p.id LIMIT 100`,
+      `SELECT p.id FROM community_posts p WHERE p.author_uid=? AND ${authoredPost} AND p.id>? ORDER BY p.id LIMIT 100`,
       [uid, cursor],
     );
     if (!batch.length) return;

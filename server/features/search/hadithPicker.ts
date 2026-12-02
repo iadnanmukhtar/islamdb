@@ -1,6 +1,6 @@
 import { rows } from "../../db.js";
 import { shared } from "../../shared.js";
-import { indexName, normalize, searchClient, snippet, type Document } from "./searchService.js";
+import { corpusSearch, normalize, snippet } from "./searchService.js";
 
 export async function hadithPicker(query: string, books: string[], grade: string, exclude: string) {
   const term = query.trim().slice(0, 300);
@@ -38,9 +38,9 @@ export async function hadithPicker(query: string, books: string[], grade: string
     }
     const filter = ['corpus = "hadith"'];
     if (books.length) filter.push("book IN " + JSON.stringify(books));
-    const index = searchClient().index<Document>(indexName);
+    const searchIndex = corpusSearch("hadith_picker");
     for (let offset = 0; result.size < 12; offset += 100) {
-      const { hits } = await index.search(normalize(term), {
+      const { hits } = await searchIndex(normalize(term), {
         filter, matchingStrategy: "all", limit: 100, offset, attributesToRetrieve: ["id", "sourceId"],
       });
       const ids = hits.filter(hit => hit.id.startsWith("record_")).map(hit => String(hit.sourceId));

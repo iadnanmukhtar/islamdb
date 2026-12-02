@@ -1,3 +1,4 @@
+import { queryOriginHeaders } from "../../shared/query-origin";
 import { apiOrigin } from "../../shared/api-origin";
 import type { APIEvent } from "@solidjs/start/server";
 
@@ -5,6 +6,7 @@ export async function GET({ request }: APIEvent) {
   const url = new URL(request.url);
   const origin = apiOrigin();
   const result = await fetch(origin + "/api/v1/reader/quran/navigate" + url.search, {
+    headers: queryOriginHeaders(request),
     redirect: "manual",
     signal: request.signal,
   });

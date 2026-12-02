@@ -1,11 +1,9 @@
 import { rows } from "../../db.js";
 import { shared } from "../../shared.js";
 import {
-  indexName,
+  corpusSearch,
   maxSearchResults,
   normalize,
-  searchClient,
-  type Document,
 } from "../search/searchService.js";
 import { sources } from "../search/sources.js";
 import { decorateHadiths } from "../hadith/hadithNavigation.js";
@@ -114,13 +112,12 @@ export async function mcpSearch(
   }
   if (options.tafsirAliases?.length)
     filter.push("book IN " + JSON.stringify(options.tafsirAliases));
-  const { hits } = await searchClient()
-    .index<Document>(indexName)
-    .search(normalize(query), {
-      filter,
-      limit: maxSearchResults,
-      attributesToRetrieve: ["id", "sourceId", "url", "corpus"],
-    });
+  const searchIndex = corpusSearch("mcp_search");
+  const { hits } = await searchIndex(normalize(query), {
+    filter,
+    limit: maxSearchResults,
+    attributesToRetrieve: ["id", "sourceId", "url", "corpus"],
+  });
   const matched = hits.filter((hit) =>
     Object.hasOwn(fields, hit.id.split("_")[0]),
   );

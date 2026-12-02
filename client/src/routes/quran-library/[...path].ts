@@ -1,3 +1,4 @@
+import { queryOriginHeaders } from "../../shared/query-origin";
 import { apiOrigin } from "../../shared/api-origin";
 import type { APIEvent } from "@solidjs/start/server";
 
@@ -7,7 +8,7 @@ export async function GET({ request }: APIEvent) {
     !/^\/quran-library\/(editions\/[\w-]+|files\/[a-f0-9]{64})$/.test(pathname)
   )
     return new Response(null, { status: 404 });
-  const headers = new Headers({ "Accept-Encoding": "identity" });
+  const headers = new Headers({ ...queryOriginHeaders(request), "Accept-Encoding": "identity" });
   const etag = request.headers.get("if-none-match");
   if (etag) headers.set("If-None-Match", etag);
   const origin = apiOrigin();

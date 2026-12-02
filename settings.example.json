@@ -22,6 +22,9 @@
   "publication": {
     "websubHub": ""
   },
+  "logging": {
+    "slowQueryMs": 250
+  },
   "mysql": {
     "connectionLimit": 6,
     "connection": {

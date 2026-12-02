@@ -1,3 +1,4 @@
+import { queryOriginHeaders } from "./query-origin";
 import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
 import http from "node:http";
@@ -11,7 +12,7 @@ export async function forwardProtocol({ request, clientAddress }: FetchEvent) {
   const webhook = /^\/(?:quran\/)?api\/payments\/webhook$/.test(url.pathname);
   const mcp = /^\/mcp\/?$/.test(url.pathname);
   const native = url.pathname.startsWith("/quran/api/memorization/");
-  const headers = new Headers();
+  const headers = new Headers(queryOriginHeaders(request, native));
   for (const name of [
     "accept",
     "content-type",

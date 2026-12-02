@@ -32,17 +32,23 @@ export function relatedHadiths(item: { id: number; part?: string }) {
 
 export async function hadith(alias: string, num: string) {
   const owner = await book(alias);
-  const item = required(
-    (
-      await rows(
-        owner.virtual
-          ? `SELECT ${textFields},h.books,h.remark,${sourceBookFields},v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
-     JOIN hadiths h ON h.id=v.hadithId JOIN books source ON source.id=h.bookId WHERE v.bookId=? AND v.num=? ORDER BY v.ordinal,v.id LIMIT 1`
-          : `SELECT ${textFields},h.books,h.remark,h.num displayNumber FROM hadiths h WHERE h.bookId=? AND h.num=? ORDER BY h.ordinal,h.id LIMIT 1`,
-        [owner.id, num],
-      )
-    )[0],
+  const numberColumn = owner.virtual ? "v.num" : "h.num";
+  const select = owner.virtual
+    ? `SELECT ${textFields},h.books,h.remark,${sourceBookFields},v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
+       JOIN hadiths h ON h.id=v.hadithId JOIN books source ON source.id=h.bookId WHERE v.bookId=?`
+    : `SELECT ${textFields},h.books,h.remark,h.num displayNumber FROM hadiths h WHERE h.bookId=?`;
+  const order = owner.virtual ? "v.ordinal,v.id" : "h.ordinal,h.id";
+  let [match] = await rows(
+    `${select} AND ${numberColumn}=? ORDER BY ${order} LIMIT 1`,
+    [owner.id, num],
   );
+  if (!match && owner.type === "hadith" && /^\d+$/.test(num)) {
+    [match] = await rows(
+      `${select} AND ${numberColumn} LIKE ? AND ${numberColumn} REGEXP ? ORDER BY ${order} LIMIT 1`,
+      [owner.id, num + "%", "^" + num + "([a-zA-Z]+|-[0-9]+)$"],
+    );
+  }
+  const item = required(match);
   const [grades, legacyGrades, narrators, sharh] = await Promise.all([
     rows(
       "SELECT id,grader,grader_en,grade,grade_en,source_name,source_url FROM hdith_hadith_grades WHERE hadith_id=? ORDER BY ordinal,id",

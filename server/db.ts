@@ -1,3 +1,4 @@
+import "./slowQuery.js";
 import { settings, connection } from "#settings";
 export { settings };
 import mysql, { type RowDataPacket } from "mysql2/promise";

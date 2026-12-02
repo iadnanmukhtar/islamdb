@@ -1,4 +1,5 @@
-import { Meilisearch } from "meilisearch";
+import { logSlowQuery } from "../../slowQuery.js";
+import { Meilisearch, type SearchParams } from "meilisearch";
 import { createHash } from "node:crypto";
 import { HttpError, rows, settings, type Page } from "../../db.js";
 import { publicArticle, shared } from "../../shared.js";
@@ -20,6 +21,21 @@ export const maxSearchResults = 1000;
 export const indexName = settings.meilisearch.index as string;
 if (!/^islamdb_[A-Za-z0-9_-]{1,120}$/.test(indexName))
   throw new Error("Expected an islamdb_ search index name");
+
+export function corpusSearch(operation: string) {
+  const index = searchClient().index<Document>(indexName);
+  return async (query: string, options: SearchParams) => {
+    const start = performance.now();
+    let failed = true;
+    try {
+      const result = await index.search(query, options);
+      failed = false;
+      return result;
+    } finally {
+      logSlowQuery(start, failed, () => ({ engine: "meilisearch", operation, index: indexName }));
+    }
+  };
+}
 
 export function normalize(text: string) {
   return text
@@ -254,9 +270,9 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
 
 export async function search(q: unknown, filters: Record<string, unknown>, page: Page, matchingStrategy?: "all") {
   const { filter, articleScope } = await searchFilters(q, filters);
-  const index = searchClient().index<Document>(indexName);
+  const searchIndex = corpusSearch("search");
   const fetchHits = (offset: number) =>
-    index.search(normalize(q as string), {
+    searchIndex(normalize(q as string), {
       matchingStrategy,
       filter,
       facets: ["corpus", "book", "category"],

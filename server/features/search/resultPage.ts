@@ -1,10 +1,9 @@
 import { rows, type Page } from "../../db.js";
 import { shared } from "../../shared.js";
 import {
-  indexName,
+  corpusSearch,
   maxSearchResults,
   normalize,
-  searchClient,
   searchFilters,
   snippet,
   toDocument,
@@ -385,7 +384,7 @@ export async function resultPage(
     q,
     filters,
   );
-  const index = searchClient().index<Document>(indexName);
+  const searchIndex = corpusSearch("result_page");
   const query = normalize(String(q));
   const attributesToRetrieve = [
     "id",
@@ -400,7 +399,7 @@ export async function resultPage(
     const hits: Document[] = [];
     // Search keys can read hits but cannot read the index's pagination settings.
     for (let offset = 0; ; offset += 1001) {
-      const batch = await index.search(query, {
+      const batch = await searchIndex(query, {
         filter: scope,
         attributesToRetrieve,
         offset,

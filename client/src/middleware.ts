@@ -1,3 +1,4 @@
+import { queryOriginHeaders } from "./shared/query-origin";
 import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
 import { createMiddleware } from "@solidjs/start/middleware";
@@ -13,8 +14,9 @@ export default createMiddleware({
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!["GET", "HEAD"].includes(request.method)) return;
     const api = apiOrigin();
+    const originHeaders = queryOriginHeaders(request);
     if (path === "/feed.atom") {
-      const upstream = await fetch(api + "/api/v1/publications/feed?origin=" + encodeURIComponent(url.origin), {method:request.method});
+      const upstream = await fetch(api + "/api/v1/publications/feed?origin=" + encodeURIComponent(url.origin), {method:request.method, headers:originHeaders});
       return new Response(upstream.body, {status:upstream.status, headers:{
         "Content-Type": upstream.headers.get("content-type") || "application/atom+xml", "Cache-Control":"no-store",
       }});
@@ -28,7 +30,7 @@ export default createMiddleware({
       if (request.headers.get("accept")?.includes("text/html") &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
           !/^\/(?:api|community|admin|blog|books|settings|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
-        const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path)).catch(() => null);
+        const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
         const target = response?.ok ? (await response.json()).path : "";
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
           url.pathname = target;
@@ -45,7 +47,7 @@ export default createMiddleware({
     }
     if (ext !== (index || updates ? "xml" : "txt") || name === "index")
       return new Response("Sitemap not found", {status:404});
-    const data = await fetch(api + "/api/v1/sitemaps/" + (name || "index"));
+    const data = await fetch(api + "/api/v1/sitemaps/" + (name || "index"), { headers: originHeaders });
     if (!data.ok) return new Response("Sitemap unavailable", {status:data.status});
     const sitemap = await data.json();
     const headers = {"Content-Type": (ext === "xml" ? "application/xml" : "text/plain") + "; charset=utf-8", "Cache-Control":"no-store"};

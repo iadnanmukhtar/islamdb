@@ -209,6 +209,8 @@ async function main() {
         indexed = 0,
         removed = 0,
         unchanged = 0;
+      let checked = 0,
+        lastProgress = Date.now();
       const size = Math.max(1, Math.min(500, settings.meilisearch.batchSize));
       for (;;) {
         const [ids] = await conn.execute<RowDataPacket[]>(
@@ -263,6 +265,11 @@ async function main() {
         indexed += changedDocs.length;
         removed += deletes.length;
         cursor = batch.at(-1)!;
+        checked += batch.length;
+        if (Date.now() - lastProgress >= 30000) {
+          console.log(`${name}: checked ${checked}/${count.total} candidates`);
+          lastProgress = Date.now();
+        }
       }
       await drain();
       console.log(

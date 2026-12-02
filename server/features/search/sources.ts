@@ -6,6 +6,8 @@ export const sharhJoin = `JOIN hdith_sharh_sources ss ON ss.id=s.source_id
 export const publicPosts = `community_posts p JOIN community_authors a ON a.uid=p.author_uid
   LEFT JOIN community_blog_imports l ON l.post_id=p.id`;
 export const published = "p.status='published' AND p.kind='article'";
+export const authoredPost = `(p.kind='article' OR (p.kind='note' AND NOT EXISTS
+  (SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=p.id)))`;
 export const postPath =
   "IF(l.slug IS NOT NULL,CONCAT('/blog/',l.slug),IF(p.guid IS NOT NULL,CONCAT('/community/p/',LOWER(p.guid)),CONCAT('/community/@',a.handle,'/',p.id)))";
 export const bookIntro = `t.level=2 AND t.h1=0
@@ -84,8 +86,7 @@ export const sources: Record<string, Source> = {
   article: {
     id: "p.id",
     from: publicPosts,
-    where: `p.status='published' AND (p.kind='article' OR (p.kind='note' AND NOT EXISTS
-      (SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=p.id)))`,
+    where: `p.status='published' AND ${authoredPost}`,
     fields: `'community' corpus,'community' book,${postPath} url,
     EXISTS(SELECT 1 FROM community_blog_posts featured WHERE featured.post_id=p.id) isBlog,
     p.kind postKind,p.public_title title,p.public_subtitle subtitle,p.public_markdown original,p.public_category category`,

@@ -1,7 +1,8 @@
 import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
 import Dexie, { type Table } from "dexie";
-import { isServer } from "solid-js/web";
+import { queryOriginHeaders } from "./query-origin";
+import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
 type Cached = { readerRevision?: number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
@@ -28,6 +29,10 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
   const headers = new Headers(options?.headers);
+  if (isServer) {
+    for (const [name, value] of Object.entries(queryOriginHeaders(getRequestEvent()?.request)))
+      headers.set(name, value);
+  }
   const session = !isServer && auth();
   if (session) headers.set("Authorization", "Bearer " + session.token);
   if (body !== undefined) headers.set("Content-Type", "application/json");

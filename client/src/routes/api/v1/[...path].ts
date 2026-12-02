@@ -1,3 +1,4 @@
+import { queryOriginHeaders } from "../../../shared/query-origin";
 import { apiOrigin } from "../../../shared/api-origin";
 import type { APIEvent } from "@solidjs/start/server";
 async function forward({ request }: APIEvent) {
@@ -5,7 +6,7 @@ async function forward({ request }: APIEvent) {
   const write = !["GET", "HEAD"].includes(request.method);
   if (write && request.headers.get("origin") !== url.origin)
     return new Response("Invalid origin", { status: 403 });
-  const headers = new Headers();
+  const headers = new Headers(queryOriginHeaders(request, true));
   for (const name of [
     "authorization",
     "cookie",

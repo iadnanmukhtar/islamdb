@@ -1,6 +1,8 @@
 import { memorizationRoutes } from "./features/study/memorizationRoutes.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
+import { queryRequest } from "./slowQuery.js";
+import { queryLogUrl, readerUrlHeader } from "./http/queryUrl.js";
 import { logFailure } from "./logFailure.js";
 import { mcpRoutes } from "./features/mcp/routes.js";
 import { HttpError, settings as appSettings } from "./db.js";
@@ -30,7 +32,9 @@ app.use((req, res, next) => {
       });
     }
   });
-  next();
+  const apiUrl = queryLogUrl(req.originalUrl) ?? "/";
+  const url = queryLogUrl(req.get(readerUrlHeader)) ?? apiUrl;
+  queryRequest.run({ url, apiUrl: url === apiUrl ? undefined : apiUrl }, next);
 });
 app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   res.set({
