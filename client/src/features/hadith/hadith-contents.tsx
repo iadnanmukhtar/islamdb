@@ -1,3 +1,5 @@
+import { BookPage } from "../reader/book-page";
+import { BookContentsHeading, BookSizeIndicator } from "../reader/book-contents-heading";
 import { searchBookContext } from "../search/search-book-context";
 import { createLocationBookmarks } from "../account/location-bookmark";
 import { BookOutlineRow, outlineCode as code } from "../reader/book-outline-row";
@@ -17,9 +19,9 @@ import {
 import { useBeforeLeave, useLocation } from "@solidjs/router";
 import { load, type Row } from "../../shared/data";
 import { Markdown } from "../../shared/text";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { BookCollectionNav } from "../library/book-collection-nav";
-import { BookContentsSearch } from "../reader/book-contents-search";
+import { FilterSearch } from "../../shared/filter-search";
 import { normalizeContentFilter } from "../quran/quran-toc";
 import { publishBookPagination } from "../reader/book-pagination";
 import { BookDetails } from "./book-details";
@@ -266,32 +268,11 @@ function BookContents(p: { data: Row }) {
   return (
     <>
       <BookCollectionNav collection={collection} />
-      <main {...searchBookContext(book, "b")} class="passage-layout row g-0 hadith-contents-layout ux-system ux-book-toc">
+      <BookPage layout="contents" {...searchBookContext(book, "b")} class="hadith-contents-layout">
         <section class="col-lg">
-          <header class="ux-page-heading ux-book-heading">
-            <h1 class="ux-page-title">
-              {book.name_en}
-              <Show when={book.size}>
-                <span
-                  class={
-                    "hadith-size-indicator hadith-size-indicator-" + book.size
-                  }
-                  title={
-                    (
-                      { sm: "Small", md: "Medium", lg: "Large" } as Record<
-                        string,
-                        string
-                      >
-                    )[book.size] + (book.type === "sirah" ? " passages" : " hadith")
-                  }
-                />
-              </Show>
-            </h1>
-            <p class="toc-arabic-title" lang="ar" dir="rtl">
-              {book.name}
-            </p>
-          </header>
-          <BookContentsSearch mobile label="Filter chapter table" value={filter()} onChange={changeFilter} />
+          <BookContentsHeading title={book.name_en} arabic={book.name}
+            indicator={<BookSizeIndicator size={book.size} unit={book.type === "sirah" ? "passages" : "hadith"} />} />
+          <FilterSearch mobile label="Filter chapter table" placeholder="Search chapters" value={filter()} onChange={changeFilter} />
           <BookDetails
             book={book}
             expanded={details()}
@@ -354,7 +335,7 @@ function BookContents(p: { data: Row }) {
           </Suspense>
         </section>
         <BookHeadingRail class="col-lg-3" label="Contents" listRef={el => rail = el}
-          header={<><h2 class="ux-rail-title">Book contents</h2><BookContentsSearch label="Search chapters" value={filter()} onChange={changeFilter} /></>}>
+          title="Book contents" header={<FilterSearch label="Search chapters" value={filter()} onChange={changeFilter} />}>
                     <For each={intros.filter(introVisible)}>
               {(i) => (
                 <a href={introHref(i)}>
@@ -377,7 +358,7 @@ function BookContents(p: { data: Row }) {
               )}
             </For>
         </BookHeadingRail>
-      </main>
+      </BookPage>
     </>
   );
 }
@@ -396,7 +377,7 @@ export function BookIntroduction(p: { data: Row }) {
     nextTitle: next()?.title_en || next()?.title,
   }));
   return (
-    <main {...searchBookContext(book(), "b")} class="passage-layout row g-0 book-introduction">
+    <BookPage layout="detail" {...searchBookContext(book(), "b")} class="book-introduction">
       <section class="col-lg">
         <header class="passage-heading">
           <h1>
@@ -442,7 +423,7 @@ export function BookIntroduction(p: { data: Row }) {
           )}
         </Show>
       </section>
-      <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a href={"/" + book().alias}>{book().shortName_en}</a>}>
+      <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a class="book-heading-group" href={"/" + book().alias}>{book().shortName_en}</a>}>
         <For each={p.data.items}>
           {(r) => (
             <a href={"#article-" + number(r.h2)}>
@@ -458,6 +439,6 @@ export function BookIntroduction(p: { data: Row }) {
           )}
         </Show>
       </BookHeadingRail>
-    </main>
+    </BookPage>
   );
 }

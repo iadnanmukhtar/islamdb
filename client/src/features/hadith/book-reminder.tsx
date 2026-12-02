@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/feedback-message";
 import {
   createResource,
   createSignal,
@@ -6,7 +7,7 @@ import {
   Show,
 } from "solid-js";
 import { json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { HadithCard } from "./hadith-card";
 
 export function BookReminder(p: { book: Row }) {
@@ -52,10 +53,7 @@ export function BookReminder(p: { book: Row }) {
         <p role="status">Loading reminder…</p>
       </Show>
       <Show when={reading()?.error}>
-        <p role="alert">
-          The reminder could not load.{" "}
-          <button onClick={() => refetch()}>Try again</button>
-        </p>
+        <FeedbackMessage error message="The reminder could not load." retry={() => refetch()} retryLabel="Try again" />
       </Show>
       <Show
         when={

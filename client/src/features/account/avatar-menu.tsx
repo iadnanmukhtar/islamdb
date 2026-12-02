@@ -1,3 +1,4 @@
+import { FormSwitch } from "../../shared/form-switch";
 import { createResource, createSignal, For, onMount, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
@@ -42,13 +43,12 @@ export function AvatarMenu(p: { user: Row }) {
       <Show when={admin()?.href}>{href => <>
         <li><a class="dropdown-item avatar-menu-admin" href={href()} rel="nofollow">Admin</a></li>
         <li class="avatar-menu-mode">
-          <label class="form-check form-switch d-flex align-items-center gap-2 ps-0 mb-0">
-            View<input class="form-check-input float-none ms-0 mt-0" type="checkbox" role="switch"
+          <FormSwitch wrapperClass="d-flex align-items-center gap-2 ps-0 mb-0" leadingLabel="View"
+            class="float-none ms-0 mt-0" role="switch"
               aria-label="Edit mode" checked={editMode()} onChange={event => {
                 setAccountEditMode(event.currentTarget.checked);
                 window.location.reload();
-              }} />Edit
-          </label>
+              }}>Edit</FormSwitch>
         </li>
       </>}</Show>
       <li class="avatar-menu-signout"><button type="button" class="dropdown-item" onClick={signOut}>

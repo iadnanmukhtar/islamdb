@@ -1,4 +1,4 @@
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { createResource, createSignal, For, Show, Suspense } from "solid-js";
 import { devicePreferences } from "../settings/preferences";
 import { json, load, type Row } from "../../shared/data";

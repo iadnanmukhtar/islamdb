@@ -324,6 +324,7 @@ test("Hadith catalog highlights, group links and filtered return", async ({ page
   await expect(search).toHaveValue("البخاري");
   await expect(page.locator(".book-catalog-entry")).toHaveCount(1);
   await entry.getByRole("link").click();
+  await expect(page).toHaveURL(/\/adab$/);
   await page.goBack();
   await expect(search).toHaveValue("البخاري");
   await expect(entry).toBeVisible();

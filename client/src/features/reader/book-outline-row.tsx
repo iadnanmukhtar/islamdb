@@ -1,6 +1,6 @@
 import { Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { headingNumber } from "./book-heading-number";
 
 export const outlineCode = (heading: Row) =>

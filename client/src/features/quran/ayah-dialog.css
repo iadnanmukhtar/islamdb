@@ -6,7 +6,7 @@
   overflow: hidden;
   color: var(--ink);
   background: var(--bs-body-bg);
-  font: 400 1rem/1.5 var(--ux-font-ui);
+  font: var(--ux-body-weight) 1rem/1.5 var(--ux-font-ui);
   text-align: start;
 }
 .ayah-dialog[open] {
@@ -32,7 +32,7 @@
   border-bottom: 1px solid var(--line);
 }
 .ayah-dialog-header h2 {
-  font: 600 1.15rem/1.35 var(--ux-font-ui);
+  font: var(--ux-heading-weight) 1.15rem/1.35 var(--ux-font-ui);
   margin: 0;
 }
 .ayah-dialog-body {
@@ -54,7 +54,7 @@
 }
 .ayah-dialog-heading button[aria-pressed="true"] {
   background: var(--ux-secondary-fill);
-  font-weight: 600;
+  font-weight: var(--ux-heading-weight);
 }
 .ayah-dialog-tafsir-switcher {
   position: relative;

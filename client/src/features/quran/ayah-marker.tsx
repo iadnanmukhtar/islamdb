@@ -9,8 +9,8 @@ import {
 import { defaultTafsir, selectedTafsir } from "./tafsir-choice";
 import type { OpenAyahDialog } from "./ayah-dialog";
 import { auth, load } from "../../shared/data";
-import { ReminderNote } from "../library/home-reminder-discussion";
-import { Icon } from "../../shell/unlocked-shell";
+import { ReminderNote } from "../reader/reading-note";
+import { Icon } from "../../shared/icon";
 import { useQuranAudio } from "./quran-study-audio";
 
 export function positionAyahMenu(menu: HTMLElement, anchor: HTMLElement) {

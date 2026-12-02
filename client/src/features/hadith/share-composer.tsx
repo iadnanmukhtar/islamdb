@@ -6,7 +6,7 @@ import {
   Show,
 } from "solid-js";
 import { auth, json } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { promptGoogleSignIn } from "../account/google-sign-in";
 
 export type ShareDraft = {

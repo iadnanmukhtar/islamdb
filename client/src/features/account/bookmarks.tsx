@@ -1,7 +1,9 @@
+import { FeedbackMessage } from "../../shared/feedback-message";
+import { PagePending } from "../../shared/page-pending";
 import { For, Show, createSignal, onMount } from "solid-js";
 import { Meta, Title } from "@solidjs/meta";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
 
 import { loadDrawerNavigation } from "../quran/quran-navigation-data";
@@ -252,10 +254,9 @@ export function Bookmarks() {
         <AyahDialog markerOnly refNum={first().verse!} bindOpen={open => { openAyah = open; }}
           references={items()?.flatMap(item => item.verse ? [item.verse] : [])} />
       }</Show>
-      <p role="status" class="text-body-secondary">
-        {error() || (items() === undefined ? "Loading…" : !items()?.length ? "You have not bookmarked any content yet." : "")}
-        <Show when={error()}>{' '}<button class="ux-text-action" onClick={() => refresh().catch(e => setError(e.message))}>Retry</button></Show>
-      </p>
+      <Show when={items() === undefined && !error()}><PagePending /></Show>
+      <FeedbackMessage error message={error()} retry={() => refresh().catch(e => setError(e.message))} />
+      <FeedbackMessage message={!error() && items()?.length === 0 ? "You have not bookmarked any content yet." : undefined} />
     </main>
   );
 }

@@ -1,5 +1,4 @@
-.reading-action-bar,
-.reminder-reflection-actions {
+.reading-action-bar {
   display: inline-flex;
   align-items: center;
   justify-content: flex-start;
@@ -9,7 +8,7 @@
   margin-block-start: .5rem;
   color: var(--body-icon-ink);
 }
-:is(.reading-action-bar, .reminder-reflection-actions) > :is(button, a) {
+.reading-action-bar > :is(button, a) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -21,27 +20,11 @@
   border-radius: .4rem;
   background: transparent;
   color: inherit;
-  font: 500 .8rem/1.2 var(--ux-font-ui);
+  font: var(--ux-emphasis-weight) .8rem/1.2 var(--ux-font-ui);
   text-decoration: none;
 }
-:is(.reading-action-bar, .reminder-reflection-actions) .bi { font-size: 1.25rem; line-height: 1; }
-:is(.reading-action-bar, .reminder-reflection-actions) > :focus-visible {
+.reading-action-bar .bi { font-size: 1.25rem; line-height: 1; }
+.reading-action-bar > :focus-visible {
   outline: 2px solid #185d96;
   outline-offset: 1px;
-}
-.reading-reflection-toggle {
-  margin: 0.9rem 0;
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  background: transparent;
-  color: #666;
-  padding: 0.65rem 0.3rem;
-}
-.share-box {
-  display: flex;
-  padding: 0.5rem;
-  gap: 0.5rem;
 }

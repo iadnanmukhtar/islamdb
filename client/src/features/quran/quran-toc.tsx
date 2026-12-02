@@ -1,8 +1,9 @@
+import { FilterSearch } from "../../shared/filter-search";
 import { createLocationBookmarks } from "../account/location-bookmark";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import { batch, createEffect, onCleanup, createMemo, createResource, createSignal, For, Show } from "solid-js";
 import { json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 
 const modes = { juz: "Juz/Siparas", surahs: "Surahs", manzils: "Manzils" };
 type Mode = keyof typeof modes;
@@ -134,11 +135,8 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
     });
   });
   const search = () => (
-    <div role="search" class="ux-rail-search" classList={{"book-contents-search": !!commentary}}>
-      <Icon name="funnel" />
-      <input type="search" placeholder={"Search " + mode()} aria-label={"Search " + mode()} value={filter()} onInput={e => changeFilter(e.currentTarget.value)} />
-      <button aria-label="Clear search" onClick={() => changeFilter("")}><Icon name="x-lg" /></button>
-    </div>
+    <FilterSearch label={"Search " + mode()}
+      placeholder={"Search " + mode()} value={filter()} onChange={changeFilter} />
   );
   const open = (r: Row) => needle()
     ? matchingPassages(r).length > 0 && !collapsedMatches().has(r.n)
@@ -224,7 +222,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
       </section>
     </>,
     Rail: () => <BookHeadingRail class={commentary ? "col-lg-3" : "book-rail col-lg-3 d-none d-lg-block"} contents label="Book contents" listClass={commentary ? undefined : "ux-menu-list d-block"}
-      header={<><h2 class="ux-rail-title">Book contents</h2>{search()}</>}>
+      title="Book contents" header={search()}>
       <For each={intros()}>{(r: Row) => <a href={introHref(r)}>{r.title_en || r.title || "Introduction by the author"}</a>}</For>
       <For each={visible()}>{r =>
         <a href={r.href} aria-current={current() === r.n ? "location" : undefined}>{commentary && mode() === "surahs" ? r.n : r.label}{mode() === "surahs" && " " + r.links[0].title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span></a>

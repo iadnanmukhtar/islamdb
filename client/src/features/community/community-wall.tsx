@@ -14,8 +14,8 @@ import {
 import { useLocation, useNavigate } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
-import { BookContentsSearch } from "../reader/book-contents-search";
+import { Icon } from "../../shared/icon";
+import { FilterSearch } from "../../shared/filter-search";
 import { SignInButton } from "../account/sign-in-button";
 import { Avatar, FollowButton, WallDialog } from "./wall-controls";
 import { WallProfile } from "./wall-profile";
@@ -142,7 +142,7 @@ export function Contributors(p: {
       </p>
       <Show when={search()}>
         <WallDialog title="Search Contributors" close={close}>
-          <BookContentsSearch
+          <FilterSearch
             label="Name or handle"
             placeholder="Search by name or @handle"
             value={query()}

@@ -1,4 +1,6 @@
-import { BookContentsSearch } from "../reader/book-contents-search";
+import { ReviewNotice } from "./review-notice";
+import { DialogHeading } from "../../shared/dialog-heading";
+import { FilterSearch } from "../../shared/filter-search";
 import { MudhakkirHelp } from "./mudhakkir-help";
 import { MudhakkirLanding } from "./mudhakkir-landing";
 import "./mudhakkir.css";
@@ -413,14 +415,7 @@ export default function Memorizer() {
               ref={settingsDialog}
               aria-label="Mudhakkir settings"
             >
-              <header class="modal-header">
-                <h2 class="modal-title fs-5">Mudhakkir settings</h2>
-                <button
-                  class="btn-close"
-                  aria-label="Close"
-                  onClick={() => settingsDialog.close()}
-                />
-              </header>
+              <DialogHeading bootstrap onClose={() => settingsDialog.close()}>Mudhakkir settings</DialogHeading>
               <div class="modal-body">
                 <Show when={preferences()}>
                   {(prefs) => (
@@ -500,10 +495,7 @@ export default function Memorizer() {
           </div>
         </header>
         <Show when={startingReview()}>
-          <div class="mudhakkir-review-starting" role="status">
-            <span class="spinner-border spinner-border-sm" aria-hidden="true" />
-            Starting your review…
-          </div>
+          <ReviewNotice>Starting your review…</ReviewNotice>
         </Show>
         <p role="status">
           {action.message() ||
@@ -623,7 +615,7 @@ export default function Memorizer() {
             )}
           </For>
         </div>
-        <BookContentsSearch
+        <FilterSearch
           label="Filter memorization progress"
           placeholder="Filter by page, Juz, Surah, state, or Arabic text"
           value={search()}

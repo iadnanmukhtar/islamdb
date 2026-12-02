@@ -28,8 +28,8 @@ export function MudhakkirHelp(props: { signed: boolean }) {
         </div>
       </header>
       <div class="mudhakkir-help-layout">
-        <nav class="mudhakkir-help-topics" aria-label="Guide topics">
-          <h2 class="ux-section-title">In this guide</h2>
+        <nav class="mudhakkir-help-topics ux-menu-list" aria-label="Guide topics">
+          <h2 class="ux-rail-title">In this guide</h2>
           <For each={topics}>{([id, label]) =>
             <a href={"#quran-memorization-help-article-" + id}>{label}</a>
           }</For>

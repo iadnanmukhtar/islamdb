@@ -1,0 +1,73 @@
+main.book-reader-layout.passage-layout.row {
+  display: block;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 3.35rem 1.5rem 4rem;
+}
+main.book-reader-layout > .chapter-rail { display: none; }
+@media (min-width: 992px) {
+  main.book-reader-layout.passage-layout.row {
+    --column: 640px;
+    --gap: 1.5rem;
+    --rail: 240px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0,var(--column)) var(--gap) var(--rail) minmax(0, 1fr);
+    gap: 0;
+    padding: 0 .75rem 4rem;
+  }
+  main.book-reader-layout > section {
+    grid-column: 2;
+    padding: 3.15rem .75rem 0;
+    width: 100%;
+  }
+  main.book-reader-layout > .chapter-rail {
+    grid-column: 4 / -1;
+    justify-self: end;
+    position: sticky;
+    top: 7rem;
+    display: flex;
+    flex-direction: column;
+    width: var(--rail);
+    margin-top: 1.15rem;
+    max-height: calc(100dvh - 7rem - var(--reading-dock-height) - 1rem);
+    overflow: hidden;
+    padding: .15rem .35rem .75rem .25rem;
+    border: 0;
+  }
+}
+@media (min-width: 1200px) {
+  main.book-reader-layout.passage-layout.row {
+    --column: 760px;
+    --gap: 2rem;
+    --rail: clamp(339px, calc(339px + (100vw - 1400px) / 2), 440px);
+  }
+}
+@media (min-width: 1400px) {
+  main.book-reader-layout.passage-layout.row { --column: 880px; }
+}
+
+main.book-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-start: .8rem; }
+.book-contents-layout .ux-page-title { margin: 0; }
+.book-contents-layout .toc-arabic-title { font-family: Kitab, serif; font-size: 1.577rem; }
+@media (min-width: 992px) {
+  main.book-contents-layout {
+    padding-inline: 6.6667vw .9vw;
+    column-gap: 8.2vw;
+  }
+  .book-contents-layout.row > aside { width: 25vw; padding-block-start: 0; }
+  .book-contents-layout aside .ux-rail-search { margin-block-start: 0; }
+}
+@media (max-width: 575.98px) {
+  main.book-contents-layout.ux-book-toc { padding-block-start: 1.2rem; }
+  .book-contents-layout .toc-arabic-title { font-size: 1.485rem; }
+  .book-contents-layout section > .ux-rail-search { margin-block: 0 1rem; }
+}
+@media (min-width: 992px) {
+  .book-contents-layout > aside { display: flex; flex-direction: column; overflow: hidden; }
+}
+@media (max-width: 991.98px) {
+  .book-contents-layout > aside { display: none; }
+}
+.book-contents-layout .ux-rail-search { margin-block: .5rem; }
+.book-contents-layout .ux-rail-search input { margin: 0; }

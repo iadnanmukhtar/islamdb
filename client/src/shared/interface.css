@@ -1,9 +1,6 @@
 :root {
-  font:
-    18px/1.5 "Inter Display",
-    Kitab,
-    system-ui,
-    sans-serif;
+  color-scheme: light;
+  font: 18px/1.5 var(--ux-font-ui);
   --ink: #20263a;
   --line: #d8dde6;
   --paper: #fafaf9;
@@ -17,7 +14,7 @@
   background: var(--paper);
 }
 body {
-  font: 400 0.9rem/1.5 var(--ux-font-ui);
+  font: var(--ux-body-weight) 0.9rem/1.5 var(--ux-font-ui);
   color: var(--ink);
 }
 header {
@@ -37,18 +34,18 @@ h3,
   font-family: var(--ux-font-ui);
 }
 h1 {
-  font-size: 1.72rem;
+  font-size: var(--ux-title-size);
   color: #202e54;
-  font-weight: 600;
+  font-weight: var(--ux-heading-weight);
   margin: 0.4rem 0 1rem;
 }
 h2 {
-  font-size: 1.3rem;
-  font-weight: 500;
+  font-size: var(--ux-section-size);
+  font-weight: var(--ux-emphasis-weight);
 }
 h3 {
   font-size: 1.16rem;
-  font-weight: 500;
+  font-weight: var(--ux-emphasis-weight);
 }
 .arabic {
   line-height: 1.75;
@@ -124,16 +121,49 @@ aside {
   justify-content: space-between;
   margin-bottom: 1rem;
 }
-.ui-dialog-heading h2 {
+.ui-dialog-heading h2,
+.modal-header .modal-title {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: var(--ux-item-size);
+  font-weight: var(--ux-emphasis-weight);
 }
+:is(#offcanvas-topnav, #quran-navigation-rail, .command-search-dialog, .ui-dialog-heading, .modal-header) .btn-close {
+  margin: 0 0 0 auto;
+  appearance: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bs-tertiary-bg, #f1efe8);
+  color: var(--bs-emphasis-color, #292a31);
+  opacity: 1;
+  filter: none;
+  box-shadow: none;
+  cursor: pointer;
+  &::before {
+    content: "";
+    grid-area: 1 / 1;
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    mask: var(--icon-x-lg) center / contain no-repeat;
+  }
+  &:enabled:hover { background-color: var(--bs-secondary-bg, #e5e3de); }
+  &:focus-visible { outline: 2px solid var(--ivory-accent, var(--bs-primary)); outline-offset: 2px; }
+  &:disabled { opacity: .45; cursor: default; }
+}
+
 .quran-library,
 .corpus-layout {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(11rem, 24%);
-  gap: clamp(1rem, 8vw, 7rem);
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 23.5%);
+  gap: clamp(1rem, 11.3vw, 10rem);
   padding: 0;
   margin: 1rem 2.5vw 2rem 10vw;
   max-width: 1450px;
@@ -172,17 +202,6 @@ aside {
   #app { --reading-dock-height: 46px; }
   .page-body > .ui-narrow-page {
     width: calc(100% - 2rem);
-  }
-}
-.quran-library,
-.corpus-layout {
-  gap: clamp(1rem, 11.3vw, 10rem);
-  grid-template-columns: minmax(0, 1fr) minmax(11rem, 23.5%);
-}
-@media (max-width: 800px) {
-  .quran-library,
-  .corpus-layout {
-    margin-inline: 1rem;
   }
 }
 @media (max-width: 800px) {

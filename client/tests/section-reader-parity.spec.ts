@@ -61,6 +61,7 @@ test("chapter footer actions identify the selected report and its source collect
 });
 
 test("signed-in Sirah reflections open on the cited passage from another section URL", async ({page}) => {
+  await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { id: "fixture", name: "Reader" } } }));
   await page.addInitScript(() => sessionStorage.setItem("islamdb-session", JSON.stringify({uid:"fixture",token:"fixture"})));
   await page.route("**/api/v1/user-settings", route => route.fulfill({json:{settings:{}}}));
   await page.route("**/api/v1/likes/**", route => route.fulfill({json:{likes:0,liked:false}}));

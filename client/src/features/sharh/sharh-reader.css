@@ -28,7 +28,7 @@
 }
 .sharh-layout :is(.sharh-introduction,.passage-parallel) > summary {
   display:flex; justify-content:space-between; align-items:center; min-height:3rem; gap:.75rem; padding:.75rem 0;
-  font-size:var(--commentary-en); font-weight:600;
+  font-size:var(--commentary-en); font-weight:var(--ux-heading-weight);
 }
 .sharh-layout :is(.sharh-introduction,.passage-parallel) > summary small {
   font:400 1em/1.5 Kitab,serif; color:var(--bs-secondary-color); margin-inline-start:.75rem;

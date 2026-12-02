@@ -1,0 +1,30 @@
+.account-signin-prompt {
+  --body-icon-surface-ink: var(--body-icon-on-dark, white);
+  position: fixed;
+  z-index: 1090;
+  inset-block-start: 5rem;
+  inset-inline-end: 1rem;
+  max-inline-size: calc(100vw - 2rem);
+  padding-block: .75rem;
+  padding-inline: 1rem 3rem;
+  border-radius: 0.6rem;
+  background: #185d96;
+  color: white;
+  box-shadow: 0 0.3rem 1rem #0003;
+}
+.account-signin-prompt strong {
+  display: block;
+}
+.account-signin-prompt .btn-link {
+  color: white;
+}
+.account-signin-dismiss {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 44px;
+  block-size: 44px;
+  color: white;
+  background: none;
+  border: 0;
+}

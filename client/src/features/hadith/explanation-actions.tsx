@@ -1,3 +1,6 @@
+import { FeedbackMessage } from "../../shared/feedback-message";
+import { ReaderDiscussion } from "../discussion/reader-discussion";
+import { IconButton } from "../../shared/icon-button";
 import {
   type JSX,
   Show,
@@ -6,13 +9,9 @@ import {
   onMount,
   onCleanup,
 } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
 import { auth, json } from "../../shared/data";
-import {
-  ReaderSignInPrompt,
-  ReminderDiscussion,
-  ReminderNote,
-} from "../library/home-reminder-discussion";
+import { ReaderSignInPrompt } from "../account/sign-in-prompt";
+import { ReminderNote } from "../reader/reading-note";
 import { plainShareText } from "./record-share";
 import { ShareOptions } from "./share-options";
 
@@ -123,11 +122,7 @@ export function ExplanationActions(p: {
   }
   return (
     <footer class="hadith-explanation-actions" ref={footer}>
-      <Show when={identity()?.error}>
-        <p role="alert">
-          {identity()?.error} <button onClick={() => refetch()}>Retry</button>
-        </p>
-      </Show>
+      <FeedbackMessage error message={identity()?.error} retry={() => refetch()} />
       <Show when={item()}>
         {(r) => (
           <>
@@ -137,53 +132,33 @@ export function ExplanationActions(p: {
             >
               {p.introductionActions?.()}
               <Show when={!p.introductionActions || !p.sourceKey}>
-                <button
-                  aria-label={p.introductionActions ? "Bookmark this introduction" : "Bookmark this item"}
+                <IconButton icon={bookmark() ? "bookmark-fill" : "bookmark"} label={p.introductionActions ? "Bookmark this introduction" : "Bookmark this item"}
                   aria-pressed={!!bookmark()}
                   disabled={busy()}
-                  onClick={() => toggle("bookmark")}
-                >
-                  <Icon name={bookmark() ? "bookmark-fill" : "bookmark"} />
-                </button>
+                  onClick={() => toggle("bookmark")} />
               </Show>
               <Show when={!p.introductionActions}>
-                <button
-                  aria-label="Add note"
+                <IconButton icon="sticky" label="Add note"
                   onClick={() => {
                     if (allowed()) setNote(true);
-                  }}
-                >
-                  <Icon name="sticky" />
-                </button>
+                  }} />
               </Show>
-              <button
-                aria-label="Like this item"
+              <IconButton icon={likes()?.liked ? "heart-fill" : "heart"} label="Like this item"
                 aria-pressed={!!likes()?.liked}
                 disabled={busy()}
-                onClick={() => toggle("like")}
-              >
-                <Icon name={likes()?.liked ? "heart-fill" : "heart"} />{" "}
-                {likes()?.likes || 0}
-              </button>
+                onClick={() => toggle("like")}>{" "}
+                {likes()?.likes || 0}</IconButton>
               <Show when={!p.hideDiscussion}>
-                <button
-                  aria-label="View reflections"
+                <IconButton icon="chat-right-text" label="View reflections"
                   onClick={() => {
                     if (allowed()) footer.querySelector("summary")?.click();
-                  }}
-                >
-                  <Icon name="chat-right-text" /> {reflections()}
-                </button>
+                  }}>{reflections()}</IconButton>
               </Show>
-              <button
-                aria-label="Share this item"
-                onClick={() => setShare(true)}
-              >
-                <Icon name="share" />
-              </button>
+              <IconButton icon="share" label="Share this item"
+                onClick={() => setShare(true)} />
             </div>
             <Show when={!p.hideDiscussion}>
-              <ReminderDiscussion
+              <ReaderDiscussion
                 id={r().id}
                 count={reflections()}
                 onCount={setReflections}

@@ -1,5 +1,6 @@
+import { FormSwitch } from "../../shared/form-switch";
 import { onMount, onCleanup } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { mountDrive } from "./settings-drive-controls";
 export function SettingsDrive(p: { signed: boolean }) {
   let panel!: HTMLDivElement;
@@ -61,18 +62,9 @@ export function SettingsDrive(p: { signed: boolean }) {
           </button>
         </div>
         <div class="mt-2" data-community-drive-controls hidden>
-          <div class="form-check form-switch">
-            <input
-              id="settings-drive-copies"
-              type="checkbox"
-              class="form-check-input"
-              role="switch"
-              data-community-drive-enabled
-            />
-            <label for="settings-drive-copies" class="form-check-label">
-              Keep copies of my posts and articles in Google Drive
-            </label>
-          </div>
+          <FormSwitch id="settings-drive-copies" role="switch" data-community-drive-enabled>
+            Keep copies of my posts and articles in Google Drive
+          </FormSwitch>
           <p class="text-muted small mb-1">
             Copies are saved as Markdown in the “Hadith Unlocked Posts and
             Articles” folder in Google Drive. New posts and articles sync

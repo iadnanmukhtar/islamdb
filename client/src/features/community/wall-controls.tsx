@@ -1,8 +1,9 @@
+import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onMount, Show, type JSX } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { auth, json, type Row } from "../../shared/data";
 import { dismissShareBackdrop } from "../hadith/share-composer";
-import { ReaderSignInPrompt } from "../library/home-reminder-discussion";
+import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 
 export function mediaUrl(value?: string) {
   return value?.replace(
@@ -74,17 +75,9 @@ export function WallDialog(p: {
         }
       }}
     >
-      <header>
-        {p.heading ?? <h2>{p.title}</h2>}
-        <button
-          class="btn-close"
-          disabled={p.busy}
-          aria-label="Close"
-          onClick={() => {
-            if (p.allowClose?.() !== false) dialog.close();
-          }}
-        />
-      </header>
+      <DialogHeading customHeading={p.heading} disabled={p.busy} onClose={() => {
+        if (p.allowClose?.() !== false) dialog.close();
+      }}>{p.title}</DialogHeading>
       {p.children}
     </dialog>
   );

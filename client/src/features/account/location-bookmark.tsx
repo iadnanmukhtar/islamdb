@@ -1,7 +1,7 @@
 import { createSignal, onMount, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
-import { ReaderSignInPrompt } from "../library/home-reminder-discussion";
+import { Icon } from "../../shared/icon";
+import { ReaderSignInPrompt } from "./sign-in-prompt";
 
 type Location = { page: number } | { key: string; metadata: Row } | { id: number; metadata: Row };
 

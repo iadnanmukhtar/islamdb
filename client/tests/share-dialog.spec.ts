@@ -398,7 +398,7 @@ test("reverse Tafsir chapters print in book order", async ({page}) => {
 test("Share in a Mushaf word dialog prints the active leaf and returns to the word", async ({page}) => {
   await page.goto("/quran/page/42");
   const leaf = page.locator("article.mushaf").first();
-  const word = leaf.getByRole("button",{name:/Play or study Quran/}).first();
+  const word = leaf.getByRole("button",{name:/Select word in Quran/}).first();
   await word.click();
   await page.getByRole("button",{name:"Word details"}).click();
   await page.getByRole("dialog").getByRole("button",{name:"Share selected ayah"}).click();

@@ -1,40 +1,12 @@
-import { For } from "solid-js";
+import { SectionNavigation } from "../../shared/section-navigation";
 import { useNavigate } from "@solidjs/router";
 import { collections } from "./collections";
 
 export function BookCollectionNav(p: { collection: string }) {
   const go = useNavigate();
-  return (
-    <nav
-      class="site-section-nav collection-nav"
-      aria-label="Book collections"
-    >
-      <label class="collection-mobile">
-        Collection
-        <select
-          aria-label="Book collection"
-          onChange={(e) => go("/books?" + e.currentTarget.value)}
-        >
-          <For each={collections}>
-            {([id, label]) => (
-              <option value={id} selected={p.collection === id}>
-                {label}
-              </option>
-            )}
-          </For>
-        </select>
-      </label>
-      <For each={collections}>
-        {([id, label]) => (
-          <a
-            classList={{ current: id === p.collection }}
-            aria-current={id === p.collection ? "page" : undefined}
-            href={"/books?" + id}
-          >
-            {label}
-          </a>
-        )}
-      </For>
-    </nav>
-  );
+  const items = collections.map(([id, label]) => ({
+    label, value: id, href: "/books?" + id, get current() { return p.collection === id; },
+  }));
+  return <SectionNavigation label="Book collections" caption="Collection" pickerLabel="Book collection"
+    items={items} onSelect={id => go("/books?" + id)} />;
 }

@@ -1,3 +1,4 @@
+import { SectionNavigation } from "../../shared/section-navigation";
 import {
   For,
   Show,
@@ -13,9 +14,9 @@ import { Title } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
 import { currentUser, signedInUser } from "../account/google-sign-in";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { BookHeadingRail } from "../reader/book-heading-rail";
-import { BookContentsSearch } from "../reader/book-contents-search";
+import { FilterSearch } from "../../shared/filter-search";
 import { Billing } from "../account/billing";
 import { readPreferences, savePreferences } from "./preferences";
 import { SettingsCatalog } from "./settings-catalog";
@@ -287,7 +288,7 @@ export function Settings() {
         : "No matching settings. Try a different search.";
   const search = () => (
     <>
-      <BookContentsSearch
+      <FilterSearch
         label="Search settings"
         placeholder="Search settings"
         value={query()}
@@ -332,74 +333,30 @@ export function Settings() {
     return fallback;
   }
   const locked = () => !signed() || !loaded() || busy();
+  const destinations = groups.map(group => ({
+    label: group.title, value: group.id, href: "#" + group.id,
+    get current() { return current(group.id); },
+    get disabled() { return !groupVisible(group); },
+  }));
   return (
     <>
       <Title>
         {loc.pathname.startsWith("/quran") ? "Quran Settings" : "Settings"}
       </Title>
-      <nav
-        ref={navigation}
-        class="site-section-nav collection-nav settings-navigation"
-        aria-label="Settings sections"
-      >
-        <label class="collection-mobile">
-          Category{" "}
-          <select
-            aria-label="Settings category"
-            disabled={!count()}
-            onChange={(e) => {
-              location.hash = e.currentTarget.value;
-            }}
-          >
-            <option
-              value=""
-              disabled
-              selected={!groups.some((g) => groupVisible(g) && current(g.id))}
-            >
-              Choose category
-            </option>
-            <For each={groups}>
-              {(g) => (
-                <option
-                  value={g.id}
-                  disabled={!groupVisible(g)}
-                  selected={groupVisible(g) && current(g.id)}
-                >
-                  {g.title}
-                </option>
-              )}
-            </For>
-          </select>
-        </label>
-        <For each={groups}>
-          {(g) => (
-            <Show when={groupVisible(g)}>
-              <a
-                href={"#" + g.id}
-                classList={{ current: current(g.id) }}
-                aria-current={current(g.id) ? "location" : undefined}
-              >
-                {g.title}
-              </a>
-            </Show>
-          )}
-        </For>
-      </nav>
-      <main class="settings-layout ux-system">
+      <SectionNavigation navRef={el => navigation = el} class="settings-navigation"
+        label="Settings sections" caption="Category" pickerLabel="Settings category" placeholder="Choose category"
+        locationLinks items={destinations} onSelect={id => { location.hash = id; }} />
+      <main class="settings-layout ui-sidebar-page ux-system">
         <header class="ux-page-heading">
           <h1 class="ux-page-title">Settings</h1>
           <p>{signed() ? "Signed in" : "Sign in to view account settings."}</p>
         </header>
         <BookHeadingRail
-          class="settings-rail ux-menu-list"
+          class="settings-rail"
           label="Settings categories"
           asideLabel="Settings categories"
-          header={
-            <>
-              <h2 class="ux-rail-title">Settings categories</h2>
-              <div class="ux-rail-filter-slot">{search()}</div>
-            </>
-          }
+          title="Settings categories"
+          header={<div class="ux-rail-filter-slot">{search()}</div>}
         >
           <For each={groups}>
             {(g) => (

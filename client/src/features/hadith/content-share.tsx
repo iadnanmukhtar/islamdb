@@ -1,6 +1,6 @@
 import { createSignal, Show } from "solid-js";
 import { json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { plainShareText } from "./record-share";
 import { ShareOptions } from "./share-options";
 

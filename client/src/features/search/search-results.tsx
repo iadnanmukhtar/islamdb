@@ -154,7 +154,7 @@ function SearchResult(p: {
       <Show when={r.ayahs?.length && !parallelAyahs && p.only !== "en"}>
         {ayahs()}
       </Show>
-      <div class="search-result-columns" dir="ltr">
+      <div class="ui-reading-columns search-result-columns" dir="ltr">
         <For each={fragments.filter((f) => visible(f.lang))}>
           {(f: Row) => (
             <section lang={f.lang} dir={f.lang === "en" ? "ltr" : "rtl"}>
@@ -511,7 +511,7 @@ export function SearchResults() {
     return "/search?" + query;
   };
   return (
-    <main class="search-results-layout ux-system">
+    <main class="search-results-layout ui-sidebar-page ux-system">
       <Title>Search results for {term()} · IslamDB</Title>
       <Meta name="robots" content="noindex" />
       <div class="search-results-main">
@@ -576,9 +576,8 @@ export function SearchResults() {
         asideLabel="Search filters"
         label="Filter books and sources"
         listClass="search-results-filter-list"
+        title="Search filters"
         header={
-          <>
-            <h2 class="ux-rail-title">Search filters</h2>
             <button
               class="ux-secondary-action search-results-filter-toggle"
               aria-expanded={open()}
@@ -587,7 +586,6 @@ export function SearchResults() {
             >
               Search filters
             </button>
-          </>
         }
       >
         <div id="search-results-filters" classList={{ open: open() }}>

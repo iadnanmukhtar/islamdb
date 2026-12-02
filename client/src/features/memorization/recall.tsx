@@ -1,7 +1,8 @@
+import { ReviewNotice } from "./review-notice";
 import { useLocation } from "@solidjs/router";
 import { createSignal, For, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import reviewCore, { type ReviewGrade } from "@hadithdb/quran-review-core";
 import { auth, type Row } from "../../shared/data";
 import { memory, openNext, reviewAction, sessionPath } from "./review-session";
@@ -281,10 +282,7 @@ export function createRecall(
               </Show>
             </fieldset>
             <Show when={gradeNotice()}>
-              <div class="mudhakkir-review-loading" role="status" dir="ltr" lang="en">
-                <span class="spinner-border spinner-border-sm" aria-hidden="true" />
-                {gradeNotice()}
-              </div>
+              <ReviewNotice>{gradeNotice()}</ReviewNotice>
             </Show>
           </Portal>
         </Show>

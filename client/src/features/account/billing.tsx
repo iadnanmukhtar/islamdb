@@ -1,3 +1,4 @@
+import { FormSwitch } from "../../shared/form-switch";
 import { SignInButton } from "./sign-in-button";
 import { createResource, createSignal, For, Show, onMount } from "solid-js";
 import { json, type Row } from "../../shared/data";
@@ -140,15 +141,8 @@ export function Billing(p: { filtered?: boolean; config: Row; signed: boolean })
                   </label>
                   <button class="ux-secondary-action" onClick={() => void run("buy")}>Buy</button>
                 </div>
-                <label class="settings-payment-switch form-check form-switch">
-                  <input
-                    type="checkbox"
-                    class="form-check-input"
-                    checked={enabled()}
-                    onChange={(e) => setEnabled(e.currentTarget.checked)}
-                  />{" "}
-                  Auto-recharge
-                </label>
+                <FormSwitch wrapperClass="settings-payment-switch" checked={enabled()}
+                  onChange={e => setEnabled(e.currentTarget.checked)}>Auto-recharge</FormSwitch>
                 <div class="settings-payment-recharge">
                   <label>
                     Threshold{" "}

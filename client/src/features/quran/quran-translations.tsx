@@ -1,8 +1,10 @@
+import { AyahHero } from "./ayah-hero";
+import { BookPage } from "../reader/book-page";
 import { useQuranReadingKeys } from "./quran-reading-keys";
 import { Title } from "@solidjs/meta";
 import { HttpStatusCode } from "@solidjs/start";
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
 import { publishBookPagination } from "../reader/book-pagination";
 import { BookHeadingMenu } from "../reader/book-heading-menu";
@@ -10,7 +12,6 @@ import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { ReadingActions } from "../reader/reading-actions";
 import { devicePreferences, readPreferences, savePreference } from "../settings/preferences";
 import { AyahDialog } from "./ayah-dialog";
-import { ArabicVerse } from "./quran-verse-words";
 import { digits, QuranSurahHeading } from "./quran-surah-heading";
 import { ayahNumber, headingPath, loadStudy } from "./quran-study-data";
 import { useQuranAudio } from "./quran-study-audio";
@@ -110,7 +111,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
   return <>
     <BookHeadingMenu current={activeHeading.title_en} activeId={Number(activeHeading.id)}
       items={headings} href={headingHref}/>
-    <main class="quran-translations quran-study-layout passage-layout book-reader-layout row g-0 ux-system" data-reader-quran-ref={reference}>
+    <BookPage layout="reader" class="quran-translations quran-study-layout ux-system" data-reader-quran-ref={reference}>
     <section class="col-lg">
     <Title>{title} · IslamDB</Title>
     <h1 class="visually-hidden">{title}</h1>
@@ -129,18 +130,14 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
         <a href={"/quran:" + reference} title="Study selected ayah" aria-label="Study selected ayah"><Icon name="study"/></a>
       </>)}}
       renderPassage={toolbar => <>
-        <section class="quran-study-passage"><article class="reader-passage quran-study-hero">
-          <nav class="quran-study-hero-navigation" aria-label="Ayah navigation">
-            <Show when={study.previous}>{url => <a aria-label="Previous ayah" href={base + url()}><Icon name="chevron-left"/></a>}</Show>
-            <Show when={study.next}>{url => <a aria-label="Next ayah" href={base + url()}><Icon name="chevron-right"/></a>}</Show>
-          </nav>
-          <div class="arabic" lang="ar" dir="rtl"><a class="quran-translations-ayah-link" href={"/quran:" + reference} title={"View Quran " + reference}><ArabicVerse verse={verse} words={study.words[ayahNumber(reference)]} marker/></a></div>
+        <section class="quran-study-passage"><AyahHero verse={verse} words={study.words[ayahNumber(reference)]} studyHref={"/quran:" + reference}
+          previousHref={study.previous && base + study.previous} nextHref={study.next && base + study.next}>
           <Show when={preview()} keyed>{entry => <div class="quran-study-hero-translation">
             <sup>{reference}</sup>{" "}<TranslationBody entry={entry} preview prefix="translation-preview"/>
             <span class="quran-study-attribution"> — {entry.shortName_en}</span>
           </div>}</Show>
           {toolbar()}
-        </article></section>
+        </AyahHero></section>
         <header class="quran-study-section-header ayah-dialog-heading">
           <strong>{reference} {study.chapter.title_en}</strong>
           <div class="quran-section-heading-actions">
@@ -169,7 +166,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
     <SourceHeadingRail book={{alias:"quran", shortName_en:"Quran Translations"}} bookHref="/books?translation" chapter={study.chapter}
       heading={activeHeading} activeId={Number(activeHeading.id)} items={headings} href={headingHref}
       previous={adjacentSurah(study.previousChapter)} next={adjacentSurah(study.nextChapter)}/>
-    </main>
+    </BookPage>
   </>;
 }
 

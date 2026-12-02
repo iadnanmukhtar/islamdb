@@ -9,7 +9,7 @@ import {
 import sanitize from "sanitize-html";
 import { auth } from "../../shared/data";
 import { html } from "../../shared/text";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { mediaUrl } from "./wall-controls";
 
 type Slide = { image?: string; video?: string; embed?: string; alt: string };

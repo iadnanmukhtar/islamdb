@@ -14,7 +14,7 @@
   align-items: baseline;
 }
 .hadith-details .passage-heading h2 {
-  font: 500 max(15px, 0.85rem)/1.4 var(--ux-font-ui);
+  font: var(--ux-emphasis-weight) max(15px, 0.85rem)/1.4 var(--ux-font-ui);
   margin: 0;
   color: var(--reminder-link);
 }
@@ -184,30 +184,7 @@
     padding-block: 0.18rem;
   }
 }
-.hadith-source-record .reminder-reflection-disclosure {
-  margin-top: 2.4rem;
-  border-top: 1px solid var(--line);
-}
-.hadith-source-record .reminder-reflection-disclosure > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.85rem 0;
-  cursor: pointer;
-}
-.hadith-source-record .reminder-reflection-disclosure > summary strong {
-  flex: 1;
-}
-.book-contents-reminder .reminder-signin,
-.hadith-source-record .reminder-signin {
-  position: fixed;
-  inset: 5rem 1rem auto auto;
-  z-index: 1090;
-  background: #185d96;
-  color: white;
-  border-radius: 0.6rem;
-  padding: 0.75rem 2.4rem 0.75rem 1rem;
-}
+.hadith-source-record .discussion-disclosure { margin-top: 2.4rem; }
 .hadith-details .passage-heading h2 {
   line-height: 1.18;
 }
@@ -219,9 +196,6 @@
 .hadith-details article[id],
 .chapter-stream .hadith-record[id] {
   scroll-margin-top: 7rem;
-}
-.hadith-source-record .reminder-reflection-disclosure > summary strong {
-  font-weight: 500;
 }
 @media (max-width: 767px) {
   .detail .hadith-source-record > h2[lang="ar"] {
@@ -240,7 +214,7 @@
 .reminder-explanation .passage-heading a {
   font-size: 0.95rem;
   line-height: 1.18;
-  font-weight: 500;
+  font-weight: var(--ux-emphasis-weight);
   text-decoration: none;
 }
 .reminder-explanation .passage-heading a:hover {
@@ -280,7 +254,7 @@
   padding: 1.25rem 0;
 }
 .reminder-narrator a {
-  font-weight: 500;
+  font-weight: var(--ux-emphasis-weight);
   line-height: 1.18;
 }
 .hadith-details .hadith-reference-index {
@@ -311,7 +285,6 @@
   }
 }
 .hadith-explanation-actions .reading-action-bar { margin: .75rem 0; }
-.hadith-explanation-actions .reminder-reflection-disclosure > summary { display:flex; align-items:center; justify-content:flex-end; gap:.5rem; border-top:1px solid var(--line); padding:.8rem 0; }
 /* The source report and related reports use the same bilingual reading type. */
 .hadith-details .hadith-similar-record {
   margin: 1rem 0 0;
@@ -351,18 +324,6 @@
 .hadith-definition-source h4 { font: 500 1em/1.18 Kitab, serif; margin: 0 0 .25rem; }
 .hadith-definition .hadith-definition-source p { font: inherit; margin: 0 0 1rem; }
 .hadith-definition .hadith-definition-source:last-child p { margin-bottom: 0; }
-.passage-layout.detail > .hadith-detail-rail a {
-  font-size: .82rem;
-  line-height: 1.32;
-  color: rgba(33,37,41,.75);
-  padding: .28rem .45rem .28rem .7rem;
-}
-.passage-layout.detail > .hadith-detail-rail .hadith-rail-book,
-.passage-layout.detail > .hadith-detail-rail .hadith-rail-chapter { padding: 0; margin-left: .7rem; line-height: 1.5; }
-.passage-layout.detail > .hadith-detail-rail .hadith-rail-book { font-size: 14px; font-weight: 500; letter-spacing: .06em; text-transform:uppercase; margin-bottom: .12rem; }
-.passage-layout.detail > .hadith-detail-rail .hadith-rail-chapter { font-size:.8rem; letter-spacing:.025em; font-weight:600; color:var(--ink); margin-bottom:.55rem; }
-.hadith-detail-rail .badge { float:right; }
-.passage-layout.detail > .hadith-detail-rail a[aria-current] { color:#185d96; font-weight:600; background:transparent; }
 @media (min-width:992px) {
   .passage-layout.detail { padding-right:.75rem; gap:8.75%; }
   .passage-layout.detail > .hadith-detail-rail { width:25vw; padding:.15rem .35rem .75rem .25rem; margin-top:-1.75rem; }

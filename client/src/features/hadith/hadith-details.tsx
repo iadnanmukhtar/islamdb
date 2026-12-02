@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/feedback-message";
 import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
 import type { ColumnLanguage } from "./language-columns";
 import { ContentShare } from "./content-share";
@@ -10,7 +11,7 @@ import {
   onMount,
   onCleanup,
 } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
 import { html } from "../../shared/text";
 import { PassageText } from "../reader/passage-text";
@@ -383,11 +384,7 @@ export function ReminderDetails(p: { item: Row; initiallyOpen?: boolean }) {
       <Show when={details.loading}>
         <p role="status">Loading…</p>
       </Show>
-      <Show when={details()?.error}>
-        <p role="alert">
-          {details()?.error} <button onClick={() => refetch()}>Retry</button>
-        </p>
-      </Show>
+      <FeedbackMessage error message={details()?.error} retry={() => refetch()} />
       <Show when={details()?.data}>
         {(data) => <HadithDetails data={data()} reminder />}
       </Show>

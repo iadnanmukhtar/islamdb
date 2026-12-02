@@ -170,7 +170,7 @@ test("a passage uses its heading identity for likes and reflections", async ({
     .click();
   await fetched;
   await expect(
-    passage.locator(".reminder-reflection-disclosure[open]"),
+    passage.locator(".discussion-disclosure[open]"),
   ).toHaveCount(1);
 });
 

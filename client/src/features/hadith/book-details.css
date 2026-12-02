@@ -27,8 +27,8 @@
   row-gap: inherit;
 }
 
-.hadith-contents-layout .toc-details-body {
-  font: 400 15px/1.5 var(--ux-font-ui);
+.book-contents-layout .toc-details-body {
+  font: var(--ux-body-weight) 15px/1.5 var(--ux-font-ui);
 }
 
 .toc-details-body .prose {
@@ -40,7 +40,7 @@
 }
 
 .toc-details-body .prose :is(h2, h3) {
-  font-weight: 600;
+  font-weight: var(--ux-heading-weight);
   line-height: 1.35;
   margin-block-end: 0.4em;
   text-decoration: underline 1px #d5d7da;
@@ -88,18 +88,18 @@
   }
 }
 
-.hadith-contents-layout .toc-details {
+.book-contents-layout .toc-details {
   position: relative;
 }
 
-.hadith-contents-layout details.toc-details-toolbar {
+.book-contents-layout details.toc-details-toolbar {
   display: block;
   padding: 0;
   border: 0;
   background: transparent;
 }
 
-.hadith-contents-layout .toc-details-toolbar > summary {
+.book-contents-layout .toc-details-toolbar > summary {
   display: flex;
   width: fit-content;
   margin: 0;
@@ -107,34 +107,34 @@
   list-style: none;
 }
 
-.hadith-contents-layout summary::-webkit-details-marker {
+.book-contents-layout summary::-webkit-details-marker {
   display: none;
 }
 
-.hadith-contents-layout .toc-details-toolbar[open] > summary .bi-chevron-down {
+.book-contents-layout .toc-details-toolbar[open] > summary .bi-chevron-down {
   transform: rotate(180deg);
 }
 
-.hadith-contents-layout .toc-details {
+.book-contents-layout .toc-details {
   padding-block-start: 0.25rem;
 }
 
-.hadith-contents-layout .toc-details-body {
+.book-contents-layout .toc-details-body {
   margin-top: 0.25rem;
 }
 
-.hadith-contents-layout .toc-details > .toc-actions {
+.book-contents-layout .toc-details > .toc-actions {
   position: absolute;
   inset-block-start: 0.25rem;
   inset-inline-end: 0;
   margin: 0;
 }
 
-.hadith-contents-layout .toc-details-toolbar:not([open]) {
+.book-contents-layout .toc-details-toolbar:not([open]) {
   padding-block-end: 0.25rem;
 }
 
-.hadith-contents-layout .toc-details-toolbar > summary:hover {
+.book-contents-layout .toc-details-toolbar > summary:hover {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }

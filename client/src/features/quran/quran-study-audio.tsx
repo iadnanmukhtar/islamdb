@@ -1,3 +1,4 @@
+import { IconButton } from "../../shared/icon-button";
 import {
   createContext,
   createResource,
@@ -12,7 +13,7 @@ import {
 import { json } from "../../shared/data";
 import { loadDrawerNavigation } from "./quran-navigation-data";
 import { devicePreferences } from "../settings/preferences";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 
 type Clip = { verseKey: string; url: string; startMs: number; endMs: number };
 const speeds = [1, 1.25, 1.5, 2, 2.5, 3];
@@ -183,26 +184,6 @@ export function useQuranAudio() {
   return useContext(AudioContext)!;
 }
 
-function AudioButton(p: {
-  label: string;
-  icon: string;
-  action: () => void;
-  disabled?: boolean;
-  pressed?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      title={p.label}
-      aria-label={p.label}
-      onClick={p.action}
-      disabled={p.disabled}
-      aria-pressed={p.pressed}
-    >
-      <Icon name={p.icon} />
-    </button>
-  );
-}
 export function QuranAudioDock() {
   const a = useQuranAudio();
   return (
@@ -210,26 +191,26 @@ export function QuranAudioDock() {
       class="reading-dock quran-audio-dock"
       aria-label="Quran audio controls"
     >
-      <AudioButton
+      <IconButton
         label="Previous Quran verse"
         icon="skip-backward-fill"
         disabled={a.loading() || !a.index()}
-        action={() => a.step(-1)}
+        onClick={() => a.step(-1)}
       />
-      <AudioButton
+      <IconButton
         label="Repeat Quran passage"
         icon="repeat"
         disabled={a.loading()}
-        pressed={a.repeat()}
-        action={a.toggleRepeat}
+        aria-pressed={a.repeat()}
+        onClick={a.toggleRepeat}
       />
-      <AudioButton
+      <IconButton
         label={a.playing() ? "Pause Quran audio" : "Play Quran audio"}
         icon={a.playing() ? "pause-fill" : "play-fill"}
         disabled={a.loading()}
-        action={a.toggle}
+        onClick={a.toggle}
       />
-      <AudioButton label="Stop Quran audio" icon="stop-fill" action={a.stop} />
+      <IconButton label="Stop Quran audio" icon="stop-fill" onClick={a.stop} />
       <button
         aria-label={"Playback speed x" + a.speed()}
         disabled={a.loading()}
@@ -237,11 +218,11 @@ export function QuranAudioDock() {
       >
         x{a.speed() === 2 ? "2.0" : a.speed()}
       </button>
-      <AudioButton
+      <IconButton
         label="Next Quran verse"
         icon="skip-forward-fill"
         disabled={a.loading()}
-        action={() => a.step(1)}
+        onClick={() => a.step(1)}
       />
     </nav>
   );
@@ -310,16 +291,16 @@ export function QuranAudioControls(p: {
         </div>
       </Show>
       <div class="btn-group" role="group" aria-label={"Quran "+(p.label || "subsection")+" audio"}>
-        <AudioButton
+        <IconButton
           label={
             active() && a.playing() ? "Pause "+(p.label || "subsection") : "Play "+(p.label || "subsection")
           }
           icon={active() && a.playing() ? "pause-fill" : "play-fill"}
           disabled={active() && a.loading()}
-          action={() => (active() ? a.toggle() : void a.start(p.from, p.to,p.onEnded))}
+          onClick={() => (active() ? a.toggle() : void a.start(p.from, p.to,p.onEnded))}
         />
         <Show when={active()}>
-          <AudioButton label="Stop audio" icon="stop-fill" action={a.stop} />
+          <IconButton label="Stop audio" icon="stop-fill" onClick={a.stop} />
         </Show>
       </div>
     </div>

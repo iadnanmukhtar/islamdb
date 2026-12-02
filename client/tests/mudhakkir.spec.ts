@@ -684,7 +684,7 @@ for (const width of [390, 1280]) {
       await reveal.click();
       await expect(dock.getByRole("status")).toHaveCount(0);
       await dock.getByRole("button", { name: finalGrade, exact: true }).click();
-      const notice = page.locator(".mudhakkir-review-loading");
+      const notice = page.locator(".mudhakkir-review-notice");
       try {
         await expect(notice).toHaveText("Saving your grade…");
         const rect = (await notice.boundingBox())!;

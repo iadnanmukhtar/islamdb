@@ -1,3 +1,6 @@
+import { QuranNavigationTrigger } from "../features/quran/quran-navigation-trigger";
+import { Icon } from "../shared/icon";
+export { Icon } from "../shared/icon";
 import { CommunityNav } from "../features/community/community-nav";
 import { QuranAudioDock, useQuranAudio } from "../features/quran/quran-study-audio";
 import { GoogleHeader } from "../features/account/google-header";
@@ -15,14 +18,12 @@ import {
   onMount,
   onCleanup,
 } from "solid-js";
-import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
+import { useBeforeLeave, useIsRouting, useLocation, useNavigate } from "@solidjs/router";
 import { auth } from "../shared/data";
 import { QuranReadingModeBar, useQuranModeHref } from "../features/quran/quran-reading-mode-bar";
 import { chooseScript } from "../features/settings/reader-settings";
 
-export function Icon(p: { name: string }) {
-  return <i class={"bi bi-" + p.name} aria-hidden="true" />;
-}
+
 const menu = [
   [
     "Read & study",
@@ -61,6 +62,7 @@ const menu = [
   ],
 ] as const;
 export function Shell() {
+  const isRouting = useIsRouting();
   const loc = useLocation(),
     go = useNavigate(),
     quran = () => /^\/quran(?:[:/]|$)/.test(loc.pathname),
@@ -295,12 +297,11 @@ export function Shell() {
         </div>
         <Show when={quran() && loc.pathname !== "/quran/settings"}>
           <nav class="site-section-nav">
-            <button
-              aria-label="Navigate Quran"
-              data-bs-toggle="offcanvas" data-bs-target="#quran-navigation-rail" aria-controls="quran-navigation-rail"
+            <QuranNavigationTrigger
+              label="Navigate Quran"
             >
               <Icon name="compass" /> <span>Navigate</span>
-            </button>
+            </QuranNavigationTrigger>
             <QuranReadingModeBar />
           </nav>
         </Show>
@@ -310,6 +311,9 @@ export function Shell() {
         <Show when={community()}>
           <CommunityNav />
         </Show>
+        <div class="page-load-progress" data-routing={isRouting() || undefined} role="status">
+          <span class="visually-hidden">Loading page…</span>
+        </div>
       </header>
       <Show when={quran()}><QuranNavigationDrawer /></Show>
       <nav id="offcanvas-topnav" class="offcanvas offcanvas-start" tabindex="-1" aria-labelledby="menu-title">

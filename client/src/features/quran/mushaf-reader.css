@@ -110,7 +110,12 @@
   margin-bottom: 0.6rem;
   font: 0.8rem/1.4 var(--ux-font-ui);
 }
-.quran-mushaf-tools button,
+.quran-mushaf-meta [lang="ar"] {
+  font-family: Kitab, serif;
+  font-size: 1.16rem;
+  line-height: 1.35;
+}
+.quran-mushaf-tools button:not(:where(.quran-practice-tools button)),
 .quran-mushaf-opener,
 .quran-mushaf-book-controls button {
   border: 1px solid var(--bs-border-color);
@@ -215,7 +220,7 @@ body:has(.quran-mushaf-book[open]) {
 .quran-mushaf-spread > .quran-mushaf-leaf {
   --mushaf-size: clamp(12px, min(2.35vw, 2.72dvh), 36px);
   --mushaf-line-height: calc(var(--mushaf-size) * 1.78);
-  --mushaf-header-height: 2.25rem;
+  --mushaf-header-height: 2.5rem;
   --mushaf-paper-inset: calc(var(--mushaf-size) * 0.7);
   width: auto;
   min-width: 0;
@@ -401,7 +406,7 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
   padding-top: 0.5rem;
 }
 .quran-mushaf-passages .quran-mushaf-passage-title a {
-  font-weight: 650;
+  font-weight: var(--ux-heading-weight);
 }
 .quran-mushaf-sheet .surah-header {
   grid-template-columns: 100%;
@@ -419,7 +424,7 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
   cursor: pointer;
 }
 .quran-mushaf-tools .quran-mushaf-translation-picker,
-.quran-mushaf-tools button:not(.bookmarks-location-button) {
+.quran-mushaf-tools button:not(.bookmarks-location-button, :where(.quran-practice-tools button)) {
   padding: 0.15rem 0.28rem;
   min-width: 1.5rem;
   min-height: 1.5rem;
@@ -444,7 +449,7 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
     margin-top: 2rem;
   }
   .quran-mushaf-tools .quran-mushaf-translation-picker,
-  .quran-mushaf-tools button:not(.bookmarks-location-button) {
+  .quran-mushaf-tools button:not(.bookmarks-location-button, :where(.quran-practice-tools button)) {
     font-size: 0.68rem;
     min-width: 1.28rem;
     min-height: 1.28rem;

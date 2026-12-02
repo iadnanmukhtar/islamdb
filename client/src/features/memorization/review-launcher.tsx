@@ -1,3 +1,4 @@
+import { DialogHeading } from "../../shared/dialog-heading";
 import { createMemo, createUniqueId, createSignal, For, Show } from "solid-js";
 import { auth } from "../../shared/data";
 import { promptGoogleSignIn } from "../account/google-sign-in";
@@ -168,19 +169,9 @@ export function ReviewLauncher(p: {
             void action.run(submit);
           }}
         >
-          <header class="modal-header">
-            <h2 class="modal-title fs-5" id={catalogId + "-title"}>
-              {p.mode === "onboarding"
-                ? "Get started memorizing"
-                : "Start Review"}
-            </h2>
-            <button
-              type="button"
-              class="btn-close"
-              aria-label="Close"
-              onClick={() => dialog.close()}
-            />
-          </header>
+          <DialogHeading bootstrap titleId={catalogId + "-title"} onClose={() => dialog.close()}>
+            {p.mode === "onboarding" ? "Get started memorizing" : "Start Review"}
+          </DialogHeading>
           <div class="modal-body">
             <Show when={usesSurahPicker()}>
               <Show when={p.mode === "onboarding"}>

@@ -1,3 +1,4 @@
+import { PagePending } from "./shared/page-pending";
 import { Router } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
 import { MetaProvider, Title } from "@solidjs/meta";
@@ -28,9 +29,11 @@ import "./features/reader/reader-commentary.css";
 import "./shared/responsive-columns.css";
 import "./features/library/home-articles.css";
 import "./features/library/home-reminder.css";
+import "./features/discussion/discussion.css";
 import "./features/hadith/hadith-details.css";
 import "./features/hadith/hadith-card.css";
 import "./features/hadith/section-passage.css";
+import "./features/reader/book-page.css";
 import "./features/hadith/chapter-navigation.css";
 import "./shared/body-icons.css";
 import { QuranAudioProvider } from "./features/quran/quran-study-audio";
@@ -46,7 +49,7 @@ export default function App() {
           <BookPaginationProvider><QuranAudioProvider>
             <Shell />
             <div class="page-body">
-              <Suspense fallback={<p role="status">Loading…</p>}>
+              <Suspense fallback={<PagePending />}>
                 {p.children}
               </Suspense>
             </div>

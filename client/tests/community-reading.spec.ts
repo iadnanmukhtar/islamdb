@@ -37,6 +37,10 @@ for (const width of [390, 1440]) {
       await sharing.getByRole("button",{name:"Close"}).click();
       await page.locator("#comments summary").click();
       await expect(page.getByText("Sign-in required",{exact:true})).toBeVisible();
+      const prompt = page.getByRole("status").filter({ hasText: "Sign-in required" });
+      await prompt.getByRole("button", { name: "sign in", exact: true }).click({ trial: true });
+      await prompt.getByRole("button", { name: "Dismiss" }).click();
+      await expect(prompt).toHaveCount(0);
       await expect(page.locator("#comments")).not.toHaveAttribute("open","");
       await page.evaluate(()=>sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"reader",token:"fixture"})));
       await page.reload();

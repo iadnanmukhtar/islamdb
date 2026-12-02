@@ -5,8 +5,8 @@ import { formatHeadingNumber } from "./book-heading-number";
 const label = (h: Row) => h.level === 1 ? "Chapter" : h.level === 3 ? "Subsection" : "Section";
 
 export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JSX.Element; chapter?: Row;heading: Row;items: Row[];activeId: number;href:(h:Row)=>string;previous?: Row;next?: Row;flat?: boolean;inPage?:boolean}) {
-  return <BookHeadingRail class="col-lg-3 chapter-rail" label="Chapter headings" listClass="chapter-rail-list" header={<>
-          <a class="chapter-rail-book" classList={{ "chapter-rail-book-flat": p.flat }} href={p.bookHref || "/" + p.book.alias}>
+  return <BookHeadingRail class="col-lg-3 chapter-rail" label="Chapter headings" listClass="book-heading-list ux-menu-list chapter-rail-list" header={<>
+          <a class={p.flat ? "book-heading-group" : "book-heading-kicker"} href={p.bookHref || "/" + p.book.alias}>
             {p.book.shortName_en}
           </a>
           {p.bookLinks}
@@ -18,7 +18,7 @@ export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JS
                 </a>
               )}
             </Show>
-            <strong>
+            <strong class="book-heading-group">
               {formatHeadingNumber(p.heading.h1)}{" "}
               {p.chapter?.title_en || p.chapter?.title}
             </strong>

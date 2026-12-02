@@ -1,5 +1,6 @@
+import { DialogHeading } from "../../shared/dialog-heading";
 import { For, Show, createSignal, onMount } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import {
   ShareComposer,
   dismissShareBackdrop,
@@ -104,12 +105,7 @@ export function ShareOptions(p: {
           if (!composing()) p.close();
         }}
       >
-        <header class="ui-dialog-heading">
-          <h2>Share</h2>
-          <button aria-label="Close" onClick={() => dialog.close()}>
-            <Icon name="x-lg" />
-          </button>
-        </header>
+        <DialogHeading onClose={() => dialog.close()}>Share</DialogHeading>
         <Show when={p.community}>
           {(card) => (
             <div class="community-sharing-card">

@@ -1,3 +1,5 @@
+import { AyahHero } from "./ayah-hero";
+import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { useQuranReadingKeys } from "./quran-reading-keys";
 import { ArabicVerse, verseEnding } from "./quran-verse-words";
@@ -17,7 +19,6 @@ import { useLocation, useNavigate } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { HttpStatusCode } from "@solidjs/start";
 import { load, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
 import { BookHeadingMenu } from "../reader/book-heading-menu";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { ChapterHeading } from "../reader/book-headings";
@@ -181,31 +182,8 @@ function StudyPassage(p: {
       <For each={focusRows}>
         {(v) => (
           <>
-            <article class="reader-passage quran-study-hero">
-              <nav
-                class="quran-study-hero-navigation"
-                aria-label="Ayah navigation"
-              >
-                <a
-                  href={sectionHref(d, d.parent)}
-                  aria-label="Close ayah study"
-                >
-                  <Icon name="x-lg" />
-                </a>
-                <Show when={focusRows.length === 1 && d.previous}>
-                  <a aria-label="Previous ayah" href={d.previous || undefined}>
-                    <Icon name="chevron-left" />
-                  </a>
-                </Show>
-                <Show when={focusRows.length === 1 && d.next}>
-                  <a aria-label="Next ayah" href={d.next || undefined}>
-                    <Icon name="chevron-right" />
-                  </a>
-                </Show>
-              </nav>
-              <div class="arabic" lang="ar" dir="rtl">
-                <ArabicVerse verse={v} words={d.words[ayahNumber(v.num)]} marker />
-              </div>
+            <AyahHero verse={v} words={d.words[ayahNumber(v.num)]} closeHref={sectionHref(d, d.parent)}
+              previousHref={focusRows.length === 1 ? d.previous : undefined} nextHref={focusRows.length === 1 ? d.next : undefined}>
               <Show when={translation(ayahNumber(v.num))}>
                 {(t) => (
                   <div
@@ -252,7 +230,7 @@ function StudyPassage(p: {
               <Show when={focusRows.length === 1}>
                 <AyahStudy refNum={v.num} arabic={v.body_ar_alt || v.body} work={p.alias} versePrefix={d.prefix} related />
               </Show>
-            </article>
+            </AyahHero>
           </>
         )}
       </For>
@@ -317,7 +295,7 @@ function StudyPassage(p: {
                 </Show>
                 <Show when={i() > 0}>{player(h, "desktop")}</Show>
               </header>
-              <div class="quran-study-columns">
+              <div class="ui-reading-columns quran-study-columns">
                 <Show when={only() !== "ar"}>
                   <div class="quran-study-translation" dir="auto">
                     <For each={entries}>
@@ -667,7 +645,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
         activeId={activeId()}
         href={(h) => sectionHref(current(), h)}
       />
-      <main {...searchBookContext({ ...current().book, alias: p.alias }, "tafsir")}
+      <BookPage layout="reader" {...searchBookContext({ ...current().book, alias: p.alias }, "tafsir")}
         ref={main}
         onClick={e => {
           if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -676,7 +654,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
           e.preventDefault();
           openAyah(link.pathname);
         }}
-        class="quran-study-layout passage-layout book-reader-layout row g-0 ux-system"
+        class="quran-study-layout ux-system"
         data-reader-quran-ref={reference()}
         data-reader-quran-book={p.alias}
       >
@@ -733,7 +711,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
           items={headings()}
           href={(h) => sectionHref(current(), h)}
         />
-      </main>
+      </BookPage>
     </>
   );
 }

@@ -1,3 +1,7 @@
+import { FeedbackMessage } from "../../shared/feedback-message";
+import { BookSizeIndicator, bookSizeLabel } from "../reader/book-contents-heading";
+import { BookPage } from "../reader/book-page";
+import { FilterSearch } from "../../shared/filter-search";
 import { HomeArticleLink } from "./home-article-link";
 import { BookBookmark } from "../account/location-bookmark";
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
@@ -22,13 +26,12 @@ import {
 import { Title } from "@solidjs/meta";
 import { json, type Row } from "../../shared/data";
 import { Markdown } from "../../shared/text";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { LibrarySupport } from "./library-support";
 import { createQuranToc, normalizeContentFilter, type TocView } from "../quran/quran-toc";
 function jsonGet(path: string) {
   return json(path);
 }
-const bookSizes: Record<string, string> = { sm: "Small hadith", md: "Medium hadith", lg: "Large hadith" };
 const volumeIcons: Record<string, string> = { sharh: "book", mushaf: "book", trans: "translate", tafsir: "tafsir", hadith: "book", history: "clock-history", sirah: "clock-history" };
 function catalogRailName(book: Row): string {
   return book.railName || book.shortName_en || book.name_en || book.shortName || book.name || book.alias || "";
@@ -156,14 +159,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       .sort((a,b) => catalogRailName(a).localeCompare(catalogRailName(b), "en", { sensitivity: "base", numeric: true })) })).filter(g => g.books.length);
   });
   const catalogFilter = () => (
-    <div class="ux-rail-search book-contents-search" role="search">
-      <Icon name="funnel" />
-      <input type="search" aria-label="Search books in this collection" placeholder="Search books" dir="auto"
-        value={filter()} onInput={e => setFilter(e.currentTarget.value)} />
-      <button aria-label="Clear book filter" onClick={e => {
-        setFilter(""); e.currentTarget.parentElement?.querySelector("input")?.focus();
-      }}><Icon name="x-lg" /></button>
-    </div>
+    <FilterSearch label="Search books in this collection" clearLabel="Clear book filter"
+      placeholder="Search books" value={filter()} onChange={setFilter} />
   );
   const navigate = useNavigate();
   function applyCatalogFacet(event: MouseEvent, nextGroup = "", nextBadge = "", query = filter()) {
@@ -301,31 +298,16 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 )}
               </For>
             </div>
-            <label class="library-shelf-tools ux-rail-search">
-              <Icon name="funnel" />
-              <input
-                type="search" class="library-shelf-filter"
-                aria-label="Search books"
-                placeholder="Search books"
-                value={filter()}
-                onInput={(e) => {
-                  setFilter(e.currentTarget.value);
-                  if (!normalizeContentFilter(filter())) queueMicrotask(() => slide(index()));
-                }}
-              />
-              <button type="button" aria-label="Clear book search" onClick={e => {
-                setFilter("");
-                e.currentTarget.parentElement?.querySelector("input")?.focus();
-                queueMicrotask(() => slide(index()));
-              }}><Icon name="x-lg" /></button>
-            </label>
+            <FilterSearch class="library-shelf-tools" inputClass="library-shelf-filter"
+              label="Search books" clearLabel="Clear book search" placeholder="Search books"
+              value={filter()} onChange={value => {
+                setFilter(value);
+                if (!normalizeContentFilter(value)) queueMicrotask(() => slide(index()));
+              }} />
   </>;
   return (
-    <main class={
-      p.quran
-        ? "quran-library ux-system row g-0 ux-book-toc container-fluid"
-        : p.catalog ? "book-catalog passage-layout row g-0 hadith-contents-layout ux-system ux-book-toc" : "home-library ux-system"
-    }>
+    <BookPage layout={p.quran ? "quranContents" : p.catalog ? "contents" : "libraryHome"}
+      class={p.catalog ? "book-catalog" : undefined}>
       <Show when={!p.catalog}><LibrarySupport /></Show>
       <Title>{title()} · IslamDB</Title>
       <section class="library-shelf-column" classList={{"col-lg": p.quran || p.catalog}}>
@@ -403,9 +385,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                       <Icon name={volumeIcons[b.type] || "book"} />
                     </span>
                     <span class="library-book-title">{b.name_en || b.alias}
-                      <Show when={!p.quran && !p.catalog && bookSizes[b.size]}>
-                        <span class={"hadith-size-indicator hadith-size-indicator-" + b.size} role="img" aria-label={bookSizes[b.size]} />
-                      </Show>
+                      <Show when={!p.quran && !p.catalog}><BookSizeIndicator size={b.size} unit="hadith" /></Show>
                     </span>
                     <Show when={b.name}><span class="library-book-title-arabic" lang="ar" dir="rtl">
                       {b.name}
@@ -466,7 +446,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                     <a class="library-volume" href={href(b)}>
                       <span class="library-book-cover"><Icon name={volumeIcons[b.type] || "book"}/></span>
                       <span class="library-book-title">{b.name_en}
-                        <Show when={bookSizes[b.size]}><span class={"hadith-size-indicator hadith-size-indicator-" + b.size} role="img" aria-label={bookSizes[b.size].replace("hadith", "book")} /></Show>
+                        <BookSizeIndicator size={b.size} unit="book" />
                       </span>
                       <span class="library-book-title-arabic" lang="ar" dir="rtl">{b.name}</span>
                       <span class="library-book-author">{b.author}
@@ -494,7 +474,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                   <For each={memberships(b())}>{g =>
                     <a class="ux-pill" href={"/books?" + collection()[0] + "&group=" + encodeURIComponent(g.id)} onClick={e => applyCatalogFacet(e, g.id)}>{g.label}</a>
                   }</For>
-                  <Show when={bookSizes[b().size]}><button class="ux-pill" onClick={() => { setSize(b().size); details.close(); }}>{bookSizes[b().size].replace("hadith", "book")}</button></Show>
+                  <Show when={bookSizeLabel(b().size, "book")}><button class="ux-pill" onClick={() => { setSize(b().size); details.close(); }}>{bookSizeLabel(b().size, "book")}</button></Show>
                 </div>
                 <div>{b().title_en}</div><div lang="ar" dir="rtl">{b().title}</div>
                 <div>{[b().fullAuthor || b().author, b().deathLabel].filter(Boolean).join(" · ")}</div>
@@ -511,8 +491,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
         <toc.Rail />
       </Show>
       <Show when={p.catalog}>
-        <BookHeadingRail class="book-catalog-rail col-lg-3 d-none d-lg-flex" label="Books by group" contents
-          header={<><h2 class="ux-rail-title">Book groups</h2>{catalogFilter()}</>}>
+        <BookHeadingRail class="book-catalog-rail col-lg-3 d-none d-lg-flex" label="Books by group" listClass="book-heading-list" contents
+          title="Book groups" header={catalogFilter()}>
           <For each={railGroups()}>{g => <section>
             <h3>{g.label}</h3><Show when={g.description}><p>{g.description}</p></Show>
             <ul><For each={g.books}>{b => <li><a href={href(b)}>{catalogRailName(b)}</a></li>}</For></ul>
@@ -523,7 +503,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
         <div class="home-reading-layout">
           <div>
             <Suspense fallback={<p role="status">Loading reminder…</p>}>
-            <Show when={reminderResult()?.error}><p role="alert">The reminder could not load. <button class="btn btn-link" onClick={() => refetch()}>Try again</button></p></Show>
+            <Show when={reminderResult()?.error}><FeedbackMessage error message="The reminder could not load." retry={() => refetch()} retryLabel="Try again" /></Show>
             <Show when={rem()} keyed>
               {reading => <>
                 <header class="home-reading-heading">
@@ -549,7 +529,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
             </Suspense>
           </div>
           <aside class="home-articles-rail">
-            <div class="home-articles-heading"><h2>From the community</h2></div>
+            <h2 class="ux-rail-title">From the community</h2>
             <div class="home-articles-scroll">
             <Show when={data()?.articlesUnavailable}><p role="status">Articles could not load.</p></Show>
             <nav class="home-articles-list" aria-label="Latest articles and blog posts">
@@ -562,6 +542,6 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
           </aside>
         </div>
       </Show>
-    </main>
+    </BookPage>
   );
 }

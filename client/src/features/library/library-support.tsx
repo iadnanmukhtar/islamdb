@@ -1,5 +1,5 @@
 import { createSignal, onMount, Show } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 
 export function LibrarySupport() {
   const key = "hadithdb:bmcWidgetDismissed";

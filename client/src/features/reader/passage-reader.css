@@ -54,9 +54,6 @@
   font-size: 0.78rem;
   gap: 0.4rem;
 }
-.reader-rail a {
-  justify-content: flex-start;
-}
 .passage-layout {
   width: 100%;
   max-width: 1500px;
@@ -82,18 +79,18 @@
   width: 100%;
   margin: 0.5rem 0;
 }
-.passage-layout > aside a {
+.passage-layout > aside:where(:not(.book-heading-rail)) a {
   display: block;
   padding: 0.42rem 0.25rem;
   color: var(--ink);
   text-decoration: none;
   font-size: 0.84rem;
 }
-.passage-layout > aside a:hover,
-.passage-layout > aside a[aria-current] {
+.passage-layout > aside:where(:not(.book-heading-rail)) a:hover,
+.passage-layout > aside:where(:not(.book-heading-rail)) a[aria-current] {
   background: #e3e5ea;
 }
-.passage-layout > aside a b {
+.passage-layout > aside:where(:not(.book-heading-rail)) a b {
   float: right;
   color: white;
   background: #6a7379;
@@ -101,8 +98,7 @@
   border-radius: 0.3rem;
 }
 .passage-heading,
-.passage-language-controls,
-.reading-action-bar {
+.passage-language-controls {
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -116,8 +112,8 @@
 .passage-layout h1 {
   margin: 0.4rem 0;
 }
-.passage-layout h2 {
-  font-size: 1.24rem;
+.passage-layout h2:where(:not(.ux-rail-title, .ux-section-title)) {
+  font-size: var(--ux-item-size);
 }
 .passage-layout.detail,
 .passage-layout.chapter-stream {
@@ -138,7 +134,7 @@
   color: #5c6067;
 }
 .hadith-narrator a {
-  font-weight: 600;
+  font-weight: var(--ux-heading-weight);
 }
 .passage-columns [lang="ar"] .hadith-narrator {
   font-size: 1.13rem;
@@ -175,7 +171,7 @@ button.language-column-toggle {
   line-height: 1;
 }
 .language-column-letter {
-  font: 600 13px/1 var(--ux-font-ui);
+  font: var(--ux-heading-weight) 13px/1 var(--ux-font-ui);
 }
 .language-column-letter[lang="ar"] {
   font: 600 17px/1 Kitab, serif;
@@ -234,8 +230,8 @@ button.language-column-toggle {
 .passage-columns small:empty {
   display: none;
 }
-.passage-layout > aside a[aria-current] {
-  font-weight: 600;
+.passage-layout > aside:where(:not(.book-heading-rail)) a[aria-current] {
+  font-weight: var(--ux-heading-weight);
 }
 .reader-section-nav {
   position: sticky;
@@ -342,5 +338,3 @@ button.language-column-toggle {
  .study-phone-nav {display:flex;align-items:center;gap:.5rem;margin-block-end:.5rem}
  .study-phone-nav select {min-width:0;flex:1}
 }
-
-.reader-rail .reader-rail-subsection { padding-inline-start: 1.3rem; }

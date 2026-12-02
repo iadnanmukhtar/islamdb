@@ -96,7 +96,7 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
   await discussion.getByRole("button",{name:"Post",exact:true}).click();
   await expect(discussion.locator("article")).toContainText("Fixture reflection");
   expect(saved).toContain("[Quran 6:82](/quran:6:82)");
-  await expect(page.locator(".reminder-reflection-disclosure")).toHaveCount(1);
+  await expect(page.locator(".discussion-disclosure")).toHaveCount(1);
 });
 
 test("arrow keys navigate translations and stay within an open tafsir dialog", async ({page}) => {

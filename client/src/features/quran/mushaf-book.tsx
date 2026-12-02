@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/feedback-message";
 import {
   createEffect,
   createMemo,
@@ -11,7 +12,7 @@ import {
 } from "solid-js";
 import type { createLocationBookmarks } from "../account/location-bookmark";
 import { json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { loadDrawerNavigation } from "./quran-navigation-data";
 import { MushafPage } from "./mushaf-practice";
 import { QuranAudioDock, useQuranAudio } from "./quran-study-audio";
@@ -257,11 +258,7 @@ export function MushafBook(p: {
         </button>
       </header>
       <Suspense fallback={<p role="status">Loading…</p>}>
-          <Show when={spread.latest?.error}>
-            <p role="alert">
-              {spread.latest?.error} <button onClick={() => refetch()}>Retry</button>
-            </p>
-          </Show>
+          <FeedbackMessage error message={spread.latest?.error} retry={() => refetch()} />
           <div
             class="facing-pages quran-mushaf-spread"
             data-mushaf-turn={displayed().direction}

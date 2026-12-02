@@ -1,4 +1,5 @@
-import { ReaderSignInPrompt } from "../library/home-reminder-discussion";
+import { DiscussionDisclosure } from "../discussion/discussion";
+import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 import { HomeArticleLink } from "../library/home-article-link";
 import {
   createResource,
@@ -11,14 +12,15 @@ import {
 import { Meta, Title } from "@solidjs/meta";
 import { auth, json, type Row } from "../../shared/data";
 import { html } from "../../shared/text";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { createLocationBookmarks } from "../account/location-bookmark";
 import { ShareOptions } from "../hadith/share-options";
 import { printReading } from "../reader/print-reading";
 import { Contributors } from "./community-wall";
 import { Avatar, FollowButton, mediaUrl, WallDialog } from "./wall-controls";
 import { CommunityImage } from "./wall-media";
-import { normalizeWallTag, WallDiscussion } from "./wall-entry";
+import { normalizeWallTag } from "./wall-entry";
+import { WallDiscussion } from "./wall-discussion";
 import { WallReactionsProvider, WallReactionButtons } from "./wall-reactions";
 
 function ArticleLinks(p: { title: string; articles?: Row[] }) {
@@ -426,26 +428,8 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
             </Show>
           </article>
           <ArticleLinks title="Related posts" articles={r.relatedArticles} />
-          <details
-            ref={discussion}
-            id="comments"
-            class="reminder-reflection-disclosure"
-            onToggle={(e) => setExpanded(e.currentTarget.open)}
-          >
-            <summary
-              onClick={(e) => {
-                if (!p.signed) {
-                  e.preventDefault();
-                  setGuestReflection(true);
-                }
-              }}
-            >
-              <strong>Reflections</strong>
-              <span>
-                <Icon name="chat-right-text" /> {count()}
-              </span>
-              <Icon name="chevron-down" />
-            </summary>
+          <DiscussionDisclosure bind={el => discussion = el} id="comments" title="Reflections"
+            count={count()} signed={p.signed} onToggle={setExpanded} requireSignIn={() => setGuestReflection(true)}>
             <Show when={expanded()}>
               <WallDiscussion
                 item={r}
@@ -454,7 +438,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                 posted={() => setCount((n) => n + 1)}
               />
             </Show>
-          </details>
+          </DiscussionDisclosure>
           <Show when={guestReflection() && !p.signed}>
             <ReaderSignInPrompt
               reason="to view reflections."
@@ -476,7 +460,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
         >
           <nav
             ref={contents}
-            class="community-wall-rail community-reading-toc"
+            class="community-wall-rail community-reading-toc ux-menu-list"
             aria-label="Article contents"
           >
             <h2 class="ux-rail-title">In this article</h2>

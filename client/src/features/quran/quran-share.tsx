@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { load, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { shareRows, shareVerseText } from "./share-rows";
 import { RecordShare } from "../hadith/record-share";
 import { devicePreferences } from "../settings/preferences";

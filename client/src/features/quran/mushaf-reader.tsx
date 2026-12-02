@@ -1,3 +1,4 @@
+import { BookPage } from "../reader/book-page";
 import {
   createEffect,
   createResource,
@@ -211,8 +212,7 @@ export function MushafReader(p: { initial: Row }) {
     });
   });
   return (
-    <main
-      class="book-reader-layout quran-mushaf-layout"
+    <BookPage layout="mushaf"
       classList={{ "mudhakkir-review-layout": !!recall }}
     >
       <section
@@ -336,6 +336,6 @@ export function MushafReader(p: { initial: Row }) {
           />
         )}
       </Show>
-    </main>
+    </BookPage>
   );
 }

@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import { BookContentsSearch } from "../reader/book-contents-search";
+import { FilterSearch } from "../../shared/filter-search";
 export const sources = [
   ["quran", "Quran"],
   ["tafsir", "Tafsir"],
@@ -73,7 +73,7 @@ export function SearchFilters(p: {
   }
   return (
     <>
-      <BookContentsSearch
+      <FilterSearch
         value={p.find}
         label="Filter books and sources"
         placeholder="Filter books and sources"

@@ -1,9 +1,10 @@
+import { QuranNavigationTrigger } from "../quran/quran-navigation-trigger";
 import { TafsirPassage } from "../quran/tafsir-passage";
 import { BookHeadingRail } from "./book-heading-rail";
 import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
 import { BookPrint } from "../hadith/book-print";
 import { ContentShare } from "../hadith/content-share";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
 import { SharhPassage } from "../sharh/sharh-passage";
 import { ItemTranslation } from "./item-translation";
@@ -492,14 +493,13 @@ export function Reader() {
                   "mushaf-layout": !!data().lines,
                 }}
               >
-                <BookHeadingRail class="reader-rail col-lg-3 order-lg-2" label="Reader contents" header={<>
-                  <h2>
-                    {study()
+                <BookHeadingRail class="reader-rail col-lg-3 order-lg-2" label="Reader contents" title={
+                    study()
                       ? translationName()
                       : book()?.shortName_en || "Book contents"}
-                  </h2>
+                  header={<>
                   <Show when={book()}>
-                    <a href={bookUrl(book())}>{name(book())}</a>
+                    <a class="book-heading-context" href={bookUrl(book())}>{name(book())}</a>
                   </Show>
                   </>}>
                   <For each={!studySection() && data().headings?.items?.slice(0, 24)}>
@@ -512,7 +512,7 @@ export function Reader() {
                     <a href="#explanations">Explanations</a>
                   </Show>
                   <Show when={chapterInfo()}>
-                    <strong>
+                    <strong class="book-heading-group">
                       {chapter()} {chapterInfo()?.heading?.title_en}
                     </strong>
                     <For each={chapterInfo()?.headings?.items}>
@@ -586,11 +586,10 @@ export function Reader() {
                       </select>
                     </label>
                     <div class="surah-heading">
-                      <button type="button" class="quran-mushaf-navigation-label quran-surah-navigation-title"
-                        data-bs-toggle="offcanvas" data-bs-target="#quran-navigation-rail" data-navigation-open-tab="surah"
-                        data-navigation-surah={chapter()} aria-controls="quran-navigation-rail">
+                      <QuranNavigationTrigger class="quran-mushaf-navigation-label quran-surah-navigation-title" tab="surah"
+                        surah={chapter()}>
                         {chapter()}. {chapterInfo()?.heading?.title_en}
-                      </button>
+                      </QuranNavigationTrigger>
                       <img class="surah-name-art" src={"/static/img/quran/surah-header/names/"+chapter()+".svg"} alt={chapterInfo()?.heading?.title || ""} />
                     </div>
                   </Show>

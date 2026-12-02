@@ -1,5 +1,8 @@
+import { ReaderDiscussion } from "../discussion/reader-discussion";
+import { IconButton } from "../../shared/icon-button";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
-import { ReaderSignInPrompt, ReminderDiscussion, ReminderNote } from "../library/home-reminder-discussion";
+import { ReaderSignInPrompt } from "../account/sign-in-prompt";
+import { ReminderNote } from "./reading-note";
 import { RecordShare } from "../hadith/record-share";
 import { QuranShare } from "../quran/quran-share";
 import {
@@ -14,7 +17,7 @@ import {
 } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 export function ReadingActions(p: {
   item: Row;
   shareItem?: () => Promise<Row>;
@@ -51,6 +54,7 @@ export function ReadingActions(p: {
   const displayedReflections = () => reflectionCount() ?? p.item.commented ?? 0;
   const reportActions = () => p.reminder || p.full;
 
+  const headingDiscussion = () => !!p.headingUrl && !p.headingOnly && !p.quranPassage && !p.ayahDiscussion;
   const ayah = () => p.book.alias === "quran";
   const bookmarkLabel = () => p.quranPassage ? "Bookmark this Quran passage" : p.headingUrl && ayah() && p.item.level === 1 ? "Bookmark this surah" : p.headingUrl ? "Bookmark this " + ({1:"chapter",2:"section",3:"subsection"}[Number(p.item.level)] || "section") : p.book.type === "sirah" ? "Bookmark this passage" : ayah() ? "Bookmark this ayah" : "Bookmark this hadith";
   const group = () => (p.headingUrl && !p.quranPassage ? "headings" : "hadiths"),
@@ -85,7 +89,7 @@ export function ReadingActions(p: {
       },
       { rootMargin: "300px" },
     );
-    observer.observe(reportActions() ? root.querySelector(".reminder-reflection-disclosure") || root : root);
+    observer.observe(reportActions() ? root.querySelector(".discussion-disclosure") || root : root);
     onCleanup(() => observer.disconnect());
   });
   const [status] = createResource(
@@ -192,7 +196,7 @@ export function ReadingActions(p: {
     });
   }
   function showDiscussion() {
-    const disclosure = root?.querySelector<HTMLDetailsElement>(":scope > .reminder-reflection-disclosure");
+    const disclosure = root?.querySelector<HTMLDetailsElement>(":scope > .discussion-disclosure");
     if (disclosure) {
       disclosure.open = true;
       disclosure.scrollIntoView({block: "center"});
@@ -207,40 +211,29 @@ export function ReadingActions(p: {
   );
   const toolbar = () => (
       <div class="reading-action-bar">
-        <button
-          title={bookmarkLabel()}
-          aria-label={bookmarkLabel()}
+        <IconButton icon={bookmarked() ? "bookmark-fill" : "bookmark"} label={bookmarkLabel()}
           aria-pressed={bookmarked()}
           disabled={busy()}
-          onClick={bookmark}
-        >
-          <Icon name={bookmarked() ? "bookmark-fill" : "bookmark"} />
-        </button>
+          onClick={bookmark} />
         <Show when={!p.contentsReminder || !p.headingUrl}><Show when={p.ayahHero || reportActions() || p.headingOnly || p.quranPassage || ["hadith", "sirah"].includes(p.book.type)} fallback={<a
           href={"/notebook?cite=" + encodeURIComponent("/" + ref())}
           title="Add note"
           aria-label="Add note"
         >
           <Icon name="journal-text" />
-        </a>}><button aria-label="Add note" title="Add note" onClick={()=>{if(allowed())setNoteOpen(true)}}><Icon name="sticky"/></button></Show></Show>
+        </a>}><IconButton icon="sticky" label="Add note"  onClick={()=>{if(allowed())setNoteOpen(true)}} /></Show></Show>
         <Show when={!p.headingOnly}>
-        <button
-          title="Like"
-          aria-label={p.quranPassage ? "Like this Quran passage" : p.contentsReminder && p.headingUrl ? "Like this " + (p.item.level===1 ? "chapter" : "section") : p.book.type === "sirah" ? "Like this passage" : ayah() ? "Like this ayah" : reportActions() ? "Like this hadith" : "Like"}
+        <IconButton icon={isLiked() ? "heart-fill" : "heart"} title="Like"
+          label={p.quranPassage ? "Like this Quran passage" : p.contentsReminder && p.headingUrl ? "Like this " + (p.item.level===1 ? "chapter" : "section") : p.book.type === "sirah" ? "Like this passage" : ayah() ? "Like this ayah" : reportActions() ? "Like this hadith" : "Like"}
           aria-pressed={isLiked()}
           disabled={busy()}
-          onClick={like}
-        >
-          <Icon name={isLiked() ? "heart-fill" : "heart"} />{" "}
+          onClick={like}>{" "}
           <span>{likeChange() === id()
             ? count()
-            : (loadedStatus()?.likes.likes ?? p.item.likes ?? 0)}</span>
-        </button>
-        <Show when={p.ayahHero}>{hero => <button aria-label="Play selected ayah" title="Play selected ayah" onClick={hero().play}><Icon name="play-fill"/><span class="ayah-action-label">Play</span></button>}</Show>
-        <Show when={p.chapter || reportActions()} fallback={<button id={p.linkedPassage ? "comments" : undefined} title="Reflections" aria-label={ayah() ? "View reflections" : "Reflections"} onClick={reflect}>
-          <Icon name={p.ayahHero ? "chat-right-text" : "chat-left-text"} />{" "}
-          {displayedReflections()}
-        </button>}>
+            : (loadedStatus()?.likes.likes ?? p.item.likes ?? 0)}</span></IconButton>
+        <Show when={p.ayahHero}>{hero => <IconButton icon="play-fill" label="Play selected ayah"  onClick={hero().play}><span class="ayah-action-label">Play</span></IconButton>}</Show>
+        <Show when={p.chapter || reportActions()} fallback={<IconButton icon={p.ayahHero ? "chat-right-text" : "chat-left-text"} id={p.linkedPassage ? "comments" : undefined} title="Reflections" label={ayah() ? "View reflections" : "Reflections"} onClick={reflect}>{" "}
+          {displayedReflections()}</IconButton>}>
           <a id={p.linkedPassage ? "comments" : undefined} aria-label="View reflections" title="View reflections" href={"/"+ref()+"#comments"} onClick={e=>{
             if (!allowed()) e.preventDefault();
             else if (p.linkedPassage || p.full) { e.preventDefault(); showDiscussion(); }
@@ -251,36 +244,27 @@ export function ReadingActions(p: {
         <Show when={p.detailHref}>{href => <HadithDetailLink href={href()} />}</Show>
         <Show when={p.reminder}><a title="Share" aria-label="Share" href={"#H"+id()} onClick={e=>{e.preventDefault();setSharing(true)}}><Icon name="share"/></a></Show>
         <Show when={!p.headingUrl && !p.reminder}>
-          <button
-            title="Share"
-            aria-label={p.book.type === "sirah" ? "Share this passage" : ayah() ? "Share selected ayah" : "Share"}
-            onClick={() => setSharing(!sharing())}
-          >
-            <Icon name="share" /><Show when={p.ayahHero}><span class="ayah-action-label">Share</span></Show>
-          </button>
+          <IconButton icon="share" title="Share"
+            label={p.book.type === "sirah" ? "Share this passage" : ayah() ? "Share selected ayah" : "Share"}
+            onClick={() => setSharing(!sharing())}><Show when={p.ayahHero}><span class="ayah-action-label">Share</span></Show></IconButton>
         </Show>
       </div>
   );
   return (
     <div class="reading-actions" data-guest={(reportActions() || p.chapter || p.headingOnly) && !signed() ? "" : undefined} ref={root}>
       {p.renderPassage ? p.renderPassage(toolbar) : toolbar()}
-      <Show when={p.ayahDiscussion}><ReminderDiscussion id={id()} label="Reflect on this ayah"
+      <Show when={p.ayahDiscussion}><ReaderDiscussion id={id()} label="Reflect on this ayah"
         elementId="comments" count={displayedReflections()} onCount={setReflectionCount}
         signed={signed()} requireSignIn={signInPrompt} citation={"[Quran "+p.item.num+"](/"+ref()+")"}/></Show>
-      <Show when={p.quranPassage}><ReminderDiscussion heading id={id()} label="Reflect on this Quranic passage"
+      <Show when={p.quranPassage}><ReaderDiscussion heading id={id()} label="Reflect on this Quranic passage"
         elementId={"study-reflections-"+id()} count={displayedReflections()} onCount={setReflectionCount}
         signed={signed()} requireSignIn={signInPrompt} citation={"[Quran "+p.quranPassage!.reference+"]("+p.headingUrl+")"}/></Show>
-      <Show when={reportActions() && !p.contentsReminder && !p.embedded}><ReminderDiscussion detailPage={p.full} id={id()} count={displayedReflections()} onCount={setReflectionCount} signed={signed()} requireSignIn={signInPrompt}/></Show>
+      <Show when={reportActions() && !p.contentsReminder && !p.embedded && !headingDiscussion()}><ReaderDiscussion detailPage={p.full} id={id()} count={displayedReflections()} onCount={setReflectionCount} signed={signed()} requireSignIn={signInPrompt}/></Show>
       <Show when={noteOpen()}><ReminderNote id={id()} reference={p.headingOnly || p.quranPassage ? p.item.title_en || ref() : ref()} source={p.headingOnly || p.quranPassage ? { key: "heading:" + id(), url: "/" + ref() } : undefined} close={()=>setNoteOpen(false)}/></Show>
-      <Show when={p.headingUrl && !p.headingOnly && !p.quranPassage}>
-        <button
-          id={p.full ? "comments" : undefined}
-          class="reading-reflection-toggle"
-          onClick={reflect}
-        >
-          {p.contentsReminder && p.headingUrl ? "Reflect on this " + (p.item.level === 1 ? "chapter" : "section") : p.headingUrl ? "Reflect on this item" : "Reflect on this hadith"}{" "}
-          <Icon name="chat-left-text" />
-        </button>
+      <Show when={headingDiscussion()}>
+        <ReaderDiscussion heading id={id()} elementId={p.full ? "comments" : "reader-reflections-" + id()}
+          label={p.contentsReminder ? "Reflect on this " + (p.item.level === 1 ? "chapter" : "section") : "Reflect on this item"}
+          count={displayedReflections()} onCount={setReflectionCount} signed={signed()} requireSignIn={signInPrompt}/>
       </Show>
       <Show when={prompt()}>
         <ReaderSignInPrompt close={() => setPrompt(false)}/>
@@ -289,8 +273,8 @@ export function ReadingActions(p: {
         bookReading={!!p.contentsReminder || (!!p.renderPassage && !reportActions())}/></Show>}>
         <QuranShare alias={p.quranTranslation} reference={p.item.num} item={p.item} open={sharing()} close={()=>setSharing(false)}/>
       </Show>
-      <Show when={open() && !p.ayahDiscussion && !p.quranPassage && !(reportActions() && !p.contentsReminder && !p.embedded)}>
-        <ReminderDiscussion initiallyOpen id={id()} heading={!!p.headingUrl} elementId={"reader-reflections-" + id()}
+      <Show when={open() && !headingDiscussion() && !p.ayahDiscussion && !p.quranPassage && !(reportActions() && !p.contentsReminder && !p.embedded)}>
+        <ReaderDiscussion initiallyOpen id={id()} heading={!!p.headingUrl} elementId={"reader-reflections-" + id()}
           label={ayah() ? "Reflect on this ayah" : p.book.type === "sirah" ? "Reflect on this passage" : undefined}
           count={displayedReflections()} onCount={setReflectionCount} signed={signed()} requireSignIn={signInPrompt}/>
       </Show>

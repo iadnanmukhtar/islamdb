@@ -1,3 +1,4 @@
+import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { BookHeadingMenu, ReaderSectionsMenu } from "../reader/book-heading-menu";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
@@ -23,7 +24,7 @@ import {
 import { Navigate, useBeforeLeave } from "@solidjs/router";
 import { load, type Row } from "../../shared/data";
 import { getRequestEvent, isServer } from "solid-js/web";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 const n = (value: unknown) => Number(value);
 const label = (r: Row) =>
   r.title_en ||
@@ -115,7 +116,7 @@ export function HadithDetail(p: { data: Row }) {
             .map((s) => [s[1], "#" + s[0]]),
         ]}
       />
-      <main {...searchBookContext(b(), "b")} class="passage-layout row g-0 detail">
+      <BookPage layout="detail" {...searchBookContext(b(), "b")} class="detail">
         <section class="col-lg" id="reading">
           <h1>
             {b().shortName_en} {d().item.displayNumber || d().item.num}
@@ -143,10 +144,10 @@ export function HadithDetail(p: { data: Row }) {
           </div>
         </section>
         <BookHeadingRail class="col-lg-3 hadith-detail-rail" label="Report contents" header={<>
-          <small><a class="hadith-rail-book" href={"/" + b().alias}>{b().shortName_en}</a></small>
+          <a class="hadith-rail-book book-heading-kicker" href={"/" + b().alias}>{b().shortName_en}</a>
           <For each={d().context}>
             {(h) => (
-              <a classList={{"hadith-rail-chapter": Number(h.level) === 1}} href={h.href}>
+              <a class={Number(h.level) === 1 ? "hadith-rail-chapter book-heading-group" : "book-heading-context"} href={h.href}>
                 {n(h.h2 || h.h1)} {label(h)}
               </a>
             )}
@@ -164,7 +165,7 @@ export function HadithDetail(p: { data: Row }) {
             )}
           </For>
         </BookHeadingRail>
-      </main>
+      </BookPage>
     </>
   );
 }
@@ -547,8 +548,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
           </button>
         </p>
       </Show>
-      <main {...searchBookContext(active().book, "b")}
-        class="passage-layout row g-0 chapter-stream book-reader-layout"
+      <BookPage layout="reader" {...searchBookContext(active().book, "b")}
+        class="chapter-stream"
         ref={root}
         data-active-previous={active().previous}
         data-active-next={active().next}
@@ -626,7 +627,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         <SourceHeadingRail book={active().book} chapter={active().chapter} heading={active().heading}
           items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage
           previous={chapters.latest?.items[chapterIndex()-1]} next={chapters.latest?.items[chapterIndex()+1]} />
-      </main>
+      </BookPage>
     </>
   );
 }

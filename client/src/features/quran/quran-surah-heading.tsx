@@ -1,3 +1,4 @@
+import { QuranNavigationTrigger } from "./quran-navigation-trigger";
 import "./quran-surah-heading.css";
 import { Show } from "solid-js";
 import type { Row } from "../../shared/data";
@@ -7,15 +8,11 @@ export const digits = (n: number) =>
 export function QuranSurahHeading(p: { chapter: Row; surah: number }) {
   function surahTrigger(arabic = false) {
     return (
-      <button
+      <QuranNavigationTrigger
         class="quran-mushaf-navigation-label quran-surah-navigation-title"
-        type="button"
-        data-bs-toggle="offcanvas"
-        data-bs-target="#quran-navigation-rail"
-        data-navigation-open-tab="surah"
-        data-navigation-surah={p.surah}
-        aria-controls="quran-navigation-rail"
-        aria-label={
+        tab="surah"
+        surah={p.surah}
+        label={
           arabic ? "اختيار سورة" : "Choose surah: " + p.chapter.title_en
         }
       >
@@ -34,7 +31,7 @@ export function QuranSurahHeading(p: { chapter: Row; surah: number }) {
         ) : (
           p.surah + ". " + p.chapter.title_en
         )}
-      </button>
+      </QuranNavigationTrigger>
     );
   }
   return (

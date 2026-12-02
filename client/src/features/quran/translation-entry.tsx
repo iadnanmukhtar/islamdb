@@ -1,5 +1,6 @@
+import { FormSwitch } from "../../shared/form-switch";
 import { createSignal, For, Show } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import type { Row } from "../../shared/data";
 import { passageFragments } from "../reader/passage-text";
 
@@ -115,13 +116,11 @@ export function TranslationEntry(p: {
           />
         </button>
         <Show when={p.toggle}>
-          <label class="form-check form-switch mb-0" title="Show this translation">
-            <input type="checkbox" class="form-check-input" aria-label={"Show " + p.entry.shortName_en}
-              checked={!p.hiddenText} disabled={p.saving} onChange={e => {
-                e.currentTarget.checked = !p.hiddenText;
-                p.toggle?.();
-              }}/>
-          </label>
+          <FormSwitch wrapperClass="mb-0" title="Show this translation" aria-label={"Show " + p.entry.shortName_en}
+            checked={!p.hiddenText} disabled={p.saving} onChange={e => {
+              e.currentTarget.checked = !p.hiddenText;
+              p.toggle?.();
+            }} />
         </Show>
         <small>
           <span>{p.book?.fullAuthor || p.entry.authorShortName_en}</span>{" "}

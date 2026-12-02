@@ -28,7 +28,7 @@
 .unlocked-brand {
   color: #111;
   font-size: 1.2rem;
-  font-weight: 600;
+  font-weight: var(--ux-heading-weight);
   letter-spacing: -0.045em;
   text-decoration: none;
   display: flex;
@@ -47,7 +47,7 @@
 }
 .site-primary-nav a {
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: var(--ux-emphasis-weight);
   color: #20263a;
 }
 .site-primary-nav .current {
@@ -170,7 +170,7 @@
   display: flex;
   align-items: center;
   gap: 0.15rem;
-  background: #e9ecef;
+  background: var(--bs-secondary-bg, #e9ecef);
   padding: 0.18rem 0.28rem;
   border-radius: 0.55rem;
 }
@@ -184,6 +184,13 @@
   font-size: 0.78rem;
   padding: 0.35rem;
   color: #495057;
+}
+.site-mode-switcher :is(a[aria-current="page"], select.current-mode) {
+  background-color: var(--ux-secondary-fill);
+  color: var(--ux-secondary-ink);
+  font-weight: var(--ux-heading-weight);
+  border-block-end: 2px solid currentColor;
+  border-radius: 0;
 }
 .site-section-nav {
   min-height: 47px;
@@ -311,40 +318,9 @@
 #offcanvas-topnav a:is(:hover,:focus-visible) .app-menu-icon-img { filter: brightness(0) invert(1); }
 .unlocked-mast [aria-controls="offcanvas-topnav"] { min-width: 44px; min-height: 44px; font-size: 21px; line-height: 1; }
 
-:is(#offcanvas-topnav, #quran-navigation-rail, .command-search-dialog, .sunnah-dialog) .btn-close {
-  margin: 0 0 0 auto;
-  appearance: none;
-  box-sizing: border-box;
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 44px;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--bs-tertiary-bg, #f1efe8);
-  color: var(--bs-emphasis-color, #292a31);
-  opacity: 1;
-  filter: none;
-  box-shadow: none;
-  cursor: pointer;
-  &::before {
-    content: "";
-    grid-area: 1 / 1;
-    width: 18px;
-    height: 18px;
-    background: currentColor;
-    mask: var(--icon-x-lg) center / contain no-repeat;
-  }
-  &:enabled:hover { background-color: var(--bs-secondary-bg, #e5e3de); }
-  &:focus-visible { outline: 2px solid var(--ivory-accent, var(--bs-primary)); outline-offset: 2px; }
-  &:disabled { opacity: .45; cursor: default; }
-}
 
 .unlocked-mast button,
-.reading-dock button,
-.ui-dialog-heading button {
+.reading-dock button {
   border: 0;
   background: transparent;
   color: inherit;
@@ -414,4 +390,36 @@
   height: 32px;
   border: 1px solid var(--line);
   border-radius: 50%;
+}
+
+.page-load-progress {
+  display: none;
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  color: var(--ux-accent, var(--bs-link-color));
+}
+.page-load-progress[data-routing],
+#app:has(.page-body [data-page-pending]) .page-load-progress {
+  display: block;
+  visibility: hidden;
+  animation: page-load-appear 0s 180ms forwards;
+}
+.page-load-progress::before {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: currentColor;
+  animation: page-load-travel 1.3s ease-in-out infinite;
+}
+@keyframes page-load-appear { to { visibility: visible; } }
+@keyframes page-load-travel {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(286%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-load-progress::before { width: 100%; animation: none; }
 }

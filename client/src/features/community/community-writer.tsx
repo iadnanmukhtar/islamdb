@@ -1,3 +1,6 @@
+import { PagePending } from "../../shared/page-pending";
+import { FormSwitch } from "../../shared/form-switch";
+import { CoverField } from "./cover-field";
 import markdownHelp from "./community-markdown-help.html?raw";
 import { expandCommunityReference } from "./community-reference";
 import {
@@ -13,10 +16,9 @@ import { Title } from "@solidjs/meta";
 import { auth, json, load, type Row } from "../../shared/data";
 import { html, citationUrl, isCitation } from "../../shared/text";
 import { promptGoogleSignIn } from "../account/google-sign-in";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { categories } from "./community-wall";
-import { CommunityImage } from "./wall-media";
-import { mediaUrl, WallDialog } from "./wall-controls";
+import { WallDialog } from "./wall-controls";
 export function Writer() {
   const loc = useLocation(),
     go = useNavigate();
@@ -517,28 +519,8 @@ export function Writer() {
                       onInput={(e) => field("subtitle", e.currentTarget.value)}
                     />
                   </label>
-                  <label>
-                    Cover image
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      disabled={busy()}
-                      onChange={(e) => {
-                        const f = e.currentTarget.files?.[0];
-                        if (f) void upload(f, true);
-                      }}
-                    />
-                  </label>
-                  <Show when={post().coverUrl}>
-                    <CommunityImage
-                      alt="Article cover"
-                      src={mediaUrl(post().coverUrl)}
-                      private
-                    />
-                    <button type="button" onClick={() => field("coverUrl", "")}>
-                      Remove cover
-                    </button>
-                  </Show>
+                  <CoverField value={post().coverUrl} alt="Article cover" busy={busy()}
+              upload={file => void upload(file, true)} remove={() => field("coverUrl", "")} />
                 </details>
                 <div class="reading-action-bar community-composer-media">
                   <button
@@ -818,13 +800,11 @@ export function Writer() {
                     </button>
                   </Show>
                   <Show when={account()?.admin && post().kind === "article"}>
-                    <div class="form-check form-switch community-writer-blog-option">
-                      <input
+                    <div class="community-writer-blog-option">
+                      <FormSwitch
                         id="community-writer-blog"
-                        class="form-check-input"
                         role="switch"
                         aria-describedby={!post().isBlog && post().status !== "published" ? "community-writer-blog-help" : undefined}
-                        type="checkbox"
                         checked={!!post().isBlog}
                         disabled={
                           busy() ||
@@ -842,8 +822,7 @@ export function Writer() {
                             setPost({ ...post(), isBlog: enabled });
                           });
                         }}
-                      />
-                      <label class="form-check-label" for="community-writer-blog">Blog post</label>
+                      >Blog post</FormSwitch>
                       <Show
                         when={!post().isBlog && post().status !== "published"}
                       >
@@ -929,7 +908,7 @@ export function Writer() {
           </section>
         </Show>
         <Show when={!loaded()}>
-          <p role="status">{status() || "Loading editor…"}</p>
+          <Show when={status()} fallback={<PagePending />}>{message => <p role="alert">{message()}</p>}</Show>
         </Show>
         <Show when={linkMode()}>
           <WallDialog

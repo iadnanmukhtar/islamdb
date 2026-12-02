@@ -1,12 +1,3 @@
-main.settings-layout {
-  max-width: none;
-  padding: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 27vw);
-  column-gap: 8vw;
-  margin: 1rem 1vw 5rem 6.7vw;
-  align-items: start;
-}
 .settings-layout > header,
 .settings-groups {
   grid-column: 1;

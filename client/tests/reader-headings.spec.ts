@@ -131,3 +131,23 @@ test("Quran Study lists subsections beneath their parent and preserves the selec
     await expect(rail.locator('a[aria-current="location"]').locator("xpath=preceding-sibling::a[1]")).toHaveAttribute("href", prefix + "/2/14/1");
   }
 });
+
+test("contents rails share their title scale, link weight and text inset", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const path of ["/bukhari", "/quran", "/sharh/mukhtalif-ibnqutaybah", "/quran/tafsir/mokhtasar"]) {
+    await page.goto(path);
+    const rail = page.locator("main .book-heading-rail");
+    const title = rail.getByRole("heading", { name: "Book contents" });
+    const row = rail.locator('nav a:not([aria-current])').first();
+    await expect(title).toHaveCSS("font-size", "20.16px");
+    await expect(title).toHaveCSS("font-weight", "500");
+    await expect(row).toHaveCSS("font-size", "14px");
+    await expect(row).toHaveCSS("font-weight", "300");
+    const titleLeft = (await title.boundingBox())!.x;
+    const filterLeft = (await rail.getByRole("search").boundingBox())!.x;
+    const textLeft = await row.evaluate(el =>
+      el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingInlineStart));
+    expect(Math.abs(titleLeft - textLeft)).toBeLessThan(1);
+    expect(Math.abs(titleLeft - filterLeft)).toBeLessThan(1);
+  }
+});

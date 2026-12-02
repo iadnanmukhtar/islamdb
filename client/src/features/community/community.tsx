@@ -1,7 +1,7 @@
 import { CommunityReading } from "./community-reading";
 import { CommunityWall } from "./community-wall";
 import { SignInButton } from "../account/sign-in-button";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
 import { For, Show, onMount, createResource, createSignal } from "solid-js";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";

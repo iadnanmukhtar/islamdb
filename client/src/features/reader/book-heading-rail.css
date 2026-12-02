@@ -1,5 +1,41 @@
-.book-heading-rail .book-heading-list { display:block; position:static; }
+.book-heading-rail .book-heading-list {
+  display: block;
+  position: static;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.book-heading-rail > .ux-rail-search {
+  margin-inline: var(--ux-rail-inset);
+  width: calc(100% - 2 * var(--ux-rail-inset));
+}
+.book-heading-rail :is(.book-heading-kicker, .book-heading-group, .book-heading-context),
+.book-heading-rail > a[rel] {
+  display: block;
+  margin: 0;
+  padding: .25rem var(--ux-rail-inset);
+  color: inherit;
+  text-decoration: none;
+}
+.book-heading-rail .book-heading-kicker {
+  color: var(--ux-muted);
+  font: var(--ux-light-weight) var(--ux-secondary-size)/1.5 var(--ux-font-ui);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.book-heading-rail :is(.book-heading-group, a[rel]) {
+  font-weight: var(--ux-heading-weight);
+  font-size: var(--ux-local-nav-size);
+}
+.book-heading-rail .book-heading-context { font-size: var(--ux-secondary-size); }
+.book-heading-rail :is(.chapter-rail-subheading, .reader-rail-subsection) {
+  padding-inline-start: calc(var(--ux-rail-inset) + var(--ux-rail-indent));
+}
+.book-heading-rail .chapter-rail-parent { font-weight: var(--ux-emphasis-weight); }
+.book-heading-rail .badge { margin-inline-start: auto; }
+.book-heading-list a[lang="ar"] { font-family: Kitab, serif; }
+.book-heading-rail > a:hover { text-decoration: underline; }
 .reader-rail.book-heading-rail, .hadith-detail-rail.book-heading-rail { display:flex; flex-direction:column; }
-.reader-rail.book-heading-rail > nav, .hadith-detail-rail.book-heading-rail > nav { overflow:auto; min-height:0; }
 @media(max-width:991px) { .hadith-detail-rail.book-heading-rail { display:none; } }
 @media(max-width:800px) { .reader-rail.book-heading-rail { display:none; } }

@@ -257,7 +257,7 @@ for (const width of [390, 1440]) {
       await expect(card.getByRole("status")).toContainText("Sign-in required");
       await card.getByLabel("Dismiss").click();
     }
-    const disclosure = card.locator("details.reminder-reflection-disclosure");
+    const disclosure = card.locator("details.discussion-disclosure");
     await disclosure.locator("summary").press("Enter");
     await expect(disclosure).not.toHaveAttribute("open","");
     await expect(card.getByRole("status")).toContainText("Sign-in required");
@@ -271,6 +271,7 @@ for (const width of [390, 1440]) {
 }
 
 test("signed-in homepage reminder opens a personal note and posts a reflection", async ({page,request}) => {
+  await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { id: "fixture", name: "Reader" } } }));
   await page.addInitScript(() => {
     sessionStorage.setItem("sunnah-seen","1");
     sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"fixture",token:"fixture"}));
@@ -290,10 +291,10 @@ test("signed-in homepage reminder opens a personal note and posts a reflection",
   await card.getByLabel("Add note").click();
   await expect(page.getByLabel("Note",{exact:true})).toHaveValue("Private note");
   await page.getByRole("dialog",{name:"Personal note"}).getByLabel("Close").click();
-  await card.locator(".reminder-reflection-disclosure summary").click();
+  await card.locator(".discussion-disclosure summary").click();
   await card.getByLabel("Your reflection").fill("Fixture reflection");
   await card.getByRole("button",{name:"Post",exact:true}).click();
-  await expect(card.locator(".reminder-reflection-feed article")).toContainText("Fixture reflection");
+  await expect(card.locator(".discussion-feed article")).toContainText("Fixture reflection");
 });
 
 test("chapter cards and Sharḥ excerpts open the report they display", async ({page}) => {

@@ -1,5 +1,6 @@
+import { FilterSearch } from "../../shared/filter-search";
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { normalizeContentFilter } from "../quran/quran-toc";
 import "./commentary-book-switcher.css";
 
@@ -26,7 +27,7 @@ export function CommentaryBookSwitcher(p: {
   passage: string;
 }) {
   let container!: HTMLDivElement;
-  let picker!: HTMLDetailsElement, search!: HTMLInputElement;
+  let picker!: HTMLDetailsElement;
   const [filter, setFilter] = createSignal("");
   const [language, setLanguage] = createSignal<"en" | "ar">("en");
   const current = () => p.choices.find(work => work.alias === p.alias);
@@ -76,10 +77,9 @@ export function CommentaryBookSwitcher(p: {
         <Show when={p.tafsir}><button type="button" class="btn tafsir-carousel-language-switch"
           aria-label={language() === "en" ? "Showing English and bilingual tafsirs; switch to Arabic-only tafsirs" : "Showing Arabic-only tafsirs; switch to English and bilingual tafsirs"}
           onClick={() => { setFilter(""); setLanguage(language() === "en" ? "ar" : "en"); }}>{language() === "en" ? "En" : "Ar"}</button></Show>
-        <div data-book-carousel-filter><div class="ux-rail-search"><Icon name="funnel"/>
-          <input ref={search} type="search" aria-label={p.translation ? "Filter translations" : p.tafsir ? "Filter tafsirs" : "Filter explanations"} placeholder="Search books" value={filter()} onInput={e => setFilter(e.currentTarget.value)}/>
-          <button type="button" aria-label="Clear book search" onClick={() => {setFilter("");search.focus();}}><Icon name="x-lg"/></button>
-        </div></div>
+        <div data-book-carousel-filter><FilterSearch placeholder="Search books"
+          label={p.translation ? "Filter translations" : p.tafsir ? "Filter tafsirs" : "Filter explanations"}
+          clearLabel="Clear book search" value={filter()} onChange={setFilter} /></div>
         <For each={choices()} fallback={<p role="status">{p.translation ? "No matching translations." : p.tafsir ? "No matching tafsirs." : "No matching explanations."}</p>}>{work => {
           const size = ({sm:"Small",md:"Medium",lg:"Large"} as Record<string,string>)[work.size || ""];
           return <a class="btn book-switch-item" classList={{active:work.alias === p.alias}} aria-current={work.alias === p.alias ? "page" : undefined}

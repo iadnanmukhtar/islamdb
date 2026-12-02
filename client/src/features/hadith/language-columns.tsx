@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 
 export type ColumnLanguage = "en" | "ar";
 

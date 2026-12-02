@@ -5,6 +5,7 @@ import { onCleanup, onMount, type JSX } from "solid-js";
 export function BookHeadingRail(p: {
   class: string;
   label: string;
+  title?: JSX.Element;
   listClass?: string;
   asideLabel?: string;
   header?: JSX.Element;
@@ -27,8 +28,9 @@ export function BookHeadingRail(p: {
     resize.observe(list);
     onCleanup(() => {observer.disconnect();resize.disconnect();});
   });
-  return <aside class={p.class + " book-heading-rail"} aria-label={p.asideLabel || "Book contents"} data-toc-heading-rail={p.contents ? "" : undefined}>
+  return <aside class={p.class + " book-heading-rail"} aria-label={p.asideLabel || p.label} data-toc-heading-rail={p.contents ? "" : undefined}>
+    {p.title && <h2 class="ux-rail-title">{p.title}</h2>}
     {p.header}
-    <nav class={p.listClass || "book-heading-list"} aria-label={p.label} ref={el => {list=el;p.listRef?.(el);}}>{p.children}</nav>
+    <nav class={p.listClass || "book-heading-list ux-menu-list"} aria-label={p.label} ref={el => {list=el;p.listRef?.(el);}}>{p.children}</nav>
   </aside>;
 }

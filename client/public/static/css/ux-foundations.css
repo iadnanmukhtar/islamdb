@@ -32,6 +32,11 @@
   --bs-font-sans-serif: var(--ux-font-ui);
   --bs-body-font-family: var(--ux-font-ui);
   --ux-title-size: 1.72rem;
+  --ux-section-size: 1.3rem;
+  --ux-rail-title-size: 1.12rem;
+  --ux-rail-inset: .7rem;
+  --ux-rail-indent: .6rem;
+  --ux-rail-gap: .55rem;
   --ux-page-start: calc(var(--site-fixed-header-height, 4rem) + 1rem);
   --ux-title-row: 2.25rem;
   --ux-title-gap: 1rem;
@@ -61,7 +66,6 @@
   --ux-surface: var(--bs-body-bg, #fff);
   --ux-inset: var(--bs-tertiary-bg, #f8f9fa);
   --ux-border: var(--bs-border-color, #dee2e6);
-  --ux-section-size: 1.3rem;
   --ux-focus-ring: 2px solid var(--ux-accent);
 }
 
@@ -99,16 +103,21 @@ body[data-bs-theme="dark"]:has(.ux-masthead) {
 .ux-page-heading p { margin: .25rem 0 0; color: var(--ux-muted); }
 .ux-system :is(summary, a, button, select, input):focus-visible { outline: var(--ux-focus-ring); outline-offset: 2px; }
 
+.book-heading-rail, .community-reading-toc, .mudhakkir-help-topics {
+  --ux-menu-weight: var(--ux-light-weight);
+  --ux-menu-size: var(--ux-secondary-size);
+}
 .ux-menu-list :is(a, button.dropdown-item) {
   display: flex;
   align-items: center;
   gap: .65rem;
   min-height: 44px;
-  padding: .35rem .7rem;
+  padding: .35rem var(--ux-rail-inset);
+  margin: 0;
   border-radius: .35rem;
   background: transparent;
   color: var(--ivory-text, var(--bs-body-color));
-  font: var(--ux-body-weight) var(--ux-local-nav-size)/1.4 var(--ux-font-ui);
+  font: var(--ux-menu-weight, var(--ux-body-weight)) var(--ux-menu-size, var(--ux-local-nav-size))/1.4 var(--ux-font-ui);
   text-decoration: none;
 }
 .ux-menu-list :is(a, button.dropdown-item)[aria-current] {
@@ -122,19 +131,6 @@ body[data-bs-theme="dark"]:has(.ux-masthead) {
   text-decoration: none;
 }
 .ux-menu-list :is(a, button.dropdown-item):focus-visible { outline: 2px solid white; outline-offset: -4px; }
-/* Reader and authored-content outlines share a three-level type scale. */
-:is(aside[data-quran-heading-toc], aside[data-hadith-heading-toc]) :is(.quran-heading-toc-title, .hadith-heading-toc-title, a.heading-toc-adjacent-h1),
-[data-hadith-heading-toc]:has(.heading-toc-book-title-link) a[data-hadith-heading-key] {
-  font-size: 16px;
-  font-weight: 700;
-}
-:is([data-quran-heading-toc], [data-hadith-heading-toc]) a:is([data-quran-heading-key], [data-hadith-heading-key]) {
-  font-size: 14px;
-}
-:is([data-quran-heading-toc], [data-hadith-heading-toc]) a:is([data-quran-heading-parent-key], [data-hadith-heading-parent-key]) {
-  font-size: 13px;
-  padding-inline-start: 1.3rem;
-}
 .ux-menu-list :is(.app-menu-icon, a > i) {
   flex: 0 0 20px; width: 20px; height: 20px; font-size: 18px; line-height: 20px; text-align: center;
 }
@@ -174,8 +170,10 @@ body[data-bs-theme="dark"]:has(.ux-masthead) {
 :is(.ux-system, body:where(:has(.ux-masthead))) .ux-text-action,
 :is(.ux-system, body:where(:has(.ux-masthead))) .ux-view-option:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) { color: var(--ux-accent); }
 :is(.ux-system, body:where(:has(.ux-masthead))) .ux-view-option:is([aria-pressed="true"], [aria-selected="true"], [aria-current="page"]) {
-  background: var(--ux-surface);
-  box-shadow: 0 1px 3px #18293726;
+  background: var(--ux-secondary-fill);
+  color: var(--ux-secondary-ink);
+  border-bottom-color: currentColor;
+  font-weight: var(--ux-heading-weight);
 }
 :is(.ux-system, body:where(:has(.ux-masthead))) :is(.ux-view-option, .ux-text-action):is(:enabled, a[href]):hover { text-decoration: underline; text-underline-offset: .15em; }
 :is(.ux-system, body:where(:has(.ux-masthead))) :is(.ux-view-option, .ux-text-action):focus-visible { outline: var(--ux-focus-ring); outline-offset: 2px; }
@@ -346,17 +344,15 @@ body:has(.ux-masthead) :is(.btn-secondary, .btn-outline-secondary, .btn-outline-
 
 .ux-rail-title {
   color: var(--ivory-heading, var(--bs-heading-color));
-  margin: 0 .7rem var(--ux-title-gap);
-  --content-size-h2: 1.12rem;
-  font: var(--ux-emphasis-weight) 1.12rem/1.35 var(--ux-font-ui);
+  margin: 0 var(--ux-rail-inset) var(--ux-rail-gap);
+  --content-size-h2: var(--ux-rail-title-size);
+  font: var(--ux-emphasis-weight) var(--ux-rail-title-size)/1.35 var(--ux-font-ui);
 }
 @media (max-width: 991.98px) {
   .ux-rail-filter-slot { padding: 0; }
 }
 @media (min-width: 992px) {
   :is(.ux-page-title, .ux-rail-title) { min-block-size: var(--ux-title-row); align-content: center; }
-  .hadith-heading-toc:has(.ux-rail-title) { margin-top: var(--ux-page-start); top: var(--ux-page-start); }
-  .hadith-heading-toc:has(.ux-rail-title) .ux-rail-filter-slot { padding-top: 0; }
 }
 
 .ux-disclosure > summary {
@@ -551,7 +547,7 @@ body:has(.ux-masthead[data-edit-mode]) {
   --body-icon-surface-ink: var(--cover-gold);
   color: var(--cover-gold);
 }
-.book-switch-summary strong { color: var(--ux-heading-ink, var(--bs-body-color)); font-weight: 500; }
+.book-switch-summary strong { color: var(--ux-heading-ink, var(--bs-body-color)); font-weight: var(--ux-emphasis-weight); }
 .book-switch-summary .bi-chevron-down { font-size: .7rem; }
 .book-switch-picker[open] .book-switch-summary .bi-chevron-down { transform: rotate(180deg); }
 .book-switch-summary:hover, .book-switch-summary:focus-visible { border-color: var(--ux-midnight-deep); }
@@ -601,7 +597,7 @@ body:has(.ux-masthead[data-edit-mode]) {
 body :is(.footnotes, footer.footnote, .community-footnote-body, .quran-preferred-translation-footnotes, .quran-tafsir-footnotes, .quran-tafsir-footnote-popup) {
   font-family: var(--ux-font-ui);
   font-size: calc(var(--reader-note-size) * var(--shared-note-scale, var(--content-font-scale, 1))) !important;
-  font-weight: 400;
+  font-weight: var(--ux-body-weight);
   line-height: 1.5;
   text-indent: 0;
 }

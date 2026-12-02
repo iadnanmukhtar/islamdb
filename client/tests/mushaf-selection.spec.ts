@@ -59,7 +59,7 @@ for (const width of [390, 800, 1440]) {
         expect(
           (await marquee.boundingBox())!.y +
             (await marquee.boundingBox())!.height,
-        ).toBeCloseTo((await reader.locator(".quran-audio-dock").boundingBox())!.y, 0);
+        ).toBeCloseTo(await page.evaluate(() => innerHeight), 0);
         const margins = reader.locator(".quran-mushaf-passages").first();
         await expect(margins.getByRole("link").first()).toHaveText(
           "God’s hue and the faith of Abraham",
@@ -174,12 +174,18 @@ test("The full-screen Mushaf turns the leaf around the spine in both directions"
 });
 
 for (const fullScreen of [false, true]) {
-  test("Clicking a Mushaf ayah cues its recorded start in " + (fullScreen ? "full screen" : "single-page view"), async ({ page }) => {
+  test("Mushaf selection stays silent until Play is chosen in " + (fullScreen ? "full screen" : "single-page view"), async ({ page }) => {
+    const requested: string[] = [];
+    await page.route("**/quran-audio/passage?*", route => {
+      const query = new URL(route.request().url()).searchParams;
+      const verseKey = query.get("s") + ":" + query.get("from");
+      requested.push(verseKey);
+      return route.fulfill({json: {audio: [{verseKey, url: "/sample.mp3", startMs: 12000, endMs: 18000}]}});
+    });
     await page.addInitScript(() => {
-      const play = HTMLMediaElement.prototype.play;
       HTMLMediaElement.prototype.play = function () {
         document.documentElement.dataset.cuedSeconds = String(this.currentTime);
-        return play.call(this);
+        return Promise.resolve();
       };
     });
     await page.goto("/quran/page/21");
@@ -187,14 +193,14 @@ for (const fullScreen of [false, true]) {
     const reader = page.locator(fullScreen ? ".quran-mushaf-book" : ".quran-mushaf-stream");
     for (const ayah of [139, fullScreen ? 144 : 137]) {
       const reference = "2:" + ayah;
-      const passage = page.waitForResponse(r => r.url().includes("/quran-audio/passage?"));
       await reader.locator('button[data-ayah="' + reference + '"]').nth(1).click();
-      const { audio } = await (await passage).json();
-      const clip = audio.find((row: {verseKey: string}) => row.verseKey === reference);
-      await expect.poll(() => page.evaluate(() => Number(document.documentElement.dataset.cuedSeconds)))
-        .toBeCloseTo(clip.startMs / 1000, 2);
       await expect(reader.getByRole("complementary", {name:"Translation of Quran " + reference})).toBeVisible();
+      expect(requested).toHaveLength(0);
     }
+    await reader.getByRole("button", {name: "Word details"}).click();
+    await reader.getByRole("button", {name: "Play selected ayah"}).click();
+    await expect(page.locator("html")).toHaveAttribute("data-cued-seconds", "12");
+    expect(requested).toEqual([fullScreen ? "2:144" : "2:137"]);
   });
 }
 

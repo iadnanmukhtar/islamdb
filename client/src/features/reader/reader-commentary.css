@@ -9,7 +9,7 @@
 .reader-commentary .prose {
   margin: 0;
   min-width: 0;
-  font: 400 var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
+  font: var(--ux-body-weight) var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
 }
 .reader-commentary .prose.arabic {
   font:

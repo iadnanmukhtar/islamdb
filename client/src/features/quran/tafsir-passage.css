@@ -48,7 +48,7 @@
   margin-inline-start: auto;
 }
 .tafsir-source-ayahs bdi {
-  font: 400 .58em/1 var(--ux-font-ui);
+  font: var(--ux-body-weight) .58em/1 var(--ux-font-ui);
   vertical-align: super;
 }
 .page-body:has(.tafsir-passage-layout) + .site-footer {
@@ -81,18 +81,4 @@ main.tafsir-passage-layout.book-reader-layout.row {
 }
 @media (min-width: 992px) {
   .reader-section-nav:has(+ .tafsir-passage-layout) { display: none; }
-}
-.tafsir-passage > .reminder-reflection-disclosure > summary {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  padding-block: .75rem;
-  cursor: pointer;
-  list-style: none;
-}
-.tafsir-passage > .reminder-reflection-disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-.tafsir-passage > .reminder-reflection-disclosure[open] > summary .bi-chevron-down {
-  transform: rotate(180deg);
 }

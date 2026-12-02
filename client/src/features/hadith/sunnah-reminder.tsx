@@ -1,6 +1,7 @@
+import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useBeforeLeave } from "@solidjs/router";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import "./sunnah-reminder.css";
 
 type Reminder = {
@@ -172,10 +173,9 @@ export function createSunnahReminder() {
     Dialog: () => <dialog ref={dialog} id="sunnah-dialog" class="ui-dialog sunnah-dialog" aria-labelledby="sunnah-title"
       onCancel={event => { event.preventDefault(); void minimize(); }}
       onClose={() => { clearTimeout(timer); animation?.cancel(); trigger.focus({preventScroll:true}); }}>
-      <div class="ui-dialog-heading">
-        <h2 id="sunnah-title"><Icon name="sun" /> Sunnah of the Day</h2>
-        <button type="button" class="btn-close" autofocus aria-label="Close" onClick={minimize} />
-      </div>
+      <DialogHeading titleId="sunnah-title" autofocus onClose={minimize}>
+        <Icon name="sun" /> Sunnah of the Day
+      </DialogHeading>
       <Show when={item()}>{current => <section class="sunnah-card">
         <div lang="ar" dir="rtl" class="sunnah-excerpt"><a ref={arabic} href={href()} /></div>
         <div lang="en" dir="ltr" class="sunnah-excerpt"><a ref={english} href={href()} />{" "}

@@ -1,8 +1,10 @@
-import { For } from "solid-js";
+import { createMemo, For } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { useBookPagination } from "../reader/book-pagination";
 import { chooseScript, script, scripts } from "../settings/reader-settings";
+
+import { studyAddress } from "./quran-study-data";
 
 const modes = [
   ["study", "Study", "/quran:1:1"],
@@ -56,7 +58,6 @@ export function useQuranModeHref() {
 export function QuranReadingModeBar() {
   const loc = useLocation();
   const go = useNavigate();
-  const pagination = useBookPagination();
   const modeHref = useQuranModeHref();
   const explicitScript=()=>/^\/quran\/page\//.test(loc.pathname) && new URLSearchParams(loc.search).get("script");
   const scriptFields:Record<string,string>={"indo-pak":"body_indopak",warsh:"body_warsh",uthmani:"body"};
@@ -68,28 +69,36 @@ export function QuranReadingModeBar() {
       go(location.pathname+"?"+params,{replace:true,scroll:false});
     }
   }
-  const selected = (label: string) =>
-    (!!pagination?.page()?.mushafLocation && label === (new URLSearchParams(loc.search).has("review") || new URLSearchParams(loc.search).has("reviewRef") ? "Mudhakkir" : new URLSearchParams(loc.search).has("memorize") ? "Practice" : "Mushaf")) ||
-    (label === "Study" && !!pagination?.page()?.studyLocation) ||
-    (label === "Tafsir" && (loc.pathname.startsWith("/quran/tafsir/")));
+  const currentMode = createMemo(() => {
+    const path = loc.pathname.replace(/\/$/, "");
+    const query = new URLSearchParams(loc.search);
+    if (query.has("q")) return;
+    if (path === "/quran/review") return "Mudhakkir";
+    if (/^\/quran\/page(?:\/\d+)?$/.test(path)) {
+      if (query.has("review") || query.has("reviewRef")) return "Mudhakkir";
+      return query.has("memorize") ? "Practice" : "Mushaf";
+    }
+    if (path.startsWith("/quran/tafsir/")) return "Tafsir";
+    if (studyAddress(path) || path.startsWith("/quran/translations/")) return "Study";
+  });
 
   return (
     <div class="site-mode-switcher">
       <select aria-label="Quran script" value={scriptFields[explicitScript() || ""] || script()} onChange={e => selectScript(e.currentTarget.value)}>
         <For each={scripts}>{([id, name]) => <option value={id}>{name}</option>}</For>
       </select>
-      <select class="quran-reader-mode-picker" aria-label="Reader mode" onChange={e => {
+      <select class="quran-reader-mode-picker" classList={{ "current-mode": !!currentMode() }} aria-label="Reader mode" onChange={e => {
         const destination = e.currentTarget.value;
-        e.currentTarget.selectedIndex = 0;
+        e.currentTarget.selectedIndex = modes.findIndex(([, label]) => label === currentMode()) + 1;
         window.location.assign(destination);
       }}>
         <option value="/quran">Mode</option>
         <For each={modes}>{([, label, url]) =>
-          <option selected={selected(label)} value={modeHref(label, url)}>{label}</option>
+          <option selected={currentMode() === label} value={modeHref(label, url)}>{label}</option>
         }</For>
       </select>
       <For each={modes}>{([icon, label, url]) =>
-        <a rel="external" href={modeHref(label, url)} aria-current={selected(label) ? "page" : undefined} aria-label={label}>
+        <a rel="external" href={modeHref(label, url)} aria-current={currentMode() === label ? "page" : undefined} aria-label={label}>
           <Icon name={icon} /> <span>{label}</span>
         </a>
       }</For>

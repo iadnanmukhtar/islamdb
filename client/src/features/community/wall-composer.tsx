@@ -1,10 +1,10 @@
+import { CoverField } from "./cover-field";
 import { expandCommunityReference } from "./community-reference";
 import { createSignal, onMount, onCleanup, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
 import { html } from "../../shared/text";
-import { Icon } from "../../shell/unlocked-shell";
-import { CommunityImage } from "./wall-media";
-import { Avatar, WallDialog, mediaUrl } from "./wall-controls";
+import { Icon } from "../../shared/icon";
+import { Avatar, WallDialog } from "./wall-controls";
 import { SignInButton } from "../account/sign-in-button";
 
 export function WallComposer(p: {
@@ -144,24 +144,8 @@ export function WallComposer(p: {
               onInput={(e) => setTitle(e.currentTarget.value)}
             />
           </label>
-          <label>
-            Cover image
-            <input
-              class="form-control form-control-sm" type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
-              disabled={busy()}
-              onChange={(e) => {
-                const f = e.currentTarget.files?.[0];
-                if (f) void upload(f, true);
-              }}
-            />
-          </label>
-          <Show when={cover()}>
-            <CommunityImage src={mediaUrl(cover())} alt="Post cover" private />
-            <button type="button" onClick={() => setCover("")}>
-              Remove cover
-            </button>
-          </Show>
+          <CoverField value={cover()} alt="Post cover" busy={busy()}
+              upload={file => void upload(file, true)} remove={() => setCover("")} />
         </details>
         <textarea
           ref={editor}

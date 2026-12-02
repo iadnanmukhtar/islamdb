@@ -1,8 +1,8 @@
 import { SignInButton } from "../account/sign-in-button";
 import { createSignal, onMount, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
-import { ReminderNote } from "../library/home-reminder-discussion";
+import { Icon } from "../../shared/icon";
+import { ReminderNote } from "../reader/reading-note";
 
 export function createTafsirTools(d: Row, title: string) {
   const key = [d.book.slug, d.surah, d.start].join(":");

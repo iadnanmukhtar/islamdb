@@ -257,7 +257,7 @@ test("Ibn Kathir shows Arabic and English with one passage discussion", async ({
   await expect(passage.locator(".tafsir-commentary .prose[lang=en]")).toBeVisible();
   await expect(passage.locator(".tafsir-commentary .prose[lang=ar]")).toBeVisible();
   await expect(passage.locator("[lang=ur]")).toHaveCount(0);
-  await expect(passage.locator(".reminder-reflection-disclosure")).toHaveCount(1);
+  await expect(passage.locator(".discussion-disclosure")).toHaveCount(1);
   await passage.getByText("Translate this passage").click();
   await expect(passage.getByRole("combobox", {name: "Language", exact: true}).locator("option")).toHaveText(["English"]);
   await passage.getByText("Reflect on this tafsir passage").click();

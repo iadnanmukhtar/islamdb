@@ -1,3 +1,4 @@
+import { QuranNavigationTrigger } from "./quran-navigation-trigger";
 import { createLocationBookmarks } from "../account/location-bookmark";
 import { createRecitation } from "../memorization/recitation";
 import type { Recall } from "../memorization/recall";
@@ -29,7 +30,7 @@ import type { Row } from "../../shared/data";
 import { MushafMarquee } from "./mushaf-marquee";
 import { createWordTranslation } from "./quran-verse-words";
 import { Suspense } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 
 export function MushafPage(p: {
   bookmark?: ReturnType<typeof createLocationBookmarks>;
@@ -121,20 +122,11 @@ export function MushafPage(p: {
       setSelected(p.words.find((w) => ref(w) === key && !w.is_ayah_marker));
   });
   function pick(w: Row) {
-    const previous = selected();
+    const alreadySelected = selected() === w;
     window.dispatchEvent(new Event("islamdb-mushaf-select"));
-    if (
-      previous &&
-      ref(previous) === ref(w) &&
-      (audio.loading() || audio.playing())
-    ) {
-      audio.stop();
-      return;
-    }
+    if (alreadySelected) return;
     setSelected(w);
     p.onSelect?.(w);
-    const range = audioWords();
-    void audio.start(ref(range[0]), ref(range.at(-1)!), p.onAudioEnded, ref(w));
   }
   let dialog!: HTMLDialogElement;
   let openAyah!: OpenAyahDialog;
@@ -494,19 +486,20 @@ export function MushafPage(p: {
     p.practice && !p.continuity
       ? createRecitation(p.page, words, (items) => toggle(items, true))
       : null;
+  const allWordsVisible = () => shown().size === words().length;
   const Tools = () => (
     <div class="quran-practice-tools">
       <button
         aria-label={
-          shown().size === words().length ? "Hide all words" : "View all words"
+          allWordsVisible() ? "Hide all words" : "View all words"
         }
-        aria-pressed={shown().size === words().length}
+        aria-pressed={allWordsVisible()}
         onClick={() => {
           setPracticeTranslation("");
-          toggle(words(), shown().size !== words().length);
+          toggle(words(), !allWordsVisible());
         }}
       >
-        <Icon name={shown().size === words().length ? "eye" : "eye-slash"} />
+        <Icon name={allWordsVisible() ? "eye-slash" : "eye"} />
       </button>
       <button
         aria-label="Auto-hide clicked words"
@@ -651,35 +644,29 @@ export function MushafPage(p: {
           <div class="quran-mushaf-meta">
             <Show when={firstJuz()}>
               {(j) => (
-                <button
+                <QuranNavigationTrigger
                   class="quran-mushaf-navigation-label"
-                  data-bs-toggle="offcanvas"
-                  data-bs-target="#quran-navigation-rail"
-                  aria-controls="quran-navigation-rail"
-                  data-navigation-open-tab="juz"
-                  data-navigation-page={p.page}
-                  data-navigation-juz={j().num}
-                  aria-label={"Choose a Juz. Current Juz " + j().num + "."}
+                  tab="juz"
+                  page={p.page}
+                  juz={j().num}
+                  label={"Choose a Juz. Current Juz " + j().num + "."}
                 >
                   Juz {j().num}
-                </button>
+                </QuranNavigationTrigger>
               )}
             </Show>
             ·{" "}
             <Show when={firstSurah()}>
               {(s) => (
-                <button
+                <QuranNavigationTrigger
                   class="quran-mushaf-navigation-label"
-                  data-bs-toggle="offcanvas"
-                  data-bs-target="#quran-navigation-rail"
-                  aria-controls="quran-navigation-rail"
-                  data-navigation-open-tab="surah"
-                  data-navigation-page={p.page}
-                  data-navigation-surah={s().num}
-                  aria-label={"Choose a Surah. Current Surah " + s().num + "."}
+                  tab="surah"
+                  page={p.page}
+                  surah={s().num}
+                  label={"Choose a Surah. Current Surah " + s().num + "."}
                 >
                   <span lang="ar">سُورَةُ {s().arabic}</span> · {s().num}
-                </button>
+                </QuranNavigationTrigger>
               )}
             </Show>
             <Show when={p.openBook}>
@@ -818,7 +805,7 @@ export function MushafPage(p: {
                               }}
                               onBlur={tip.hide}
                               class="quran-mushaf-word quran-practice-word"
-                              aria-label={"Play or study Quran " + ref(w)}
+                              aria-label={"Select word in Quran " + ref(w)}
                               onClick={(e) => {
                                 const hide = tip.target() === e.currentTarget;
                                 pick(w);
@@ -985,17 +972,14 @@ export function MushafPage(p: {
           </footer>
         </Show>
         <div hidden={p.continuity} class="quran-mushaf-page-number">
-          <button
+          <QuranNavigationTrigger
             class="quran-mushaf-navigation-label"
-            data-bs-toggle="offcanvas"
-            data-bs-target="#quran-navigation-rail"
-            aria-controls="quran-navigation-rail"
-            data-navigation-page={p.page}
-            data-navigation-open-tab="page"
-            aria-label={"Choose a Mushaf page. Current page " + p.page + "."}
+            page={p.page}
+            tab="page"
+            label={"Choose a Mushaf page. Current page " + p.page + "."}
           >
             {p.page}
-          </button>
+          </QuranNavigationTrigger>
         </div>
       </article>
       <Show when={p.practice && !p.continuity}>

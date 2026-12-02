@@ -1,3 +1,4 @@
+import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { For, Show, Suspense, createMemo, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { Title } from "@solidjs/meta";
@@ -128,7 +129,7 @@ export function SharhPassage(p: {data: Row; url: string}) {
   return <>
     <Suspense><Show when={selected()}><BookHeadingMenu navRef={setHeadingsBar} current={selected().title_en || selected().title || "Section"}
       activeId={Number(flat() ? chapter()?.id : selected().id)} items={items()} href={railHref} canOpen={h => !!railHref(h)}/></Show></Suspense>
-    <main {...searchBookContext(current().book, "b")} ref={main} class="passage-layout row g-0 sharh-layout book-reader-layout ux-system">
+    <BookPage layout="reader" {...searchBookContext(current().book, "b")} ref={main} class="sharh-layout ux-system">
     <Title>{pageTitle()} · IslamDB</Title>
     <section class="col-lg">
       <h1 class="visually-hidden">{pageTitle()}</h1>
@@ -141,5 +142,5 @@ export function SharhPassage(p: {data: Row; url: string}) {
     <Suspense><Show when={chapter()}><SourceHeadingRail book={sourceBook()} chapter={chapter()} heading={selected()}
       items={items()} activeId={Number(flat() ? chapter().id : selected().id)} href={railHref} flat={flat()}
       previous={chapters()?.items[chapterIndex()-1]} next={chapterIndex() >= 0 ? chapters()?.items[chapterIndex()+1] : undefined}/></Show></Suspense>
-  </main></>;
+  </BookPage></>;
 }

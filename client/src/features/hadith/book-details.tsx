@@ -5,7 +5,7 @@ import "./book-details.css";
 import { Show, createEffect, createSignal, on, onMount } from "solid-js";
 import type { Row } from "../../shared/data";
 import { html, Markdown } from "../../shared/text";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 
 export function BookDetails(p: {
   book: Row;

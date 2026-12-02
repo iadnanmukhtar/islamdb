@@ -1,3 +1,4 @@
+import { FormSwitch } from "../../shared/form-switch";
 import {
   createSignal,
   createResource,
@@ -110,15 +111,7 @@ function EditProfile(p: { author: Row; done: () => void; close: () => void }) {
           Up to 150 characters, 3 lines, and 5 web links.{" "}
           {Array.from(bio()).length} / 150
         </small>
-        <label class="form-check form-switch">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            name="visible"
-            checked={a.profile_visibility !== "private"}
-          />
-          Public profile
-        </label>
+        <FormSwitch name="visible" checked={a.profile_visibility !== "private"}>Public profile</FormSwitch>
         <small>
           Signed-in readers can view a public profile. Published posts and
           comments remain visible when your profile is private.

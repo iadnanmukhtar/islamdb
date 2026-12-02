@@ -1,5 +1,5 @@
 import { For, Show, createEffect, onMount, onCleanup, type JSX } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import type { Row } from "../../shared/data";
 import { chapterNumber, headingLabel as label } from "./book-headings";
 export function ReaderSectionsMenu(p: {

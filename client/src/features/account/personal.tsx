@@ -1,9 +1,10 @@
+import { FormSwitch } from "../../shared/form-switch";
 import { For, Show, createSignal, onMount } from "solid-js";
 import "./email-preferences.css";
 import { Meta, Title } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 
 const emailOptions = [
   ["likes", "Likes"],
@@ -73,12 +74,9 @@ export function EmailPreferences() {
     }
   }
   function toggle(key: string, label: string) {
-    return <label class="form-check form-switch email-preference-switch">
-      <input type="checkbox" role="switch" name={key} class="form-check-input"
-        checked={!!prefs()?.[key]} disabled={busy()}
-        onChange={e => setPrefs({ ...prefs(), [key]: e.currentTarget.checked })} />
-      <span class="form-check-label">{label}</span>
-    </label>;
+    return <FormSwitch wrapperClass="email-preference-switch" role="switch" name={key}
+      checked={!!prefs()?.[key]} disabled={busy()}
+      onChange={e => setPrefs({ ...prefs(), [key]: e.currentTarget.checked })}>{label}</FormSwitch>;
   }
   return (
     <main class="email-preferences ux-system ux-fields">

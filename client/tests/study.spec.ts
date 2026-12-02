@@ -491,11 +491,11 @@ for (const width of [390, 1440]) {
     await expect(page.locator("#explanations header [lang=ar]").first()).toHaveCSS("font-size",arSize+"px");
     const rail = page.locator("main.detail > aside");
     if (width === 1440) {
-      await expect(rail.locator("small a")).toHaveCSS("font-size","14px");
-      await expect(rail.locator("small a")).toHaveCSS("text-transform","uppercase");
+      await expect(rail.locator(".book-heading-kicker")).toHaveCSS("font-size","14px");
+      await expect(rail.locator(".book-heading-kicker")).toHaveCSS("text-transform","uppercase");
       await expect(rail.getByRole("link",{name:/Īmān/})).toHaveCSS("font-weight","600");
       const link = rail.getByRole("link",{name:/Similar Hadiths/});
-      await expect(link.locator(".badge")).toHaveCSS("font-size","11.07px");
+      await expect(link.locator(".badge")).toHaveCSS("font-size","10.5px");
       await expect(link.locator(".badge")).toHaveCSS("border-radius","6.75px");
       await link.click();
       await expect(link).toHaveAttribute("aria-current","location");

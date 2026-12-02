@@ -7,7 +7,7 @@ dialog.sunnah-dialog {
 }
 .sunnah-dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .sunnah-dialog .ui-dialog-heading { margin: 0; min-height: 44px; }
-.sunnah-dialog .ui-dialog-heading h2 { display: flex; align-items: center; gap: .45em; font-size: 1.25rem; }
+.sunnah-dialog .ui-dialog-heading h2 { display: flex; align-items: center; gap: .45em; }
 .sunnah-card {
   margin-top: 1.5rem;
   padding: 1rem;
@@ -15,7 +15,7 @@ dialog.sunnah-dialog {
   border-radius: .75rem;
   box-shadow: 0 .25rem .75rem rgb(0 0 0 / 12%);
 }
-.sunnah-excerpt { padding-inline: .75rem; font: 400 var(--content-size-lead, clamp(16px, 1.6vw, 20px))/1.55 var(--ux-font-ui); }
+.sunnah-excerpt { padding-inline: .75rem; font: var(--ux-body-weight) var(--content-size-lead, clamp(16px, 1.6vw, 20px))/1.55 var(--ux-font-ui); }
 .sunnah-excerpt[lang="ar"] { font: 400 1.85rem/1.85 Kitab, serif; }
 .sunnah-excerpt + .sunnah-excerpt { margin-top: 1rem; }
 .sunnah-excerpt > a { color: inherit; text-decoration: none; }

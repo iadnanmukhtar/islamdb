@@ -13,7 +13,6 @@
 .hadith-share-options .ui-dialog-heading {
   margin: 0;
 }
-.hadith-share-options .ui-dialog-heading button,
 .share-composer-heading button {
   border: 0;
   background: transparent;
@@ -61,7 +60,7 @@
 }
 .hadith-share-choices .share-community-action {
   color: #334c69;
-  font-weight: 600;
+  font-weight: var(--ux-heading-weight);
 }
 .share-community-action i,
 .hadith-share-choices button:hover i {
@@ -240,7 +239,7 @@
   padding: 0.35rem 0.65rem;
   color: var(--community-accent, var(--bs-body-color, #222));
   font: inherit;
-  font-weight: 500;
+  font-weight: var(--ux-emphasis-weight);
   white-space: nowrap;
 }
 .community-short-editor > .community-short-tools {
@@ -321,7 +320,7 @@
 }
 .share-post-label {
   font-size: 0.88rem;
-  font-weight: 600;
+  font-weight: var(--ux-heading-weight);
 }
 .share-composer .community-rich-input {
   min-height: 9rem;

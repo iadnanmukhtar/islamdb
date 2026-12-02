@@ -1,3 +1,6 @@
+import { PagePending } from "../../shared/page-pending";
+import { BookPage } from "../reader/book-page";
+import { BookContentsHeading } from "../reader/book-contents-heading";
 import { searchBookContext } from "../search/search-book-context";
 import { headingNumber } from "../reader/book-heading-number";
 import { BookHeadingRail } from "../reader/book-heading-rail";
@@ -7,7 +10,7 @@ import { useLocation, useSearchParams } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
 import { BookDetails } from "../hadith/book-details";
 import { BookCollectionNav } from "../library/book-collection-nav";
-import { BookContentsSearch } from "../reader/book-contents-search";
+import { FilterSearch } from "../../shared/filter-search";
 import { publishBookPagination } from "../reader/book-pagination";
 
 import { BookOutlineRow, outlineCode as number } from "../reader/book-outline-row";
@@ -85,14 +88,11 @@ export function SharhContents() {
     <td class="toc-outline-cell" lang="en" colSpan={r.title ? 1 : 2}><a href={r.href}>{r.title_en || (r.level === 1 ? "Chapter" : "Section")}</a></td>
     <Show when={r.title}><td lang="ar" dir="rtl"><a href={r.href}>{r.title}</a></td></Show>
   </>;
-  return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<p role="status">Loading Sharḥ contents…</p>}>{d => <main {...searchBookContext(d().book, "b")} class="passage-layout row g-0 hadith-contents-layout ux-system ux-book-toc sharh-contents">
+  return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<PagePending />}>{d => <BookPage layout="contents" {...searchBookContext(d().book, "b")} class="sharh-contents">
     <Title>{label(d().book)} · Sharḥ contents · IslamDB</Title>
     <section class="col-lg">
-      <header class="ux-page-heading ux-book-heading">
-      <h1 class="ux-page-title">{label(d().book)}</h1>
-      <p class="toc-arabic-title" lang="ar" dir="rtl">{d().book.shortName || d().book.name}</p>
-      </header>
-      <BookContentsSearch mobile label="Search chapters and sections" value={params.filter || ""} onChange={filter} />
+      <BookContentsHeading title={label(d().book)} arabic={d().book.shortName || d().book.name} />
+      <FilterSearch mobile label="Search chapters and sections" placeholder="Search chapters" value={params.filter || ""} onChange={filter} />
       <Show when={d().book} keyed>{book =>
         <BookDetails book={book} expanded={details()} onExpandedChange={setDetails}
           start={d().chapters[0]?.href} startLabel={d().source && "Read commentary on " + label(d().source)} />
@@ -118,10 +118,10 @@ export function SharhContents() {
       </Show>
     </section>
     <BookHeadingRail class="col-lg-3" contents label="Book contents"
-      header={<><h2 class="ux-rail-title">Book contents</h2><BookContentsSearch label="Search chapters and sections" value={params.filter || ""} onChange={filter} /></>}>
+      title="Book contents" header={<FilterSearch label="Search chapters and sections" placeholder="Search chapters" value={params.filter || ""} onChange={filter} />}>
       <For each={visible()}>{({chapter}) =>
         <a href={chapter.href} aria-current={active() === String(chapter.id) ? "location" : undefined}>{headingNumber(chapter)} {chapter.title_en || chapter.title}</a>
       }</For>
     </BookHeadingRail>
-  </main>}</Show></>;
+  </BookPage>}</Show></>;
 }

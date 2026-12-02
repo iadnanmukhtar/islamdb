@@ -1,3 +1,4 @@
+import { IconButton } from "../../shared/icon-button";
 import {
   createContext,
   createSignal,
@@ -8,8 +9,7 @@ import {
 } from "solid-js";
 import { createStore } from "solid-js/store";
 import { auth, json, type Row } from "../../shared/data";
-import { Icon } from "../../shell/unlocked-shell";
-import { ReaderSignInPrompt } from "../library/home-reminder-discussion";
+import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 
 function reactions() {
   const [changes, setChanges] = createStore<Record<string, Row>>({});
@@ -74,41 +74,23 @@ export function WallReactionButtons(p: {
         ]}
       >
         {([label, icon, pressed, count, direction]) => (
-          <button
-            aria-label={label}
-            title={label}
+          <IconButton icon={icon + (state()[pressed] ? "-fill" : "")} label={label}
             aria-pressed={!!state()[pressed]}
             disabled={state().busy}
             onClick={() =>
               change("votes", {
                 direction: state()[pressed] ? null : direction,
               })
-            }
-          >
-            <Icon name={icon + (state()[pressed] ? "-fill" : "")} />
-            {state()[count] || ""}
-          </button>
+            }>{state()[count] || ""}</IconButton>
         )}
       </For>
-      <button
-        aria-label="Reply"
-        title="Reply"
+      <IconButton icon="chat-right-text" label="Reply"
         aria-expanded={p.expanded}
-        onClick={p.reply}
-      >
-        <Icon name="chat-right-text" />
-        {state().commentCount || ""}
-      </button>
-      <button
-        aria-label="Repost"
-        title="Repost"
+        onClick={p.reply}>{state().commentCount || ""}</IconButton>
+      <IconButton icon="repeat" label="Repost"
         aria-pressed={!!state().reposted}
         disabled={state().busy}
-        onClick={() => change("reposts", { reposted: !state().reposted })}
-      >
-        <Icon name="repeat" />
-        {state().repostCount || ""}
-      </button>
+        onClick={() => change("reposts", { reposted: !state().reposted })}>{state().repostCount || ""}</IconButton>
       <Show when={prompt()}>
         <ReaderSignInPrompt
           close={() => setPrompt(false)}

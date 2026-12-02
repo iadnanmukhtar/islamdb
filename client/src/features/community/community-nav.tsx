@@ -1,4 +1,5 @@
-import { For, Show, createSignal, onMount, onCleanup } from "solid-js";
+import { SectionNavigation } from "../../shared/section-navigation";
+import { createSignal, onMount, onCleanup } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { auth, json } from "../../shared/data";
 
@@ -52,59 +53,10 @@ export function CommunityNav() {
     url === "/community/following" && count() > 0
       ? String(Math.min(99, count())) + (count() > 99 ? "+" : "")
       : "";
-  return (
-    <nav
-      class="site-section-nav collection-nav"
-      aria-label="Community sections"
-    >
-      <label class="collection-mobile">
-        Community
-        <select
-          aria-label="Community section"
-          onChange={(e) => go(e.currentTarget.value)}
-        >
-          <Show when={!sections.some(([, url]) => current(url))}>
-            <option selected disabled>
-              Choose section
-            </option>
-          </Show>
-          <For each={sections}>
-            {([label, url]) => (
-              <option value={url} selected={current(url)}>
-                {label}
-                {badge(url) && " (" + badge(url) + ")"}
-              </option>
-            )}
-          </For>
-          <Show when={moderator()}>
-            <option
-              value="/community/moderation"
-              selected={current("/community/moderation")}
-            >
-              Moderation
-            </option>
-          </Show>
-        </select>
-      </label>
-      <For each={sections}>
-        {([label, url]) => (
-          <a
-            classList={{ current: current(url) }}
-            aria-current={current(url) ? "page" : undefined}
-            href={url}
-          >
-            {label}{" "}
-            <Show when={badge(url)}>
-              <span class="ux-pill" aria-label={count() + " unread alerts"}>
-                {badge(url)}
-              </span>
-            </Show>
-          </a>
-        )}
-      </For>
-      <Show when={moderator()}>
-        <a href="/community/moderation">Moderation</a>
-      </Show>
-    </nav>
-  );
+  const destinations = [...sections, ["Moderation", "/community/moderation"]].map(([label, url]) => ({
+    label, value: url, href: url, get current() { return current(url); },
+    get badge() { return badge(url); }, get badgeLabel() { return count() + " unread alerts"; },
+  }));
+  return <SectionNavigation label="Community sections" caption="Community" pickerLabel="Community section"
+    placeholder="Choose section" items={moderator() ? destinations : destinations.slice(0, -1)} onSelect={url => go(url)} />;
 }

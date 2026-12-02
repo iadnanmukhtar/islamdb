@@ -108,7 +108,6 @@
 .ux-book-toc .ux-toc-table a { text-decoration: none; }
 .ux-book-toc .ux-toc-table a:hover { text-decoration: underline; }
 .ux-book-toc .ux-toc-table [lang="ar"] { font-family: Kitab, serif; font-size: 1.3rem; line-height: 1.5; text-align: right; }
-.ux-book-toc .book-rail .ux-menu-list { margin: .75rem 0; }
 .ux-book-toc #quran-toc-view-tabs { margin-top: calc(1.25rem + 2px); }
 @media (min-width: 992px) {
   .quran-library.ux-book-toc {
@@ -135,14 +134,10 @@ main.quran-library.ux-book-toc { margin-block-start: calc(1rem + 1px); }
 }
 .ux-book-toc .book-rail { top: 7.8rem; max-height: calc(100dvh - 11.6rem); }
 
-.ux-book-toc .book-rail h2 { margin: 0 0 .55rem; }
 .ux-book-toc .book-rail .ux-menu-list { margin: .25rem 0; overflow: auto; flex: 1; }
-.ux-book-toc .book-rail a:first-of-type:not([aria-current]) { background: transparent; }
-.ux-book-toc .book-rail a[aria-current] { background: #e1e3e8; border-radius: .35rem; }
 @media (min-width: 992px) {
   .ux-book-toc .book-rail.d-lg-block { display: flex !important; flex-direction: column; height: calc(100dvh - 11.6rem); }
 }
-.ux-book-toc .book-rail h2 { font-size: 1.12rem; }
 .ux-book-toc .book-rail a span { line-height: 1.5; }
 
 /* Use the division list sizes for references and titles at every outline depth. */

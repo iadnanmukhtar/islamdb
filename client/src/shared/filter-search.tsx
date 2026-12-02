@@ -1,26 +1,36 @@
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "./icon";
 
-export function BookContentsSearch(p: { mobile?: boolean; placeholder?: string; label: string; value: string; onChange: (value: string) => void }) {
+export function FilterSearch(p: {
+  class?: string;
+  inputClass?: string;
+  clearLabel?: string;
+  mobile?: boolean;
+  placeholder?: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
   let input!: HTMLInputElement;
   return (
     <div
-      class={
-        "book-contents-search ux-rail-search " + (p.mobile ? "d-lg-none" : "")
-      }
+      class={"ux-rail-search " + (p.class || "")}
+      classList={{ "d-lg-none": p.mobile }}
       role="search"
     >
       <Icon name="funnel" />
       <input
         ref={input}
         type="search"
+        class={p.inputClass}
+        dir="auto"
         aria-label={p.label}
-        placeholder={p.placeholder || "Search chapters"}
+        placeholder={p.placeholder || p.label}
         value={p.value}
         onInput={(e) => p.onChange(e.currentTarget.value)}
       />
       <button
         type="button"
-        aria-label="Clear search"
+        aria-label={p.clearLabel || "Clear search"}
         disabled={!p.value}
         onClick={() => {
           p.onChange("");

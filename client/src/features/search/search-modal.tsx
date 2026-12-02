@@ -1,3 +1,4 @@
+import { DialogHeading } from "../../shared/dialog-heading";
 import {
   For,
   Show,
@@ -360,17 +361,9 @@ export function SearchModal(p: {
       }}
     >
       <div class="command-search-shell">
-        <header class="command-search-heading">
-          <h2 id="command-search-title" class="command-search-title">
-            {bookMode() ? "Search Quran" : "Search the library"}
-          </h2>
-          <button
-            type="button"
-            class="btn-close"
-            aria-label="Close search"
-            onClick={() => dialog.close()}
-          />
-        </header>
+        <DialogHeading titleId="command-search-title" closeLabel="Close search" onClose={() => dialog.close()}>
+          {bookMode() ? "Search Quran" : "Search the library"}
+        </DialogHeading>
         <form method="get" action={area() === "quran" ? "/quran" : "/"} onSubmit={submit}>
           <Show when={area() === "quran" && returnMode()}>
             {mode => <input type="hidden" name="mode" value={mode()} />}

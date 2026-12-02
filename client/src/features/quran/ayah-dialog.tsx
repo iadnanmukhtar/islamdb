@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/feedback-message";
 import {
   createMemo,
   createResource,
@@ -10,7 +11,7 @@ import {
 } from "solid-js";
 import { Portal } from "solid-js/web";
 import { defaultTafsir, selectedTafsir, rememberTafsir } from "./tafsir-choice";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
 import { tafsirPreferenceRank, devicePreferences } from "../settings/preferences";
 import {
@@ -380,12 +381,7 @@ export function AyahDialog(p: {
                       </For>
                     </div>
                   </header>
-                  <Show when={entries()?.error}>
-                    <p role="alert">
-                      {entries()?.error}{" "}
-                      <button onClick={() => refetch()}>Retry</button>
-                    </p>
-                  </Show>
+                  <FeedbackMessage error message={entries()?.error} retry={() => refetch()} />
                   <Show
                     when={translations()}
                     fallback={

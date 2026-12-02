@@ -1,5 +1,7 @@
+import { FormSwitch } from "../../shared/form-switch";
+import { BookSizeIndicator } from "../reader/book-contents-heading";
 import { For, Show } from "solid-js";
-import { Icon } from "../../shell/unlocked-shell";
+import { Icon } from "../../shared/icon";
 import type { Row } from "../../shared/data";
 
 export function SettingsCatalog(p: {
@@ -118,24 +120,7 @@ export function SettingsCatalog(p: {
             const href = tafsir
               ? "/quran/tafsir/" + encodeURIComponent(item.slug || key)
               : "/quran/" + encodeURIComponent(key);
-            const size = (
-              { sm: "Small", md: "Medium", lg: "Large" } as Record<
-                string,
-                string
-              >
-            )[item.size];
-            const sizeIcon = () => (
-              <Show when={tafsir && size}>
-                <span
-                  class={
-                    "hadith-size-indicator hadith-size-indicator-" + item.size
-                  }
-                  role="img"
-                  aria-label={size + " tafsir"}
-                  title={size + " tafsir"}
-                />
-              </Show>
-            );
+            const sizeIcon = () => <Show when={tafsir}><BookSizeIndicator size={item.size} unit="tafsir" /></Show>;
 
             return (
               <div
@@ -222,17 +207,13 @@ export function SettingsCatalog(p: {
                       />
                     </button>
                   </Show>
-                  <span class="form-check form-switch m-0">
-                    <input
-                      class="form-check-input"
+                  <FormSwitch wrapperClass="m-0"
                       role="switch"
-                      type="checkbox"
                       aria-label={"Enable " + label}
                       disabled={p.disabled || fixed(key)}
                       checked={!hidden().includes(key)}
                       onChange={() => toggleItem(key)}
-                    />
-                  </span>
+                  />
                 </div>
               </div>
             );

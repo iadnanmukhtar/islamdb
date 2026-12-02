@@ -1,50 +1,13 @@
-:root {
-  color-scheme: light;
-  --ink: #142f29;
-  --green: #16483c;
-  --line: #d8d5c9;
-  --paper: #faf9f4;
-  font:
-    16px/1.6 "Source Sans 3",
-    system-ui,
-    sans-serif;
-  color: var(--ink);
-  background: var(--paper);
-}
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
 }
-header {
-  background: var(--green);
-  color: #fff;
-  border-bottom: 4px solid #bfa478;
-}
-.mast,
 main {
   max-width: 1180px;
   margin: auto;
   padding: 0 4vw;
-}
-.mast {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
-  min-height: 76px;
-}
-.brand {
-  font:
-    2rem Georgia,
-    serif;
-  color: white;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.brand span {
-  color: #e0cc9c;
 }
 nav,
 .ui-toolbar,
@@ -55,7 +18,6 @@ nav,
   flex-wrap: wrap;
 }
 nav a {
-  color: #f8f4e9;
   text-decoration: none;
 }
 nav a.active {
@@ -69,19 +31,9 @@ main {
 h1,
 h2,
 h3 {
-  font-family: Georgia, "Times New Roman", serif;
   line-height: 1.18;
-  font-weight: normal;
-}
-h1 {
-  font-size: clamp(2.6rem, 6vw, 4.3rem);
-  margin: 1.4rem 0;
-}
-h2 {
-  font-size: 1.7rem;
 }
 a {
-  color: #175744;
   text-underline-offset: 3px;
 }
 .ui-sidebar-layout {
@@ -90,7 +42,6 @@ a {
   gap: clamp(1rem, 5vw, 5rem);
 }
 aside {
-  border-right: 1px solid var(--line);
   padding-right: 1.2rem;
 }
 aside a,
@@ -124,13 +75,10 @@ hr {
   display: block;
 }
 .ui-list-entry b {
-  font:
-    1.35rem Georgia,
-    serif;
+  font-size: 1.35rem;
+  font-weight: var(--ux-body-weight);
 }
-.ui-list-entry em,
-.ui-byline,
-small {
+.ui-list-entry em {
   color: #58655b;
 }
 .ui-list-entry em {
@@ -138,9 +86,6 @@ small {
 }
 .ui-list-entry span {
   font: 1.3rem serif;
-}
-.ui-list-entry:hover {
-  background: #eeefe4;
 }
 small {
   text-transform: uppercase;
@@ -151,9 +96,7 @@ button,
 input,
 select,
 textarea {
-  font: inherit;
-  border: 1px solid #b3b9ac;
-  border-radius: 4px;
+  border: 1px solid var(--line);
   padding: 0.45rem 0.75rem;
   background: #fff;
   color: var(--ink);
@@ -162,10 +105,6 @@ textarea {
 button,
 summary {
   cursor: pointer;
-}
-button:hover,
-button[aria-pressed="true"] {
-  background: #e8eee6;
 }
 button:disabled {
   opacity: 0.55;
@@ -193,7 +132,6 @@ button:disabled {
   margin-right: 0.5rem;
 }
 .ui-narrow-page {
-  max-width: 800px;
   margin: auto;
 }
 article,
@@ -230,9 +168,8 @@ blockquote,
   margin: 0.15rem;
 }
 .reader-passage {
-  font:
-    1.12rem/1.75 Georgia,
-    serif;
+  font-size: 1.12rem;
+  line-height: 1.75;
 }
 .community-reply {
   border-inline-start: 2px solid var(--line);
@@ -264,10 +201,6 @@ input:focus-visible {
   outline-offset: 2px;
 }
 @media (max-width: 720px) {
-  .mast {
-    display: block;
-    padding-block: 0.7rem;
-  }
   nav {
     gap: 0.7rem;
     font-size: 0.88rem;
@@ -279,8 +212,6 @@ input:focus-visible {
     display: block;
   }
   aside {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
     padding-bottom: 0.6rem;
     margin-bottom: 1.2rem;
   }

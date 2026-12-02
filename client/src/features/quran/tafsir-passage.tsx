@@ -1,3 +1,5 @@
+import { ReaderDiscussion } from "../discussion/reader-discussion";
+import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { QuranSurahHeading } from "./quran-surah-heading";
 import {
@@ -22,9 +24,8 @@ import { PassageText } from "../reader/passage-text";
 import { BookPrint } from "../hadith/book-print";
 import { ExplanationActions } from "../hadith/explanation-actions";
 import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
-import { ReaderSignInPrompt, ReminderDiscussion } from "../library/home-reminder-discussion";
+import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 import { ItemTranslation } from "../reader/item-translation";
-import { Icon } from "../../shell/unlocked-shell";
 import { createTafsirTools } from "./tafsir-passage-tools";
 import "./tafsir-passage.css";
 
@@ -252,7 +253,7 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
         }}
       </For>
       <Show when={first}>
-        <ReminderDiscussion
+        <ReaderDiscussion
           id={first.id}
           elementId={"tafsir-reflections-" + d.surah + "-" + d.start}
           label="Reflect on this tafsir passage"
@@ -407,9 +408,9 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         href={headingHref}
         canOpen={(h) => !!h.start}
       />
-      <main {...searchBookContext(d().book, "tafsir")}
+      <BookPage layout="reader" {...searchBookContext(d().book, "tafsir")}
         ref={main}
-        class="passage-layout book-reader-layout tafsir-passage-layout row g-0 ux-system"
+        class="tafsir-passage-layout ux-system"
         data-reader-quran-ref={d().surah + ":" + verse()}
       >
         <Title>{title()}</Title>
@@ -483,7 +484,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
             </Show>
           }
         />
-      </main>
+      </BookPage>
     </>
   );
 }

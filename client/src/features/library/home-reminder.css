@@ -15,31 +15,23 @@
   margin-inline-end: 0.45em;
   vertical-align: middle;
 }
-.home-reading-layout [data-guest] .reminder-reflection-disclosure summary { color: #8a8a8a; }
-.home-reading-layout:has(.reminder-record) .reminder-reflection-disclosure {
+.home-reading-layout [data-guest] .discussion-disclosure summary { color: #8a8a8a; }
+.home-reading-layout:has(.reminder-record) .discussion-disclosure {
   margin-top: 2.4rem;
-  border-top: 1px solid var(--line);
 }
-.home-reading-layout :is(.reminder-reflection-disclosure, .reminder-details) > summary {
+.home-reading-layout .reminder-details > summary {
   display: flex;
   align-items: center;
   cursor: pointer;
   gap: 0.65rem;
   padding: 0.85rem 0;
   list-style: none;
-  font: 400 15px/1.58 var(--ux-font-ui);
+  font: var(--ux-body-weight) 15px/1.58 var(--ux-font-ui);
 }
 .home-reading-layout
-  :is(.reminder-reflection-disclosure, .reminder-details)
+  .reminder-details
   > summary::-webkit-details-marker {
   display: none;
-}
-.home-reading-layout:has(.reminder-record)
-  .reminder-reflection-disclosure
-  summary
-  strong {
-  flex: 1;
-  font-size: max(15px, 0.85rem);
 }
 .home-reading-layout:has(.reminder-record) .reminder-details {
   margin: 1rem 0;
@@ -58,65 +50,8 @@
   margin-inline-start: auto;
 }
 .home-reading-layout
-  :is(.reminder-reflection-disclosure, .reminder-details)[open]
+  .reminder-details[open]
   > summary
   > .bi-chevron-down {
   transform: rotate(180deg);
-}
-.reminder-signin {
-  position: fixed;
-  z-index: 1090;
-  inset: 5rem 1rem auto auto;
-  padding: 0.75rem 2.4rem 0.75rem 1rem;
-  border-radius: 0.6rem;
-  background: #185d96;
-  color: white;
-  box-shadow: 0 0.3rem 1rem #0003;
-}
-.reminder-signin strong {
-  display: block;
-}
-.reminder-signin a {
-  color: white;
-}
-.reminder-signin button {
-  position: absolute;
-  inset: 0.35rem 0.45rem auto auto;
-  color: white;
-  background: none;
-  border: 0;
-}
-.reminder-reflection-disclosure > summary {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  padding-block: .75rem;
-  cursor: pointer;
-  list-style: none;
-}
-.reminder-reflection-disclosure > summary::-webkit-details-marker { display: none; }
-.reminder-reflection-disclosure[open] > summary > .bi-chevron-down { transform: rotate(180deg); }
-.reminder-reflection-feed {
-  padding: 0.8rem 0;
-}
-.reminder-reflection-feed article {
-  padding: 0.5rem;
-  border-bottom: 1px solid var(--line);
-}
-.reminder-reflection-feed .reminder-reflection-reply {
-  margin-inline-start: 1rem;
-}
-.reminder-reflection-feed form {
-  display: grid;
-  grid-template-columns: 2rem 1fr;
-  gap: 0.6rem;
-  margin-top: 0.8rem;
-}
-.reminder-reflection-feed form > i {
-  font-size: 1.7rem;
-  color: #69747e;
-}
-.reminder-reflection-feed form .btn {
-  display: block;
-  margin: 0.4rem 0 0 auto;
 }

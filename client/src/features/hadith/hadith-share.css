@@ -9,7 +9,7 @@
   color: #222;
   text-align: start;
   direction: ltr;
-  font: 400 1rem/1.35 var(--ux-font-ui);
+  font: var(--ux-body-weight) 1rem/1.35 var(--ux-font-ui);
 }
 .hadith-share-dialog[open] {
   display: flex;
@@ -93,7 +93,7 @@
   grid-template-rows: auto auto;
   justify-items: center;
   gap: 0.15rem;
-  font: 400 0.7rem/1.2 var(--ux-font-ui);
+  font: var(--ux-body-weight) 0.7rem/1.2 var(--ux-font-ui);
 }
 .hadith-share-sliders input {
   width: 3.2rem;
@@ -212,7 +212,7 @@
 }
 .hadith-share-dialog .hadith-share-card .hadith-share-title {
   margin: 0 0 calc(16px * var(--share-scale));
-  font: 500 calc(25px * var(--share-scale) * var(--share-en))/1.18
+  font: var(--ux-emphasis-weight) calc(25px * var(--share-scale) * var(--share-en))/1.18
     var(--ux-font-ui);
   letter-spacing: normal;
   color: #111;
@@ -250,7 +250,7 @@
 }
 .hadith-share-ref {
   margin-bottom: calc(7px * var(--share-scale));
-  font: 400 14px/1.3 var(--ux-font-ui);
+  font: var(--ux-body-weight) 14px/1.3 var(--ux-font-ui);
   color: #45494b;
 }
 .hadith-share-section[lang="ar"] .hadith-share-ref {
@@ -259,7 +259,7 @@
     serif;
 }
 .hadith-share-text {
-  font: 400 calc(18px * var(--share-scale) * var(--share-en))/1.34
+  font: var(--ux-body-weight) calc(18px * var(--share-scale) * var(--share-en))/1.34
     var(--ux-font-ui);
   color: #111;
 }
@@ -304,7 +304,7 @@
   border-top: 1px solid #705d3838;
   background: transparent;
   color: #333;
-  font: 400 14px/1.25 var(--ux-font-ui);
+  font: var(--ux-body-weight) 14px/1.25 var(--ux-font-ui);
 }
 .hadith-share-brand {
   display: flex;
@@ -341,7 +341,7 @@
   padding: 0.45rem 0.75rem;
   background: white;
   color: #254838;
-  font: 400 0.9rem/1.3 var(--ux-font-ui);
+  font: var(--ux-body-weight) 0.9rem/1.3 var(--ux-font-ui);
 }
 @media (max-width: 575.98px) {
   .ui-dialog.hadith-share-dialog {
@@ -412,7 +412,7 @@
 .hadith-share-attribution {
   margin-inline-start: .3em;
   color: #59636c;
-  font: 400 calc(15px * var(--share-scale) * var(--share-en))/1.35 var(--ux-font-ui);
+  font: var(--ux-body-weight) calc(15px * var(--share-scale) * var(--share-en))/1.35 var(--ux-font-ui);
   white-space: nowrap;
 }
 
