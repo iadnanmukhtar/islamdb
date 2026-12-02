@@ -104,6 +104,24 @@ import { parallelText, shortcuts } from "./share-formatting.js";
         span.style.textDecoration=letters.length && letters.every(letter=>/\p{Script_Extensions=Arabic}/u.test(letter))?'overline':'underline';
       }
     });
+    // A heading in the first column supplies the displayed level for both cells.
+    // Remember the second cell's authored block so editing its text preserves the Markdown.
+    for (const row of root.querySelectorAll('.community-edit-parallel')) {
+      const left = row.firstElementChild?.firstElementChild;
+      const right = row.children[1]?.firstElementChild;
+      if (!right?.matches('p,h1,h2,h3,h4,h5,h6')) continue;
+      const authored = right.dataset.parallelBlock || right.localName;
+      const display = left?.matches('h1,h2,h3,h4,h5,h6') ? left.localName : authored;
+      if (display === right.localName) continue;
+      const block = document.createElement(display);
+      for (const attr of right.attributes) block.setAttribute(attr.name, attr.value);
+      if (display !== authored) block.dataset.parallelBlock = authored;
+      else delete block.dataset.parallelBlock;
+      remap(right, offset => [block, offset]);
+      block.append(...right.childNodes);
+      right.replaceWith(block);
+      moved = true;
+    }
     if(moved && points.length)selection.setBaseAndExtent(...points[0],...points[1]);
     const shift = root.querySelector('h1') ? 1 : 0;
     root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h => {
@@ -193,9 +211,9 @@ import { parallelText, shortcuts } from "./share-formatting.js";
         if(t.type==='subtext'){const el=document.createElement('p');el.className='notebook-subtext';el.dir='auto';append(t.tokens,el);parent.append(el);continue;}
         if(t.type==='center'){const el=document.createElement('center');append(parser.lexer(t.text),el);parent.append(el);continue;}
         if (t.type === 'parallel') {
-          const row=document.createElement('div');row.className='community-edit-parallel';row.dir='ltr';
+          const row=document.createElement('div');row.className='notebook-parallel community-edit-parallel';row.dir='ltr';
           for(const [index,text] of [t.left,t.right].entries()) {
-            const cell=document.createElement('div');cell.className='community-edit-parallel-cell';cell.dir='auto';
+            const cell=document.createElement('div');cell.className='notebook-parallel-cell community-edit-parallel-cell';cell.dir='auto';
             cell.setAttribute('aria-label',index?'Second column':'First column');
             append(parser.lexer(text.trim()),cell);
             if(!cell.childNodes.length)cell.append(document.createElement('br'));
@@ -338,7 +356,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
       if(el.classList.contains('notebook-subtext'))return '-# '+contents(el).trim()+'\n\n';
       const text = () => contents(el);
       const wrap = marker => { const s=text();return s.replace(/^(\s*)([\s\S]*?)(\s*)$/, (_,a,b,c)=>a+(b?marker+b+marker:'')+c); };
-      switch (el.tagName) {
+      switch (el.dataset.parallelBlock?.toUpperCase() || el.tagName) {
         case 'SUB': case 'SUP': {const marker=el.tagName==='SUB'?'~':'^';return marker+escape(el.textContent).replace(/ /g,'\\ ')+marker;}
         case 'HR': return '***\n\n';
         case 'BR': return '\n';
@@ -359,7 +377,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
         case 'P': case 'DIV':
           if(el.parentElement===root && el.previousElementSibling && el.nextElementSibling && !el.textContent.trim() && !el.querySelector('img,hr,table,[data-notebook-raw]'))return rawPrefix+'SPACER';
           return text()+'\n\n';
-        case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6': return '#'.repeat(Number(el.tagName[1]))+' '+text()+'\n\n';
+        case 'H1': case 'H2': case 'H3': case 'H4': case 'H5': case 'H6': return '#'.repeat(Number((el.dataset.parallelBlock || el.tagName)[1]))+' '+text()+'\n\n';
         case 'BLOCKQUOTE': {
           if(el.dataset.calloutKind){
             const current=text().replace(/\n{3,}/g,'\n\n').trim();

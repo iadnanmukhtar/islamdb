@@ -318,3 +318,108 @@ test("clicking outside returns both editors to preview and retains the draft", a
     await expect(preview).toContainText("Draft in " + mode + " mode updated");
   }
 });
+
+test("formatting a note body preserves its frontmatter across editor mounts", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/notebook?title=Formatting");
+  const dialog = page.getByRole("dialog", { name: "Personal note" });
+  await dialog.getByLabel("Show frontmatter").click();
+  const frontmatter = dialog.getByRole("textbox", { name: "Frontmatter" });
+  await frontmatter.fill("language: ar");
+  await dialog.getByLabel("Switch to Markdown editing").click();
+  const source = dialog.locator("#notebook-editor");
+  await source.fill("بالعربية");
+  await source.evaluate((input: HTMLTextAreaElement) => input.select());
+  await dialog.getByRole("button", { name: "Bold", exact: true }).click();
+  await expect(source).toHaveValue("**بالعربية**");
+  await dialog.getByLabel("Preview note").click();
+  await expect(dialog.getByLabel("Note preview").locator("strong")).toHaveText("بالعربية");
+  await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+  await expect(dialog.locator(".community-rich-input strong")).toHaveText("بالعربية");
+  await expect(frontmatter).toHaveValue("language: ar");
+});
+
+for (const width of [390, 1280]) {
+  test("parallel headings stay aligned while editing both languages at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    await page.goto("/notebook?title=Parallel");
+    const dialog = page.getByRole("dialog", { name: "Personal note" });
+    const english = "1 The Genuinely Excused";
+    const arabic = "أَهْلُ الْأَعْذَارِ";
+    const markdown = "## " + english + " || " + arabic;
+    const source = dialog.locator("#notebook-editor");
+    await dialog.getByLabel("Switch to Markdown editing").click();
+    await source.fill(markdown);
+    await dialog.getByLabel("Preview note").click();
+
+    async function checkRow(surface: string) {
+      const row = dialog.locator(surface + " .notebook-parallel");
+      const headings = row.locator(":scope > div > h2");
+      await expect(headings).toHaveCount(2);
+      const [left, right] = await headings.evaluateAll(nodes => nodes.map(node => {
+        const rect = node.getBoundingClientRect();
+        return { x: rect.x, y: rect.y };
+      }));
+      expect(right.x).toBeGreaterThan(left.x);
+      expect(Math.abs(right.y - left.y)).toBeLessThan(2);
+      const script = headings.last().locator(".notebook-arabic");
+      await expect(script).toContainText(arabic);
+      await expect(headings.last()).toHaveCSS("direction", "rtl");
+      return headings;
+    }
+
+    await checkRow(".notebook-note-preview");
+    await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+    const headings = await checkRow(".community-rich-input");
+    for (const [index, suffix] of [" today", " هنا"].entries()) {
+      await headings.nth(index).evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        range.collapse(false);
+        window.getSelection()!.removeAllRanges();
+        window.getSelection()!.addRange(range);
+      });
+      await page.keyboard.insertText(suffix);
+    }
+    await expect(source).toHaveValue("## " + english + " today || " + arabic + " هنا");
+    await dialog.getByLabel("Preview note").click();
+    await checkRow(".notebook-note-preview");
+    await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+    await checkRow(".community-rich-input");
+  });
+}
+
+for (const width of [390, 1280]) {
+  test("the heading rail follows the note in both directions at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 750 });
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    await page.goto("/notebook?title=Outline");
+    const dialog = page.getByRole("dialog", { name: "Personal note" });
+    await dialog.getByLabel("Switch to Markdown editing").click();
+    const markdown = Array.from({ length: 70 }, (_, i) => "## Section " + i + "\n\nBody text.").join("\n\n");
+    await dialog.locator("#notebook-editor").fill(markdown);
+    await dialog.getByLabel("Preview note").click();
+    await dialog.getByLabel("Expand note").click();
+    const rail = dialog.locator(".notebook-heading-rail");
+    for (const surface of [".notebook-note-preview", ".community-rich-input"]) {
+      if (surface === ".community-rich-input")
+        await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+      for (const i of [60, 3]) {
+        const position = await dialog.locator(surface + " h2").nth(i).evaluate(heading => {
+          const paper = heading.closest(".notebook-note-paper")!;
+          paper.scrollTop += heading.getBoundingClientRect().top - paper.getBoundingClientRect().top - 10;
+          return paper.scrollTop;
+        });
+        const current = rail.locator('[aria-current="location"]');
+        await expect(current).toHaveText("H2 Section " + i);
+        await expect.poll(() => current.evaluate(item => {
+          const bounds = item.closest("aside")!.getBoundingClientRect();
+          const rect = item.getBoundingClientRect();
+          return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
+        })).toBe(true);
+        expect(await dialog.locator(".notebook-note-paper").evaluate(p => p.scrollTop)).toBe(position);
+      }
+    }
+  });
+}

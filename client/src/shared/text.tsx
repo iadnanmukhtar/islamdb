@@ -1,4 +1,5 @@
 import { Portal } from "solid-js/web";
+import { configureParallelRows } from "./markdown-parallel";
 import { configureFootnotes } from "./markdown-footnotes";
 import { For, Show, createResource, createEffect, createMemo, createSignal } from "solid-js";
 import MarkdownIt from "markdown-it";
@@ -111,6 +112,7 @@ function Embed(p: { citation: string }) {
 // Offline notes use the same emphasis markers and Arabic runs as ContentMarkdown.
 const noteMarkdown = new MarkdownIt({ html: false, breaks: true }).use(footnote);
 configureFootnotes(noteMarkdown);
+configureParallelRows(noteMarkdown);
 // Keep links and citations in the same Markdown document as their footnote definitions.
 noteMarkdown.inline.ruler.before("link", "notebook_wiki", (state, silent) => {
   const match = /^(!?)\[\[([^\]\n]+)\]\]/.exec(state.src.slice(state.pos));

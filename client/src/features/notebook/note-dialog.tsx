@@ -9,11 +9,12 @@ import {
   Show,
   untrack,
 } from "solid-js";
-import { installWiki, caretRect } from "./note-wiki";
+import { NoteBodyEditor, previewCaret, type NoteCaret, type NoteEditor } from "./note-body-editor";
 import { LinkedNotes } from "./note-links";
 import { NoteRailSize } from "./note-rail-size";
 import { NumberedNoteBody } from "./note-lines";
 import { noteOutline, type NoteHeading } from "./note-outline";
+import { followCurrentHeading } from "../../shared/follow-current-heading";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
@@ -23,8 +24,6 @@ import { LinkedText } from "../../shared/text";
 import { savePreference } from "../settings/preferences";
 import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
-import { expandCommunityReference } from "../community/community-reference";
-import { install, caretOffset } from "../community/share-editor";
 import markdownHelp from "../../shared/markdown-help.html?raw";
 
 type Props = {
@@ -48,89 +47,14 @@ type Props = {
   loadMore: () => void;
 };
 
-function BodyEditor(p: {
-  body: string;
-  modeSlot: HTMLElement;
-  ready: (source: HTMLTextAreaElement, editor: ReturnType<typeof install>) => void;
-  search: (query: string) => Promise<{ notes: { title: string }[] }>;
-  change: (text: string) => void;
-}) {
-  let source!: HTMLTextAreaElement, popup!: HTMLDivElement;
-  let editor: ReturnType<typeof install>;
-  onMount(() => {
-    const disposeWiki = installWiki(source, popup, p.search);
-    editor = install(source, p.modeSlot);
-    p.ready(source, editor);
-    onCleanup(disposeWiki);
-    onCleanup(() => editor?.dispose());
-  });
-  createEffect(() => {
-    if (source && source.value !== p.body) {
-      source.value = p.body;
-      editor?.hydrate();
-    }
-  });
-  return (
-    <div class="notebook-edit-body">
-      <textarea
-        ref={source}
-        id="notebook-editor"
-        data-article-editor
-        dir="auto"
-        rows="10"
-        value={p.body}
-        aria-label="Markdown"
-        aria-autocomplete="list"
-        aria-controls="notebook-wiki-options"
-        aria-expanded="false"
-        placeholder="Write your note…"
-        onInput={(e) => {
-          p.change(e.currentTarget.value);
-          void expandCommunityReference(e.currentTarget, e as InputEvent);
-        }}
-      />
-      <div
-        ref={popup}
-        id="notebook-wiki-options"
-        class="notebook-wiki-options ux-menu-list"
-        role="listbox"
-        aria-label="Link to a note"
-        hidden
-      />
-    </div>
-  );
-}
-
 export function NoteDialog(p: Props) {
   let dialog!: HTMLDialogElement,
     help!: HTMLDialogElement,
     paper!: HTMLElement,
     preview!: HTMLDivElement,
     modeSlot!: HTMLSpanElement;
-  let mountedEditor: ReturnType<typeof install> | undefined;
-  let clickedCaret: {offset: number; top: number} | undefined;
-  function focusClickedCaret(source: HTMLTextAreaElement, editor: ReturnType<typeof install>) {
-    mountedEditor = editor;
-    const point = clickedCaret;
-    clickedCaret = undefined;
-    if (!point) return;
-    if (editor?.mode === "rich") {
-      editor.restoreSourceSelection(point.offset, point.offset);
-    } else {
-      source.focus({preventScroll: true});
-      source.setSelectionRange(point.offset, point.offset);
-    }
-    const align = () => {
-      if (!source.isConnected) return;
-      const selection = window.getSelection();
-      const rect = source.hidden && selection?.rangeCount
-        ? selection.getRangeAt(0).getBoundingClientRect()
-        : caretRect(source, point.offset);
-      paper.scrollTop += rect.top - point.top;
-    };
-    align();
-    requestAnimationFrame(align);
-  }
+  let mountedEditor: NoteEditor | undefined;
+  let clickedCaret: NoteCaret | undefined;
   const [edit, setEdit] = createSignal(false),
     [locked, lock] = createSignal(false),
     [panel, setPanel] = createSignal(""),
@@ -143,13 +67,14 @@ export function NoteDialog(p: Props) {
     [working, setWorking] = createSignal(false),
     [reference, setReference] = createSignal(""),
     [rendered, setRendered] = createSignal("");
-  const markdown = () => String(p.note?.markdown || "");
-  const header = () =>
+  const markdown = createMemo(() => String(p.note?.markdown || ""));
+  const header = createMemo(() =>
     /^---\r?\n/.test(markdown())
       ? markdown().match(/^---\r?\n([\s\S]*?)^---(?:\r?\n|$)/m)
-      : null;
-  const body = () => markdown().slice(header()?.[0].length || 0);
-  const noteTags = () =>
+      : null,
+  );
+  const body = createMemo(() => markdown().slice(header()?.[0].length || 0));
+  const noteTags = createMemo(() =>
     Array.from(
       new Set<string>(
         [
@@ -160,7 +85,8 @@ export function NoteDialog(p: Props) {
           ),
         ].map((t) => String(t).replace(/^#/, "")),
       ),
-    );
+    ),
+  );
   const changeBody = (text: string) =>
     p.update("markdown", (header()?.[0] || "") + text);
   const key = createMemo(() => p.note?.source_key);
@@ -268,9 +194,52 @@ export function NoteDialog(p: Props) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  function onPreviewClick(e: MouseEvent) {
+    const target = e.target as Element,
+      wiki = target.closest<HTMLElement>("[data-notebook-wiki]");
+    if (wiki) {
+      e.preventDefault();
+      const title =
+        wiki.dataset.notebookWiki || wiki.textContent || "";
+      void run(async () => {
+        const source = key();
+        const result = await json(
+          "/notebook/links?title=" + encodeURIComponent(title),
+        );
+        if (source === key() && result.note) p.open(result.note);
+      });
+      return;
+    }
+    const ref = target.closest<HTMLElement>(
+      "[data-notebook-reference]",
+    )?.dataset.notebookReference;
+    if (ref && !locked()) {
+      const source = key(),
+        original = markdown();
+      void run(async () => {
+        if (!(await p.save()) || source !== key()) return;
+        const r = await json("/notebook/expand", "POST", {
+          ...p.note,
+          reference: ref,
+        });
+        if (source === key() && original === markdown())
+          p.open(r.note);
+      });
+      return;
+    }
+    if (
+      !locked() &&
+      !target.closest("a,button,summary,input") &&
+      !window.getSelection()?.toString()
+    ) {
+      clickedCaret = previewCaret(body(), preview, e);
+      setEdit(true);
+    }
+  }
   const NoteMetadataActions = () => (
     <>
       <button
+        data-note-edit-control
         aria-expanded={panel() === "links"}
         onClick={() => toggle("links")}
       >
@@ -281,6 +250,7 @@ export function NoteDialog(p: Props) {
           aria-label="Open note in Google Drive">Google Drive</a>
       </Show>
       <button
+        data-note-edit-control
         aria-label="Show frontmatter"
         aria-expanded={panel() === "fm"}
         onClick={() => toggle("fm")}
@@ -639,82 +609,48 @@ export function NoteDialog(p: Props) {
                 />
               </label>
             </Show>
-            <NumberedNoteBody><Show when={edit()}>
-              <BodyEditor
-                body={body()}
-                modeSlot={modeSlot}
-                ready={focusClickedCaret}
-                search={async (q) =>
-                  p.signed && navigator.onLine
-                    ? json("/notebook/links?q=" + encodeURIComponent(q))
-                    : {
-                        notes: p.notes
-                          .filter((n) =>
-                            n.title?.toLowerCase().includes(q.toLowerCase()),
-                          )
-                          .map((n) => ({ title: n.title })),
-                      }
-                }
-                change={changeBody}
-              />
-            </Show>
-            <div
-              ref={preview}
-              class="notebook-note-preview notebook-markdown"
-              hidden={edit()}
-              tabindex="0"
-              aria-label="Note preview"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && e.target === preview && !locked())
-                  setEdit(true);
-              }}
-              onClick={(e) => {
-                const target = e.target as HTMLElement,
-                  wiki = target.closest<HTMLElement>("[data-notebook-wiki]");
-                if (wiki) {
-                  e.preventDefault();
-                  const title =
-                    wiki.dataset.notebookWiki || wiki.textContent || "";
-                  void run(async () => {
-                    const source = key();
-                    const result = await json(
-                      "/notebook/links?title=" + encodeURIComponent(title),
-                    );
-                    if (source === key() && result.note) p.open(result.note);
-                  });
-                  return;
-                }
-                const ref = target.closest<HTMLElement>(
-                  "[data-notebook-reference]",
-                )?.dataset.notebookReference;
-                if (ref && !locked()) {
-                  const source = key(),
-                    original = markdown();
-                  void run(async () => {
-                    if (!(await p.save()) || source !== key()) return;
-                    const r = await json("/notebook/expand", "POST", {
-                      ...p.note,
-                      reference: ref,
-                    });
-                    if (source === key() && original === markdown())
-                      p.open(r.note);
-                  });
-                  return;
-                }
-                if (
-                  !locked() &&
-                  !target.closest("a,button,summary,input") &&
-                  !window.getSelection()?.toString()
-                ) {
-                  const offset = caretOffset({value: body()}, preview, e);
-                  const range = caretOffset({value: body()}, preview, null, offset);
-                  clickedCaret = {offset, top: range?.getBoundingClientRect().top ?? e.clientY};
-                  setEdit(true);
-                }
-              }}
-            >
-              <FormattedBody rendered={rendered()} privateNote><LinkedText text={body()}/></FormattedBody>
-            </div>
+            <NumberedNoteBody>
+              <Show when={edit()}>
+                <NoteBodyEditor
+                  body={body()}
+                  modeSlot={modeSlot}
+                  paper={paper}
+                  caret={clickedCaret}
+                  ready={(editor) => {
+                    clickedCaret = undefined;
+                    mountedEditor = editor;
+                  }}
+                  search={async (q) =>
+                    p.signed && navigator.onLine
+                      ? json("/notebook/links?q=" + encodeURIComponent(q))
+                      : {
+                          notes: p.notes
+                            .filter((n) =>
+                              n.title?.toLowerCase().includes(q.toLowerCase()),
+                            )
+                            .map((n) => ({ title: n.title })),
+                        }
+                  }
+                  change={changeBody}
+                />
+              </Show>
+              <Show when={!edit()}>
+                <div
+                  ref={preview}
+                  class="notebook-note-preview notebook-markdown"
+                  tabindex="0"
+                  aria-label="Note preview"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && e.target === preview && !locked())
+                      setEdit(true);
+                  }}
+                  onClick={onPreviewClick}
+                >
+                  <FormattedBody rendered={rendered()} privateNote>
+                    <LinkedText text={body()} />
+                  </FormattedBody>
+                </div>
+              </Show>
             </NumberedNoteBody>
             <Show when={p.backlinks.length}>
               <h4>Backlinks</h4>
@@ -730,6 +666,7 @@ export function NoteDialog(p: Props) {
         </section>
         <Show when={p.expanded && headingRows().length}>
           <aside
+            ref={followCurrentHeading}
             class="notebook-note-rail notebook-heading-rail ux-menu-list"
             classList={{ "notebook-rail-closed": !outline() }}
           >
