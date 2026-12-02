@@ -200,6 +200,7 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .community-reading-body [dir="rtl"],.community-reading-body [dir="ltr"] { unicode-bidi:isolate; }
 .community-reading-body > :last-child { margin-bottom:0; }
 .community-reading-body :is(p,li)[dir="rtl"] { line-height:1.8; text-align:right; }
+.community-article-excerpt .notebook-arabic { font:inherit; font-family:Kitab,serif; font-size:calc(1.45 * var(--ux-body-size)); }
 .community-reading-body .notebook-arabic { font:1.45em/1lh Kitab,serif; font-weight:inherit; }
 .community-reading-body [dir="ltr"] .notebook-arabic { vertical-align:top; }
 .community-reading-body .source-prophetic-speech { font:inherit; color:var(--c-speech,#1b7b00); }
@@ -461,11 +462,15 @@ body:has(.community-writer) .reading-dock { display: none; }
 .community-reading-body .community-edit-footnote:not(.community-edit-footnote + .community-edit-footnote) { margin-block-start:1rem; border-block-start:1px solid var(--ux-border); padding-block-start:.6rem; }
 .community-reading-body .footnote-ref { top:auto; }
 .community-reading-body .footnote-ref a,.community-reading-body [data-footnote-ref] { color:var(--c-footnote-muted,var(--ux-muted)); text-decoration:underline; cursor:pointer; }
-/* Newly typed Arabic stays in native text nodes for undo and IME input. */
-@font-face { font-family:ArticleEditingArabic; src:url("/static/fonts/kitab-base.woff2?v=3") format("woff2"); font-weight:100 449; size-adjust:145%; unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF; }
-@font-face { font-family:ArticleEditingArabic; src:url("/static/fonts/kitab-medium.woff2?v=3") format("woff2"); font-weight:450 599; size-adjust:145%; unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF; }
-@font-face { font-family:ArticleEditingArabic; src:url("/static/fonts/kitab-base-b.woff2?v=3") format("woff2"); font-weight:600 1000; size-adjust:145%; unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF; }
-@font-face { font-family:ArticleEditingArabic; src:url("/static/fonts/kitab-phrases.woff2?v=3") format("woff2"); font-weight:100 1000; size-adjust:145%; unicode-range:U+06DE,U+06E9,U+E100-E103,U+FD40-FD45,U+FD47-FD4F,U+FDFA-FDFB,U+FDFD-FDFF; }
+/* Plain Arabic runs use the same Kitab scale as formatted notebook spans. */
+@font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-base.woff2?v=3") format("woff2"); font-weight:100 449; size-adjust:145%; unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF; }
+@font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-medium.woff2?v=3") format("woff2"); font-weight:450 599; size-adjust:145%; unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF; }
+@font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-base-b.woff2?v=3") format("woff2"); font-weight:600 1000; size-adjust:145%; unicode-range:U+0600-06FF,U+0750-077F,U+0870-089F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFF; }
+@font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-phrases.woff2?v=3") format("woff2"); font-weight:100 449; size-adjust:145%; unicode-range:U+06DE,U+06E9,U+E100-E103,U+FD40-FD45,U+FD47-FD4F,U+FDFA-FDFB,U+FDFD-FDFF; }
+@font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-phrases.woff2?v=3") format("woff2"); font-weight:450 599; size-adjust:145%; unicode-range:U+06DE,U+06E9,U+E100-E103,U+FD40-FD45,U+FD47-FD4F,U+FDFA-FDFB,U+FDFD-FDFF; }
+@font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-phrases.woff2?v=3") format("woff2"); font-weight:600 1000; size-adjust:145%; unicode-range:U+06DE,U+06E9,U+E100-E103,U+FD40-FD45,U+FD47-FD4F,U+FDFA-FDFB,U+FDFD-FDFF; }
+.community-article-excerpt,
+.community-reading-page .community-reading-body,
 .community-rich-input.community-reading-body .notebook-edit-has-arabic,
-.community-rich-input.community-reading-body .notebook-edit-mixed { font-family:ArticleEditingArabic,var(--ux-font-ui); }
+.community-rich-input.community-reading-body .notebook-edit-mixed { font-family:CommunityTextArabic,var(--ux-font-ui); }
 .community-rich-input.community-reading-body .notebook-edit-mixed { font-size:1em; }

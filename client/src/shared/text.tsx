@@ -137,8 +137,11 @@ noteMarkdown.renderer.rules.em_open = (tokens, index, options, _env, renderer) =
   tokens[index].attrSet("class", tokens[index].markup === "*" ? "source-prophetic-speech" : "source-italic");
   return renderer.renderToken(tokens,index,options);
 };
-noteMarkdown.renderer.rules.text = (tokens,index) => noteMarkdown.utils.escapeHtml(tokens[index].content)
-  .replace(/[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu,'<span class="notebook-arabic">$&</span>');
+const arabicRuns = /[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu;
+export function arabicRunsHtml(text: string) {
+  return noteMarkdown.utils.escapeHtml(text).replace(arabicRuns, '<span class="notebook-arabic">$&</span>');
+}
+noteMarkdown.renderer.rules.text = (tokens,index) => arabicRunsHtml(tokens[index].content);
 for (const name of ["paragraph_open", "blockquote_open", "heading_open", "list_item_open"]) {
   noteMarkdown.renderer.rules[name] = (tokens,i,options,_env,renderer) => {
     tokens[i].attrSet("dir","auto");

@@ -290,7 +290,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                   {follow()}
                 </div>
                 <h1 dir="auto">{title}</h1>
-                <p dir="auto">{r.subtitle}</p>
+                <p classList={{ "community-article-excerpt": article }} dir="auto">{r.subtitle}</p>
                 <time datetime={r.publishedAt}>{dateLabel}</time>
               </header>
             </Show>

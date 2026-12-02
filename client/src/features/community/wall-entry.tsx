@@ -2,7 +2,7 @@ import { WallDiscussion } from "./wall-discussion";
 import { useWallReactions, WallReactionButtons } from "./wall-reactions";
 import { createSignal, For, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
-import { html } from "../../shared/text";
+import { arabicRunsHtml, html } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { EntryCover, wallMedia } from "./wall-media";
 import { printReading } from "../reader/print-reading";
@@ -172,6 +172,9 @@ export function WallEntry(p: {
     </time>
   );
   const media = wallMedia(r.coverUrl, r.mediaHtml);
+  const excerpt = (text: string) => kind === "article"
+    ? <p class="community-article-excerpt" dir="auto" innerHTML={arabicRunsHtml(text || "")} />
+    : <p dir="auto">{text}</p>;
   const copy = () => (
     <>
       <Show when={media.slides.length}>
@@ -200,16 +203,14 @@ export function WallEntry(p: {
           <a href={href}>{r.title}</a>
         </h2>
       </Show>
-      <Show when={r.subtitle}>
-        <p dir="auto">{r.subtitle}</p>
-      </Show>
+      <Show when={r.subtitle}>{excerpt(r.subtitle)}</Show>
       <Show
         when={
           !media.slides.length && (kind === "comment" ? r.html : r.feedHtml)
         }
-        fallback={<p dir="auto">{r.excerpt}</p>}
+        fallback={excerpt(r.excerpt)}
       >
-        {(body) => <div class="prose" dir="auto" innerHTML={html(body())} />}
+        {(body) => <div class="prose" classList={{ "community-article-excerpt": kind === "article" }} dir="auto" innerHTML={html(body())} />}
       </Show>
       <Show when={media.slides.length && !r.title}>
         <a href={href}>Read post</a>

@@ -34,7 +34,7 @@ const connection = env.ISLAMDB_MYSQL_URL ? { uri: env.ISLAMDB_MYSQL_URL } : mysq
 mysql.connectionLimit = positiveInteger("mysql.connectionLimit", mysql.connectionLimit ?? 6);
 
 const logging = settings.logging ??= {};
-logging.slowQueryMs = positiveInteger("logging.slowQueryMs", logging.slowQueryMs ?? 250);
+logging.slowQueryMs = positiveInteger("logging.slowQueryMs", logging.slowQueryMs ?? 3000);
 
 const meili = settings.meilisearch ??= {};
 meili.host = env.MEILI_HOST || meili.host;
