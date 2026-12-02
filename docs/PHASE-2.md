@@ -6,24 +6,9 @@ Use Node 22.12 or newer, the sibling HadithDB checkout with its npm dependencies
 
 The public reader queries MySQL directly. The notebook, memorization and Community JSON handlers reuse domain logic from the sibling application in the IslamDB process. They share the IslamDB MySQL pool and legacy sign-in, permissions, version checks and data formats. These shared modules retain their existing lazy schema setup and write behavior. Use a test schema for signed-in write tests. Community publication callbacks update Meilisearch. IslamDB's public reader and search handlers do not use the legacy HTML cache.
 
-## One central search server
+## Configure search
 
-Install on the Ubuntu server as the usual Homebrew user:
-
-```sh
-brew install meilisearch
-meilisearch --version
-```
-
-Run the service in production mode with a private master key, persistent storage and a loopback listener. Nginx on the application host can proxy /api/v1/ to the IslamDB Express process. Only the backend needs search access. From the Mac, an SSH forward can connect to the central engine:
-
-```sh
-ssh -fNT -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -i ~/.ssh/new_server_key -L 127.0.0.1:17700:127.0.0.1:7700 adnanmukhtar@ubuntu-server02
-```
-
-Set `MEILI_HOST` to http://127.0.0.1:17700 on the Mac, and to http://127.0.0.1:7700 for an API process on the search server. A separate application host needs a private network connection or tunnel. There is no default search host. Provide a search-only key in `MEILI_SEARCH_KEY` and an index-management key in `MEILI_WRITE_KEY` to the processes that need them. The API uses the writer during Community publication. The settings-file equivalents are `meilisearch.host`, `meilisearch.searchKey` and `meilisearch.writeKey`. The master key belongs to service administration.
-
-The configured Ubuntu user service is `islamdb-meilisearch.service`. Check it with `systemctl --user status islamdb-meilisearch`. User lingering is enabled for startup after reboot. The live database is `/mnt/volume_nyc1_1795805848623/islamdb-meili/data.ms` on the dedicated ext4 volume. Its system mount unit is enabled at boot. Meilisearch checks that the volume is mounted before opening the database. The initial import runs on Ubuntu from `~/.local/share/islamdb/indexer` using `HADITHDB_ROOT=~/hadithdb`. Check its log with `journalctl --user -u islamdb-initial-import`. Both hosts use the `meilisearch` section of their private `settings.json` with fields `host`, `searchKey` and `writeKey`; environment variables take precedence. The Mac forward lasts for the SSH session and can be reestablished using the command above. The server's deployed web frontend does not require a Meilisearch route.
+Set `meilisearch.host` in the private `settings.json` to the endpoint reachable by the API. Supply a search key for queries and a scoped write key for Community publication and index maintenance. The corresponding environment overrides are `MEILI_HOST`, `MEILI_SEARCH_KEY`, and `MEILI_WRITE_KEY`. Keep the administrative master key with the search service.
 
 ## Index the corpus
 

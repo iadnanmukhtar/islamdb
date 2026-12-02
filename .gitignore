@@ -38,3 +38,7 @@ GEMINI.md
 .github/skills/
 
 /settings.json
+
+# Private settings, deployment notes, and temporary work
+/.local/
+/docs/DEPLOYMENT-PLAN.md
