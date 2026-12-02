@@ -117,12 +117,28 @@ To run them separately, use `npm run build && npm start` for the API. In a secon
 
 For local development, open the reader on port 3006. The frontend proxies API calls to port 3005 by default. Set `ISLAMDB_API_ORIGIN` on the frontend process to use another API server. Register the preview origin with the existing Google client ID to use account sign-in.
 
-### Updating the production PM2 services
+### Reindexing Meilisearch content
 
-On the production server, run this from the IslamDB checkout:
+Run `npm run reindex:search` to refresh the last seven days of timestamped SQL changes in the configured live index. The command uses the same documents and visibility rules as the full rebuild and waits for Meilisearch to finish each batch.
 
 ```sh
-git pull --ff-only && ~/bin/deploy-islamdb
+npm run reindex:search -- --days 7 --dry-run
+npm run reindex:search -- --source commentary --days 2
+npm run reindex:search -- --book bukhari
+npm run reindex:search -- --source article --book community
+npm run reindex:search -- --source record --id 12345
+```
+
+The Community command checks all published Blog articles, Community articles, and authored short posts against the index. It also removes stale entries for ineligible rows.
+
+The ID is the SQL primary key. A targeted run also removes the document if the row was deleted or is no longer eligible. A date scan can only discover rows with recorded changes. For bulk hard deletes or changes without revision timestamps, run `npm run sync:search` to rebuild and swap the full index.
+
+### Updating the production PM2 services
+
+On the production server, run this from any directory:
+
+```sh
+git -C ~/islamdb pull --ff-only && ~/bin/deploy-islamdb
 ```
 
 The API and the shared HadithDB libraries in `sharedRoot` must be deployed together for the Meilisearch migration. The build preflight checks the shared autocomplete API before switching the running services.

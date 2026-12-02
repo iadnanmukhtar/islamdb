@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from the production Git checkout after pulling. --check builds without switching.
+# Deploy the pulled revision in ~/islamdb from any working directory. --check builds without switching.
 set -Eeuo pipefail
 umask 077
 if [[ $# -gt 1 || (${1:-} != "" && ${1:-} != --check) ]]; then
@@ -7,7 +7,7 @@ if [[ $# -gt 1 || (${1:-} != "" && ${1:-} != --check) ]]; then
   exit 2
 fi
 
-checkout=$(git rev-parse --show-toplevel)
+checkout=$(git -C "$HOME/islamdb" rev-parse --show-toplevel)
 revision=$(git -C "$checkout" rev-parse HEAD)
 # Non-interactive SSH shells on Linuxbrew hosts may omit the Node/PM2 bin directory.
 [[ ! -d /home/linuxbrew/.linuxbrew/bin ]] || export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
@@ -17,33 +17,42 @@ pid_of() {
   [[ $pid =~ ^[1-9][0-9]*$ && -d /proc/$pid ]] || { echo "$1 must be running under PM2" >&2; return 1; }
   echo "$pid"
 }
-process_env() {
-  python3 - "$1" "$2" <<'PY'
-from pathlib import Path
-import sys
-key = sys.argv[2].encode() + b"="
-for entry in Path(f"/proc/{int(sys.argv[1])}/environ").read_bytes().split(b"\0"):
-    if entry.startswith(key):
-        print(entry[len(key):].decode())
-        break
-PY
+# PM2 retains the launch configuration when an operator stops a service.
+# Read only the fields needed here and never print the PM2 environment.
+deployment_state() {
+  pm2 jlist | node -e '
+    const processes = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    for (const name of ["islamdb-api", "islamdb-reader"]) {
+      const matches = processes.filter(p => p.name === name);
+      if (matches.length !== 1) throw Error("Expected one registered " + name);
+      const {pm2_env: env, pid} = matches[0];
+      if (!["online", "stopped", "errored"].includes(env.status))
+        throw Error(name + " is currently " + env.status);
+      if (!env.pm_cwd || !env.ISLAMDB_SETTINGS || !/^[0-9]+$/.test(env.PORT))
+        throw Error(name + " is missing its release directory, settings path or port");
+      console.log([env.pm_cwd, env.ISLAMDB_SETTINGS, env.PORT, env.status, pid].join("\t"));
+    }'
 }
-api_pid=$(pid_of islamdb-api)
-reader_pid=$(pid_of islamdb-reader)
-active=$(readlink -e "/proc/$api_pid/cwd")
+initial_state=$(deployment_state)
+{
+  IFS=$'\t' read -r api_dir api_settings api_port api_status api_pid
+  IFS=$'\t' read -r reader_dir reader_settings reader_port reader_status reader_pid
+} <<< "$initial_state"
+active=$(realpath -e "$api_dir")
 parent=$(dirname "$active")
-[[ $active != "$(realpath "$checkout")" && "$(readlink -e "/proc/$reader_pid/cwd")" == "$active/client" ]] ||
+[[ $active != "$(realpath "$checkout")" && "$(realpath -e "$reader_dir")" == "$active/client" ]] ||
   { echo "Expected a separate production release with its reader in client/" >&2; exit 1; }
+if [[ $api_status == online && $(readlink -e "/proc/$api_pid/cwd") != "$active" ]] ||
+   [[ $reader_status == online && $(readlink -e "/proc/$reader_pid/cwd") != "$active/client" ]]; then
+  echo "Running processes do not match their configured release directories" >&2
+  exit 1
+fi
 exec 9>"$parent/.islamdb-deploy.lock"
 flock -n 9 || { echo "Another deployment is running" >&2; exit 1; }
 
-export ISLAMDB_SETTINGS
-ISLAMDB_SETTINGS=$(process_env "$api_pid" ISLAMDB_SETTINGS)
-[[ -r $ISLAMDB_SETTINGS && $(realpath "$ISLAMDB_SETTINGS") != "$active/"* ]] ||
-  { echo "Expected persistent production settings outside the release" >&2; exit 1; }
-api_port=$(process_env "$api_pid" PORT)
-reader_port=$(process_env "$reader_pid" PORT)
-[[ $api_port =~ ^[0-9]+$ && $reader_port =~ ^[0-9]+$ ]]
+export ISLAMDB_SETTINGS="$api_settings"
+[[ -r $ISLAMDB_SETTINGS && $(realpath "$reader_settings") == "$(realpath "$ISLAMDB_SETTINGS")" && $(realpath "$ISLAMDB_SETTINGS") != "$active/"* ]] ||
+  { echo "Expected shared persistent production settings outside the release" >&2; exit 1; }
 
 stage=$(mktemp -d "$parent/.islamdb-build.XXXXXXXX")
 stage_id=$(stat -c "%d:%i" "$stage")
@@ -58,10 +67,19 @@ if libc.renameat2(-100, os.fsencode(sys.argv[1]), -100, os.fsencode(sys.argv[2])
 PY
 }
 restart_and_verify() {
-  pm2 restart islamdb-api || return 1
-  wait_for_service islamdb-api "$active" "http://127.0.0.1:$api_port/api/v1/health" || return 1
-  pm2 restart islamdb-reader || return 1
-  wait_for_service islamdb-reader "$active/client" "http://127.0.0.1:$reader_port/about"
+  local mode=${1:-activate}
+  if [[ $mode == restore && $api_status != online ]]; then
+    pm2 stop islamdb-api || return 1
+  else
+    pm2 restart islamdb-api || return 1
+    wait_for_service islamdb-api "$active" "http://127.0.0.1:$api_port/api/v1/health" || return 1
+  fi
+  if [[ $mode == restore && $reader_status != online ]]; then
+    pm2 stop islamdb-reader || return 1
+  else
+    pm2 restart islamdb-reader || return 1
+    wait_for_service islamdb-reader "$active/client" "http://127.0.0.1:$reader_port/about"
+  fi
 }
 wait_for_service() {
   local name=$1 directory=$2 url=$3 pid i
@@ -84,7 +102,7 @@ finish() {
   trap '' INT TERM HUP
   if [[ $committed == false && $(stat -c "%d:%i" "$active") == "$stage_id" ]]; then
     echo "Deployment interrupted or verification failed. Restoring the previous release." >&2
-    if ! exchange || ! restart_and_verify; then
+    if ! exchange || ! restart_and_verify restore; then
       echo "Rollback needs attention. Both release directories were retained: $active and $stage" >&2
       exit 1
     fi
@@ -97,7 +115,7 @@ finish() {
 trap finish EXIT
 trap 'exit 1' HUP INT TERM
 
-echo "Building IslamDB ${revision:0:12} while production continues serving."
+echo "Building IslamDB ${revision:0:12} in a separate release directory."
 git -C "$checkout" archive "$revision" | tar -x -C "$stage"
 (
   cd "$stage"
@@ -113,13 +131,13 @@ test -s "$stage/client/.output/server/index.mjs"
 (cd "$stage" && NODE_ENV=production node --input-type=module -e 'await import("./dist/server/app.js")')
 printf '%s\n' "$revision" > "$stage/DEPLOYED_REVISION"
 (cd "$stage/client/.output/public/_build" && find . -type f -print0) > "$stage/DEPLOYED_ASSETS"
-if [[ ${1:-} == --check ]]; then echo "Production build verified. Live services are still on their original release."; exit 0; fi
+if [[ ${1:-} == --check ]]; then echo "Production build verified. No services were restarted."; exit 0; fi
 
 # Keep previous hashed assets available for browsers that loaded the previous HTML.
 assets=()
 if [[ -f "$active/DEPLOYED_ASSETS" ]]; then assets=(--from0 --files-from="$active/DEPLOYED_ASSETS"); fi
 rsync -a --ignore-existing "${assets[@]}" "$active/client/.output/public/_build/" "$stage/client/.output/public/_build/"
-[[ $(pid_of islamdb-api) == "$api_pid" && $(pid_of islamdb-reader) == "$reader_pid" ]] ||
+[[ $(deployment_state) == "$initial_state" ]] ||
   { echo "Production processes changed during the build. Run deployment again." >&2; exit 1; }
 exchange
 restart_and_verify

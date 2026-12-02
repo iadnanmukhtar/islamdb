@@ -13,7 +13,8 @@
     "build": "tsc -p tsconfig.json",
     "sync:search": "tsx scripts/sync-search.ts",
     "stop:all": "sh scripts/stop-all.sh",
-    "restart:all": "python3 scripts/services.py restart"
+    "restart:all": "python3 scripts/services.py restart",
+    "reindex:search": "tsx scripts/reindex-search.ts"
   },
   "dependencies": {
     "cors": "^2.8.6",

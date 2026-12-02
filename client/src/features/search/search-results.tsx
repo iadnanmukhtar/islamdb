@@ -64,9 +64,9 @@ function SearchResult(p: {
   const r = p.row;
   const article = r.corpus === "community";
   const kind = article
-    ? r.url.startsWith("/blog/")
+    ? (r.isBlog ?? r.url.startsWith("/blog/"))
       ? "Blog · Article"
-      : "Community · Article"
+      : r.postKind === "note" ? "Community · Post" : "Community · Article"
     : r.kind || kinds[r.corpus] || r.corpus;
   const parallelAyahs =
     r.corpus === "translation" &&
@@ -513,7 +513,7 @@ export function SearchResults() {
   };
   return (
     <main class="search-results-layout ui-sidebar-page ux-system">
-      <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + (loc.pathname === "/quran" ? "” across the Quran and tafsir." : "” across Hadith, Sharh, History, Tafsir, Quran, Blog, and Community articles.")} robots="noindex,follow" />
+      <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + (loc.pathname === "/quran" ? "” across the Quran and tafsir." : "” across Hadith, Sharh, History, Tafsir, Quran, Blog, and Community posts and articles.")} robots="noindex,follow" />
       <div class="search-results-main">
         <header class="ux-page-heading search-results-heading">
           <h1 class="ux-page-title">

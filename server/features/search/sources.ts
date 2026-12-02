@@ -84,8 +84,10 @@ export const sources: Record<string, Source> = {
   article: {
     id: "p.id",
     from: publicPosts,
-    where: published,
+    where: `p.status='published' AND (p.kind='article' OR (p.kind='note' AND NOT EXISTS
+      (SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=p.id)))`,
     fields: `'community' corpus,'community' book,${postPath} url,
-    p.public_title title,p.public_subtitle subtitle,p.public_markdown original,p.public_category category`,
+    EXISTS(SELECT 1 FROM community_blog_posts featured WHERE featured.post_id=p.id) isBlog,
+    p.kind postKind,p.public_title title,p.public_subtitle subtitle,p.public_markdown original,p.public_category category`,
   },
 };

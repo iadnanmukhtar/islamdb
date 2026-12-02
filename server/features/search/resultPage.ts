@@ -264,6 +264,8 @@ async function hydrate(
           sourcePreviews,
           titleEn: row.titleEn && snippet(searchText(row.titleEn), q, true),
           titleAr: row.titleAr && snippet(searchText(row.titleAr), q, true),
+          postKind: row.postKind,
+          isBlog: Boolean(Number(row.isBlog)),
           author: row.author,
           publishedAt: row.publishedAt,
           fragments,
@@ -392,6 +394,7 @@ export async function resultPage(
     "book",
     "url",
     "revision",
+    "isBlog",
   ];
   async function identities(scope: string[]) {
     const hits: Document[] = [];
@@ -432,7 +435,7 @@ export async function resultPage(
     (hit) =>
       !excludedIds.has(hit.id) && (!articleScope ||
       hit.corpus !== "community" ||
-      hit.url.startsWith("/blog/") === (articleScope === "blog")),
+      (hit.isBlog ?? hit.url.startsWith("/blog/")) === (articleScope === "blog")),
   );
   if (filters.sort === "canonical" && filters.area === "quran") {
     const address = (hit: Document) => {

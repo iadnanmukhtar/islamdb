@@ -57,7 +57,7 @@ export async function syncAuthor(uid: string) {
   let cursor = "0";
   for (;;) {
     const batch = await rows(
-      "SELECT id FROM community_posts WHERE author_uid=? AND kind='article' AND id>? ORDER BY id LIMIT 100",
+      `SELECT p.id FROM ${sources.article.from} WHERE p.author_uid=? AND (${sources.article.where}) AND p.id>? ORDER BY p.id LIMIT 100`,
       [uid, cursor],
     );
     if (!batch.length) return;

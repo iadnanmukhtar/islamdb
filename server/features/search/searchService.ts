@@ -154,18 +154,19 @@ export interface Document {
   original: string;
   normalized_text: string;
   revision?: string;
+  isBlog?: boolean;
 }
 export function toDocument(
   source: string,
   row: Record<string, unknown>,
 ): Document {
-  const title = String(row.title || ""),
-    original =
+  const original =
       source === "article"
         ? [row.subtitle, publicArticle(String(row.original || "")).text]
             .filter(Boolean)
             .join("\n")
         : String(row.original || ""),
+    title = row.postKind === "note" ? shared("./lib/ContentIdentity").postTitle(row.title, original, "note") : String(row.title || ""),
     url = String(row.url);
   const doc: Document = {
     id: source + "_" + row.sourceId,
@@ -180,10 +181,12 @@ export function toDocument(
       [title, original, row.morphology].filter(Boolean).join("\n"),
     ),
   };
-  if (source === "article")
+  if (source === "article") {
+    doc.isBlog = Boolean(Number(row.isBlog));
     doc.revision = createHash("sha256")
       .update(JSON.stringify([url, title, original, doc.category]))
       .digest("hex");
+  }
   return doc;
 }
 export async function searchFilters(q: unknown, filters: Record<string, unknown>) {
@@ -269,6 +272,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
         "url",
         "original",
         "revision",
+        "isBlog",
       ],
     });
   let result = await fetchHits(page.offset);
@@ -281,7 +285,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
       if (
         !articleScope ||
         hit.corpus !== "community" ||
-        hit.url.startsWith("/blog/") === (articleScope === "blog")
+        (hit.isBlog ?? hit.url.startsWith("/blog/")) === (articleScope === "blog")
       ) {
         if (hits.length === page.size) {
           nextOffset = offset;
