@@ -1,0 +1,106 @@
+import "./footnote-preview.css";
+
+// Rendered references point to fragment IDs. Editable references retain the
+// Markdown label so the preview can read the current, unsaved definition.
+export function installFootnotePreview() {
+  const selector = ".footnote-ref a[href^='#'],a.footnote-ref[href^='#'],[data-footnote-ref]";
+  let anchor: HTMLElement | undefined, popup: HTMLElement | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let touch: Element | null = null, lastTouch: Element | null = null;
+  const listeners = new AbortController();
+  const signal = listeners.signal;
+  const element = (event: Event) => event.target instanceof Element ? event.target : null;
+  function hide() {
+    clearTimeout(timer);
+    if (anchor && popup) {
+      const remaining = (anchor.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== popup!.id);
+      if (remaining.length) anchor.setAttribute("aria-describedby", remaining.join(" "));
+      else anchor.removeAttribute("aria-describedby");
+    }
+    lastTouch = null;
+    popup?.remove();
+    popup = anchor = undefined;
+    observer.disconnect();
+  }
+  const observer = new MutationObserver(() => {
+    if (!anchor?.isConnected || !anchor.getClientRects().length) hide();
+  });
+  function position() {
+    if (!anchor || !popup) return;
+    const r = anchor.getBoundingClientRect();
+    if (!r.height || r.bottom < 0 || r.top > innerHeight) return hide();
+    const above = r.top - popup.offsetHeight - 8;
+    popup.style.left = Math.max(8, Math.min(innerWidth-popup.offsetWidth-8, r.left+(r.width-popup.offsetWidth)/2)) + "px";
+    popup.style.top = Math.max(8, Math.min(innerHeight-popup.offsetHeight-8, above >= 8 ? above : r.bottom+8)) + "px";
+  }
+  function show(marker: HTMLElement) {
+    clearTimeout(timer);
+    if (anchor === marker) return;
+    hide();
+    const label = marker.dataset.footnoteRef;
+    const root = marker.closest(".community-rich-input,.community-reading-body,.prose");
+    if (label === undefined && !(marker as HTMLAnchorElement).hash.slice(1)) return;
+    const note = label !== undefined
+      ? root?.querySelector('[data-footnote="' + CSS.escape(label) + '"] .community-footnote-body')
+      : root?.querySelector("#"+CSS.escape((marker as HTMLAnchorElement).hash.slice(1))) ||
+        document.getElementById((marker as HTMLAnchorElement).hash.slice(1));
+    if (!note) return;
+    const copy = note.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll(".footnote-backref,button").forEach(node => node.remove());
+    copy.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+    anchor = marker;
+    popup = document.createElement("aside");
+    popup.className = "reading-footnote-preview";
+    popup.id = "reading-footnote-tooltip";
+    popup.setAttribute("role","tooltip");
+    popup.dir = note.querySelector("[dir]")?.getAttribute("dir") || marker.closest("[dir]")?.getAttribute("dir") || "auto";
+    popup.lang = note.closest("[lang]")?.getAttribute("lang") || "";
+    popup.append(...copy.childNodes);
+    (marker.closest("dialog[open]") || document.body).append(popup);
+    marker.setAttribute("aria-describedby", [marker.getAttribute("aria-describedby"), popup.id].filter(Boolean).join(" "));
+    position();
+    observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","open"]});
+  }
+  function enter(event: Event) {
+    const target = element(event);
+    if (popup?.contains(target)) { clearTimeout(timer); return; }
+    const marker = target?.closest<HTMLElement>(selector);
+    if (marker) show(marker);
+  }
+  function leave(event: Event) {
+    if (!anchor) return;
+    const next = (event as FocusEvent).relatedTarget;
+    if (next instanceof Node && (popup?.contains(next) || anchor.contains(next))) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (document.activeElement !== anchor) hide(); },150);
+  }
+  document.addEventListener("mouseover", enter, {signal});
+  document.addEventListener("focusin", enter, {signal});
+  document.addEventListener("mouseout", leave, {signal});
+  document.addEventListener("focusout", leave, {signal});
+  document.addEventListener("pointerdown", event => {
+    const marker = element(event)?.closest(selector);
+    touch = event.pointerType === "touch" && marker !== lastTouch ? marker || null : null;
+    if (!marker && !popup?.contains(element(event))) hide();
+  }, {signal});
+  document.addEventListener("click", event => {
+    const marker = element(event)?.closest<HTMLElement>(selector);
+    if (marker && (marker === touch || marker.hasAttribute("data-footnote-ref"))) {
+      event.preventDefault();
+      show(marker);
+      lastTouch = marker;
+    } else if (marker || element(event)?.closest(".footnote-backref")) {
+      // Let the browser resolve the local fragment and :target. The SPA router
+      // otherwise treats the citation as a page navigation.
+      event.stopPropagation();
+      hide();
+    }
+    touch = null;
+  }, {capture:true, signal});
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && popup) {event.preventDefault(); event.stopPropagation(); hide();}
+  }, {capture:true, signal});
+  document.addEventListener("scroll",position,{capture:true,passive:true,signal});
+  window.addEventListener("resize",position,{signal});
+  return () => { listeners.abort(); hide(); };
+}

@@ -1,3 +1,4 @@
+import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
 import { createResource, createSignal, For, Show, Suspense } from "solid-js";
 import { devicePreferences } from "../settings/preferences";
@@ -87,7 +88,7 @@ export function AyahStudy(p: {
                 </Show>{" "}
                 <span>{kind === "phrases" ? <>Similar phrases <span class="quran-related-name">(Mutashābihāt)</span></> : label}</span>{" "}
                 <Show when={p.related}>
-                  <span class="ux-pill">{counts()?.[kind]}</span>
+                  <CountPill>{counts()?.[kind]}</CountPill>
                 </Show>
               </summary>
               <Show when={open()}>
@@ -117,7 +118,7 @@ export function AyahStudy(p: {
                                   </div>
                                   <footer>Repeated {quantity(r.occurrence_count, "time")} in {quantity(r.ayah_count, "ayah", "ayat")} across {quantity(r.surah_count, "surah")}.</footer>
                                   <details class="quran-related-matches">
-                                    <summary class="ui-disclosure-summary">View matching ayat <span class="ux-pill">{r.matches.length}</span></summary>
+                                    <summary class="ui-disclosure-summary">View matching ayat <CountPill>{r.matches.length}</CountPill></summary>
                                     <div class="quran-related-list">
                                       <For each={r.matches}>{(verse) => <RelatedAyah verse={verse as Row} prefix={p.versePrefix} />}</For>
                                     </div>

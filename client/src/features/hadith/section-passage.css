@@ -161,38 +161,22 @@
   border-block-start: 1px solid var(--line);
   opacity: 1;
 }
-.history-passage-text .footnotes, .history-passage-text.passage-endnote, .history-note-preview {
+.history-passage-text .footnotes, .history-passage-text.passage-endnote {
   color: #75787a;
   font: var(--ux-body-weight) calc(.84rem * var(--chapter-font-scale, 1))/1.5 var(--ux-font-ui);
   text-indent: 0;
 }
 .history-passage-text .footnotes-list { margin: 0; padding-inline-start: 1.35em; list-style-type: decimal; }
 .chapter-stream .hadith-record .history-passage-text .footnotes p,
-.chapter-stream .hadith-record .history-passage-text.passage-endnote p,
-.chapter-stream .hadith-record .history-note-preview p {
+.chapter-stream .hadith-record .history-passage-text.passage-endnote p {
   font: inherit;
   margin: 0;
   text-indent: 0;
 }
 .history-passage-text .footnote-item + .footnote-item { margin-block-start: .35em; }
-.history-passage-text .footnotes .passage-arabic, .history-note-preview .passage-arabic {
+.history-passage-text .footnotes .passage-arabic {
   font: 400 calc(1rem * var(--chapter-font-scale, 1))/1.6 Kitab, serif;
 }
-.passage-footnote-preview.history-note-preview {
-  background: #1f2933;
-  color: white;
-  border: 1px solid #ffffff29;
-  border-radius: 4px;
-  padding: .38rem .5rem;
-  width: max-content;
-  max-width: min(22rem, calc(100vw - 16px));
-  max-height: min(calc(7lh + .9rem), calc(100vh - 16px));
-  pointer-events: auto;
-  z-index: 1085;
-  box-shadow: 0 8px 22px #0004;
-}
-.history-note-preview a { color: inherit; text-decoration: underline; }
-
 :is(.history-passage-text, .community-reading-body) .markdown-video-previews {
   padding: 0;
   border: 0;

@@ -1,4 +1,5 @@
-import { For, Show } from "solid-js";
+import { CountPill } from "./count-pill";
+import { For, Show, type JSX } from "solid-js";
 
 export interface SectionDestination {
   label: string;
@@ -20,6 +21,7 @@ export function SectionNavigation(p: {
   placeholder?: string;
   class?: string;
   locationLinks?: boolean;
+  mobileAction?: JSX.Element;
   navRef?: (el: HTMLElement) => void;
 }) {
   return <nav ref={p.navRef} class={"site-section-nav collection-nav " + (p.class || "")} aria-label={p.label}>
@@ -36,10 +38,11 @@ export function SectionNavigation(p: {
         }</For>
       </select>
     </label>
+    {p.mobileAction}
     <For each={p.items}>{item => <Show when={!item.disabled}>
       <a href={item.href} classList={{ current: item.current }}
         aria-current={item.current ? (p.locationLinks ? "location" : "page") : undefined}>
-        {item.label}<Show when={item.badge}> <span class="ux-pill" aria-label={item.badgeLabel}>{item.badge}</span></Show>
+        {item.label}<Show when={item.badge}> <CountPill label={item.badgeLabel}>{item.badge}</CountPill></Show>
       </a>
     </Show>}</For>
   </nav>;

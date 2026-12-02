@@ -1,7 +1,10 @@
+import { FormattedBody } from "../../shared/formatted-body";
+import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import { PagePending } from "../../shared/page-pending";
 import { FormSwitch } from "../../shared/form-switch";
 import { CoverField } from "./cover-field";
-import markdownHelp from "./community-markdown-help.html?raw";
+import markdownHelp from "../../shared/markdown-help.html?raw";
+import articleHelp from "./community-markdown-help.html?raw";
 import { expandCommunityReference } from "./community-reference";
 import {
   createEffect,
@@ -14,7 +17,7 @@ import {
 import { useLocation, useNavigate } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { auth, json, load, type Row } from "../../shared/data";
-import { html, citationUrl, isCitation } from "../../shared/text";
+import { citationUrl, isCitation } from "../../shared/text";
 import { promptGoogleSignIn } from "../account/google-sign-in";
 import { Icon } from "../../shared/icon";
 import { categories } from "./community-wall";
@@ -595,78 +598,8 @@ export function Writer() {
                   <label for="community-markdown">Article</label>
                   <div data-article-editor-mode />
                 </div>
-                <div
-                  class="community-writer-format"
-                  role="group"
-                  aria-label="Article formatting"
-                >
-                  <select
-                    id="community-format-style"
-                    aria-label="Text style"
-                    onChange={(e) =>
-                      rich?.format("style", e.currentTarget.value)
-                    }
-                  >
-                    <option value="0">Normal</option>
-                    <For each={[1, 2, 3, 4, 5, 6]}>
-                      {(n) => <option value={n}>Heading {n}</option>}
-                    </For>
-                    <option value="subtext">Subtext</option>
-                  </select>
-                  <For
-                    each={[
-                      ["bold", "Bold", "type-bold"],
-                      ["italic", "Italic", "type-italic"],
-                      ["propheticSpeech", "Prophetic speech", "ﷺ"],
-                      ["underline", "Underline", "type-underline"],
-                      ["strikeThrough", "Strikethrough", "type-strikethrough"],
-                      ["subscript", "Subscript", "x₂"],
-                      ["superscript", "Superscript", "x²"],
-                      ["highlight", "Highlight", "brush"],
-                      ["center", "Align center", "text-center"],
-                      ["insertOrderedList", "Numbered list", "list-ol"],
-                      ["insertUnorderedList", "Bullet list", "list-ul"],
-                      ["formatBlock", "Quotation", "quote"],
-                      ["divider", "Insert divider", "hr"],
-                      ["footnote", "Insert footnote", "A¹"],
-                      ["link", "Insert link", "link-45deg"],
-                      ["wiki", "Internal note link", "journal-bookmark"],
-                      ["removeFormat", "Clear formatting", "eraser"],
-                      ["parallel", "Parallel English and Arabic text", "a|ج"],
-                    ]}
-                  >
-                    {([command, label, icon]) => (
-                      <button
-                        type="button"
-                        aria-label={label}
-                        title={label}
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() =>
-                          rich?.format(
-                            command,
-                            command === "formatBlock"
-                              ? "blockquote"
-                              : undefined,
-                          )
-                        }
-                      >
-                        {["ﷺ", "x₂", "x²", "A¹", "a|ج"].includes(icon) ? (
-                          icon
-                        ) : (
-                          <Icon name={icon} />
-                        )}
-                      </button>
-                    )}
-                  </For>
-                  <button
-                    type="button"
-                    aria-label="Markdown help"
-                    title="Markdown help"
-                    onClick={() => setHelp(true)}
-                  >
-                    <Icon name="question-circle" />
-                  </button>
-                </div>
+                <MarkdownToolbar label="Article formatting" styleId="community-format-style"
+                  format={(command, value) => rich?.format(command, value)} help={() => setHelp(true)} />
                 <textarea
                   id="community-markdown"
                   ref={(el) => {
@@ -965,7 +898,7 @@ export function Writer() {
         </Show>
         <Show when={help()}>
           <WallDialog title="Markdown help" close={() => setHelp(false)}>
-            <div class="community-writing-help" innerHTML={markdownHelp} />
+            <div class="community-writing-help" innerHTML={markdownHelp + articleHelp} />
             <button
               type="button"
               class="ux-primary-action"
@@ -983,10 +916,7 @@ export function Writer() {
             >
               <h3>{post().title || data().title}</h3>
               <p>{post().subtitle}</p>
-              <div
-                class="prose notebook-markdown"
-                innerHTML={html(data().html, true)}
-              />
+              <FormattedBody rendered={data().html}/>
             </WallDialog>
           )}
         </Show>

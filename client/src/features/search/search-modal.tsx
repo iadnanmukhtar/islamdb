@@ -1,3 +1,4 @@
+import { CountPill } from "../../shared/count-pill";
 import { DialogHeading } from "../../shared/dialog-heading";
 import {
   For,
@@ -458,12 +459,7 @@ export function SearchModal(p: {
                 onClick={() => setExpanded(!expanded())}
               >
                 <i class="bi bi-funnel" />
-                <span
-                  class="ux-pill command-search-filter-count"
-                  classList={{ "is-empty": !selected().length }}
-                >
-                  {selected().length}
-                </span>
+                <CountPill class={"command-search-filter-count" + (selected().length ? "" : " is-empty")}>{selected().length}</CountPill>
               </button>
             </Show>
           </div>

@@ -227,7 +227,7 @@ export function Shell() {
     else history.forward();
   }
   const community = () =>
-    /^\/(?:community|blog|notebook|account)/.test(loc.pathname);
+    /^\/(?:community|blog|(?:quran\/)?notebook|account)/.test(loc.pathname);
   return (
     <>
       <header class="unlocked-header ux-masthead">

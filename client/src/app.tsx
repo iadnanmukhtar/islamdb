@@ -3,7 +3,8 @@ import { Router } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
 import { MetaProvider, Title } from "@solidjs/meta";
 import { HttpHeader } from "@solidjs/start";
-import { Suspense } from "solid-js";
+import { installFootnotePreview } from "./shared/footnote-preview";
+import { Suspense, onCleanup, onMount } from "solid-js";
 import "./shared/icons.css";
 import "./shared/base.css";
 import "./shared/interface.css";
@@ -40,6 +41,7 @@ import { QuranAudioProvider } from "./features/quran/quran-study-audio";
 import { BookPaginationProvider } from "./features/reader/book-pagination";
 import { Shell, Footer } from "./shell/unlocked-shell";
 export default function App() {
+  onMount(() => onCleanup(installFootnotePreview()));
   return (
     <Router
       root={(p) => (

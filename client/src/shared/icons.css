@@ -57,6 +57,7 @@
   --icon-link-45deg: url("./icons/link-45deg.svg");
   --icon-list: url("./icons/list.svg");
   --icon-list-nested: url("./icons/list-nested.svg");
+  --icon-markdown: url("./icons/markdown.svg");
   --icon-map: url("./icons/map.svg");
   --icon-moon-stars: url("./icons/moon-stars.svg");
   --icon-newspaper: url("./icons/newspaper.svg");
@@ -158,12 +159,14 @@
 .bi-info-circle { --glyph: var(--icon-info-circle); }
 .bi-journal-bookmark { --glyph: var(--icon-journal-bookmark); }
 .bi-journal-check { --glyph: var(--icon-journal-check); }
+.bi-download { --glyph: url("./icons/download.svg"); }
 .bi-journal-text, .bi-sticky { --glyph: var(--icon-journal-text); }
 .bi-layers { --glyph: var(--icon-layers); }
 .bi-layout-text-sidebar-reverse { --glyph: var(--icon-layout-text-sidebar-reverse); }
 .bi-link-45deg { --glyph: var(--icon-link-45deg); }
 .bi-list { --glyph: var(--icon-list); }
 .bi-list-nested { --glyph: var(--icon-list-nested); }
+.bi-markdown { --glyph: var(--icon-markdown); }
 .bi-map { --glyph: var(--icon-map); }
 .bi-moon-stars { --glyph: var(--icon-moon-stars); }
 .bi-newspaper { --glyph: var(--icon-newspaper); }
@@ -234,3 +237,8 @@
   border-radius: 23%;
   box-shadow: 0 2px 5px rgb(24 46 88 / 14%);
 }
+
+.bi-palette { --glyph: url("./icons/palette.svg"); }
+.bi-lock { --glyph: url("./icons/lock.svg"); }
+.bi-tags { --glyph: url("./icons/tags.svg"); }
+.bi-trash { --glyph: url("./icons/trash.svg"); }

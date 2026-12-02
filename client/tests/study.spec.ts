@@ -49,18 +49,24 @@ test("search from the library on a narrow screen", async ({ page }) => {
 test("local notebook citation, links and persisted draft", async ({ page }) => {
   await page.goto("/notebook?cite=/quran:2:255");
   await expect(page.locator("blockquote")).toContainText("quran:2:255");
+  await page.getByRole("button", {name:"Edit Markdown"}).click();
   await page.getByLabel("Title", { exact: true }).fill("Intentions");
-  await page.getByLabel("Markdown").fill("See [[Mercy]].");
+  const source = page.locator("#notebook-editor");
+  if (!await source.isVisible()) await page.getByLabel("Switch to Markdown editing").click();
+  await source.fill("See [[Mercy]].");
   await page.getByRole("button", { name: "Save note" }).click();
   await page.getByRole("link", { name: "Mercy", exact: true }).click();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Mercy");
   await expect(page.getByRole("heading", { name: "Backlinks" })).toBeVisible();
   await page.reload();
-  await page
-    .locator("aside")
-    .getByRole("button", { name: "Intentions" })
-    .click();
-  await expect(page.getByLabel("Markdown")).toHaveValue("See [[Mercy]].");
+  await page.getByLabel("Expand note").click();
+  await page.locator(".notebook-note-rail").getByRole("button",{name:"Intentions"}).click();
+  await expect(page).toHaveURL(/note_source=general/);
+  await page.reload();
+  await expect(page.getByRole("button",{name:"Exit full screen"})).toBeVisible();
+  await expect(page.locator(".notebook-note-preview")).toContainText("Mercy");
+  await page.getByRole("button",{name:"Exit full screen"}).click();
+  await expect(page).toHaveURL(/\/notebook$/);
 });
 for (const width of [390, 1280]) {
   test("Mudhakkir restores, reveals and grades a printed ayah at "+width, async ({page,context}) => {
@@ -149,6 +155,7 @@ test("notebook retains both local and server versions on conflict", async ({
       JSON.stringify({ uid: "fixture", token: "fixture" }),
     ),
   );
+  await context.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { uid: "fixture" } } }));
   let original = "";
   const stored: any[] = [];
   await context.route("**/api/v1/study/notes**", async (route) => {
@@ -181,11 +188,12 @@ test("notebook retains both local and server versions on conflict", async ({
   await page.goto("/notebook");
   await page.getByRole("button", { name: /New note/ }).click();
   await page.getByLabel("Title", { exact: true }).fill("Local");
-  await page.getByLabel("Markdown").fill("Local edits");
+  await page.getByRole("textbox",{name:"Markdown",exact:true}).fill("Local edits");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByRole("alert")).toContainText("changed elsewhere");
   await page.getByRole("button", { name: "Keep both versions" }).click();
-  await expect(page.locator("aside")).toContainText("Server copy");
+  await page.getByLabel("Expand note").click();
+  await expect(page.locator(".notebook-note-rail").first()).toContainText("Server copy");
   await expect.poll(() => stored.length).toBeGreaterThan(0);
   expect(stored[0].markdown).toBe("Local edits");
 });
@@ -402,13 +410,14 @@ test("Hadith source detail uses the displayed reference and source ID for signed
   await page.route("**/api/v1/user-settings", route => route.fulfill({json:{settings:{}}}));
   await page.route("**/api/v1/likes/**", route => route.fulfill({json:{likes:0,liked:false}}));
   await page.route("**/api/v1/comments/**", route => route.fulfill({json:[]}));
-  await page.route("**/api/v1/study/notes?source=item:95542", route => route.fulfill({json:{note:{markdown:"Source note",version:1}}}));
+  await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { uid: "fixture" } } }));
+  await page.route("**/api/v1/study/notes?source=item%3A95542&context=1", route => route.fulfill({json:{note:{markdown:"Source note",version:1}}}));
   await page.goto("/ibnrajab50:11");
   const card = page.locator(".hadith-source-record");
   await expect(card.getByRole("link",{name:"ibnrajab50:11",exact:true})).toBeVisible();
   await card.getByLabel("Add note").click();
-  await expect(page.getByLabel("Note",{exact:true})).toHaveValue("Source note");
-  await page.getByRole("dialog",{name:"Personal note"}).getByLabel("Close").click();
+  await expect(page.getByLabel("Note preview",{exact:true})).toHaveText("Source note");
+  await page.getByRole("dialog",{name:"Personal note"}).getByRole("button",{name:"Close",exact:true}).click();
   await card.locator("#comments > summary").click();
   await expect(card.getByLabel("Your reflection")).toBeVisible();
 });
@@ -446,7 +455,8 @@ test("signed-in explanation bookmark, note and reflection stay attached to the S
   });
   await page.route("**/api/v1/likes/**",route=>route.fulfill({json:{liked:false,likes:0}}));
   await page.route("**/api/v1/user-settings",route=>route.fulfill({json:{settings:{}}}));
-  await page.route("**/api/v1/study/notes?source=sharh:87429",route=>route.fulfill({json:{note:{markdown:"Explanation note",version:1}}}));
+  await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { uid: "fixture" } } }));
+  await page.route("**/api/v1/study/notes?source=sharh%3A87429&context=1",route=>route.fulfill({json:{note:{markdown:"Explanation note",version:1}}}));
   await page.route("**/api/v1/comments/86?type=content",route=>route.fulfill({json:[]}));
   await page.goto("/bukhari:1");
   const footer = page.locator(".hadith-explanation-actions").first();
@@ -461,8 +471,8 @@ test("signed-in explanation bookmark, note and reflection stay attached to the S
   expect(await mask()).not.toBe(outline);
   expect(saved).toBe(true);
   await footer.getByLabel("Add note").click();
-  await expect(footer.getByLabel("Note",{exact:true})).toHaveValue("Explanation note");
-  await footer.getByLabel("Close").click();
+  await expect(footer.getByLabel("Note preview",{exact:true})).toHaveText("Explanation note");
+  await footer.getByRole("button",{name:"Close",exact:true}).click();
   await footer.getByLabel("View reflections").click();
   await expect(footer.getByLabel("Your reflection")).toBeVisible();
 });

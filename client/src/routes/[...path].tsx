@@ -20,7 +20,7 @@ import { QuranStudyPage } from "../features/quran/quran-study";
 import { studyAddress } from "../features/quran/quran-study-data";
 import { Reader } from "../features/reader/reader";
 import { json } from "../shared/data";
-import { html } from "../shared/text";
+import { FormattedBody } from "../shared/formatted-body";
 function Shared() {
   const loc = useLocation();
   const [note] = createResource(
@@ -32,7 +32,7 @@ function Shared() {
       <Meta name="robots" content="noindex,nofollow" />
       <Meta name="referrer" content="no-referrer" />
       <h1>{note()?.title}</h1>
-      <div class="prose" innerHTML={html(note()?.html || "")} />
+      <FormattedBody rendered={note()?.html} />
     </section>
   );
 }

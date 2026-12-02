@@ -1,3 +1,4 @@
+import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import { CoverField } from "./cover-field";
 import { expandCommunityReference } from "./community-reference";
 import { createSignal, onMount, onCleanup, Show } from "solid-js";
@@ -30,10 +31,11 @@ export function WallComposer(p: {
     [preview, setPreview] = createSignal(""),
     [link, setLink] = createSignal(""),
     [linkMode, setLinkMode] = createSignal("");
-  let rich: { dispose(): void; hydrate(): void } | undefined;
+  let modeSlot!: HTMLSpanElement;
+  let rich: ReturnType<typeof import("../community/share-editor").install> | undefined;
   onMount(async () => {
     const { install } = await import("./share-editor");
-    if (editor.isConnected) rich = install(editor);
+    if (editor.isConnected) rich = install(editor, modeSlot);
   });
   onCleanup(() => rich?.dispose());
   function insert(value: string) {
@@ -147,6 +149,10 @@ export function WallComposer(p: {
           <CoverField value={cover()} alt="Post cover" busy={busy()}
               upload={file => void upload(file, true)} remove={() => setCover("")} />
         </details>
+        <div class="community-post-toolbar">
+          <MarkdownToolbar label="Post formatting" format={(command, value) => rich?.format(command, value)} />
+          <span ref={modeSlot} />
+        </div>
         <textarea
           ref={editor}
           rows={6}

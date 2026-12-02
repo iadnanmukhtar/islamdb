@@ -1,5 +1,5 @@
 import { SectionNavigation } from "../../shared/section-navigation";
-import { createSignal, onMount, onCleanup } from "solid-js";
+import { createSignal, Show, onMount, onCleanup } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { auth, json } from "../../shared/data";
 
@@ -58,5 +58,6 @@ export function CommunityNav() {
     get badge() { return badge(url); }, get badgeLabel() { return count() + " unread alerts"; },
   }));
   return <SectionNavigation label="Community sections" caption="Community" pickerLabel="Community section"
+    mobileAction={<Show when={/^\/(?:quran\/)?notebook$/.test(loc.pathname)}><span id="notebook-filter-trigger" /></Show>}
     placeholder="Choose section" items={moderator() ? destinations : destinations.slice(0, -1)} onSelect={url => go(url)} />;
 }

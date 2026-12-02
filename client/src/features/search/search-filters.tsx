@@ -1,3 +1,4 @@
+import { CountPill } from "../../shared/count-pill";
 import { For, Show } from "solid-js";
 import { FilterSearch } from "../../shared/filter-search";
 export const sources = [
@@ -117,12 +118,7 @@ export function SearchFilters(p: {
             >
               <summary>
                 <span>{group.title}</span>
-                <span
-                  class="ux-pill command-search-filter-count"
-                  classList={{ "is-empty": !count() }}
-                >
-                  {count()}
-                </span>
+                <CountPill class={"command-search-filter-count" + (count() ? "" : " is-empty")}>{count()}</CountPill>
               </summary>
               <div class="command-search-book-list">
                 <For each={options()}>

@@ -195,3 +195,21 @@ test("article owner can open More actions, edit, and update the same Blog articl
   await expect(page).toHaveURL(new RegExp(path+"$"));
   expect(updated).toBe(true);
 });
+
+test("published article footnotes preview on touch and follow the link on a second tap", async ({browser}) => {
+  const context = await browser.newContext({viewport:{width:390,height:850},hasTouch:true});
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
+    await page.goto("/blog/yajuj-majuj-gog-and-magog-part-1-yasir-qadhi");
+    const marker = page.locator(".community-reading-body .footnote-ref a").first();
+    await marker.tap();
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toBeVisible();
+    const target = await marker.getAttribute("href");
+    await expect(page.locator(target!)).toContainText((await tip.innerText()).trim().slice(0,24));
+    await marker.tap();
+    await expect(page.locator(":target")).toHaveAttribute("id",target!.slice(1));
+    await expect(tip).toHaveCount(0);
+  } finally { await context.close(); }
+});

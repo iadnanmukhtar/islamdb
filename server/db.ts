@@ -21,6 +21,12 @@ export const pool = mysql.createPool({
   supportBigNumbers: true,
   bigNumberStrings: true,
   typeCast(field: { name: string }, next: () => unknown) {
+    // The shared Drive stores expect GET_LOCK's acquisition flag as a number.
+    // mysql2 otherwise returns "1" for this BIGINT and the holder skips RELEASE_LOCK.
+    if (field.name === "acquired") {
+      const flag = next();
+      return flag == null ? flag : Number(flag);
+    }
     // Community uses these EXISTS columns as flags. Keep BIGINT record IDs as strings.
     if (field.name === "is_hadith_activity" || field.name === "is_blog")
       return Number(next()) === 1;

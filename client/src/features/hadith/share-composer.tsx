@@ -1,3 +1,4 @@
+import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import {
   createEffect,
   createSignal,
@@ -73,14 +74,15 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
   let uploaded = "",
     owner = user();
   const [editorReady, setEditorReady] = createSignal(false);
-  let rich: { dispose(): void } | undefined;
+  let modeSlot!: HTMLSpanElement;
+  let rich: ReturnType<typeof import("../community/share-editor").install> | undefined;
   onMount(async () => {
     dialog.showModal();
     const initialFocus = document.activeElement;
     try {
       const { install } = await import("../community/share-editor");
       if (!editor.isConnected) return;
-      rich = install(editor);
+      rich = install(editor, modeSlot);
     } catch {
       setStatus(
         "Formatted editing could not load. You can still edit the Markdown.",
@@ -194,6 +196,10 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
           Post text
         </label>
         <div hidden={!editorReady()}>
+          <div class="community-post-toolbar">
+            <MarkdownToolbar label="Post formatting" format={(command, value) => rich?.format(command, value)} />
+            <span ref={modeSlot} />
+          </div>
           <textarea
             id="share-post-caption"
             ref={editor}

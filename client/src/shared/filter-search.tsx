@@ -4,6 +4,7 @@ export function FilterSearch(p: {
   class?: string;
   inputClass?: string;
   clearLabel?: string;
+  disabled?: boolean;
   mobile?: boolean;
   placeholder?: string;
   label: string;
@@ -20,6 +21,7 @@ export function FilterSearch(p: {
       <Icon name="funnel" />
       <input
         ref={input}
+        disabled={p.disabled}
         type="search"
         class={p.inputClass}
         dir="auto"
@@ -31,7 +33,7 @@ export function FilterSearch(p: {
       <button
         type="button"
         aria-label={p.clearLabel || "Clear search"}
-        disabled={!p.value}
+        disabled={p.disabled || !p.value}
         onClick={() => {
           p.onChange("");
           input.focus();

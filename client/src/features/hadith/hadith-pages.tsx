@@ -1,3 +1,4 @@
+import { CountPill } from "../../shared/count-pill";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { BookHeadingMenu, ReaderSectionsMenu } from "../reader/book-heading-menu";
@@ -154,12 +155,12 @@ export function HadithDetail(p: { data: Row }) {
           </For>
           </>}>
           <a aria-current={active() === "reading" ? "location" : undefined} href="#reading">Hadith</a>
-          <a aria-current={active() === "comments" ? "location" : undefined} href="#comments">Reflection <span class="badge text-bg-secondary">{d().item.commented || 0}</span></a>
+          <a aria-current={active() === "comments" ? "location" : undefined} href="#comments">Reflection <CountPill>{d().item.commented || 0}</CountPill></a>
           <For each={sections()}>
             {([id, title, entries]) => (
               <Show when={entries?.length}>
                 <a aria-current={active() === id ? "location" : undefined} href={"#" + id}>
-                  {title} <span class="badge text-bg-secondary">{entries.length}</span>
+                  {title} <CountPill>{entries.length}</CountPill>
                 </a>
               </Show>
             )}

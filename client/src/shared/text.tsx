@@ -1,11 +1,17 @@
-import { For, Show, createResource } from "solid-js";
+import { Portal } from "solid-js/web";
+import { configureFootnotes } from "./markdown-footnotes";
+import { For, Show, createResource, createEffect, createMemo, createSignal } from "solid-js";
+import MarkdownIt from "markdown-it";
+import footnote from "markdown-it-footnote";
 import { Marked, marked } from "marked";
 import sanitize from "sanitize-html";
 import { load } from "./data";
-export function html(value: string, article = false) {
+export function html(value: string, article = false, privateNote = false, underTitle = false) {
   return sanitize(value, {
     allowedTags: [
       ...sanitize.defaults.allowedTags,
+      ...(privateNote ? ["button"] : []),
+      ...(article ? ["center", "input", "del"] : []),
       "img",
       "mark",
       "sup",
@@ -13,7 +19,23 @@ export function html(value: string, article = false) {
       "details",
       "summary",
     ],
+    ...(article && {
+      allowedStyles: {"*": {
+        color: [/^(?:#[\da-f]{3,8}|[a-z]+|rgba?\([\d.,%\s]+\))$/i],
+        "background-color": [/^(?:#[\da-f]{3,8}|[a-z]+|rgba?\([\d.,%\s]+\))$/i],
+        "text-align": [/^(left|right|center|start|end|justify)$/],
+        "font-weight": [/^(normal|bold|[1-9]00)$/], "font-style": [/^(normal|italic)$/],
+        "text-decoration": [/^(none|underline|overline|line-through)$/],
+        "font-size": [/^(?:\d+(?:\.\d+)?(?:px|pt|em|rem|%)|small|smaller|large|larger)$/],
+      }},
+      exclusiveFilter: (frame: {tag:string; attribs:Record<string,string>}) =>
+        frame.tag === "input" && frame.attribs.type !== "checkbox",
+    }),
     transformTags: {
+      ...(article && {input: sanitize.simpleTransform("input", {disabled:"disabled"})}),
+      ...(underTitle && /<h1(?:\s|>)/i.test(value) ? Object.fromEntries(
+        [1,2,3,4,5].map(level => ["h"+level, sanitize.simpleTransform("h"+(level+1),privateNote ? {"data-note-heading-level":String(level)} : {})]),
+      ) : {}),
       img: (tagName, attribs) => ({
         tagName,
         attribs: {
@@ -27,10 +49,16 @@ export function html(value: string, article = false) {
       }),
     },
     allowedAttributes: {
+      ...(privateNote && Object.fromEntries(["h2","h3","h4","h5","h6"].map(tag => [tag,["data-note-heading-level"]]))),
+      ...(privateNote && {button:["type","aria-label","title","data-notebook-reference"], span:["data-notebook-overline"]}),
+      ...(article && {
+        input: ["type","disabled","checked"], td: ["colspan","rowspan"], th: ["colspan","rowspan","scope"],
+        ol: ["start","reversed","type"], li: ["value"], details: ["open"],
+      }),
       aside: article ? ["aria-label"] : [],
-      a: article ? ["href", "title", "rel", {name:"target",values:["_blank"]}] : ["href", "title"],
-      img: ["src", "alt", "loading"],
-      "*": article ? ["dir", "lang", "class", "id"] : ["dir", "lang"],
+      a: article ? [...(privateNote ? ["data-notebook-wiki"] : []),"href", "title", "rel", {name:"target",values:["_blank"]}] : ["href", "title"],
+      img: ["src", "alt", "loading", ...(article ? ["width","height"] : [])],
+      "*": article ? ["dir", "lang", "class", "id", "style", "title"] : ["dir", "lang"],
     },
   });
 }
@@ -60,9 +88,9 @@ export function isCitation(ref: string) {
 export function citationUrl(ref: string) {
   return "/" + ref.replace(/^\//, "");
 }
-function Embed(p: { ref: string }) {
+function Embed(p: { citation: string }) {
   const [data] = createResource(
-    () => p.ref,
+    () => p.citation,
     async (ref) => {
       try {
         return await load("/pages" + citationUrl(ref));
@@ -74,27 +102,57 @@ function Embed(p: { ref: string }) {
   const item = () => data()?.item || data()?.items?.[0];
   return (
     <blockquote>
-      <a href={citationUrl(p.ref)}>{p.ref}</a>
+      <a href={citationUrl(p.citation)}>{p.citation}</a>
       <Markdown arabic text={item()?.body || item()?.text} />
       <Markdown text={item()?.body_en || item()?.text_en} />
     </blockquote>
   );
 }
+// Offline notes use the same emphasis markers and Arabic runs as ContentMarkdown.
+const noteMarkdown = new MarkdownIt({ html: false, breaks: true }).use(footnote);
+configureFootnotes(noteMarkdown);
+// Keep links and citations in the same Markdown document as their footnote definitions.
+noteMarkdown.inline.ruler.before("link", "notebook_wiki", (state, silent) => {
+  const match = /^(!?)\[\[([^\]\n]+)\]\]/.exec(state.src.slice(state.pos));
+  if (!match) return false;
+  if (!silent) {
+    const [target, label = target] = match[2].split("|");
+    const token = state.push("notebook_wiki", "", 0);
+    token.content = label;
+    token.meta = { target, embed: !!match[1] && isCitation(target) };
+  }
+  state.pos += match[0].length;
+  return true;
+});
+noteMarkdown.renderer.rules.notebook_wiki = (tokens,i) => {
+  const token = tokens[i], target = String(token.meta?.target);
+  const escape = noteMarkdown.utils.escapeHtml;
+  if (token.meta?.embed) return '<span class="notebook-citation-slot" title="' + escape(target) + '"></span>';
+  const url = isCitation(target) ? citationUrl(target) : "/notebook?title=" + encodeURIComponent(target);
+  return '<a href="' + escape(url) + '">' + escape(token.content) + '</a>';
+};
+noteMarkdown.renderer.rules.em_open = (tokens, index, options, _env, renderer) => {
+  tokens[index].attrSet("class", tokens[index].markup === "*" ? "source-prophetic-speech" : "source-italic");
+  return renderer.renderToken(tokens,index,options);
+};
+noteMarkdown.renderer.rules.text = (tokens,index) => noteMarkdown.utils.escapeHtml(tokens[index].content)
+  .replace(/[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu,'<span class="notebook-arabic">$&</span>');
+for (const name of ["paragraph_open", "blockquote_open", "heading_open", "list_item_open"]) {
+  noteMarkdown.renderer.rules[name] = (tokens,i,options,_env,renderer) => {
+    tokens[i].attrSet("dir","auto");
+    return renderer.renderToken(tokens,i,options);
+  };
+}
 export function LinkedText(p: { text: string }) {
-  return (
-    <For each={p.text.split(/(!?\[\[[^\]\n]+\]\])/g)}>
-      {(part) => {
-        const m = part.match(/^(!?)\[\[(.+)\]\]$/);
-        if (!m) return <Markdown text={part} />;
-        const ref = m[2];
-        if (isCitation(ref))
-          return m[1] ? (
-            <Embed ref={ref} />
-          ) : (
-            <a href={citationUrl(ref)}>{ref}</a>
-          );
-        return <a href={"/notebook?title=" + encodeURIComponent(ref)}>{ref}</a>;
-      }}
-    </For>
-  );
+  const markup = createMemo(() => html(noteMarkdown.render(p.text, {prefix:"notebook-local"}), true, true, true));
+  const [slots, setSlots] = createSignal<HTMLElement[]>([]);
+  let root!: HTMLDivElement;
+  createEffect(() => {
+    markup();
+    setSlots(Array.from(root.querySelectorAll<HTMLElement>(".notebook-citation-slot")));
+  });
+  return <>
+    <div dir="auto" ref={root} innerHTML={markup()} />
+    <For each={slots()}>{slot => <Portal mount={slot}><Embed citation={slot.title} /></Portal>}</For>
+  </>;
 }

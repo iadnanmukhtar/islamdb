@@ -1,4 +1,5 @@
 import express from "express";
+import { randomUUID } from "node:crypto";
 import { shared } from "../../shared.js";
 import { HttpError, integer, pool } from "../../db.js";
 
@@ -16,11 +17,24 @@ async function notebook(uid: string) {
   // A disconnected migrated notebook still belongs to Drive.
   return status.migrated ? drive : shared("./lib/UserNotebook");
 }
+// Render the submitted draft, including device-only notes. No stored note is read or written.
+studyTools.post("/notebook/print", (req, res) => {
+  const markdown = req.body?.markdown;
+  if (typeof markdown !== "string")
+    throw new HttpError(400, "A Markdown note is required for printing.");
+  res.json({html: shared("./lib/UserNotebook").render(markdown, {includeHidden: false})});
+});
 studyTools.get("/study/notes", async (req, res) => {
   const uid = await identity(req);
   const store = await notebook(uid);
   if (typeof req.query.source === "string") {
-    res.json({ note: await store.get(uid, req.query.source) });
+    const note = await store.get(uid, req.query.source);
+    if (req.query.context === "1" && note?.links_explicit && !note.attachments?.some((entry: { source_key: string }) => entry.source_key === req.query.source)) {
+      res.json({ note:null, source:{ source_key:"general:" + randomUUID(), source_title:"General note", source_url:"/notebook",
+        attachments:[{source_key:note.source_key, source_title:note.source_title, source_url:note.source_url}], markdown:"", version:0 } });
+      return;
+    }
+    res.json({ note });
     return;
   }
   const offset = integer(String(req.query.offset || 0), 0, 1000000);
@@ -31,6 +45,12 @@ studyTools.get("/study/notes", async (req, res) => {
 studyTools.put("/study/notes", async (req, res) => {
   const uid = await identity(req);
   res.json({ note: await (await notebook(uid)).save(uid, req.body) });
+});
+
+studyTools.delete("/study/notes", async (req, res) => {
+  const uid = await identity(req);
+  await (await notebook(uid)).remove(uid,req.body.source_key,req.body.version,req.body.revision);
+  res.json({deleted:true});
 });
 
 let practiceTable: Promise<unknown> | undefined;

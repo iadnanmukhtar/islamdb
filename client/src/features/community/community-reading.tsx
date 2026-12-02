@@ -1,3 +1,4 @@
+import { FormattedBody } from "../../shared/formatted-body";
 import { DiscussionDisclosure } from "../discussion/discussion";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 import { HomeArticleLink } from "../library/home-article-link";
@@ -11,7 +12,6 @@ import {
 } from "solid-js";
 import { Meta, Title } from "@solidjs/meta";
 import { auth, json, type Row } from "../../shared/data";
-import { html } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { createLocationBookmarks } from "../account/location-bookmark";
 import { ShareOptions } from "../hadith/share-options";
@@ -104,7 +104,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
         .filter(Boolean),
     ),
   ];
-  const rendered = html(r.html || "", true);
+
   const [guestReflection, setGuestReflection] = createSignal(false);
   function openDiscussion() {
     if (!p.signed) {
@@ -306,12 +306,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                 </small>
               )}
             </Show>
-            <div
-              ref={body}
-              class="prose notebook-markdown community-reading-body"
-              dir="auto"
-              innerHTML={rendered}
-            />
+            <FormattedBody ref={el => body=el} rendered={r.html} />
             <div class="community-tags">
               <For each={tags}>
                 {(tag) => (

@@ -1,0 +1,76 @@
+import { For, Show } from "solid-js";
+import { Icon } from "./icon";
+
+export function MarkdownToolbar(p: {
+  label: string;
+  styleId?: string;
+  format: (command: string, value?: string) => void;
+  help?: () => void;
+}) {
+  return (
+    <div class="community-writer-format" role="group" aria-label={p.label}>
+      <select
+        id={p.styleId}
+        aria-label="Text style"
+        onChange={(e) => p.format("style", e.currentTarget.value)}
+      >
+        <option value="0">Normal</option>
+        <For each={[1, 2, 3, 4, 5, 6]}>
+          {(n) => <option value={n}>Heading {n}</option>}
+        </For>
+        <option value="subtext">Subtext</option>
+      </select>
+      <For
+        each={[
+          ["bold", "Bold", "type-bold"],
+          ["italic", "Italic", "type-italic"],
+          ["propheticSpeech", "Prophetic speech", "ﷺ"],
+          ["underline", "Underline", "type-underline"],
+          ["strikeThrough", "Strikethrough", "type-strikethrough"],
+          ["subscript", "Subscript", "x₂"],
+          ["superscript", "Superscript", "x²"],
+          ["highlight", "Highlight", "brush"],
+          ["center", "Align center", "text-center"],
+          ["insertOrderedList", "Numbered list", "list-ol"],
+          ["insertUnorderedList", "Bullet list", "list-ul"],
+          ["formatBlock", "Quotation", "quote"],
+          ["divider", "Insert divider", "hr"],
+          ["footnote", "Insert footnote", "A¹"],
+          ["link", "Insert link", "link-45deg"],
+          ["wiki", "Internal note link", "journal-bookmark"],
+          ["removeFormat", "Clear formatting", "eraser"],
+          ["parallel", "Parallel English and Arabic text", "a|ج"],
+        ]}
+      >
+        {([command, label, icon]) => (
+          <button
+            type="button"
+            aria-label={label}
+            title={label}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() =>
+              p.format(
+                command,
+                command === "formatBlock" ? "blockquote" : undefined,
+              )
+            }
+          >
+            {["ﷺ", "x₂", "x²", "A¹", "a|ج"].includes(icon) ? (
+              icon
+            ) : (
+              <Icon name={icon} />
+            )}
+          </button>
+        )}
+      </For>
+      <Show when={p.help}><button
+        type="button"
+        aria-label="Markdown help"
+        title="Markdown help"
+        onClick={p.help}
+      >
+        <Icon name="question-circle" />
+      </button></Show>
+    </div>
+  );
+}

@@ -289,8 +289,8 @@ test("signed-in homepage reminder opens a personal note and posts a reflection",
   await page.locator(".unlocked-brand").click();
   const card = page.locator(".reminder-record");
   await card.getByLabel("Add note").click();
-  await expect(page.getByLabel("Note",{exact:true})).toHaveValue("Private note");
-  await page.getByRole("dialog",{name:"Personal note"}).getByLabel("Close").click();
+  await expect(page.getByLabel("Note preview",{exact:true})).toHaveText("Private note");
+  await page.getByRole("dialog",{name:"Personal note"}).getByRole("button",{name:"Close",exact:true}).click();
   await card.locator(".discussion-disclosure summary").click();
   await card.getByLabel("Your reflection").fill("Fixture reflection");
   await card.getByRole("button",{name:"Post",exact:true}).click();

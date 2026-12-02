@@ -121,14 +121,7 @@ const scripts = [
   ["indo-pak", "Indo-Pak", "قُلْ هُوَ اللّٰهُ اَحَدٌ ۝١ۚ"],
   ["warsh", "Warsh", "قُلْ هُوَ اَ۬للَّهُ أَحَدٌۖ"],
 ];
-const themes = [
-  ["note", "#fff8db", "#634800"],
-  ["paper", "#f3f1ec", "#332f2a"],
-  ["calm", "#f3dfbd", "#3f3023"],
-  ["focus", "#fffdf4", "#211f18"],
-  ["sage", "#e8eee5", "#263426"],
-  ["quiet", "#505155", "#f1edf0"],
-];
+const themes = ["note", "paper", "calm", "focus", "sage", "quiet"];
 const normalize = (text: string) =>
   text
     .normalize("NFKD")
@@ -540,12 +533,9 @@ export function Settings() {
                                         aria-label="Default note background"
                                       >
                                         <For each={themes}>
-                                          {([name, paper, ink]) => (
+                                          {(name) => (
                                             <button
-                                              style={{
-                                                background: paper,
-                                                color: ink,
-                                              }}
+                                              data-note-theme={name}
                                               disabled={locked()}
                                               aria-pressed={
                                                 (prefs().notebook?.theme ||

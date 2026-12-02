@@ -1,3 +1,4 @@
+import { notebookJson } from "../notebook/notebook-request";
 import { auth } from "../../shared/data";
 import { loadGoogleServices } from "../account/google-sign-in";
 // Scope Drive and Picker callbacks to the mounted Settings panel.
@@ -16,20 +17,7 @@ export function mountDrive(root) {
   async function request(path = "", method = "GET", body) {
     const token = auth()?.token;
     if (!token) throw new Error("Please sign in to connect Google Drive.");
-    const response = await fetch("/api/v1/notebook/drive" + path, {
-      method,
-      cache: "no-store",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        "X-Requested-With": "XmlHttpRequest",
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    const data = await response.json();
-    if (!response.ok)
-      throw new Error(data.error || "Could not connect Google Drive.");
-    return data;
+    return notebookJson("/notebook/drive" + path, method, body);
   }
   function paint() {
     for (const button of importButtons) {

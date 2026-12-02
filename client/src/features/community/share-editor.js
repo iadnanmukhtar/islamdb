@@ -4,7 +4,6 @@ import { parallelText, shortcuts } from "./share-formatting.js";
   // Keep Markdown as the storage contract. Unsupported notebook constructs stay
   // in source mode; never round-trip them through a lossy rich-text conversion.
   const instances = new WeakMap();
-  let formattingMenuId=0;
   function safeLink(value) {
     try { const u = new URL(value, location.origin); return ['http:', 'https:', 'mailto:'].includes(u.protocol) ? value : null; } catch (_) { return null; }
   }
@@ -24,11 +23,22 @@ import { parallelText, shortcuts } from "./share-formatting.js";
     row.append(caption,body);return row;
   }
   function reconcileFootnotes(root) {
-    const labels=new Set(Array.from(root.querySelectorAll('[data-footnote-ref]'),el=>el.dataset.footnoteRef));
+    const labels = new Map();
+    for (const marker of root.querySelectorAll('[data-footnote-ref]')) {
+      const label = marker.dataset.footnoteRef;
+      if (!labels.has(label)) labels.set(label, /^[٠-٩۰-۹]+$/.test(label) ? label : String(labels.size + 1));
+      const number = labels.get(label), text = '[' + number + ']';
+      if (marker.textContent !== text) marker.textContent = text;
+      marker.classList.add('footnote-ref');
+      marker.tabIndex = 0;
+      marker.setAttribute('aria-label', 'Footnote ' + number);
+    }
     root.querySelectorAll('[data-footnote]').forEach(row=>{
-      const orphan=!labels.has(row.dataset.footnote);row.classList.toggle('community-orphan-footnote',orphan);
-      const caption=row.querySelector('.community-footnote-label');
-      if(caption)caption.textContent=(orphan?'Orphaned footnote ':'Footnote ')+row.dataset.footnote;
+      const number = labels.get(row.dataset.footnote);
+      row.classList.toggle('community-orphan-footnote', !number);
+      const caption = row.querySelector('.community-footnote-label');
+      const text = number ? number + '.' : 'Orphaned footnote ' + row.dataset.footnote;
+      if (caption && caption.textContent !== text) caption.textContent = text;
     });
   }
   function styleContent(root, editing=false) {
@@ -95,6 +105,10 @@ import { parallelText, shortcuts } from "./share-formatting.js";
       }
     });
     if(moved && points.length)selection.setBaseAndExtent(...points[0],...points[1]);
+    const shift = root.querySelector('h1') ? 1 : 0;
+    root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h => {
+      h.dataset.articleHeading = String(Math.min(6, Number(h.tagName[1]) + shift));
+    });
     root.querySelectorAll('p,li,blockquote,h1,h2,h3,h4,h5,h6,.notebook-rich-line').forEach(el => {
       if (el.closest('[data-notebook-raw]')) return;
       let text=el.textContent;
@@ -431,7 +445,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
     }
     return root;
   }
-  function caretOffset(editor, surface, event, sourceCaret, point) {
+  export function caretOffset(editor, surface, event, sourceCaret, point) {
     const locatingPreview = sourceCaret !== undefined;
     let lastRange = null;
     const renderedRange = (part, index) => {
@@ -544,7 +558,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
     // Whitespace outside text nodes uses the nearest preceding source position.
     return locatingPreview ? lastRange : positions[cursor];
   }
-  export function install(source) {
+  export function install(source, modeSlot) {
     const listeners = new AbortController();
     const signal = listeners.signal;
     const observers = [];
@@ -556,16 +570,16 @@ import { parallelText, shortcuts } from "./share-formatting.js";
     function toFormatted() { mode='rich'; hydrate(); }
     const shell=document.createElement('div'); shell.className='community-short-editor'+(source.dataset.articleEditor!==undefined?' community-article-surface':'');
     const tools=document.createElement('div'); tools.className='community-short-tools';tools.lang='en';tools.dir='ltr';
-    const toggle=document.createElement('button');toggle.type='button';toggle.className='community-editor-mode';toggle.textContent='Markdown';toggle.setAttribute('aria-label','Switch to Markdown editing');
-    const format=document.createElement('div');format.className='community-selection-tools';format.lang='en';format.dir='ltr';format.hidden=true;format.setAttribute('role','group');format.setAttribute('aria-label','Text formatting');
-    const rich=document.createElement('div');rich.className='community-rich-input notebook-markdown';rich.contentEditable='true';rich.setAttribute('role','textbox');rich.setAttribute('aria-multiline','true');rich.setAttribute('aria-label',source.getAttribute('aria-label') || source.labels?.[0]?.textContent || source.placeholder || 'Post text');rich.dataset.placeholder=source.placeholder;rich.dir='auto';
+    const toggle=document.createElement('button');toggle.type='button';toggle.className='community-editor-mode community-editor-mode-toggle';
+    const modeIcon=document.createElement('i');modeIcon.setAttribute('aria-hidden','true');toggle.append(modeIcon);
+    const rich=document.createElement('div');rich.className='community-rich-input notebook-markdown'+(isArticle?' community-reading-body prose':'');rich.contentEditable='true';rich.setAttribute('role','textbox');rich.setAttribute('aria-multiline','true');rich.setAttribute('aria-label',source.getAttribute('aria-label') || source.labels?.[0]?.textContent || source.placeholder || 'Post text');rich.dataset.placeholder=source.placeholder;rich.dir='auto';
     if (source.dataset.propheticSpeech !== undefined) rich.dataset.propheticSpeech = '';
     const hint=document.createElement('span');hint.className='community-editor-hint';hint.textContent=isArticle?'Use the formatting bar above':'Type Markdown or select text to format';
     const removeColumns=document.createElement('button');removeColumns.type='button';removeColumns.className='community-remove-columns community-editor-mode';removeColumns.innerHTML='<i class="bi bi-x-lg" aria-hidden="true"></i>';removeColumns.title='Remove column layout';removeColumns.setAttribute('aria-label','Remove column layout');removeColumns.hidden=true;
     const undoColumns=document.createElement('button');undoColumns.type='button';undoColumns.className='community-remove-columns community-editor-mode';undoColumns.textContent='Undo column layout change';undoColumns.hidden=true;
     let activeRow=null, removedColumns=null, formatHistory=[], formatHistoryIndex=0;
-    tools.append(hint,toggle);shell.append(tools,format,removeColumns,undoColumns,rich);source.before(shell);shell.insertBefore(source,rich);
-    const footerMode=isArticle && source.form?.querySelector('[data-article-editor-mode]');
+    tools.append(hint,toggle);shell.append(tools,removeColumns,undoColumns,rich);source.before(shell);shell.insertBefore(source,rich);
+    const footerMode=modeSlot || (isArticle && source.form?.querySelector('[data-article-editor-mode]'));
     if(footerMode){footerMode.append(toggle);tools.hidden=true;}
     let mode='rich', syncing=false, savedRange=null, composing=false, lastHTML='', lastMarkdown='';
     const required=source.required;source.required=false;
@@ -587,7 +601,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
       rich.setAttribute('aria-invalid',String(source.maxLength>0 && markdown.length>source.maxLength));
     }
     function sizeSource() {
-      if(mode!=='source' || source.hidden || source.id==='notebook-editor')return;
+      if(mode!=='source' || source.hidden)return;
       if(isArticle){
         // Measuring the live textarea at zero height collapses the page and
         // clamps its scroll position before the full article height is restored.
@@ -612,11 +626,12 @@ import { parallelText, shortcuts } from "./share-formatting.js";
       source.hidden=mode==='rich';rich.hidden=mode!=='rich';
       const editingLayout=rich.closest('.community-editing-layout');if(editingLayout)editingLayout.hidden=rich.hidden;
       source.required=mode==='source' && required;
-      toggle.textContent=mode==='rich'?'Edit Markdown':'Formatted editing';
-      toggle.setAttribute('aria-label',mode==='rich'?'Switch to Markdown editing':'Switch to formatted editing');
+      modeIcon.className=mode==='rich'?'bi bi-markdown':'bi bi-card-text';
+      toggle.title=mode==='rich'?'Switch to Markdown editing':'Switch to formatted editing';
+      toggle.setAttribute('aria-label',toggle.title);
       hint.textContent=mode==='rich'?(isArticle?'Use the formatting bar above':'Type Markdown or select text to format'):rendered?'Markdown editing':'Advanced formatting · Markdown editing';
       rich.contentEditable=String(!source.disabled && !source.readOnly);rich.setAttribute('aria-disabled',String(source.disabled));toggle.disabled=source.disabled || mode==='source' && !rendered;
-      if(mode!=='rich'){format.hidden=true;removeColumns.hidden=true;activeRow=null;sizeSource();}
+      if(mode!=='rich'){removeColumns.hidden=true;activeRow=null;sizeSource();}
     }
     if(window.ResizeObserver)observe(new ResizeObserver(sizeSource),shell);
     const value=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');
@@ -706,10 +721,6 @@ import { parallelText, shortcuts } from "./share-formatting.js";
         if(cell){const range=document.createRange();range.selectNodeContents(cell);const selected=window.getSelection();selected.removeAllRanges();selected.addRange(range);selection();}
       }
     }
-    const commands=[['Bold','type-bold','bold'],['Italic','type-italic','italic'],['Prophetic speech',null,'propheticSpeech'],['Underline','type-underline','underline'],['Strikethrough','type-strikethrough','strikeThrough'],['Subscript',null,'subscript'],['Superscript',null,'superscript'],['Highlight','brush','highlight'],['Align center','text-center','center'],['Numbered list','list-ol','insertOrderedList'],['Bullet list','list-ul','insertUnorderedList'],['Quotation','quote','formatBlock','blockquote'],['Insert link','link-45deg','link'],['Clear formatting','eraser','removeFormat'],['Parallel English and Arabic text',null,'parallel']];
-    const textStyle=document.createElement('select');textStyle.setAttribute('aria-label','Text style');
-    for(const [value,label] of [['0','Normal'],...Array.from({length:6},(_,i)=>[String(i+1),'Heading '+(i+1)]),['subtext','Subtext']]){const option=document.createElement('option');option.value=value;option.textContent=label;textStyle.append(option);}
-    format.append(textStyle);textStyle.addEventListener('change',()=>formatAction('style',textStyle.value));
     function updateTextStyle() {
       let value='0';
       if(mode==='source') {
@@ -740,18 +751,14 @@ import { parallelText, shortcuts } from "./share-formatting.js";
         if(block?.classList.contains('notebook-subtext'))value='subtext';
         else if(/^H[1-6]$/.test(block?.tagName || ''))value=block.tagName[1];
       }
-      textStyle.value=value;
-      if(isArticle){const articleStyle=document.getElementById(source.id==='notebook-editor'?'notebook-format-style':'community-format-style');if(articleStyle)articleStyle.value=value;}
+      const style=source.closest('form,dialog')?.querySelector('.community-writer-format select');
+      if(style)style.value=value;
     }
     function selection() {
       if(typeof document==='undefined')return;
       updateTextStyle();
-      if(source.disabled || source.readOnly){format.hidden=true;removeColumns.hidden=true;return;}
-      if(mode==='source') {
-        format.hidden=isArticle || !(source.ownerDocument.activeElement===source || format.contains(source.ownerDocument.activeElement)) || source.selectionStart===source.selectionEnd;
-        return;
-      }
-      if(format.contains(document.activeElement)){format.hidden=isArticle;return;}
+      if(source.disabled || source.readOnly){removeColumns.hidden=true;return;}
+      if(mode==='source')return;
       const s=window.getSelection();
       if(!s)return;
       if(document.activeElement!==removeColumns){
@@ -759,8 +766,8 @@ import { parallelText, shortcuts } from "./share-formatting.js";
         removeColumns.hidden=!activeRow;
       }
       if(s.rangeCount && rich.contains(s.anchorNode) && rich.contains(s.focusNode)) {
-        savedRange=s.getRangeAt(0).cloneRange();format.hidden=isArticle || s.isCollapsed;
-      } else if(!format.contains(source.ownerDocument.activeElement)) format.hidden=true;
+        savedRange=s.getRangeAt(0).cloneRange();
+      }
       positionColumnControl();
     }
     for(const event of ['select','keyup','mouseup','focus'])source.addEventListener(event,selection);
@@ -801,38 +808,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
     }
     undoColumns.addEventListener('mousedown',e=>e.preventDefault());
     undoColumns.addEventListener('click',undoColumnRemoval);
-    format.addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault();});
-    const secondaryCommands=new Set(['underline','strikeThrough','subscript','superscript']);
-    const more=document.createElement('button');more.type='button';more.className='community-format-more';
-    more.textContent='…';more.title='More formatting';more.setAttribute('aria-label','More formatting');more.setAttribute('aria-expanded','false');
-    const secondary=document.createElement('div');secondary.className='community-format-secondary';secondary.hidden=true;
-    secondary.id='community-format-secondary-'+(++formattingMenuId);secondary.setAttribute('role','group');secondary.setAttribute('aria-label','Additional formatting');more.setAttribute('aria-controls',secondary.id);
-    function closeMore(){secondary.hidden=true;more.setAttribute('aria-expanded','false');}
-    more.addEventListener('click',()=>{
-      secondary.hidden=!secondary.hidden;more.setAttribute('aria-expanded',String(!secondary.hidden));
-      if(!secondary.hidden){const anchor=more.getBoundingClientRect(),menu=secondary.getBoundingClientRect();
-        secondary.style.left=Math.max(8,Math.min(anchor.right-menu.width,window.innerWidth-menu.width-8))+'px';
-        secondary.style.top=(anchor.bottom+menu.height+8<=window.innerHeight?anchor.bottom+4:Math.max(8,anchor.top-menu.height-4))+'px';
-      }
-    });
-    format.addEventListener('keydown',event=>{if(event.key==='Escape' && !secondary.hidden){event.preventDefault();event.stopPropagation();closeMore();more.focus();}});
-    document.addEventListener('pointerdown',event=>{if(!format.contains(event.target))closeMore();},{signal});
-    document.addEventListener('scroll',event=>{if(!format.contains(event.target))closeMore();},{capture:true,signal});
-    window.addEventListener('resize',closeMore,{signal});
     document.addEventListener('selectionchange',selection,{signal});
-    new MutationObserver(()=>{if(format.hidden)closeMore();}).observe(format,{attributes:true,attributeFilter:['hidden']});
-
-    for(const [label,glyph,command,arg] of commands){
-      const b=document.createElement('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);
-      b.dataset.command=command;
-      const i=document.createElement(glyph?'i':'span');i.className=glyph?'bi bi-'+glyph:'community-parallel-icon';if(!glyph){if(command==='subscript'||command==='superscript'){i.className='community-script-icon';i.append('x');const number=document.createElement(command==='subscript'?'sub':'sup');number.textContent='2';i.append(number);}else i.textContent=command==='propheticSpeech'?'ﷺ':'a|ج';i.dir='ltr';}i.setAttribute('aria-hidden','true');
-      const symbol={bold:'B',italic:'I',underline:'U',strikeThrough:'S',highlight:'▧',center:'≡',insertOrderedList:'1.',insertUnorderedList:'•',formatBlock:'❝',removeFormat:'Tx'}[command];
-      if(symbol){i.className='share-format-symbol';i.textContent=symbol;}
-      b.append(i);
-      if(secondaryCommands.has(command)){b.append(document.createTextNode(label));secondary.append(b);}else format.append(b);
-      b.addEventListener('click',()=>{const restoreFocus=secondary.contains(document.activeElement);closeMore();formatAction(command,arg);if(restoreFocus)source.focus({preventScroll:true});});
-    }
-    format.append(more,secondary);
     function parallelCell(node) {return (node?.nodeType===1?node:node?.parentElement)?.closest('.community-edit-parallel-cell');}
     function crossesColumns() {
       const s=window.getSelection();if(!s || s.isCollapsed)return false;
@@ -1431,7 +1407,7 @@ import { parallelText, shortcuts } from "./share-formatting.js";
         const command=event.shiftKey?{h:'highlight',x:'strikeThrough'}[key]:{b:'bold',i:'italic',u:'underline'}[key];
         if(command){event.preventDefault();selection();formatAction(command);}
       }
-      if(event.key==='Escape'){closeMore();format.hidden=true;event.stopPropagation();}
+      if(event.key==='Escape')event.stopPropagation();
     });
     source.addEventListener('keydown',event=>{
       if(mode!=='source' || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
@@ -1494,6 +1470,6 @@ import { parallelText, shortcuts } from "./share-formatting.js";
       const range=document.createRange();range.setStart(first.startContainer,first.startOffset);range.setEnd(last.startContainer,last.startOffset);
       rich.focus({preventScroll:true});const selected=window.getSelection();selected.removeAllRanges();selected.addRange(range);selection();
     }
-    instances.set(source,{dispose(){ listeners.abort(); observers.forEach(observer=>observer.disconnect()); },selection,hydrate,toSource,toFormatted,shell,rich,sync,sourceSelection,restoreSourceSelection,format:formatAction,get mode(){return mode;}});hydrate();
+    instances.set(source,{dispose(){ toggle.remove(); listeners.abort(); observers.forEach(observer=>observer.disconnect()); },selection,hydrate,toSource,toFormatted,shell,rich,sync,sourceSelection,restoreSourceSelection,format:formatAction,get mode(){return mode;}});hydrate();
     return instances.get(source);
   }

@@ -189,18 +189,6 @@ button.language-column-toggle {
 .footnote-ref {
   font-size: 0.72em;
 }
-.passage-footnote-preview {
-  position: fixed;
-  width: min(360px, calc(100vw - 16px));
-  z-index: 12;
-  border: 1px solid var(--line);
-  background: white;
-  color: var(--ink);
-  padding: 0.7rem;
-  box-shadow: 0 3px 14px #0002;
-  max-height: 150px;
-  overflow: auto;
-}
 @media (max-width: 800px) {
   .passage-layout {
     display: block;
@@ -323,9 +311,6 @@ button.language-column-toggle {
 }
 .hadith-narrator a {
   font-weight: 700;
-}
-.passage-footnote-preview {
-  pointer-events: none;
 }
 @media (max-width: 800px) {
   .passage-layout.detail > section > h1 {

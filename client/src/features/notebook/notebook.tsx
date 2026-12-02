@@ -1,35 +1,140 @@
-import { SignInButton } from "../account/sign-in-button";
-import { Icon } from "../../shell/unlocked-shell";
-import {printReading} from "../reader/print-reading";
-import { devicePreferences } from "../settings/preferences";
+import { currentUser } from "../account/google-sign-in";
+import { noteFingerprint } from "./note-version";
+import { cacheNotes } from "./notebook-cache";
+import { NotebookLanding } from "./notebook-landing";
+import { NoteDialog } from "./note-dialog";
+
+import { devicePreferences, readPreferences } from "../settings/preferences";
 import {
-  For,
   Show,
   onMount,
   onCleanup,
   createSignal,
+  createMemo,
   untrack,
   createEffect,
 } from "solid-js";
 import { useLocation } from "@solidjs/router";
-import { auth, db, json, type Row } from "../../shared/data";
-import { LinkedText, isCitation } from "../../shared/text";
-export default function Notebook() {
+import { auth, db, type Row } from "../../shared/data";
+import { notebookJson as json } from "./notebook-request";
+import { isCitation } from "../../shared/text";
+export default function Notebook(
+  props: { source?: Row; close?: () => void } = {},
+) {
   const loc = useLocation();
-  let noteBody!: HTMLDivElement;
-  const [theme,setTheme]=createSignal("note");
+  const filters = { query: "", tag: "" };
+  const [expanded, setExpanded] = createSignal(false);
+  const [revision, reloadLanding] = createSignal(0);
+  let returnUrl = "",
+    routeGeneration = 0;
+  let pendingWrite: Promise<unknown> = Promise.resolve();
+  function expand(value: boolean) {
+    if (value) {
+      if (!expanded())
+        returnUrl = location.pathname + location.search + location.hash;
+      const url = new URL(
+        returnUrl.startsWith("/quran/") ? "/quran/notebook" : "/notebook",
+        location.origin,
+      );
+      url.searchParams.set("note_source", current()!.source_key);
+      history.replaceState(history.state, "", url);
+    } else if (expanded())
+      history.replaceState(history.state, "", returnUrl || "/notebook");
+    setExpanded(value);
+  }
+  function close() {
+    ++routeGeneration;
+    const syncing =
+      current()?.dirty && auth() && navigator.onLine
+        ? pendingWrite.then(flush)
+        : pendingWrite;
+    expand(false);
+    if (props.close) {
+      void syncing.catch(() => {});
+      return props.close();
+    }
+    if (location.search) history.replaceState(history.state, "", loc.pathname);
+    setEditing(false);
+    setCurrent(undefined);
+    setStatus("");
+    void syncing
+      .catch((e) => setStatus(e.message))
+      .finally(() => {
+        reloadLanding((n) => n + 1);
+        void refresh();
+      });
+  }
+  function open(note?: Row) {
+    if (current()?.dirty && auth() && navigator.onLine)
+      void pendingWrite.then(flush).catch((e) => setStatus(e.message));
+    setStatus("");
+    if (note) setCurrent(note);
+    else blank();
+    setEditing(true);
+    if (expanded()) expand(true);
+    void refresh();
+  }
+  async function openStored(selected?: Row) {
+    if (!selected?.version && !selected?.dirty) {
+      open(selected);
+      return;
+    }
+    const request = ++routeGeneration;
+    let note = (await db.notes.get([owner(), selected.source_key])) || selected;
+    if (auth() && navigator.onLine && (!note.dirty || note.conflict)) {
+      try {
+        const { note: remote } = await json(
+          "/study/notes?source=" + encodeURIComponent(selected.source_key),
+        );
+        if (request !== routeGeneration) return;
+        if (!note.dirty && remote) {
+          await cacheNotes(owner(), [remote]);
+          note = (await db.notes.get([owner(), selected.source_key])) || remote;
+        } else if (note.conflict) {
+          if (!remote && !note.version) {
+            note = { ...note, conflict: false };
+            await db.notes.put(note);
+          } else if (remote) {
+            const fingerprint = await noteFingerprint(remote);
+            if (fingerprint === (await noteFingerprint(note))) {
+              note = { ...remote, owner: owner(), dirty: false };
+              await db.notes.put(note);
+            } else if (
+              fingerprint === note.baseHash ||
+              (note.revision
+                ? note.revision === remote.revision
+                : note.version === remote.version)
+            ) {
+              note = {
+                ...note,
+                conflict: false,
+                version: remote.version,
+                revision: remote.revision,
+              };
+              await db.notes.put(note);
+            }
+          }
+        }
+      } catch (error) {
+        if (!(error instanceof TypeError)) {
+          setStatus((error as Error).message);
+          setEditing(true);
+          return;
+        }
+      }
+    }
+    if (request === routeGeneration) open(note);
+  }
+  const [theme, setTheme] = createSignal("note");
   const [owner, setOwner] = createSignal(""),
     [list, setList] = createSignal<Row[]>([]),
     [current, setCurrent] = createSignal<Row>(),
     [status, setStatus] = createSignal(""),
-    [tag, setTag] = createSignal(""),
     [offset, setOffset] = createSignal(0),
     [more, setMore] = createSignal(false);
-  const [editing, setEditing] = createSignal(!!loc.search),
-    [search, setSearch] = createSignal("");
+  const [editing, setEditing] = createSignal(!!props.source || !!loc.search);
   const [back, setBack] = createSignal<Row[]>([]);
-  const title = () => current()?.title || "",
-    markdown = () => current()?.markdown || "";
+  const title = createMemo(() => current()?.title || "");
   async function refresh() {
     setList(await db.notes.where("owner").equals(owner()).toArray());
   }
@@ -48,13 +153,7 @@ export default function Notebook() {
   async function pull(page = 0) {
     if (!auth()) return;
     const r = await json("/study/notes?offset=" + page);
-    await db.transaction("rw", db.notes, async () => {
-      for (const n of r.notes) {
-        const old = await db.notes.get([owner(), n.source_key]);
-        if (!old?.dirty && (!old || old.version <= n.version))
-          await db.notes.put({ ...n, owner: owner() });
-      }
-    });
+    await cacheNotes(owner(), r.notes);
     setOffset(page);
     setMore(r.hasMore);
     await refresh();
@@ -73,32 +172,73 @@ export default function Notebook() {
         )
           continue;
         let note: Row;
-        try {
-          ({ note } = await json("/study/notes", "PUT", draft));
-        } catch (e: any) {
-          if (e.status !== 409) throw e;
-          await db.notes.update([owner(), draft.source_key], {
-            conflict: true,
+        const put = (base: Row) =>
+          json("/study/notes", "PUT", {
+            ...draft,
+            version: base.version,
+            revision: base.revision,
           });
-          if (current()?.source_key === draft.source_key)
-            setCurrent((c) => ({ ...c!, conflict: true }));
-          continue;
+        try {
+          ({ note } = await put(draft));
+        } catch (e: any) {
+          if (e.status !== 409 || !/changed elsewhere/i.test(e.message))
+            throw e;
+          const { note: remote } = await json(
+            "/study/notes?source=" + encodeURIComponent(draft.source_key),
+          );
+          const remoteHash = remote && (await noteFingerprint(remote));
+          if (remoteHash && remoteHash === (await noteFingerprint(draft))) {
+            note = remote; // A previous save succeeded but its response was lost.
+          } else if (
+            remoteHash &&
+            remoteHash === draft.baseHash &&
+            (draft.version !== remote.version ||
+              draft.revision !== remote.revision)
+          ) {
+            ({ note } = await put(remote));
+          } else {
+            await db.notes.update([owner(), draft.source_key], {
+              conflict: true,
+            });
+            if (current()?.source_key === draft.source_key)
+              setCurrent((c) => ({ ...c!, conflict: true }));
+            continue;
+          }
         }
+        const baseHash = await noteFingerprint(note);
         await db.transaction("rw", db.notes, async () => {
           const key: [string, string] = [owner(), draft.source_key];
           const latest = await db.notes.get(key);
           if (!latest) return;
           const updated =
             latest.edit === draft.edit
-              ? { ...note, owner: owner(), dirty: false }
-              : { ...latest, version: note.version, revision: note.revision };
+              ? {
+                  ...note,
+                  owner: owner(),
+                  dirty: false,
+                  conflict: false,
+                  acknowledgedEdit: draft.edit,
+                  baseHash,
+                }
+              : {
+                  ...latest,
+                  version: note.version,
+                  revision: note.revision,
+                  acknowledgedEdit: draft.edit,
+                  baseHash,
+                };
           await db.notes.put(updated);
           if (current()?.source_key === draft.source_key)
-            setCurrent((c) => ({
-              ...c!,
-              version: note.version,
-              revision: note.revision,
-            }));
+            setCurrent((c) =>
+              c?.edit === latest.edit && latest.edit === draft.edit
+                ? updated
+                : {
+                    ...c!,
+                    version: note.version,
+                    revision: note.revision,
+                    baseHash,
+                  },
+            );
         });
       }
       await refresh();
@@ -128,7 +268,7 @@ export default function Notebook() {
         if (remote) await db.notes.put({ ...remote, owner: owner() });
         else await db.notes.delete([owner(), local.source_key]);
       });
-      setCurrent(copy);
+      open(copy);
       await refresh();
       await flush();
       setStatus("Local copy saved.");
@@ -137,62 +277,130 @@ export default function Notebook() {
     }
   }
   async function save() {
+    let savedOnDevice = false;
     try {
+      await pendingWrite;
       const draft = current();
-      if (!draft || !(draft.title?.trim() || draft.markdown.trim())) return;
-      await db.notes.put({
-        ...draft,
-        owner: owner(),
-        dirty: true,
-        edit: crypto.randomUUID(),
-      });
+      if (!draft || !(draft.title?.trim() || draft.markdown?.trim())) return;
+      if (!draft.dirty && !draft.version) {
+        const pending = {
+          ...draft,
+          owner: owner(),
+          dirty: true,
+          edit: crypto.randomUUID(),
+        };
+        setCurrent(pending);
+        await db.notes.put(pending);
+      }
+      savedOnDevice = true;
       await refresh();
       setStatus("Saved on this device.");
       if (auth() && navigator.onLine) {
         await flush();
+        if (current()?.conflict) return false;
         setStatus("Synced to your notebook.");
       }
+      return true;
     } catch (e: any) {
-      setStatus("Local draft retained. " + e.message);
+      setStatus((savedOnDevice ? "Saved on this device. " : "Could not save on this device. ") + e.message);
     }
   }
   async function selectRoute() {
+    const generation = ++routeGeneration;
     const q = new URLSearchParams(loc.search);
-    const cite = q.get("cite"),
-      name = q.get("title");
-    if (cite && isCitation(cite)) blank("![[" + cite.replace(/^\//, "") + "]]");
-    else if (name) {
-      let n = list().find((n) => n.title === name);
-      if (!n && auth()) {
-        const r = await json("/study/notes?q=" + encodeURIComponent(name));
-        n = r.notes.find((v: Row) => v.title === name);
+    const key = props.source?.source_key || q.get("note_source");
+    const name = q.get("title") || q.get("note");
+    const cite = q.get("cite");
+    if (!key && !name && !cite) return;
+    let note: Row | undefined;
+    if (key) {
+      note = await db.notes.get([owner(), key]);
+      if (auth() && navigator.onLine && !note?.dirty) {
+        const result = await json(
+          "/study/notes?source=" +
+            encodeURIComponent(key) +
+            (props.source ? "&context=1" : ""),
+        );
+        note = result.note
+          ? { ...props.source, source_key: key, ...result.note }
+          : result.source || props.source;
+        if (note?.version) await cacheNotes(owner(), [note]);
       }
-      if (n) setCurrent(n);
-      else blank("", name);
-    } else if (!current()) blank();
+      note ||= props.source;
+      if (!note) throw Error("This note could not be found.");
+    } else if (name) {
+      note = (await db.notes.where("owner").equals(owner()).toArray()).find(
+        (n) => n.title === name,
+      );
+      if (!note && auth() && navigator.onLine) {
+        const r = await json("/study/notes?q=" + encodeURIComponent(name));
+        note = r.notes.find((n: Row) => n.title === name);
+      }
+    }
+    if (generation !== routeGeneration) return;
+    if (note?.conflict) await openStored(note);
+    else if (note) open(note);
+    else if (name) {
+      blank("", name);
+      setEditing(true);
+    } else if (cite && isCitation(cite)) {
+      blank("![[" + cite.replace(/^\//, "") + "]]");
+      setEditing(true);
+    }
+    if (!props.source && key && current()) {
+      expand(true);
+      returnUrl = loc.pathname;
+    }
   }
   onMount(() => {
-    setTheme(devicePreferences().notebook?.theme || "note");
+    let themeRequest = 0;
+    function refreshTheme() {
+      const request = ++themeRequest;
+      const uid = auth()?.uid;
+      setTheme(devicePreferences().notebook?.theme || "note");
+      if (uid && navigator.onLine)
+        void readPreferences()
+          .then((settings) => {
+            if (request === themeRequest && uid === auth()?.uid)
+              setTheme(settings.notebook?.theme || "note");
+          })
+          .catch(() => {});
+    }
+    function settingsChanged(event: StorageEvent) {
+      if (event.key === "islamdb-reader-preferences") refreshTheme();
+    }
+    refreshTheme();
+    window.addEventListener("storage", settingsChanged);
+    onCleanup(() => {
+      ++themeRequest;
+      window.removeEventListener("storage", settingsChanged);
+    });
     const retry = () => {
+      refreshTheme();
       flush().catch((e) => setStatus(e.message));
     };
     window.addEventListener("online", retry);
     onCleanup(() => window.removeEventListener("online", retry));
     (async () => {
+      if (!props.source && auth() && navigator.onLine)
+        await currentUser().catch(() => null);
       setOwner(auth()?.uid || "device");
       await refresh();
-      await selectRoute();
-      if (auth() && navigator.onLine) {
+
+      if (auth() && navigator.onLine && list().some((note) => note.dirty))
         await flush();
-        await pull();
-        await selectRoute();
-      }
     })().catch((e) => setStatus(e.message));
   });
   createEffect(() => {
     loc.search;
     if (owner())
-      untrack(() => void selectRoute().catch((e) => setStatus(e.message)));
+      untrack(
+        () =>
+          void selectRoute().catch((e) => {
+            setStatus(e.message);
+            setEditing(true);
+          }),
+      );
   });
   createEffect(() => {
     const name = title().trim();
@@ -204,23 +412,40 @@ export default function Notebook() {
     onCleanup(() => {
       active = false;
     });
-    if (name && auth() && navigator.onLine)
-      json("/study/notes?q=" + encodeURIComponent("[[" + name + "]]"))
-        .then((r) => {
-          if (active)
-            setBack([
-              ...new Map(
-                [...fallback, ...r.notes].map((n) => [n.source_key, n]),
-              ).values(),
-            ]);
-        })
-        .catch(() => {});
+    if (name && auth() && navigator.onLine) {
+      const search = setTimeout(
+        () =>
+          void json("/study/notes?q=" + encodeURIComponent("[[" + name + "]]"))
+            .then((r) => {
+              if (active)
+                setBack([
+                  ...new Map(
+                    [...fallback, ...r.notes].map((n) => [n.source_key, n]),
+                  ).values(),
+                ]);
+            })
+            .catch(() => {}),
+        250,
+      );
+      onCleanup(() => clearTimeout(search));
+    }
   });
   let timer: ReturnType<typeof setTimeout>;
-  onCleanup(() => clearTimeout(timer));
+  onCleanup(() => {
+    clearTimeout(timer);
+    if (current()?.dirty && auth() && navigator.onLine)
+      void flush().catch(() => {});
+  });
   function update(field: string, value: any) {
-    const note = {
-      ...current()!,
+    const previous = current()!;
+    const note: Row = {
+      ...previous,
+      ...(field === "markdown" && { html: undefined }),
+      ...(field === "attachments" && {
+        links_explicit: true,
+        links_edited: true,
+        attachment_edit: true,
+      }),
       [field]: value,
       owner: owner(),
       dirty: true,
@@ -229,8 +454,44 @@ export default function Notebook() {
     setCurrent(note);
     setStatus("Saving on this device…");
     clearTimeout(timer);
-    db.notes
-      .put(note)
+    const base =
+      previous.baseHash ||
+      (!previous.dirty && previous.version
+        ? noteFingerprint(previous)
+        : undefined);
+    pendingWrite = pendingWrite
+      .catch(() => {})
+      .then(async () => {
+        const baseHash = await base;
+        await db.transaction("rw", db.notes, async () => {
+          const saved = await db.notes.get([owner(), note.source_key]);
+          // A save response may have landed between this input event and its
+          // IndexedDB write. Only inherit a revision from our own edit chain.
+          const ownSave =
+            previous.edit &&
+            (saved?.acknowledgedEdit === previous.edit ||
+              saved?.edit === previous.edit);
+          await db.notes.put(
+            ownSave
+              ? {
+                  ...note,
+                  version: saved!.version,
+                  revision: saved!.revision,
+                  baseHash: saved!.baseHash || baseHash,
+                }
+              : {
+                  ...note,
+                  baseHash:
+                    baseHash ||
+                    (saved?.version === note.version &&
+                    saved?.revision === note.revision
+                      ? saved?.baseHash
+                      : undefined),
+                },
+          );
+        });
+      });
+    pendingWrite
       .then(async () => {
         if (current()?.edit !== note.edit) return;
         setStatus("Saved on this device.");
@@ -238,183 +499,74 @@ export default function Notebook() {
           timer = setTimeout(
             () =>
               flush()
-                .then(() => setStatus("Synced to your notebook."))
-                .catch((e) => setStatus("Local draft retained. " + e.message)),
+                .then(() => {
+                  if (
+                    !current()?.conflict &&
+                    current()?.source_key === note.source_key
+                  )
+                    setStatus("Synced to your notebook.");
+                })
+                .catch((e) => setStatus("Saved on this device. " + e.message)),
             900,
           );
       })
       .catch((e) => setStatus(e.message));
   }
+  createEffect(() => {
+    if (expanded() && owner() !== "device" && navigator.onLine)
+      untrack(() => void pull().catch((e) => setStatus(e.message)));
+  });
   return (
     <>
-      <main class="notebook-layout row g-0" data-note-theme={theme()}>
-        <section class="notebook-content col-lg">
-          <div class="notebook-title-bar d-flex justify-content-between align-items-center">
-            <h1>My Notebook</h1>
-            <button
-              onClick={() => {
-                blank();
-                setEditing(true);
-              }}
-            >
-              <Icon name="plus" /> New note
-            </button>
-          </div>
-          <Show when={owner() === "device"}>
-            <p>
-              <SignInButton>Sign in</SignInButton> to sync your notebook.
-            </p>
-          </Show>
-          <p>
-            Tip: In addition to creating a general note, you can take notes on
-            hadith, Quran verses, and tafsir using the note icon beside the
-            content.
-          </p>
-          <input
-            class="notebook-search"
-            placeholder="Search all notes by source or text"
-            aria-label="Search notes"
-            value={search()}
-            onInput={(e) => setSearch(e.currentTarget.value)}
-          />
-          <Show when={!editing()}>
-            <button
-              class="notebook-general-note"
-              onClick={() => {
-                blank();
-                setEditing(true);
-              }}
-            >
-              General note<p>Create a new note</p>
-            </button>
-            <For
-              each={list().filter(
-                (n) =>
-                  (!tag() || n.tags?.includes(tag())) &&
-                  [n.title, n.markdown, n.source_title]
-                    .join(" ")
-                    .toLowerCase()
-                    .includes(search().toLowerCase()),
-              )}
-            >
-              {(n) => (
-                <button
-                  class="note-row"
-                  onClick={() => {
-                    setCurrent(n);
-                    setEditing(true);
-                  }}
-                >
-                  {n.title || n.source_title}
-                </button>
-              )}
-            </For>
-          </Show>
-          <Show when={editing()}>
-            <button onClick={() => setEditing(false)}>All notes</button>
-          </Show>
-
-          <section>
-            <Show when={current() && editing()}>
-              <label>
-                Title
-                <input
-                  value={title()}
-                  onInput={(e) => update("title", e.currentTarget.value)}
-                />
-              </label>
-              <label>
-                Markdown
-                <textarea
-                  rows="9"
-                  value={markdown()}
-                  onInput={(e) => update("markdown", e.currentTarget.value)}
-                  placeholder="Link [[a note]] or embed ![[quran:2:255]]"
-                />
-              </label>
-              <label>
-                Tags
-                <input
-                  value={current()?.tags?.join(", ")}
-                  onChange={(e) =>
-                    update(
-                      "tags",
-                      e.currentTarget.value
-                        .split(",")
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    )
-                  }
-                />
-              </label>
-              <button onClick={save}>Save note</button>
-              <Show
-                when={current()?.conflict}
-                fallback={<p role="status">{status()}</p>}
-              >
-                <p role="alert">
-                  This note changed elsewhere. Your edits are saved on this
-                  device.
-                </p>
-                <button onClick={keepBoth}>Keep both versions</button>
-              </Show>
-              <Show when={owner() === "device"}>
-                <p>
-                  Notes stay in this browser. <SignInButton>Sign in</SignInButton> to
-                  open your synced notebook.
-                </p>
-              </Show>
-              <button onClick={()=>void printReading(noteBody,title())}>Print note</button>
-              <div ref={noteBody}><LinkedText text={markdown()} /></div>
-              <Show when={back().length}>
-                <h2>Backlinks</h2>
-                <For each={back()}>
-                  {(n) => (
-                    <button
-                      onClick={() => {
-                        setCurrent(n);
-                        setEditing(true);
-                      }}
-                    >
-                      {n.title || n.source_title}
-                    </button>
-                  )}
-                </For>
-              </Show>
-            </Show>
-          </section>
-        </section>
-          <aside class="col-lg-3">
-            <label>
-              Filter by tag
-              <input
-                value={tag()}
-                onInput={(e) => setTag(e.currentTarget.value)}
-              />
-            </label>
-            <For each={list().filter((n) => !tag() || n.tags?.includes(tag()))}>
-              {(n) => (
-                <button
-                  onClick={() => {
-                    setCurrent(n);
-                    setEditing(true);
-                  }}
-                >
-                  {n.title || n.source_title}
-                </button>
-              )}
-            </For>
-            <Show when={more()}>
-              <button
-                onClick={() =>
-                  pull(offset() + 12).catch((e) => setStatus(e.message))
-                }
-              >
-                Load more notes
-              </button>
-            </Show>
-          </aside>
-      </main>
+      <Show when={!props.source}>
+        <NotebookLanding
+          filters={filters}
+          owner={owner()}
+          theme={theme()}
+          localNotes={list()}
+          revision={revision()}
+          open={openStored}
+        />
+      </Show>
+      <Show when={editing() && owner()}>
+        <NoteDialog
+          note={current()}
+          notes={list()}
+          status={status()}
+          setStatus={setStatus}
+          signed={owner() !== "device"}
+          theme={theme()}
+          setTheme={setTheme}
+          expanded={expanded()}
+          expand={expand}
+          close={close}
+          open={open}
+          update={update}
+          save={save}
+          keepBoth={keepBoth}
+          backlinks={back()}
+          more={more()}
+          loadMore={() =>
+            pull(offset() + 12).catch((e) => setStatus(e.message))
+          }
+          remove={async () => {
+            const note = current();
+            if (!note || !confirm("Delete this note?")) return;
+            clearTimeout(timer);
+            await navigator.locks.request(
+              "islamdb-notes-" + owner(),
+              async () => {
+                const saved =
+                  (await db.notes.get([owner(), note.source_key])) || note;
+                if (auth() && saved.version)
+                  await json("/study/notes", "DELETE", saved);
+                await db.notes.delete([owner(), note.source_key]);
+              },
+            );
+            close();
+          }}
+        />
+      </Show>
     </>
   );
 }

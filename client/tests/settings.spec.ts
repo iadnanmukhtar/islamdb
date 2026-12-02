@@ -389,3 +389,43 @@ test("an expired session keeps account switches read-only", async ({
   ).toBeDisabled();
   await expect(page.getByRole("button", { name: "Enable all" })).toBeDisabled();
 });
+
+test("notebook uses the saved account color for cards, hover and editing", async ({ page }) => {
+  let settings = { notebook: { theme: "paper" } };
+  let populated = true;
+  await page.addInitScript(() => {
+    sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: "fixture", token: "fixture" }));
+    localStorage.setItem("islamdb-reader-preferences", JSON.stringify({ notebook: { theme: "note" } }));
+  });
+  await page.route("**/api/v1/user-settings", route => {
+    if (route.request().method() === "PUT") settings = route.request().postDataJSON().settings;
+    return route.fulfill({ json: { settings } });
+  });
+  await page.route("**/api/v1/notebook?**", route => route.fulfill({ json: {
+    notes: populated ? [{ source_key: "general:fixture", title: "Study", markdown: "Text", version: 1 }] : [],
+    hasMore: false,
+  } }));
+  await page.goto("/settings#storage");
+  await page.locator("summary").filter({ hasText: "Note appearance" }).click();
+  const swatch = page.getByRole("button", { name: /^sage$/i });
+  await swatch.click();
+  await expect.poll(() => settings.notebook.theme).toBe("sage");
+  const paper = await swatch.evaluate(el => getComputedStyle(el).backgroundColor);
+  expect(paper).toBe("rgb(232, 238, 229)");
+
+  await page.goto("/notebook");
+  const card = page.locator(".notebook-tile");
+  await expect(card).toHaveCSS("background-color", paper);
+  const open = card.getByRole("button", { name: "Open note: Study" });
+  await open.hover();
+  await expect(card).not.toHaveCSS("background-color", paper);
+  await expect(card).toHaveCSS("--note-edge", "#aebca8");
+  await expect(open).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await open.click();
+  await expect(page.getByLabel("Markdown")).toHaveCSS("background-color", paper);
+  populated = false;
+  await page.mouse.move(0, 0);
+  await page.reload();
+  await expect(card.getByRole("button", { name: "Open note: General note" })).toBeVisible();
+  await expect(card).toHaveCSS("background-color", paper);
+});

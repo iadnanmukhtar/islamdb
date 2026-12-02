@@ -22,21 +22,25 @@ export function auth() {
     token: string;
   } | null;
 }
-export async function request(path: string, method = "GET", body?: unknown) {
+export async function fetchApi(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
-  const headers = new Headers();
+  const headers = new Headers(options?.headers);
   const session = !isServer && auth();
   if (session) headers.set("Authorization", "Bearer " + session.token);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   const origin = isServer
     ? process.env.ISLAMDB_API_ORIGIN || "http://127.0.0.1:3005"
     : "";
-  const res = await fetch(origin + "/api/v1" + path, {
+  return fetch(origin + "/api/v1" + path, {
+    cache: options?.cache,
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+export async function request(path: string, method = "GET", body?: unknown) {
+  const res = await fetchApi(path, method, body);
   const data = await res.json();
   if (!res.ok)
     throw Object.assign(Error(data.error || data.message || "Request failed"), {
