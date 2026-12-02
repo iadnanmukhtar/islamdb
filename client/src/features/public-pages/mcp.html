@@ -200,7 +200,7 @@
                 <ol class="mcp-steps">
                   <li><span>1</span><p>In ChatGPT on the web, open <strong>Settings</strong> and enable <strong>Developer mode</strong>. Availability depends on your plan and workspace policy.</p></li>
                   <li><span>2</span><p>Open <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">ChatGPT Plugins <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>, select the plus button, and create a connection named <strong>Hadith Unlocked</strong>.</p></li>
-                  <li><span>3</span><p>Paste <code>https://hadithunlocked.com/mcp</code> as the public MCP URL, create the connection, and review the discovered tools.</p></li>
+                  <li><span>3</span><p>Paste <code>{{MCP_ENDPOINT}}</code> as the public MCP URL, create the connection, and review the discovered tools.</p></li>
                   <li><span>4</span><p>Start a new chat and select Hadith Unlocked from the tools menu before asking your question.</p></li>
                 </ol>
                 <div class="mcp-platform-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Pro users can connect read/fetch MCPs in Developer Mode. Business and Enterprise/Edu access is governed by workspace settings.</div>
@@ -219,7 +219,7 @@
               <div class="accordion-body">
                 <p>In the desktop app or IDE extension, open <strong>Settings → MCP servers → Add server</strong>. Choose <strong>Streamable HTTP</strong>, enter the server address, save, and restart. Or add this to <code>~/.codex/config.toml</code>:</p>
                 <div class="mcp-code-block"><pre id="mcp-code-codex"><code>[mcp_servers.hadith_unlocked]
-url = &#34;https://hadithunlocked.com/mcp&#34;</code></pre><button class="mcp-code-copy mcp-copy-button" type="button" data-mcp-copy-target="mcp-code-codex"><i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy</span></button></div>
+url = &#34;{{MCP_ENDPOINT}}&#34;</code></pre><button class="mcp-code-copy mcp-copy-button" type="button" data-mcp-copy-target="mcp-code-codex"><i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy</span></button></div>
                 <p class="mb-2">Run <code>codex mcp list</code> to verify it, or type <code>/mcp</code> inside Codex.</p>
                 <a class="mcp-doc-link" href="https://developers.openai.com/codex/mcp" target="_blank" rel="noopener noreferrer">Official Codex MCP guide <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
               </div>
@@ -235,7 +235,7 @@ url = &#34;https://hadithunlocked.com/mcp&#34;</code></pre><button class="mcp-co
             <div id="mcp-platform-claude" class="accordion-collapse collapse" aria-labelledby="mcp-platform-claude-heading" data-bs-parent="#mcp-platforms">
               <div class="accordion-body">
                 <p>For Claude Code, run:</p>
-                <div class="mcp-code-block"><pre id="mcp-code-claude"><code>claude mcp add --transport http hadith-unlocked --scope user https://hadithunlocked.com/mcp</code></pre><button class="mcp-code-copy mcp-copy-button" type="button" data-mcp-copy-target="mcp-code-claude"><i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy</span></button></div>
+                <div class="mcp-code-block"><pre id="mcp-code-claude"><code>claude mcp add --transport http hadith-unlocked --scope user {{MCP_ENDPOINT}}</code></pre><button class="mcp-code-copy mcp-copy-button" type="button" data-mcp-copy-target="mcp-code-claude"><i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy</span></button></div>
                 <p>Then run <code>claude mcp list</code> to confirm the server is connected. In claude.ai, add the same address under <strong>Customize → Connectors</strong>; Team and Enterprise workspaces may require an admin.</p>
                 <a class="mcp-doc-link" href="https://code.claude.com/docs/en/mcp" target="_blank" rel="noopener noreferrer">Official Claude Code MCP guide <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
               </div>
@@ -254,7 +254,7 @@ url = &#34;https://hadithunlocked.com/mcp&#34;</code></pre><button class="mcp-co
                 <div class="mcp-code-block"><pre id="mcp-code-cursor"><code>{
   &#34;mcpServers&#34;: {
     &#34;hadith-unlocked&#34;: {
-      &#34;url&#34;: &#34;https://hadithunlocked.com/mcp&#34;
+      &#34;url&#34;: &#34;{{MCP_ENDPOINT}}&#34;
     }
   }
 }</code></pre><button class="mcp-code-copy mcp-copy-button" type="button" data-mcp-copy-target="mcp-code-cursor"><i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy</span></button></div>
@@ -277,7 +277,7 @@ url = &#34;https://hadithunlocked.com/mcp&#34;</code></pre><button class="mcp-co
   &#34;servers&#34;: {
     &#34;hadith-unlocked&#34;: {
       &#34;type&#34;: &#34;http&#34;,
-      &#34;url&#34;: &#34;https://hadithunlocked.com/mcp&#34;
+      &#34;url&#34;: &#34;{{MCP_ENDPOINT}}&#34;
     }
   }
 }</code></pre><button class="mcp-code-copy mcp-copy-button" type="button" data-mcp-copy-target="mcp-code-vscode"><i class="bi bi-clipboard" aria-hidden="true"></i><span>Copy</span></button></div>

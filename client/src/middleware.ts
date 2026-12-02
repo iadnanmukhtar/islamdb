@@ -1,3 +1,4 @@
+import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
 import { createMiddleware } from "@solidjs/start/middleware";
 import rules from "./shared/crawler-rules.txt?raw";
@@ -5,10 +6,12 @@ import rules from "./shared/crawler-rules.txt?raw";
 const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 export default createMiddleware({
-  async onRequest({request}) {
-    if (!["GET", "HEAD"].includes(request.method)) return;
+  async onRequest(event) {
+    const { request } = event;
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
+    if (!["GET", "HEAD"].includes(request.method)) return;
     const api = apiOrigin();
     if (path === "/feed.atom") {
       const upstream = await fetch(api + "/api/v1/publications/feed?origin=" + encodeURIComponent(url.origin), {method:request.method});

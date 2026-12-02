@@ -108,13 +108,29 @@ test("MCP overview opens connection instructions and serves the tool schema", as
   );
   await page.locator('[aria-controls="mcp-platform-codex"]').click();
   await expect(page.locator("#mcp-code-codex")).toContainText(
-    "https://hadithunlocked.com/mcp",
+    new URL("/mcp", page.url()).href,
   );
   const schema = await request.get("/mcp-server/schema.json");
   expect(schema.ok()).toBeTruthy();
-  expect(
-    (await schema.json()).tools.map((tool: { name: string }) => tool.name),
-  ).toContain("lookup_hadith_detail");
+  const catalog = await schema.json();
+  const rpc = (method: string, params: object, headers: Record<string, string> = {}) =>
+    request.post("/mcp", { headers, data: { jsonrpc: "2.0", id: 1, method, params } });
+  const handshake = await rpc("initialize", { protocolVersion: catalog.protocolVersion });
+  expect((await handshake.json()).result.serverInfo).toEqual(catalog.serverInfo);
+  const headers = { "MCP-Protocol-Version": catalog.protocolVersion };
+  const discovery = await rpc("tools/list", {}, headers);
+  expect((await discovery.json()).result.tools).toEqual(catalog.tools);
+  const lookup = await rpc("tools/call", { name: "lookup_book", arguments: { alias: "bukhari" } }, headers);
+  expect((await lookup.json()).result.structuredContent.book.alias).toBe("bukhari");
+  const pageTool = await rpc("tools/call", { name: "lookup_quran_page", arguments: { page: 2 } }, headers);
+  expect((await pageTool.json()).result.structuredContent.ayahs[0].reference).toBe("quran:2:1");
+  const searchTool = await rpc("tools/call", { name: "search_hadith", arguments: { query: "prayer", books: ["bukhari"], limit: 1 } }, headers);
+  expect((await searchTool.json()).result.structuredContent.results[0].reference).toMatch(/^bukhari:/);
+  expect((await rpc("ping", {})).status()).toBe(400);
+  expect((await rpc("ping", {}, { ...headers, Origin: "https://example.invalid" })).status()).toBe(403);
+  const preflight = await request.fetch("/mcp", { method: "OPTIONS", headers: { Origin: "https://claude.ai" } });
+  expect(preflight.status()).toBe(204);
+  expect(preflight.headers()["access-control-allow-headers"]).toContain("MCP-Protocol-Version");
 });
 test("canonical tafsir links and Quran divisions open their source passage", async ({
   request,

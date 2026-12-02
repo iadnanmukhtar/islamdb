@@ -84,7 +84,7 @@ If you use the app as a guest, your notes and reviews stay on that device. Once 
 
 ## Connect other tools
 
-You can follow new publications through the Atom feed. Sitemaps and page descriptions help search engines find public material. To explore the library with an AI assistant, the MCP guide explains how to connect your client and lists the tools it can use. [MCP guide](https://hadithunlocked.com/mcp-server)
+You can follow new publications through the Atom feed. Sitemaps and page descriptions help search engines find public material. The reader serves a read-only MCP endpoint at `/mcp`. For local clients the default URL is `http://127.0.0.1:3006/mcp`. Open `/mcp-server` on the reader for connection instructions and the tool catalog. [MCP guide](https://hadithunlocked.com/mcp-server)
 
 Developers can use the JSON API under `/api/v1` to work with the catalog, reader, search, and account features. For example, `GET /api/v1/pages/bukhari:1` returns the report and its related material, while `GET /api/v1/search?q=mercy` returns matching excerpts and links to open them in the reader. [API and search contracts](docs/PHASE-2.md)
 

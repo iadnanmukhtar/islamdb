@@ -1,6 +1,7 @@
 import { memorizationRoutes } from "./features/study/memorizationRoutes.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
+import { mcpRoutes } from "./features/mcp/routes.js";
 import { HttpError, settings as appSettings } from "./db.js";
 import { shared } from "./shared.js";
 import { initializeDomain, study } from "./features/study/studyGateway.js";
@@ -22,6 +23,7 @@ app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   });
   next();
 });
+app.use("/mcp", mcpRoutes);
 const paymentRoutes=shared("./routes/payments");
 app.post(["/api/payments/webhook","/quran/api/payments/webhook","/api/v1/payments/webhook"], initializeDomain,express.raw({type:"application/json",limit:"1mb"}),(req,res,next)=>{
   Object.assign(req,{rawBody:req.body});

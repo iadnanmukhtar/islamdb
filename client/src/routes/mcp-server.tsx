@@ -1,3 +1,4 @@
+import { getRequestEvent, isServer } from "solid-js/web";
 import { PageMetadata } from "../shared/page-metadata";
 import { onMount, createResource, createEffect } from "solid-js";
 import { json } from "../shared/data";
@@ -5,6 +6,7 @@ import markup from "../features/public-pages/mcp.html?raw";
 import "../features/public-pages/mcp.css";
 
 export default function McpOverview() {
+  const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : location.origin;
   let root!: HTMLDivElement;
   const [tools] = createResource(
     async () => (await json("/mcp-schema")).tools as { name: string }[],
@@ -48,7 +50,7 @@ export default function McpOverview() {
         class="mcp-marketing-page"
         ref={root}
         onClick={activate}
-        innerHTML={markup}
+        innerHTML={markup.replaceAll("{{MCP_ENDPOINT}}", origin + "/mcp")}
       />
     </>
   );
