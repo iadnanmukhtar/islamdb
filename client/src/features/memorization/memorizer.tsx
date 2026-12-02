@@ -1,3 +1,4 @@
+import { onSessionReady } from "../account/google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
 import { ReviewNotice } from "./review-notice";
 import { DialogHeading } from "../../shared/dialog-heading";
@@ -230,8 +231,8 @@ export default function Memorizer() {
       throw error;
     }
   }
+  onSessionReady(() => setSigned(!!auth()));
   onMount(() => {
-    setSigned(!!auth());
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) setStartingReview(false);
     };

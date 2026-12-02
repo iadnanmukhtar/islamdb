@@ -1,4 +1,4 @@
-import { createSignal } from "solid-js";
+import { batch, createEffect, createSignal, on } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
 
 type Identity = {
@@ -18,6 +18,12 @@ let checking: Promise<Row | null> | undefined;
 let signingIn = false;
 export const [signInError, setSignInError] = createSignal("");
 export const [signedInUser, setSignedInUser] = createSignal<Row | null>(null);
+
+// Refresh account-dependent data on mount and after an interactive login.
+const [signInVersion, advanceSignIn] = createSignal(0);
+export function onSessionReady(load: () => void) {
+  createEffect(on(signInVersion, () => load()));
+}
 
 export function currentUser() {
   if (!auth()) return Promise.resolve(null);
@@ -55,8 +61,10 @@ async function signIn({ credential }: { credential: string }) {
     document.cookie = "g_csrf_token=" + csrf + "; Path=/; SameSite=Strict";
     const result = await json("/login/google", "POST", { credential, g_csrf_token: csrf });
     sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: result.userId, token: result.token }));
-    setSignedInUser(result.user || { uid: result.userId });
-    location.replace(["/quran/review", "/mudhakkir"].includes(location.pathname) ? "/quran/review" : "/");
+    batch(() => {
+      setSignedInUser(result.user || { uid: result.userId });
+      advanceSignIn(version => version + 1);
+    });
   } catch (error) {
     setSignInError(error instanceof Error ? error.message : "Google sign-in failed.");
   } finally {

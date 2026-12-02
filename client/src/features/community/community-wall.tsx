@@ -1,3 +1,4 @@
+import { onSessionReady } from "../account/google-sign-in";
 import { PageMetadata, latestRevision, PageUpdated, excerpt } from "../../shared/page-metadata";
 import { publishBookPagination } from "../reader/book-pagination";
 import { SelectedFilterPills } from "../../shared/selected-filter-pills";
@@ -431,8 +432,8 @@ export function CommunityWall() {
     [composer, setComposer] = createSignal<Row>(),
     [status, setStatus] = createSignal("");
   let newPostDraft: Row | undefined;
+  onSessionReady(() => setUid(auth()?.uid || ""));
   onMount(() => {
-    setUid(auth()?.uid || "");
     if (mine()) {
       setStatus(sessionStorage.getItem("community-publication-notice") || "");
       sessionStorage.removeItem("community-publication-notice");

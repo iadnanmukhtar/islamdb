@@ -12,14 +12,13 @@ import {
   createSignal,
   For,
   onCleanup,
-  onMount,
   Show,
 } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 
 import { auth, json, load, type Row } from "../../shared/data";
 import { citationUrl, isCitation } from "../../shared/text";
-import { promptGoogleSignIn } from "../account/google-sign-in";
+import { onSessionReady, promptGoogleSignIn } from "../account/google-sign-in";
 import { Icon } from "../../shared/icon";
 import { categories } from "./community-wall";
 import { WallDialog } from "./wall-controls";
@@ -123,7 +122,7 @@ export function Writer() {
     setPost({ ...post(), [k]: v });
     changed();
   }
-  onMount(async () => {
+  onSessionReady(async () => {
     setSigned(!!auth());
     if (!auth()) return;
     void json("/community/me")

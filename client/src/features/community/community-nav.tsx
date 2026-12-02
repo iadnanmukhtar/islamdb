@@ -1,5 +1,6 @@
+import { onSessionReady } from "../account/google-sign-in";
 import { SectionNavigation } from "../../shared/section-navigation";
-import { createSignal, Show, onMount, onCleanup } from "solid-js";
+import { createSignal, Show, onCleanup } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { auth, json } from "../../shared/data";
 
@@ -16,7 +17,7 @@ export function CommunityNav() {
     go = useNavigate();
   const [count, setCount] = createSignal(0),
     [moderator, setModerator] = createSignal(false);
-  onMount(() => {
+  onSessionReady(() => {
     if (!auth()) return;
     let active = true,
       generation = 0;

@@ -1,4 +1,5 @@
-import { createSignal, onMount, Show } from "solid-js";
+import { onSessionReady } from "./google-sign-in";
+import { createSignal, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { ReaderSignInPrompt } from "./sign-in-prompt";
@@ -10,7 +11,7 @@ export function createLocationBookmarks(enabled: () => boolean) {
   const [snapshot, setSnapshot] = createSignal<Row>({});
   const [busy, setBusy] = createSignal(false);
   let revision = 0;
-  onMount(async () => {
+  onSessionReady(async () => {
     if (!enabled() || !auth()) return;
     const response = await json("/user-settings").catch(() => null);
     if (!revision && response) setSnapshot(response.settings);

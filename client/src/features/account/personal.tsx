@@ -1,6 +1,7 @@
+import { onSessionReady } from "./google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
 import { FormSwitch } from "../../shared/form-switch";
-import { For, Show, createSignal, onMount } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 import "./email-preferences.css";
 
 import { useLocation } from "@solidjs/router";
@@ -21,7 +22,8 @@ export function EmailPreferences() {
     [status, setStatus] = createSignal(""),
     [authorStatus, setAuthorStatus] = createSignal(""),
     [busy, setBusy] = createSignal(false);
-  onMount(async () => {
+  onSessionReady(async () => {
+    setStatus("");
     if (!auth()) {
       setStatus(
         "Please sign in using the account button to open your email preferences.",

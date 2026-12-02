@@ -1,3 +1,4 @@
+import { onSessionReady } from "../account/google-sign-in";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { IconButton } from "../../shared/icon-button";
@@ -6,7 +7,6 @@ import {
   Show,
   createResource,
   createSignal,
-  onMount,
   onCleanup,
 } from "solid-js";
 import { auth, json } from "../../shared/data";
@@ -33,7 +33,7 @@ export function ExplanationActions(p: {
     [status, setStatus] = createSignal(""),
     [prompt, setPrompt] = createSignal(false);
   const [reflections, setReflections] = createSignal(0);
-  onMount(() => {
+  onSessionReady(() => {
     setSigned(!!auth());
     if (p.sourceKey) { setVisible(true); return; }
     const observer = new IntersectionObserver(

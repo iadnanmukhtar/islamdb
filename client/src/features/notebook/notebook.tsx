@@ -1,4 +1,4 @@
-import { currentUser } from "../account/google-sign-in";
+import { currentUser, signedInUser } from "../account/google-sign-in";
 import { noteFingerprint } from "./note-version";
 import { cacheNotes } from "./notebook-cache";
 import { NotebookLanding } from "./notebook-landing";
@@ -45,7 +45,7 @@ export default function Notebook(
   function close() {
     ++routeGeneration;
     const syncing =
-      current()?.dirty && auth() && navigator.onLine
+      current()?.dirty && accountOwnsNotebook() && navigator.onLine
         ? pendingWrite.then(flush)
         : pendingWrite;
     expand(false);
@@ -65,7 +65,7 @@ export default function Notebook(
       });
   }
   function open(note?: Row) {
-    if (current()?.dirty && auth() && navigator.onLine)
+    if (current()?.dirty && accountOwnsNotebook() && navigator.onLine)
       void pendingWrite.then(flush).catch((e) => setStatus(e.message));
     setStatus("");
     if (note) setCurrent(note);
@@ -81,7 +81,7 @@ export default function Notebook(
     }
     const request = ++routeGeneration;
     let note = (await db.notes.get([owner(), selected.source_key])) || selected;
-    if (auth() && navigator.onLine && (!note.dirty || note.conflict)) {
+    if (accountOwnsNotebook() && navigator.onLine && (!note.dirty || note.conflict)) {
       try {
         const { note: remote } = await json(
           "/study/notes?source=" + encodeURIComponent(selected.source_key),
@@ -135,8 +135,22 @@ export default function Notebook(
   const [editing, setEditing] = createSignal(!!props.source || !!loc.search);
   const [back, setBack] = createSignal<Row[]>([]);
   const title = createMemo(() => current()?.title || "");
+  function accountOwnsNotebook() {
+    return !!owner() && owner() === auth()?.uid;
+  }
+  // Keep an open device draft under its original owner until the editor closes.
+  createEffect(() => {
+    const uid = signedInUser()?.uid;
+    if (uid && owner() === "device" && !editing()) {
+      setList([]);
+      setOwner(uid);
+      void refresh().catch(e => setStatus(e.message));
+    }
+  });
   async function refresh() {
-    setList(await db.notes.where("owner").equals(owner()).toArray());
+    const uid = owner();
+    const notes = await db.notes.where("owner").equals(uid).toArray();
+    if (owner() === uid) setList(notes);
   }
   function blank(text = "", name = "") {
     setCurrent({
@@ -151,7 +165,7 @@ export default function Notebook(
     });
   }
   async function pull(page = 0) {
-    if (!auth()) return;
+    if (!accountOwnsNotebook()) return;
     const r = await json("/study/notes?offset=" + page);
     await cacheNotes(owner(), r.notes);
     setOffset(page);
@@ -295,7 +309,7 @@ export default function Notebook(
       savedOnDevice = true;
       await refresh();
       setStatus("Saved on this device.");
-      if (auth() && navigator.onLine) {
+      if (accountOwnsNotebook() && navigator.onLine) {
         await flush();
         if (current()?.conflict) return false;
         setStatus("Synced to your notebook.");
@@ -315,7 +329,7 @@ export default function Notebook(
     let note: Row | undefined;
     if (key) {
       note = await db.notes.get([owner(), key]);
-      if (auth() && navigator.onLine && !note?.dirty) {
+      if (accountOwnsNotebook() && navigator.onLine && !note?.dirty) {
         const result = await json(
           "/study/notes?source=" +
             encodeURIComponent(key) +
@@ -332,7 +346,7 @@ export default function Notebook(
       note = (await db.notes.where("owner").equals(owner()).toArray()).find(
         (n) => n.title === name,
       );
-      if (!note && auth() && navigator.onLine) {
+      if (!note && accountOwnsNotebook() && navigator.onLine) {
         const r = await json("/study/notes?q=" + encodeURIComponent(name));
         note = r.notes.find((n: Row) => n.title === name);
       }
@@ -387,7 +401,7 @@ export default function Notebook(
       setOwner(auth()?.uid || "device");
       await refresh();
 
-      if (auth() && navigator.onLine && list().some((note) => note.dirty))
+      if (accountOwnsNotebook() && navigator.onLine && list().some((note) => note.dirty))
         await flush();
     })().catch((e) => setStatus(e.message));
   });
@@ -412,7 +426,7 @@ export default function Notebook(
     onCleanup(() => {
       active = false;
     });
-    if (name && auth() && navigator.onLine) {
+    if (name && accountOwnsNotebook() && navigator.onLine) {
       const search = setTimeout(
         () =>
           void json("/study/notes?q=" + encodeURIComponent("[[" + name + "]]"))
@@ -433,7 +447,7 @@ export default function Notebook(
   let timer: ReturnType<typeof setTimeout>;
   onCleanup(() => {
     clearTimeout(timer);
-    if (current()?.dirty && auth() && navigator.onLine)
+    if (current()?.dirty && accountOwnsNotebook() && navigator.onLine)
       void flush().catch(() => {});
   });
   function update(field: string, value: any) {
@@ -464,7 +478,7 @@ export default function Notebook(
       .then(async () => {
         const baseHash = await base;
         await db.transaction("rw", db.notes, async () => {
-          const saved = await db.notes.get([owner(), note.source_key]);
+          const saved = await db.notes.get([note.owner, note.source_key]);
           // A save response may have landed between this input event and its
           // IndexedDB write. Only inherit a revision from our own edit chain.
           const ownSave =
@@ -495,7 +509,7 @@ export default function Notebook(
       .then(async () => {
         if (current()?.edit !== note.edit) return;
         setStatus("Saved on this device.");
-        if (auth() && navigator.onLine)
+        if (accountOwnsNotebook() && navigator.onLine)
           timer = setTimeout(
             () =>
               flush()
@@ -558,7 +572,7 @@ export default function Notebook(
               async () => {
                 const saved =
                   (await db.notes.get([owner(), note.source_key])) || note;
-                if (auth() && saved.version)
+                if (accountOwnsNotebook() && saved.version)
                   await json("/study/notes", "DELETE", saved);
                 await db.notes.delete([owner(), note.source_key]);
               },

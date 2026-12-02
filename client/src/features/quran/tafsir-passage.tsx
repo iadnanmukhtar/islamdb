@@ -1,3 +1,4 @@
+import { onSessionReady } from "../account/google-sign-in";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { segmentLoader } from "../admin/reader-refresh";
@@ -134,7 +135,7 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
     [signed, setSigned] = createSignal(false);
   const [prompt, setPrompt] = createSignal(false);
   const printId = "tafsir-print-" + d.surah + "-" + d.start;
-  onMount(() => setSigned(!!auth()));
+  onSessionReady(() => setSigned(!!auth()));
   return (
     <section class="tafsir-passage" data-passage-url={d.canonicalHref}>
       <Show when={!sameChapter()}><QuranSurahHeading chapter={d.chapter} surah={d.surah} /></Show>

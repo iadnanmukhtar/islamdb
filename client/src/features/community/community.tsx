@@ -1,10 +1,11 @@
+import { onSessionReady } from "../account/google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
 import { CommunityReading } from "./community-reading";
 import { CommunityWall } from "./community-wall";
 import { SignInButton } from "../account/sign-in-button";
 import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
-import { For, Show, onMount, createResource, createSignal } from "solid-js";
+import { For, Show, createResource, createSignal } from "solid-js";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";
 
 import { HttpStatusCode } from "@solidjs/start";
@@ -49,7 +50,7 @@ export default function Community() {
 function CommunityDetail() {
   const loc = useLocation(),
     [ready, setReady] = createSignal(false);
-  onMount(() => setReady(!!auth()));
+  onSessionReady(() => setReady(!!auth()));
   const profile = () => /^\/community\/@[^/]+$/.test(loc.pathname),
     write = () => loc.pathname === "/community/write";
   const [res, { refetch }] = createResource(

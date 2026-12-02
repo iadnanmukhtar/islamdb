@@ -1,4 +1,5 @@
-import { createSignal, For, onMount, Show } from "solid-js";
+import { onSessionReady } from "../account/google-sign-in";
+import { createSignal, For, Show } from "solid-js";
 import { auth, type Row } from "../../shared/data";
 import { memory, reviewAction, stages } from "./review-session";
 import { GuideDialog } from "./memorization-guide";
@@ -23,7 +24,7 @@ export function createPracticeAssessment(
         (await memory("/surahs/states?surahs=" + surahs.join(","))).surahs,
       );
   }
-  onMount(() => {
+  onSessionReady(() => {
     if (auth()) {
       setSigned(true);
       void action.run(refresh);

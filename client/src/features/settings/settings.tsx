@@ -13,7 +13,7 @@ import {
 } from "solid-js";
 
 import { useLocation } from "@solidjs/router";
-import { currentUser, signedInUser } from "../account/google-sign-in";
+import { onSessionReady, currentUser, signedInUser } from "../account/google-sign-in";
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { BookHeadingRail } from "../reader/book-heading-rail";
@@ -203,8 +203,8 @@ export function Settings() {
     }
     setFull(localStorage.getItem("islamdb-settings-view") === "full");
     setMounted(true);
-    void currentUser().then(refresh).catch((e) => setStatus(e.message));
   });
+  onSessionReady(() => void currentUser().then(refresh).catch((e) => setStatus(e.message)));
   createEffect(() => {
     if (loc.hash === "#settings-email-section")
       setOpened((prev) => [...new Set([...prev, "email"])]);

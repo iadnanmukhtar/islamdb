@@ -1,13 +1,13 @@
 import { ReviewNotice } from "./review-notice";
 import { useLocation } from "@solidjs/router";
-import { createSignal, For, onMount, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Icon } from "../../shared/icon";
 import reviewCore, { type ReviewGrade } from "@hadithdb/quran-review-core";
 import { auth, type Row } from "../../shared/data";
 import { memory, openNext, reviewAction, sessionPath } from "./review-session";
 import { GuideDialog } from "./memorization-guide";
-import { promptGoogleSignIn } from "../account/google-sign-in";
+import { promptGoogleSignIn, onSessionReady } from "../account/google-sign-in";
 
 export function createRecall(
   reference: string,
@@ -38,6 +38,7 @@ export function createRecall(
       setGuest(true);
       return;
     }
+    setGuest(false);
     try {
       const data = await memory(
         "/review/active/" +
@@ -55,7 +56,7 @@ export function createRecall(
       else throw err;
     }
   }
-  onMount(() => void action.run(restore));
+  onSessionReady(() => void action.run(restore));
   const targets = () => (attempt()?.passage?.refs || [reference]) as string[];
   const prefix = () => sessionPath(attempt()!.session_id);
   async function grade(grade: ReviewGrade) {

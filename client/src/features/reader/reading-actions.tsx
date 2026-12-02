@@ -1,3 +1,4 @@
+import { onSessionReady } from "../account/google-sign-in";
 import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { IconButton } from "../../shared/icon-button";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
@@ -11,7 +12,6 @@ import {
   createEffect,
   on,
   createResource,
-  onMount,
   onCleanup,
   Show,
 } from "solid-js";
@@ -74,7 +74,7 @@ export function ReadingActions(p: {
       else signInPrompt();
     },
   ));
-  onMount(() => {
+  onSessionReady(() => {
     setSigned(!!auth());
     if (!auth()) return;
     const syncBookmarks = (e: Event) => setBookmarkSettings((e as CustomEvent<Row>).detail);

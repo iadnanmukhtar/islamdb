@@ -1,7 +1,8 @@
+import { onSessionReady } from "./google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { PagePending } from "../../shared/page-pending";
-import { For, Show, createSignal, onMount } from "solid-js";
+import { For, Show, createSignal } from "solid-js";
 
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
@@ -167,7 +168,7 @@ export function Bookmarks() {
     }
     setItems(list);
   }
-  onMount(() => refresh().catch((e) => setError(e.message)));
+  onSessionReady(() => refresh().catch((e) => setError(e.message)));
   async function remove(item?: Bookmark) {
     if (busy()) return;
     setBusy(true);

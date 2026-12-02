@@ -45,12 +45,20 @@ test("Google credentials establish a session and sign-out restores the guest hea
   });
   const calls: string[] = [];
   page.on("console", msg => calls.push(msg.text()));
-  await page.goto("/quran");
+  const path = "/quran?lang=en#library";
+  await page.goto(path);
   await page.getByRole("button", { name: "Sign in with Google" }).click();
   await expect.poll(() => calls.filter(call => call.startsWith("prompt:")).length).toBe(1);
-  await expect(page).toHaveURL(/\/quran$/);
+  const position = await page.evaluate(() => {
+    document.documentElement.style.scrollBehavior = "auto";
+    window.scrollTo(0, 220);
+    return { y: window.scrollY, documentStart: performance.timeOrigin };
+  });
+  expect(position.y).toBeGreaterThan(0);
+  const url = page.url();
   await page.evaluate(() => (window as any).signIn({ credential: "test-credential" }));
-  await expect(page).toHaveURL(url => url.pathname === "/");
+  await expect(page).toHaveURL(url);
+  expect(await page.evaluate(() => ({ y: window.scrollY, documentStart: performance.timeOrigin }))).toEqual(position);
   await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();
   const photo = page.locator(".site-account-trigger .account-avatar");
   await expect(photo).toHaveAttribute("src", user.photo);

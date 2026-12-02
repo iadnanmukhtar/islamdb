@@ -1,9 +1,11 @@
 import "./sign-in-prompt.css";
-import { onCleanup, onMount } from "solid-js";
+import { signedInUser } from "./google-sign-in";
+import { createEffect, onCleanup, onMount } from "solid-js";
 import { Icon } from "../../shared/icon";
 import { SignInButton } from "./sign-in-button";
 
 export function ReaderSignInPrompt(p: { close: () => void; reason?: string }) {
+  createEffect(() => { if (signedInUser()) p.close(); });
   onMount(() => {
     const timeout = setTimeout(p.close, 4500);
     onCleanup(() => clearTimeout(timeout));
