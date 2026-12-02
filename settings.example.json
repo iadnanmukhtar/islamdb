@@ -1,0 +1,120 @@
+{
+  "sharedRoot": "../hadithdb",
+  "server": {
+    "host": "127.0.0.1",
+    "apiPort": 3005,
+    "readerPort": 3006
+  },
+  "site": {
+    "name": "Example Library",
+    "shortName": "Library",
+    "desc": "Example study library",
+    "email": "contact@example.org",
+    "url": "https://reader.example",
+    "quranUrl": "https://reader.example/quran",
+    "urlLocal": "http://localhost:3006",
+    "quranUrlLocal": "http://localhost:3006/quran"
+  },
+  "blog": {
+    "url": "https://reader.example/blog",
+    "itemsPerPage": 5
+  },
+  "publication": {
+    "websubHub": ""
+  },
+  "mysql": {
+    "connectionLimit": 6,
+    "connection": {
+      "host": "127.0.0.1",
+      "database": "",
+      "user": "",
+      "password": ""
+    }
+  },
+  "search": {
+    "itemsPerPage": 50,
+    "domain": "",
+    "username": "",
+    "password": "",
+    "queryTimeoutMs": 5000,
+    "graderDictionaryEnabled": false,
+    "reindex": false
+  },
+  "meilisearch": {
+    "host": "",
+    "index": "islamdb_v1",
+    "searchKey": "",
+    "writeKey": "",
+    "batchSize": 200,
+    "timeoutMs": 30000
+  },
+  "upstreams": {
+    "tajwidUrl": "https://api.quran.com/api/v4/quran/verses/uthmani_tajweed",
+    "announcementsUrl": "https://masjidal.com/api/v2/masjids/YOUR_MASJID_ID?expand=slideshow,announcements"
+  },
+  "google": {
+    "clientId": "",
+    "clientSecret": "",
+    "projectNumber": "",
+    "apiKey": "",
+    "driveTokenKey": "",
+    "analyticsTagId": "",
+    "quranAnalyticsTagId": ""
+  },
+  "smtp": {
+    "host": "",
+    "port": 587,
+    "secure": false,
+    "from": "",
+    "to": "",
+    "auth": {
+      "user": "",
+      "pass": ""
+    }
+  },
+  "openAI": {
+    "model": "",
+    "key": ""
+  },
+  "deepSeek": {
+    "model": "",
+    "key": ""
+  },
+  "payments": {
+    "enabled": false,
+    "currency": "usd",
+    "defaultLanguage": "en",
+    "stripe": {
+      "publishableKey": "",
+      "secretKey": "",
+      "mode": "test",
+      "liveModeOnly": false
+    },
+    "packages": [
+      {
+        "id": "example",
+        "label": "Example package",
+        "points": 100,
+        "amount": 100
+      }
+    ],
+    "content": {
+      "translationModel": "",
+      "englishTranslationModel": "",
+      "translateMinimumPoints": 1,
+      "fixMinimumPoints": 1,
+      "translatePointsPer1000Words": 1,
+      "fixPointsPer1000Words": 1,
+      "tafsirTranslationsEnabled": false,
+      "adminOnly": true
+    },
+    "autoRecharge": {
+      "enabled": false,
+      "thresholdPoints": 0,
+      "packageId": "example"
+    },
+    "admin": {
+      "testAmount": 100
+    }
+  }
+}

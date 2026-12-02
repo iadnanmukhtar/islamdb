@@ -36,3 +36,5 @@ GEMINI.md
 .github/agents/
 .github/prompts/
 .github/skills/
+
+/settings.json
