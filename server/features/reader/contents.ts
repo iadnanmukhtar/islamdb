@@ -92,8 +92,9 @@ export async function contents(
         )[0],
       )
     : null;
+  const checkIntroduction = owner.type === "hadith" && parts.length === 1 && Number(parts[0]) === 0;
   const headings = await list(
-    `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ${owner.type === "hadith" && parts.length === 1 ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id`,
+    `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ${checkIntroduction ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id`,
     [...args, parts.length + 1],
     page,
   );
@@ -157,7 +158,7 @@ export async function contents(
     if (parts.length === 1 && !chapterOpening) {
       const [first] = await rows(
         `SELECT t.h1,t.h2,t.level,t.count FROM toc t WHERE t.bookId=? AND t.h1=? AND t.level=2
-         AND t.h2>=1 AND ${readingHeading} ORDER BY t.ordinal,t.id LIMIT 1`,
+         AND t.h2>=1 ${Number(heading.h1) === 0 ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id LIMIT 1`,
         args,
       );
       if (Number(first?.count) > 0) canonical = headingPath(alias, first);
