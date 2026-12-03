@@ -143,15 +143,19 @@ The ID is the SQL primary key. A targeted run also removes the document if the r
 
 ### Updating the production PM2 services
 
-On the production server, run this from any directory:
+On Ubuntu, keep using the existing `deploy-islamdb` command. After pulling the first revision that contains `scripts/deploy-production.sh`, point the installed command at the versioned script once:
 
 ```sh
-git -C ~/islamdb pull --ff-only && ~/islamdb/scripts/deploy-production.sh
+ln -sfn ~/islamdb/scripts/deploy-production.sh ~/bin/deploy-islamdb
 ```
 
-The command archives a single IslamDB commit, installs from both lockfiles, and loads the built API and native review and image libraries before switching releases.
+To deploy the latest revision from any directory:
 
-The deployment script builds the pulled commit in a separate directory, restarts the API and reader, and checks both before reporting success. It restores the previous release if the new services fail verification. Use `~/islamdb/scripts/deploy-production.sh --check` to build without activating. The script source is `scripts/deploy-production.sh`.
+```sh
+git -C ~/islamdb pull --ff-only && ~/bin/deploy-islamdb
+```
+
+To build and preflight the checked-out revision without activating it, run `~/bin/deploy-islamdb --check`. The script stages a single commit, installs from both lockfiles, and verifies that the API, Quran review binding, and image library load. On activation it verifies the API and reader and restores the previous release if readiness fails.
 
 ## Source layout
 
