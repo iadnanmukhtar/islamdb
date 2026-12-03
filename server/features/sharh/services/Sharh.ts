@@ -1,6 +1,6 @@
 import mysql from "mysql";
 import SharhBooks from "./SharhBooks.js";
-import Utils from "../../reader/services/Utils.js";
+import { cachedSharhSequence } from "../../../http/readerCache.js";
 
 
 import sharhDisplayName from "./SharhDisplayName.js";
@@ -8,10 +8,10 @@ import runtime from "../../../runtime.js";
 
 import type { RowDataPacket } from "mysql2";
 type Book = typeof runtime.books[number];
-type Passage = RowDataPacket & {reference: string; kind: string; source_alias: string; id: number};
+type Passage = RowDataPacket & {reference: string; kind: string; id: number};
 type Entry = Omit<RowDataPacket,"constructor">;
 
-const navigationBuilds = new Map<string,Promise<Passage[]>>();
+
 
 
 function passageUrl(book: Book, reference: string | number, kind = 'hadith') {
@@ -72,9 +72,8 @@ async function buildReaderSequence(book: Book) {
 	// Multiple commentary passages on a narration share one reader page.
 	// Select explicit and inherited ownership separately so MySQL can seek by
 	// book_id or mapping source_id before visiting the passage text and links.
-	const rows = await runtime.query<Passage>(`SELECT * FROM (SELECT h.id, 'hadith' AS kind, CONCAT(hb.alias, ':', h.num) AS reference,
-		MIN(source.ordinal) AS book_order, MIN(source.id) AS source_id, MIN(source.alias) AS source_alias,
-		MIN(h.bookId) AS physical_book_id, GROUP_CONCAT(DISTINCT source.id ORDER BY source.id) AS source_ids, NULL AS toc_id,
+	const rows = await runtime.query<Passage>(`SELECT id,kind,reference FROM (SELECT h.id, 'hadith' AS kind, CONCAT(hb.alias, ':', h.num) AS reference,
+		MIN(source.ordinal) AS book_order, MIN(source.id) AS source_id,
 		MIN(COALESCE(hv.num0, h.num0)) AS number_order,
 		MIN(t.h1) AS h1_order, MIN(COALESCE(t.h2,0)) AS h2_order, MIN(COALESCE(t.h3,0)) AS h3_order, 1 AS content_order
 		FROM (${contentsEntries(book, 'hadith')}) hs JOIN hadiths h ON h.id=hs.hadith_id
@@ -86,8 +85,8 @@ async function buildReaderSequence(book: Book) {
 		GROUP BY h.id, hb.alias, h.num
 		UNION ALL
 		SELECT hs.id, 'heading' AS kind, CAST(hs.id AS CHAR) AS reference,
-		source.ordinal AS book_order, source.id AS source_id, source.alias AS source_alias,
-		source.id AS physical_book_id, CAST(source.id AS CHAR) AS source_ids, t.id AS toc_id, COALESCE(hs.ordinal,0) AS number_order,
+		source.ordinal AS book_order, source.id AS source_id,
+		COALESCE(hs.ordinal,0) AS number_order,
 		t.h1 AS h1_order, COALESCE(t.h2,0) AS h2_order, COALESCE(t.h3,0) AS h3_order, 0 AS content_order
 		FROM (${contentsEntries(book, 'heading')}) hs JOIN toc t ON t.id=hs.toc_id JOIN books source ON source.id=t.bookId
 		) reader_entries WHERE EXISTS (SELECT 1 FROM books sb WHERE sb.id=${mysql.escape(book.id)} AND sb.type='sharh')
@@ -96,32 +95,7 @@ async function buildReaderSequence(book: Book) {
 }
 
 async function readerSequence(book: Book) {
-	const cachedFile = Utils.cacheFileFromFilename('_reader-sequence', 'json', book.alias, 'sharh');
-	const read = (): Passage[] | null => {
-		if (!Utils.diskCacheEnabled()) return null;
-		try {
-			const value = JSON.parse(Utils.readCachedTextFile(cachedFile));
-			return value.version === 1 && value.bookId === Number(book.id) && Array.isArray(value.rows) ? value.rows : null;
-		} catch (_) { return null; }
-	};
-	const cached = read();
-	if (cached) return cached;
-	const inFlight = navigationBuilds.get(cachedFile);
-	if (inFlight) return inFlight;
-	
-	const pending = (async () => {
-		const rows = await buildReaderSequence(book);
-		if (Utils.diskCacheEnabled()) {
-			const aliases = new Set([book.alias, ...rows.map(row => row.source_alias),
-				...rows.filter(row => row.kind === 'hadith').map(row => row.reference.split(':')[0])].filter(Boolean));
-			await Utils.indexCachedItem([...aliases].flatMap(alias => [alias, `book:${alias}`]), cachedFile);
-			Utils.writeCachedTextFile(cachedFile, JSON.stringify({ version: 1, bookId: Number(book.id), rows }));
-		}
-		return rows;
-	})();
-	navigationBuilds.set(cachedFile, pending);
-	try { return await pending; }
-	finally { if (navigationBuilds.get(cachedFile) === pending) navigationBuilds.delete(cachedFile); }
+	return cachedSharhSequence(Number(book.id), () => buildReaderSequence(book));
 }
 
 async function readerNavigation({ book, owner, entry, kind }: {book: Book; owner: Entry; entry: Entry; kind: string}) {

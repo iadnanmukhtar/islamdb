@@ -54,10 +54,20 @@ export async function invalidateReaderCache() {
 // Fixed slots bound storage even for arbitrary page ranges and pagination. A lease
 // coalesces builders across API workers. Its token also fences a pre-edit build.
 export async function cachedReader<T>(identity: unknown[], build: () => Promise<T>): Promise<T> {
+  const hash = createHash("sha256").update(JSON.stringify(["reader-v1", ...identity])).digest();
+  return cachedSlot(hash.readUInt32BE() % 4096, hash.toString("hex"), build, slotBytes, ttl);
+}
+
+// Catalog IDs reserve one slot per commentary work, including books larger than a page slot.
+// Reader edits rotate the same generation that fences concurrent page builds.
+export function cachedSharhSequence<T>(bookId: number, build: () => Promise<T>): Promise<T> {
+  if (!Number.isSafeInteger(bookId) || bookId < 1) return build();
+  return cachedSlot(-bookId, "sharh-sequence-v1", build, Infinity, 24 * 60 * 60_000);
+}
+
+async function cachedSlot<T>(slot: number, digest: string, build: () => Promise<T>, maxBytes: number, lifetime: number): Promise<T> {
   const request = queryRequest.getStore();
   if (request?.freshReader) return build();
-  const hash = createHash("sha256").update(JSON.stringify(["reader-v1", ...identity])).digest();
-  const digest = hash.toString("hex"), slot = hash.readUInt32BE() % 4096;
   const owner = randomUUID();
   const metrics = request && (request.readerCache ??= []);
   let db: Store;
@@ -106,8 +116,8 @@ export async function cachedReader<T>(identity: unknown[], build: () => Promise<
     const data = await pending;
     try {
       const body = await compress(JSON.stringify(data));
-      if (body.length <= slotBytes) {
-        await statement(db, "UPDATE reader SET body=?,until=?,owner=NULL WHERE slot=? AND owner=?", [body,Date.now()+ttl,slot,owner]);
+      if (body.length <= maxBytes) {
+        await statement(db, "UPDATE reader SET body=?,until=?,owner=NULL WHERE slot=? AND owner=?", [body,Date.now()+lifetime,slot,owner]);
         stored = true;
       }
     } catch (error) { logFailure("Reader disk cache write failed", error); }
