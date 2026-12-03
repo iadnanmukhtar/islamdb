@@ -1,5 +1,5 @@
 import { batch, createEffect, createSignal, on } from "solid-js";
-import { auth, json, type Row } from "../../shared/data";
+import { auth, json, request, sessionKey, type Row } from "../../shared/data";
 
 type Identity = {
   initialize(options: Record<string, unknown>): void;
@@ -25,13 +25,43 @@ export function onSessionReady(load: () => void) {
   createEffect(on(signInVersion, () => load()));
 }
 
+async function persistentToken(token: string) {
+  if (!token.startsWith("hdb1.")) return token;
+  const { data } = await request("/login/persistent", "POST", undefined, {
+    headers: { Authorization: "Bearer " + token },
+  });
+  return data.token as string;
+}
+
+function clearSession() {
+  // Record the logout so another tab cannot restore an old tab-scoped session.
+  localStorage.setItem(sessionKey, "null");
+  sessionStorage.removeItem(sessionKey);
+  setSignedInUser(null);
+}
+
 export function currentUser() {
-  if (!auth()) return Promise.resolve(null);
-  return checking ??= json("/login/session").then(({ user }) => {
-    if (!user) sessionStorage.removeItem("islamdb-session");
-    setSignedInUser(user);
-    return user;
-  }).finally(() => { checking = undefined; });
+  const session = auth();
+  if (!session) return Promise.resolve(null);
+  return checking ??= (async () => {
+    let token = session.token;
+    try {
+      const upgraded = await persistentToken(token);
+      if (auth()?.token !== token) return null;
+      if (upgraded !== token) {
+        token = upgraded;
+        localStorage.setItem(sessionKey, JSON.stringify({ ...session, token }));
+      }
+      const { user } = await json("/login/session");
+      if (auth()?.token !== token) return null;
+      if (!user) clearSession();
+      setSignedInUser(user);
+      return user;
+    } catch (error) {
+      if ((error as { status?: number }).status === 401 && auth()?.token === token) clearSession();
+      throw error;
+    }
+  })().finally(() => { checking = undefined; });
 }
 
 export function loadGoogleServices() {
@@ -60,7 +90,8 @@ async function signIn({ credential }: { credential: string }) {
     const csrf = crypto.randomUUID();
     document.cookie = "g_csrf_token=" + csrf + "; Path=/; SameSite=Strict";
     const result = await json("/login/google", "POST", { credential, g_csrf_token: csrf });
-    sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: result.userId, token: result.token }));
+    const token = await persistentToken(result.token);
+    localStorage.setItem(sessionKey, JSON.stringify({ uid: result.userId, token }));
     batch(() => {
       setSignedInUser(result.user || { uid: result.userId });
       advanceSignIn(version => version + 1);
@@ -99,7 +130,17 @@ export function setAccountEditMode(enabled: boolean) {
     : "editMode=; Path=/; SameSite=Lax; Max-Age=0";
 }
 
-export function signOut() {
+export async function signOut() {
+  try {
+    await json("/login/logout", "POST");
+  } catch {
+    setSignInError("Sign-out could not finish. Please try again.");
+    return;
+  }
   try { identity()?.disableAutoSelect(); }
-  finally { sessionStorage.removeItem("islamdb-session"); setAccountEditMode(false); location.replace(["/quran/review", "/mudhakkir"].includes(location.pathname) ? "/quran/review" : "/"); }
+  finally {
+    clearSession();
+    setAccountEditMode(false);
+    location.replace(["/quran/review", "/mudhakkir"].includes(location.pathname) ? "/quran/review" : "/");
+  }
 }

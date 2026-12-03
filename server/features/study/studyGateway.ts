@@ -1,3 +1,4 @@
+import { accountSessions } from "./accountSessions.js";
 import { refreshBookCatalog } from "../library/books.js";
 import { contentEditing } from "../reader/contentEditing.js";
 import { memorizationRoutes } from "./memorizationRoutes.js";
@@ -46,6 +47,7 @@ study.use(
   express.urlencoded({ extended: false, limit: "1mb" }),
   shared("cookie-parser")(),
 );
+study.use("/login", accountSessions);
 const adminAccess = shared("./lib/AdminAccess");
 study.get("/account/admin-link", adminAccess.privateResponse, adminAccess.authorize, (_req, res) => {
   res.json({ href: "/admin" });

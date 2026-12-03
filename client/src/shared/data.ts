@@ -19,8 +19,16 @@ class Library extends Dexie {
   }
 }
 export const db = new Library();
+export const sessionKey = "islamdb-session";
 export function auth() {
-  return JSON.parse(sessionStorage.getItem("islamdb-session") || "null") as {
+  if (isServer) return null;
+  const saved = localStorage.getItem(sessionKey);
+  const legacy = sessionStorage.getItem(sessionKey);
+  if (legacy !== null) {
+    if (saved === null) localStorage.setItem(sessionKey, legacy);
+    sessionStorage.removeItem(sessionKey);
+  }
+  return JSON.parse(saved ?? legacy ?? "null") as {
     uid: string;
     token: string;
   } | null;
@@ -34,7 +42,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
       headers.set(name, value);
   }
   const session = !isServer && auth();
-  if (session) headers.set("Authorization", "Bearer " + session.token);
+  if (session && !headers.has("Authorization")) headers.set("Authorization", "Bearer " + session.token);
   if (body !== undefined) headers.set("Content-Type", "application/json");
   const origin = isServer
     ? apiOrigin()
@@ -53,7 +61,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     throw error;
   }
 }
-export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache">) {
+export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   const res = await fetchApi(path, method, body, options);
   const data = await res.json();
   if (!res.ok)

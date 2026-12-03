@@ -37,10 +37,14 @@ test("Google credentials establish a session and sign-out restores the guest hea
     const { credential, g_csrf_token } = route.request().postDataJSON();
     expect(credential).toBe("test-credential");
     expect(await route.request().headerValue("cookie")).toContain("g_csrf_token=" + g_csrf_token);
-    await route.fulfill({ json: { user, userId: user.uid, token: "local-session" } });
+    await route.fulfill({ json: { user, userId: user.uid, token: "hdb1.fixture" } });
   });
-  await page.route("**/api/v1/login/session", async route => {
-    expect(await route.request().headerValue("authorization")).toBe("Bearer local-session");
+  await page.route("**/api/v1/login/persistent", async route => {
+    expect(await route.request().headerValue("authorization")).toBe("Bearer hdb1.fixture");
+    await route.fulfill({ json: { token: "islamdb1.fixture" } });
+  });
+  await page.context().route("**/api/v1/login/session", async route => {
+    expect(await route.request().headerValue("authorization")).toBe("Bearer islamdb1.fixture");
     await route.fulfill({ json: { user } });
   });
   const calls: string[] = [];
@@ -65,12 +69,21 @@ test("Google credentials establish a session and sign-out restores the guest hea
   await expect.poll(() => photo.evaluate(el => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(photo).toBeVisible();
+  const otherTab = await page.context().newPage();
+  await mockGoogle(otherTab);
+  await otherTab.goto("/about");
+  await expect(otherTab.getByRole("button", { name: "Profile menu" })).toBeVisible();
+  await page.route("**/api/v1/login/logout", async route => {
+    expect(await route.request().headerValue("authorization")).toBe("Bearer islamdb1.fixture");
+    await route.fulfill({ json: { status: 200 } });
+  });
   await page.goto("/books");
   await page.getByRole("button", { name: "Profile menu" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(url => url.pathname === "/");
   await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
-  expect(await page.evaluate(() => sessionStorage.getItem("islamdb-session"))).toBeNull();
+  await expect(otherTab.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("islamdb-session")!))).toBeNull();
 });
 
 test("old account URLs lead home without showing an account page", async ({page}) => {

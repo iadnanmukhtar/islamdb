@@ -28,6 +28,9 @@ try {
     "_content_language", ".commandSearch.term.hadith", ".commandSearch.term.quran",
   ]);
 } catch { /* Some browsers disable storage. */ }
+window.addEventListener("storage", event => {
+  if (event.storageArea === localStorage && (event.key === "islamdb-session" || event.key === null)) location.reload();
+});
 mount(() => <StartClient />, document.getElementById("app")!);
 if (import.meta.env.PROD && "serviceWorker" in navigator)
   navigator.serviceWorker.register("/sw.js").catch(() => {});
