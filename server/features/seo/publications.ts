@@ -1,12 +1,9 @@
-import { blogUrl } from "../community/articles.js";
-import communityPostIdentity from "../community/services/CommunityPostIdentity.js";
-import communityName from "../community/services/CommunityName.js";
+import { publicationItems } from "./publicationItems.js";
 import { logFailure } from "../../logFailure.js";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { HttpError, rows, settings } from "../../db.js";
-import { publicPosts, published } from "../search/sources.js";
+import { HttpError, settings } from "../../db.js";
 
 function escapeXml(value: string) {
   return value.replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "")
@@ -20,19 +17,15 @@ export async function publicationFeed(requestOrigin?: unknown) {
   if (!url || !["http:", "https:"].includes(url.protocol)) throw new HttpError(400, "Invalid feed origin");
   const topic = url.origin + "/feed.atom";
   const hub = publication.websubHub;
-  const items = await rows(`SELECT p.id,p.guid,l.slug,a.handle,a.name,a.custom_name,
-    p.public_title,p.public_subtitle,p.published_at,COALESCE(p.public_updated_at,p.published_at) updated
-    FROM ${publicPosts} WHERE ${published} AND p.published_at IS NOT NULL
-    ORDER BY updated DESC,p.id DESC LIMIT 100`);
+  const items = await publicationItems();
   const updated = (date: Date) => date.toISOString();
   const entries = items.map(row => {
-    const path = row.slug ? blogUrl(row.slug) : communityPostIdentity.url(row);
-    const href = escapeXml(new URL(path, url.origin).href);
-    const author = communityName(row.name,row.custom_name) || row.handle;
-    return `<entry><id>${href}</id><link rel="alternate" href="${href}"/>
-<title>${escapeXml(row.public_title || "Article")}</title><author><name>${escapeXml(author)}</name></author>
-<published>${updated(row.published_at)}</published><updated>${updated(row.updated)}</updated>
-<summary>${escapeXml(row.public_subtitle || row.public_title || "Article")}</summary></entry>`;
+    const href = escapeXml(new URL(row.path, url.origin).href);
+    const id = escapeXml(new URL(row.key, url.origin).href);
+    return `<entry><id>${id}</id><link rel="alternate" href="${href}"/>
+<category term="${row.category}"/><title>${escapeXml(row.title)}</title><author><name>${escapeXml(row.author)}</name></author>
+<published>${updated(row.published)}</published><updated>${updated(row.updated)}</updated>
+<summary>${escapeXml(row.summary)}</summary></entry>`;
   });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom"><id>${escapeXml(topic)}</id><title>IslamDB recent publications</title>

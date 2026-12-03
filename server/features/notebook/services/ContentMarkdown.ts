@@ -1,3 +1,4 @@
+import { renderAyahMarkers } from "../../../../shared/ayah-markers.js";
 import MarkdownIt from "markdown-it";
 import markdownItFootnote from "markdown-it-footnote";
 import notebookFormatting from "./NotebookFormatting.js";
@@ -65,17 +66,8 @@ function create({ references = false, footnotePrefix = '', propheticSpeech = tru
     }
     return markdown.utils.escapeHtml(text).replace(arabicText, '<span class="notebook-arabic">$&</span>');
   }
-  function renderNotebookText(text: string, underline = false) {
-    let html = '', cursor = 0;
-    for (const match of text.matchAll(/۝[٠-٩۰-۹]+/gu)) {
-      html += renderArabicText(text.slice(cursor, match.index), underline);
-      html += `<span class="quran-ayah-end-marker">${match[0]}</span>`;
-      cursor = match.index + match[0].length;
-    }
-    return html + renderArabicText(text.slice(cursor), underline);
-  }
   notebookHtml(markdown, renderArabicText);
-  markdown.renderer.rules.text = (tokens, index) => renderNotebookText(tokens[index].content, tokens[index].meta?.notebookUnderline);
+  markdown.renderer.rules.text = (tokens, index) => renderAyahMarkers(tokens[index].content, value => renderArabicText(value, tokens[index].meta?.notebookUnderline));
   markdown.renderer.rules.code_inline = (tokens, index) => {
     const text = tokens[index].content;
     const hasArabic = /\p{Script_Extensions=Arabic}/u.test(text);

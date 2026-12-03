@@ -1,3 +1,5 @@
+import { commentaryChapter, indexedPassageRows, verseChapter } from "./indexedPassages.js";
+import { cachedReader } from "../../http/readerCache.js";
 import tafsirModule from "./services/Tafsir.js";
 import commentaryHeadings from "./services/CommentaryHeadings.js";
 import { quranHeadings } from "./studyOutline.js";
@@ -17,7 +19,7 @@ export async function tafsirPassage(
   const tafsir = tafsirModule;
   const work = await tafsir.resolveTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
-  const headings = await quranHeadings(surah);
+  const headings = await cachedReader(["quran-headings", surah], () => quranHeadings(surah));
   const chapter = headings.find((h) => h.level === 1);
   if (
     !chapter ||
@@ -30,12 +32,13 @@ export async function tafsirPassage(
   const local = work.source === "local";
   let items: RecordData[];
   if (local) {
-    items = await rows(
+    const members = await commentaryChapter(work.id, surah);
+    items = await indexedPassageRows("commentary", members.filter(row => row.first <= ayah && row.last >= ayah), () => rows(
       `SELECT id,lastmod,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
       FROM hadiths_commentary WHERE bookId=? AND surah=? AND ayahFrom<=? AND ayahTo>=?
       ORDER BY ayahFrom,passageNum,id`,
       [work.id, surah, ayah, ayah],
-    );
+    ));
     for (const entry of items) {
       entry.alias = work.alias;
       for (const lang of ["ar", "en", "ur"]) {
@@ -80,12 +83,12 @@ export async function tafsirPassage(
   const range = [{ surah, startAyah: start, endAyah: end }];
   const ref = { surah, ayah };
   const base = "/quran/tafsir/" + encodeURIComponent(work.slug);
-  const articles = await commentaryHeadings.introductionArticles(work.id);
-  const introductionHref = articles.some(
-    (r: RecordData) => r.intro?.trim() || r.intro_en?.trim(),
-  )
-    ? base + "/introduction"
-    : undefined;
+  const introductions = await cachedReader(["tafsir-introductions", work.id], async () =>
+    (await commentaryHeadings.introductionArticles(work.id))
+      .filter((r: RecordData) => r.intro?.trim() || r.intro_en?.trim())
+      .map((r: RecordData) => ({ h2: Number(r.h2), title: r.title_en || r.title })),
+  );
+  const introductionHref = introductions.length ? base + "/introduction" : undefined;
   async function adjacent(direction: number) {
     const target =
       tafsir.invocationBoundary(
@@ -106,21 +109,22 @@ export async function tafsirPassage(
     adjacent(-1),
     adjacent(1),
     local
-      ? rows(
+      ? cachedReader(["tafsir-first-ayah", work.id, surah], () => rows(
           "SELECT MIN(ayahFrom) first FROM hadiths_commentary WHERE bookId=? AND surah=?",
           [work.id, surah],
-        ).then((r) => r[0].first)
+        ).then((r) => r[0].first))
       : 1,
-    rows(
+    verseChapter(surah).then(members => indexedPassageRows("record",
+      members.filter(row => row.first >= start && row.first <= end), () => rows(
       `SELECT ${textFields} FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
       AND h.numInChapter BETWEEN ? AND ? ORDER BY h.numInChapter,h.ordinal,h.id`,
       [surah, start, end],
-    ),
-    rows(
+    ))),
+    cachedReader(["tafsir-nearby-chapters", surah], () => rows(
       `SELECT t.h1,t.title_en,t.title FROM toc t JOIN books b ON b.id=t.bookId
       WHERE b.alias='quran' AND t.level=1 AND t.quran_subdivision IS NULL AND t.h1 IN (?,?)`,
       [surah - 1, surah + 1],
-    ),
+    )),
   ]);
   const adjacentChapter = (n: number) => {
     const h = nearby.find((row:RecordData) => Number(row.h1) === n);
@@ -163,7 +167,7 @@ export async function tafsirPassage(
     surah,
     start,
     end,
-    verses,
+    verses: verses.map(({body_ar_alt, ...verse}) => verse),
     chapter,
     sections: headings.filter((h) => h.level > 1),
     intro: intro && {
@@ -172,12 +176,7 @@ export async function tafsirPassage(
       intro_en: intro.intro_en,
     },
     introductionHref,
-    introductions: articles
-      .filter((r: RecordData) => r.intro?.trim() || r.intro_en?.trim())
-      .map((r: RecordData) => ({
-        h2: Number(r.h2),
-        title: r.title_en || r.title,
-      })),
+    introductions,
     previousChapter: adjacentChapter(surah - 1),
     nextChapter: adjacentChapter(surah + 1),
     navigation: { prev, next },

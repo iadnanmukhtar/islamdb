@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import sqlite3 from "sqlite3";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -25,6 +27,21 @@ test("reader cache shares builds, retries failures and fences builds spanning an
   assert.equal(await sequence(7), 1);
   await invalidateReaderCache();
   assert.equal(await sequence(7), 3);
+
+  // Larger pages used to skip persistence above the 128 KiB slot size.
+  const large = randomBytes(180_000).toString("hex");
+  const before = Date.now();
+  assert.equal(await cachedReader(["large"], async () => large), large);
+  assert.equal(await cachedReader(["large"], async () => "rebuilt"), large);
+  const disk = new sqlite3.Database(join(directory, "cache", "reader.sqlite"));
+  const expiry = await new Promise<number>((resolve, reject) =>
+    disk.get<{until:number}>("SELECT until FROM corpus WHERE length(body)>131072", (err, row) =>
+      err ? reject(err) : resolve(row.until)));
+  assert.ok(expiry >= before + 72 * 3600_000 && expiry <= Date.now() + 72 * 3600_000);
+  await new Promise<void>((resolve, reject) =>
+    disk.run("UPDATE corpus SET until=0 WHERE length(body)>131072", err => err ? reject(err) : resolve()));
+  assert.equal(await cachedReader(["large"], async () => "expired"), "expired");
+  disk.close();
 
   let markStarted!: () => void, finish!: (value: string) => void;
   const started = new Promise<void>(resolve => { markStarted = resolve; });

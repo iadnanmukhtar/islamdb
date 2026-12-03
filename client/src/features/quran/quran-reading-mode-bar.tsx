@@ -9,8 +9,8 @@ import { studyAddress } from "./quran-study-data";
 const modes = [
   ["study", "Study", "/quran:1:1"],
   ["tafsir", "Tafsir", "/quran/tafsir"],
-  ["book", "Mushaf", "/quran/page/1"],
-  ["eye-slash", "Practice", "/quran/page/1?memorize"],
+  ["book", "Mushaf", "/quran/page"],
+  ["eye-slash", "Practice", "/quran/page?memorize"],
   ["arrow-repeat", "Mudhakkir", "/quran/review"],
 ] as const;
 

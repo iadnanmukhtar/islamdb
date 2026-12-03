@@ -1,0 +1,81 @@
+import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
+import { resolve } from "node:path";
+import { homedir } from "node:os";
+import { cacheCorpus } from "../../../server/http/corpusCache";
+
+// Solid renders account and editor surfaces on other routes. Only anonymous
+// document GETs for explicit corpus addresses can enter this cache.
+const publicPath =
+  /^\/(?:[a-z][\w-]*:\d+(?:[.:/-]\d+)*|[a-z][\w-]*\/\d+(?:[./]\d+)*|(?:bukhari|muslim|tirmidhi|abudawud|nasai|ibnmajah)|(?:sharh|quran\/tafsir)\/[\w-]+|sharh\/[\w-]+\/[\w-]+:[\d.]+|quran\/(?:page\/\d+|(?:tafsir\/[\w-]+|translations|[\w-]+)\/(?:quran:\d+:\d+(?:-\d+)?|\d+(?:\/\d+)*)))$/;
+const reserved =
+  /^\/(?:api|admin|blog|community|notebook|bookmarks|settings|mcp|quran\/(?:review|settings))(?:\/|$)/;
+declare const __CORPUS_HTML_BUILD__: string;
+class SkipCache extends Error {}
+
+export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
+  return eventHandler(async (event) => {
+    const { req, res } = event.node;
+    const url = getRequestURL(event);
+    if (
+      req.method !== "GET" ||
+      req.headers.cookie ||
+      req.headers.authorization ||
+      req.headers.range ||
+      req.headers["x-server-function"] ||
+      reserved.test(url.pathname) ||
+      !publicPath.test(url.pathname) ||
+      url.search ||
+      (req.headers.accept && !/text\/html|\*\/\*/.test(req.headers.accept))
+    )
+      return render(event);
+
+    const directory = resolve(
+      process.env.ISLAMDB_STATE_DIR || resolve(homedir(), ".islamdb"),
+      "cache",
+    );
+    let ownResult: unknown;
+    let rendered = false;
+    try {
+      const cached = await cacheCorpus(
+        directory,
+        ["html", __CORPUS_HTML_BUILD__, url.origin, url.pathname],
+        async () => {
+          ownResult = await render(event);
+          rendered = true;
+          if (
+            typeof ownResult !== "string" ||
+            res.statusCode !== 200 ||
+            res.hasHeader("set-cookie") ||
+            res.hasHeader("location") ||
+            res.hasHeader("content-security-policy") ||
+            event.context.readerDataFailed ||
+            !ownResult.includes("</html>") ||
+            /Unable to open this page|window\.location=|nonce="/.test(ownResult)
+          )
+            throw new SkipCache();
+          const headers: Record<string, string> = {};
+          for (const key of [
+            "content-type",
+            "cache-control",
+            "content-language",
+            "x-robots-tag",
+            "referrer-policy",
+            "link",
+          ]) {
+            const value = res.getHeader(key);
+            if (typeof value === "string") headers[key] = value;
+          }
+          return { html: ownResult, headers };
+        },
+        (result) => res.setHeader("X-Reader-HTML-Cache", result),
+      );
+      for (const [name, value] of Object.entries(cached.headers))
+        res.setHeader(name, value);
+      return cached.html;
+    } catch (error) {
+      if (!(error instanceof SkipCache)) throw error;
+      if (!res.headersSent) res.removeHeader("X-Reader-HTML-Cache");
+      return rendered ? ownResult : render(event);
+    }
+  });
+}

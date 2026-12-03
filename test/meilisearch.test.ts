@@ -118,3 +118,25 @@ test("an indexed report with no opinions skips SQL, and a pre-upgrade report use
   assert.deepEqual(result.opinions, []);
   assert.equal(sql.mock.callCount(), 3);
 });
+
+test("indexed reader rows retain SQL order and fall back for an incomplete or stale batch", async t => {
+  const { indexedPassageRows } = await import("../server/features/quran/indexedPassages.js");
+  const { toDocument } = await import("../server/features/search/searchService.js");
+  const previous = settings.meilisearch;
+  settings.meilisearch = {...previous,host:"http://meili.test",writeKey:"fixture"};
+  t.after(() => { settings.meilisearch = previous; });
+  const members = ["17", "3"].map(id => ({id, first:1,last:1,stamp:"version_"+id}));
+  const documents = members.map(({id,stamp}) => toDocument("commentary", {
+    sourceId:id,corpus:"tafsir",book:"test",url:"/",readerStamp:stamp,reader_id:id,reader_text_ur:"متن",
+  })).reverse();
+  t.mock.method(globalThis, "fetch", async () => Response.json({results:documents}));
+  let sql = 0;
+  const read = () => indexedPassageRows("commentary", members, async () => { sql++; return []; });
+  assert.deepEqual(await read(), members.map(({id}) => ({id,text_ur:"متن"})));
+  assert.equal(sql, 0);
+  documents[0].readerStamp = "outdated";
+  await read();
+  documents.pop();
+  await read();
+  assert.equal(sql, 2);
+});

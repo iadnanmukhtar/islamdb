@@ -3,13 +3,9 @@ import type {RowDataPacket} from "mysql2";
 interface Reflection extends RowDataPacket { user_uid: string; id: number | string; user_email?: string; user_photo?: string; avatarFallback?: string; avatarPhoto?: string }
 import communityName from "./CommunityName.js";
 import crypto from "crypto";
-import * as cheerioModule from "cheerio";
-import markdownIt from "markdown-it";
+import { excerpt, sourceUrl } from "./reflectionContent.js";
 import userAvatar from "../../account/services/UserAvatar.js";
 import community from "./Community.js";
-
-const { load } = cheerioModule;
-const md = markdownIt({ html: false, linkify: true, breaks: true });
 
 // Never infer account ownership from an email address or display name.
 function uidFor(row: Reflection, source: string) {
@@ -48,16 +44,5 @@ async function feed(q: CommunityQuery, { scope, user, author, limit, selection }
     }
   }
   return items;
-}
-function excerpt(text: string) { return load(md.render(text || ''), null, false).text().trim().replace(/\s+/g, ' ').slice(0, 280); }
-function sourceUrl(row: Omit<RowDataPacket,"constructor">, source: string) {
-      const blog = source === 'blog_comments';
-      if (!blog && row.type === 'content') return '/items/' + row.hadithId + '#content-item-' + row.hadithId;
-      const ref = String(row.ref_num || row.hadithId || '');
-      const quran = !blog && (row.type === 'toc' || ref.startsWith('quran:'));
-      const encodedRef = ref.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/').replace(/%3A/gi, ':');
-      const target = blog ? '/blog/' + encodeURIComponent(row.post_slug) : (quran && row.type !== 'toc' ? '/quran/translations/' : '/') + encodedRef;
-      const anchor = blog ? '#blog-comments' : row.type === 'toc' ? '#quran-passage-comments-' + row.hadithId : '#comments';
-  return target + anchor;
 }
 export default { feed, authorFor, excerpt, sourceUrl };

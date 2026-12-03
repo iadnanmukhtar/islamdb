@@ -47,7 +47,7 @@
 :is(.notebook-markdown, .content-markdown) .notebook-underline { text-decoration: underline; text-underline-offset: .15em; }
 :is(.notebook-markdown, .content-markdown) .notebook-arabic { font-size: 1.2em; }
 :is(.notebook-markdown, .content-markdown) .notebook-arabic .notebook-arabic { font-size: inherit; }
-:is(.notebook-markdown, .content-markdown) .quran-ayah-end-marker { font-family: Hafs, serif; font-size: 1em; font-weight: 400; white-space: nowrap; }
+:is(.notebook-markdown, .content-markdown) .quran-ayah-end-marker { font-family: Hafs, serif; font-size: 1em; font-weight: 400; white-space: nowrap; display: inline-block; letter-spacing: normal; }
 /* Kitab lacks U+0305; use a face that shapes Arabic and its overline together. */
 :is(.notebook-markdown, .content-markdown) [data-notebook-overline] { font-family: var(--ux-font-ui); }
 :is(.notebook-markdown, .content-markdown) blockquote { margin: 1rem 0; border: 0; border-inline-start: 3px solid #2c9be5; padding-inline: 0; padding-inline-start: 1rem; }

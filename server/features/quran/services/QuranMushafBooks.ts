@@ -16,7 +16,7 @@ function catalog() {
 		type: 'quran',
 		virtual: 1,
 		lang: 'ar',
-		href: `/quran/page/1?script=${edition.script}`
+		href: `/quran/page?script=${edition.script}`
 	}));
 }
 

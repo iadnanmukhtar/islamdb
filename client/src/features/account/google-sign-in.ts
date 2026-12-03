@@ -85,6 +85,7 @@ async function signIn({ credential }: { credential: string }) {
     const token = await persistentToken(result.token);
     localStorage.setItem(sessionKey, JSON.stringify({ uid: result.userId, token }));
     batch(() => {
+      setSignInRequested(false);
       setSignedInUser(result.user || { uid: result.userId });
       advanceSignIn(version => version + 1);
     });
@@ -107,10 +108,11 @@ export function googleSignIn() {
   })().catch(error => { initialized = undefined; throw error; });
 }
 
-export async function promptGoogleSignIn() {
+export const [signInRequested, setSignInRequested] = createSignal(false);
+
+export function promptGoogleSignIn() {
   setSignInError("");
-  try { (await googleSignIn()).prompt(); }
-  catch (error) { setSignInError(error instanceof Error ? error.message : "Google sign-in could not open."); }
+  setSignInRequested(true);
 }
 
 export const [accountEditMode, updateAccountEditMode] = createSignal(typeof window !== "undefined" && localStorage.getItem("hadithdb_edit_mode")==="1");

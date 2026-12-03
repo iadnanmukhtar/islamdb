@@ -1,3 +1,4 @@
+import { commentaryFields, commentaryStamp, readerProjection, verseFields, verseStamp } from "../reader/fields.js";
 // The same ownership joins are used by direct readers and the indexer.
 export const sharhJoin = `JOIN hdith_sharh_sources ss ON ss.id=s.source_id
   LEFT JOIN sharh_book_mappings m ON m.source_id=ss.id
@@ -53,7 +54,7 @@ export const sources: Record<string, Source> = {
     id: "h.id",
     from: "hadiths h JOIN books b ON b.id=h.bookId",
     where: "b.hidden=0 AND b.type IN ('quran','hadith','sirah')",
-    fields: `h.id reportId,b.type corpus,b.alias book,CONCAT('/',b.alias,':',h.num) url,CONCAT_WS(' ',h.title,h.title_en,b.shortName_en,h.num) title,
+    fields: `${readerProjection(verseFields, true)},IF(b.type='quran',${verseStamp},NULL) readerStamp,h.id reportId,b.type corpus,b.alias book,CONCAT('/',b.alias,':',h.num) url,CONCAT_WS(' ',h.title,h.title_en,b.shortName_en,h.num) title,
       CONCAT_WS('\n',h.chain,h.body,h.chain_en,h.body_en,h.footnote,h.footnote_en) original,
       IF(b.type='quran',(SELECT GROUP_CONCAT(CONCAT_WS(' ',w.lemma,w.root,w.stem) SEPARATOR ' ')
         FROM quran_corpus_words w WHERE w.surah=h.h1 AND w.ayah=h.numInChapter),'') morphology`,
@@ -69,7 +70,7 @@ export const sources: Record<string, Source> = {
     id: "c.id",
     from: "hadiths_commentary c JOIN books b ON b.id=c.bookId",
     where: `b.hidden=0 AND b.type IN ('tafsir','trans') AND (${supportedCommentary})`,
-    fields: `IF(b.type='trans','translation','tafsir') corpus,b.alias book,
+    fields: `${readerProjection(commentaryFields)},${commentaryStamp} readerStamp,IF(b.type='trans','translation','tafsir') corpus,b.alias book,
       CONCAT(${bookPrefix},'/quran:',c.surah,':',c.ayahFrom,IF(c.ayahTo>c.ayahFrom,CONCAT('-',c.ayahTo),'')) url,
       CONCAT_WS(' ',b.shortName,b.shortName_en) title,CONCAT_WS('\n',c.text,c.text_en,c.footnotes,c.footnotes_en) original`,
   },

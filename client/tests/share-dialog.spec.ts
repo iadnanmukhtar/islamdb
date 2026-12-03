@@ -294,6 +294,8 @@ test("an image translator change affects the exported card while Post uses the r
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
   const image = page.getByRole("dialog", { name: "Share selected ayah" });
   await image.getByRole("button", { name: "Edit text" }).click();
+  await expect(image.locator(".hadith-share-site")).toHaveText("quran.islamunlocked.com");
+  await expect(image.locator(".hadith-share-logo img")).toHaveAttribute("src", "/static/img/quran-logo2.svg");
   const editions = image.getByRole("combobox", { name: "Share image translator" });
   await expect(editions).toHaveValue("en-khattab");
   await editions.selectOption({ label: "Saheeh Int'l" });

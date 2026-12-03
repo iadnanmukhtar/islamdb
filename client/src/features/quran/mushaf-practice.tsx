@@ -66,6 +66,12 @@ export function MushafPage(p: {
     "uthmani";
   const [selected, setSelected] = createSignal<Row>();
   const tip = createWordTranslation();
+  createEffect(() => {
+    audio.scope();
+    audio.currentRef();
+    audio.playing();
+    tip.hide();
+  });
   const [hover, setHover] = createSignal("");
   const [alias, setAlias] = createSignal("en-khattab");
   const [choices, setChoices] = createSignal<Row[]>([]);
@@ -770,7 +776,7 @@ export function MushafPage(p: {
                                 tip.hide();
                               }}
                               onFocus={(e) => {
-                                if (w.source_meaning_en || w.meaning_en)
+                                if (e.currentTarget.matches(":focus-visible") && (w.source_meaning_en || w.meaning_en))
                                   tip.preview(
                                     e.currentTarget,
                                     w.source_meaning_en || w.meaning_en,

@@ -1,3 +1,4 @@
+import { siteBrand } from "../../shared/site-brand";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import {
   createEffect,
@@ -224,11 +225,7 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
             >
               <img
                 alt=""
-                src={
-                  url.pathname.includes("quran")
-                    ? "/static/img/quran-icon.svg"
-                    : "/static/img/logo2.svg"
-                }
+                src={siteBrand(url.pathname).logo}
               />
               <span>
                 <small>{url.hostname}</small>

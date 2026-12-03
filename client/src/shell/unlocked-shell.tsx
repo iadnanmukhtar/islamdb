@@ -1,8 +1,10 @@
 import { QuranNavigationTrigger } from "../features/quran/quran-navigation-trigger";
+import { siteBrand } from "../shared/site-brand";
 import { Icon } from "../shared/icon";
 export { Icon } from "../shared/icon";
 import { CommunityNav } from "../features/community/community-nav";
 import { QuranAudioDock, useQuranAudio } from "../features/quran/quran-study-audio";
+import { promptGoogleSignIn } from "../features/account/google-sign-in";
 import { GoogleHeader } from "../features/account/google-header";
 import { createSunnahReminder } from "../features/hadith/sunnah-reminder";
 import { SearchModal } from "../features/search/search-modal";
@@ -65,11 +67,11 @@ export function Shell() {
   const isRouting = useIsRouting();
   const loc = useLocation(),
     go = useNavigate(),
-    quran = () => /^\/quran(?:[:/]|$)/.test(loc.pathname),
-    mud = () => loc.pathname === "/quran/review" || (/^\/quran\/page(?:\/|$)/.test(loc.pathname) && ["memorize","review","reviewRef"].some(key => new URLSearchParams(loc.search).has(key))),
+    site = () => siteBrand(loc.pathname),
+    quran = () => site().home === "/quran",
     blogArticle = () => /^\/blog\/[^/]+/.test(loc.pathname),
     brand = () =>
-      blogArticle() ? "Pearls of the Deep" : mud() ? "Mudhakkir" : quran() ? "Quran Unlocked" : "Ḥadīth Unlocked";
+      blogArticle() ? "Pearls of the Deep" : site().name;
   const sunnah = createSunnahReminder();
   const [searchLabel, setSearchLabel] = createSignal(""),
     [size, setSize] = createSignal(18),
@@ -237,16 +239,9 @@ export function Shell() {
             onClick={() => setSignedIn(!!auth())}>
             <Icon name="list" />
           </button>
-          <a class="unlocked-brand" href={blogArticle() ? "/blog" : quran() ? "/quran" : "/"}>
+          <a class="unlocked-brand" href={blogArticle() ? "/blog" : site().home}>
             <img
-              src={
-                "/static/img/" +
-                (mud()
-                  ? "quran/mudhakkir.svg"
-                  : quran()
-                    ? "quran-logo2.svg"
-                    : "logo2.svg")
-              }
+              src={site().logo}
               alt=""
             />
             {brand()}
@@ -325,7 +320,15 @@ export function Shell() {
           <For each={menu}>{([group, items]) => (
             <section class="ux-menu-group ux-menu-list">
               <h2>{group}</h2>
-              <ul><For each={items}>{([label, url, icon]) => (
+              <ul>
+                <Show when={group === "Personal" && !signedIn()}>
+                  <li><button type="button" class="dropdown-item" data-bs-dismiss="offcanvas" onClick={() => {
+                    menuClose.closest(".offcanvas")?.addEventListener("hidden.bs.offcanvas", promptGoogleSignIn, { once: true });
+                  }}>
+                    <i class="app-menu-icon bi bi-person" aria-hidden="true" /> Sign in with Google
+                  </button></li>
+                </Show>
+                <For each={items}>{([label, url, icon]) => (
                 <li hidden={!signedIn() && (label === "Profile" || label === "My Notebook")}>
                   <a href={menuHref(label, url)} rel={["Study by ayah", "Practice", "Mushaf"].includes(label) ? "external" : undefined}
                     aria-current={menuCurrent(url) ? "page" : undefined}
@@ -380,8 +383,7 @@ export function Shell() {
 }
 
 export function Footer() {
-  const loc = useLocation(),
-    quran = () => /^\/quran(?:[:/]|$)/.test(loc.pathname);
+  const loc = useLocation(), site = () => siteBrand(loc.pathname);
   const showSupportLink = () => {
     const query = new URLSearchParams(loc.search);
     return !/^\/quran\/(review|page)(?:\/|$)/.test(loc.pathname) && !query.has("memorize") && !query.has("review");
@@ -389,16 +391,14 @@ export function Footer() {
   return (
     <footer class="site-footer ux-footer">
       <div class="ux-footer-inner">
-        <a class="ux-footer-brand" href={quran() ? "/quran" : "/"}>
+        <a class="ux-footer-brand" href={site().home}>
           <img
             width="24"
             height="24"
             alt=""
-            src={
-              quran() ? "/static/img/quran-logo2.svg" : "/static/img/logo2.svg"
-            }
+            src={site().logo}
           />
-          {quran() ? "Quran Unlocked" : "Ḥadīth Unlocked"}
+          {site().name}
         </a>
         <nav aria-label="Explore">
           <a href="/quran">Quran</a>

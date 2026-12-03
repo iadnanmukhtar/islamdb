@@ -1,3 +1,4 @@
+import { siteBrand } from "./site-brand";
 import { serializePage, type Entity } from "./structured-data";
 import { Link, Meta, Title, useHead } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
@@ -25,8 +26,8 @@ export function latestRevision(values: unknown[]) {
 export function PageUpdated(p: { date?: string }) {
   return <Show when={p.date}>{date => <p class="page-updated">
     Last updated <time datetime={date()}>{new Date(date()).toLocaleString("en-US", {
-      timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
-    })} UTC</time>
+      timeZone: "UTC", year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
+    })}</time>
   </p>}</Show>;
 }
 
@@ -45,12 +46,10 @@ export function PageMetadata(p: {
   const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : location.origin;
   // Only the owning route supplies query parameters that identify distinct content.
   const canonical = () => origin + (p.path || loc.pathname);
-  const review = () => loc.pathname === "/quran/review" || loc.pathname.startsWith("/quran/page/") &&
-    ["memorize", "review", "reviewRef"].some(key => new URLSearchParams(loc.search).has(key));
-  const quran = () => /^\/(quran|passage:)/.test(loc.pathname);
-  const brand = () => /^\/blog(?:\/|$)/.test(loc.pathname) ? "Pearls of the Deep" : review() ? "Mudhakkir" : quran() ? "Quran Unlocked" : "Ḥadīth Unlocked";
+  const site = () => siteBrand(loc.pathname);
+  const brand = () => /^\/blog(?:\/|$)/.test(loc.pathname) ? "Pearls of the Deep" : site().name;
   const image = () => {
-    const fallback = review() ? "/static/img/quran/mudhakkir.png" : "/static/img/pwa/" + (quran() ? "quran" : "hadith") + "-512.png";
+    const fallback = site().image;
     try {
       const url = new URL(p.image || fallback, origin);
       if (["https:", "http:"].includes(url.protocol)) return url.href;
@@ -60,7 +59,7 @@ export function PageMetadata(p: {
   const description = createMemo(() => excerpt(p.description || p.title));
   return <>
     <Show when={!p.robots?.includes("noindex")}>
-      <StructuredData json={serializePage({ url: canonical(), title: p.title, description: description(),
+      <StructuredData json={serializePage({ site: site(), url: canonical(), title: p.title, description: description(),
         image: image(), modified: p.modified, published: p.published, entity: p.entity, pageType: p.pageType })} />
     </Show>
     <Title>{p.title}</Title>
@@ -77,7 +76,7 @@ export function PageMetadata(p: {
     <Meta property="og:type" content={p.article ? "article" : "website"} />
     <Meta property="og:image" content={image()} />
     <Meta property="og:image:alt" content={p.imageAlt || brand()} />
-    <Show when={!p.image && !review()}>
+    <Show when={!p.image}>
       <Meta property="og:image:type" content="image/png" />
       <Meta property="og:image:width" content="512" />
       <Meta property="og:image:height" content="512" />

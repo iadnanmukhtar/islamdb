@@ -20,7 +20,7 @@ export function MudhakkirHelp(props: { signed: boolean }) {
           <h1 class="ux-page-title">Mudhakkir help</h1>
           <p>Learn a passage in Practice, then use Mudhakkir to review it from memory.</p>
           <div class="d-flex flex-wrap gap-2">
-            <a class="btn btn-sm btn-primary" href="/quran/page/1?memorize">Open Practice</a>
+            <a class="btn btn-sm btn-primary" href="/quran/page?memorize">Open Practice</a>
             <a class="btn btn-sm btn-outline-secondary" href="/quran/review">
               {props.signed ? "Open my memorization progress" : "Sign in to track progress"}
             </a>

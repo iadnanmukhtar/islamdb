@@ -99,6 +99,11 @@ test("Scrolling updates the Mushaf URL and preserves passage ink on appended she
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   await page.reload();
   await expect(page.locator(".quran-mushaf-stream article").first()).toHaveAttribute("data-mushaf-page", "3");
+  await page.locator(".unlocked-brand").click();
+  await expect(page).toHaveURL(/\/quran$/);
+  await page.locator('.site-mode-switcher a[aria-label="Mushaf"]').click();
+  await expect(page).toHaveURL(/\/quran\/page\/3$/);
+
 });
 
 test("Full-screen Mushaf page turns update the URL and reopen at that page", async ({ page }) => {
@@ -282,10 +287,14 @@ for (const fullScreen of [false, true]) {
     await reader.getByRole("button", {name: fullScreen ? "Play spread" : "Play page", exact: true}).first().click();
     const {audio} = await (await response).json();
     await expect(page.locator("html")).toHaveAttribute("data-play-count", "1");
+    const word = reader.locator('button.quran-mushaf-word[aria-label^="Select word"]').first();
+    await word.hover();
+    await expect(page.getByRole("tooltip")).toBeVisible();
     for (const [number, key] of [[22, "2:142"], [23, "2:146"]] as const) {
       const position = audio.find((clip: {verseKey: string}) => clip.verseKey === key).startMs / 1000 + 0.01;
       await page.evaluate(time => window.dispatchEvent(new CustomEvent("test-media-time", {detail: time})), position);
       await expect(page).toHaveURL(new RegExp("/quran/page/" + number + "$"));
+      await expect(page.getByRole("tooltip")).toHaveCount(0);
       const sheet = reader.locator('article[data-mushaf-page="' + number + '"]');
       await expect(sheet.locator('[data-ayah="' + key + '"].quran-study-selected').first()).toBeInViewport();
       await expect(page.locator("html")).toHaveAttribute("data-play-count", "1");

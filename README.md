@@ -98,7 +98,7 @@ The `server` section controls the bind host and both ports. Set `server.apiOrigi
 
 The browser keeps recently fetched public reader data in IndexedDB. A fresh entry serves subsequent in-app reads locally for five minutes. After that, the browser validates its ETag and extends freshness on a 304. An offline reader can still use a previously stored entry.
 
-Public reader data is cached on demand in `publication.stateDir/cache/reader.sqlite`. Workers on the same host share 4,096 slots of up to 128 KiB compressed each (512 MiB of payload, plus SQLite overhead). The API returns larger responses directly. Corpus edits and completed index refreshes invalidate previous entries across those workers. A 15-minute expiry covers changes made outside the editor. The API and reader proxy expose `reader-hit` and `reader-miss` in the `Server-Timing` response header.
+Public reader data and anonymous corpus HTML share `publication.stateDir/cache/reader.sqlite` on block storage. Each successful build stays fresh for 72 hours. An 8 GiB compressed payload budget evicts the oldest entries first under pressure. Corpus edits and completed index refreshes invalidate prior entries across workers. Rendered HTML is also scoped to the reader build and origin. Requests with cookies, credentials, query parameters, or private routes bypass the HTML cache. Inspect `X-Reader-HTML-Cache` on eligible document GETs and `Server-Timing` on public API responses. Local tafsir pages share passage ranges per book and surah to reduce SQL work on first visits to distinct verses.
 
 SQL statements and Meilisearch searches taking at least `logging.slowQueryMs` in milliseconds (default 3,000 ms) emit a JSON `slow_query` warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
 
@@ -124,6 +124,8 @@ To run them separately, use `npm run build && npm start` for the API. In a secon
 For local development, open the reader on port 3006. The frontend proxies API calls to port 3005 by default. Set `ISLAMDB_API_ORIGIN` on the frontend process to use another API server. Register the preview origin with the existing Google client ID to use account sign-in.
 
 ### Reindexing Meilisearch content
+
+Public Quran verse, selected translation, and local tafsir readers use complete Meilisearch records on a disk-cache miss. A chapter membership list on disk verifies row order, coverage, and content checksums. The first request for a chapter builds that list from SQL. Missing or stale index documents fall back to MySQL. Existing indexes acquire reader records through a full search sync or targeted backfills. For example, after deploying the reader, run `npm run reindex:search -- --source record --book quran` and `npm run reindex:search -- --source commentary --book mokhtasar` to populate those two works.
 
 Run `npm run reindex:search` to refresh the last seven days of timestamped SQL changes in the configured live index. The command uses the same documents and visibility rules as the full rebuild and waits for Meilisearch to finish each batch.
 

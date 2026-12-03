@@ -1,3 +1,4 @@
+import { renderAyahMarkers } from "../../../shared/ayah-markers";
 import { Portal } from "solid-js/web";
 import { configureParallelRows } from "./markdown-parallel";
 import { configureFootnotes } from "./markdown-footnotes";
@@ -139,7 +140,7 @@ noteMarkdown.renderer.rules.em_open = (tokens, index, options, _env, renderer) =
 };
 const arabicRuns = /[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu;
 export function arabicRunsHtml(text: string) {
-  return noteMarkdown.utils.escapeHtml(text).replace(arabicRuns, '<span class="notebook-arabic">$&</span>');
+  return renderAyahMarkers(text, value => noteMarkdown.utils.escapeHtml(value).replace(arabicRuns, '<span class="notebook-arabic">$&</span>'));
 }
 noteMarkdown.renderer.rules.text = (tokens,index) => arabicRunsHtml(tokens[index].content);
 for (const name of ["paragraph_open", "blockquote_open", "heading_open", "list_item_open"]) {

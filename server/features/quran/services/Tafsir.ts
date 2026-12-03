@@ -1,5 +1,7 @@
+import { commentaryChapter } from "../indexedPassages.js";
 import {escapeHtml as escapeText} from "../../search/html.js";
 import axios from "axios";
+import { cachedReader } from "../../../http/readerCache.js";
 import * as cheerio from "cheerio";
 import ContentMarkdown from "../../notebook/services/ContentMarkdown.js";
 import Surahs from "./Surahs.js";
@@ -549,15 +551,27 @@ async function sitemapPassages(book: Work) {
 }
 
 async function localAdjacentPassage(book: Work, current: Range, direction: number) {
-  const rows = await localAdjacentPassageRowsFromDb(book, current, direction);
-  const row = rows[0];
-  if (!row)
-    return null;
-  return {
-    surah: Number(row.surah),
-    ayah: Number(row.ayahFrom),
-    endAyah: Number(row.ayahTo)
-  };
+  // A crawl through a chapter reuses the same small set of ranges in both
+  // directions. Keep the database's distinct tie-breaks for overlapping ranges.
+  const passages = await commentaryChapter(book.id, current.surah);
+  const wrap = direction < 0 && current.surah === 1 && current.startAyah === 0;
+  if (!wrap) {
+    let nearest: readonly [number, number] | undefined;
+    for (const {first:start, last:end} of passages) {
+      if (start < 1 || end < 1) continue;
+      if (direction > 0 && start > current.endAyah &&
+          (!nearest || start < nearest[0] || (start === nearest[0] && end < nearest[1]))) nearest = [start, end];
+      if (direction < 0 && end < current.startAyah &&
+          (!nearest || end > nearest[1] || (end === nearest[1] && start > nearest[0]))) nearest = [start, end];
+    }
+    if (nearest) return { surah: current.surah, ayah: nearest[0], endAyah: nearest[1] };
+  }
+  // Once the same chapter has no qualifying row, the target depends only
+  // on the chapter, direction, and invocation wrap, even for sparse works.
+  return cachedReader(["tafsir-boundary", book.alias, current.surah, direction, wrap], async () => {
+    const [row] = await localAdjacentPassageRowsFromDb(book, current, direction);
+    return row ? { surah: Number(row.surah), ayah: Number(row.ayahFrom), endAyah: Number(row.ayahTo) } : null;
+  });
 }
 
 async function remoteAdjacentPassage(book: Work, current: Range, direction: number) {

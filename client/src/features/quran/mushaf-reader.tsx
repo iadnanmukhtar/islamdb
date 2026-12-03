@@ -118,7 +118,15 @@ export function MushafReader(p: { initial: Row }) {
     const first = words[0], last = words.at(-1);
     return first.surah + ":" + first.ayah + "-" + last.surah + ":" + last.ayah;
   };
+  let rememberedPage = 0;
+  function rememberPage(page: number) {
+    if (practice || page === rememberedPage) return;
+    document.cookie = "quranMushafPage=" + page + "; Path=/; Max-Age=31536000; SameSite=Lax";
+    rememberedPage = page;
+  }
   function syncAddress(page: number) {
+    if (!/^\/quran\/page\/\d+$/.test(window.location.pathname)) return;
+    rememberPage(page);
     const url = new URL(window.location.href);
     const pathname = "/quran/page/" + page;
     if (url.pathname === pathname) return;
@@ -210,6 +218,7 @@ export function MushafReader(p: { initial: Row }) {
     }
   }
   onMount(() => {
+    rememberPage(currentPage());
     const observer = new IntersectionObserver((entries) => {
       if (entries[0].isIntersecting) void more();
     });

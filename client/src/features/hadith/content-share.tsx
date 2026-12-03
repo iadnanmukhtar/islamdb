@@ -1,3 +1,4 @@
+import { siteBrand } from "../../shared/site-brand";
 import { createSignal, Show } from "solid-js";
 import { json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
@@ -45,7 +46,7 @@ export function ContentShare(p: { sourceKey: string; body: string }) {
           <ShareOptions
             path={source().url}
             title={source().title}
-            text={[source().title, plainShareText(p.body), "hadithunlocked.com"]
+            text={[source().title, plainShareText(p.body), siteBrand(source().url).domain]
               .filter(Boolean)
               .join("\n\n")}
             draft={{

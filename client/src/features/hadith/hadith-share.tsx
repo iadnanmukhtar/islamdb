@@ -1,3 +1,4 @@
+import { siteBrand } from "../../shared/site-brand";
 import { arabicHadithNumber as digits } from "./hadith-number";
 import {
   For,
@@ -94,6 +95,7 @@ export function HadithShare(p: {
   const [editions, setEditions] = createSignal<Row[]>([]);
   const item = () => p.item;
   const quran = () => p.book.alias === "quran";
+  const brand = () => siteBrand(quran() ? "/quran" : "/");
   const num = () => String(item().displayNumber || item().num);
   const reference = () => p.path?.slice(1) || p.book.alias + ":" + num();
   const baseAlias = () => item().translationAlias || "";
@@ -834,19 +836,15 @@ export function HadithShare(p: {
               </div>
               <div class="hadith-share-brand">
                 <span class="hadith-share-site" contentEditable={editing()}>
-                  hadithunlocked.com
+                  {brand().domain}
                 </span>
                 <Show when={logo()}>
                   <span class="hadith-share-logo">
                     <img
-                      src={
-                        quran()
-                          ? "/static/img/quran-logo2.svg"
-                          : "/static/img/logo2.svg"
-                      }
+                      src={brand().logo}
                       width="34"
                       height="34"
-                      alt={quran() ? "Quran Unlocked" : "Hadith Unlocked"}
+                      alt={brand().name}
                     />
                     <Show when={editing()}>
                       <button

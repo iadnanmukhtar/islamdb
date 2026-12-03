@@ -1,3 +1,4 @@
+import { buildTafsirPage } from "../quran/tafsirCapacity.js";
 import googleAuth from "../account/services/GoogleAuth.js";
 import blogFeed from "../community/services/BlogFeed.js";
 import userSettings from "../account/services/UserSettings.js";
@@ -122,7 +123,8 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     return;
   }
   const source = typeof req.query.book === "string" ? req.query.book : undefined;
-  const build = () => reader(parts, page, source);
+  const read = () => reader(parts, page, source);
+  const build = parts[0] === "quran" && parts[1] === "tafsir" ? () => buildTafsirPage(read) : read;
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
   sendPublic(res, sheet ? await build() : await cachedReader(["page", parts, page, source], build), true);
 });

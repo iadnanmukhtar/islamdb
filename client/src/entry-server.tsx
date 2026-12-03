@@ -1,7 +1,12 @@
+import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
 declare const __READER_STYLESHEETS__: string[];
 
-export default createHandler(
+const hub = process.env.ISLAMDB_WEBSUB_HUB;
+const origin = process.env.ISLAMDB_PUBLIC_ORIGIN;
+const topic = origin && new URL("/feed.atom", origin).href;
+
+const render = createHandler(
   () => (
     <StartServer
       document={(p) => (
@@ -14,7 +19,10 @@ export default createHandler(
             />
             <meta name="theme-color" content="#202e54" />
             <link rel="alternate" type="application/atom+xml" title="IslamDB recent publications" href="/feed.atom" />
-            <link rel="manifest" href="/manifest.webmanifest" />
+            {hub && topic && <>
+              <link rel="self" type="application/atom+xml" href={topic} />
+              <link rel="hub" href={hub} />
+            </>}
             {__READER_STYLESHEETS__.map(href => <link rel="stylesheet" href={href} />)}
             {p.assets}
           </head>
@@ -28,3 +36,5 @@ export default createHandler(
   ),
   { mode: "async" },
 );
+
+export default cacheReaderHtml(render);

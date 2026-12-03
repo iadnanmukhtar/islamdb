@@ -3,7 +3,8 @@ import { cachedReader } from "../../http/readerCache.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 import { book } from "../library/books.js";
-import { textFields } from "../reader/fields.js";
+import { commentaryChapter, indexedPassageRows, verseChapter } from "./indexedPassages.js";
+import { verseFields } from "../reader/fields.js";
 
 const passageFields =
   "c.id,c.surah,c.ayahFrom,c.ayahTo,c.passageNum,c.text,c.text_en,c.text_ur,c.footnotes,c.footnotes_en,c.footnotes_ur";
@@ -54,31 +55,38 @@ export async function passage(
 ) {
   if (+s < 1 || +s > 114 || +start > +end || (+start === 0 && +s !== 1))
     throw new HttpError(416, "Invalid Quran range");
-  const meta = required(
-    (
-      await rows(
-        "SELECT t.surah_ayahs n FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=1 AND t.h1=? LIMIT 1",
-        [s],
-      )
-    )[0],
-  );
-  if (+end > Number(meta.n)) throw new HttpError(416, "Ayah outside surah");
+  const lastAyah = await cachedReader(["quran-ayah-count", +s], async () =>
+    Number(required((await rows(
+      "SELECT t.surah_ayahs n FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=1 AND t.h1=? LIMIT 1",
+      [s],
+    ))[0]).n));
+  if (+end > lastAyah) throw new HttpError(416, "Ayah outside surah");
   if (alias || role === "compare") {
-    const selected = alias ? await book(alias, role) : null;
+    const selected = alias ? await cachedReader(["passage-book", alias, role], () => book(alias, role)) : null;
+    if (selected) {
+      const members = (await commentaryChapter(selected.id, +s)).filter(row => row.first <= +end && row.last >= +start);
+      const slice = members.slice(page.offset, page.offset + page.size);
+      const passages = await indexedPassageRows("commentary", slice, () => rows(
+        `SELECT ${passageFields} FROM hadiths_commentary c WHERE c.bookId=? AND c.surah=? AND c.ayahFrom<=? AND c.ayahTo>=?
+         ORDER BY c.ayahFrom,c.passageNum,c.id LIMIT ${page.size} OFFSET ${page.offset}`,
+        [selected.id, s, end, start]));
+      const {alias,lang,shortName_en,name_en,authorShortName_en} = selected;
+      const items = passages.map(({lastmod, ...row}) => ({...row,alias,lang,shortName_en,name_en,authorShortName_en}));
+      return {book:selected,items,nextOffset:page.offset+page.size<members.length ? page.offset+page.size : null};
+    }
     const result = await list(
       `SELECT ${passageFields},b.alias,b.lang,b.shortName_en,b.name_en,b.authorShortName_en FROM hadiths_commentary c JOIN books b ON b.id=c.bookId
-      WHERE b.hidden=0 AND ${selected ? "c.bookId=?" : "(b.type='trans' OR JSON_CONTAINS(b.properties,JSON_QUOTE('translation'),'$.quran.display_as') OR JSON_CONTAINS(b.properties,JSON_QUOTE('trans'),'$.quran.display_as'))"}
+      WHERE b.hidden=0 AND (b.type='trans' OR JSON_CONTAINS(b.properties,JSON_QUOTE('translation'),'$.quran.display_as') OR JSON_CONTAINS(b.properties,JSON_QUOTE('trans'),'$.quran.display_as'))
       AND c.surah=? AND c.ayahFrom<=? AND c.ayahTo>=? ORDER BY b.ordinal,c.ayahFrom,c.passageNum,c.id`,
-      [...(selected ? [selected.id] : []), s, end, start],
+      [s, end, start],
       page,
     );
     return { book: selected, ...result };
   }
-  const verses = await list(
-    `SELECT ${textFields},h.body_ar_alt FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
-    AND h.numInChapter BETWEEN ? AND ? ORDER BY h.numInChapter,h.ordinal,h.id`,
-    [s, start, end],
-    page,
-  );
-  return { ...verses, lastAyah: Number(meta.n) };
+  const members = (await verseChapter(+s)).filter(row => row.first >= +start && row.first <= +end);
+  const items = await indexedPassageRows("record", members.slice(page.offset,page.offset+page.size), () => rows(
+    `SELECT ${verseFields} FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
+    AND h.numInChapter BETWEEN ? AND ? ORDER BY h.numInChapter,h.ordinal,h.id LIMIT ${page.size} OFFSET ${page.offset}`,
+    [s,start,end]));
+  return {items,nextOffset:page.offset+page.size<members.length ? page.offset+page.size : null,lastAyah};
 }

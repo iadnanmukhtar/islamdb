@@ -66,11 +66,13 @@ export function catalogEntity(path: string, books: Row[]): Entity {
 }
 
 export function serializePage(input: {
+  site: { home: string; websiteName: string; image: string };
   url: string; title: string; description: string; image: string; modified?: string; published?: string;
   entity?: Entity; pageType?: string;
 }) {
   const origin = new URL(input.url).origin;
-  const website = { "@type": "WebSite", "@id": origin + "/#website", url: origin + "/", name: "IslamDB" };
+  const home = origin + input.site.home;
+  const website = { "@type": "WebSite", "@id": home + "#website", url: home, name: input.site.websiteName, image: origin + input.site.image };
   const page = { "@type": input.pageType || "WebPage", "@id": input.url + "#webpage", url: input.url,
     name: input.title, description: input.description, image: input.image, dateModified: input.modified,
     datePublished: input.published, isPartOf: { "@id": website["@id"] },

@@ -27,7 +27,9 @@ export default defineConfig({
           "static/img/*.svg",
           "static/img/bookbinding-grain.webp",
           "static/img/quran/mudhakkir.svg",
-          "manifest.webmanifest",
+          "*.webmanifest",
+          "static/img/pwa/quran-*.png",
+          "static/img/*apple-touch-icon.png",
         ],
         manifestTransforms: [
           async entries => ({

@@ -110,3 +110,40 @@ test("the Quran translation revision stays in the reading column at both rail la
     await expect(caption.locator("time")).toHaveAttribute("datetime", modified!);
   }
 });
+
+test("Quran branding follows direct requests, client navigation and Back", async ({page, request}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  for (const path of ["/quran", "/quran:2:255", "/quran/tafsir/mokhtasar/quran:2:143", "/quran/review", "/quran/page/2?memorize"]) {
+    const response = await request.get(path);
+    expect(response.ok()).toBeTruthy();
+    const doc = await page.evaluate(markup => {
+      const html = new DOMParser().parseFromString(markup, "text/html");
+      const attr = (selector: string, key: string) => html.querySelector(selector)?.getAttribute(key);
+      return {
+        logo: attr(".unlocked-brand img", "src"), footer: attr(".ux-footer-brand img", "src"),
+        icon: attr('link[rel="icon"]', "href"), touch: attr('link[rel="apple-touch-icon"]', "href"),
+        manifest: attr('link[rel="manifest"]', "href"), site: attr('meta[property="og:site_name"]', "content"),
+        social: attr('meta[property="og:image"]', "content"), twitter: attr('meta[name="twitter:image"]', "content"),
+        website: JSON.parse(html.querySelector('script[type="application/ld+json"]')?.textContent || "{}")["@graph"]?.[0],
+      };
+    }, await response.text());
+    expect(doc).toMatchObject({
+      logo: "/static/img/quran-logo2.svg", footer: "/static/img/quran-logo2.svg", icon: "/static/img/quran-logo2.svg",
+      touch: "/static/img/quran-apple-touch-icon.png", manifest: "/quran.webmanifest", site: "Quran Unlocked",
+      social: expect.stringMatching(/\/pwa\/quran-512\.png$/), twitter: expect.stringMatching(/\/pwa\/quran-512\.png$/),
+    });
+    if (!path.includes("?memorize")) expect(doc.website).toMatchObject({name: "Quran Unlocked", url: expect.stringMatching(/\/quran$/)});
+  }
+  const manifest = await (await request.get("/quran.webmanifest")).json();
+  expect(manifest).toMatchObject({name: "Quran Unlocked", start_url: "/quran"});
+  for (const icon of manifest.icons) expect((await request.get(icon.src)).ok()).toBeTruthy();
+  await page.goto("/");
+  const icon = page.locator('head link[rel="icon"]');
+  await expect(icon).toHaveAttribute("href", "/static/img/logo2.svg");
+  await page.locator('.site-primary-nav a[href="/quran"]').click();
+  await expect(icon).toHaveAttribute("href", "/static/img/quran-logo2.svg");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/quran.webmanifest");
+  await page.goBack();
+  await expect(icon).toHaveAttribute("href", "/static/img/logo2.svg");
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+});

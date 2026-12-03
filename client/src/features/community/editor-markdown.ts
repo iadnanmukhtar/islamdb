@@ -124,7 +124,7 @@ export function styleContent(root: HTMLElement, editing = false) {
   // nodes during input; the Unicode font face handles newly typed Arabic.
   if (!editing) {
     const arabic =
-      /[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu;
+      /۝[٠-٩۰-۹]+|[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu;
     root.querySelectorAll<HTMLElement>(".notebook-arabic").forEach((span) => {
       if (span.closest("[data-notebook-raw]")) return;
       if (
@@ -145,7 +145,7 @@ export function styleContent(root: HTMLElement, editing = false) {
     for (const text of texts) {
       if (
         text.parentElement?.closest(
-          '.notebook-arabic,[data-notebook-raw],[contenteditable="false"],.community-footnote-label',
+          '.notebook-arabic,.quran-ayah-end-marker,[data-notebook-raw],[contenteditable="false"],.community-footnote-label',
         )
       )
         continue;
@@ -159,7 +159,11 @@ export function styleContent(root: HTMLElement, editing = false) {
             document.createTextNode(text.data.slice(offset, match.index)),
           );
         const span = document.createElement("span");
-        span.className = "notebook-arabic";
+        if (match[0].startsWith("۝")) {
+          span.className = "quran-ayah-end-marker";
+          span.lang = "ar";
+          span.dir = "rtl";
+        } else span.className = "notebook-arabic";
         span.textContent = match[0];
         fragment.append(span);
         offset = match.index + match[0].length;

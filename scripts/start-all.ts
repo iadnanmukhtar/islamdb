@@ -26,7 +26,10 @@ function start(name: string, entry: string, cwd: string, port: number) {
       ...process.env,
       HOST: config.host,
       PORT: String(port),
+      ISLAMDB_STATE_DIR: config.settings.publication.stateDir,
       ISLAMDB_API_ORIGIN: config.apiOrigin,
+      ISLAMDB_PUBLIC_ORIGIN: config.settings.publication.publicOrigin || "",
+      ISLAMDB_WEBSUB_HUB: config.settings.publication.websubHub || "",
     },
     stdio: "inherit",
   });

@@ -1,3 +1,4 @@
+import { siteBrand } from "../../shared/site-brand";
 import { Show, createSignal, createEffect, on, onCleanup } from "solid-js";
 import { marked } from "marked";
 import { type Row } from "../../shared/data";
@@ -116,7 +117,7 @@ export function RecordShare(p: {
                   quran() ? arabicAyah() : arabic(),
                   quran() ? englishAyah() : english(),
                   ref(),
-                  "hadithunlocked.com",
+                  siteBrand(path()).domain,
                 ]
                   .filter(Boolean)
                   .join("\n\n"))

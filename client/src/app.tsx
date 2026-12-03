@@ -1,8 +1,9 @@
 import { PagePending } from "./shared/page-pending";
-import { Router } from "@solidjs/router";
+import { siteBrand } from "./shared/site-brand";
+import { Router, useLocation } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
 import { PageHeadProvider } from "./shared/page-head-provider";
-import { Title } from "@solidjs/meta";
+import { Link, Meta, Title } from "@solidjs/meta";
 import { HttpHeader } from "@solidjs/start";
 import { installFootnotePreview } from "./shared/footnote-preview";
 import { Suspense, onCleanup, onMount } from "solid-js";
@@ -41,6 +42,18 @@ import "./shared/body-icons.css";
 import { QuranAudioProvider } from "./features/quran/quran-study-audio";
 import { BookPaginationProvider } from "./features/reader/book-pagination";
 import { Shell, Footer } from "./shell/unlocked-shell";
+function SiteHead() {
+  const location = useLocation();
+  const brand = () => siteBrand(location.pathname);
+  return <>
+    <Title>{brand().websiteName}</Title>
+    <Link rel="icon" type="image/svg+xml" href={brand().logo} />
+    <Link rel="apple-touch-icon" href={brand().touchIcon} />
+    <Link rel="manifest" href={brand().manifest} />
+    <Meta name="application-name" content={brand().name} />
+  </>;
+}
+
 export default function App() {
   onMount(() => onCleanup(installFootnotePreview()));
   return (
@@ -48,7 +61,7 @@ export default function App() {
       root={(p) => (
         <PageHeadProvider>
           <HttpHeader name="Cache-Control" value="private, no-store" />
-          <Title>IslamDB</Title>
+          <SiteHead />
           <BookPaginationProvider><QuranAudioProvider>
             <Shell />
             <div class="page-body">

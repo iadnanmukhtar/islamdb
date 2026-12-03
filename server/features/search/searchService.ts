@@ -12,7 +12,7 @@ import { expandModalFilters } from "./modal.js";
 import { searchText } from "./searchText.js";
 import { sources } from "./sources.js";
 
-export function searchClient(access: "search" | "write" = "search") {
+export function searchClient(access: "search" | "write" = "search", maxTimeoutMs?: number) {
   const { host, writeKey, searchKey, timeoutMs } = settings.meilisearch;
   const apiKey = access === "write" ? writeKey : searchKey;
   if (!host || !apiKey)
@@ -20,7 +20,7 @@ export function searchClient(access: "search" | "write" = "search") {
       503,
       "Configure the central Meilisearch endpoint and its " + access + " key",
     );
-  return new Meilisearch({ host, apiKey, timeout: timeoutMs });
+  return new Meilisearch({ host, apiKey, timeout: Math.min(timeoutMs, maxTimeoutMs ?? timeoutMs) });
 }
 export const maxSearchResults = 1000;
 export const indexName = settings.meilisearch.index as string;
@@ -172,6 +172,8 @@ export interface Document {
   original: string;
   normalized_text: string;
   primaryGrade?: Record<string, any> | null;
+  readerStamp?: string;
+  readerPayload?: string;
   reportGrades?: import("../hadith/gradeIndex.js").ReportGrades;
   revision?: string;
   isBlog?: boolean;
@@ -201,6 +203,12 @@ export function toDocument(
       [title, original, row.morphology].filter(Boolean).join("\n"),
     ),
   };
+  if (row.readerStamp && (source === "commentary" || (source === "record" && row.corpus === "quran"))) {
+    doc.readerStamp = String(row.readerStamp);
+    doc.readerPayload = JSON.stringify(Object.fromEntries(Object.entries(row)
+      .filter(([key]) => key.startsWith("reader_"))
+      .map(([key, value]) => [key.slice(7), value])));
+  }
   if (row.reportGrades) {
     doc.reportGrades = row.reportGrades as Document["reportGrades"];
     doc.primaryGrade = row.primaryGrade as Document["primaryGrade"];

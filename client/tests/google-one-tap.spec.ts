@@ -8,6 +8,12 @@ async function mockGoogle(page: Page) {
       initialize(options) { window.signIn = options.callback; console.count("initialize"); },
       prompt() { console.count("prompt"); },
       cancel() { console.count("cancel"); },
+      renderButton(host) {
+        const button = document.createElement("button");
+        button.textContent = "Continue with Google";
+        button.onclick = () => window.signIn({credential: "test-credential"});
+        host.append(button);
+      },
       disableAutoSelect() { sessionStorage.setItem("disabled-auto-select", "yes"); }
     } } };`,
   }));
@@ -49,10 +55,17 @@ test("Google credentials establish a session and sign-out restores the guest hea
   });
   const calls: string[] = [];
   page.on("console", msg => calls.push(msg.text()));
+  await page.setViewportSize({ width: 390, height: 844 });
   const path = "/quran?lang=en#library";
   await page.goto(path);
   await page.getByRole("button", { name: "Sign in with Google" }).click();
-  await expect.poll(() => calls.filter(call => call.startsWith("prompt:")).length).toBe(1);
+  const accountDialog = page.getByRole("dialog", { name: "Sign in with Google" });
+  await expect(accountDialog).toBeVisible();
+  expect(calls.filter(call => call.startsWith("prompt:"))).toHaveLength(0);
+  await accountDialog.getByRole("button", {name: "Close"}).click();
+  await page.getByRole("button", {name: "Open menu"}).click();
+  await page.locator("#offcanvas-topnav").getByRole("button", {name: "Sign in with Google"}).click();
+  await expect(accountDialog).toBeVisible();
   const position = await page.evaluate(() => {
     document.documentElement.style.scrollBehavior = "auto";
     window.scrollTo(0, 220);
@@ -60,7 +73,8 @@ test("Google credentials establish a session and sign-out restores the guest hea
   });
   expect(position.y).toBeGreaterThan(0);
   const url = page.url();
-  await page.evaluate(() => (window as any).signIn({ credential: "test-credential" }));
+  await accountDialog.getByRole("button", {name: "Continue with Google"}).click();
+  await expect(accountDialog).toHaveCount(0);
   await expect(page).toHaveURL(url);
   expect(await page.evaluate(() => ({ y: window.scrollY, documentStart: performance.timeOrigin }))).toEqual(position);
   await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();

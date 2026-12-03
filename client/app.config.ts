@@ -1,7 +1,7 @@
 import { defineConfig } from "@solidjs/start/config";
 import { build } from "vite";
 import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 
 const resolvePackage = createRequire(import.meta.url);
@@ -21,7 +21,7 @@ const stylesheets = [
 
 const app = defineConfig({
   server: { preset: "node-server" },
-  vite: { define: { __READER_STYLESHEETS__: JSON.stringify(stylesheets) }, server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/settings.json", ...(process.env.ISLAMDB_SETTINGS ? [process.env.ISLAMDB_SETTINGS] : [])] } } },
+  vite: { define: { __CORPUS_HTML_BUILD__: JSON.stringify(randomUUID()), __READER_STYLESHEETS__: JSON.stringify(stylesheets) }, server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/settings.json", ...(process.env.ISLAMDB_SETTINGS ? [process.env.ISLAMDB_SETTINGS] : [])] } } },
   middleware: "./src/middleware.ts",
   serialization: { mode: "json" },
 });

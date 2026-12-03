@@ -83,7 +83,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   const [data] = readerResource(
     () =>
       p.catalog
-        ? "/catalog/" + collection()[0] + (collection()[0] === "mushaf" ? "?v=3" : "?v=2")
+        ? "/catalog/" + collection()[0] + (collection()[0] === "mushaf" ? "?v=4" : "?v=2")
         : "/library/" + (p.quran ? "quran" : "hadith"),
     jsonGet,
   );

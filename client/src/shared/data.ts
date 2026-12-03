@@ -60,8 +60,13 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   });
   if (!isServer) return pending;
   try {
-    return await pending;
+    const result = await pending;
+    const event = getRequestEvent();
+    if (event && !result.ok && result.status !== 304) event.nativeEvent.context.readerDataFailed = true;
+    return result;
   } catch (error) {
+    const event = getRequestEvent();
+    if (event) event.nativeEvent.context.readerDataFailed = true;
     logFailure("Reader could not reach the API", error, { method });
     throw error;
   }

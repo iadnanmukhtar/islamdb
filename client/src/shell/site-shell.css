@@ -386,10 +386,20 @@
 .unlocked-mast .avatar-menu-list button.dropdown-item { width: 100%; height: auto; }
 
 .unlocked-mast .guest-avatar {
+  position: relative;
   width: 32px;
   height: 32px;
   border: 1px solid var(--line);
   border-radius: 50%;
+}
+
+@media (pointer: coarse) {
+  .unlocked-mast .guest-avatar::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+  }
 }
 
 .page-load-progress {

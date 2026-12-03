@@ -1,3 +1,4 @@
+import { siteBrand } from "../../shared/site-brand";
 import { onSessionReady } from "../account/google-sign-in";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { ReaderDiscussion } from "../discussion/reader-discussion";
@@ -185,7 +186,7 @@ export function ExplanationActions(p: {
               <ShareOptions print={p.print}
                 title={r().title}
                 path={r().url}
-                text={[r().title,plainShareText(p.text),"hadithunlocked.com"].filter(Boolean).join("\n\n")}
+                text={[r().title,plainShareText(p.text),siteBrand(r().url).domain].filter(Boolean).join("\n\n")}
                 draft={{path:r().url,title:r().title,arabic:"",english:"",description:plainShareText(p.text)}}
                 close={() => setShare(false)}
               />

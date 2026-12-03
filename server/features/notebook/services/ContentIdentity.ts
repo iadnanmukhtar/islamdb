@@ -110,9 +110,9 @@ function sourceLink(value: string) {
   else if (heading && books.some(book=>book.alias===heading[1])) title = `${titleFor(heading[1])} — ${heading[2]}`;
   else if (passage) title = `Quran ${passage[1]} — Passage ${passage[2]}`;
   else return null;
-  const quran = Boolean(ayah || tafsir || tafsirHeading || passage || path.startsWith('/quran/') || (site.quranUrl && url.origin === new URL(site.quranUrl).origin));
+  const quran = Boolean(ayah || tafsir || tafsirHeading || passage || /^\/quran(?:[:/]|$)/.test(path) || (site.quranUrl && url.origin === new URL(site.quranUrl).origin));
   const image = quran ? '/static/img/quran-apple-touch-icon.png' : '/static/img/apple-touch-icon.png';
-  return {url:url.href,title:title.slice(0,300),description:'Read '+title+' on Hadith Unlocked.',image,imageKind:'icon',video:null,source:true};
+  return {url:url.href,title:title.slice(0,300),description:'Read '+title+' on '+(quran ? 'Quran Unlocked' : 'Hadith Unlocked')+'.',image,imageKind:'icon',video:null,source:true};
 }
 
 function bookFor(alias: string) {

@@ -14,7 +14,7 @@ for (const width of [390, 1280]) {
       const source = dialog.locator("#notebook-editor");
       await source.fill(
         "# Heading\n\nFirst line\nSecond line\n\n*Prophetic words* with _ordinary emphasis_.\n\n> إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ\n\n" +
-          "A longer line with multiple words. ".repeat(9),
+          "A longer line with multiple words. ".repeat(9) + " ۝٢٥٥",
       );
       const numbers = dialog.locator(".notebook-line-numbers span");
       await expect(numbers).toHaveCount(10);
@@ -22,6 +22,9 @@ for (const width of [390, 1280]) {
       for (const mode of ["normal", "full"]) {
         if (mode === "full") await dialog.getByLabel("Expand note").click();
         const body = dialog.getByLabel("Note preview");
+        const marker = body.locator(".quran-ayah-end-marker");
+        await expect(marker).toHaveText("۝٢٥٥");
+        await expect(marker).toHaveCSS("font-family", "Hafs, serif");
         const speech = body.locator(".source-prophetic-speech"),
           italic = body.locator(".source-italic");
         await expect(speech).toHaveCSS("font-style", "normal");

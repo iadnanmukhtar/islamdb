@@ -7,7 +7,7 @@ import { PublicPage } from "../features/public-pages/public-pages";
 import { Navigate, useLocation } from "@solidjs/router";
 import { ErrorBoundary, Switch, Match, Show, createResource } from "solid-js";
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
-import { isServer } from "solid-js/web";
+import { getRequestEvent, isServer } from "solid-js/web";
 import { Meta } from "@solidjs/meta";
 import Notebook from "../features/notebook/notebook";
 import Community from "../features/community/community";
@@ -21,6 +21,12 @@ import { studyAddress } from "../features/quran/quran-study-data";
 import { Reader } from "../features/reader/reader";
 import { json } from "../shared/data";
 import { FormattedBody } from "../shared/formatted-body";
+function resumeMushafPage() {
+  const cookies = isServer ? getRequestEvent()?.request.headers.get("cookie") : document.cookie;
+  const page = Number(cookies?.match(/(?:^|;\s*)quranMushafPage=(\d{1,3})(?:;|$)/)?.[1]);
+  return page >= 1 && page <= 604 ? page : 1;
+}
+
 function Shared() {
   const loc = useLocation();
   const [note] = createResource(
@@ -69,7 +75,8 @@ export default function Page() {
         </Match>
         <Match when={studyAddress(path()) && !new URLSearchParams(loc.search).has("q")}><QuranStudyPage/></Match>
         <Match when={path() === "/quran/page"}>
-          <Navigate href={"/quran/page/1" + loc.search} />
+          <HttpHeader name="Cache-Control" value="private, no-store" />
+          <Navigate href={"/quran/page/" + resumeMushafPage() + loc.search + loc.hash} />
         </Match>
         <Match when={["/settings", "/quran/settings"].includes(path())}>
           <Settings />
