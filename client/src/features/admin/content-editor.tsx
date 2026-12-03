@@ -56,19 +56,23 @@ const labels: Record<string, string> = {
 };
 let activeEditor: string | undefined;
 export async function editSource(path: string, changes?: unknown) {
-  const response = await fetchApi(
+  const send = () => fetchApi(
     path,
     changes ? "PATCH" : "GET",
     changes ? { changes } : undefined,
     { cache: "no-store" },
   );
+  let response = await send();
+  if (!changes && response.status === 503) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    response = await send();
+  }
   if (!response.ok) {
     const error = await response.json().catch(() => null);
     throw Error(
-      error?.error ||
-        (response.status === 401 || response.status === 403
-          ? "Administrator access required."
-          : "Could not reach the editor."),
+      response.status === 503 ? "The editor is temporarily unavailable. Please try again." :
+        error?.error || (response.status === 401 ? "Please sign in again to edit this content." :
+          response.status === 403 ? "Administrator access required." : "Could not reach the editor."),
     );
   }
   return response.json();
@@ -119,9 +123,10 @@ function Editor(p: EditorProps) {
     (created()?.kind || p.kind) +
     "/" +
     (created()?.id || p.id);
-  const [original] = createResource(
+  const [original, { refetch }] = createResource(
     () => open() && !tools() && path(),
     async (path) => {
+      setError("");
       try {
         const fields: Fields = (await editSource(path)).fields;
         setDraft({ ...fields });
@@ -316,6 +321,9 @@ function Editor(p: EditorProps) {
                 </Show>
                 <Show when={error()}>
                   <span role="alert">{error()}</span>
+                  <Show when={!original() && !original.loading}>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onClick={() => void refetch()}>Retry loading source</button>
+                  </Show>
                 </Show>
                 <span class="content-editor-actions">
                   <button

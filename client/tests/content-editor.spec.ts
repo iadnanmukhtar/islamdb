@@ -387,3 +387,41 @@ for (const width of [390, 1440]) {
     expect(await page.evaluate(() => document.body.dataset.instance)).toBe("kept");
   });
 }
+
+test("al-Ayni's Bukhari 3385 editor recovers from a busy database and keeps an unsaved draft", async ({page}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    localStorage.setItem("islamdb-session", JSON.stringify({uid: "editor", token: "fixture"}));
+    localStorage.setItem("hadithdb_edit_mode", "1");
+  });
+  await page.route("**/api/v1/login/session", r => r.fulfill({json: {user: {uid: "editor", admin: true}}}));
+  await page.route("**/api/v1/account/admin-link", r => r.fulfill({json: {href: "/admin"}}));
+  let reads = 0, writes = 0;
+  await page.route("**/api/v1/admin/content/sharh/35619", async r => {
+    expect(await r.request().headerValue("authorization")).toBe("Bearer fixture");
+    if (r.request().method() === "GET" && ++reads > 2)
+      return r.fulfill({json: {fields: {text_en: "English source", text: "النص"}}});
+    if (r.request().method() === "PATCH") {
+      writes++;
+      if (writes === 2) return r.fulfill({json: {ok: true}});
+    }
+    return r.fulfill({status: 503, json: {error: "Service unavailable"}});
+  });
+  await page.goto("/bukhari:3385#note-sharh-35619");
+  const article = page.locator("#note-sharh-35619");
+  await article.getByRole("button", {name: "Explanation actions"}).click();
+  await article.getByRole("button", {name: "Edit explanation", exact: true}).click();
+  const dialog = page.getByRole("dialog", {name: "Edit explanation"});
+  await expect(dialog.getByRole("alert")).toContainText("temporarily unavailable");
+  expect(reads).toBe(2);
+  await dialog.getByRole("button", {name: "Retry loading source"}).click();
+  const english = dialog.getByLabel("English", {exact: true});
+  await english.fill("Edited source");
+  await dialog.getByRole("button", {name: "Save", exact: true}).click();
+  await expect(dialog.getByRole("alert")).toContainText("temporarily unavailable");
+  await expect(english).toHaveValue("Edited source");
+  expect(writes).toBe(1);
+  await dialog.getByRole("button", {name: "Save", exact: true}).click();
+  await expect(dialog).toHaveCount(0);
+  expect(writes).toBe(2);
+});
