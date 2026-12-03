@@ -1,6 +1,7 @@
-import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { currentUser, googleSignIn, promptGoogleSignIn, signInRequested, setSignInRequested, setSignInError, signedInUser, signInError } from "./google-sign-in";
+import avatarIcon from "../../shared/icons/person-circle.svg?url";
 import { AvatarMenu } from "./avatar-menu";
 
 import { DialogHeading } from "../../shared/dialog-heading";
@@ -8,44 +9,57 @@ import { DialogHeading } from "../../shared/dialog-heading";
 function GoogleSignInDialog() {
   let dialog!: HTMLDialogElement, host!: HTMLDivElement;
   onMount(() => {
-    dialog.showModal();
+    dialog.show();
     void googleSignIn().then(id => {
       if (host.isConnected) id.renderButton(host, { type: "standard", theme: "outline", size: "large" });
     }).catch(error => setSignInError(error instanceof Error ? error.message : "Google sign-in could not load."));
   });
-  return <dialog class="ui-dialog" aria-labelledby="google-sign-in-heading" ref={dialog} onClose={() => setSignInRequested(false)}>
+  return <dialog class="ui-dialog google-sign-in-dialog" onKeyDown={event => { if (event.key === "Escape") dialog.close(); }} aria-labelledby="google-sign-in-heading" ref={dialog} onClose={() => setSignInRequested(false)}>
     <DialogHeading titleId="google-sign-in-heading" onClose={() => dialog.close()}>Sign in with Google</DialogHeading>
     <div class="p-3" ref={host} />
     <Show when={signInError()}><p class="px-3" role="alert">{signInError()}</p></Show>
   </dialog>;
 }
 
+// Each mounted instance owns a single prompt, including a pending SDK load.
+function GoogleOneTap() {
+  onMount(() => {
+    let disposed = false;
+    let identity: typeof google.accounts.id | undefined;
+    onCleanup(() => {
+      disposed = true;
+      identity?.cancel();
+    });
+    void googleSignIn().then(id => {
+      if (disposed) return;
+      identity = id;
+      id.prompt();
+    }).catch(error => {
+      if (!disposed) console.warn("Google One Tap could not start.", error);
+    });
+  });
+  return null;
+}
+
 export function GoogleHeader() {
   const location = useLocation();
-  const eligible = createMemo(() => !/^\/(?:(?:quran|about)\/?)?$/.test(location.pathname));
   const [guest, setGuest] = createSignal(false);
   onMount(() => {
-    void currentUser().then(user => setGuest(!user)).catch(() => {});
+    void currentUser().then(user => setGuest(!user)).catch(error => {
+      if (error?.status === 401) setGuest(true);
+    });
   });
-  createEffect(() => {
-    if (!guest() || !eligible() || signedInUser()) return;
-    let active = true;
-    let cancel: (() => void) | undefined;
-    void googleSignIn().then(id => {
-      if (!active) return;
-      cancel = () => id.cancel();
-      id.prompt();
-    }).catch(() => {});
-    onCleanup(() => { active = false; cancel?.(); });
-  });
+  const [requestedOnPage, setRequestedOnPage] = createSignal<string>();
+  const automatic = () => requestedOnPage() !== location.pathname && guest() && !/^\/about\/?$/.test(location.pathname);
   return <>
     <Show when={signedInUser()} fallback={
       <button class="site-account-trigger guest-avatar" type="button" aria-label="Sign in with Google"
-        title="Sign in with Google" onClick={promptGoogleSignIn}>
-        <i class="bi bi-person" aria-hidden="true" />
+        title="Sign in with Google" onClick={() => { setRequestedOnPage(location.pathname); promptGoogleSignIn(); }}>
+        <img src={avatarIcon} width="32" height="32" alt="" />
       </button>
     }>{user => <AvatarMenu user={user()} />}</Show>
-    <Show when={signInRequested() && !signedInUser()}><GoogleSignInDialog /></Show>
+    <Show when={!signedInUser() && !signInRequested() && automatic()}><GoogleOneTap /></Show>
+    <Show when={signInRequested() && !signedInUser()}><GoogleOneTap /><GoogleSignInDialog /></Show>
     <Show when={!signInRequested() && signInError()}><span role="alert">{signInError()}</span></Show>
   </>;
 }

@@ -1,3 +1,4 @@
+import avatarIcon from "../../shared/icons/person-circle.svg?url";
 import { FormSwitch } from "../../shared/form-switch";
 import { createResource, createSignal, For, onMount, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
@@ -24,7 +25,7 @@ export function AvatarMenu(p: { user: Row }) {
   return <div class="dropdown avatar-menu">
     <button ref={menuToggle} class="site-account-trigger avatar-menu-toggle" type="button" aria-label="Profile menu"
       aria-expanded="false" data-bs-toggle="dropdown">
-      <Show when={avatar()} fallback={<i class="bi bi-person" aria-hidden="true" />}>
+      <Show when={avatar()} fallback={<img src={avatarIcon} width="32" height="32" alt="" />}>
         {photo => <img class="account-avatar" src={photo()} width="32" height="32" alt=""
           referrerpolicy="no-referrer" onError={() => setFailedPhoto(photo())} />}
       </Show>

@@ -58,20 +58,22 @@ export function currentUser() {
 
 export function loadGoogleServices() {
   if (identity()) return Promise.resolve();
-  return scriptReady ??= new Promise<void>((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => {
-      if (identity()) resolve();
-      else script.onerror?.(new Event("error"));
-    };
-    script.onerror = () => {
-      script.remove();
-      reject(Error("Google sign-in could not load."));
-    };
-    document.head.append(script);
-  }).catch(error => { scriptReady = undefined; throw error; });
+  if (!scriptReady) {
+    scriptReady = new Promise<void>((resolve, reject) => {
+      const script = document.createElement("script");
+      const fail = () => {
+        script.remove();
+        scriptReady = undefined;
+        reject(new Error("Google sign-in could not load."));
+      };
+      script.async = true;
+      script.src = "https://accounts.google.com/gsi/client";
+      script.onload = () => identity() ? resolve() : fail();
+      script.onerror = fail;
+      document.head.append(script);
+    });
+  }
+  return scriptReady;
 }
 
 async function signIn({ credential }: { credential: string }) {
@@ -97,15 +99,24 @@ async function signIn({ credential }: { credential: string }) {
 }
 
 export function googleSignIn() {
-  return initialized ??= (async () => {
-    const { googleClientId } = await json("/account/config");
-    if (!googleClientId) throw Error("Google sign-in is not configured for this host.");
-    await loadGoogleServices();
-    const id = identity()!;
-    id.initialize({ client_id: googleClientId, callback: signIn, auto_select: false,
-      cancel_on_tap_outside: true, itp_support: true });
-    return id;
-  })().catch(error => { initialized = undefined; throw error; });
+  if (!initialized) {
+    initialized = Promise.all([json("/account/config"), loadGoogleServices()]).then(([config]) => {
+      if (!config.googleClientId) throw new Error("Google sign-in is not configured for this host.");
+      const id = identity()!;
+      id.initialize({
+        client_id: config.googleClientId,
+        callback: signIn,
+        auto_select: false,
+        itp_support: true,
+        cancel_on_tap_outside: false,
+      });
+      return id;
+    }).catch(error => {
+      initialized = undefined;
+      throw error;
+    });
+  }
+  return initialized;
 }
 
 export const [signInRequested, setSignInRequested] = createSignal(false);

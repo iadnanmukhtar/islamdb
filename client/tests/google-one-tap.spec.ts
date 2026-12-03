@@ -6,7 +6,7 @@ async function mockGoogle(page: Page) {
     contentType: "application/javascript",
     body: `window.google = { accounts: { id: {
       initialize(options) { window.signIn = options.callback; console.count("initialize"); },
-      prompt() { console.count("prompt"); },
+      prompt(callback) { window.oneTapReady = true; console.count("prompt"); },
       cancel() { console.count("cancel"); },
       renderButton(host) {
         const button = document.createElement("button");
@@ -23,17 +23,50 @@ test("guest header and One Tap follow the current route at phone and desktop wid
   await mockGoogle(page);
   const calls: string[] = [];
   page.on("console", msg => calls.push(msg.text()));
-  for (const [path, width] of [["/", 1440], ["/quran", 390], ["/about", 1440]] as const) {
-    await page.setViewportSize({ width, height: 840 });
-    await page.goto(path);
-    await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
-    expect(calls.filter(call => call.startsWith("prompt:"))).toHaveLength(0);
-  }
-  await page.goto("/books");
+  await page.goto("/about");
+  await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+  expect(calls.filter(call => call.startsWith("prompt:"))).toHaveLength(0);
+  await page.goto("/quran");
   await expect.poll(() => calls.filter(call => call.startsWith("prompt:")).length).toBe(1);
-  await page.locator('.site-primary-nav a[href="/quran"]').click();
-  await expect(page).toHaveURL(/\/quran$/);
+  await page.locator('a[href="/about"]').last().click();
+  await expect(page).toHaveURL(/\/about$/);
   await expect.poll(() => calls.filter(call => call.startsWith("cancel:")).length).toBe(1);
+});
+
+test.describe("avatar touch target", () => {
+  test.use({ hasTouch: true });
+  test("the full avatar button accepts taps without covering search", async ({page}) => {
+    await mockGoogle(page);
+    // Exercise the outer-edge fallback before the Google button is available.
+    await page.route("https://accounts.google.com/gsi/client", route => route.abort(), {times: 1});
+    const user = {uid: "avatar-touch", name: "Test Reader", photo: "/static/img/logo2.svg"};
+    await page.route("**/api/v1/login/google", route => route.fulfill({json: {user, userId: user.uid, token: "fixture"}}));
+    await page.goto("/books");
+    await page.waitForFunction(() => !document.querySelector('script[src="https://accounts.google.com/gsi/client"]') && performance.getEntriesByType("resource").some(entry => entry.name.includes("accounts.google.com/gsi/client")));
+    const avatar = page.locator(".guest-avatar, button[aria-label='Profile menu']");
+    for (const width of [320, 390, 1440]) {
+      await page.setViewportSize({width, height: 844});
+      await expect(avatar).toBeVisible();
+      const hits = await avatar.evaluate(button => {
+        const {x, y, width, height} = button.getBoundingClientRect();
+        const points = [1, 6, 22, 37, 43];
+        return { width, height, allInside: points.every(dx => points.every(dy =>
+          button.contains(document.elementFromPoint(x + dx, y + dy)))) };
+      });
+      expect(hits).toEqual({width: 44, height: 44, allInside: true});
+      const search = page.getByRole("button", {name: "Search the library"});
+      expect(await search.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(rect.right - 2, rect.top + rect.height / 2));
+      })).toBe(true);
+    }
+    await page.setViewportSize({width: 390, height: 844});
+    await avatar.tap({position: {x: 1, y: 1}});
+    await page.getByRole("dialog").getByRole("button", {name: "Continue with Google"}).click();
+    await expect(avatar).toHaveAttribute("aria-label", "Profile menu");
+    await avatar.tap({position: {x: 43, y: 43}});
+    await expect(avatar).toHaveAttribute("aria-expanded", "true");
+  });
 });
 
 test("Google credentials establish a session and sign-out restores the guest header", async ({ page }) => {
@@ -53,16 +86,10 @@ test("Google credentials establish a session and sign-out restores the guest hea
     expect(await route.request().headerValue("authorization")).toBe("Bearer islamdb1.fixture");
     await route.fulfill({ json: { user } });
   });
-  const calls: string[] = [];
-  page.on("console", msg => calls.push(msg.text()));
   await page.setViewportSize({ width: 390, height: 844 });
   const path = "/quran?lang=en#library";
   await page.goto(path);
-  await page.getByRole("button", { name: "Sign in with Google" }).click();
   const accountDialog = page.getByRole("dialog", { name: "Sign in with Google" });
-  await expect(accountDialog).toBeVisible();
-  expect(calls.filter(call => call.startsWith("prompt:"))).toHaveLength(0);
-  await accountDialog.getByRole("button", {name: "Close"}).click();
   await page.getByRole("button", {name: "Open menu"}).click();
   await page.locator("#offcanvas-topnav").getByRole("button", {name: "Sign in with Google"}).click();
   await expect(accountDialog).toBeVisible();
@@ -99,6 +126,21 @@ test("Google credentials establish a session and sign-out restores the guest hea
   await expect(otherTab.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("islamdb-session")!))).toBeNull();
 });
+
+for (const width of [390, 1440]) {
+  test(`automatic One Tap signs in on the home page at ${width}px`, async ({ page }) => {
+    await mockGoogle(page);
+    const user = { uid: "google-button", name: "Test Reader" };
+    await page.route("**/api/v1/login/google", route => route.fulfill({ json: { user, userId: user.uid, token: "fixture" } }));
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    const url = page.url();
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "oneTapReady"))).toBe(true);
+    await page.evaluate(() => Reflect.get(window, "signIn")({credential: "one-tap-fixture"}));
+    await expect(page.getByRole("button", {name: "Profile menu"})).toBeVisible();
+    await expect(page).toHaveURL(url);
+  });
+}
 
 test("old account URLs lead home without showing an account page", async ({page}) => {
   await mockGoogle(page);
