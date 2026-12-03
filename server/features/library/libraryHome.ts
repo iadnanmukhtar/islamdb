@@ -1,16 +1,18 @@
+import bookGroups from "./services/BookGroups.js";
+import tafsirModule from "../quran/services/Tafsir.js";
+import homeArticles from "../community/services/HomeArticles.js";
 import { logFailure } from "../../logFailure.js";
 import { decorateHadiths, headingPath } from "../hadith/hadithNavigation.js";
 import { book } from "./books.js";
 import { textFields } from "../reader/fields.js";
 import { rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 
 export async function libraryHome(quran: boolean) {
   const books = await rows(
     "SELECT id,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0 ORDER BY ordinal,id",
   );
-  const groups = shared("./lib/BookGroups");
+  const groups = bookGroups;
   const select = (aliases: string[]) =>
     aliases
       .map((alias) => books.find((b) => b.alias === alias))
@@ -28,7 +30,7 @@ export async function libraryHome(quran: boolean) {
     })),
   });
   if (quran) {
-    const tafsir = shared("./lib/Tafsir");
+    const tafsir = tafsirModule;
     const trans = books.filter((b) => b.type === "trans"),
       tafsirs: typeof books = tafsir.catalogOrder(
         books.filter((b) => b.type === "tafsir"),
@@ -73,7 +75,7 @@ export async function libraryHome(quran: boolean) {
   let articles: Record<string, unknown>[] = [];
   let articlesUnavailable = false;
   try {
-    articles = await shared("./lib/HomeArticles").latest();
+    articles = await homeArticles.latest();
   } catch (error) {
     logFailure("Loading homepage articles failed", error);
     articlesUnavailable = true;

@@ -1,9 +1,14 @@
+import * as search from "../search/catalogSuggestions.js";
+import * as cheerioModule from "cheerio";
+import { editionPart, scriptPassage, scriptRefs, scriptSlug } from "./scriptText.js";
+import quranMushaf from "./services/QuranMushaf.js";
+import quranHeadingOutlines from "./services/QuranHeadingOutlines.js";
+import quranTocSubdivisions from "./services/QuranTocSubdivisions.js";
 import { autocompleteSuggestions } from "../search/searchService.js";
 import { book } from "../library/books.js";
 import { studyOutline } from "./studyOutline.js";
 import { quranSubdivisions } from "./quranSubdivisions.js";
 import { HttpError, integer, list, pageOf, required, rows, settings } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import type { Request } from "express";
 
@@ -13,11 +18,11 @@ export async function quranResource(req: Request) {
   switch (resource) {
     case "mushaf-search": {
       await initialize();
-      const source=shared("./lib/Search");
+      const source=search;
       const term=source.truncateQuery(String(req.query.q || "").trim());
       if(term.length<2) return {items:[]};
-      const matches=await source.a_withQuranMushafPages(await autocompleteSuggestions(term, { b: "quran" }, true));
-      return {items:matches.filter((r:{is_quran:boolean;mushaf_page:number;ref:string})=>r.is_quran && r.mushaf_page && /^quran:\d+:\d+(?:-\d+)?$/.test(r.ref))};
+      const matches=await source.withQuranMushafPages(await autocompleteSuggestions(term, { b: "quran" }, true));
+      return {items:matches.filter(r=>r.is_quran && r.mushaf_page && /^quran:\d+:\d+(?:-\d+)?$/.test(r.ref || ""))};
     }
     case "study-outline":
       if (parts.length !== 1) break;
@@ -33,7 +38,7 @@ export async function quranResource(req: Request) {
       const verse = (await upstream.json()).verses?.[0];
       if (verse?.verse_key !== ref || typeof verse.text_uthmani_tajweed !== "string")
         throw new HttpError(404, "Tajwid verse unavailable");
-      const $ = shared("cheerio").load(verse.text_uthmani_tajweed, null, false);
+      const $ = cheerioModule.load(verse.text_uthmani_tajweed, null, false);
       const segments: {text:string,rule:string}[] = [];
       function read(nodes: {type:string,name?:string,data?:string,attribs?:Record<string,string>,children?:any[]}[], rule="") {
         for (const node of nodes) {
@@ -49,27 +54,26 @@ export async function quranResource(req: Request) {
       const [script, part] = parts;
       if (
         parts.length !== 2 ||
-        !["uthmani", "indo-pak", "warsh"].includes(script)
+        (script !== "uthmani" && script !== "indo-pak" && script !== "warsh")
       )
         break;
-      return shared("./lib/QuranScripts").editionPart(
+      return editionPart(
         script,
         integer(part, 0, 28),
       );
     }
     case "script": {
       await initialize();
-      const scripts = shared("./lib/QuranScripts");
-      const script = scripts.normalizeSlug(parts[0]);
+      const script = scriptSlug(parts[0] || "");
       if (!script || parts.length !== 1) break;
-      const refs = scripts.normalizeRefs(req.query.refs);
+      const refs = scriptRefs(req.query.refs);
       const surah =
         req.query.surah === undefined
           ? undefined
           : integer(req.query.surah, 1, 114);
       if (!refs.length && !surah)
         throw new HttpError(400, "Supply a surah or ayah references");
-      return scripts.passage(script, refs, surah);
+      return scriptPassage(script, refs, surah);
     }
     case "study-words": {
       if (parts.length !== 3) break;
@@ -112,7 +116,7 @@ export async function quranResource(req: Request) {
       const surah = integer(parts[0], 1, 114);
       const ayah = integer(parts[1], surah === 1 ? 0 : 1, 286);
       await initialize();
-      return { page: await shared("./lib/QuranMushaf").pageForRef(surah, Math.max(1, ayah)) };
+      return { page: await quranMushaf.pageForRef(surah, Math.max(1, ayah)) };
     }
     case "page-outlines": {
       const chapter = integer(parts[0], 1, 114);
@@ -121,7 +125,7 @@ export async function quranResource(req: Request) {
         "SELECT * FROM v_toc WHERE book_alias='quran' AND h1=? AND level IN (2,3) ORDER BY ordinal,id",
         [chapter],
       );
-      return shared("./lib/QuranHeadingOutlines").buildOutlines(
+      return quranHeadingOutlines.buildOutlines(
         [chapter],
         headings,
       );
@@ -194,7 +198,7 @@ export async function quranResource(req: Request) {
       );
     case "contents": {
       await initialize();
-      const source = shared("./lib/QuranTocSubdivisions");
+      const source = quranTocSubdivisions;
       const [juz, manzil, headings] = await Promise.all([
         source.juzRows(), source.manzilRows(),
         rows(`SELECT t.id,t.bookId,t.h1,t.h2,t.h3,t.level,t.start,t.count,t.title,t.title_en,
@@ -215,7 +219,7 @@ export async function quranResource(req: Request) {
           title:h.title, title_en:h.title_en, start, end:start + Number(h.count) - 1});
       }
       const divisionRows = (items: Record<string, any>[], kind: string) => items.map(item => ({
-        ...item, editingId: headings.find(h => h.division === kind && Number(h.h1) === Number(item.num))?.id,
+        ...item, editingId: headings.find((h:Record<string,any>) => h.division === kind && Number(h.h1) === Number(item.num))?.id,
       }));
       return { bookId: headings[0]?.bookId, juz: divisionRows(juz, "juz"), manzil: divisionRows(manzil, "manzil"), sections, subsections, surahs };
     }

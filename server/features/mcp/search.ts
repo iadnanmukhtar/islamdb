@@ -1,5 +1,6 @@
+import hadithMcpResearch from "./services/HadithMcpResearch.js";
+import bookGroups from "../library/services/BookGroups.js";
 import { rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import {
   corpusSearch,
   maxSearchResults,
@@ -10,6 +11,8 @@ import { decorateHadiths } from "../hadith/hadithNavigation.js";
 
 interface SearchOptions {
   resultSize: number;
+  resultLimit?: number;
+  redactLogs?: boolean;
   excludeQuranAndTafsir?: boolean;
   tafsirAliases?: string[];
   mcpHadithReference?: string;
@@ -49,7 +52,7 @@ export async function lookupCommentary(
   return {
     commentary: {
       id: Number(row.id),
-      source: shared("./lib/HadithMcpResearch").sourceForEntry(row),
+      source: hadithMcpResearch.sourceForEntry(row),
       hadith_reference: row.ref,
       hadith_collection: row.ref.split(":")[0],
       url: base + "/" + row.ref,
@@ -96,7 +99,7 @@ export async function mcpSearch(
     sirah: "sirah",
     sharh: "sharh",
   };
-  const expanded: string[] = shared("./lib/BookGroups").expand(
+  const expanded: string[] = bookGroups.expand(
     scopes,
     "hadith",
   );

@@ -92,6 +92,7 @@ test("library exposes the selected book and hadith metadata has contextual actio
     .first();
   await expect(trigger).toBeVisible();
   await page.goto("/bukhari:100");
+  await expect(page.getByRole("button", { name: "Enrich from hdith.com" })).toHaveCount(0);
   await page.locator("#grades h2 .admin-action-toggle").first().click();
   await expect(
     page
@@ -102,8 +103,9 @@ test("library exposes the selected book and hadith metadata has contextual actio
   await expect(
     page
       .locator("#explanations")
-      .getByRole("button", { name: "Import Dorar explanation" }),
+      .getByRole("button", { name: "Add explanation" }),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Import Dorar explanation" })).toHaveCount(0);
   await page.locator("#narrators h2 .admin-action-toggle").first().click();
   await expect(
     page

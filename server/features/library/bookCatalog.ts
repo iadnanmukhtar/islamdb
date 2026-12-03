@@ -1,5 +1,8 @@
+import tafsirModule from "../quran/services/Tafsir.js";
+import bookGroups from "./services/BookGroups.js";
+import quranMushafBooks from "../quran/services/QuranMushafBooks.js";
+import sharh from "../sharh/services/Sharh.js";
 import { rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 
 const mushafArabicNames: Record<string, string> = {
@@ -10,17 +13,17 @@ const mushafArabicNames: Record<string, string> = {
 
 export async function bookCatalog(collection: string) {
   await initialize();
-  const tafsir = shared("./lib/Tafsir");
-  const groups = shared("./lib/BookGroups");
+  const tafsir = tafsirModule;
+  const groups = bookGroups;
   const type =
     ({ history: "sirah", translation: "trans" } as Record<string, string>)[
       collection
     ] || collection;
   const entries: Record<string, any>[] =
     type === "mushaf"
-      ? shared("./lib/QuranMushafBooks").catalog()
+      ? quranMushafBooks.catalog()
       : type === "sharh"
-        ? await shared("./lib/Sharh").catalog()
+        ? await sharh.catalog()
         : type === "trans"
           ? await tafsir.visibleTranslations()
           : type === "tafsir"
@@ -92,7 +95,7 @@ export async function bookCatalog(collection: string) {
       : type === "tafsir"
         ? tafsir
             .englishHighlights(entries)
-            .map((b: { alias: string }) => b.alias)
+            .map(b => b.alias)
         : type === "trans"
           ? groups.modernTranslationAliases(classifications)
           : type === "sharh"

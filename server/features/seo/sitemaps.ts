@@ -1,6 +1,9 @@
+import communitySitemap from "../community/services/CommunitySitemap.js";
+import tafsirModule from "../quran/services/Tafsir.js";
+import sharhModule from "../sharh/services/Sharh.js";
+import { recentEntries } from "./recentEntries.js";
 import { Router } from "express";
 import { HttpError, rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initializeDomain } from "../study/studyGateway.js";
 import { headingPath } from "../hadith/hadithNavigation.js";
 
@@ -37,8 +40,8 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
       ...["hadith","translation","tafsir","sharh","history","mushaf"].map(type => "/books?" + type),
       ...books.map(b => "/" + encodeURIComponent(b.alias))];
   }
-  if (key === "articles") return shared("./lib/CommunityBlogImport").publicUrls() as Promise<string[]>;
-  const tafsir = shared("./lib/Tafsir");
+  if (key === "articles") return (await communitySitemap.entries()).map(entry => entry.path);
+  const tafsir = tafsirModule;
   if (key === "2") {
     const [verses, sections, pages] = await Promise.all([
       rows("SELECT h.num FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' ORDER BY h.ordinal,h.id"),
@@ -64,13 +67,13 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
   }
   const work = tafsirs.find(b => "tafsir-" + b.slug === key);
   if (work) {
-    const entries = await tafsir.sitemapPassages(work, {source:"db"});
+    const entries = await tafsir.sitemapPassages(work);
     return ["/quran/tafsir/" + encodeURIComponent(work.slug),
-      ...entries.map((r: Work) => tafsir.passageUrl(work, r.surah, r.ayah, r.endAyah, tafsirs))];
+      ...entries.map((r: Work) => tafsir.passageUrl(work, r.surah, r.ayah, r.endAyah))];
   }
   const commentary = sharhs.find(b => "sharh-" + b.alias === key);
   if (commentary) {
-    const sharh = shared("./lib/Sharh");
+    const sharh = sharhModule;
     const entries = await sharh.readerSequence(commentary);
     return ["/sharh/" + encodeURIComponent(commentary.alias),
       ...entries.map((r: Work) => sharh.passageUrl(commentary, r.reference, r.kind))];
@@ -82,8 +85,7 @@ export const sitemapRoutes = Router();
 sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
   if (key === "updates") {
-    const freshness = shared("./lib/FreshnessSitemap");
-    const results = await Promise.all([false, true].map(quranOnly => freshness.entries({base: "", quranOnly})));
+    const results = await Promise.all([false, true].map(recentEntries));
     const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history')");
     const visible = new Set(books.map(book => book.alias));
     const entries = results.flat().filter((r: Work) => {
@@ -95,8 +97,8 @@ sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
     res.json({entries});
     return;
   }
-  const tafsirs = shared("./lib/Tafsir").visibleTafsirsSync();
-  const sharhs = await shared("./lib/Sharh").catalog();
+  const tafsirs = tafsirModule.visibleTafsirsSync();
+  const sharhs = await sharhModule.catalog();
   const urls = key === "index" ? await index(tafsirs, sharhs) : await paths(key, tafsirs, sharhs);
   res.json({ paths: [...new Set(urls)] });
 });

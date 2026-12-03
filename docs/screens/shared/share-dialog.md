@@ -4,7 +4,8 @@ Use Share beside the record being read. The first dialog identifies the source a
 
 ## Production reference
 
-Observed in Chrome on November 28, 2026, using the public Hadith Unlocked and Quran Unlocked readers. The source templates and action contracts are indexed in the sibling [sharing and printing feature guide](../../../../hadithdb/docs/features/sharing-and-printing/README.md).
+Observed in Chrome on November 28, 2026, using the public Hadith Unlocked and Quran Unlocked readers.
+
 
 | Record and state | Reader-visible outcome |
 | --- | --- |

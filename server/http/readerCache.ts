@@ -1,11 +1,11 @@
+import sqlite3 from "sqlite3";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { gzip, gunzip } from "node:zlib";
-import { settings } from "#settings";
-import { shared } from "../shared.js";
+import { settings } from "../../scripts/config.js";
 import { queryRequest } from "../slowQuery.js";
 import { logFailure } from "../logFailure.js";
 
@@ -29,7 +29,7 @@ let opening: Promise<Store> | undefined;
 async function open() {
   const directory = join(settings.publication.stateDir, "cache");
   await mkdir(directory, { recursive: true });
-  const driver = shared("sqlite3");
+  const driver = sqlite3;
   const db = await new Promise<Store>((resolve, reject) => {
     const connection = new driver.Database(join(directory, "reader.sqlite"), (err: Error | null) =>
       err ? reject(err) : resolve(connection));

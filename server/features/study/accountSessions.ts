@@ -1,35 +1,12 @@
-import { createHash, randomBytes } from "node:crypto";
+import { digest, prefix, prepare, sessionUser } from "../account/sessionStore.js";
+import googleAuth from "../account/services/GoogleAuth.js";
+import localAuth from "../account/services/LocalAuth.js";
+import { randomBytes } from "node:crypto";
 import express from "express";
-import { HttpError, pool, rows } from "../../db.js";
-import { shared } from "../../shared.js";
+import { HttpError, pool } from "../../db.js";
 
-const google = shared("./lib/GoogleAuth");
-const local = shared("./lib/LocalAuth");
-const prefix = "islamdb1.";
-const digest = (token: string) => createHash("sha256").update(token).digest();
-let ready: Promise<unknown> | undefined;
-function prepare() {
-  return ready ??= pool.query(`CREATE TABLE IF NOT EXISTS islamdb_account_sessions (
-    token_hash BINARY(32) PRIMARY KEY, profile TEXT NOT NULL
-  ) ENGINE=InnoDB`).catch(error => { ready = undefined; throw error; });
-}
-
-async function sessionUser(token: string) {
-  await prepare();
-  const [row] = await rows("SELECT profile FROM islamdb_account_sessions WHERE token_hash=UNHEX(?)",
-    [digest(token).toString("hex")]);
-  if (!row) return null;
-  const user = JSON.parse(row.profile);
-  return { ...user, localSession: true, admin: await shared("./lib/UserSettings").isAdminUser(user.uid) };
-}
-
-// Shared domain routers use this verifier in the IslamDB API process.
-const verifyOriginal = google.verifyRequest;
-google.verifyRequest = function(req: express.Request, ...options: unknown[]) {
-  const token = google.getBearerToken(req);
-  return token?.startsWith(prefix) ? sessionUser(token) : verifyOriginal(req, ...options);
-};
-
+const google = googleAuth;
+const local = localAuth;
 export const accountSessions = express.Router();
 accountSessions.post("/persistent", async (req, res) => {
   const previous = google.getBearerToken(req);

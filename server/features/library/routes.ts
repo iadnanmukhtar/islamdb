@@ -1,7 +1,8 @@
+import sunnahReminder from "./services/SunnahReminder.js";
+import utils from "../reader/services/Utils.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { bookCatalog } from "./bookCatalog.js";
@@ -27,14 +28,14 @@ libraryRoutes.get("/library-reminder", async (_req, res) =>
 );
 libraryRoutes.get("/sunnah", async (req, res) => {
   await initialize();
-  const reminder = await shared("./lib/SunnahReminder").get({
+  const reminder = await sunnahReminder.get({
     day: req.query.day,
     id: req.query.id,
     another: req.query.another === "1",
   });
   res.set("Cache-Control", "no-store");
   if (!reminder) return res.sendStatus(204);
-  const format = shared("./lib/Utils").heroReadingText;
+  const format = utils.heroReadingText;
   res.json(
     {
       alias: reminder.alias, bookName: reminder.bookName, num: reminder.num,

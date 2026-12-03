@@ -1,7 +1,7 @@
+import quranMemorizationRoutes from "../quran/api/quranMemorizationRoutes.js";
 import { Router } from "express";
-import { shared } from "../../shared.js";
 
-const progress = shared("./routes/quranMemorization");
+const progress = quranMemorizationRoutes;
 export const memorizationRoutes = Router();
 // Both API mounts expose the same progress, scheduling and assessment operations.
 memorizationRoutes.put("/pages/:page/state", progress);

@@ -229,7 +229,6 @@ export function HadithCard(p: {
         <ContentEditor kind="item" id={r().id} action="hdith_metadata.narrator" icon="person" actionLabel="Primary narrator"/>
         <ContentEditor kind="item" id={r().id} action="hdith_metadata.attribution_id" icon="tags" actionLabel="Classify hadith" options={["hdith_metadata.attribution_id","hdith_metadata.chain_type"]}/>
         <RecordAction kind="item" id={r().id} op="hadith.revise" icon="pencil" label="Revise Arabic and English"/>
-        <ContentEditor kind="item" id={r().id} action="hadith.enrich" icon="arrow-repeat" label="enrichment source"/>
         <ContentEditor kind="item" id={r().id} action="hadiths_sim.add" icon="link-45deg" actionLabel="Add similar hadith"/>
         <RecordAction kind="item" id={r().id} op="hadith.similar" icon="search" label="Find similar hadiths"/>
       </Show>

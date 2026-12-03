@@ -14,3 +14,5 @@ export async function importedArticleId(slug: string) {
   const result = await rows(`SELECT p.id FROM ${publicPosts} WHERE ${published} AND l.slug=?`, [slug]);
   return required(result[0]).id;
 }
+
+export const blogUrl = (slug: string) => "/blog/" + encodeURIComponent(slug);

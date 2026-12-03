@@ -1,3 +1,9 @@
+import adminAccess from "../account/services/AdminAccess.js";
+import hdithMetadata from "../hadith/services/HdithMetadata.js";
+import hadithBilingualPairs from "../hadith/services/HadithBilingualPairs.js";
+import tafsirModule from "../quran/services/Tafsir.js";
+import quranTocSubdivisions from "../quran/services/QuranTocSubdivisions.js";
+import surahs from "../quran/services/Surahs.js";
 import { invalidateReaderCache } from "../../http/readerCache.js";
 import { hadithPicker } from "../search/hadithPicker.js";
 import { logFailure } from "../../logFailure.js";
@@ -7,7 +13,6 @@ import { refreshBookCatalog } from "../library/books.js";
 import { Router } from "express";
 import type { RowDataPacket } from "mysql2/promise";
 import { HttpError, pool, required, rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { bookIntro, sharhJoin } from "../search/sources.js";
 
 const bilingual = (...fields: string[]) =>
@@ -47,7 +52,7 @@ const specs = {
   sharh: { table: "hdith_hadith_sharh", fields: bilingual("text") },
   headingSharh: { table: "hdith_toc_sharh", fields: bilingual("text") },
 };
-const admin = shared("./lib/AdminAccess");
+const admin = adminAccess;
 export const contentEditing = Router();
 contentEditing.use(admin.privateResponse, admin.authorize);
 contentEditing.use("/catalog", catalogAdmin);
@@ -76,11 +81,11 @@ contentEditing.get("/hadith-picker/filters", async (_req, res) => {
 });
 contentEditing.get("/suggestions/:type", async (req, res) => {
   const q = String(req.query.q || "").slice(0, 250);
-  const meta = shared("./lib/HdithMetadata");
+  const meta = hdithMetadata;
   if (req.params.type === "narrator") {
     const result = await meta.primaryNarratorSuggestions(q, 12);
     return res.json(
-      result.map((r: Record<string, string>) => ({
+      result.map((r) => ({
         arabic: r.narrator,
         english: r.narrator_en,
       })),
@@ -89,7 +94,7 @@ contentEditing.get("/suggestions/:type", async (req, res) => {
   if (req.params.type === "sharh") {
     const result = await meta.sharhTitleSuggestions(q, 12);
     return res.json(
-      result.map((r: Record<string, string>) => ({
+      result.map((r) => ({
         id: r.book_id,
         arabic: r.title,
         english: r.title_en,
@@ -98,13 +103,13 @@ contentEditing.get("/suggestions/:type", async (req, res) => {
     );
   }
   if (req.params.type !== "grader") throw new HttpError(400, "Unknown lookup");
-  const result = await shared("./lib/HadithBilingualPairs").list(
+  const result = await hadithBilingualPairs.list(
     "grader",
     q,
     12,
   );
   res.json(
-    result.map((r: Record<string, string>) => ({
+    result.map((r) => ({
       arabic: r.value_ar,
       english: r.value_en,
     })),
@@ -218,7 +223,7 @@ contentEditing.patch(route, async (req, res) => {
         const formats = String(owners[0]?.format || "md")
           .split(",")
           .map((f) => f.trim());
-        const tafsir = shared("./lib/Tafsir");
+        const tafsir = tafsirModule;
         for (const lang of ["en", "ar"]) {
           const suffix = lang === "en" ? "_en" : "";
           const text = writes.find((c) => c.field === "text" + suffix);
@@ -278,8 +283,8 @@ contentEditing.patch(route, async (req, res) => {
     await invalidateReaderCache();
     if (kind === "book") await refreshBookCatalog();
     if (quranHeading) {
-      shared("./lib/QuranTocSubdivisions").invalidateAll();
-      await shared("./lib/Surahs").load();
+      quranTocSubdivisions.invalidateAll();
+      await surahs.load();
     }
     res.json({ saved: true, refreshPending: !(await runEditIndex(job)) });
   } catch (err) {

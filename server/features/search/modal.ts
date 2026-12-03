@@ -1,13 +1,15 @@
-import { shared } from "../../shared.js";
+import tafsirModule from "../quran/services/Tafsir.js";
+import bookGroups from "../library/services/BookGroups.js";
+import runtime from "../../runtime.js";
 import { HttpError } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 
 type Book = Record<string, any>;
 export async function modalCatalog() {
   await initialize();
-  const books = (globalThis as typeof globalThis & { books: Book[] }).books;
-  const tafsir = shared("./lib/Tafsir");
-  const groups = shared("./lib/BookGroups");
+  const books = runtime.books;
+  const tafsir = tafsirModule;
+  const groups = bookGroups;
   function commentaries(rows: Book[], kind: string) {
     const local = rows.filter(
       (book) => book.source === "local" && Number(book.hidden) !== 1,
@@ -81,7 +83,7 @@ export function filterValues(value: unknown): string[] {
 
 export async function expandModalFilters(filters: Record<string, unknown>) {
   await initialize();
-  const groups = shared("./lib/BookGroups");
+  const groups = bookGroups;
   return {
     books: groups.expand(filterValues(filters.b), "hadith") as string[],
     commentaries: groups.expand(

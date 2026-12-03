@@ -7,7 +7,7 @@ if [[ $# -gt 1 || (${1:-} != "" && ${1:-} != --check) ]]; then
   exit 2
 fi
 
-checkout=$(git -C "$HOME/islamdb" rev-parse --show-toplevel)
+checkout=$(git -C "$(dirname "$(realpath "${BASH_SOURCE[0]}")")" rev-parse --show-toplevel)
 revision=$(git -C "$checkout" rev-parse HEAD)
 # Non-interactive SSH shells on Linuxbrew hosts may omit the Node/PM2 bin directory.
 [[ ! -d /home/linuxbrew/.linuxbrew/bin ]] || export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
@@ -30,13 +30,13 @@ deployment_state() {
         throw Error(name + " is currently " + env.status);
       if (!env.pm_cwd || !env.ISLAMDB_SETTINGS || !/^[0-9]+$/.test(env.PORT))
         throw Error(name + " is missing its release directory, settings path or port");
-      console.log([env.pm_cwd, env.ISLAMDB_SETTINGS, env.PORT, env.status, pid].join("\t"));
+      console.log([env.pm_cwd, env.ISLAMDB_SETTINGS, env.PORT, env.status, pid, env.ISLAMDB_STATE_DIR || require("path").join(env.HOME, ".islamdb")].join("\t"));
     }'
 }
 initial_state=$(deployment_state)
 {
-  IFS=$'\t' read -r api_dir api_settings api_port api_status api_pid
-  IFS=$'\t' read -r reader_dir reader_settings reader_port reader_status reader_pid
+  IFS=$'\t' read -r api_dir api_settings api_port api_status api_pid api_state_dir
+  IFS=$'\t' read -r reader_dir reader_settings reader_port reader_status reader_pid reader_state_dir
 } <<< "$initial_state"
 active=$(realpath -e "$api_dir")
 parent=$(dirname "$active")
@@ -50,7 +50,7 @@ fi
 exec 9>"$parent/.islamdb-deploy.lock"
 flock -n 9 || { echo "Another deployment is running" >&2; exit 1; }
 
-export ISLAMDB_SETTINGS="$api_settings"
+export ISLAMDB_SETTINGS="$api_settings" ISLAMDB_STATE_DIR="$api_state_dir"
 [[ -r $ISLAMDB_SETTINGS && $(realpath "$reader_settings") == "$(realpath "$ISLAMDB_SETTINGS")" && $(realpath "$ISLAMDB_SETTINGS") != "$active/"* ]] ||
   { echo "Expected shared persistent production settings outside the release" >&2; exit 1; }
 
@@ -128,7 +128,7 @@ git -C "$checkout" archive "$revision" | tar -x -C "$stage"
 test -s "$stage/dist/server/main.js"
 test -s "$stage/client/.output/server/index.mjs"
 # Load the new API with production settings, without starting listeners or background workers.
-(cd "$stage" && NODE_ENV=production node --input-type=module -e 'await import("./dist/server/app.js")')
+(cd "$stage" && NODE_ENV=production node --input-type=module -e 'await import("./dist/server/app.js"); await import("@open-spaced-repetition/binding"); await import("sharp")')
 printf '%s\n' "$revision" > "$stage/DEPLOYED_REVISION"
 (cd "$stage/client/.output/public/_build" && find . -type f -print0) > "$stage/DEPLOYED_ASSETS"
 if [[ ${1:-} == --check ]]; then echo "Production build verified. No services were restarted."; exit 0; fi

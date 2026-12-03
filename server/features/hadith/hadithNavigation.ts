@@ -1,11 +1,12 @@
+import utils from "../reader/services/Utils.js";
+import hdithMetadata from "./services/HdithMetadata.js";
 import { gradeDocumentId, indexedGradeFields } from "./gradeIndex.js";
 import { rows, required } from "../../db.js";
 import { readingHeading, sharhJoin } from "../search/sources.js";
-import { shared } from "../../shared.js";
 export function headingPath(alias: string, row: Record<string, any>) {
   const parts = [row.h1, row.h2, row.h3]
     .slice(0, row.level)
-    .map((v) => shared("./lib/Utils").formatHadithHeadingNumber(v));
+    .map((v) => utils.formatHadithHeadingNumber(v));
   return "/" + alias + "/" + parts.join("/");
 }
 export async function hadithOutline(alias: string, chapter?: string) {
@@ -121,7 +122,7 @@ export async function decorateHadiths(items: Record<string, any>[], known = new 
   if (!items.length) return;
   const { initialize } = await import("../study/studyGateway.js");
   await initialize();
-  await shared("./lib/HdithMetadata").attachClassifications(items);
+  await hdithMetadata.attachClassifications(items);
   const ids = items.map((i) => i.id),
     slots = ids.map(() => "?").join(",");
   async function primaryGrades() {

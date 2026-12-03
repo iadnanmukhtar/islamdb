@@ -1,8 +1,13 @@
+import { escapeHtml } from "./html.js";
+import * as searchModule from "./catalogSuggestions.js";
+import surahs from "../quran/services/Surahs.js";
+import contentIdentity from "../notebook/services/ContentIdentity.js";
+import runtime from "../../runtime.js";
 import { logSlowQuery } from "../../slowQuery.js";
 import { Meilisearch, type SearchParams } from "meilisearch";
 import { createHash } from "node:crypto";
 import { HttpError, rows, settings, type Page } from "../../db.js";
-import { publicArticle, shared } from "../../shared.js";
+import { publicArticle } from "../notebook/publicArticle.js";
 import { expandModalFilters } from "./modal.js";
 import { searchText } from "./searchText.js";
 import { sources } from "./sources.js";
@@ -46,14 +51,6 @@ export function normalize(text: string) {
     .replace(/ى/gu, "ي")
     .replace(/ة/gu, "ه");
 }
-const escapeHtml = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
 export function snippet(text: string, query: string, full = false) {
   const terms: string[] = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
   const tokens = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
@@ -106,7 +103,12 @@ export function snippet(text: string, query: string, full = false) {
     html + escapeHtml(text.slice(cursor, end)) + (end < text.length ? "…" : "")
   );
 }
-interface Suggestion {
+export interface Suggestion {
+  value?: string;
+  is_reference?: boolean;
+  lang?: string;
+  metadata_en?: string;
+  metadata_ar?: string;
   fragment?: string;
   label?: string;
   type: string;
@@ -117,14 +119,14 @@ interface Suggestion {
 }
 
 export async function autocompleteSuggestions(term: string, filters: Record<string, unknown>, quran: boolean) {
-  const source = shared("./lib/Search");
+  const source = searchModule;
   if (term.trim().length < 2 || source.isExpressionQuery(term)) return [];
   const { books, commentaries } = await expandModalFilters(filters);
   const scopes = books.map(book => book === "tafsir" ? "commentaries" : book);
   if (commentaries.length && !scopes.includes("commentaries")) scopes.push("commentaries");
   const exact = ["book", "corpus", "category"].some(key => filters[key] !== undefined);
   const options = { generalSearch: !quran, tafsirAliases: commentaries };
-  const catalog = (globalThis as typeof globalThis & { booksByAlias: Map<string, {type: string; shortName: string; shortName_en: string}> }).booksByAlias;
+  const catalog = runtime.booksByAlias;
   const aliases = scopes.filter(scope => scope === "hadith" || catalog.get(scope)?.type === "hadith");
   const other = scopes.filter(scope => !aliases.includes(scope));
   const groups = !quran && aliases.length && other.length ? [aliases, other] : [scopes];
@@ -148,7 +150,7 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
     const ref = hit.url.match(/(?:^|\/)(quran:\d+:\d+(?:-\d+)?)(?:$|\?)/)?.[1];
     const type = hit.corpus === "quran" ? "Ayah" : hit.corpus === "translation" ? "Translation" : hit.corpus;
     const book = catalog.get(hit.book);
-    const surah = ref && shared("./lib/Surahs").find(ref.split(":")[1]);
+    const surah = ref ? surahs.find(ref.split(":")[1]) : null;
     const row = {
       url: hit.url, ref, is_quran: !!ref, type, label: hit.title, fragment: hit.snippet,
       lang: /\p{Script=Arabic}/u.test(term) ? "ar" : "en",
@@ -184,7 +186,7 @@ export function toDocument(
             .filter(Boolean)
             .join("\n")
         : String(row.original || ""),
-    title = row.postKind === "note" ? shared("./lib/ContentIdentity").postTitle(row.title, original, "note") : String(row.title || ""),
+    title = row.postKind === "note" ? contentIdentity.postTitle(row.title, original, "note") : String(row.title || ""),
     url = String(row.url);
   const doc: Document = {
     id: source + "_" + row.sourceId,
@@ -237,11 +239,7 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
       "community",
       "translations",
     ];
-    const catalog = (
-      globalThis as typeof globalThis & {
-        booksByAlias: Map<string, { type: string }>;
-      }
-    ).booksByAlias;
+    const catalog = runtime.booksByAlias;
     const specificTypes = new Set(
       books
         .filter((v) => !corpora.includes(v))

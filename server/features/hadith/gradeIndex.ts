@@ -1,5 +1,5 @@
+import hdithMetadata from "./services/HdithMetadata.js";
 import { rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { indexName, searchClient } from "../search/searchService.js";
 import { logSlowQuery, queryRequest } from "../../slowQuery.js";
 
@@ -19,10 +19,10 @@ export async function loadGradeData(
 ) {
   const result = new Map(ids.map((id) => [id, empty()]));
   if (!ids.length) return result;
-  const metadata = shared("./lib/HdithMetadata");
+  const metadata = hdithMetadata;
   const slots = ids.map(() => "?").join(",");
   const opinionFields = resolveOpinions
-    ? metadata.gradeFields(null)
+    ? metadata.gradeFields()
     : "hg.id,hg.grader,hg.grade,hg.source_name,hg.source_url";
   const [scholarly, legacy, pairs] = await Promise.all([
     query(

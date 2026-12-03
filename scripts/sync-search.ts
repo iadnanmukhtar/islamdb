@@ -1,5 +1,5 @@
 import { attachIndexGrades } from "../server/features/hadith/gradeIndex.js";
-import { settings } from "#settings";
+import { settings } from "./config.js";
 import { randomUUID, createHash } from "node:crypto";
 import { pool, rows } from "../server/db.js";
 import {

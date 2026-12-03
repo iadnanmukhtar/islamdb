@@ -1,6 +1,7 @@
+import tafsirModule from "./services/Tafsir.js";
+import commentaryHeadings from "./services/CommentaryHeadings.js";
 import { quranHeadings } from "./studyOutline.js";
 import { HttpError, rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import { textFields } from "../reader/fields.js";
 
@@ -13,7 +14,7 @@ export async function tafsirPassage(
   requestedEnd = ayah,
 ) {
   await initialize();
-  const tafsir = shared("./lib/Tafsir");
+  const tafsir = tafsirModule;
   const work = await tafsir.resolveTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
   const headings = await quranHeadings(surah);
@@ -79,9 +80,7 @@ export async function tafsirPassage(
   const range = [{ surah, startAyah: start, endAyah: end }];
   const ref = { surah, ayah };
   const base = "/quran/tafsir/" + encodeURIComponent(work.slug);
-  const articles = await shared(
-    "./lib/CommentaryHeadings",
-  ).introductionArticles(work.id);
+  const articles = await commentaryHeadings.introductionArticles(work.id);
   const introductionHref = articles.some(
     (r: RecordData) => r.intro?.trim() || r.intro_en?.trim(),
   )
@@ -99,7 +98,7 @@ export async function tafsirPassage(
       ) || (await tafsir.adjacentPassage(work, range, direction, ref));
     return (
       target &&
-      (target.href ||
+      (("href" in target && target.href) ||
         tafsir.passageUrl(work, target.surah, target.ayah, target.endAyah))
     );
   }
@@ -124,12 +123,12 @@ export async function tafsirPassage(
     ),
   ]);
   const adjacentChapter = (n: number) => {
-    const h = nearby.find((row) => Number(row.h1) === n);
+    const h = nearby.find((row:RecordData) => Number(row.h1) === n);
     return h && { ...h, path: base + "/" + n };
   };
   const intro =
     Number(first) === start
-      ? await shared("./lib/CommentaryHeadings").chapter(work.id, surah)
+      ? await commentaryHeadings.chapter(work.id, surah)
       : null;
   const {
     id,

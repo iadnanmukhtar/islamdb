@@ -1,35 +1,38 @@
+import googleAuth from "../account/services/GoogleAuth.js";
+import notebookDrive from "../notebook/services/NotebookDrive.js";
+import userNotebook from "../notebook/services/UserNotebook.js";
+import quranReviewCore from "@hadithdb/quran-review-core";
 import express from "express";
 import { randomUUID } from "node:crypto";
-import { shared } from "../../shared.js";
 import { HttpError, integer, pool } from "../../db.js";
 
 export const studyTools = express.Router();
 async function identity(req: express.Request) {
-  const user = await shared("./lib/GoogleAuth")
+  const user = await googleAuth
     .verifyRequest(req)
     .catch(() => null);
   if (!user) throw new HttpError(401, "Please sign in.");
   return user.uid;
 }
 async function notebook(uid: string) {
-  const drive = shared("./lib/NotebookDrive");
+  const drive = notebookDrive;
   const status = await drive.connectionStatus(uid);
   // A disconnected migrated notebook still belongs to Drive.
-  return status.migrated ? drive : shared("./lib/UserNotebook");
+  return status.migrated ? drive : userNotebook;
 }
 // Render the submitted draft, including device-only notes. No stored note is read or written.
 studyTools.post("/notebook/print", (req, res) => {
   const markdown = req.body?.markdown;
   if (typeof markdown !== "string")
     throw new HttpError(400, "A Markdown note is required for printing.");
-  res.json({html: shared("./lib/UserNotebook").render(markdown, {includeHidden: false})});
+  res.json({html: userNotebook.render(markdown, {includeHidden: false})});
 });
 studyTools.get("/study/notes", async (req, res) => {
   const uid = await identity(req);
   const store = await notebook(uid);
   if (typeof req.query.source === "string") {
     const note = await store.get(uid, req.query.source);
-    if (req.query.context === "1" && note?.links_explicit && !note.attachments?.some((entry: { source_key: string }) => entry.source_key === req.query.source)) {
+    if (req.query.context === "1" && note && "links_explicit" in note && note.links_explicit && !note.attachments?.some((entry: { source_key: string }) => entry.source_key === req.query.source)) {
       res.json({ note:null, source:{ source_key:"general:" + randomUUID(), source_title:"General note", source_url:"/notebook",
         attachments:[{source_key:note.source_key, source_title:note.source_title, source_url:note.source_url}], markdown:"", version:0 } });
       return;
@@ -39,7 +42,7 @@ studyTools.get("/study/notes", async (req, res) => {
   }
   const offset = integer(String(req.query.offset || 0), 0, 1000000);
   res.json(
-    await store.list(uid, offset, req.query.q || "", req.query.tag || ""),
+    await store.list(uid, offset, String(req.query.q || ""), String(req.query.tag || "")),
   );
 });
 studyTools.put("/study/notes", async (req, res) => {
@@ -62,7 +65,7 @@ studyTools.put("/study/practice/:attempt", async (req, res) => {
   if (
     !/^[a-f0-9-]{36}$/.test(attempt) ||
     !match ||
-    !shared("./packages/quran-review-core").parseRef(+match[1], +match[2]) ||
+    !quranReviewCore.parseRef(+match[1], +match[2]) ||
     !["again", "hard", "good", "easy"].includes(grade) ||
     !Number.isSafeInteger(mistake_count) ||
     mistake_count < 0 ||

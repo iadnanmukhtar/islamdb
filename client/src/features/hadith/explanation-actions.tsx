@@ -55,7 +55,7 @@ export function ExplanationActions(p: {
         return {
           item: (
             await json(
-              "/content-items/actions?key=" +
+              "/content-items/actions?view=metadata&key=" +
                 encodeURIComponent(p.sourceKey || ((p.introductionActions ? "intro:" : p.headingSharh ? "heading-sharh:" : "sharh:") + id)),
             )
           ).item,

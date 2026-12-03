@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { settings } from "#settings";
+import { settings } from "../scripts/config.js";
 import { cachedReader, invalidateReaderCache } from "../server/http/readerCache.js";
 
 test("reader cache shares builds, retries failures and fences builds spanning an edit", async t => {

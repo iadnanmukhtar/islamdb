@@ -15,7 +15,7 @@ LOG = RUN / "servers.log"
 # Include the original foreground launcher and its children so an interrupted
 # session can be recovered even if no launcher or PID file survives.
 ENTRIES = {
-    "launcher": (ROOT, "scripts/start-all.mjs"),
+    "launcher": (ROOT, "dist/scripts/start-all.js"),
     "API": (ROOT, "dist/server/main.js"),
     "reader": (ROOT / "client", ".output/server/index.mjs"),
 }
@@ -37,7 +37,7 @@ def processes():
             continue
         pid, entry = match.groups()
         for name, (directory, expected) in ENTRIES.items():
-            if entry not in (expected, str(directory / expected)):
+            if entry not in (expected, str(directory / expected)) and not (name == "launcher" and entry in ("scripts/start-all.mjs", str(ROOT / "scripts/start-all.mjs"))):
                 continue
             cwd = output("lsof", "-a", "-p", pid, "-d", "cwd", "-Fn", empty_ok=True)
             if f"n{directory}" in cwd.splitlines():
@@ -95,7 +95,7 @@ def start():
     for args in (["npm", "run", "build"], ["npm", "--prefix", "client", "run", "build"]):
         subprocess.run(args, cwd=ROOT, check=True)
     with LOG.open("ab") as log:
-        launcher = subprocess.Popen(["node", "scripts/start-all.mjs"], cwd=ROOT,
+        launcher = subprocess.Popen(["node", "dist/scripts/start-all.js"], cwd=ROOT,
                                     stdin=subprocess.DEVNULL, stdout=log,
                                     stderr=log, start_new_session=True)
     try:
@@ -119,7 +119,7 @@ def main(action):
         if action in ("stop", "restart"):
             stop()
         if action in ("start", "restart"):
-            PORTS.update(json.loads(output("node", str(ROOT / "scripts/start-all.mjs"), "--ports")))
+            PORTS.update(json.loads(output("node", "--experimental-strip-types", str(ROOT / "scripts/start-all.ts"), "--ports")))
             start()
 
 

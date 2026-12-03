@@ -26,6 +26,6 @@ const app = defineConfig({
   serialization: { mode: "json" },
 });
 app.hooks.hook("app:build:nitro:assets:copy:end", async () => {
-  await build({ configFile: "pwa.config.mjs" });
+  await build({ configFile: "pwa.config.ts" });
 });
 export default app;

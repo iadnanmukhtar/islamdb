@@ -1,5 +1,5 @@
+import sharhModule from "./services/Sharh.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import { sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
@@ -7,7 +7,7 @@ import { headingFields } from "../reader/fields.js";
 
 export async function sharhOutline(alias: string, sourceAlias?: string) {
   await initialize();
-  const works = shared("./lib/Sharh");
+  const works = sharhModule;
   const catalog = await works.catalog() as Record<string, any>[];
   const index = catalog.findIndex(b => b.alias === alias);
   const owner = required(catalog[index]);
@@ -30,7 +30,7 @@ export async function sharh(
   const owner = await book(alias, "sharh");
   if (!parts.length) {
     await initialize();
-    const covered = (await shared("./lib/Sharh").coveredBooks(owner)) as {
+    const covered = (await sharhModule.coveredBooks(owner)) as {
       id: number;
       alias: string;
     }[];
@@ -87,7 +87,7 @@ export async function sharh(
   );
   const entry = required(items[0]);
   await initialize();
-  const works = shared("./lib/Sharh");
+  const works = sharhModule;
   const kind = heading ? "heading" : "hadith";
   const parent = { id: entry.parentId, book_alias: entry.parentBook, num: entry.parentNumber };
   const [context, choices, navigation] = await Promise.all([

@@ -1,7 +1,8 @@
+import tafsirModule from "./services/Tafsir.js";
+import quranNavigationRail from "./services/QuranNavigationRail.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, integer, pageOf, rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initializeDomain } from "../study/studyGateway.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { mushaf, passage } from "./passages.js";
@@ -10,7 +11,7 @@ import { quranResource } from "./quran.js";
 export const quranRoutes = Router();
 
 quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (req, res) => {
-  const tafsir = shared("./lib/Tafsir");
+  const tafsir = tafsirModule;
   const collection = req.params.collection;
   if (collection !== "translations" && collection !== "tafsirs")
     throw new HttpError(404, "Unknown Settings collection");
@@ -19,10 +20,8 @@ quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (r
   sendPublic(res, books.map((book: Record<string, unknown>) =>
     Object.fromEntries(fields.map(field => [field, book[field]]))));
 });
-quranRoutes.get("/reader/quran/drawer", initializeDomain, (req, res, next) =>
-  shared("./lib/QuranNavigationRail").data(req, res, next));
-quranRoutes.get("/reader/quran/navigate", initializeDomain, (req, res, next) =>
-  shared("./lib/QuranNavigationRail").navigate(req, res, next));
+quranRoutes.get("/reader/quran/drawer", initializeDomain, quranNavigationRail.data);
+quranRoutes.get("/reader/quran/navigate", initializeDomain, quranNavigationRail.navigate);
 quranRoutes.get("/reader/quran/page-data/:page", async (req, res) => {
   sendPublic(res, await mushaf(req.params.page), true);
 });

@@ -1,3 +1,7 @@
+import paymentsRoutes from "./features/account/api/paymentsRoutes.js";
+import proxyRoutes from "./features/quran/api/proxyRoutes.js";
+import quranPublication from "./features/quran/services/QuranPublication.js";
+import hadithMcp from "./features/mcp/services/HadithMcp.js";
 import { memorizationRoutes } from "./features/study/memorizationRoutes.js";
 import express, { type ErrorRequestHandler } from "express";
 import cors from "cors";
@@ -6,7 +10,6 @@ import { queryLogUrl, readerUrlHeader } from "./http/queryUrl.js";
 import { logFailure } from "./logFailure.js";
 import { mcpRoutes } from "./features/mcp/routes.js";
 import { HttpError, settings as appSettings } from "./db.js";
-import { shared } from "./shared.js";
 import { initializeDomain, study } from "./features/study/studyGateway.js";
 import { libraryRoutes } from "./features/library/routes.js";
 import { quranRoutes } from "./features/quran/routes.js";
@@ -15,11 +18,6 @@ import { publicationFeed } from "./features/seo/publications.js";
 import { sitemapRoutes } from "./features/seo/sitemaps.js";
 import { readerRoutes } from "./features/reader/routes.js";
 
-// The deploy preflight imports this module before switching either process.
-if (typeof shared("./lib/HdithMetadata").renderedGrades !== "function")
-  throw new Error("Update the shared HadithDB grade metadata library before starting IslamDB");
-if (typeof shared("./lib/Search").catalogSuggestions !== "function")
-  throw new Error("Update the HadithDB sharedRoot to the Meilisearch-compatible revision before deploying IslamDB.");
 process.env.CACHE_DISK = "false";
 export const app = express();
 app.disable("x-powered-by");
@@ -47,7 +45,7 @@ app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   next();
 });
 app.use("/mcp", mcpRoutes);
-const paymentRoutes=shared("./routes/payments");
+const paymentRoutes=paymentsRoutes;
 app.post(["/api/payments/webhook","/quran/api/payments/webhook","/api/v1/payments/webhook"], initializeDomain,express.raw({type:"application/json",limit:"1mb"}),(req,res,next)=>{
   Object.assign(req,{rawBody:req.body});
   req.url="/webhook";
@@ -66,7 +64,7 @@ app.use("/quran/api/memorization",initializeDomain,express.json(),(_req,res,next
 app.get(["/quran/api/proxy/quran-audio/:resource","/api/v1/proxy/quran-audio/:resource"],initializeDomain,(req,res,next)=>{
   if(!["recitations","passage"].includes(String(req.params.resource)))return res.sendStatus(404);
   req.url=req.originalUrl.slice(req.originalUrl.indexOf("/quran-audio/"));
-  return shared("./routes/proxy")(req,res,next);
+  return proxyRoutes(req,res,next);
 });
 const api = express.Router();
 app.use("/api/v1", api);
@@ -75,9 +73,9 @@ api.get("/announcements/masjidalhusna",async (_req,res)=>{
   if(!upstream.ok) throw new HttpError(503,"Announcements unavailable", { cause: new Error("Upstream HTTP " + upstream.status) });
   res.set("Cache-Control","public, max-age=300").json(await upstream.json());
 });
-api.use("/quran-library",shared("./lib/QuranPublication").router);
+api.use("/quran-library",quranPublication.router);
 api.get("/mcp-schema", (_req,res)=>{
-  const mcp=shared("./lib/HadithMcp");
+  const mcp=hadithMcp;
   res.json({serverInfo:{name:mcp.SERVER_NAME,version:mcp.SERVER_VERSION},protocolVersion:mcp.PROTOCOL_VERSION,tools:mcp.TOOLS});
 });
 api.get("/account/config", (_req, res) => {

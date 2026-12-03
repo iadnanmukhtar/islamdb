@@ -1,19 +1,23 @@
-import { shared } from "../../shared.js";
+import markdownIt from "markdown-it";
+import notebookFormatting from "../notebook/services/NotebookFormatting.js";
+import markdownHidden from "../notebook/services/MarkdownHidden.js";
+import * as cheerioModule from "cheerio";
+import tafsir from "../quran/services/Tafsir.js";
 
-const markdown = new (shared("markdown-it"))({ html: true });
-markdown.use(shared("./lib/NotebookFormatting"));
-markdown.use(shared("./lib/MarkdownHidden"));
-const { load } = shared("cheerio");
+const markdown = new (markdownIt)({ html: true });
+markdown.use(notebookFormatting);
+markdown.use(markdownHidden);
+const { load } = cheerioModule;
 
 export function searchText(source: string): string {
-  const text: string = shared("./lib/Tafsir").stripPageMarkers(source)
+  const text: string = tafsir.stripPageMarkers(source)
     // Commentary imports also use escaped double brackets around inline notes.
     .replace(/(?:\\?\[){2}([\s\S]*?)(?:\\?\]){2}/g, "$1")
     .replace(/\[\^[^\]]+\]:?/g, " ");
   if (/^[\p{L}\p{M}\p{N} ,،؛؟!?۔'’“”]+$/u.test(text)) return text.trim().replace(/ +/g, " ");
   const $ = load(markdown.render(text), null, false);
   $("script,style,template").remove();
-  $("img").each((_: number, el: unknown) => {
+  $("img").each((_, el) => {
     $(el).replaceWith(markdown.utils.escapeHtml($(el).attr("alt") || ""));
   });
   $("br,p,div,li,th,td,blockquote,pre,h1,h2,h3,h4,h5,h6").append(" ");

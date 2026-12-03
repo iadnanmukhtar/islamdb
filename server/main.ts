@@ -2,7 +2,7 @@ import { startEditIndexWorker } from "./features/search/contentIndex.js";
 import { startPublicationNotifications, stopPublicationNotifications } from "./features/seo/publications.js";
 import { app } from "./app.js";
 import { pool } from "./db.js";
-import { host as configuredHost, apiPort } from "#settings";
+import { host as configuredHost, apiPort } from "../scripts/config.js";
 const stopEditIndexWorker = startEditIndexWorker();
 const port = Number(process.env.PORT || apiPort);
 const host = process.env.HOST || configuredHost;

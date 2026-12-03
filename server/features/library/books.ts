@@ -1,5 +1,8 @@
-import { shared } from "../../shared.js";
-import { list, required, rows, type Page } from "../../db.js";
+import type { RowDataPacket } from "mysql2";
+import bookAliases, { type AliasBook } from "./services/BookAliases.js";
+import booksModule from "./services/Books.js";
+import runtime from "../../runtime.js";
+import { list, pool, required, rows, type Page } from "../../db.js";
 import { tafsirSlug } from "../search/sources.js";
 
 const bookFields =
@@ -39,19 +42,18 @@ export async function book(alias: string, role?: string) {
   );
 }
 
-let renamedBooks: Record<string,any>[] = [];
+let renamedBooks: AliasBook[] = [];
 export function canonicalBookPath(path: string): string {
-  return renamedBooks.length ? shared("./lib/BookAliases").canonicalPath(path, renamedBooks) : "";
+  return renamedBooks.length ? bookAliases.canonicalPath(path, renamedBooks) : "";
 }
 export async function refreshBookCatalog() {
-  const globals = globalThis as typeof globalThis & Record<string, unknown>;
-  const books = await rows("SELECT * FROM books ORDER BY ordinal,id");
-  renamedBooks = books.filter(b => shared("./lib/BookAliases").history(b).length);
-  globals.books = books;
-  globals.commentaries = books.filter(
+  const [books] = await pool.execute<(AliasBook & RowDataPacket)[]>("SELECT * FROM books ORDER BY ordinal,id");
+  renamedBooks = books.filter(b => bookAliases.history(b).length);
+  runtime.books = books;
+  runtime.commentaries = books.filter(
     (b) => b.type === "tafsir" || b.type === "trans",
   );
-  globals.booksByAlias = new Map(books.map((book) => [book.alias, book]));
-  delete globals.tafsirCarouselBooks;
-  await shared("./lib/Books").refreshUnifiedCatalog();
+  runtime.booksByAlias = new Map(books.map((book) => [book.alias, book]));
+  delete runtime.tafsirCarouselBooks;
+  await booksModule.refreshUnifiedCatalog();
 }

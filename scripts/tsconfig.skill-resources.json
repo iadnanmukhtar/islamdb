@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../server/features/mcp/skills",
+    "outDir": "../dist/skill-resources"
+  },
+  "include": [
+    "../server/features/mcp/skills/**/*.cts"
+  ],
+  "exclude": []
+}

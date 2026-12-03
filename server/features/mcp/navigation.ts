@@ -1,16 +1,10 @@
-import { shared } from "../../shared.js";
+import utils from "../reader/services/Utils.js";
+import quranMushaf from "../quran/services/QuranMushaf.js";
 import { quranHeadings } from "../quran/studyOutline.js";
 
 // The production tool's page and passage contracts, backed by the reader's SQL outline.
-const Utils = shared("./lib/Utils");
-const QuranMushaf = shared("./lib/QuranMushaf");
-interface Word {
-  surah: number;
-  ayah: number;
-  word: number;
-  is_ayah_marker: boolean;
-}
-
+const Utils = utils;
+const QuranMushaf = quranMushaf;
 function integer(value: number, name: string, min: number, max: number) {
   if (!Number.isInteger(value) || value < min || value > max)
     throw new Error(`${name} must be an integer from ${min} to ${max}.`);
@@ -194,8 +188,8 @@ export async function page(args: Record<string, any>, baseUrl: string) {
   if (!data) throw new Error(`Mushaf page ${number} was not found.`);
   const ayahs = new Map();
   for (const word of data.lines
-    .flatMap((line: { words: Word[] }) => line.words || [])
-    .filter((word: Word) => !word.is_ayah_marker)) {
+    .flatMap(line => line.words || [])
+    .filter(word => !word.is_ayah_marker)) {
     const ref = `quran:${word.surah}:${word.ayah}`;
     if (!ayahs.has(ref))
       ayahs.set(ref, {

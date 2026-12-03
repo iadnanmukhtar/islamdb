@@ -1,7 +1,13 @@
+import utilsModule from "../reader/services/Utils.js";
+import hdithmetadataModule from "../hadith/services/HdithMetadata.js";
+import hadithJsonMetadata from "../hadith/services/HadithJsonMetadata.js";
+import tafsirModule from "../quran/services/Tafsir.js";
+import hadithMcp from "./services/HadithMcp.js";
+import quranRecitations from "../quran/services/QuranRecitations.js";
+import runtime from "../../runtime.js";
 import { reportGradeData } from "../hadith/gradeIndex.js";
 import { relatedHadiths } from "../hadith/hadith.js";
 import { rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { sources } from "../search/sources.js";
 
 const missing = () =>
@@ -9,11 +15,7 @@ const missing = () =>
 
 // Supply the same public record shapes consumed by HadithMcp.fetchJson from this library.
 async function scripture(alias: string, number: string) {
-  const owner = (
-    globalThis as typeof globalThis & {
-      booksByAlias: Map<string, Record<string, any>>;
-    }
-  ).booksByAlias.get(alias);
+  const owner = runtime.booksByAlias.get(alias);
   if (
     !owner ||
     Number(owner.hidden) ||
@@ -58,7 +60,7 @@ async function scripture(alias: string, number: string) {
     }
     for (const key of ["h1", "h2", "h3", "numInChapter"])
       if (item[key] != null) item[key] = Number(item[key]);
-    const utils = shared("./lib/Utils");
+    const utils = utilsModule;
     if (alias === "quran") {
       for (const key of ["body", "body_en", "footnote", "footnote_en"])
         item[key] = utils.escapeMarkdownText(item[key]);
@@ -71,7 +73,7 @@ async function scripture(alias: string, number: string) {
       ].join("/");
     }
     if (owner.type === "hadith") {
-      const metadata = shared("./lib/HdithMetadata");
+      const metadata = hdithmetadataModule;
       const grades = await reportGradeData(item.id, true, item.gradeVirtualId);
       delete item.gradeVirtualId;
       const [detail, similar] = await Promise.all([
@@ -91,7 +93,7 @@ async function scripture(alias: string, number: string) {
       };
     }
   }
-  return Response.json(shared("./lib/HadithJsonMetadata").publicJson(items));
+  return Response.json(hadithJsonMetadata.publicJson(items));
 }
 
 function commentaryRows(bookId: number, surah: number, ayah: number) {
@@ -108,7 +110,7 @@ export async function translationText(
   ayah: number,
 ) {
   const rows = await commentaryRows(book.id, surah, ayah);
-  const tafsir = shared("./lib/Tafsir");
+  const tafsir = tafsirModule;
   const stored = rows.find((r) => r.text_en?.trim());
   const entry = tafsir
     .splitTranslationRowByAyah(stored, book)
@@ -123,7 +125,7 @@ export async function translationText(
     "en",
     book.alias,
   );
-  return shared("./lib/HadithMcp").htmlToText(html);
+  return hadithMcp.htmlToText(html);
 }
 
 export async function corpusFetch(input: string, init?: RequestInit) {
@@ -135,7 +137,7 @@ export async function corpusFetch(input: string, init?: RequestInit) {
   if (ref && url.searchParams.get("json") === "1")
     return scripture(ref[1], ref[2]);
   const q = url.searchParams;
-  const tafsir = shared("./lib/Tafsir");
+  const tafsir = tafsirModule;
   if (url.pathname.endsWith("/quran/api/proxy/tafsir/books"))
     return Response.json(await tafsir.visibleTafsirs());
   if (url.pathname.endsWith("/quran/api/proxy/tafsir/local")) {
@@ -168,7 +170,7 @@ export async function corpusFetch(input: string, init?: RequestInit) {
       .filter((entry) => entry.arabic_html || entry.translation_html);
     return entries.length ? Response.json({ entries }) : missing();
   }
-  const audio = shared("./lib/QuranRecitations");
+  const audio = quranRecitations;
   if (url.pathname.endsWith("/quran/api/proxy/quran-audio/recitations"))
     return Response.json({ recitations: await audio.list() });
   if (url.pathname.endsWith("/quran/api/proxy/quran-audio/passage"))

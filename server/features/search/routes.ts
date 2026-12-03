@@ -1,5 +1,5 @@
+import * as searchModule from "./catalogSuggestions.js";
 import { modalCatalog } from "./modal.js";
-import { shared } from "../../shared.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { Router } from "express";
 import { pageOf, settings } from "../../db.js";
@@ -31,7 +31,7 @@ searchRoutes.get("/search/filters", async (_req, res) =>
   sendPublic(res, await modalCatalog()),
 );
 searchRoutes.get("/search/suggestions", async (req, res) => {
-  const source = shared("./lib/Search");
+  const source = searchModule;
   const quran = req.query.area === "quran";
   const filters = { ...req.query };
   if (quran && !filters.b && !filters.tafsir && !filters.corpus && !filters.book)
@@ -40,7 +40,7 @@ searchRoutes.get("/search/suggestions", async (req, res) => {
   const matches = await autocompleteSuggestions(term, filters, quran);
   res.json({
     items: quran && req.query.mode === "mushaf"
-      ? await source.a_withQuranMushafPages(matches)
+      ? await source.withQuranMushafPages(matches)
       : matches,
   });
 });

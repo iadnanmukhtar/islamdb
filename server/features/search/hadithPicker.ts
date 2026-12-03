@@ -1,5 +1,6 @@
+import booksModule from "../library/services/Books.js";
+import runtime from "../../runtime.js";
 import { rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { corpusSearch, normalize, snippet } from "./searchService.js";
 
 export async function hadithPicker(query: string, books: string[], grade: string, exclude: string) {
@@ -32,7 +33,7 @@ export async function hadithPicker(query: string, books: string[], grade: string
   if (!term) {
     for (const row of await rows(sql + " ORDER BY b.ordinal,h.ordinal,h.id LIMIT 12", params)) add(row);
   } else {
-    const reference = shared("./lib/Books").findReference(term, (globalThis as typeof globalThis & {books: unknown[]}).books);
+    const reference = booksModule.findReference(term, runtime.books);
     if (reference) {
       for (const row of await rows(sql + " AND b.alias=? AND h.num=? LIMIT 1", [...params, reference.book.alias, reference.num])) add(row);
     }

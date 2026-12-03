@@ -1,10 +1,14 @@
+import { readerUpdate, type ReaderCommand } from "./services/applyEdit.js";
+import hadithAttributions from "../hadith/services/HadithAttributions.js";
+import hadithChainCategories from "../hadith/services/HadithChainCategories.js";
+import hdithMetadata from "../hadith/services/HdithMetadata.js";
+import bookTocEditing from "../library/services/BookTocEditing.js";
+import quranTocSubdivisions from "../quran/services/QuranTocSubdivisions.js";
 import { affectedGradeReports } from "../hadith/gradeDependencies.js";
-import { invalidateReaderCache } from "../../http/readerCache.js";
-import { Router, type Request, type Response } from "express";
+import { Router } from "express";
 import { HttpError, required, rows } from "../../db.js";
 import { refreshBookCatalog } from "../library/books.js";
 import { editScope } from "../search/editScope.js";
-import { shared } from "../../shared.js";
 
 type Option = { value: string; label: string };
 type Field = {
@@ -27,7 +31,11 @@ const input = (
   value: unknown = "",
   type = "text",
 ): Field => ({ key, label, value: String(value ?? ""), type });
-const options = (records: Record<string, any>[], key = "id", label = "label") =>
+const options = (
+  records: readonly Record<string, any>[],
+  key = "id",
+  label = "label",
+) =>
   records.map((r) => ({
     value: String(r[key]),
     label: String(r[label] ?? r[key]),
@@ -66,38 +74,6 @@ const multiOrder = (records: Record<string, any>[]) => ({
   ),
   type: "order",
 });
-const legacy = () => shared("./routes/update");
-
-export async function readerUpdate(req: Request, res: Response) {
-  const result = await new Promise<Record<string, any>>((resolve, reject) => {
-    const buffered = Object.create(res) as Response;
-    let statusCode = 200;
-    Object.assign(buffered, {
-      status(code: number) {
-        statusCode = code;
-        return buffered;
-      },
-      set() {
-        return buffered;
-      },
-      setHeader() {
-        return buffered;
-      },
-      write() {
-        return true;
-      },
-      json: (body: Record<string, unknown>) =>
-        resolve({ code: statusCode, ...body }),
-      send: (message: string) => reject(new HttpError(400, String(message))),
-      end: (body: string) => resolve(JSON.parse(body)),
-    });
-    legacy()(req, buffered, (err: unknown) =>
-      reject(err || Error("Unknown editing operation")),
-    );
-  });
-  if (result.code === 200) await invalidateReaderCache();
-  return result;
-}
 
 async function describe(kind: string, id: string) {
   if (!positive(id) && !(kind === "book" && id === "0"))
@@ -184,15 +160,11 @@ async function describe(kind: string, id: string) {
         select(
           "value",
           "Attribution",
-          options(
-            shared("./lib/HadithAttributions").ATTRIBUTIONS,
-            "id",
-            "title_en",
-          ),
+          options(hadithAttributions.ATTRIBUTIONS, "id", "title_en"),
           h.attributionId,
         ),
       ]);
-      const chains = shared("./lib/HadithChainCategories");
+      const chains = hadithChainCategories;
       add("hdith_metadata.chain_type", "Chain classifications", [
         {
           ...select(
@@ -240,7 +212,7 @@ async function describe(kind: string, id: string) {
             select(
               "value",
               "Category",
-              options(shared("./lib/HdithMetadata").HDITH_GRADE_COLOR_OPTIONS),
+              options(hdithMetadata.HDITH_GRADE_COLOR_OPTIONS),
               g.grade_category_id,
             ),
           ],
@@ -256,9 +228,6 @@ async function describe(kind: string, id: string) {
         value("Arabic source title"),
         input("pairedSharhTitle", "English source title"),
       ]);
-      add("hdith_sharh.import_dorar", "Import Dorar explanation", [
-        value("Dorar URL", "", "url"),
-      ]);
       if (explanations.length > 1)
         add("hdith_sharh.reorder", "Reorder explanations", [
           multiOrder(explanations),
@@ -271,9 +240,6 @@ async function describe(kind: string, id: string) {
         add("hadiths_sim." + op, label, [sourceRef()], id, op !== "add");
       add("hadiths_sim.delall", "Clear similar candidates", [], id, true);
       add("hadith.similar", "Find similar hadiths");
-      add("hadith.enrich", "Enrich from hdith.com", [
-        input("hdithUrl", "Source URL (optional)", "", "url"),
-      ]);
       add("hadith.revise", "Revise Arabic and English");
     }
     const itemHeadings = await rows(
@@ -366,7 +332,7 @@ async function describe(kind: string, id: string) {
         input("surah", "Surah", "", "number"),
       ]);
     if (["hadith", "sirah"].includes(b.type)) {
-      const state = await shared("./lib/BookTocEditing").list(id);
+      const state = await bookTocEditing.list(id);
       revision = state.revision;
       const headings = state.headings.map((h: Record<string, any>) => ({
         ...h,
@@ -554,12 +520,6 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     args[f.key] = v;
   }
   const op = action.op;
-  if (
-    op === "hadith.enrich" &&
-    args.hdithUrl &&
-    !/^https:\/\/(?:www\.)?hdith\.com\//i.test(args.hdithUrl)
-  )
-    throw new HttpError(400, "Enter an hdith.com URL");
   let target = action.id;
   if (args.reference !== undefined) {
     const match = args.reference.trim().match(/^([^:/\s]+):([^:/\s]+)$/);
@@ -616,17 +576,37 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     ? required((await rows(`SELECT bookId FROM ${table} WHERE id=?`, [id]))[0])
         .bookId
     : null;
-  const scopeKind = op.startsWith("hdith_grade.") ? "grades" : virtualBook != null ? "book" : kind,
+  const scopeKind = op.startsWith("hdith_grade.")
+      ? "grades"
+      : virtualBook != null
+        ? "book"
+        : kind,
     scopeId = virtualBook != null ? String(virtualBook) : id;
   let relatedReports: string[] = [];
-  if (["hdith_grade.grader", "hdith_grade.grader_en", "hdith_grade.delete", "hdith_grade.add"].includes(op)) {
-    const [source] = op === "hdith_grade.add" ? [{grader:"محدّث", grader_source_id:null}] : await rows(
-      "SELECT grader,grader_source_id FROM hdith_hadith_grades WHERE id=?", [action.id]);
+  if (
+    [
+      "hdith_grade.grader",
+      "hdith_grade.grader_en",
+      "hdith_grade.delete",
+      "hdith_grade.add",
+    ].includes(op)
+  ) {
+    const [source] =
+      op === "hdith_grade.add"
+        ? [{ grader: "محدّث", grader_source_id: null }]
+        : await rows(
+            "SELECT grader,grader_source_id FROM hdith_hadith_grades WHERE id=?",
+            [action.id],
+          );
     if (source) {
-      const newName = op === "hdith_grade.grader" ? args.value : args.pairedBilingualValue;
+      const newName =
+        op === "hdith_grade.grader" ? args.value : args.pairedBilingualValue;
       const labels = [...new Set([source.grader, newName].filter(Boolean))];
-      relatedReports = await affectedGradeReports("grader", labels,
-        source.grader_source_id == null ? [] : [source.grader_source_id]);
+      relatedReports = await affectedGradeReports(
+        "grader",
+        labels,
+        source.grader_source_id == null ? [] : [source.grader_source_id],
+      );
     }
   }
   if (op.startsWith("hadiths_sim.") && args.value)
@@ -643,19 +623,21 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     if (args.reference) relatedReports.push(args.value);
   }
   const before = await editScope(scopeKind, scopeId, true, relatedReports);
-  const { withIndexIntent, runEditIndex } = await import(
-    "../search/contentIndex.js"
-  );
+  const { withIndexIntent, runEditIndex } =
+    await import("../search/contentIndex.js");
 
+  let command: ReaderCommand;
   if (op.startsWith("structure.")) {
-    const command = op.slice(10);
-    req.url = "/book-toc/" + id;
-    req.body = {
-      ...args,
-      id: args.itemId || args.headingId,
-      revision,
-      action: command.startsWith("add") ? "add" : command,
-      level: Number(command.slice(-1)),
+    const operation = op.slice(10);
+    command = {
+      id,
+      structure: {
+        ...args,
+        id: args.itemId || args.headingId,
+        revision,
+        action: operation.startsWith("add") ? "add" : operation,
+        level: Number(operation.slice(-1)),
+      },
     };
   } else if (op.startsWith("newCommentary.")) {
     if (
@@ -675,30 +657,31 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
       args.surah + ":" + args.end,
     ]);
     if (!end.length) throw new HttpError(400, "Last ayah unavailable");
-    req.url =
-      "/new-commentary," +
-      [book.alias, args.surah, args.start, args.end].join(",") +
-      "/commentary." +
-      (op.endsWith(".en") ? "text_en" : "text");
-    req.body = { value: args.value };
+    command = {
+      id: ["new-commentary", book.alias, args.surah, args.start, args.end].join(
+        ",",
+      ),
+      operation: op.endsWith(".en") ? "commentary.text_en" : "commentary.text",
+      body: { value: args.value },
+    };
   } else {
-    req.url = "/" + target + "/" + op;
-    req.body = {
-      ...args,
-      value: args.value ?? (Object.keys(args).length ? args : ""),
-      expectedOriginalId: kind === "virtual" ? revision : undefined,
+    command = {
+      id: target,
+      operation: op,
+      body: {
+        ...args,
+        value: args.value ?? (Object.keys(args).length ? args : ""),
+        expectedOriginalId: kind === "virtual" ? revision : undefined,
+      },
     };
   }
-  // The shared update router can stream whitespace during AI revisions. Keep its
-  // final status envelope until the IslamDB search generation is also updated.
   const { result, id: job } = await withIndexIntent(
     { kind: scopeKind, id: scopeId, relatedReports },
     before,
-    () => readerUpdate(req, res),
+    () => readerUpdate(req.user!, command),
   );
   if (kind === "book") await refreshBookCatalog();
-  if (op.startsWith("toc."))
-    shared("./lib/QuranTocSubdivisions").invalidateAll();
+  if (op.startsWith("toc.")) quranTocSubdivisions.invalidateAll();
   const indexed = await runEditIndex(job);
   res.status(Number(result.code) || 500).json({
     ...result,

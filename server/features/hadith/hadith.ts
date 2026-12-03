@@ -1,5 +1,8 @@
+import type { VirtualReference } from "./services/HadithVirtualReferences.js";
+import hdithMetadata from "./services/HdithMetadata.js";
+import hadithVirtualReferences from "./services/HadithVirtualReferences.js";
+import utils from "../reader/services/Utils.js";
 import { primaryGrade, reportGradeData } from "./gradeIndex.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import { required, rows } from "../../db.js";
 import { decorateHadiths, headingPath } from "./hadithNavigation.js";
@@ -100,16 +103,16 @@ export async function hadith(alias: string, num: string) {
       next,
     };
   await initialize();
-  const metadataOwner = shared("./lib/HdithMetadata");
+  const metadataOwner = hdithMetadata;
   const virtualLookup = {
     id: item.id,
     num: item.displayNumber,
     book_alias: alias,
-    virtualReferences: [] as Record<string, any>[],
+    virtualReferences: [] as VirtualReference[],
   };
   const [metadata, , similar, context] = await Promise.all([
     metadataOwner.forHadith(item.id, { opinions: gradeData.opinions }),
-    shared("./lib/HadithVirtualReferences").addVirtualReferences([
+    hadithVirtualReferences.addVirtualReferences([
       virtualLookup,
     ]),
     relatedHadiths({id:item.id, part:item.part}),
@@ -162,10 +165,10 @@ export async function hadith(alias: string, num: string) {
         sourceBookId: source?.id,
         href,
         shortName: source
-          ? shared("./lib/Utils").sharhArabicDisplayName(source)
+          ? utils.sharhArabicDisplayName(source)
           : entry.title,
         shortName_en: source
-          ? shared("./lib/Utils").sharhDisplayName(source)
+          ? utils.sharhDisplayName(source)
           : entry.title_en,
         text: entry.text,
         text_en: entry.text_en,

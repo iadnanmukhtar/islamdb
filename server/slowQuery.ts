@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { tracingChannel } from "node:diagnostics_channel";
-import { settings } from "#settings";
+import { settings } from "../scripts/config.js";
 
 type QueryRequest = { url: string | null; apiUrl?: string; freshReader?: boolean; readerCache?: string[] };
 export const queryRequest = new AsyncLocalStorage<QueryRequest>();

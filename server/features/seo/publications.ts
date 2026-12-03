@@ -1,9 +1,11 @@
+import { blogUrl } from "../community/articles.js";
+import communityPostIdentity from "../community/services/CommunityPostIdentity.js";
+import communityName from "../community/services/CommunityName.js";
 import { logFailure } from "../../logFailure.js";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { HttpError, rows, settings } from "../../db.js";
-import { shared } from "../../shared.js";
 import { publicPosts, published } from "../search/sources.js";
 
 function escapeXml(value: string) {
@@ -24,9 +26,9 @@ export async function publicationFeed(requestOrigin?: unknown) {
     ORDER BY updated DESC,p.id DESC LIMIT 100`);
   const updated = (date: Date) => date.toISOString();
   const entries = items.map(row => {
-    const path = row.slug ? shared("./lib/CommunityBlogImport").url(row.slug) : shared("./lib/CommunityPostIdentity").url(row);
+    const path = row.slug ? blogUrl(row.slug) : communityPostIdentity.url(row);
     const href = escapeXml(new URL(path, url.origin).href);
-    const author = shared("./lib/CommunityName")(row.name,row.custom_name) || row.handle;
+    const author = communityName(row.name,row.custom_name) || row.handle;
     return `<entry><id>${href}</id><link rel="alternate" href="${href}"/>
 <title>${escapeXml(row.public_title || "Article")}</title><author><name>${escapeXml(author)}</name></author>
 <published>${updated(row.published_at)}</published><updated>${updated(row.updated)}</updated>

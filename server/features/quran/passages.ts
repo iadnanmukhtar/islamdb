@@ -1,6 +1,6 @@
+import quranTocSubdivisions from "./services/QuranTocSubdivisions.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import { book } from "../library/books.js";
 import { textFields } from "../reader/fields.js";
@@ -26,11 +26,11 @@ async function buildMushaf(number: string) {
     [number],
   );
   await initialize();
-  const divisions = shared("./lib/QuranTocSubdivisions");
+  const divisions = quranTocSubdivisions;
   const [sections, subsections, juz] = await Promise.all([
     divisions.quranSectionRangesBySurah(), divisions.quranSubsectionRangesBySurah(), divisions.juzRows(),
   ]);
-  const tones = divisions.mushafPassageTonesBySurah(sections, subsections);
+  const tones: Record<string, {start:number;end:number;tone:number}[]> = divisions.mushafPassageTonesBySurah(sections, subsections);
   const references = new Set(words.map(w => w.surah + ":" + w.ayah));
   for (const word of words) {
     word.passageTone = tones[word.surah]?.find((r:{start:number;end:number}) => word.ayah >= r.start && word.ayah <= r.end)?.tone || 0;

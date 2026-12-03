@@ -162,7 +162,6 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                   <Show when={id === "narrators"}><ContentEditor kind="item" id={d().item.id} action="hdith_narrator.add" icon="plus" actionLabel="Add chain narrator"/></Show>
                   <Show when={id === "explanations"}>
                     <ContentEditor kind="item" id={d().item.id} action="hdith_sharh.add" icon="plus" actionLabel="Add explanation"/>
-                    <ContentEditor kind="item" id={d().item.id} action="hdith_sharh.import_dorar" icon="link-45deg" actionLabel="Import Dorar explanation"/>
                     <Show when={entries().length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_sharh.reorder" icon="list-nested" actionLabel="Reorder explanations"/></Show>
                   </Show>
                   <Show when={id === "similar"}>

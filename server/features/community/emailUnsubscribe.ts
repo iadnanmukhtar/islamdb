@@ -1,16 +1,17 @@
+import notificationPreferences from "./services/NotificationPreferences.js";
+import communityModule from "./services/Community.js";
 import { Router } from "express";
-import { shared } from "../../shared.js";
 import { HttpError } from "../../db.js";
 
 export const emailUnsubscribe = Router();
-const preferences = shared("./lib/NotificationPreferences");
-const community = shared("./lib/Community");
+const preferences = notificationPreferences;
+const community = communityModule;
 for (const method of ["get", "post"] as const) {
   emailUnsubscribe[method]("/community/email-unsubscribe/:token/:category", async (req, res) => {
     const { token, category } = req.params;
     if (method === "post") await preferences.unsubscribe(token, category);
     else await preferences.tokenRow(token, category);
-    res.json({ category: preferences.categories[category] });
+    res.json({ category: preferences.categories[category as keyof typeof preferences.categories] });
   });
   emailUnsubscribe[method]("/community/unsubscribe/:token", async (req, res) => {
     const { token } = req.params;

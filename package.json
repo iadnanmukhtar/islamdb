@@ -6,30 +6,75 @@
   "author": "",
   "type": "module",
   "scripts": {
-    "test": "tsx --test test/*.test.ts",
+    "test": "tsx --test test/*.test.ts packages/quran-review-core/index.test.ts",
     "start": "node dist/server/main.js",
     "start:all": "python3 scripts/services.py start",
     "dev": "tsx server/main.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "npm run prepare && tsc -p tsconfig.json",
     "sync:search": "tsx scripts/sync-search.ts",
     "stop:all": "sh scripts/stop-all.sh",
     "restart:all": "python3 scripts/services.py restart",
-    "reindex:search": "tsx scripts/reindex-search.ts"
+    "reindex:search": "tsx scripts/reindex-search.ts",
+    "prepare": "tsc -p node_modules/@hadithdb/quran-review-core/tsconfig.json && tsc -p scripts/tsconfig.skill-resources.json"
   },
   "dependencies": {
+    "@hadithdb/quran-review-core": "file:packages/quran-review-core",
+    "@open-spaced-repetition/binding": "0.5.0",
+    "adm-zip": "0.6.0",
+    "axios": "1.19.0",
+    "cheerio": "1.0.0-rc.12",
+    "cookie-parser": "1.4.7",
     "cors": "^2.8.6",
+    "debug": "4.3.5",
+    "dompurify": "3.4.17",
+    "dotenv": "16.4.5",
     "express": "^5.3.0",
+    "express-rate-limit": "7.3.1",
+    "front-matter": "4.0.2",
+    "google-auth-library": "9.15.1",
+    "highlight.js": "11.12.0",
+    "http-errors": "2.0.0",
+    "js-yaml": "3.15.1",
+    "jsdom": "26.1.0",
+    "markdown-it": "14.3.0",
+    "markdown-it-deflist": "4.0.0",
+    "markdown-it-emoji": "3.1.0",
+    "markdown-it-footnote": "4.0.0",
+    "markdown-it-sub": "2.0.0",
+    "markdown-it-sup": "2.0.0",
+    "markdown-it-task-lists": "2.1.1",
     "meilisearch": "^0.63.0",
-    "mysql2": "^3.24.6"
+    "mysql": "2.18.1",
+    "mysql2": "^3.24.6",
+    "nodemailer": "9.0.5",
+    "sharp": "0.34.5",
+    "sqlite3": "6.0.1",
+    "string-similarity": "4.0.4",
+    "stripe": "22.5.0",
+    "ts-fsrs": "5.4.1"
   },
   "devDependencies": {
+    "@types/adm-zip": "^0.5.8",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
+    "@types/debug": "^4.1.13",
     "@types/express": "^5.0.6",
+    "@types/http-errors": "^2.0.5",
+    "@types/js-yaml": "^3.12.10",
+    "@types/jsdom": "^30.0.0",
+    "@types/markdown-it": "^14.2.0",
+    "@types/mysql": "^2.15.28",
     "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "@types/string-similarity": "^4.0.2",
+    "playwright": "^1.65.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "imports": {
-    "#settings": "./scripts/config.cjs"
+    "#repository": "./package.json"
+  },
+  "allowScripts": {
+    "sqlite3@6.0.1": true
   }
 }

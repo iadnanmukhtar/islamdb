@@ -6,7 +6,9 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { publicationWorker } from "../server/features/seo/publications.js";
+
+process.env.ISLAMDB_MYSQL_URL ||= "mysql://test@127.0.0.1/islamdb_test";
+const { publicationWorker } = await import("../server/features/seo/publications.js");
 
 async function until(check: () => Promise<boolean>) {
   for (let i = 0; i < 250; i++) {

@@ -15,7 +15,7 @@ export function ContentShare(p: { sourceKey: string; body: string }) {
     const key = p.sourceKey;
     try {
       const { item } = await json(
-        "/content-items/actions?key=" + encodeURIComponent(key),
+        "/content-items/actions?view=metadata&key=" + encodeURIComponent(key),
       );
       if (key === p.sourceKey && button.isConnected) setSource(item);
     } catch {

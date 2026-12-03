@@ -2,9 +2,9 @@
 
 ## Run the API
 
-Use Node 22.12 or newer, the sibling HadithDB checkout with its npm dependencies installed, and the existing MySQL settings. From the IslamDB directory run `npm ci`, `npm run build`, then `npm start`. The default HTTP listener is 127.0.0.1:3005. `HADITHDB_ROOT` can identify an alternate source checkout. `ISLAMDB_SETTINGS` overrides the default settings path of the repository root’s `settings.json`. `ISLAMDB_MYSQL_URL` overrides the connection.
+Use Node 22.12 or newer, npm and the existing MySQL settings. From the IslamDB directory run `npm ci`, `npm run build`, then `npm start`. The default HTTP listener is 127.0.0.1:3005. `ISLAMDB_SETTINGS` overrides the default settings path of the repository root’s `settings.json`. `ISLAMDB_MYSQL_URL` overrides the connection.
 
-The public reader queries MySQL directly. The notebook, memorization and Community JSON handlers reuse domain logic from the sibling application in the IslamDB process. They share the IslamDB MySQL pool and legacy sign-in, permissions, version checks and data formats. These shared modules retain their existing lazy schema setup and write behavior. Use a test schema for signed-in write tests. Community publication callbacks update Meilisearch. IslamDB's public reader and search handlers do not use the legacy HTML cache.
+The public reader queries MySQL directly. The notebook, memorization and Community JSON handlers live under `server/features/` and run in the API process. They share the IslamDB MySQL pool and legacy sign-in, permissions, version checks and data formats. These shared modules retain their existing lazy schema setup and write behavior. Use a test schema for signed-in write tests. Community publication callbacks update Meilisearch. IslamDB's public reader and search handlers do not use the legacy HTML cache.
 
 ## Configure search
 

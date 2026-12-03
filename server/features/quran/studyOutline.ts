@@ -28,3 +28,16 @@ export async function studyOutline(surah: number) {
     nextChapter: adjacent.find((h) => Number(h.h1) === surah + 1),
   };
 }
+
+export async function sectionForAyah(surah: number, ayah: number) {
+  const headings = await quranHeadings(surah);
+  const matches = headings.filter(heading => {
+    const start = Number.parseInt(String(heading.start).split(":").at(-1) || "", 10);
+    const count = Number(heading.count);
+    return Number.isInteger(start) && start <= ayah && ayah < start + count;
+  });
+  // A subsection can extend beyond the stored range of its parent passage.
+  const subsection = matches.find(heading => heading.level === 3 &&
+    headings.some(parent => parent.level === 2 && parent.h2 === heading.h2));
+  return subsection?.h2 ?? matches.find(heading => heading.level === 2)?.h2;
+}

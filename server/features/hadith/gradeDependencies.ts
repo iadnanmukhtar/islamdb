@@ -1,5 +1,5 @@
+import hadithBilingualPairs from "./services/HadithBilingualPairs.js";
 import { rows } from "../../db.js";
-import { shared } from "../../shared.js";
 
 // Capture dependencies before the edit, while old labels and source IDs still exist.
 // A row without an English grader can inherit one by either source ID or Arabic name.
@@ -56,7 +56,7 @@ export async function catalogGradeReports(
     );
   }
   if (type !== "grade" && type !== "grader") return [];
-  const normalize = shared("./lib/HadithBilingualPairs").normalize;
+  const normalize = hadithBilingualPairs.normalize;
   const keys = new Set(
     [
       body.originalKey,

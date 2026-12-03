@@ -1,10 +1,12 @@
+import virtualHadithSnapshot from "../hadith/services/VirtualHadithSnapshot.js";
+import sharhBooks from "../sharh/services/SharhBooks.js";
+import model from "../library/services/Model.js";
 import { attachIndexGrades } from "../hadith/gradeIndex.js";
 import { invalidateReaderCache } from "../../http/readerCache.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { logFailure } from "../../logFailure.js";
 import { pool, rows } from "../../db.js";
-import { shared } from "../../shared.js";
 import { indexName, searchClient, toDocument } from "./searchService.js";
 import { sources } from "./sources.js";
 import { editScope, combineScopes, type EditScope } from "./editScope.js";
@@ -37,11 +39,11 @@ export async function queueEditIndex(
 async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: boolean) {
   const client = searchClient("write"),
     index = client.index(indexName);
-  const snapshots = shared("./lib/VirtualHadithSnapshot");
+  const snapshots = virtualHadithSnapshot;
   const virtualBooks = new Set();
   if (scope.sharh.length || scope.headingSharh.length) {
-    const catalog = await shared("./lib/SharhBooks").sync();
-    if (catalog.created) await shared("./lib/Model").Library.reloadBooks();
+    const catalog = await sharhBooks.sync();
+    if (catalog.created) await model.Library.reloadBooks();
   }
   for (const name of [
     "intro",
@@ -97,7 +99,7 @@ async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: 
     );
     if (books.length) virtualBooks.add(books[0].id);
   }
-  for (const id of virtualBooks) await snapshots.refreshBook(id);
+  for (const id of virtualBooks) await snapshots.refreshBook(Number(id));
 }
 export async function runEditIndex(id: string) {
   const conn = await pool.getConnection();

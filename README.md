@@ -90,11 +90,11 @@ Developers can use the JSON API under `/api/v1` to work with the catalog, reader
 
 ## Run locally
 
-Use Node.js 22.12 or newer and npm in both the project root and `client/`. The API loads domain modules from a sibling HadithDB checkout with its dependencies installed. It also needs access to a populated HadithDB MySQL database.
+Use Node.js 22.12 or newer and npm in both the project root and `client/`. The API and reader share the Quran review rules in `packages/quran-review-core`. The API needs access to the existing MySQL corpus.
 
 Edit `settings.json` in the repository root for both services. On a fresh checkout, copy `settings.example.json` to `settings.json`, set permissions to `0600`, and enter the corpus connection, search credentials, and settings for the integrations you use. Git ignores the live file. The example includes placeholders for optional integrations. `search` controls shared autocomplete and reader pagination. `meilisearch` configures the full-text index, its credentials, timeout, and indexing batch size.
 
-`sharedRoot` locates the domain checkout relative to the IslamDB root. The `server` section controls the bind host and both ports. Set `server.apiOrigin` when the reader uses a separate API host. The optional `publication` section accepts `publicOrigin`, `websubHub`, and `stateDir`. Set `mysql.connectionLimit` to size the API connection pool. The `upstreams` section selects the Tajwid verse endpoint and Masjidal announcements feed. Existing database, search, and publication environment overrides take precedence. Use `ISLAMDB_SETTINGS` to select another file.
+The `server` section controls the bind host and both ports. Set `server.apiOrigin` when the reader uses a separate API host. The optional `publication` section accepts `publicOrigin`, `websubHub`, and `stateDir`. Set `mysql.connectionLimit` to size the API connection pool. The `upstreams` section selects the Tajwid verse endpoint and Masjidal announcements feed. Existing database, search, and publication environment overrides take precedence. Use `ISLAMDB_SETTINGS` to select another file.
 
 The browser keeps recently fetched public reader data in IndexedDB. A fresh entry serves subsequent in-app reads locally for five minutes. After that, the browser validates its ETag and extends freshness on a 304. An offline reader can still use a previously stored entry.
 
@@ -146,14 +146,20 @@ The ID is the SQL primary key. A targeted run also removes the document if the r
 On the production server, run this from any directory:
 
 ```sh
-git -C ~/islamdb pull --ff-only && ~/bin/deploy-islamdb
+git -C ~/islamdb pull --ff-only && ~/islamdb/scripts/deploy-production.sh
 ```
 
-The API and the shared HadithDB libraries in `sharedRoot` must be deployed together for the Meilisearch migration. The build preflight checks the shared autocomplete API before switching the running services.
+The command archives a single IslamDB commit, installs from both lockfiles, and loads the built API and native review and image libraries before switching releases.
 
-The installed command builds the pulled commit in a separate directory, restarts the API and reader, and checks both before reporting success. It restores the previous release if the new services fail verification. Use `~/bin/deploy-islamdb --check` to build without activating. The script source is `scripts/deploy-production.sh`.
+The deployment script builds the pulled commit in a separate directory, restarts the API and reader, and checks both before reporting success. It restores the previous release if the new services fail verification. Use `~/islamdb/scripts/deploy-production.sh --check` to build without activating. The script source is `scripts/deploy-production.sh`.
 
 ## Source layout
+
+The server feature services, MCP resources, and Quran review rules incorporate source from the retired HadithDB project by iadnanmukhtar. Original asset license notices are distributed alongside their files.
+
+The API imports feature routes and services directly. Quran scheduling and its tests live in `packages/quran-review-core`. Both lockfiles resolve the historical package name to that directory. Account and bookmark requests, Notebook rendering, Community uploads, hadith grading, Quran study, admin edits, and MCP tools share the IslamDB API. Community and email SQL resources live in `server/sql`, downloadable MCP skill resources in `server/features/mcp/skills`, and the admin similarity worker in `dist/scripts/find-similar.js`.
+
+The root lockfile supplies the scheduling binding, SQLite, Sharp, Markdown and HTML processing, Google authentication, mail, and payment libraries used by those features. Reader pages use Solid components. The content-actions API can still return its historical HTML fragment to older clients. The persistent reader cache uses the configured publication state directory. Existing Quran edition manifests and hashed files remain readable from their previous SQLite location.
 
 The reader uses SolidStart and Bootstrap. The Express API reads the HadithDB MySQL corpus, and Meilisearch provides full-text search. The optional Tajwid color edition retrieves verse text from Quran.com on first use.
 

@@ -1,16 +1,8 @@
 import { batch, createEffect, createSignal, on } from "solid-js";
 import { auth, json, request, sessionKey, type Row } from "../../shared/data";
 
-type Identity = {
-  initialize(options: Record<string, unknown>): void;
-  renderButton?(element: HTMLElement, options: Record<string, unknown>): void;
-  prompt(): void;
-  cancel(): void;
-  disableAutoSelect(): void;
-};
-const identity = () => (window as Window & {
-  google?: { accounts?: { id?: Identity } };
-}).google?.accounts?.id;
+type Identity = typeof google.accounts.id;
+const identity = () => window.google?.accounts?.id;
 
 let scriptReady: Promise<void> | undefined;
 let initialized: Promise<Identity> | undefined;

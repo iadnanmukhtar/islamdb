@@ -3,16 +3,17 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "dev": "node -r ../scripts/reader-env.cjs node_modules/vinxi/bin/cli.mjs dev",
-    "build": "vinxi build",
-    "start": "node -r ../scripts/reader-env.cjs .output/server/index.mjs",
+    "dev": "node --experimental-strip-types --import ../scripts/reader-env.ts node_modules/vinxi/bin/cli.mjs dev",
+    "build": "npm run prepare && vinxi build",
+    "start": "node --experimental-strip-types --import ../scripts/reader-env.ts .output/server/index.mjs",
     "check": "tsc --noEmit",
-    "test": "playwright test"
+    "test": "playwright test",
+    "prepare": "tsc -p node_modules/@hadithdb/quran-review-core/tsconfig.json"
   },
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@hadithdb/quran-review-core": "file:../../hadithdb/packages/quran-review-core",
+    "@hadithdb/quran-review-core": "file:../packages/quran-review-core",
     "@solidjs/meta": "^0.29.8",
     "@solidjs/router": "^0.15.4",
     "@solidjs/start": "^1.5.1",
@@ -32,6 +33,9 @@
   "private": true,
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@types/gapi": "^0.0.47",
+    "@types/google.accounts": "^0.0.18",
+    "@types/google.picker": "^0.0.52",
     "@types/markdown-it": "^14.2.0",
     "@types/markdown-it-footnote": "^3.0.4",
     "@types/node": "^26.6.11",

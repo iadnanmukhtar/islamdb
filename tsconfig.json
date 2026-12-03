@@ -4,11 +4,21 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
+    "rewriteRelativeImportExtensions": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "rootDir": ".",
     "outDir": "dist",
-    "types": ["node"]
+    "types": [
+      "node"
+    ]
   },
-  "include": ["server", "scripts", "test"]
+  "include": [
+    "server",
+    "scripts/**/*.ts",
+    "test"
+  ],
+  "exclude": [
+    "server/features/mcp/skills"
+  ]
 }

@@ -1,17 +1,18 @@
+import tafsirModule from "./services/Tafsir.js";
+import commentaryHeadings from "./services/CommentaryHeadings.js";
 import { HttpError } from "../../db.js";
-import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 
 type Work = Record<string, any>;
 
 export async function tafsirContents(alias: string) {
   await initialize();
-  const tafsir = shared("./lib/Tafsir");
+  const tafsir = tafsirModule;
   const work: Work | null = await tafsir.resolveTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
   const [works, passages, articles] = await Promise.all([
-    tafsir.visibleTafsirs(), tafsir.sitemapPassages(work, { source: "db" }),
-    shared("./lib/CommentaryHeadings").introductionArticles(work.id),
+    tafsir.visibleTafsirs(), tafsir.sitemapPassages(work),
+    commentaryHeadings.introductionArticles(work.id),
   ]);
   const index = works.findIndex((b: Work) => b.alias === work.alias && b.lang === work.lang);
   const adjacent = (b?: Work) => b && ({

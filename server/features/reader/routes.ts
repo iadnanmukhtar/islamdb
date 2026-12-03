@@ -1,7 +1,10 @@
+import googleAuth from "../account/services/GoogleAuth.js";
+import blogFeed from "../community/services/BlogFeed.js";
+import userSettings from "../account/services/UserSettings.js";
+import quranAyahMemorization from "../quran/services/QuranAyahMemorization.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, pageOf, settings as appSettings } from "../../db.js";
-import { shared } from "../../shared.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { articles, importedArticleId } from "../community/articles.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
@@ -84,9 +87,9 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     }
     await initialize();
     const id = await importedArticleId(parts[1]);
-    const user = await shared("./lib/GoogleAuth").verifyRequest(req).catch(() => null);
+    const user = await googleAuth.verifyRequest(req).catch(() => null);
     const post = await communityReading(id, user);
-    const [state] = await shared("./lib/BlogFeed").states([post.id], user);
+    const [state] = await blogFeed.states([post.id], user);
     res.set("Cache-Control", "private, no-store").json({ ...post, ...state, blogCommentSlug: parts[1], published_at: post.publishedAt });
     return;
   }
@@ -99,22 +102,22 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     ["settings", "quran/settings", "bookmarks", "quran/review"].includes(route)
   ) {
     await initialize();
-    const user = await shared("./lib/GoogleAuth").verifyRequest(req);
+    const user = await googleAuth.verifyRequest(req);
     const settings = user
-      ? await shared("./lib/UserSettings").getSettings(user.uid)
-      : {};
+      ? await userSettings.getSettings(user.uid)
+      : null;
     if (route === "quran/review")
       res.json({
         signedIn: !!user,
         progress: user
-          ? await shared("./lib/QuranAyahMemorization").progress(user.uid)
+          ? await quranAyahMemorization.progress(user.uid)
           : null,
       });
     else
       res.json(
         route === "bookmarks"
-          ? { bookmarks: settings.bookmarks || {} }
-          : { settings },
+          ? { bookmarks: settings?.bookmarks || {} }
+          : { settings: settings || {} },
       );
     return;
   }

@@ -1,5 +1,11 @@
+import communityName from "../community/services/CommunityName.js";
+import quranMushaf from "../quran/services/QuranMushaf.js";
+import arabic from "../reader/services/Arabic.js";
+import booksModule from "../library/services/Books.js";
+import surahsModule from "../quran/services/Surahs.js";
+import tafsirModule from "../quran/services/Tafsir.js";
+import runtime from "../../runtime.js";
 import { rows, type Page } from "../../db.js";
-import { shared } from "../../shared.js";
 import {
   corpusSearch,
   maxSearchResults,
@@ -112,7 +118,7 @@ async function hydrate(
           if (doc.revision !== revisions.get(id)) continue;
           row.titleEn = doc.title;
           row.en = doc.original;
-          row.author = shared("./lib/CommunityName")(
+          row.author = communityName(
             row.author,
             row.customName,
           );
@@ -155,7 +161,7 @@ async function hydrate(
         const ref = url.match(/quran:(\d+):(\d+)(?:-(\d+))?$/);
         if (hit.corpus === "quran" && ref) {
           if (filters.mode === "mushaf") {
-            const page = await shared("./lib/QuranMushaf").pageForRef(
+            const page = await quranMushaf.pageForRef(
               +ref[1],
               +ref[2],
             );
@@ -177,7 +183,7 @@ async function hydrate(
         let sourceReference;
         if (row.sourceNumber || (hit.corpus === "tafsir" && ref)) {
           const number = String(row.sourceNumber || reference);
-          const arabicNumber = shared("./lib/Arabic").toArabicDigits(number);
+          const arabicNumber = arabic.toArabicDigits(number);
           sourceReference = {
             href: row.sourceAlias ? "/" + row.sourceAlias + ":" + number : "/quran:" + number,
             en: (row.sourceNameEn || row.sourceAlias || "Quran") + " " + number,
@@ -226,7 +232,7 @@ async function hydrate(
               (v) =>
                 v.text +
                 " ۝" +
-                shared("./lib/Arabic").toArabicDigits(v.ref.split(":")[1]),
+                arabic.toArabicDigits(v.ref.split(":")[1]),
             )
             .join(" ");
           sourcePreviews.push(sourcePreview(passage, "ar", q, fragments));
@@ -284,13 +290,11 @@ async function catalogMatches(
   commentaries: string[],
 ) {
   await initialize();
-  const library = shared("./lib/Books");
-  const surahs = shared("./lib/Surahs");
-  const tafsir = shared("./lib/Tafsir");
+  const library = booksModule;
+  const surahs = surahsModule;
+  const tafsir = tafsirModule;
   const lang = /\p{Script=Arabic}/u.test(q) ? "ar" : "en";
-  const catalog = (
-    globalThis as typeof globalThis & { books: Record<string, any>[] }
-  ).books;
+  const catalog = runtime.books;
   const matches: Record<string, any>[] = [];
   function add(
     kind: string,

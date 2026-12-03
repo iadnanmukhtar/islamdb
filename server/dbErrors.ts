@@ -1,0 +1,5 @@
+export type SchemaQuery = (sql: string) => Promise<unknown>;
+
+export function hasDatabaseCode(error: unknown, code: string): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === code;
+}
