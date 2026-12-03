@@ -24,7 +24,9 @@ type Entry = {
 type DB = sqlite3.Database;
 function statement(db: DB, sql: string, args: unknown[] = []) {
   return new Promise<Entry | undefined>((resolve, reject) =>
-    db.get<Entry>(sql, args, (err, row) => (err ? reject(err) : resolve(row))),
+    // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
+    // cursor (and its write transaction) open until asynchronous finalization.
+    db.all<Entry>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows[0]))),
   );
 }
 const builds = new Map<string, Promise<unknown>>();
@@ -40,6 +42,7 @@ async function open(directory: string) {
       (err) => (err ? reject(err) : resolve(connection)),
     );
   });
+  db.serialize();
   try {
     await new Promise<void>((resolve, reject) =>
       db.exec(
