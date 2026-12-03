@@ -89,3 +89,32 @@ test("Quran suggestions query only the scoped Meilisearch index", async t => {
   assert.deepEqual(result.map(row => [row.type, row.ref]), [["Ayah", "quran:65:1"]]);
   assert.equal(request.mock.callCount(), 1);
 });
+
+test("an indexed report with no opinions skips SQL, and a pre-upgrade report uses SQL", async t => {
+  const { reportGradeData } = await import("../server/features/hadith/gradeIndex.js");
+  const previous = settings.meilisearch;
+  settings.meilisearch = {...previous, host: "http://meili.test", writeKey: "fixture"};
+  t.after(() => { settings.meilisearch = previous; });
+
+  const empty = { grades: [], opinions: [], legacy: [] };
+  let indexed = true;
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const body = await request.json();
+    assert.deepEqual(body.ids, ["record_21"]);
+    return Response.json({ results: [{id: "record_21", ...(indexed && {reportGrades: empty})}] });
+  });
+  const sql = t.mock.method(pool, "execute", async (statement: string) => {
+    if (statement.includes("FROM hadiths_grades hg"))
+      return [[{hadithId: 21, grade: "صحيح", grade_en: "Sound"}]];
+    return [[]];
+  });
+  assert.deepEqual(await reportGradeData("21"), empty);
+  assert.equal(sql.mock.callCount(), 0);
+
+  indexed = false;
+  const result = await reportGradeData("21");
+  assert.deepEqual(result.legacy, [{grade: "صحيح", grade_en: "Sound"}]);
+  assert.deepEqual(result.opinions, []);
+  assert.equal(sql.mock.callCount(), 3);
+});

@@ -1,4 +1,4 @@
-import { indexedGradeFields } from "./gradeIndex.js";
+import { gradeDocumentId, indexedGradeFields } from "./gradeIndex.js";
 import { rows, required } from "../../db.js";
 import { readingHeading, sharhJoin } from "../search/sources.js";
 import { shared } from "../../shared.js";
@@ -125,9 +125,14 @@ export async function decorateHadiths(items: Record<string, any>[], known = new 
   const ids = items.map((i) => i.id),
     slots = ids.map(() => "?").join(",");
   async function primaryGrades() {
-    const missing = [...new Set(ids.map(String))].filter(id => !known.has(id));
-    const indexed = await indexedGradeFields(missing, "primaryGrade");
-    const fallback = missing.filter(id => !indexed.has(id));
+    const missing = new Map(items.filter(item => !known.has(String(item.id)))
+      .map(item => [String(item.id), gradeDocumentId(item.id, item.virtualId)]));
+    const indexed = await indexedGradeFields([...missing.values()], "primaryGrade");
+    const grades = new Map(known);
+    for (const [id, docId] of missing) {
+      if (indexed.has(docId)) grades.set(id, indexed.get(docId)!);
+    }
+    const fallback = [...missing.keys()].filter(id => !grades.has(id));
     if (fallback.length) {
       const legacy = await rows(
         `SELECT hg.hadithId,g.grade,g.grade_en,r.shortName,r.shortName_en FROM hadiths_grades hg
@@ -135,10 +140,10 @@ export async function decorateHadiths(items: Record<string, any>[], known = new 
          WHERE hg.hadithId IN (${fallback.map(() => "?")}) ORDER BY hg.id`, fallback);
       for (const row of legacy) {
         const key = String(row.hadithId);
-        if (!indexed.has(key)) indexed.set(key, row);
+        if (!grades.has(key)) grades.set(key, row);
       }
     }
-    return new Map([...known, ...indexed]);
+    return grades;
   }
   const [grades, also] = await Promise.all([
     primaryGrades(),
