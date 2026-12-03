@@ -42,6 +42,15 @@ export async function editScope(
   relatedReports: string[] = [],
 ): Promise<EditScope> {
   const scope = emptyEditScope();
+  if (kind === "grades") {
+    scope.record = [...new Set([id, ...relatedReports].filter(key => key !== "0"))];
+    for (let i = 0; i < scope.record.length; i += 500) {
+      const batch = scope.record.slice(i, i + 500);
+      scope.virtual.push(...ids(await rows(
+        `SELECT id FROM hadiths_virtual WHERE hadithId IN (${batch.map(() => "?")})`, batch)));
+    }
+    return scope;
+  }
   const seed = {
     book: "books",
     item: "record",

@@ -1,3 +1,5 @@
+import { affectedGradeReports } from "../hadith/gradeDependencies.js";
+import { invalidateReaderCache } from "../../http/readerCache.js";
 import { Router, type Request, type Response } from "express";
 import { HttpError, required, rows } from "../../db.js";
 import { refreshBookCatalog } from "../library/books.js";
@@ -66,8 +68,8 @@ const multiOrder = (records: Record<string, any>[]) => ({
 });
 const legacy = () => shared("./routes/update");
 
-export function readerUpdate(req: Request, res: Response) {
-  return new Promise<Record<string, any>>((resolve, reject) => {
+export async function readerUpdate(req: Request, res: Response) {
+  const result = await new Promise<Record<string, any>>((resolve, reject) => {
     const buffered = Object.create(res) as Response;
     let statusCode = 200;
     Object.assign(buffered, {
@@ -93,6 +95,8 @@ export function readerUpdate(req: Request, res: Response) {
       reject(err || Error("Unknown editing operation")),
     );
   });
+  if (result.code === 200) await invalidateReaderCache();
+  return result;
 }
 
 async function describe(kind: string, id: string) {
@@ -612,19 +616,19 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     ? required((await rows(`SELECT bookId FROM ${table} WHERE id=?`, [id]))[0])
         .bookId
     : null;
-  const scopeKind = virtualBook != null ? "book" : kind,
+  const scopeKind = op.startsWith("hdith_grade.") ? "grades" : virtualBook != null ? "book" : kind,
     scopeId = virtualBook != null ? String(virtualBook) : id;
-  const relatedReports =
-    op === "hdith_grade.grader_en"
-      ? (
-          await rows(
-            `SELECT DISTINCT g.hadith_id id FROM hdith_hadith_grades source JOIN hdith_hadith_grades g
-        ON g.grader=source.grader OR (source.grader_source_id>0 AND g.grader_source_id=source.grader_source_id)
-        WHERE source.id=?`,
-            [action.id],
-          )
-        ).map((g) => String(g.id))
-      : [];
+  let relatedReports: string[] = [];
+  if (["hdith_grade.grader", "hdith_grade.grader_en", "hdith_grade.delete", "hdith_grade.add"].includes(op)) {
+    const [source] = op === "hdith_grade.add" ? [{grader:"محدّث", grader_source_id:null}] : await rows(
+      "SELECT grader,grader_source_id FROM hdith_hadith_grades WHERE id=?", [action.id]);
+    if (source) {
+      const newName = op === "hdith_grade.grader" ? args.value : args.pairedBilingualValue;
+      const labels = [...new Set([source.grader, newName].filter(Boolean))];
+      relatedReports = await affectedGradeReports("grader", labels,
+        source.grader_source_id == null ? [] : [source.grader_source_id]);
+    }
+  }
   if (op.startsWith("hadiths_sim.") && args.value)
     relatedReports.push(args.value);
   if (op === "hadiths_sim.delall") {
@@ -688,7 +692,7 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
   // The shared update router can stream whitespace during AI revisions. Keep its
   // final status envelope until the IslamDB search generation is also updated.
   const { result, id: job } = await withIndexIntent(
-    { kind: scopeKind, id: scopeId },
+    { kind: scopeKind, id: scopeId, relatedReports },
     before,
     () => readerUpdate(req, res),
   );

@@ -12,9 +12,14 @@ async function forward({ request }: APIEvent) {
     "cookie",
     "content-type",
     "if-none-match",
+    "x-islamdb-reader-fresh",
   ])
     if (request.headers.has(name))
       headers.set(name, request.headers.get(name)!);
+  // Fetch adds no-cache to conditional requests unless given an explicit policy.
+  // Preserve the browser validator through to Express for unchanged public responses.
+  if (headers.has("if-none-match"))
+    headers.set("cache-control", request.headers.get("cache-control") || "max-age=0");
   if (write && url.pathname === "/api/v1/notebook/drive/connect") {
     headers.set("origin", url.origin);
     const requestedWith = request.headers.get("x-requested-with");
@@ -36,6 +41,7 @@ async function forward({ request }: APIEvent) {
     "content-type",
     "cache-control",
     "etag",
+    "server-timing",
     "referrer-policy",
     "x-robots-tag",
   ])

@@ -1,3 +1,4 @@
+import { primaryGrade, reportGradeData } from "./gradeIndex.js";
 import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
 import { required, rows } from "../../db.js";
@@ -49,15 +50,8 @@ export async function hadith(alias: string, num: string) {
     );
   }
   const item = required(match);
-  const [grades, legacyGrades, narrators, sharh] = await Promise.all([
-    rows(
-      "SELECT id,grader,grader_en,grade,grade_en,source_name,source_url FROM hdith_hadith_grades WHERE hadith_id=? ORDER BY ordinal,id",
-      [item.id],
-    ),
-    rows(
-      "SELECT g.grade,g.grade_en,r.shortName,r.shortName_en,hg.comment FROM hadiths_grades hg JOIN grades g ON g.id=hg.gradeId LEFT JOIN graders r ON r.id=hg.graderId WHERE hg.hadithId=? ORDER BY hg.id",
-      [item.id],
-    ),
+  const [gradeData, narrators, sharh] = await Promise.all([
+    reportGradeData(item.id),
     rows(
       "SELECT n.id,n.name,n.fullname,n.reliability,n.death_text,n.generation_name,n.name_tashkil,n.source_url,hn.ordinal,hn.formula FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=? ORDER BY hn.ordinal",
       [item.id],
@@ -68,6 +62,8 @@ export async function hadith(alias: string, num: string) {
       [item.id],
     ),
   ]);
+  const grades = gradeData.grades;
+  const legacyGrades = gradeData.legacy.map(({name, name_en, ...grade}) => grade);
   const table = owner.virtual ? "hadiths_virtual" : "hadiths";
   const ordinal = item.displayOrdinal ?? item.ordinal;
   const id = item.virtualId ?? item.id;
@@ -112,7 +108,7 @@ export async function hadith(alias: string, num: string) {
     virtualReferences: [] as Record<string, any>[],
   };
   const [metadata, , similar, context] = await Promise.all([
-    metadataOwner.forHadith(item.id),
+    metadataOwner.forHadith(item.id, { opinions: gradeData.opinions }),
     shared("./lib/HadithVirtualReferences").addVirtualReferences([
       virtualLookup,
     ]),
@@ -122,7 +118,7 @@ export async function hadith(alias: string, num: string) {
       [owner.id, item.viewH1 ?? item.h1, item.viewH2 ?? item.h2],
     ),
   ]);
-  await decorateHadiths([item, ...similar]);
+  await decorateHadiths([item, ...similar], new Map([[String(item.id), primaryGrade(item.id, gradeData.legacy)]]));
   const primary = legacyGrades[0] || {};
   const opinions = metadataOwner.withPrimaryGrade(metadata?.grades || grades, {
     ...item,

@@ -1,3 +1,4 @@
+import { cachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { shared } from "../../shared.js";
@@ -12,12 +13,15 @@ import { reader } from "./reader.js";
 
 export const readerRoutes = Router();
 
-readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) =>
-  sendPublic(res, await sharhOutline(req.params.alias, typeof req.query.book === "string" ? req.query.book : undefined)),
-);
-readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
-  sendPublic(res, await hadithOutline(req.params.alias, req.params.chapter)),
-);
+readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) => {
+  const { alias } = req.params;
+  const book = typeof req.query.book === "string" ? req.query.book : undefined;
+  sendPublic(res, await cachedReader(["sharh-outline", alias, book], () => sharhOutline(alias, book)), true);
+});
+readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) => {
+  const { alias, chapter } = req.params;
+  sendPublic(res, await cachedReader(["hadith-outline", alias, chapter], () => hadithOutline(alias, chapter)), true);
+});
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
   res.json({path:canonicalBookPath(String(req.query.path || ""))});
@@ -70,7 +74,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
       )
     )
       throw new HttpError(400, "Unknown collection");
-    sendPublic(res, await catalog(page, req.query.type));
+    sendPublic(res, await cachedReader(["catalog", page, req.query.type], () => catalog(page, String(req.query.type))), true);
     return;
   }
   if (parts[0] === "blog" && parts.length <= 2) {
@@ -114,12 +118,8 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
       );
     return;
   }
-  sendPublic(
-    res,
-    await reader(
-      parts,
-      page,
-      typeof req.query.book === "string" ? req.query.book : undefined,
-    ),
-  );
+  const source = typeof req.query.book === "string" ? req.query.book : undefined;
+  const build = () => reader(parts, page, source);
+  const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
+  sendPublic(res, sheet ? await build() : await cachedReader(["page", parts, page, source], build), true);
 });

@@ -1,3 +1,4 @@
+import { revalidate } from "@solidjs/router";
 import {
   createMemo,
   createResource,
@@ -8,7 +9,7 @@ import {
 } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { isServer } from "solid-js/web";
-import { auth, db, load, type Row } from "../../shared/data";
+import { auth, db, load, readerQueryKey, type Row } from "../../shared/data";
 
 const mounted = new Set<() => Promise<void>>();
 const enabled = () => !isServer && !!auth();
@@ -128,6 +129,7 @@ export async function refreshReader(anchorSelector?: string) {
   const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
   if (anchor) for (const event of inputs) window.addEventListener(event, interrupt, { passive: true });
   try {
+    await revalidate(readerQueryKey);
     await db.pages.clear().catch(() => {});
     await Promise.all([...mounted].map((refresh) => refresh()));
     if (anchorSelector && top !== undefined) {

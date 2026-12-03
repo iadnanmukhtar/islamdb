@@ -1,3 +1,4 @@
+import { invalidateReaderCache } from "../../http/readerCache.js";
 import { hadithPicker } from "../search/hadithPicker.js";
 import { logFailure } from "../../logFailure.js";
 import { catalogAdmin } from "./catalogAdmin.js";
@@ -274,6 +275,7 @@ contentEditing.patch(route, async (req, res) => {
     conn.release();
   }
   try {
+    await invalidateReaderCache();
     if (kind === "book") await refreshBookCatalog();
     if (quranHeading) {
       shared("./lib/QuranTocSubdivisions").invalidateAll();

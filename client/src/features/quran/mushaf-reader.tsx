@@ -10,6 +10,7 @@ import {
   onMount,
   Show,
   Suspense,
+  untrack,
 } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { createLocationBookmarks } from "../account/location-bookmark";
@@ -18,6 +19,8 @@ import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { publishBookPagination } from "../reader/book-pagination";
 import { ayahNumber } from "./quran-study-data";
 import { MushafPage } from "./mushaf-practice";
+import { followMushafAudio } from "./mushaf-audio-page";
+import { useQuranAudio } from "./quran-study-audio";
 import { MushafBook } from "./mushaf-book";
 import { createRecall } from "../memorization/recall";
 import { ReviewLauncher } from "../memorization/review-launcher";
@@ -159,14 +162,47 @@ export function MushafReader(p: { initial: Row }) {
   }));
   const adjacent = (row?: Row) =>
     row && { ...row, path: "/quran/" + Number(row.h1) };
+  const audio = useQuranAudio();
+  const pendingSheets = new Map<number, Promise<void>>();
+  function appendSheet(n: number) {
+    const pending = pendingSheets.get(n);
+    if (pending) return pending;
+    const request = load("/pages/quran/page/" + n).then(sheet => {
+      setPages(previous => previous.some(row => Number(row.page) === n)
+        ? previous : [...previous, sheet].sort((a, b) => a.page - b.page));
+    }).finally(() => pendingSheets.delete(n));
+    pendingSheets.set(n, request);
+    return request;
+  }
+  followMushafAudio(() => book() || practice ? "" : audio.currentRef(), pages, (n, key) => {
+    if (!pages().some(sheet => Number(sheet.page) === n)) {
+      void appendSheet(n).catch(() => setError("Couldn’t load the next page."));
+      return;
+    }
+    const [surah, ayah] = key.split(":").map(Number);
+    setActive({ surah, ayah });
+    if (n === untrack(currentPage)) return;
+    const scroll = () => {
+      const sheet = root.querySelector<HTMLElement>(`article[data-mushaf-page="${n}"]`);
+      if (!sheet) return false;
+      sheet.scrollIntoView({ block: "start", behavior: "instant" });
+      setCurrentPage(n);
+      syncAddress(n);
+      return true;
+    };
+    if (!scroll()) {
+      const observer = new MutationObserver(() => { if (scroll()) observer.disconnect(); });
+      observer.observe(root, { childList: true, subtree: true });
+      onCleanup(() => observer.disconnect());
+    }
+  });
   async function more() {
     const next = pages().at(-1)!.page + 1;
     if (busy() || recall || next > 604) return;
     setBusy(true);
     setError("");
     try {
-      const data = await load("/pages/quran/page/" + next);
-      setPages((previous) => [...previous, data]);
+      await appendSheet(next);
     } catch {
       setError("Couldn’t load the next page.");
     } finally {
@@ -179,7 +215,7 @@ export function MushafReader(p: { initial: Row }) {
     });
     if (!recall) observer.observe(sentinel);
     function track() {
-      if (book() || recall) return;
+      if (book() || recall || audio.playing()) return;
       const anchor = innerHeight * 0.4;
       const sheets = Array.from(
         root.querySelectorAll<HTMLElement>("article[data-mushaf-page]"),

@@ -1,0 +1,79 @@
+import { rows } from "../../db.js";
+import { shared } from "../../shared.js";
+import { indexName, searchClient } from "../search/searchService.js";
+import { queryRequest } from "../../slowQuery.js";
+
+type Row = Record<string, any>;
+export interface ReportGrades {
+  grades: Row[];
+  legacy: Row[];
+  opinions: Row[];
+}
+
+const empty = (): ReportGrades => ({ grades: [], legacy: [], opinions: [] });
+
+export async function loadGradeData(ids: string[], query = rows) {
+  const result = new Map(ids.map(id => [id, empty()]));
+  if (!ids.length) return result;
+  const metadata = shared("./lib/HdithMetadata");
+  const slots = ids.map(() => "?").join(",");
+  const [scholarly, legacy, pairs] = await Promise.all([
+    query(`SELECT hg.hadith_id, hg.grader_en originalGraderEn,hg.grade_en originalGradeEn,
+      ${metadata.gradeFields(null)} FROM hdith_hadith_grades hg
+      WHERE hg.hadith_id IN (${slots}) ORDER BY hg.hadith_id,hg.ordinal,hg.id`, ids),
+    query(`SELECT hg.hadithId,g.grade,g.grade_en,r.shortName,r.shortName_en,r.name,r.name_en,hg.comment
+      FROM hadiths_grades hg JOIN grades g ON g.id=hg.gradeId LEFT JOIN graders r ON r.id=hg.graderId
+      WHERE hg.hadithId IN (${slots}) ORDER BY hg.id`, ids),
+    query("SELECT pair_type,pair_key,value_ar,value_en FROM hdith_bilingual_pairs WHERE hidden=0 AND pair_type IN ('grade','grader')"),
+  ]);
+  for (const {hadith_id, originalGradeEn, originalGraderEn, ...row} of scholarly) {
+    const report = result.get(String(hadith_id))!;
+    report.grades.push({ id: row.id, grader: row.grader, grader_en: originalGraderEn, grade: row.grade,
+      grade_en: originalGradeEn, source_name: row.source_name, source_url: row.source_url });
+    report.opinions.push(row);
+  }
+  for (const report of result.values()) report.opinions = metadata.renderedGrades(report.opinions, pairs);
+  for (const {hadithId, ...row} of legacy) result.get(String(hadithId))!.legacy.push(row);
+  return result;
+}
+
+export function primaryGrade(id: unknown, legacy: Row[]) {
+  const first = legacy[0];
+  if (!first) return null;
+  const {grade,grade_en,shortName,shortName_en} = first;
+  return {hadithId: id, grade, grade_en, shortName, shortName_en};
+}
+
+export async function attachIndexGrades(batch: Row[], query = rows) {
+  const reports = batch.filter(r => r.corpus === "hadith");
+  const grades = await loadGradeData([...new Set(reports.map(r => String(r.reportId)))], query);
+  for (const row of reports) {
+    row.reportGrades = grades.get(String(row.reportId))!;
+    row.primaryGrade = primaryGrade(row.reportId, row.reportGrades.legacy);
+  }
+}
+
+export async function indexedGradeFields(ids: string[], field: "reportGrades" | "primaryGrade") {
+  const result = new Map<string, any>();
+  if (!ids.length || queryRequest.getStore()?.freshReader) return result;
+  try {
+    const index = searchClient("write").index(indexName);
+    for (let i = 0; i < ids.length; i += 500) {
+      const batch = ids.slice(i, i + 500);
+      const docs = await index.getDocuments({
+        ids: batch.map(id => "record_" + id), fields: ["id", field], limit: batch.length,
+      });
+      for (const doc of docs.results)
+        if (Object.hasOwn(doc, field)) result.set(String(doc.id).slice(7), doc[field]);
+    }
+  } catch {
+    // Existing readers also serve during index rebuilds and search outages.
+  }
+  return result;
+}
+
+export async function reportGradeData(id: string): Promise<ReportGrades> {
+  const key = String(id);
+  return (await indexedGradeFields([key], "reportGrades")).get(key)
+    ?? (await loadGradeData([key])).get(key)!;
+}

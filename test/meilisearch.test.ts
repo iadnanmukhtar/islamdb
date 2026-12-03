@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 process.env.ISLAMDB_MYSQL_URL ||= "mysql://test@127.0.0.1/islamdb_test";
 const { pool, settings } = await import("../server/db.js");
@@ -7,6 +10,13 @@ const { runEditIndex } = await import("../server/features/search/contentIndex.js
 const { emptyEditScope } = await import("../server/features/search/editScope.js");
 
 test("edit jobs upsert and remove Meilisearch documents before acknowledging the SQL job", async t => {
+  const cacheDir = await mkdtemp(join(tmpdir(), "islamdb-edit-test-"));
+  const originalDir = settings.publication.stateDir;
+  settings.publication.stateDir = cacheDir;
+  t.after(async () => {
+    settings.publication.stateDir = originalDir;
+    await rm(cacheDir, {recursive:true,force:true});
+  });
   const scope = { ...emptyEditScope(), record: ["21", "22"] };
   const statements: string[] = [];
   const writes: {path: string; body: unknown}[] = [];
@@ -17,7 +27,10 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
       if (sql.includes("GET_LOCK")) return [[{ ok: 1 }]];
       if (sql.startsWith("SELECT scope")) return [[{ scope: JSON.stringify(scope) }]];
       if (sql.includes("sourceId")) return [[{
-        sourceId: "21", book: "bukhari", url: "/bukhari:1", title: "Report", corpus: "hadith", original: "Text",
+        sourceId: "21", reportId: "21", book: "bukhari", url: "/bukhari:1", title: "Report", corpus: "hadith", original: "Text",
+      }]];
+      if (sql.includes("FROM hadiths_grades hg")) return [[{
+        hadithId: "21", grade: "صحيح", grade_en: "Sound", shortName: null, shortName_en: null,
       }]];
       return [[]];
     },
@@ -40,6 +53,9 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   assert.equal(await runEditIndex("fixture"), true);
   assert.deepEqual(writes.map(write => write.path.split("/").pop()), ["documents", "delete-batch"]);
   assert.deepEqual((writes[0].body as {id: string}[]).map(doc => doc.id), ["record_21"]);
+  const [report] = writes[0].body as { primaryGrade: {grade_en: string}; reportGrades: {opinions: unknown[]} }[];
+  assert.equal(report.primaryGrade.grade_en, "Sound");
+  assert.deepEqual(report.reportGrades.opinions, []);
   assert.deepEqual(writes[1].body, ["record_22"]);
   assert.ok(statements.some(sql => sql.startsWith("DELETE FROM islamdb_content_index_jobs")));
   statements.length = 0;

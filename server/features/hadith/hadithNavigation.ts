@@ -1,3 +1,4 @@
+import { indexedGradeFields } from "./gradeIndex.js";
 import { rows, required } from "../../db.js";
 import { readingHeading, sharhJoin } from "../search/sources.js";
 import { shared } from "../../shared.js";
@@ -116,27 +117,39 @@ export async function neighboringHeading(
   );
   return other ? headingPath(alias, other) : null;
 }
-export async function decorateHadiths(items: Record<string, any>[]) {
+export async function decorateHadiths(items: Record<string, any>[], known = new Map<string, Record<string, any> | null>()) {
   if (!items.length) return;
   const { initialize } = await import("../study/studyGateway.js");
   await initialize();
   await shared("./lib/HdithMetadata").attachClassifications(items);
   const ids = items.map((i) => i.id),
     slots = ids.map(() => "?").join(",");
+  async function primaryGrades() {
+    const missing = [...new Set(ids.map(String))].filter(id => !known.has(id));
+    const indexed = await indexedGradeFields(missing, "primaryGrade");
+    const fallback = missing.filter(id => !indexed.has(id));
+    if (fallback.length) {
+      const legacy = await rows(
+        `SELECT hg.hadithId,g.grade,g.grade_en,r.shortName,r.shortName_en FROM hadiths_grades hg
+         JOIN grades g ON g.id=hg.gradeId LEFT JOIN graders r ON r.id=hg.graderId
+         WHERE hg.hadithId IN (${fallback.map(() => "?")}) ORDER BY hg.id`, fallback);
+      for (const row of legacy) {
+        const key = String(row.hadithId);
+        if (!indexed.has(key)) indexed.set(key, row);
+      }
+    }
+    return new Map([...known, ...indexed]);
+  }
   const [grades, also] = await Promise.all([
-    rows(
-      `SELECT hg.hadithId,g.grade,g.grade_en,r.shortName,r.shortName_en FROM hadiths_grades hg JOIN grades g ON g.id=hg.gradeId LEFT JOIN graders r ON r.id=hg.graderId WHERE hg.hadithId IN (${slots}) ORDER BY hg.id`,
-      ids,
-    ),
+    primaryGrades(),
     rows(
       `SELECT v.hadithId,v.num,b.alias,b.shortName_en FROM hadiths_virtual v JOIN books b ON b.id=v.bookId WHERE b.hidden=0 AND v.hadithId IN (${slots}) ORDER BY b.ordinal,v.ordinal`,
       ids,
     ),
   ]);
   for (const item of items) {
-    item.primaryGrades = grades
-      .filter((row) => row.hadithId == item.id)
-      .slice(0, 1);
+    const primary = grades.get(String(item.id));
+    item.primaryGrades = primary ? [primary] : [];
     item.virtualReferences = also.filter((row) => row.hadithId == item.id);
     delete item.hdithClassificationOptions;
   }

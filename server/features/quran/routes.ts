@@ -1,3 +1,4 @@
+import { cachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, integer, pageOf, rows } from "../../db.js";
 import { shared } from "../../shared.js";
@@ -23,13 +24,13 @@ quranRoutes.get("/reader/quran/drawer", initializeDomain, (req, res, next) =>
 quranRoutes.get("/reader/quran/navigate", initializeDomain, (req, res, next) =>
   shared("./lib/QuranNavigationRail").navigate(req, res, next));
 quranRoutes.get("/reader/quran/page-data/:page", async (req, res) => {
-  sendPublic(res, await mushaf(req.params.page));
+  sendPublic(res, await mushaf(req.params.page), true);
 });
 quranRoutes.get("/reader/quran/page-batch/:pages", async (req, res) => {
   const pages = req.params.pages.split(",");
   if (pages.length > 5)
     throw new HttpError(400, "Request at most five pages at once");
-  sendPublic(res, await Promise.all(pages.map(mushaf)));
+  sendPublic(res, await Promise.all(pages.map(mushaf)), true);
 });
 quranRoutes.get("/reader/quran/audio/:surah/:ayah", async (req, res) => {
   const s = integer(req.params.surah, 1, 114),
@@ -55,5 +56,9 @@ quranRoutes.get("/reader/quran/tafsir/:alias/print/:surah/:from/:to", async (req
 quranRoutes.use("/reader/quran", async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD")
     throw new HttpError(405, "Read-only resource");
-  sendPublic(res, await quranResource(req));
+  if (/^\/(study-outline|study-words|page-outlines|page-for-ref|contents|navigation)(?:\/|$)/.test(req.path)) {
+    // These resources consume only path arguments, but pageOf also validates pagination.
+    pageOf(req.query);
+    sendPublic(res, await cachedReader(["quran", req.path], () => quranResource(req)), true);
+  } else sendPublic(res, await quranResource(req));
 });

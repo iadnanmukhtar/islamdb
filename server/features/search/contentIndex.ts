@@ -1,3 +1,5 @@
+import { attachIndexGrades } from "../hadith/gradeIndex.js";
+import { invalidateReaderCache } from "../../http/readerCache.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { logFailure } from "../../logFailure.js";
@@ -32,7 +34,7 @@ export async function queueEditIndex(
   );
   return id;
 }
-async function updateSearch(scope: EditScope, conn: PoolConnection) {
+async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: boolean) {
   const client = searchClient("write"),
     index = client.index(indexName);
   const snapshots = shared("./lib/VirtualHadithSnapshot");
@@ -59,6 +61,7 @@ async function updateSearch(scope: EditScope, conn: PoolConnection) {
       const data = await query(
         `SELECT ${s.id} sourceId,${s.fields} FROM ${s.from} WHERE ${s.id} IN (${slots}) AND (${s.where})`,
       );
+      await attachIndexGrades(data, async (sql, params = []) => (await conn.execute<RowDataPacket[]>(sql, params))[0]);
       const present = new Set(data.map((r) => String(r.sourceId)));
       const removed = batch.filter((id) => !present.has(id));
       const tasks = [];
@@ -78,7 +81,7 @@ async function updateSearch(scope: EditScope, conn: PoolConnection) {
         if (done.status !== "succeeded")
           throw Error("Content search update failed");
       }
-      if (name === "virtual") {
+      if (name === "virtual" && !gradesOnly) {
         for (const r of await query(
           `SELECT DISTINCT bookId FROM hadiths_virtual WHERE id IN (${slots})`,
         ))
@@ -130,7 +133,8 @@ export async function runEditIndex(id: string) {
             ),
           )
         : payload;
-      await updateSearch(scope, conn);
+      await updateSearch(scope, conn, payload.selector?.kind === "grades");
+      await invalidateReaderCache();
       await conn.execute("DELETE FROM islamdb_content_index_jobs WHERE id=?", [
         id,
       ]);
@@ -177,7 +181,7 @@ export function startEditIndexWorker() {
 // The legacy command owns its SQL transaction. Publish its recovery scope first,
 // holding a connection-scoped lock so the worker only reads the committed result.
 export async function withIndexIntent<T>(
-  selector: { kind: string; id: string },
+  selector: { kind: string; id: string; relatedReports?: string[] },
   before: EditScope,
   mutate: () => Promise<T>,
 ) {

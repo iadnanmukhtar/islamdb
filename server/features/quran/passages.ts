@@ -1,3 +1,4 @@
+import { cachedReader } from "../../http/readerCache.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { shared } from "../../shared.js";
 import { initialize } from "../study/studyGateway.js";
@@ -9,6 +10,9 @@ const passageFields =
 export async function mushaf(number: string) {
   if (!/^\d+$/.test(number) || +number < 1 || +number > 604)
     throw new HttpError(416, "Mushaf page outside 1–604");
+  return cachedReader(["mushaf", Number(number)], () => buildMushaf(number));
+}
+async function buildMushaf(number: string) {
   const lines = await rows(
     "SELECT line_number,line_type,is_centered,first_word_id,last_word_id,surah_number FROM quran_mushaf_pages WHERE page_number=? ORDER BY line_number",
     [number],

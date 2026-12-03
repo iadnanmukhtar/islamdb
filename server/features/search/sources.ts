@@ -53,7 +53,7 @@ export const sources: Record<string, Source> = {
     id: "h.id",
     from: "hadiths h JOIN books b ON b.id=h.bookId",
     where: "b.hidden=0 AND b.type IN ('quran','hadith','sirah')",
-    fields: `b.type corpus,b.alias book,CONCAT('/',b.alias,':',h.num) url,CONCAT_WS(' ',h.title,h.title_en,b.shortName_en,h.num) title,
+    fields: `h.id reportId,b.type corpus,b.alias book,CONCAT('/',b.alias,':',h.num) url,CONCAT_WS(' ',h.title,h.title_en,b.shortName_en,h.num) title,
       CONCAT_WS('\n',h.chain,h.body,h.chain_en,h.body_en,h.footnote,h.footnote_en) original,
       IF(b.type='quran',(SELECT GROUP_CONCAT(CONCAT_WS(' ',w.lemma,w.root,w.stem) SEPARATOR ' ')
         FROM quran_corpus_words w WHERE w.surah=h.h1 AND w.ayah=h.numInChapter),'') morphology`,
@@ -62,7 +62,7 @@ export const sources: Record<string, Source> = {
     id: "v.id",
     from: "hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId JOIN books b ON b.id=v.bookId",
     where: "b.hidden=0",
-    fields: `'hadith' corpus,b.alias book,CONCAT('/',b.alias,':',v.num) url,CONCAT_WS(' ',b.shortName_en,v.num,h.title,h.title_en) title,
+    fields: `h.id reportId,'hadith' corpus,b.alias book,CONCAT('/',b.alias,':',v.num) url,CONCAT_WS(' ',b.shortName_en,v.num,h.title,h.title_en) title,
       CONCAT_WS('\n',h.chain,h.body,h.chain_en,h.body_en,v.note,v.note_en) original`,
   },
   commentary: {

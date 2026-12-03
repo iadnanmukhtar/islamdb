@@ -15,6 +15,7 @@ import { json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { loadDrawerNavigation } from "./quran-navigation-data";
 import { MushafPage } from "./mushaf-practice";
+import { followMushafAudio } from "./mushaf-audio-page";
 import { QuranAudioDock, useQuranAudio } from "./quran-study-audio";
 
 export function MushafBook(p: {
@@ -54,38 +55,10 @@ export function MushafBook(p: {
   }, { first: 0, direction: 0 });
   const spreadWords = createMemo(() => spread.latest?.pages.flatMap(row => row.words) ?? []);
   const [match, setMatch] = createSignal<{ page: number; ref: string }>();
-  const [continueAt, setContinueAt] = createSignal(0);
-  function nextAudio() {
-    if (first() >= 603) return;
-    const n = first() + 2;
-    select(n);
-    setContinueAt(n);
-  }
-  createEffect(() => {
-    const n = continueAt();
-    if (!n || spread.loading) return;
-    const leaves = spread()?.pages;
-    if (!leaves || leaves[0]?.page !== n) return;
-    setContinueAt(0);
-    const from = leaves[0].words[0],
-      to = leaves[1].words.at(-1);
-    void audio.start(
-      from.surah + ":" + from.ayah,
-      to.surah + ":" + to.ayah,
-      nextAudio,
-    );
-  });
-  createEffect(() => {
-    const key = audio.currentRef();
-    if (!key || spread.loading) return;
-    const leaf = spread()?.pages.find((row) =>
-      row.words.some((w: Row) => w.surah + ":" + w.ayah === key),
-    );
-    if (leaf) {
-      setReference(key);
-      setPage(leaf.page);
-      setPreview(leaf.page);
-    }
+  followMushafAudio(audio.currentRef, () => spread.latest?.pages ?? [], (n, key) => {
+    setReference(key);
+    setPage(n);
+    setPreview(n);
   });
   const label = () => {
     const juz = navigation()
@@ -100,7 +73,6 @@ export function MushafBook(p: {
     if (n < 1 || n > 604) return;
     if (n !== first() && n !== first() + 1) {
       audio.stop();
-      setContinueAt(0);
     }
     if (ref || n !== page()) setReference(ref);
     setMatch(undefined);
@@ -342,7 +314,6 @@ export function MushafBook(p: {
                       match()?.page === leaf.page ? match()?.ref : leaf.page === p.entry ? p.entryRef : undefined
                     }
                     onSelect={w => select(leaf.page, w.surah + ":" + w.ayah)}
-                    onAudioEnded={nextAudio}
                     audioWords={spreadWords()}
                     hideAudioControls={i() === 0}
                   />

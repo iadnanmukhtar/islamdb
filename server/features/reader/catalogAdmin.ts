@@ -1,3 +1,4 @@
+import { catalogGradeReports } from "../hadith/gradeDependencies.js";
 import { logFailure } from "../../logFailure.js";
 import { Router } from "express";
 import { HttpError, pool } from "../../db.js";
@@ -58,6 +59,16 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
     req.body.pairType = type;
     req.url = "/0/hdith_pair." + command;
   } else throw new HttpError(400, "Unknown catalog action");
+  if (["legacy", "grader", "grade"].includes(type)) {
+    const affected = await catalogGradeReports(type, req.body);
+    const selector = { kind: "grades", id: affected[0] || "0", relatedReports: affected.slice(1) };
+    const before = await editScope(selector.kind, selector.id, false, selector.relatedReports);
+    const job = await withIndexIntent(selector, before, () => readerUpdate(req, res));
+    const indexed = await runEditIndex(job.id);
+    return res.status(job.result.code).json({
+      ...job.result, refreshPending: job.result.refreshPending || !indexed,
+    });
+  }
   await prepareEditIndex();
   const result = await readerUpdate(req, res);
   const ids: string[] = [

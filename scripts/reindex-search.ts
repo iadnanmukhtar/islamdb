@@ -1,3 +1,4 @@
+import { attachIndexGrades } from "../server/features/hadith/gradeIndex.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import type { RowDataPacket } from "mysql2/promise";
@@ -236,6 +237,7 @@ async function main() {
         if (stored.some((doc) => !requested.has(doc.id)))
           throw Error("Unexpected document in batch lookup");
         const existing = new Map(stored.map((doc) => [doc.id, doc]));
+        await attachIndexGrades(data, async (sql, params = []) => (await conn.execute<RowDataPacket[]>(sql, params))[0]);
         const changedDocs = [];
         for (const row of data) {
           const doc = toDocument(name, row);

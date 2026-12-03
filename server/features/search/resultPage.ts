@@ -127,7 +127,11 @@ async function hydrate(
       id: details.get(hit.id)!.recordId,
       book_alias: hit.book,
     }));
-  await decorateHadiths(reports);
+  const grades = new Map<string, Record<string, any> | null>();
+  for (const hit of hits) {
+    if (hit.primaryGrade !== undefined) grades.set(String(details.get(hit.id)?.recordId), hit.primaryGrade);
+  }
+  await decorateHadiths(reports, grades);
   const metadata = new Map<string, Record<string, any>>(
     reports.map((row) => [String(row.id), row]),
   );
@@ -393,6 +397,7 @@ export async function resultPage(
     "book",
     "url",
     "revision",
+    "primaryGrade",
     "isBlog",
   ];
   async function identities(scope: string[]) {

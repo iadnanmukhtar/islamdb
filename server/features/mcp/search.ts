@@ -116,7 +116,7 @@ export async function mcpSearch(
   const { hits } = await searchIndex(normalize(query), {
     filter,
     limit: maxSearchResults,
-    attributesToRetrieve: ["id", "sourceId", "url", "corpus"],
+    attributesToRetrieve: ["id", "sourceId", "url", "corpus", "primaryGrade"],
   });
   const matched = hits.filter((hit) =>
     Object.hasOwn(fields, hit.id.split("_")[0]),
@@ -139,7 +139,13 @@ export async function mcpSearch(
       );
       if (type === "virtual" || type === "record") {
         const reports = items.filter((row) => row.book_alias !== "quran");
-        await decorateHadiths(reports);
+        const hitsById = new Map(group.map(hit => [hit.sourceId, hit]));
+        const grades = new Map<string, Record<string, any> | null>();
+        for (const row of reports) {
+          const grade = hitsById.get(String(row.sourceId))?.primaryGrade;
+          if (grade !== undefined) grades.set(String(row.id), grade);
+        }
+        await decorateHadiths(reports, grades);
         for (const row of reports) {
           const grade = row.primaryGrades[0];
           if (grade)

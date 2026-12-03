@@ -169,6 +169,8 @@ export interface Document {
   title: string;
   original: string;
   normalized_text: string;
+  primaryGrade?: Record<string, any> | null;
+  reportGrades?: import("../hadith/gradeIndex.js").ReportGrades;
   revision?: string;
   isBlog?: boolean;
 }
@@ -197,6 +199,10 @@ export function toDocument(
       [title, original, row.morphology].filter(Boolean).join("\n"),
     ),
   };
+  if (row.reportGrades) {
+    doc.reportGrades = row.reportGrades as Document["reportGrades"];
+    doc.primaryGrade = row.primaryGrade as Document["primaryGrade"];
+  }
   if (source === "article") {
     doc.isBlog = Boolean(Number(row.isBlog));
     doc.revision = createHash("sha256")

@@ -16,6 +16,8 @@ import { sitemapRoutes } from "./features/seo/sitemaps.js";
 import { readerRoutes } from "./features/reader/routes.js";
 
 // The deploy preflight imports this module before switching either process.
+if (typeof shared("./lib/HdithMetadata").renderedGrades !== "function")
+  throw new Error("Update the shared HadithDB grade metadata library before starting IslamDB");
 if (typeof shared("./lib/Search").catalogSuggestions !== "function")
   throw new Error("Update the HadithDB sharedRoot to the Meilisearch-compatible revision before deploying IslamDB.");
 process.env.CACHE_DISK = "false";
@@ -34,7 +36,8 @@ app.use((req, res, next) => {
   });
   const apiUrl = queryLogUrl(req.originalUrl) ?? "/";
   const url = queryLogUrl(req.get(readerUrlHeader)) ?? apiUrl;
-  queryRequest.run({ url, apiUrl: url === apiUrl ? undefined : apiUrl }, next);
+  const freshReader = !!req.headers.authorization && req.get("x-islamdb-reader-fresh") === "1";
+  queryRequest.run({ url, apiUrl: url === apiUrl ? undefined : apiUrl, freshReader }, next);
 });
 app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   res.set({

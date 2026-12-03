@@ -1,3 +1,4 @@
+import { cachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError } from "../../db.js";
 import { shared } from "../../shared.js";
@@ -11,7 +12,7 @@ export const libraryRoutes = Router();
 libraryRoutes.get("/catalog/:collection", async (req, res) => {
   if (!["hadith", "history", "sharh", "tafsir", "translation", "mushaf"].includes(req.params.collection))
     throw new HttpError(404, "Unknown collection");
-  sendPublic(res, await bookCatalog(req.params.collection));
+  sendPublic(res, await cachedReader(["book-catalog", req.params.collection], () => bookCatalog(req.params.collection)), true);
 });
 libraryRoutes.get("/library/:area", async (req, res) => {
   if (!["hadith", "quran"].includes(req.params.area))

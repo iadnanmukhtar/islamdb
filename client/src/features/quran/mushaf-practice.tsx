@@ -47,7 +47,6 @@ export function MushafPage(p: {
   openBook?: (n: number) => void;
   audioWords?: Row[];
   hideAudioControls?: boolean;
-  onAudioEnded?: () => void;
   onSelect?: (word: Row) => void;
   selectedRef?: string;
 }) {
@@ -610,7 +609,7 @@ export function MushafPage(p: {
                   to={ref(audioWords().at(-1)!)}
                   placement="mushaf"
                   label={p.leaf ? "spread" : "page"}
-                  onEnded={p.onAudioEnded}
+                  containsAyah={key => audioWords().some(w => ref(w) === key)}
                 />
               </Show>
             </Show>
@@ -1116,7 +1115,7 @@ export function MushafPage(p: {
                   onClick={() => {
                     if (audio.currentRef() === ref(w()) && audio.playing())
                       audio.stop();
-                    else void audio.start(ref(w()));
+                    else void audio.start(ref(w()), ref(w()));
                   }}
                 >
                   {audio.currentRef() === ref(w()) && audio.playing()

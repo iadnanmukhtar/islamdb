@@ -55,6 +55,8 @@ publication.publicOrigin = env.ISLAMDB_PUBLIC_ORIGIN || publication.publicOrigin
 publication.websubHub = env.ISLAMDB_WEBSUB_HUB || publication.websubHub;
 publication.stateDir = env.ISLAMDB_STATE_DIR || publication.stateDir || resolve(homedir(), ".islamdb");
 
+settings.communityMediaCacheDir = resolve(publication.stateDir, "cache", "community-media");
+
 const upstreams = settings.upstreams ??= {};
 upstreams.tajwidUrl ??= "https://api.quran.com/api/v4/quran/verses/uthmani_tajweed";
 upstreams.announcementsUrl ??= "https://masjidal.com/api/v2/masjids/5AvPx2KX?date_end=2024-06-21&date_start=2024-06-11&expand=slideshow,announcements";

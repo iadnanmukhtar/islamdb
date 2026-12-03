@@ -13,7 +13,7 @@ test("Arabic reader, comparison, keyboard turns and offline reload", async ({
   await expect(page.locator(".reader-passage .arabic")).toContainText("ٱللَّهُ");
   await page.locator(".quran-study-hero").getByRole("button",{name:"View translations"}).click();
   await page.getByRole("dialog").getByRole("link", { name: "Open full page" }).click();
-  await expect(page.locator(".passage-parallel")).toContainText("Primary text");
+  await expect(page.locator(".quran-translations .ayah-translation-entry").first()).toBeVisible();
   await page.goto("/quran:2:255");
   await expect(page.getByRole("button", { name: "Vowel marks" })).toHaveCount(0);
   await page.keyboard.press("ArrowRight");

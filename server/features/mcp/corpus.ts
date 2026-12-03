@@ -1,3 +1,4 @@
+import { reportGradeData } from "../hadith/gradeIndex.js";
 import { relatedHadiths } from "../hadith/hadith.js";
 import { rows } from "../../db.js";
 import { shared } from "../../shared.js";
@@ -71,17 +72,18 @@ async function scripture(alias: string, number: string) {
     }
     if (owner.type === "hadith") {
       const metadata = shared("./lib/HdithMetadata");
-      const [detail, primary, similar] = await Promise.all([
-        metadata.forHadith(item.id),
-        rows(
-          `SELECT g.grade grade_grade,g.grade_en grade_grade_en,r.shortName grader_shortName,r.shortName_en grader_shortName_en,r.name grader_name,r.name_en grader_name_en
-          FROM hadiths_grades hg JOIN grades g ON g.id=hg.gradeId LEFT JOIN graders r ON r.id=hg.graderId
-          WHERE hg.hadithId=? ORDER BY hg.id LIMIT 1`,
-          [item.id],
-        ),
+      const grades = await reportGradeData(item.id);
+      const [detail, similar] = await Promise.all([
+        metadata.forHadith(item.id, { opinions: grades.opinions }),
         relatedHadiths({ id: item.id, part: item.part }),
       ]);
-      Object.assign(item, primary[0], { similar });
+      const primary = grades.legacy[0];
+      if (primary) Object.assign(item, {
+        grade_grade: primary.grade, grade_grade_en: primary.grade_en,
+        grader_shortName: primary.shortName, grader_shortName_en: primary.shortName_en,
+        grader_name: primary.name, grader_name_en: primary.name_en,
+      });
+      item.similar = similar;
       item.hdithMetadata = {
         ...detail,
         grades: metadata.withPrimaryGrade(detail?.grades || [], item),

@@ -191,7 +191,7 @@ for (const fullScreen of [false, true]) {
         return Promise.resolve();
       };
     });
-    await page.goto("/quran/page/21");
+    await page.goto("/quran/page/21", {waitUntil: "networkidle"});
     if (fullScreen) await page.locator(".quran-mushaf-opener").first().click();
     const reader = page.locator(fullScreen ? ".quran-mushaf-book" : ".quran-mushaf-stream");
     for (const ayah of [139, fullScreen ? 144 : 137]) {
@@ -210,7 +210,7 @@ for (const fullScreen of [false, true]) {
 test("Reading modes retain the selected ayah across a spread and practice", async ({page}) => {
   await page.setViewportSize({width: 1440, height: 900});
   const mode = (label: string) => page.locator(".site-mode-switcher").getByRole("link", {name: label, exact: true});
-  await page.goto("/quran:2:135");
+  await page.goto("/quran:2:135", {waitUntil: "networkidle"});
   await expect(mode("Mushaf")).toHaveAttribute("href", /ref=2%3A135/);
   await mode("Mushaf").click();
   const sheet = page.locator('.quran-mushaf-stream article[data-mushaf-page="21"]');
@@ -225,7 +225,7 @@ test("Reading modes retain the selected ayah across a spread and practice", asyn
   await mode("Practice").click();
   await expect(page.locator('[data-mushaf-page="22"] header').getByRole("button", {name: "Reveal one ayah"})).toBeVisible();
   await expect(mode("Study")).toHaveAttribute("href", "/quran:2:145");
-  await page.getByRole("button", {name: "Reveal one ayah"}).click();
+  await page.locator('[data-mushaf-page="22"] header').getByRole("button", {name: "Reveal one ayah"}).click();
   await expect(page.locator('button[data-ayah="2:145"].concealed')).toHaveCount(0);
   await expect(page.locator('button[data-ayah="2:144"].concealed').first()).toBeVisible();
   await page.getByRole("button", {name: "Toggle ayah 2:144", exact: true}).click();
@@ -248,3 +248,47 @@ test("The mobile mode picker carries a practice ayah into Study and back", async
   await expect(page.locator('[data-mushaf-page="22"] header').getByRole("button", {name: "Reveal one ayah"})).toBeVisible();
   await expect(picker.locator("option", {hasText: "Study"})).toHaveAttribute("value", "/quran:2:145");
 });
+
+for (const fullScreen of [false, true]) {
+  test("Recitation turns the Mushaf page without restarting audio in " + (fullScreen ? "a spread" : "single-page view"), async ({ page }) => {
+    await page.addInitScript(() => {
+      window.Audio = class {
+        paused = false;
+        seeking = false;
+        currentTime = 0;
+        onplaying?: () => void;
+        ontimeupdate?: () => void;
+        play() {
+          const html = document.documentElement;
+          html.dataset.playCount = String(Number(html.dataset.playCount || 0) + 1);
+          this.onplaying?.();
+          return Promise.resolve();
+        }
+        constructor() {
+          window.addEventListener("test-media-time", event => {
+            this.currentTime = (event as CustomEvent<number>).detail;
+            this.ontimeupdate?.();
+          });
+        }
+        pause() { this.paused = true; }
+        load() {}
+        removeAttribute() {}
+      } as unknown as typeof Audio;
+    });
+    await page.goto("/quran/page/21", {waitUntil: "networkidle"});
+    if (fullScreen) await page.locator(".quran-mushaf-opener").first().click();
+    const reader = page.locator(fullScreen ? ".quran-mushaf-book" : ".quran-mushaf-stream");
+    const response = page.waitForResponse(r => r.url().includes("/quran-audio/passage?"));
+    await reader.getByRole("button", {name: fullScreen ? "Play spread" : "Play page", exact: true}).first().click();
+    const {audio} = await (await response).json();
+    await expect(page.locator("html")).toHaveAttribute("data-play-count", "1");
+    for (const [number, key] of [[22, "2:142"], [23, "2:146"]] as const) {
+      const position = audio.find((clip: {verseKey: string}) => clip.verseKey === key).startMs / 1000 + 0.01;
+      await page.evaluate(time => window.dispatchEvent(new CustomEvent("test-media-time", {detail: time})), position);
+      await expect(page).toHaveURL(new RegExp("/quran/page/" + number + "$"));
+      const sheet = reader.locator('article[data-mushaf-page="' + number + '"]');
+      await expect(sheet.locator('[data-ayah="' + key + '"].quran-study-selected').first()).toBeInViewport();
+      await expect(page.locator("html")).toHaveAttribute("data-play-count", "1");
+    }
+  });
+}

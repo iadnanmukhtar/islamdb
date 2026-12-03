@@ -227,7 +227,7 @@ function StudyPassage(p: {
                 quranTranslation={p.alias}
                 item={v}
                 ayahHero={{
-                  play: () => audio.start(v.num),
+                  play: () => audio.start(v.num, v.num),
                   study: () => (
                     <AyahDialog
                       refNum={v.num}

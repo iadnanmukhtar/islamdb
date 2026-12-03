@@ -130,7 +130,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
       </div>}</For>
     </nav>
     <ReadingActions book={{alias:"quran",type:"quran"}} item={verse} quranTranslation={preference.preferred()} ayahDiscussion
-      ayahHero={{play: () => audio.start(reference), study: () => (<>
+      ayahHero={{play: () => audio.start(reference, reference), study: () => (<>
         <AyahDialog refNum={reference} references={study.source.map(v => v.num)}
           studyPage={study} separateTriggers tafsirTrigger hero/>
         <a href={"/quran:" + reference} title="Study selected ayah" aria-label="Study selected ayah"><Icon name="study"/></a>

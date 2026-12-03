@@ -91,17 +91,20 @@ function createPlayback() {
     media.playbackRate = speed();
     resume();
   }
-  async function start(from: string, to = from, onEnded?:()=>void, startAt?: string) {
+  async function start(from: string, to?: string, onEnded?:()=>void, startAt?: string) {
     stop();
     finished=onEnded;
     setError("");
     setLoading(true);
-    setScope(from + "-" + to);
+    setScope(to ? from + "-" + to : from);
     const own = revision;
     try {
       const [surah, first] = from.split(":");
-      const [lastSurah,last] = to.split(":");
-      const chapters = lastSurah === surah ? [] : (await loadDrawerNavigation()).surahs;
+      const lastSurah = to?.split(":")[0] ?? surah;
+      const chapters = to && lastSurah === surah ? [] : (await loadDrawerNavigation()).surahs;
+      if (own !== revision) return;
+      const last = to?.split(":")[1] ?? String(chapters.find(c => c.num === Number(surah))!.ayahs);
+      setScope(from + "-" + lastSurah + ":" + last);
       const ranges = Array.from({length:Number(lastSurah)-Number(surah)+1}, (_,i)=>{
         const s=Number(surah)+i;
         return new URLSearchParams({s:String(s),from:i ? "1" : String(Math.max(1,+first)),
@@ -122,14 +125,23 @@ function createPlayback() {
       };
       player.onpause = () => setPlaying(false);
       player.onerror = fail;
-      player.onended = () => cue(index() + 1);
+      player.onended = () => {
+        let last = index();
+        while (playlist[last + 1]?.url === playlist[last].url) last++;
+        cue(last + 1);
+      };
       player.ontimeupdate = () => {
-        if (
-          !player.paused &&
-          !player.seeking &&
-          player.currentTime >= playlist[index()].endMs / 1000
-        )
-          cue(index() + 1);
+        if (player.paused || player.seeking) return;
+        const positionMs = player.currentTime * 1000;
+        let n = index();
+        const track = playlist[n].url;
+        // Ayah timestamps drive highlighting while the surah recording keeps playing.
+        while (playlist[n + 1]?.url === track && positionMs >= playlist[n + 1].startMs) n++;
+        if (n !== index()) {
+          setIndex(n);
+          setCurrentRef(playlist[n].verseKey);
+        }
+        if (playlist[n + 1]?.url !== track && positionMs >= playlist[n].endMs) cue(n + 1);
       };
       const initialIndex = startAt ? playlist.findIndex(clip => clip.verseKey === startAt) : 0;
       if (initialIndex < 0) throw Error();
@@ -151,7 +163,7 @@ function createPlayback() {
   function changeReciter(value: string) {
     setReciter(value);
     const range = scope().split("-");
-    if (range.length === 2) void start(range[0], range[1], finished, currentRef() || undefined);
+    if (scope()) void start(range[0], range[1], finished, currentRef() || undefined);
   }
   return {
     scope,
@@ -232,14 +244,25 @@ export function QuranAudioControls(p: {
   to: string;
   placement: "desktop" | "phone" | "mushaf";
   label?: string;
-  onEnded?: ()=>void;
+  containsAyah?: (ref: string) => boolean;
 }) {
   const a = useQuranAudio();
   const [open, setOpen] = createSignal(false);
   const [choices] = createResource(open, () =>
     json("/reader/quran/reciters").then(rows => rows.filter((row: {slug:string}) => !devicePreferences().audio?.disabledReciters?.includes(row.slug))).catch(() => []),
   );
-  const active = () => a.scope() === p.from + "-" + p.to;
+  const active = () => p.containsAyah
+    ? p.containsAyah(a.currentRef() || a.scope().split("-")[0])
+    : a.scope() === p.from + "-" + p.to;
+  function playMushaf(from: string) {
+    const surah = Number(from.split(":")[0]);
+    return a.start(from, undefined, surah < 114 ? () => void playMushaf((surah + 1) + ":1") : undefined);
+  }
+  function togglePlayback() {
+    if (active()) a.toggle();
+    else if (p.containsAyah) void playMushaf(p.from);
+    else void a.start(p.from, p.to);
+  }
   let root!: HTMLDivElement;
   onMount(() => {
     const dismiss = (e: Event) => {
@@ -297,7 +320,7 @@ export function QuranAudioControls(p: {
           }
           icon={active() && a.playing() ? "pause-fill" : "play-fill"}
           disabled={active() && a.loading()}
-          onClick={() => (active() ? a.toggle() : void a.start(p.from, p.to,p.onEnded))}
+          onClick={togglePlayback}
         />
         <Show when={active()}>
           <IconButton label="Stop audio" icon="stop-fill" onClick={a.stop} />

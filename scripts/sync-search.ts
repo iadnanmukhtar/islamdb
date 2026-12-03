@@ -1,3 +1,4 @@
+import { attachIndexGrades } from "../server/features/hadith/gradeIndex.js";
 import { settings } from "#settings";
 import { randomUUID, createHash } from "node:crypto";
 import { pool, rows } from "../server/db.js";
@@ -85,6 +86,7 @@ async function main() {
             [cursor],
           );
           if (!batch.length) break;
+          await attachIndexGrades(batch);
           let docs: Document[] = [],
             bytes = 0;
           for (const row of batch) {
