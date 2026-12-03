@@ -10,6 +10,7 @@
     "start": "node dist/server/main.js",
     "start:all": "python3 scripts/services.py start",
     "dev": "tsx server/main.ts",
+    "postbuild": "ISLAMDB_MYSQL_URL=mysql://startup-check@127.0.0.1/islamdb NODE_ENV=production node --input-type=module -e 'await import(\"./dist/server/app.js\")'",
     "build": "npm run prepare && tsc -p tsconfig.json",
     "sync:search": "tsx scripts/sync-search.ts",
     "stop:all": "sh scripts/stop-all.sh",

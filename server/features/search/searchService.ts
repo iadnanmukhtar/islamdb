@@ -4,28 +4,17 @@ import surahs from "../quran/services/Surahs.js";
 import contentIdentity from "../notebook/services/ContentIdentity.js";
 import runtime from "../../runtime.js";
 import { logSlowQuery } from "../../slowQuery.js";
-import { Meilisearch, type SearchParams } from "meilisearch";
+import type { SearchParams } from "meilisearch";
 import { createHash } from "node:crypto";
-import { HttpError, rows, settings, type Page } from "../../db.js";
+import { indexName, searchClient } from "./client.js";
+import { HttpError, rows, type Page } from "../../db.js";
 import { publicArticle } from "../notebook/publicArticle.js";
 import { expandModalFilters } from "./modal.js";
 import { searchText } from "./searchText.js";
 import { sources } from "./sources.js";
 
-export function searchClient(access: "search" | "write" = "search", maxTimeoutMs?: number) {
-  const { host, writeKey, searchKey, timeoutMs } = settings.meilisearch;
-  const apiKey = access === "write" ? writeKey : searchKey;
-  if (!host || !apiKey)
-    throw new HttpError(
-      503,
-      "Configure the central Meilisearch endpoint and its " + access + " key",
-    );
-  return new Meilisearch({ host, apiKey, timeout: Math.min(timeoutMs, maxTimeoutMs ?? timeoutMs) });
-}
+export { indexName, searchClient } from "./client.js";
 export const maxSearchResults = 1000;
-export const indexName = settings.meilisearch.index as string;
-if (!/^islamdb_[A-Za-z0-9_-]{1,120}$/.test(indexName))
-  throw new Error("Expected an islamdb_ search index name");
 
 export function corpusSearch(operation: string) {
   const index = searchClient().index<Document>(indexName);

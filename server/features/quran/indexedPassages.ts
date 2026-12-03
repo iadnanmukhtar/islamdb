@@ -1,7 +1,7 @@
 import { rows } from "../../db.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { queryRequest, logSlowQuery } from "../../slowQuery.js";
-import { indexName, searchClient } from "../search/searchService.js";
+import { indexName, searchClient } from "../search/client.js";
 import { commentaryStamp, verseStamp } from "../reader/fields.js";
 
 type Entry = { id: string; first: number; last: number; stamp: string };
