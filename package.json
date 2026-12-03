@@ -6,6 +6,7 @@
   "author": "",
   "type": "module",
   "scripts": {
+    "test:deploy": "bash scripts/test-deployment.sh",
     "test": "tsx --test test/*.test.ts packages/quran-review-core/index.test.ts",
     "start": "node dist/server/main.js",
     "start:all": "python3 scripts/services.py start",

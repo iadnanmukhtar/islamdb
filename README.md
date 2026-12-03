@@ -119,6 +119,8 @@ npm run restart:all  # Shut down, rebuild and start both
 
 You can close VS Code after startup. Run `stop:all` when you want the servers off. Repeating `start:all` while both are running keeps the current build. Use `restart:all` to pick up changes. Server output goes to `var/services/servers.log`.
 
+Run `npm run test:deploy` to exercise the committed release locally, or pass a revision with `npm run test:deploy -- <commit>`. It creates a clean temporary checkout, installs and builds both services, checks the staged API and reader together on loopback, and verifies that an API initialization error fails the check.
+
 To run them separately, use `npm run build && npm start` for the API. In a second terminal, use `cd client && npm run build && npm start` for the reader.
 
 For local development, open the reader on port 3006. The frontend proxies API calls to port 3005 by default. Set `ISLAMDB_API_ORIGIN` on the frontend process to use another API server. Register the preview origin with the existing Google client ID to use account sign-in.
