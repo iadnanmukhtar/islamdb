@@ -42,3 +42,4 @@ GEMINI.md
 # Private settings, deployment notes, and temporary work
 /.local/
 /docs/DEPLOYMENT-PLAN.md
+/scripts/deploy-production.sh

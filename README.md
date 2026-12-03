@@ -141,22 +141,6 @@ The Community command checks all published Blog articles, Community articles, an
 
 The ID is the SQL primary key. A targeted run also removes the document if the row was deleted or is no longer eligible. A date scan can only discover rows with recorded changes. For bulk hard deletes or changes without revision timestamps, run `npm run sync:search` to rebuild and swap the full index.
 
-### Updating the production PM2 services
-
-On Ubuntu, keep using the existing `deploy-islamdb` command. After pulling the first revision that contains `scripts/deploy-production.sh`, point the installed command at the versioned script once:
-
-```sh
-ln -sfn ~/islamdb/scripts/deploy-production.sh ~/bin/deploy-islamdb
-```
-
-To deploy the latest revision from any directory:
-
-```sh
-git -C ~/islamdb pull --ff-only && ~/bin/deploy-islamdb
-```
-
-To build and preflight the checked-out revision without activating it, run `~/bin/deploy-islamdb --check`. The script stages a single commit, installs from both lockfiles, and verifies that the API, Quran review binding, and image library load. On activation it verifies the API and reader and restores the previous release if readiness fails.
-
 ## Source layout
 
 The server feature services, MCP resources, and Quran review rules incorporate source from the retired HadithDB project by iadnanmukhtar. Original asset license notices are distributed alongside their files.
