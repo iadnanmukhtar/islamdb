@@ -1,3 +1,4 @@
+import { runReaderQuery } from "./features/quran/tafsirCapacity.js";
 import type { Surah } from "./features/quran/services/Surahs.js";
 import config from "../scripts/config.js";
 import type { RowDataPacket } from "mysql2";
@@ -18,7 +19,7 @@ class CatalogRuntime {
   get dbPool() { return this.connection.pool; }
 
   query = async <Row extends RowDataPacket = RowDataPacket>(sql: string) =>
-    (await this.connection.query<Row[]>(sql))[0];
+    (await runReaderQuery(() => this.connection.query<Row[]>(sql)))[0];
 
   books: Omit<RowDataPacket, "constructor">[] = [];
   booksByAlias = new Map<string, RowDataPacket>();

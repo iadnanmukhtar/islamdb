@@ -1,4 +1,4 @@
-import "./slowQuery.js";
+import { runReaderQuery } from "./features/quran/tafsirCapacity.js";
 import { settings, connection } from "../scripts/config.js";
 export { settings };
 import mysql, { type RowDataPacket } from "mysql2/promise";
@@ -32,7 +32,7 @@ export async function rows(
   sql: string,
   params: (string | number | null)[] = [],
 ) {
-  return (await pool.execute<RowDataPacket[]>(sql, params))[0];
+  return (await runReaderQuery(() => pool.execute<RowDataPacket[]>(sql, params)))[0];
 }
 export class HttpError extends Error {
   constructor(
