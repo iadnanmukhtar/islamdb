@@ -1,4 +1,7 @@
+import { mediaId } from "../../../../shared/notebook-media";
+import { attachmentNode } from "./note-media";
 import {
+  Facet,
   StateEffect,
   StateField,
   type Range,
@@ -14,9 +17,23 @@ import {
 import { marked, type Tokens } from "marked";
 import { createNoteParser, render } from "../community/editor-markdown";
 import { caretOffset } from "../community/editor-caret";
-import { html, sourceMarkdown } from "../../shared/text";
+import { formattedSymbol, renderNoteFragment } from "./note-renderer";
 
 const parser = createNoteParser();
+parser.use({extensions: [{
+  name: "inlineFootnote", level: "inline",
+  start: source => source.indexOf("^["),
+  tokenizer(source) {
+    if (!source.startsWith("^[")) return;
+    let depth = 1;
+    for (let i = 2; i < source.length; i++) {
+      if (source[i] === "\\") i++;
+      else if (source[i] === "[") depth++;
+      else if (source[i] === "]" && --depth === 0)
+        return {type: "inlineFootnote", raw: source.slice(0,i+1), text:source.slice(2,i)};
+    }
+  }
+}]});
 type Token = Tokens.Generic;
 
 // Source ranges always refer to the authored document. Decorations never enter it.
@@ -33,6 +50,9 @@ class FormattedToken extends WidgetType {
       this.source === other.source &&
       this.token.type === other.token.type &&
       this.token.depth === other.token.depth &&
+      this.token.label === other.token.label &&
+      this.token.contentsSource === other.token.contentsSource &&
+      this.token.contentsTargets?.join() === other.token.contentsTargets?.join() &&
       this.block === other.block
     );
   }
@@ -40,32 +60,51 @@ class FormattedToken extends WidgetType {
     const el = document.createElement(this.block ? "div" : "span");
     el.className = "notebook-live-token";
     const token = this.token;
-    if (token.type === "bullet") {
+    if (token.type === "image" || (token.type === "link" && mediaId(token.href))) {
+      el.append(attachmentNode(token.type === "image", token.text, token.href));
+      el.addEventListener("load", () => view.requestMeasure(), true);
+    } else if (token.type === "bullet") {
       el.classList.add("notebook-live-bullet");
       el.textContent = ["•", "◦", "▪"][(token.depth ?? 0) % 3];
     } else if (token.type === "def") {
       el.textContent = token.tag + " → " + token.href;
-    } else if (token.type === "footnoteReference") {
+    } else if (token.type === "symbol") {
+      el.textContent = token.text;
+    } else if (token.type === "footnoteReference" || token.type === "inlineFootnote") {
       el.append(
         Object.assign(document.createElement("sup"), {
           textContent: "[" + token.label + "]",
         }),
       );
     } else {
-      const body = render(this.source, true, true, true);
-      if (body && token.type !== "html") {
-        const contents =
-          !this.block && body.firstElementChild?.tagName === "P"
-            ? body.firstElementChild
-            : body;
-        el.append(...contents.childNodes);
+      if (token.type === "contents") {
+        const template = document.createElement("template");
+        template.innerHTML = renderNoteFragment(token.contentsSource);
+        const nav = template.content.querySelector(".community-toc");
+        if (nav) {
+          nav.querySelectorAll("a").forEach((link, index) => {
+            link.onmousedown = event => { event.preventDefault(); event.stopPropagation(); };
+            link.onclick = event => {
+              event.preventDefault();
+              const at = token.contentsTargets[index];
+              if (at !== undefined) {
+                view.focus();
+                view.dispatch({selection:{anchor:at}, effects:EditorView.scrollIntoView(at, {y:"start"})});
+              }
+            };
+          });
+          el.append(nav);
+        }
+      } else if (["footnoteDefinition", "notebookWiki", "blockquote"].includes(token.type)) {
+        const body = render(this.source, true, true, true);
+        if (body) el.append(...body.childNodes);
+        else el.innerHTML = renderNoteFragment(this.source);
       } else {
-        // The shared sanitizer also handles native HTML and GFM tables.
-        el.innerHTML = html(
-          sourceMarkdown.parse(this.source, { async: false }),
-          true,
-          true,
-        );
+        const template = document.createElement("template");
+        template.innerHTML = renderNoteFragment(this.source);
+        const content = !this.block && template.content.firstElementChild?.tagName === "P"
+          ? template.content.firstElementChild : template.content;
+        el.append(...content.childNodes);
       }
     }
     el.addEventListener("mousedown", (event) => {
@@ -101,7 +140,33 @@ class TaskMarker extends WidgetType {
     return span;
   }
 }
+export const expandReference = Facet.define<(from: number, ref: string) => void>();
+class ReferenceButton extends WidgetType {
+  constructor(readonly ref: string) { super(); }
+  eq(other: ReferenceButton) { return this.ref === other.ref; }
+  toDOM(view: EditorView) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "notebook-expand-reference";
+    button.title = "Expand " + this.ref;
+    button.setAttribute("aria-label", button.title);
+    const icon = document.createElement("i");
+    icon.className = "bi bi-arrows-fullscreen";
+    icon.setAttribute("aria-hidden", "true");
+    button.append(icon);
+    button.onmousedown = e => e.preventDefault();
+    button.onclick = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const end = view.posAtDOM(button);
+      view.state.facet(expandReference)[0]?.(end - this.ref.length, this.ref);
+    };
+    return button;
+  }
+}
+
 type Piece = {
+  reference?: string;
   from: number;
   to: number;
   decorations: Range<Decoration>[];
@@ -195,7 +260,19 @@ function parsePieces(doc: Text) {
   function visit(t: Token, from: number, block: boolean) {
     const raw = t.raw.replace(/\n+$/, ""),
       to = from + raw.length;
-    if (!raw || t.type === "space" || t.type === "text") return;
+    if (!raw || t.type === "space") return;
+    if (t.type === "text" || t.type === "escape") {
+      const matches = t.type === "escape" ? [Object.assign([raw], {index:0})] :
+        raw.matchAll(/:[\w+-]+:|&(?:#\d+|#x[\da-f]+|[a-z][a-z0-9]+);/gi);
+      for (const match of matches) {
+        const text = formattedSymbol(match[0]);
+        if (text === match[0]) continue;
+        const start = from + match.index, end = start + match[0].length;
+        const widget = new FormattedToken({type:"symbol", raw:match[0], text}, match[0], false);
+        pieces.push({from:start, to:end, decorations:[Decoration.replace({widget}).range(start,end)]});
+      }
+      return;
+    }
     if (t.type === "list" && t.items) {
       visitList(t, doc.lineAt(from).number, 0);
       return;
@@ -210,18 +287,20 @@ function parsePieces(doc: Text) {
         ? /^-# /.exec(raw)
         : /^ {0,3}#{1,6}(?:[ \t]+|$)/.exec(raw);
       if (prefix) {
+        const anchor = !subtext && /\s+\{#([\p{L}_][\p{L}\p{N}_:.-]*)\}\s*$/u.exec(t.text);
         const style = Decoration.mark({
+          ...(anchor && {attributes: {id:anchor[1]}}),
           tagName: subtext ? "span" : "h" + t.depth,
           class: subtext ? "notebook-subtext" : "notebook-live-heading",
         }).range(from, to);
         const start = from + prefix[0].length;
-        const end = subtext ? to : start + t.text.length;
+        const end = subtext ? to : start + (anchor ? anchor.index : t.text.length);
         const decorations = [style, Decoration.replace({}).range(from, start)];
         if (end < to) decorations.push(Decoration.replace({}).range(end, to));
         pieces.push({ from, to, decorations, active: [style] });
         let pos = start;
         for (const child of t.tokens) {
-          if (!source.startsWith(child.raw, pos)) break;
+          if (!source.startsWith(child.raw, pos) || pos >= end) break;
           visit(child, pos, false);
           pos += child.raw.length;
         }
@@ -229,19 +308,32 @@ function parsePieces(doc: Text) {
       }
     }
     if (
-      t.type === "paragraph" &&
+      t.type === "paragraph" && !/\n[ \t]*:[ \t]+/.test(raw) &&
       t.tokens &&
       !t.tokens.some((child) => child.type === "html")
     ) {
       let pos = from;
       for (const child of t.tokens) {
         if (!source.startsWith(child.raw, pos)) break;
+        if (child.type === "text") {
+          for (const match of child.raw.matchAll(/(?<![\w/:.\\-])(?:quran:(?:\d{1,3}|[a-z][a-z0-9_-]*):\d{1,3}(?:-\d{1,3})?|(?!quran:)[a-z][a-z0-9_-]*:\d+[a-z]?)(?![\w:–-])/gi)) {
+            const start = pos + match.index, end = start + match[0].length;
+            const icon = Decoration.widget({widget:new ReferenceButton(match[0]),side:1}).range(end);
+            pieces.push({from:start,to:end,reference:match[0],decorations:[icon],active:[icon]});
+          }
+        }
         visit(child, pos, false);
         pos += child.raw.length;
       }
       return;
     }
 
+    if (!raw.includes("\n") && (t.type === "image" || (t.type === "link" && mediaId(t.href)))) {
+      pieces.push({from, to, revealOnLine: false, decorations: [
+        Decoration.replace({widget: new FormattedToken(t, raw, false)}).range(from, to)
+      ]});
+      return;
+    }
     const tag = (
       {
         strong: raw.startsWith("__") ? "u" : "strong",
@@ -328,6 +420,10 @@ function parsePieces(doc: Text) {
       return;
     }
     const active: Range<Decoration>[] = [];
+    if (t.type === "heading" && raw.includes("\n")) {
+      const delimiter = doc.lineAt(to);
+      active.push(Decoration.mark({tagName:"h" + t.depth, class:"notebook-live-heading"}).range(from,delimiter.from - 1));
+    }
     if (t.type === "blockquote" && !/^\[![a-z][a-z0-9_-]*\]/i.test(t.text) && !/\{\.callout\}/.test(t.text)) {
       sizeQuotedLines(t.tokens ?? [], doc.lineAt(from).number, active);
       const quote = Decoration.line({ class: "notebook-live-quote" });
@@ -353,6 +449,33 @@ function parsePieces(doc: Text) {
   } catch {
     tokens = marked.lexer(source);
   }
+  const labels = new Set<string>();
+  let number = 0;
+  parser.walkTokens(tokens, token => {
+    const t = token as Token;
+    if (t.type === "footnoteReference" && !labels.has(t.label)) {
+      labels.add(t.label);
+      number++;
+    }
+    if (t.type === "inlineFootnote") t.label = String(++number);
+  });
+  if (tokens.some(t => t.raw.trim() === "@[toc]")) {
+    const headings: string[] = [], positions: number[] = [];
+    let at = 0;
+    for (const token of tokens) {
+      if (token.type === "heading" || (token.type === "parallel" && /^#{1,6} /.test(token.raw))) {
+        headings.push(token.raw.trimEnd());
+        positions.push(at);
+        if (token.type === "parallel") positions.push(at + token.left.length + 2);
+      }
+      at += token.raw.length;
+    }
+    for (const t of tokens as Token[]) if (t.type === "paragraph" && t.raw.trim() === "@[toc]") {
+      t.type = "contents";
+      t.contentsSource = ["@[toc]", ...headings].join("\n\n");
+      t.contentsTargets = positions;
+    }
+  }
   for (const token of tokens) {
     // Lexer normalization must never apply a decoration at an unrelated offset.
     if (!source.startsWith(token.raw, offset)) break;
@@ -361,7 +484,7 @@ function parsePieces(doc: Text) {
   }
   for (const piece of pieces) {
     // Reveal whitespace normally concealed by a heading prefix, link or widget.
-    piece.revealOnLine ||= piece.decorations.some(
+    piece.revealOnLine ??= piece.decorations.some(
       (d) =>
         !d.value.spec.tagName &&
         !d.value.spec.class &&
@@ -376,6 +499,9 @@ const pieces = StateField.define<Piece[]>({
   create: (state) => parsePieces(state.doc),
   update: (old, tr) => (tr.docChanged ? parsePieces(tr.newDoc) : old),
 });
+export function referenceAt(state: import("@codemirror/state").EditorState, from: number) {
+  return state.field(pieces).find(piece => piece.from === from && piece.reference)?.reference;
+}
 const focused = StateField.define<boolean>({
   create: () => false,
   update: (old, tr) => tr.effects.find((e) => e.is(focus))?.value ?? old,
@@ -405,18 +531,18 @@ export const liveMarkdown = [
     const ranges: Range<Decoration>[] = [];
     const direction = Decoration.line({ attributes: { dir: "auto" } });
     const arabic = Decoration.mark({ class: "notebook-arabic" });
+    const ayahMarker = Decoration.mark({class:"quran-ayah-end-marker", attributes:{lang:"ar",dir:"rtl"}});
     for (let i = 1; i <= state.doc.lines; i++) {
       const line = state.doc.line(i);
       ranges.push(direction.range(line.from));
-      for (const run of line.text.matchAll(
-        /[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu,
-      ))
-        ranges.push(
-          arabic.range(
-            line.from + run.index,
-            line.from + run.index + run[0].length,
-          ),
-        );
+      let offset = line.from;
+      for (const part of line.text.split(/(۝[٠-٩۰-۹]+)/u)) {
+        if (/^۝[٠-٩۰-۹]+$/u.test(part)) ranges.push(ayahMarker.range(offset,offset + part.length));
+        else for (const run of part.matchAll(/[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu)) {
+          ranges.push(arabic.range(offset + run.index, offset + run.index + run[0].length));
+        }
+        offset += part.length;
+      }
     }
     return Decoration.set(ranges, true);
   }),

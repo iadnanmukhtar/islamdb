@@ -118,7 +118,7 @@
 .bi-arrow-repeat { --glyph: var(--icon-arrow-repeat); }
 .bi-arrow-right { --glyph: var(--icon-arrow-right); }
 .bi-arrow-up-right { --glyph: var(--icon-arrow-up-right); }
-.bi-arrows-fullscreen { --glyph: var(--icon-arrows-fullscreen); }
+.bi-arrows-angle-expand, .bi-arrows-fullscreen { --glyph: var(--icon-arrows-fullscreen); }
 .bi-bar-chart-line { --glyph: var(--icon-bar-chart-line); }
 .bi-book { --glyph: var(--icon-book); }
 .bi-bookmark { --glyph: var(--icon-bookmark); }

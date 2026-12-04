@@ -1,6 +1,6 @@
 import markdownIt from "markdown-it";
 import notebookFormatting from "../notebook/services/NotebookFormatting.js";
-import markdownHidden from "../notebook/services/MarkdownHidden.js";
+import markdownHidden from "../../../shared/markdown-hidden.js";
 import * as cheerioModule from "cheerio";
 import tafsir from "../quran/services/Tafsir.js";
 

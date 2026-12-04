@@ -1,7 +1,7 @@
 import type MarkdownIt from "markdown-it";
 
 // Standalone one-line or multiline %% comments keep private drafting text out of public renderers.
-export default function install(md: MarkdownIt) {
+export default function install(md: InstanceType<typeof MarkdownIt>) {
   md.block.ruler.before('fence','notebook_hidden',(state,start,end,silent)=>{
     const line=(n: number)=>state.src.slice(state.bMarks[n]+state.tShift[n],state.eMarks[n]);
     if(state.sCount[start]-state.blkIndent>=4)return false;

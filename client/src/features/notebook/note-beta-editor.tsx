@@ -4,10 +4,11 @@ import { EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap, placeholder, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
-import { communityReferenceEdits } from "../community/community-reference";
+import { inlineImage, mediaId, mediaLimit } from "../../../../shared/notebook-media";
+import { notebookResponse, notebookJson } from "./notebook-request";
 import { wikiContext, wikiReplacement } from "./note-wiki";
 import { pairEmphasis, continueList, indentList } from "./note-beta-input";
-import { liveMarkdown } from "./note-live-markdown";
+import { expandReference, referenceAt, liveMarkdown } from "./note-live-markdown";
 import { NoteFindReplace } from "./note-find-replace";
 import { formatBeta } from "./note-beta-format";
 import type { NoteCaret } from "./note-body-editor";
@@ -28,7 +29,46 @@ export default function NoteBetaEditor(p: {
 }) {
   let root!: HTMLDivElement, view!: EditorView;
   let openFind!: (replace: boolean) => void;
+  let picker!: HTMLInputElement;
+  const uploads = new Set<{from: number; to: number}>();
+  async function attach(files: File[], from: number, to = from) {
+    const target = {from, to};
+    uploads.add(target);
+    const failures: string[] = [];
+    try {
+      for (const file of files) {
+        if (!root.isConnected) break;
+        try {
+          if (file.size > mediaLimit) throw Error("The attachment limit is 20 MiB per file.");
+          p.report("Uploading " + file.name + "…");
+          const params = new URLSearchParams({name: file.name, type: file.type});
+          const result = await notebookJson("/notebook/media?" + params, "POST", file);
+          if (!root.isConnected) {
+            const id = mediaId(result.url);
+            if (id) await notebookResponse("/notebook/media/" + id, "DELETE");
+            break;
+          }
+          const label = file.name.replace(/[\\[\]*_`|<>~]/g, char => "\\" + char);
+          const insert = (result.image ? "!" : "") + "[" + label + "](" + result.url + ")\n";
+          const selection = view.state.selection.main;
+          const move = selection.from === target.from && selection.to === target.to;
+          const end = target.from + insert.length;
+          view.dispatch({changes: {from: target.from, to: target.to, insert},
+            ...(move && {selection: {anchor: end}}), userEvent: "input.attachment"});
+          target.from = target.to = end;
+        } catch (error) {
+          failures.push(file.name + " — " + (error instanceof Error ? error.message : "Upload failed."));
+        }
+      }
+      if (root.isConnected) p.report(failures.join(" ") || "Attached to your note.");
+    } finally { uploads.delete(target); }
+  }
   async function toolbar(command: string, value?: string) {
+    if (command === "uploadImage" || command === "uploadFile") {
+      picker.accept = command === "uploadImage" ? "image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" : "";
+      picker.click();
+      return;
+    }
     if (command === "find") return openFind(false);
     if (command !== "paste" && command !== "copy")
       return formatBeta(view, command, value);
@@ -41,7 +81,17 @@ export default function NoteBetaEditor(p: {
         await navigator.clipboard.writeText(view.state.sliceDoc(from, to));
         if (root.isConnected) p.report("Copied to clipboard.");
       } else {
-        const text = await navigator.clipboard.readText();
+        let text = "";
+        if (navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          const images: File[] = [];
+          for (const item of items) {
+            const type = item.types.find(type => inlineImage.test(type));
+            if (type) images.push(new File([await item.getType(type)], "Pasted image." + type.slice(6), {type}));
+            else if (item.types.includes("text/plain")) text += await (await item.getType("text/plain")).text();
+          }
+          if (images.length && root.isConnected && doc === view.state.doc) return attach(images,from,to);
+        } else text = await navigator.clipboard.readText();
         if (
           !root.isConnected ||
           doc !== view.state.doc ||
@@ -74,6 +124,22 @@ export default function NoteBetaEditor(p: {
     const anchor = initial
       .slice(0, caret?.offset ?? 0)
       .replace(/\r\n/g, "\n").length;
+    const pending = new Set<{from: number; ref: string}>();
+    async function expand(from: number, ref: string) {
+      if (referenceAt(view.state, from) !== ref ||
+          [...pending].some(job => job.from === from && job.ref === ref)) return;
+      const job = {from, ref};
+      pending.add(job);
+      try {
+        const result = await notebookJson("/notebook/reference-text?reference=" + encodeURIComponent(ref));
+        if (!root.isConnected || !pending.has(job) || referenceAt(view.state, job.from) !== ref) return;
+        view.dispatch({changes:{from:job.from, to:job.from + ref.length, insert:"\n\n" + result.markdown + "\n\n"}, userEvent:"input.reference"});
+      } catch (error) {
+        if (root.isConnected && pending.has(job)) p.report(error instanceof Error ? error.message : "Couldn’t expand " + ref);
+      } finally {
+        pending.delete(job);
+      }
+    }
     view = new EditorView({
       parent: root,
       state: EditorState.create({
@@ -81,6 +147,31 @@ export default function NoteBetaEditor(p: {
         selection: { anchor },
         extensions: [
           history(),
+          EditorView.domEventHandlers({
+            paste(event, editor) {
+              const files = Array.from(event.clipboardData?.files || []);
+              if (!files.length) return false;
+              event.preventDefault();
+              const {from,to} = editor.state.selection.main;
+              void attach(files,from,to);
+              return true;
+            },
+            dragover(event) {
+              if (!event.dataTransfer?.types.includes("Files")) return false;
+              event.preventDefault();
+              return true;
+            },
+            drop(event, editor) {
+              const files = Array.from(event.dataTransfer?.files || []);
+              if (!files.length) return false;
+              event.preventDefault();
+              const at = editor.posAtCoords({x:event.clientX,y:event.clientY}) ?? editor.state.selection.main.head;
+              editor.focus();
+              editor.dispatch({selection:{anchor:at}});
+              void attach(files,at);
+              return true;
+            }
+          }),
           lineNumbers({
             domEventHandlers: {
               mousedown(view, line, event) {
@@ -107,6 +198,7 @@ export default function NoteBetaEditor(p: {
           }),
           placeholder("Write your note…"),
           liveMarkdown,
+          expandReference.of(expand),
           pairEmphasis,
           autocompletion({
             override: [
@@ -168,31 +260,33 @@ export default function NoteBetaEditor(p: {
             ...defaultKeymap,
           ]),
           EditorView.updateListener.of((update) => {
-            if (
-              !update.docChanged ||
-              update.transactions.some((tr) =>
-                tr.annotation(Transaction.remote),
-              )
-            )
-              return;
+            if (!update.docChanged) return;
+            for (const target of uploads) {
+              const touched = update.changes.touchesRange(target.from, target.to);
+              target.from = update.changes.mapPos(target.from, 1);
+              target.to = touched ? target.from : update.changes.mapPos(target.to, 1);
+            }
+            for (const job of pending) {
+              if (update.changes.touchesRange(job.from, job.from + job.ref.length) &&
+                  update.changes.mapPos(job.from + job.ref.length, -1) - update.changes.mapPos(job.from, 1) !== job.ref.length)
+                pending.delete(job);
+              else job.from = update.changes.mapPos(job.from, 1);
+            }
+            if (update.transactions.some(tr => tr.annotation(Transaction.remote))) return;
             const doc = update.state.doc;
             p.change(doc.sliceString(0, undefined, separator));
-            const at = update.state.selection.main.head - 1;
-            if (
-              at < 0 ||
-              doc.sliceString(at, at + 1) !== "\n" ||
-              !update.transactions.some((tr) => tr.isUserEvent("input.type"))
-            )
-              return;
-            void communityReferenceEdits(doc.toString(), at).then((edits) => {
-              if (edits?.length && root.isConnected && view.state.doc === doc)
-                view.dispatch({
-                  changes: edits.map((edit) => ({
-                    from: edit.start,
-                    to: edit.end,
-                    insert: edit.text,
-                  })),
-                });
+            if (!update.transactions.some(tr => tr.isUserEvent("input.type") ||
+                tr.isUserEvent("input.paste") || tr.annotation(Transaction.userEvent) === "input")) return;
+            update.changes.iterChanges((_from, _to, start, _end, inserted) => {
+              let newline = start;
+              for (let i = 1; i < inserted.lines; i++) {
+                newline += inserted.line(i).length;
+                const line = doc.lineAt(newline);
+                const ref = line.text.trim();
+                const from = line.from + line.text.indexOf(ref);
+                if (ref && referenceAt(update.state, from) === ref) void expand(from, ref);
+                newline++;
+              }
             });
           }),
         ],
@@ -233,6 +327,13 @@ export default function NoteBetaEditor(p: {
         ref={root}
         class="notebook-edit-body notebook-live-editor notebook-markdown"
       />
+      <input hidden type="file" multiple ref={picker} onChange={() => {
+        const files = Array.from(picker.files || []);
+        picker.value = "";
+        const {from,to} = view.state.selection.main;
+        view.focus();
+        if (files.length) void attach(files,from,to);
+      }} />
       <NoteFindReplace
         view={() => view}
         body={p.body}

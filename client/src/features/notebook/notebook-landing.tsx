@@ -3,6 +3,8 @@ import { CountPill } from "../../shared/count-pill";
 import {
   createEffect,
   createMemo,
+  lazy,
+  Suspense,
   createSignal,
   For,
   onCleanup,
@@ -21,8 +23,7 @@ import { Icon } from "../../shared/icon";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 import { mountDrive } from "../settings/settings-drive-controls";
 import { cacheNotes } from "./notebook-cache";
-import markdownHelp from "../../shared/markdown-help.html?raw";
-import help from "./notebook-help.html?raw";
+const NoteFormatHelp = lazy(() => import("./note-format-help"));
 
 const general: Row = {
   source_url: "/notebook",
@@ -59,6 +60,7 @@ export function NotebookLanding(p: {
   filters: { query: string; tag: string };
   open: (note?: Row) => void;
 }) {
+  const [helpOpen, setHelpOpen] = createSignal(false);
   const [query, setQuery] = createSignal(p.filters.query),
     [tag, setTag] = createSignal(p.filters.tag);
   onCleanup(() => {
@@ -315,7 +317,7 @@ export function NotebookLanding(p: {
               <Icon name="plus" /> New note
             </button>
             <IconButton class="ux-secondary-action" label="Notebook help" icon="question-circle"
-              onClick={() => dialog.showModal()} />
+              onClick={() => { setHelpOpen(true); dialog.showModal(); }} />
             <IconButton class="ux-secondary-action" label="Download notebook as ZIP" icon="download"
               disabled={!ready() || downloading()} onClick={download} />
           </div>
@@ -450,20 +452,13 @@ export function NotebookLanding(p: {
       <dialog
         ref={dialog}
         class="ui-dialog notebook-help"
+        onClose={() => setHelpOpen(false)}
         aria-label="Taking notes"
       >
         <DialogHeading closeLabel="Close help" onClose={() => dialog.close()}>
           Taking notes
         </DialogHeading>
-        <div
-          class="notebook-help-body"
-          innerHTML={help.replace("<!-- Markdown help -->", () => markdownHelp)}
-        />
-        <footer>
-          <button class="ux-primary-action" onClick={() => dialog.close()}>
-            Got it
-          </button>
-        </footer>
+        <Show when={helpOpen()}><Suspense><NoteFormatHelp /></Suspense></Show>
       </dialog>
       <Show when={prompt()}>
         <ReaderSignInPrompt

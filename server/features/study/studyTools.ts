@@ -1,5 +1,6 @@
 import googleAuth from "../account/services/GoogleAuth.js";
 import notebookDrive from "../notebook/services/NotebookDrive.js";
+import notebookReferences from "../notebook/services/NotebookReferences.js";
 import userNotebook from "../notebook/services/UserNotebook.js";
 import quranReviewCore from "@hadithdb/quran-review-core";
 import express from "express";
@@ -20,6 +21,11 @@ async function notebook(uid: string) {
   // A disconnected migrated notebook still belongs to Drive.
   return status.migrated ? drive : userNotebook;
 }
+// Expand public source text without sending the surrounding private note.
+studyTools.get("/notebook/reference-text", async (req, res) => {
+  const ref = notebookReferences.reference(req.query.reference);
+  res.json({ markdown: await notebookReferences.snapshot(ref) });
+});
 // Render the submitted draft, including device-only notes. No stored note is read or written.
 studyTools.post("/notebook/print", (req, res) => {
   const markdown = req.body?.markdown;
@@ -52,7 +58,7 @@ studyTools.put("/study/notes", async (req, res) => {
 
 studyTools.delete("/study/notes", async (req, res) => {
   const uid = await identity(req);
-  await (await notebook(uid)).remove(uid,req.body.source_key,req.body.version,req.body.revision);
+  await (await notebook(uid)).remove(uid,req.body.source_key,req.body.version,req.body.revision,req.body.removed_media);
   res.json({deleted:true});
 });
 

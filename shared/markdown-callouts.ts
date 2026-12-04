@@ -2,7 +2,7 @@ import type MarkdownIt from "markdown-it";
 
 // Callouts remain ordinary blockquotes in stored Markdown. Transform tokens,
 // never rendered HTML, so titles/body retain safe Markdown and bidi handling.
-export default function callouts(markdown: MarkdownIt) {
+export default function callouts(markdown: InstanceType<typeof MarkdownIt>) {
   markdown.core.ruler.before('inline', 'markdown_callouts', state => {
     for (let index = 0; index < state.tokens.length; index++) {
       const quote = state.tokens[index];

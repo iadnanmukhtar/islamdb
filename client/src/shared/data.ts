@@ -50,7 +50,8 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (session && !headers.has("Authorization")) headers.set("Authorization", "Bearer " + session.token);
   if (session && method === "GET" && localStorage.getItem("hadithdb_edit_mode") === "1" && publicReaderPath(path))
     headers.set("x-islamdb-reader-fresh", "1");
-  if (body !== undefined) headers.set("Content-Type", "application/json");
+  const binary = body instanceof Blob;
+  if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
   const origin = isServer
     ? apiOrigin()
     : "";
@@ -58,7 +59,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     cache: options?.cache ?? (!isServer && localStorage.getItem("hadithdb_edit_mode") === "1" ? "no-store" : undefined),
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
   });
   if (!isServer) return pending;
   try {

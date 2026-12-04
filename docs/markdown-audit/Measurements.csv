@@ -1,0 +1,381 @@
+Viewport width,Mode,Sample,tag,cls,size,weight,style,face,color,bg,dec,opacity,lh,margin,padding,align,dir,x,y
+390,edit,Notebook Markdown sampler,H1,notebook-live-heading,25px,600,normal,"""Inter Display""","rgb(32, 46, 84)","rgba(0, 0, 0, 0)",none,1,29.5001px,0px,0px,start,ltr,55,77
+390,edit,First paragraph,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,55,170
+390,edit,This line follows,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,55,224
+390,edit,Second paragraph,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,55,277
+390,edit,Third paragraph,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,55,355
+390,edit,Heading two,H2,notebook-live-heading,21.6667px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,25.5667px,0px,0px,start,ltr,55,483
+390,edit,Heading three,H3,notebook-live-heading,19.3334px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.8134px,0px,0px,start,ltr,55,511
+390,edit,Heading four,H4,notebook-live-heading,22.42px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.9041px,0px,0px,start,ltr,55,537
+390,edit,Heading five,H5,notebook-live-heading,20.8334px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,25.0001px,0px,0px,start,ltr,55,567
+390,edit,Heading six,H6,notebook-live-heading,16.6667px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,20px,0px,0px,start,ltr,55,598
+390,edit,Setext level one,H1,,25px,600,normal,"""Inter Display""","rgb(32, 46, 84)","rgba(0, 0, 0, 0)",none,1,29.5001px,6.66668px 16.6667px,0px,start,ltr,49,654
+390,edit,Setext level two,H2,,21.6667px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,25.5667px,0px 8.33335px,0px,start,ltr,49,726
+390,edit,Anchor target,H3,notebook-live-heading,19.3334px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.8134px,0px,0px,start,ltr,55,786
+390,edit,Bold words,STRONG,,15px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,55,896
+390,edit,Ordinary emphasis,EM,source-italic,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,140,893
+390,edit,Prophetic speech style,EM,source-prophetic-speech,15px,400,normal,"""Inter Display""","rgb(27, 123, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,55,896
+390,edit,Removed words,S,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",line-through,1,26.25px,0px,6px 2px,start,ltr,152,949
+390,edit,Highlighted words,MARK,,15px,400,normal,CommunityTextArabic,"rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,26.25px,0px,6px 2px,start,ltr,58,949
+390,edit,Combined emphasis,STRONG,,15px,500,normal,CommunityTextArabic,"rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,58,975
+390,edit,عريض,SPAN,notebook-arabic,21.75px,500,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,332,1048
+390,edit,مائل,SPAN,notebook-arabic,21.75px,400,italic,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,292,1048
+390,edit,مُظلَّل,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,158,1048
+390,edit,خط عربي,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,77,1048
+390,edit,Secondary text,SPAN,notebook-subtext,12px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,0.75,21px,0px,6px 2px,start,ltr,58,1141
+390,edit,Water,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,58,1190
+390,edit,exponent,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,118,1190
+390,edit,a + b,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(214, 51, 132)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px,6px 2px,start,ltr,323,1193
+390,edit,Named emoji,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,58,1243
+390,edit,Quoted paragraph,SPAN,notebook-rich-line notebook-quote-section,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,72,1338
+390,edit,Second quoted line,SPAN,notebook-rich-line notebook-quote-section,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,72,1364
+390,edit,Large quoted words,P,notebook-quote-size-1 notebook-quote-section,21px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,36.75px,0px 16.6667px,0px,start,ltr,72,1409
+390,edit,Nested quoted words,P,notebook-quote-size-3 notebook-quote-section,17.25px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,30.1875px,0px 16.6667px,0px,start,ltr,92,1462
+390,edit,Quoted bullet,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,105,1550
+390,edit,Nested quoted bullet,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,139,1577
+390,edit,Third level,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,172,1603
+390,edit,Quoted ordered item,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,105,1646
+390,edit,اقتباس عربي,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,rtl,274,1724
+390,edit,English translation,SPAN,notebook-rich-line notebook-quote-section notebook-quote-switch,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,rtl,52,1760
+390,edit,Callout title,P,markdown-callout-title,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,72,1846
+390,edit,Callout body,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,72,1888
+390,edit,Tip title,P,markdown-callout-title,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,72,1974
+390,edit,Dash bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,2086
+390,edit,Indented bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,82,2113
+390,edit,Deep bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,90,2139
+390,edit,A long bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,58,2191
+390,edit,Continuation of the same item,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,58,2270
+390,edit,Star bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,2323
+390,edit,Plus bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,2375
+390,edit,Ordered from three,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,58,2428
+390,edit,Mixed nested bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,86,2480
+390,edit,Parenthesis marker,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,58,2533
+390,edit,Open task,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,71,2611
+390,edit,Completed task,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,72,2638
+390,edit,Explicit link,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,67,2912
+390,edit,Jump to anchor,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,150,2912
+390,edit,https://example.com,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,67,2938
+390,edit,sample@example.org,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,67,2964
+390,edit,Full reference,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,67,3017
+390,edit,Wiki alias,A,,15px,400,normal,CommunityTextArabic,"rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,291,3122
+390,edit,bukhari:1,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,3122
+390,edit,Left cell,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,62,3803
+390,edit,Center cell,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,160,3803
+390,edit,Right cell,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,237,3803
+390,edit,Escaped,TD,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,start,ltr,62,3859
+390,edit,Glossary term,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,3913
+390,edit,First definition,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,3939
+390,edit,Second definition,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,3965
+390,edit,"""sample""",CODE,language-json,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px 16.6667px,0px,start,ltr,61,4018
+390,edit,Literal **markers**,CODE,language-text,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px 16.6667px,0px,start,ltr,61,4083
+390,edit,Indented code block,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px 16.6667px,0px,start,ltr,61,4149
+390,edit,Parallel English,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,61,4283
+390,edit,Parallel heading,H2,,21.6667px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,25.5667px,0px 8.33335px,0px,start,ltr,61,4358
+390,edit,Parallel bold,STRONG,,15px,500,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,61,4441
+390,edit,A footnote marker,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,4510
+390,edit,Inline note body,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,4536
+390,edit,First footnote detail,P,,12.6px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,18.9px,0px 16.6667px,0px,start,ltr,61,4639
+390,edit,Indented continuation paragraph,P,,12.6px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,18.9px,0px 16.6667px,0px,start,ltr,61,4675
+390,edit,حاشية عربية,SPAN,notebook-arabic,15px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,24px,0px 16.6667px,0px,start,rtl,320,4813
+390,edit,Centered line,CENTER,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,-webkit-center,ltr,175,4884
+390,edit,Disclosure summary,SUMMARY,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,76,4937
+390,edit,اتجاه صريح,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,rtl,297,4989
+390,edit,HTML line one,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,60,5058
+390,edit,Styled span,SPAN,,16.5px,700,italic,CommunityTextArabic,"rgb(21, 96, 128)","rgb(255, 240, 190)",underline,1,28.875px,0px 16.6667px,0px,start,ltr,60,5153
+390,edit,HTML aligned paragraph,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,center,ltr,137,5226
+390,edit,HTML underline,U,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px 16.6667px,0px,start,ltr,60,5296
+390,edit,HTML italic,I,,15px,400,italic,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,175,5293
+390,edit,HTML highlight,MARK,,15px,400,normal,CommunityTextArabic,"rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,26.25px,0px 16.6667px,0px,start,ltr,269,5296
+390,edit,abbr,ABBR,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px 16.6667px,0px,start,ltr,124,5323
+390,edit,Enter,KBD,,13.125px,400,normal,SFMono-Regular,"rgb(255, 255, 255)","rgb(32, 38, 58)",none,1,22.9688px,0px 16.6667px,0px,start,ltr,171,5326
+390,edit,citation,CITE,,15px,400,italic,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,227,5320
+390,edit,Merged header,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,61,5393
+390,edit,Merged cell,TD,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,start,ltr,61,5436
+390,edit,Private single-line annotation,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,60,5570
+390,edit,Private multiline annotation,SPAN,notebook-rich-line,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 16.6667px,0px,start,ltr,60,5639
+390,edit,End of sampler.,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,66,5708
+390,preview,Notebook Markdown sampler,H2,,19.8px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,26.73px,35.64px 7.92px,0px,start,ltr,59,106
+390,preview,First paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,142
+390,preview,This line follows,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,188
+390,preview,Second paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,228
+390,preview,Third paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,268
+390,preview,Heading two,H3,,17.4px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,23.49px,27.84px 6.96px,0px,start,ltr,59,388
+390,preview,Heading three,H4,,16.2px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,21.87px,22.68px 6.48px,0px,start,ltr,59,433
+390,preview,Heading four,H5,,15.6px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,21.06px,15.6px 6.24px,0px,start,ltr,59,472
+390,preview,Heading five,H6,,15px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,20.25px,15px 6px,0px,start,ltr,59,507
+390,preview,Heading six,H6,,15px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,20.25px,15px 6px,0px,start,ltr,59,542
+390,preview,Setext level one,H2,,19.8px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,26.73px,35.64px 7.92px,0px,start,ltr,59,599
+390,preview,Setext level two,H3,,17.4px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,23.49px,27.84px 6.96px,0px,start,ltr,59,653
+390,preview,Anchor target,H4,,16.2px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,21.87px,22.68px 6.48px,0px,start,ltr,59,699
+390,preview,Bold words,STRONG,,15px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,997
+390,preview,Ordinary emphasis,EM,source-italic,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,144,994
+390,preview,Prophetic speech style,EM,source-prophetic-speech,15px,400,normal,"""Inter Display""","rgb(27, 123, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,997
+390,preview,Removed words,S,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",line-through,1,23.25px,0px 16.6667px,0px,start,ltr,153,1020
+390,preview,Highlighted words,MARK,,15px,400,normal,"""Inter Display""","rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,1020
+390,preview,Underlined words,SPAN,notebook-underline,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,112,1043
+390,preview,Combined emphasis,STRONG,,15px,500,normal,"""Inter Display""","rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,1043
+390,preview,عريض,SPAN,notebook-arabic,21.75px,500,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 16.6667px,0px,right,rtl,334,1102
+390,preview,مائل,SPAN,notebook-arabic,21.75px,400,italic,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 16.6667px,0px,right,rtl,294,1102
+390,preview,مُظلَّل,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,27px,0px 16.6667px,0px,right,rtl,160,1102
+390,preview,Secondary text,P,notebook-subtext,12px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,0.75,18.6px,0px 16.6667px,0px,start,ltr,59,1181
+390,preview,Water,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,1217
+390,preview,exponent,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,118,1217
+390,preview,a + b,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(214, 51, 132)","rgba(0, 0, 0, 0)",none,1,20.3438px,0px 16.6667px,0px,start,ltr,324,1220
+390,preview,Named emoji,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,1241
+390,preview,Quoted paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,79,1327
+390,preview,Second quoted line,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,79,1350
+390,preview,Large quoted words,P,notebook-quote-size-1,21px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,32.55px,0px 16.6667px,0px,start,ltr,79,1391
+390,preview,Nested quoted words,P,notebook-quote-size-3,17.25px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.7375px,0px 16.6667px,0px,start,ltr,98,1439
+390,preview,Quoted bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,103,1523
+390,preview,Nested quoted bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,127,1546
+390,preview,Third level,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,151,1569
+390,preview,Quoted ordered item,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,103,1609
+390,preview,اقتباس عربي,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,right,rtl,274,1644
+390,preview,English translation,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,79,1695
+390,preview,Callout title,P,markdown-callout-title,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,79,1735
+390,preview,Callout body,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,79,1774
+390,preview,Tip title,P,markdown-callout-title,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,79,1814
+390,preview,Dash bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,83,1894
+390,preview,Indented bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,107,1917
+390,preview,Deep bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,131,1941
+390,preview,A long bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,83,1987
+390,preview,Continuation of the same item,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,83,2057
+390,preview,Star bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,83,2097
+390,preview,Plus bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,83,2137
+390,preview,Ordered from three,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,83,2177
+390,preview,Mixed nested bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,107,2223
+390,preview,Parenthesis marker,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,83,2263
+390,preview,Open task,LI,task-list-item,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,96,2326
+390,preview,Completed task,LI,task-list-item,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px,0px,start,ltr,96,2349
+390,preview,Explicit link,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.25px,0px 16.6667px,0px,start,ltr,59,2509
+390,preview,Jump to anchor,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.25px,0px 16.6667px,0px,start,ltr,142,2509
+390,preview,https://example.com,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.25px,0px 16.6667px,0px,start,ltr,59,2532
+390,preview,sample@example.org,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.25px,0px 16.6667px,0px,start,ltr,59,2556
+390,preview,Full reference,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.25px,0px 16.6667px,0px,start,ltr,59,2595
+390,preview,Wiki alias,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.25px,0px 16.6667px,0px,start,ltr,283,2635
+390,preview,bukhari:1,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,2635
+390,preview,Left cell,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,left,ltr,60,3142
+390,preview,Center cell,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,center,ltr,159,3142
+390,preview,Right cell,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,right,ltr,236,3142
+390,preview,Escaped,TD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,left,ltr,60,3201
+390,preview,Glossary term,DT,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,start,ltr,59,3230
+390,preview,First definition,DD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 8.33335px,0px,start,ltr,59,3257
+390,preview,Second definition,DD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 8.33335px,0px,start,ltr,59,3292
+390,preview,"""sample""",SPAN,hljs-attr,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.625px,0px 16.6667px,0px,start,ltr,67,3336
+390,preview,Literal **markers**,CODE,language-text,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.625px,0px 16.6667px,0px,start,ltr,59,3376
+390,preview,Indented code block,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.625px,0px 16.6667px,0px,start,ltr,59,3417
+390,preview,Parallel English,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,226,3479
+390,preview,Parallel heading,H3,,17.4px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,23.49px,27.84px 6.96px,0px,start,ltr,226,3549
+390,preview,Parallel bold,STRONG,,15px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,226,3581
+390,preview,A footnote marker,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,3624
+390,preview,Centered line,CENTER,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,-webkit-center,ltr,174,3729
+390,preview,Disclosure summary,SUMMARY,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,start,ltr,75,3756
+390,preview,اتجاه صريح,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 16.6667px,0px,right,rtl,296,3776
+390,preview,HTML line one,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,3827
+390,preview,Styled span,SPAN,,16.5px,700,italic,"""Inter Display""","rgb(21, 96, 128)","rgb(255, 240, 190)",underline,1,25.575px,0px 16.6667px,0px,start,ltr,59,3888
+390,preview,HTML aligned paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,center,ltr,137,3932
+390,preview,HTML underline,SPAN,notebook-underline,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,3973
+390,preview,HTML italic,I,,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,174,3970
+390,preview,HTML highlight,MARK,,15px,400,normal,"""Inter Display""","rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,23.25px,0px 16.6667px,0px,start,ltr,269,3973
+390,preview,abbr,ABBR,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,23.25px,0px 16.6667px,0px,start,ltr,124,3998
+390,preview,Enter,KBD,,13.125px,400,normal,SFMono-Regular,"rgb(255, 255, 255)","rgb(32, 38, 58)",none,1,20.3438px,0px 16.6667px,0px,start,ltr,170,4001
+390,preview,citation,CITE,,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,227,3995
+390,preview,Merged header,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,left,ltr,60,4041
+390,preview,Merged cell,TD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,start,ltr,60,4085
+390,preview,Private single-line annotation,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,4165
+390,preview,Private multiline annotation,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,4205
+390,preview,End of sampler.,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.25px,0px 16.6667px,0px,start,ltr,59,4268
+390,preview,First footnote detail,P,,12.6px,400,normal,"""Inter Display""","rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,18.9px,0px,0px,start,ltr,79,4358
+390,preview,Indented continuation paragraph,P,,12.6px,400,normal,"""Inter Display""","rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,18.9px,0px,0px,start,ltr,79,4377
+390,preview,حاشية عربية,SPAN,notebook-arabic,15px,400,normal,Kitab,"rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,24px,0px,0px,right,rtl,300,4398
+390,preview,Inline note body,P,,12.6px,400,normal,"""Inter Display""","rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,18.9px,0px,0px,start,ltr,79,4429
+1440,edit,Notebook Markdown sampler,H1,notebook-live-heading,30.96px,600,normal,"""Inter Display""","rgb(32, 46, 84)","rgba(0, 0, 0, 0)",none,1,36.5328px,0px,0px,start,ltr,64,77
+1440,edit,First paragraph,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,64,144
+1440,edit,This line follows,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,64,172
+1440,edit,Second paragraph,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,64,225
+1440,edit,Third paragraph,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,64,304
+1440,edit,Heading two,H2,notebook-live-heading,23.4px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27.612px,0px,0px,start,ltr,64,378
+1440,edit,Heading three,H3,notebook-live-heading,20.88px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,24.6384px,0px,0px,start,ltr,64,409
+1440,edit,Heading four,H4,notebook-live-heading,27px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,32.4px,0px,0px,start,ltr,64,436
+1440,edit,Heading five,H5,notebook-live-heading,22.5px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,start,ltr,64,470
+1440,edit,Heading six,H6,notebook-live-heading,18px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,21.6px,0px,0px,start,ltr,64,501
+1440,edit,Setext level one,H1,,30.96px,600,normal,"""Inter Display""","rgb(32, 46, 84)","rgba(0, 0, 0, 0)",none,1,36.5328px,7.2px 18px,0px,start,ltr,58,559
+1440,edit,Setext level two,H2,,23.4px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27.612px,0px 9px,0px,start,ltr,58,640
+1440,edit,Anchor target,H3,notebook-live-heading,20.88px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,24.6384px,0px,0px,start,ltr,64,703
+1440,edit,Bold words,STRONG,,15px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,814
+1440,edit,Ordinary emphasis,EM,source-italic,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,152,811
+1440,edit,Prophetic speech style,EM,source-prophetic-speech,15px,400,normal,"""Inter Display""","rgb(27, 123, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,291,814
+1440,edit,Removed words,S,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",line-through,1,26.25px,0px,6px 2px,start,ltr,451,814
+1440,edit,Highlighted words,MARK,,15px,400,normal,CommunityTextArabic,"rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,26.25px,0px,6px 2px,start,ltr,570,814
+1440,edit,Combined emphasis,STRONG,,15px,500,normal,CommunityTextArabic,"rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,814
+1440,edit,عريض,SPAN,notebook-arabic,21.75px,500,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,855,886
+1440,edit,مائل,SPAN,notebook-arabic,21.75px,400,italic,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,815,886
+1440,edit,مُظلَّل,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,682,886
+1440,edit,خط عربي,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,2px 6px,start,rtl,601,886
+1440,edit,Secondary text,SPAN,notebook-subtext,12px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,0.75,21px,0px,6px 2px,start,ltr,67,951
+1440,edit,Water,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,1000
+1440,edit,exponent,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,126,1000
+1440,edit,a + b,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(214, 51, 132)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px,6px 2px,start,ltr,331,1003
+1440,edit,Named emoji,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,1000
+1440,edit,Quoted paragraph,SPAN,notebook-rich-line notebook-quote-section,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,82,1097
+1440,edit,Second quoted line,SPAN,notebook-rich-line notebook-quote-section,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,82,1123
+1440,edit,Large quoted words,P,notebook-quote-size-1 notebook-quote-section,21px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,36.75px,0px 18px,0px,start,ltr,82,1170
+1440,edit,Nested quoted words,P,notebook-quote-size-3 notebook-quote-section,17.25px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,30.1875px,0px 18px,0px,start,ltr,103,1223
+1440,edit,Quoted bullet,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,118,1315
+1440,edit,Nested quoted bullet,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,154,1341
+1440,edit,Third level,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,190,1367
+1440,edit,Quoted ordered item,LI,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,118,1412
+1440,edit,اقتباس عربي,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,rtl,796,1493
+1440,edit,English translation,SPAN,notebook-rich-line notebook-quote-section notebook-quote-switch,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,rtl,61,1528
+1440,edit,Callout title,P,markdown-callout-title,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,82,1617
+1440,edit,Callout body,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,82,1661
+1440,edit,Tip title,P,markdown-callout-title,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,82,1750
+1440,edit,Dash bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,83,1864
+1440,edit,Indented bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,91,1891
+1440,edit,Deep bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,98,1917
+1440,edit,A long bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,83,1969
+1440,edit,Continuation of the same item,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,67,1996
+1440,edit,Star bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,83,2048
+1440,edit,Plus bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,83,2101
+1440,edit,Ordered from three,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,2153
+1440,edit,Mixed nested bullet,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,103,2206
+1440,edit,Parenthesis marker,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,2258
+1440,edit,Open task,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,88,2337
+1440,edit,Completed task,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,88,2363
+1440,edit,Explicit link,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,75,2649
+1440,edit,Jump to anchor,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,158,2649
+1440,edit,https://example.com,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,272,2649
+1440,edit,sample@example.org,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,551,2649
+1440,edit,Full reference,SPAN,notebook-live-link,15px,400,normal,"""Inter Display""","rgb(13, 110, 253)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,75,2701
+1440,edit,Wiki alias,A,,15px,400,normal,CommunityTextArabic,"rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px,6px 2px,start,ltr,299,2806
+1440,edit,bukhari:1,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,360,2806
+1440,edit,Left cell,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,70,3437
+1440,edit,Center cell,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,169,3437
+1440,edit,Right cell,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,245,3437
+1440,edit,Escaped,TD,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,start,ltr,70,3494
+1440,edit,Glossary term,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,3547
+1440,edit,First definition,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,3573
+1440,edit,Second definition,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,3600
+1440,edit,"""sample""",CODE,language-json,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px 18px,0px,start,ltr,69,3652
+1440,edit,Literal **markers**,CODE,language-text,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px 18px,0px,start,ltr,69,3719
+1440,edit,Indented code block,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,22.9688px,0px 18px,0px,start,ltr,69,3786
+1440,edit,Parallel English,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,69,3923
+1440,edit,Parallel heading,H2,,23.4px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27.612px,0px 9px,0px,start,ltr,69,4003
+1440,edit,Parallel bold,STRONG,,15px,500,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,69,4090
+1440,edit,A footnote marker,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,75,4160
+1440,edit,Inline note body,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,442,4160
+1440,edit,First footnote detail,P,,12.6px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,18.9px,0px 18px,0px,start,ltr,69,4237
+1440,edit,Indented continuation paragraph,P,,12.6px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,18.9px,0px 18px,0px,start,ltr,69,4274
+1440,edit,حاشية عربية,SPAN,notebook-arabic,15px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,24px,0px 18px,0px,start,rtl,843,4414
+1440,edit,Centered line,CENTER,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,-webkit-center,ltr,441,4486
+1440,edit,Disclosure summary,SUMMARY,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,0px,start,ltr,85,4538
+1440,edit,اتجاه صريح,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,rtl,821,4591
+1440,edit,HTML line one,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,69,4661
+1440,edit,Styled span,SPAN,,16.5px,700,italic,CommunityTextArabic,"rgb(21, 96, 128)","rgb(255, 240, 190)",underline,1,28.875px,0px 18px,0px,start,ltr,68,4757
+1440,edit,HTML aligned paragraph,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,center,ltr,403,4832
+1440,edit,HTML underline,U,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px 18px,0px,start,ltr,68,4905
+1440,edit,HTML italic,I,,15px,400,italic,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,183,4902
+1440,edit,HTML highlight,MARK,,15px,400,normal,CommunityTextArabic,"rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,26.25px,0px 18px,0px,start,ltr,277,4905
+1440,edit,abbr,ABBR,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,26.25px,0px 18px,0px,start,ltr,448,4905
+1440,edit,Enter,KBD,,13.125px,400,normal,SFMono-Regular,"rgb(255, 255, 255)","rgb(32, 38, 58)",none,1,22.9688px,0px 18px,0px,start,ltr,495,4908
+1440,edit,citation,CITE,,15px,400,italic,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,553,4902
+1440,edit,Merged header,TH,,15px,700,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,left,ltr,69,4977
+1440,edit,Merged cell,TD,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,1px,start,ltr,69,5019
+1440,edit,Private single-line annotation,P,,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,68,5153
+1440,edit,Private multiline annotation,SPAN,notebook-rich-line,15px,400,normal,CommunityTextArabic,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px 18px,0px,start,ltr,68,5223
+1440,edit,End of sampler.,DIV,cm-line,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,26.25px,0px,6px 2px,start,ltr,74,5294
+1440,preview,Notebook Markdown sampler,H2,,21.9px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,29.565px,39.42px 8.76px,0px,start,ltr,89,110
+1440,preview,First paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,149
+1440,preview,This line follows,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,173
+1440,preview,Second paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,214
+1440,preview,Third paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,256
+1440,preview,Heading two,H3,,18.6px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,25.11px,29.76px 7.44px,0px,start,ltr,89,332
+1440,preview,Heading three,H4,,16.8px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,22.68px,23.52px 6.72px,0px,start,ltr,89,381
+1440,preview,Heading four,H5,,15.6px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,21.06px,15.6px 6.24px,0px,start,ltr,89,419
+1440,preview,Heading five,H6,,15px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,20.25px,15px 6px,0px,start,ltr,89,454
+1440,preview,Heading six,H6,,15px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,20.25px,15px 6px,0px,start,ltr,89,489
+1440,preview,Setext level one,H2,,21.9px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,29.565px,39.42px 8.76px,0px,start,ltr,89,550
+1440,preview,Setext level two,H3,,18.6px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,25.11px,29.76px 7.44px,0px,start,ltr,89,609
+1440,preview,Anchor target,H4,,16.8px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,22.68px,23.52px 6.72px,0px,start,ltr,89,658
+1440,preview,Bold words,STRONG,,15px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,968
+1440,preview,Ordinary emphasis,EM,source-italic,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,174,965
+1440,preview,Prophetic speech style,EM,source-prophetic-speech,15px,400,normal,"""Inter Display""","rgb(27, 123, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,314,968
+1440,preview,Removed words,S,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",line-through,1,23.7px,0px 18px,0px,start,ltr,473,968
+1440,preview,Highlighted words,MARK,,15px,400,normal,"""Inter Display""","rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,23.7px,0px 18px,0px,start,ltr,592,968
+1440,preview,Underlined words,SPAN,notebook-underline,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,723,968
+1440,preview,Combined emphasis,STRONG,,15px,500,normal,"""Inter Display""","rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,92,991
+1440,preview,عريض,SPAN,notebook-arabic,21.75px,500,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 18px,0px,right,rtl,857,1029
+1440,preview,مائل,SPAN,notebook-arabic,21.75px,400,italic,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 18px,0px,right,rtl,817,1029
+1440,preview,مُظلَّل,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(33, 37, 41)","rgba(0, 0, 0, 0)",none,1,27px,0px 18px,0px,right,rtl,684,1029
+1440,preview,Secondary text,P,notebook-subtext,12px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,0.75,18.96px,0px 18px,0px,start,ltr,89,1080
+1440,preview,Water,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,1118
+1440,preview,exponent,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,148,1118
+1440,preview,a + b,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(214, 51, 132)","rgba(0, 0, 0, 0)",none,1,20.7375px,0px 18px,0px,start,ltr,354,1121
+1440,preview,Named emoji,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,1118
+1440,preview,Quoted paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,110,1184
+1440,preview,Second quoted line,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,110,1207
+1440,preview,Large quoted words,P,notebook-quote-size-1,21px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,33.18px,0px 18px,0px,start,ltr,110,1251
+1440,preview,Nested quoted words,P,notebook-quote-size-3,17.25px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27.255px,0px 18px,0px,start,ltr,131,1301
+1440,preview,Quoted bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,134,1387
+1440,preview,Nested quoted bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,158,1411
+1440,preview,Third level,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,182,1434
+1440,preview,Quoted ordered item,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,134,1476
+1440,preview,اقتباس عربي,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,right,rtl,796,1513
+1440,preview,English translation,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,110,1565
+1440,preview,Callout title,P,markdown-callout-title,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,110,1606
+1440,preview,Callout body,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,110,1648
+1440,preview,Tip title,P,markdown-callout-title,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,110,1690
+1440,preview,Dash bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,113,1773
+1440,preview,Indented bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,137,1797
+1440,preview,Deep bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,161,1821
+1440,preview,A long bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,113,1868
+1440,preview,Continuation of the same item,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,113,1892
+1440,preview,Star bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,113,1933
+1440,preview,Plus bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,113,1975
+1440,preview,Ordered from three,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,113,2017
+1440,preview,Mixed nested bullet,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,137,2064
+1440,preview,Parenthesis marker,LI,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,113,2106
+1440,preview,Open task,LI,task-list-item,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,126,2171
+1440,preview,Completed task,LI,task-list-item,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px,0px,start,ltr,126,2195
+1440,preview,Explicit link,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.7px,0px 18px,0px,start,ltr,89,2366
+1440,preview,Jump to anchor,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.7px,0px 18px,0px,start,ltr,172,2366
+1440,preview,https://example.com,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.7px,0px 18px,0px,start,ltr,286,2366
+1440,preview,sample@example.org,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.7px,0px 18px,0px,start,ltr,565,2366
+1440,preview,Full reference,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.7px,0px 18px,0px,start,ltr,89,2407
+1440,preview,Wiki alias,A,,15px,400,normal,"""Inter Display""","rgb(24, 93, 150)","rgba(0, 0, 0, 0)",underline,1,23.7px,0px 18px,0px,start,ltr,313,2449
+1440,preview,bukhari:1,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,374,2449
+1440,preview,Left cell,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,left,ltr,90,2914
+1440,preview,Center cell,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,center,ltr,189,2914
+1440,preview,Right cell,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,right,ltr,266,2914
+1440,preview,Escaped,TD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,left,ltr,90,2973
+1440,preview,Glossary term,DT,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,start,ltr,89,3002
+1440,preview,First definition,DD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 9px,0px,start,ltr,89,3029
+1440,preview,Second definition,DD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 9px,0px,start,ltr,89,3065
+1440,preview,"""sample""",SPAN,hljs-attr,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.625px,0px 18px,0px,start,ltr,97,3110
+1440,preview,Literal **markers**,CODE,language-text,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.625px,0px 18px,0px,start,ltr,89,3151
+1440,preview,Indented code block,CODE,,13.125px,400,normal,SFMono-Regular,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.625px,0px 18px,0px,start,ltr,89,3193
+1440,preview,Parallel English,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,504,3256
+1440,preview,Parallel heading,H3,,18.6px,600,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,25.11px,29.76px 7.44px,0px,start,ltr,504,3330
+1440,preview,Parallel bold,STRONG,,15px,500,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,504,3363
+1440,preview,A footnote marker,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,3408
+1440,preview,Centered line,CENTER,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,-webkit-center,ltr,451,3494
+1440,preview,Disclosure summary,SUMMARY,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,0px,start,ltr,105,3521
+1440,preview,اتجاه صريح,SPAN,notebook-arabic,21.75px,400,normal,Kitab,"rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px 18px,0px,right,rtl,819,3541
+1440,preview,HTML line one,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,3593
+1440,preview,Styled span,SPAN,,16.5px,700,italic,"""Inter Display""","rgb(21, 96, 128)","rgb(255, 240, 190)",underline,1,26.07px,0px 18px,0px,start,ltr,89,3657
+1440,preview,HTML aligned paragraph,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,center,ltr,414,3703
+1440,preview,HTML underline,SPAN,notebook-underline,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,3746
+1440,preview,HTML italic,I,,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,204,3743
+1440,preview,HTML highlight,MARK,,15px,400,normal,"""Inter Display""","rgb(33, 37, 41)","rgb(255, 243, 205)",none,1,23.7px,0px 18px,0px,start,ltr,298,3746
+1440,preview,abbr,ABBR,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",underline,1,23.7px,0px 18px,0px,start,ltr,469,3746
+1440,preview,Enter,KBD,,13.125px,400,normal,SFMono-Regular,"rgb(255, 255, 255)","rgb(32, 38, 58)",none,1,20.7375px,0px 18px,0px,start,ltr,516,3749
+1440,preview,citation,CITE,,15px,400,italic,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,574,3743
+1440,preview,Merged header,TH,,15px,700,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,left,ltr,90,3790
+1440,preview,Merged cell,TD,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,27px,0px,1px,start,ltr,90,3834
+1440,preview,Private single-line annotation,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,3914
+1440,preview,Private multiline annotation,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,3956
+1440,preview,End of sampler.,P,,15px,400,normal,"""Inter Display""","rgb(99, 72, 0)","rgba(0, 0, 0, 0)",none,1,23.7px,0px 18px,0px,start,ltr,89,4021
+1440,preview,First footnote detail,P,,12.6px,400,normal,"""Inter Display""","rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,18.9px,0px,0px,start,ltr,109,4117
+1440,preview,Indented continuation paragraph,P,,12.6px,400,normal,"""Inter Display""","rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,18.9px,0px,0px,start,ltr,109,4136
+1440,preview,حاشية عربية,SPAN,notebook-arabic,15px,400,normal,Kitab,"rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,24px,0px,0px,right,rtl,823,4157
+1440,preview,Inline note body,P,,12.6px,400,normal,"""Inter Display""","rgb(94, 96, 104)","rgba(0, 0, 0, 0)",none,1,18.9px,0px,0px,start,ltr,109,4188

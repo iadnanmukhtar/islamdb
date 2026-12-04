@@ -1,3 +1,4 @@
+import { hydrateNoteMedia } from "./note-media";
 import { FormattedBody } from "../../shared/formatted-body";
 import {
   createEffect,
@@ -22,11 +23,11 @@ import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
 import type { Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
-import { LinkedText } from "../../shared/text";
+import { LinkedText } from "./note-renderer";
 import { savePreference } from "../settings/preferences";
 import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
-import markdownHelp from "../../shared/markdown-help.html?raw";
+const NoteFormatHelp = lazy(() => import("./note-format-help"));
 
 const NoteBetaEditor = lazy(() => import("./note-beta-editor"));
 
@@ -59,6 +60,7 @@ export function NoteDialog(p: Props) {
     preview!: HTMLDivElement,
     modeSlot!: HTMLSpanElement;
   let mountedEditor: Pick<NonNullable<NoteEditor>, "format"> | undefined;
+  const [helpOpen, setHelpOpen] = createSignal(false);
   const [beta, setBeta] = createSignal(false);
   const [betaRoot, setBetaRoot] = createSignal<HTMLElement>();
   let clickedCaret: NoteCaret | undefined;
@@ -160,6 +162,9 @@ export function NoteDialog(p: Props) {
     setBeta(localStorage.getItem("notebook-beta-editor") === "true");
     if (beta() && p.note) setEdit(true);
     dialog.showModal();
+    const media = hydrateNoteMedia(dialog);
+    void media.ready.catch(() => {});
+    onCleanup(media.destroy);
   });
   const searchNotes = async (q: string) =>
     p.signed && navigator.onLine
@@ -551,7 +556,7 @@ export function NoteDialog(p: Props) {
               <Show when={edit()}>
                 <MarkdownToolbar editTools={beta()} label="Note formatting" styleId="notebook-format-style"
                   format={(command, value) => mountedEditor?.format(command, value)}
-                  help={() => help.showModal()} />
+                  help={() => { setHelpOpen(true); help.showModal(); }} />
               </Show>
               <Show when={!edit()}><NoteMetadataActions /></Show>
               <Show when={!locked()}>
@@ -564,7 +569,7 @@ export function NoteDialog(p: Props) {
                 <IconButton
                   label="Markdown help"
                   icon="question-circle"
-                  onClick={() => help.showModal()}
+                  onClick={() => { setHelpOpen(true); help.showModal(); }}
                 />
               </Show>
 
@@ -867,15 +872,17 @@ export function NoteDialog(p: Props) {
       <dialog
         ref={help}
         class="ui-dialog notebook-help"
+        onClose={() => setHelpOpen(false)}
+        aria-label="Notebook formatting guide"
         onCancel={(e) => e.stopPropagation()}
       >
         <DialogHeading
           closeLabel="Close Markdown help"
           onClose={() => help.close()}
         >
-          Markdown help
+          Notebook formatting guide
         </DialogHeading>
-        <div class="notebook-help-body" innerHTML={markdownHelp} />
+        <Show when={helpOpen()}><Suspense><NoteFormatHelp /></Suspense></Show>
       </dialog>
     </dialog>
   );

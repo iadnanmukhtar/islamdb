@@ -1,0 +1,20 @@
+.notebook-markdown img { max-inline-size: 100%; }
+.notebook-markdown a[href^="https://drive.google.com/file/d/"][href$="/view#notebook-attachment"] {
+  display: inline-flex;
+  align-items: center;
+  gap: .5em;
+  max-inline-size: 100%;
+  padding: .25em .6em;
+  border: 1px solid currentColor;
+  border-radius: .35em;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.notebook-markdown a[href^="https://drive.google.com/file/d/"][href$="/view#notebook-attachment"]::before {
+  content: "";
+  flex: none;
+  width: 1.25em;
+  height: 1.5em;
+  background: currentColor;
+  mask: url("../../shared/icons/file-earmark-text.svg") center / contain no-repeat;
+}

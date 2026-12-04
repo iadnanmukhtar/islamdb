@@ -1,3 +1,4 @@
+import { mediaLimit } from "../../../../shared/notebook-media.js";
 import express from "express";
 import GoogleAuth from "../../account/services/GoogleAuth.js";
 import Notebook from "../services/NotebookDrive.js";
@@ -23,6 +24,26 @@ router.use(async (req, res, next) => {
   catch (_) { return res.status(401).json({ error: 'Please sign in to use your notebook.' }); }
   if (!req.user) return res.status(401).json({ error: 'Please sign in to use your notebook.' });
   next();
+});
+router.post('/media', express.raw({type: 'application/octet-stream', limit: mediaLimit}), async (req, res, next) => {
+  try {
+    const {name, type} = req.query;
+    if (!Buffer.isBuffer(req.body) || typeof name !== 'string' || !name.trim() || name.length > 255 || /[\x00-\x1f]/.test(name))
+      return res.status(400).json({error: 'Invalid attachment.'});
+    const mime = typeof type === 'string' && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(type) && !type.startsWith('application/vnd.google-apps.')
+      ? type.toLowerCase() : 'application/octet-stream';
+    res.status(201).json(await Notebook.uploadMedia(req.user!.uid, name, mime, req.body));
+  } catch (err) { next(err); }
+});
+router.get('/media/:id', async (req, res, next) => {
+  try {
+    const image = await Notebook.image(req.user!.uid, req.params.id);
+    res.set('X-Content-Type-Options', 'nosniff').type(image.mimeType).send(image.bytes);
+  } catch (err) { next(err); }
+});
+router.delete('/media/:id', async (req, res, next) => {
+  try { await Notebook.discardMedia(req.user!.uid, req.params.id); res.sendStatus(204); }
+  catch (err) { next(err); }
 });
 router.get('/floating', async (req, res, next) => {
   try {
@@ -138,7 +159,7 @@ router.put('/', async (req, res, next) => {
   try { await Shares.rememberAuthor(req.user!); res.json({ note: await Notebook.save(req.user!.uid, req.body || {}) }); } catch (err) { next(err); }
 });
 router.delete('/', async (req, res, next) => {
-  try { await Notebook.remove(req.user!.uid, req.body.source_key, req.body.version, req.body.revision); res.json({ deleted: true }); } catch (err) { next(err); }
+  try { await Notebook.remove(req.user!.uid, req.body.source_key, req.body.version, req.body.revision, req.body.removed_media); res.json({ deleted: true }); } catch (err) { next(err); }
 });
 router.post('/status', async (req, res, next) => {
   try { res.json({ sources: await Notebook.status(req.user!.uid, req.body && req.body.sources) }); } catch (err) { next(err); }

@@ -1,3 +1,4 @@
+import { mediaIds } from "../../../../shared/notebook-media";
 import { currentUser, signedInUser } from "../account/google-sign-in";
 import { noteFootnoteChanges, applyFootnoteChanges } from "./note-footnotes";
 import { noteFingerprint } from "./note-version";
@@ -17,7 +18,7 @@ import {
 } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { auth, db, type Row } from "../../shared/data";
-import { notebookJson as json } from "./notebook-request";
+import { notebookJson as json, notebookResponse } from "./notebook-request";
 import { isCitation } from "../../shared/text";
 export default function Notebook(
   props: { source?: Row; close?: () => void } = {},
@@ -475,8 +476,14 @@ export default function Notebook(
   function update(field: string, value: any) {
     const previous = current()!;
     if (field === "markdown") editedMarkdownKey = previous.source_key;
+    const removed = new Set<string>(previous.removed_media);
+    if (field === "markdown" && previous.markdown?.includes("drive.google.com/file/d/")) {
+      const retained = mediaIds(value);
+      for (const id of mediaIds(previous.markdown)) if (!retained.has(id)) removed.add(id);
+    }
     const note: Row = {
       ...previous,
+      ...(removed.size && {removed_media: [...removed]}),
       ...(field === "markdown" && { html: undefined }),
       ...(field === "attachments" && {
         links_explicit: true,
@@ -598,8 +605,12 @@ export default function Notebook(
               async () => {
                 const saved =
                   (await db.notes.get([owner(), note.source_key])) || note;
-                if (accountOwnsNotebook() && saved.version)
-                  await json("/study/notes", "DELETE", saved);
+                if (accountOwnsNotebook()) {
+                  const media = new Set<string>(saved.removed_media);
+                  for (const id of mediaIds(saved.markdown || "")) media.add(id);
+                  if (saved.version) await json("/study/notes", "DELETE", {...saved, removed_media: [...media]});
+                  else for (const id of media) await notebookResponse("/notebook/media/" + encodeURIComponent(id), "DELETE");
+                }
                 await db.notes.delete([owner(), note.source_key]);
               },
             );

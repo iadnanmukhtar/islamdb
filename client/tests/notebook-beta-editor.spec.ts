@@ -461,3 +461,35 @@ test("prophetic speech stays green and upright, and underscores render ordinary 
     await expect(italic).not.toHaveCSS("color", "rgb(27, 123, 0)");
   }
 });
+
+test("plain references expand by button or Enter while later typing is preserved", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("notebook-beta-editor", "true");
+    sessionStorage.setItem("sunnah-seen", "1");
+  });
+  await page.goto("/notebook?title=References");
+  const editor = page.getByLabel("Live Markdown note");
+  await editor.fill("See bukhari:1 and `bukhari:2` and [quran:1:2](/quran:1:2).");
+  await expect(editor.getByRole("button", {name: /^Expand /})).toHaveCount(1);
+  await page.route("**/notebook/reference-text?reference=bukhari%3A1", r =>
+    r.fulfill({json:{markdown:"> Hadith quotation"}}));
+  await editor.getByRole("button",{name:"Expand bukhari:1"}).click();
+  await expect(editor).toContainText("Hadith quotation");
+  let finish!: () => void;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  await page.route("**/notebook/reference-text?reference=quran%3A1%3A1", async r => {
+    await gate;
+    await r.fulfill({json:{markdown:"> Ayah quotation"}});
+  });
+  await editor.fill("Opening");
+  await editor.press("End");
+  await editor.press("Enter");
+  await page.keyboard.type("quran:1:1");
+  const started = page.waitForRequest("**/notebook/reference-text?reference=quran%3A1%3A1");
+  await editor.press("Enter");
+  await started;
+  try {
+    await page.keyboard.type("Another thought.");
+  } finally { finish(); }
+  await expect(editor).toHaveText(/Opening.*Ayah quotation.*Another thought\./s);
+});

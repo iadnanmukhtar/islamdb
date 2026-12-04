@@ -4,41 +4,53 @@ IslamDB is a place to read and study the Quran and hadith in Arabic and English.
 
 ## Features at a glance
 
-| Feature | What you can do |
-| --- | --- |
-| Library | Browse Quran editions, translations, tafsir, hadith collections, commentaries, and works of history and sirah (Prophetic biography). |
-| Sunnah of the Day | Read the day’s featured hadith and follow it to its narrators, grades, and commentary. |
-| Quran contents and navigation | Find a surah, juz, manzil, or page, then keep your place as you switch between reading, study, and practice. |
-| Mushaf reader | Read the Quran in its printed layout, one page at a time or as two facing pages in fullscreen. |
-| Quran Study and Ayah Study | Read a section in Arabic and English, or open a single ayah to explore its words and sources. |
-| Word meanings | Select an Arabic word to see its English meaning where available. |
-| Quran scripts and Tajwid | Choose Uthmani, Indo-Pak, or Warsh script and turn on Tajwid colors to see recitation rules. |
-| Quran audio | Choose a reciter and play the ayah or passage you’re studying. |
-| Quran translations | Compare how different translators word the same ayah. |
-| Tafsir | Read a scholar’s explanation of a Quran passage and switch to another commentary at the same passage. |
-| Hadith collections | Browse a collection by book, chapter, and section, or open a numbered hadith directly. |
-| Narrators and hadith grades | Follow a report’s chain of transmission and see which scholars graded it and what grades they gave. |
-| Sharḥ | Browse a hadith commentary by its contents or open the explanation attached to a particular report. |
-| Search and reference lookup | Jump to a suggested reference or search Arabic and English text, then narrow results by collection, book, or category. |
-| On-demand translation | See the estimated points cost and request a translation for a supported passage. |
-| Sharing and printing | Copy a reference, share a passage, or print a formatted section from a book or commentary. |
-| Mudhakkir Practice | Recite a page or range from memory, reveal words or whole ayahs as needed, and mark mistakes. |
-| Mudhakkir Review | Set a starting level, review ayahs as they come due, and grade your recall to schedule the next session. |
-| Bookmarks | Save your place or collect individual passages, commentaries, and Community posts to revisit. |
-| My Notebook | Write and tag notes beside the reader, link related notes, and see which notes refer back to each one. |
-| Citations in notes | Expand a reference such as `bukhari:1` into the Arabic text, English translation, and source citation. |
-| Note sharing and export | Share a read-only link you can revoke, print a note, download it as Markdown, or export the notebook as a ZIP. |
-| Offline reading and guest study | Reopen recently read public passages offline and keep guest notes and practice records on your device. |
-| Google sign-in and storage | Save study work to your account and manage your notebook’s Google Drive connection. |
-| Reading and study preferences | Choose preferred translations, tafsirs, and reciters, set a note color, and adjust review timing and session size. |
-| Community profiles and feeds | Follow authors, browse everyone’s posts, or catch up with just the people you follow. |
-| Reflections and discussions | Share a reflection on a passage, react to a post, or reply in a discussion thread. |
-| Blog and publishing | Read articles or write your own with cited passages, drafts, previews, and editing after publication. |
-| Email notifications | Choose which emails you receive and manage subscriptions to authors. |
-| Points and billing | Check your balance, buy points, or set up automatic recharge where payments are enabled. |
-| Publication feed and discovery | Follow new publications through the Atom feed. Sitemaps and page descriptions help search engines find public pages. |
-| AI assistant connections | Use the MCP guide to connect a compatible assistant and see which library tools it can use. |
-| JSON API | Retrieve catalog records, passages, and search results, or work with account features from another application. |
+### My Notebook
+
+My Notebook is a personal research notebook you can keep open beside the Quran, hadith, or commentary you’re reading. For example, while comparing two tafsirs, you can pin one note beside both, collect the passages you want to cite, and link your observations to an earlier note. [Open My Notebook](https://hadithunlocked.com/notebook)
+
+- **Keep a research notebook.** Start a general note or attach one to a passage. Pin it beside the reader as you navigate, or open it fullscreen. Find notes by source, text, or tag. Link notes with `[[Note title]]` and follow backlinks to see which notes cite them.
+- **Write and navigate long notes.** Edit Markdown or use the beta formatted editor, preview autosaved changes, find and replace text, and add footnotes and callouts. Jump between headings, fold sections, adjust text size, or switch to a recent note from the fullscreen sidebar.
+- **Insert sources and attachments.** Expand a reference such as `bukhari:1` or a Quran range into Arabic, English, and source citations. With Google Drive connected, the beta editor can upload images and attach files by picker or drag and drop, and paste images from the clipboard.
+- **Share and export notes.** Create a revocable, read-only link to a saved account note. Mark private comments with `%%` to omit them from sharing and printing. Markdown downloads retain those comments. Print a note, save it as PDF through the print dialog, download its Markdown, or export the notebook as a ZIP.
+
+### Library, hadith, and search
+
+- **Find a book.** Search the library by title or browse its shelves for hadith collections, Sharḥ works, history, sirah, Quran editions, translations, and tafsir. Open a book’s details, introduction, or table of contents where available.
+- **Browse hadith.** Read by book, chapter, or section, or jump to a report by number. Explore its chain of narrators, scholarly grades, definitions, similar reports, and other places it appears. Open a scholar’s explanation alongside the report or browse the Sharḥ independently.
+- **Read a reminder.** Open Sunnah of the Day, request another reminder, or follow a featured ayah or hadith to its source. The home page also highlights recent Community writing.
+- **Search across works.** Enter a reference for autocomplete suggestions, or search Arabic and English text in scripture, translations, commentary, and published Community writing. Filter by collection, book, or category. Commentary results link to both the explanation and the passage it discusses.
+- **Translate a passage.** Request an on-demand translation for supported passages.
+
+### Quran reading and listening
+
+- **Navigate the Quran.** Find a surah, juz (sipara), manzil, Mushaf page, or individual ayah. Switch between the printed Mushaf, Study, and Practice while keeping your place. Read one Mushaf page or two facing pages in fullscreen.
+- **Study an ayah.** Read Arabic alongside a translation, select words for their meanings, and explore Arabic roots. Open *Similar ayat* to compare verses or *Similar phrases (Mutashābihāt)* to see how often a phrase recurs and read the matching ayahs.
+- **Compare sources.** Read multiple translations of one ayah in a single list. Browse a tafsir by its contents or switch commentators at the same passage.
+- **Choose script and recitation.** Select Uthmani, Indo-Pak, or Warsh script and enable Tajwid colors. Choose a reciter, play through a surah, repeat a passage, change playback speed, or skip to the previous or next ayah.
+
+### Memorization with Mudhakkir
+
+- **Practice from memory.** Choose a page or ayah range, hide the text, reveal a word or ayah for a hint, listen to the recitation, and mark mistakes. Set a starting level for an ayah, page, or surah.
+- **Review what’s due.** Grade recall as Again, Hard, Good, or Easy to schedule the next review. Skip an ayah or undo the last grade. Choose a surah for focused review and track activity, review counts, difficulty, and upcoming reviews.
+- **Adjust the schedule.** Set a target retention level, tune review intervals and recovery after a lapse, and choose session limits, a time budget, and the order in which ayahs appear.
+
+### Bookmarks and offline reading
+
+- **Save your place.** Bookmark a reading position, book, introduction, passage, commentary, or Community post. My Bookmarks groups saved items by type and reopens them at their source.
+- **Read offline or as a guest.** Reopen recently cached public passages offline. Guest notes and practice records stay on the current device.
+
+### Community, publishing, and sharing
+
+- **Find people and conversations.** Browse Everyone, Following, or My Profile. Follow authors, react to posts, repost them, reply in threads, and discuss a passage from the reader. Choose a handle and customize your display name, photo, bio, and profile visibility.
+- **Write and publish.** Share a short reflection or compose a longer article with a cover image, formatted text, and cited passages. Save a draft, preview it, publish it, and edit it later. Use the post menu to print an article or manage the visibility of your posts. Browse published articles on the Blog or follow new publications through the Atom feed.
+- **Share a passage.** Copy its text or link, send it through a social app, or post it to Community with a caption. For supported passages, customize a bilingual image card, then copy, download, or share it. Print formatted passages and commentary sections.
+
+### Account, settings, and connected tools
+
+- **Personalize the reader.** Sign in with Google to access account features. Search My Settings to choose and order translations and tafsirs, select favorite reciters, set the default note color, or adjust Mudhakkir.
+- **Manage storage and notifications.** Connect Google Drive, import notes, open the notebook folder, and optionally sync copies of your posts and articles to Drive. Choose notification emails and manage author subscriptions.
+- **Connect another application.** The MCP guide lists the read-only library tools a compatible AI assistant can use. The versioned JSON API provides access to catalog records, passages, search, and account features. Public pages also provide share previews, sitemaps, and structured metadata for discovery.
+- **Edit the library as an administrator.** Authorized editors can enable Edit mode to correct passage text, headings, book metadata, explanations, narrator chains, and grades in context. The Administration page manages book aliases, narrators, graders, grades, attributions, and chain classifications.
 
 ## Read and listen to the Quran
 
@@ -74,7 +86,7 @@ You can download a single note as Markdown, print a formatted copy, or download 
 
 The Blog collects published articles. In Community, you can browse everyone’s posts, catch up with people you follow, or visit your own profile. Sign in to share a reflection on a passage, react to a post, reply to someone, or subscribe to updates. If you’re writing a longer article, you can insert the passages you’re discussing, save a draft, and preview it before publishing. You can return to edit it after publication. [Community](https://hadithunlocked.com/community) · [Blog](https://hadithunlocked.com/blog)
 
-Google sign-in connects your study and writing to your account. In Settings, you can choose which translations and tafsirs appear first, pick your preferred reciter, adjust review sessions, manage notebook storage, and choose which emails you receive. When payments are enabled, you can also buy points and set up automatic recharge. [My Settings](https://hadithunlocked.com/settings)
+Google sign-in connects your study and writing to your account. In Settings, you can choose which translations and tafsirs appear first, pick your preferred reciter, adjust review sessions, manage notebook storage, and choose which emails you receive. [My Settings](https://hadithunlocked.com/settings)
 
 ## Reading offline and saving your work
 
@@ -104,9 +116,9 @@ IslamDB runs two Node.js services. On a direct visit to a passage, the SolidStar
 | Interface | How IslamDB uses it |
 | --- | --- |
 | Google | Google sign-in authenticates readers. Google Drive stores notebooks for users who have connected and moved their notebook there. |
-| Quran and community sources | Quran.com supplies Tajwid verse text and manzil boundaries. Tafsir.app supplies commentary for works configured with that source. Masjidal supplies announcements. |
+| Quran and tafsir sources | Quran.com supplies Tajwid verse text and manzil boundaries. Tafsir.app supplies commentary for works configured with that source. |
 | Translation | OpenAI and DeepSeek provide model-backed translation for supported content, according to the configured model and access settings. |
-| Payments and email | Stripe handles points purchases and optional automatic recharge. The API receives Stripe webhooks. Nodemailer sends notification emails through the configured SMTP service. |
+| Email | Nodemailer sends notification emails through the configured SMTP service. |
 | Interfaces for other applications | The versioned JSON API exposes reader and account features. The read-only Model Context Protocol (MCP) endpoint exposes library tools to assistants. The Atom feed publishes updates and can announce them to a configured WebSub hub. |
 
 ### Caching strategy
@@ -128,7 +140,7 @@ Use Node.js 22.12 or newer and npm in both the project root and `client/`. The A
 
 Edit `settings.json` in the repository root for both services. On a fresh checkout, copy `settings.example.json` to `settings.json`, set permissions to `0600`, and enter the corpus connection, search credentials, and settings for the integrations you use. Git ignores the live file. The example includes placeholders for optional integrations. `search` controls shared autocomplete and reader pagination. `meilisearch` configures the full-text index, its credentials, timeout, and indexing batch size.
 
-The `server` section controls the bind host and both ports. Set `server.apiOrigin` when the reader uses a separate API host. The optional `publication` section accepts `publicOrigin`, `websubHub`, and `stateDir`. Set `mysql.connectionLimit` to size the API connection pool. The `upstreams` section selects the Tajwid verse endpoint and Masjidal announcements feed. Existing database, search, and publication environment overrides take precedence. Use `ISLAMDB_SETTINGS` to select another file.
+The `server` section controls the bind host and both ports. Set `server.apiOrigin` when the reader uses a separate API host. The optional `publication` section accepts `publicOrigin`, `websubHub`, and `stateDir`. Set `mysql.connectionLimit` to size the API connection pool. The `upstreams` section selects the Tajwid verse endpoint. Existing database, search, and publication environment overrides take precedence. Use `ISLAMDB_SETTINGS` to select another file.
 
 SQL statements and Meilisearch searches taking at least `logging.slowQueryMs` in milliseconds (default 3,000 ms) emit a JSON `slow_query` warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
 
@@ -181,7 +193,7 @@ The server feature services, MCP resources, and Quran review rules incorporate s
 
 The API imports feature routes and services directly. Quran scheduling and its tests live in `packages/quran-review-core`. Both lockfiles resolve the historical package name to that directory. Account and bookmark requests, Notebook rendering, Community uploads, hadith grading, Quran study, admin edits, and MCP tools share the IslamDB API. Community and email SQL resources live in `server/sql`, downloadable MCP skill resources in `server/features/mcp/skills`, and the admin similarity worker in `dist/scripts/find-similar.js`.
 
-The root lockfile supplies the scheduling binding, SQLite, Sharp, Markdown and HTML processing, Google authentication, mail, and payment libraries used by those features. Reader pages use Solid components. The content-actions API can still return its historical HTML fragment to older clients. The persistent reader cache uses the configured publication state directory. Existing Quran edition manifests and hashed files remain readable from their previous SQLite location.
+The root lockfile supplies the scheduling binding, SQLite, Sharp, Markdown and HTML processing, Google authentication, and mail libraries used by those features. Reader pages use Solid components. The content-actions API can still return its historical HTML fragment to older clients. The persistent reader cache uses the configured publication state directory. Existing Quran edition manifests and hashed files remain readable from their previous SQLite location.
 
 Reader components live in `client/src/features/<feature>/`. SolidStart maps URLs through `client/src/routes/`. The navigation shell lives in `client/src/shell/`. Feature styles live beside their components. Shared interface styles, rendering, and data access live in `client/src/shared/`.
 

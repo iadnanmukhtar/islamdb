@@ -1,3 +1,4 @@
+import { hydrateNoteMedia } from "./note-media";
 import type { Row } from "../../shared/data";
 import { html } from "../../shared/text";
 import { printReading } from "../reader/print-reading";
@@ -37,5 +38,9 @@ export async function printNote(note: Row, markdown: string, current: () => bool
     const id = targets.get(link.getAttribute("href")!.slice(1));
     if (id) link.setAttribute("href", "#" + id);
   }
-  await printReading(article, note.title || note.source_title || "Untitled note", markdownStyles + "\n" + printStyles, current);
+  const media = hydrateNoteMedia(article);
+  try {
+    await media.ready;
+    await printReading(article, note.title || note.source_title || "Untitled note", markdownStyles + "\n" + printStyles, current);
+  } finally { media.destroy(); }
 }

@@ -47,6 +47,7 @@ async function forward({ request }: APIEvent) {
     "vary",
     "referrer-policy",
     "x-robots-tag",
+    "x-content-type-options",
   ])
     if (res.headers.has(key)) out.set(key, res.headers.get(key)!);
   return new Response(res.body, { headers: out, status: res.status });

@@ -45,6 +45,10 @@ export function MarkdownToolbar(p: {
           ["footnote", "Insert footnote", "A¹"],
           ["link", "Insert link", "link-45deg"],
           ["wiki", "Internal note link", "journal-bookmark"],
+          ...(p.editTools ? [
+            ["uploadImage", "Upload image", "image"],
+            ["uploadFile", "Attach file", "file-earmark-text"],
+          ] : []),
           ["removeFormat", "Clear formatting", "eraser"],
           ["parallel", "Parallel English and Arabic text", "a|ج"],
         ]}

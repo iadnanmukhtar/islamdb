@@ -11,6 +11,7 @@ export function noteOutline(
 ) {
   const collapsed = new Set<HTMLElement>();
   let headings: NoteHeading[] = [];
+  const level = (heading: HTMLElement) => Number(heading.dataset.noteHeadingLevel || heading.tagName[1]);
   function members(heading: HTMLElement) {
     const nodes: Element[] = [];
     // The offline Markdown renderer may wrap consecutive blocks in .prose.
@@ -19,7 +20,7 @@ export function noteOutline(
       node;
       node = node.nextElementSibling
     ) {
-      if (node.matches(headingSelector) && node.tagName <= heading.tagName)
+      if (node.matches(headingSelector) && level(node as HTMLElement) <= level(heading))
         break;
       nodes.push(node);
     }
@@ -63,7 +64,7 @@ export function noteOutline(
       .map((element) => ({
         element,
         text: element.textContent?.trim() || "",
-        depth: Number(element.dataset.noteHeadingLevel || element.tagName[1]),
+        depth: level(element),
       }));
     if (preview)
       for (const { element } of headings) {

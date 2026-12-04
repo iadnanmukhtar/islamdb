@@ -2,7 +2,7 @@ import { renderAyahMarkers } from "../../../../shared/ayah-markers.js";
 import MarkdownIt from "markdown-it";
 import markdownItFootnote from "markdown-it-footnote";
 import notebookFormatting from "./NotebookFormatting.js";
-import markdownHidden from "./MarkdownHidden.js";
+import markdownHidden from "../../../../shared/markdown-hidden.js";
 import markdownSpacing from "./MarkdownSpacing.js";
 import notebookReferences from "./NotebookReferences.js";
 import notebookWiki from "./NotebookWiki.js";

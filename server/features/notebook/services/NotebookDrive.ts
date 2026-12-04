@@ -1,3 +1,4 @@
+import { inlineImage, mediaIds, mediaUrl } from "../../../../shared/notebook-media.js";
 import crypto from "crypto";
 import createError from "http-errors";
 import Notebook from "./UserNotebook.js";
@@ -198,6 +199,12 @@ function ensureTable() {
       source_key VARCHAR(191) COLLATE utf8mb4_bin NOT NULL,
       PRIMARY KEY(user_uid, source_key)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+      await sql(`CREATE TABLE IF NOT EXISTS user_notebook_media_cleanup (
+        user_uid VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
+        file_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
+        trashed TINYINT NOT NULL DEFAULT 0,
+        PRIMARY KEY(user_uid,file_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
       await sql(`CREATE TABLE IF NOT EXISTS user_notebook_creations (
       user_uid VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
       file_id VARCHAR(128) COLLATE utf8mb4_bin NOT NULL,
@@ -811,6 +818,87 @@ class Store {
     });
     return this.record.folder_id;
   }
+  async uploadMedia(name: string, mimeType: string, bytes: Buffer) {
+    const root = await this.folder();
+    const folders = await this.request<Page>("drive/v3/files", {params: {
+      q: `'${root}' in parents and trashed=false and mimeType='${FOLDER}' and name='attachments'`,
+      fields: "files(id)", orderBy: "createdTime", pageSize: 1
+    }});
+    const folder = folders.data.files[0]?.id || (await this.request("drive/v3/files", {
+      method: "POST", data: {name: "attachments", parents: [root], mimeType: FOLDER}
+    })).data.id;
+    const boundary = "notebook_" + crypto.randomUUID();
+    const metadata = {name, mimeType, parents: [folder], appProperties: {notebook_media_root: root, notebook_media_folder: folder}};
+    const uploaded = await this.request("upload/drive/v3/files", {
+      method: "POST", params: {uploadType: "multipart", fields: "id"},
+      headers: {"Content-Type": "multipart/related; boundary=" + boundary},
+      data: Buffer.concat([Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`), bytes, Buffer.from(`\r\n--${boundary}--\r\n`)])
+    });
+    return {url: mediaUrl(uploaded.data.id), image: inlineImage.test(mimeType)};
+  }
+  async managedMedia(id: string) {
+    if (!/^[\w-]{1,128}$/.test(id)) throw createError(400, "Invalid attachment.");
+    const file = (await this.request(`drive/v3/files/${id}`, {params: {fields: "id,mimeType,appProperties,trashed,parents"}})).data;
+    if (!this.record.folder_id || file.appProperties?.notebook_media_root !== this.record.folder_id ||
+        (!file.trashed && !file.parents?.includes(file.appProperties?.notebook_media_folder || "")))
+      throw createError(404, "Attachment not found.");
+    return file;
+  }
+  async image(id: string) {
+    const file = await this.managedMedia(id);
+    if (file.trashed || !inlineImage.test(file.mimeType)) throw createError(404, "Image unavailable.");
+    const response = await this.request<ArrayBuffer>(`drive/v3/files/${id}`, {params: {alt: "media"}, responseType: "arraybuffer"});
+    return {bytes: Buffer.from(response.data), mimeType: file.mimeType};
+  }
+  async queueMedia(ids: Set<string>) {
+    const rows = [...ids].filter(id => /^[\w-]{1,128}$/.test(id)).map(id => [this.uid, id]);
+    if (rows.length) await sql("INSERT IGNORE INTO user_notebook_media_cleanup(user_uid,file_id) VALUES ?", [rows]);
+  }
+  // Check the underlying Markdown, including files that have not been imported.
+  // Use the just-committed text for the current note because Drive reads can lag a write.
+  async findMediaReferences(source: string, referenced: Set<string>, candidates: string[]) {
+    const currentId = source && await this.mapping(source);
+    let pageToken: string | undefined;
+    do {
+      const page: Page = (await this.request<Page>("drive/v3/files", {params: {
+        q: `'${this.record.folder_id}' in parents and trashed=false`,
+        fields: "nextPageToken,files(id,name,mimeType)", pageSize: 1000, pageToken
+      }})).data;
+      const notes = page.files.filter(file => file.id !== currentId && !file.mimeType.startsWith("application/vnd.google-apps.") &&
+        (file.mimeType === "text/markdown" || /\.md$/i.test(file.name)));
+      for (let start = 0; start < notes.length; start += 5) {
+        if (candidates.every(id => referenced.has(id))) return;
+        await Promise.all(notes.slice(start, start + 5).map(async file => {
+          const result = await this.request<string>(`drive/v3/files/${file.id}`, {params: {alt: "media"}, responseType: "text"});
+          for (const id of mediaIds(result.data)) referenced.add(id);
+        }));
+      }
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+  }
+  async reconcileMedia(source: string, markdown: string) {
+    const referenced = mediaIds(markdown);
+    const candidates = await sql(
+      "SELECT file_id,trashed FROM user_notebook_media_cleanup WHERE user_uid=? AND (trashed=0" +
+        (referenced.size ? " OR file_id IN (?)" : "") + ")",
+      [this.uid, ...(referenced.size ? [[...referenced]] : [])]
+    );
+    const missing = candidates.map(row => row.file_id).filter(id => !referenced.has(id));
+    if (missing.length) await this.findMediaReferences(source, referenced, missing);
+    for (const row of candidates) {
+      const trash = !referenced.has(row.file_id);
+      try {
+        const file = await this.managedMedia(row.file_id);
+        if (Boolean(file.trashed) !== trash && (trash || row.trashed))
+          await this.request(`drive/v3/files/${file.id}`, {method: "PATCH", data: {trashed: trash}});
+        if (trash) {
+          await sql("UPDATE user_notebook_media_cleanup SET trashed=1 WHERE user_uid=? AND file_id=?", [this.uid,row.file_id]);
+          continue;
+        }
+      } catch (error) { if (statusCode(error) !== 404) throw error; }
+      await sql("DELETE FROM user_notebook_media_cleanup WHERE user_uid=? AND file_id=?", [this.uid,row.file_id]);
+    }
+  }
   async mapping(source: string): Promise<string | undefined> {
     return (
       await sql(
@@ -1187,11 +1275,19 @@ class Store {
       ...(await prepareFrontmatter(body, previous || {})),
       created_at: previous?.created_at || new Date().toISOString(),
     };
+    const kept = mediaIds(note.markdown);
+    const removed = mediaIds(previous?.markdown || "");
+    if (Array.isArray(body.removed_media)) for (const id of body.removed_media) {
+      if (typeof id === "string") removed.add(id);
+    }
+    for (const id of kept) removed.delete(id);
     if (previous) {
       await recordCreation(this.uid, previous._id);
       // A retry after a successful upload with a lost response needs no rewrite.
       if (revision(note) === previous.revision && !previous.needsChecksum) {
         await indexAttachments(this.uid, previous);
+        await this.queueMedia(removed);
+        await this.reconcileMedia(source, note.markdown);
         return previous;
       }
       if (
@@ -1230,6 +1326,7 @@ class Store {
       );
     }
     fileId ||= await this.reserve(source);
+    await this.queueMedia(removed);
     let uploaded;
     for (let attempt = 0; ; ++attempt) {
       try {
@@ -1247,6 +1344,7 @@ class Store {
     // or observe Drive's metadata churn, leaving the editor with an old revision.
     await recordCreation(this.uid, fileId);
     await indexAttachments(this.uid, note);
+    await this.reconcileMedia(source, note.markdown);
     return {
       ...note,
       version: uploaded.version,
@@ -1257,7 +1355,7 @@ class Store {
       ...Notebook.privatePreview(note.markdown, note.tags),
     };
   }
-  async remove(source: string, version: unknown, contentRevision: unknown) {
+  async remove(source: string, version: unknown, contentRevision: unknown, draftMedia: unknown) {
     let note = await this.get(source);
     if (
       !note ||
@@ -1266,6 +1364,9 @@ class Store {
         : note.version !== version)
     )
       throw conflict();
+    const removed = mediaIds(note.markdown);
+    if (Array.isArray(draftMedia)) for (const id of draftMedia) if (typeof id === "string") removed.add(id);
+    await this.queueMedia(removed);
     await recordCreation(this.uid, note._id);
     for (let attempt = 0; ; ++attempt) {
       if (!note._etag)
@@ -1283,6 +1384,7 @@ class Store {
           source_key: source,
           attachments: [],
         });
+        await this.reconcileMedia(source, "");
         return;
       } catch (err) {
         if (statusCode(err) !== 409 || attempt >= 2) throw err;
@@ -1320,9 +1422,10 @@ async function remove(
   source: string,
   version: unknown,
   contentRevision: unknown,
+  draftMedia?: unknown,
 ) {
   return locked(uid, async () =>
-    (await clientFor(uid)).remove(source, version, contentRevision),
+    (await clientFor(uid)).remove(source, version, contentRevision, draftMedia),
   );
 }
 async function list(uid: string, offset = 0, query = "", tag = "") {
@@ -1543,6 +1646,14 @@ async function exportZip(uid: string) {
   return zip.toBufferPromise();
 }
 export default {
+  uploadMedia: (uid: string, name: string, type: string, bytes: Buffer) =>
+    locked(uid, async () => (await clientFor(uid)).uploadMedia(name,type,bytes)),
+  image: async (uid: string, id: string) => (await clientFor(uid)).image(id),
+  discardMedia: (uid: string, id: string) => locked(uid, async () => {
+    const store = await clientFor(uid);
+    await store.queueMedia(new Set([id]));
+    await store.reconcileMedia("", "");
+  }),
   ensureTable,
   shadowClient: (uid: string) => clientFor(uid, true),
   connectionStatus,
