@@ -19,18 +19,10 @@ type Row = Omit<import("mysql2").RowDataPacket, "constructor">;
 type Work = Row;
 interface Range {surah:number; startAyah:number; endAyah:number}
 interface Ayah {surah:number; ayah:number}
-interface Options {editMode?:boolean; includeEmpty?:boolean; bracketedFootnotes?:boolean; quranBackticks?:boolean; footnoteIdPrefix?:string; englishQuotationMarks?:boolean; markArabicOnlyBlocks?:boolean; includeZero?:boolean}
+interface Options {editMode?:boolean; includeEmpty?:boolean; bracketedFootnotes?:boolean; footnoteIdPrefix?:string; englishQuotationMarks?:boolean; markArabicOnlyBlocks?:boolean; includeZero?:boolean}
 interface Footnote {label:string; lines:string[]}
 type Translation = ReturnType<typeof localCommentaryLanguageMetadata> & {text?:string; footnotes?:string};
-let md: ReturnType<typeof ContentMarkdown.create>, quranBacktickMd: typeof md;
-function rendererFor(backticks: boolean | undefined) {
-  if (!backticks) return md ||= ContentMarkdown.create({propheticSpeech:true});
-  if (!quranBacktickMd) {
-    quranBacktickMd = ContentMarkdown.create({propheticSpeech:true});
-    Object.assign(quranBacktickMd.renderer.rules, {code_inline:renderQuranBacktickToken, code_block:renderQuranBacktickBlock, fence:renderQuranBacktickBlock});
-  }
-  return quranBacktickMd;
-}
+let md: ReturnType<typeof ContentMarkdown.create>;
 
 function visibleTafsirsSync(): Work[] {
   if (Array.isArray(runtime.tafsirCarouselBooks))
@@ -430,8 +422,7 @@ async function remoteTafsirEntries(book: Work, surah: number, ayah: number) {
     ? markArabicOnlyBlocks(namespaceFootnoteIds(text, commentaryFootnoteIdPrefix(book.alias, startAyah)))
     : renderCommentaryText(text, '', format, {
       bracketedFootnotes: book.lang === 'ar',
-      footnoteIdPrefix: commentaryFootnoteIdPrefix(book.alias, startAyah),
-      quranBackticks: book.lang === 'en'
+      footnoteIdPrefix: commentaryFootnoteIdPrefix(book.alias, startAyah)
     });
   return [{
     surah: surah,
@@ -787,7 +778,7 @@ async function localCommentaryRowsFromDb(src: string, surah: number, ayahFrom: n
     SELECT
       hc.id,
       hc.lastmod,
-      bc.format,
+      bc.format, bc.type AS commentary_type,
       hc.surah,
       hc.ayahFrom,
       hc.ayahTo,
@@ -822,6 +813,7 @@ function addMissingEditableCommentaryRows(rows: Row[], book: Work, surah: number
       continue;
     rows.push({
       format: book.format || 'md',
+      commentary_type: book.type,
       id: newCommentaryId(book.alias, surah, ayah, ayah),
       surah: surah,
       ayahFrom: ayah,
@@ -888,7 +880,7 @@ function renderLocalCommentaryResult(row: Row, editMode: boolean | undefined, la
   const arabic = renderLocalCommentaryArabicContent(row, editMode, src);
   const english = editMode
     ? renderEditableCommentaryLanguage(row, 'en', src)
-    : renderCommentaryText(row.text_en, row.footnotes_en, commentaryFormat(row.format, 'en'), { footnoteIdPrefix: footnoteIdPrefix, quranBackticks: true });
+    : renderCommentaryText(row.text_en, row.footnotes_en, commentaryFormat(row.format, 'en'), { footnoteIdPrefix: footnoteIdPrefix });
   if (arabic && english) {
     return {
       html: renderLocalCommentaryPair(arabic, english, localCommentaryLanguageMetadata('en')),
@@ -919,7 +911,7 @@ function renderLocalCommentaryLanguage(row: Row, editMode: boolean | undefined, 
       lang === 'en' ? row.text_en : row.text,
       lang === 'en' ? row.footnotes_en : row.footnotes,
       commentaryFormat(row.format, lang),
-      { bracketedFootnotes: lang === 'ar', footnoteIdPrefix: commentaryFootnoteIdPrefix(src, row.id), quranBackticks: lang === 'en' }
+      { bracketedFootnotes: lang === 'ar', footnoteIdPrefix: commentaryFootnoteIdPrefix(src, row.id) }
     );
   if (!content)
     return '';
@@ -952,7 +944,6 @@ function renderLocalCommentaryTranslationContent(row: Row, editMode: boolean | u
     commentaryFormat(row.format, 'en'),
     {
       footnoteIdPrefix: commentaryFootnoteIdPrefix(src, `${row.id}-${translation.code}`),
-      quranBackticks: true,
       markArabicOnlyBlocks: translation.code === 'en'
     }
   );
@@ -978,6 +969,8 @@ function renderEditableCommentaryLanguage(row: Row, lang: string, src: string) {
   const format = commentaryFormat(row.format, lang);
   const text = row[`text${suffix}`];
   const footnotes = row[`footnotes${suffix}`];
+  if (row.commentary_type === "tafsir")
+    return renderEditableCommentaryField(row.id, `text${suffix}`, text, format, lang, src);
   return [
     renderEditableCommentaryField(row.id, `text${suffix}`, text, format, lang, src, footnotes),
     renderEditableCommentaryField(row.id, `footnotes${suffix}`, footnotes, format, lang, src)
@@ -995,7 +988,7 @@ function renderEditableCommentaryField(id: string | number, column: string, text
     return `<div ${attrs} data-markdown-source="${escapeHtml(value)}" data-markdown-empty-html="${escapedPlaceholder}"><span class="quran-tafsir-footnotes-edit-label">${escapeHtml(label)}</span></div>`;
   }
   if (format === 'md')
-    return `<div ${attrs} data-markdown-source="${escapeHtml(value)}" data-markdown-empty-html="${escapedPlaceholder}">${renderCommentaryText(value, previewFootnotes, format, { bracketedFootnotes: lang === 'ar', footnoteIdPrefix: commentaryFootnoteIdPrefix(src, id), quranBackticks: lang === 'en' }) || escapedPlaceholder}</div>`;
+    return `<div ${attrs} data-markdown-source="${escapeHtml(value)}" data-markdown-empty-html="${escapedPlaceholder}">${renderCommentaryText(value, previewFootnotes, format, { bracketedFootnotes: lang === 'ar', footnoteIdPrefix: commentaryFootnoteIdPrefix(src, id) }) || escapedPlaceholder}</div>`;
   return `<textarea ${attrs} rows="12" placeholder="${escapedPlaceholder}">${escapeHtml(value)}</textarea>`;
 }
 
@@ -1026,7 +1019,7 @@ function renderCommentaryText(text: string, footnotes: string, format: string, o
     content = bracketedFootnotesToMarkdown(content);
   if (format === 'html')
     return maybeMarkArabicOnlyBlocks(namespaceFootnoteIds(content, options.footnoteIdPrefix), options);
-  const renderer = rendererFor(options.quranBackticks);
+  const renderer = md ||= ContentMarkdown.create({propheticSpeech:true});
   const html = ContentMarkdown.finish(renderer.render(content), content);
   return maybeMarkArabicOnlyBlocks(namespaceFootnoteIds(html, options.footnoteIdPrefix), options);
 }
@@ -1068,24 +1061,9 @@ function stripPageMarkers(text: string) {
     .trim();
 }
 
-function renderQuranBacktickToken(tokens: import("markdown-it/lib/token.mjs").default[], idx: number) {
-  return quranBacktickSpan(tokens[idx].content);
-}
-
-function renderQuranBacktickBlock(tokens: import("markdown-it/lib/token.mjs").default[], idx: number) {
-  const content = (tokens[idx].content || '').replace(/\n+$/g, '');
-  if (!content)
-    return '';
-  return `<p>${content.split(/\n+/).map(quranBacktickSpan).join('<br>')}</p>\n`;
-}
-
-function quranBacktickSpan(text: string) {
-  return `<span class="quran-tafsir-backtick quran-hafs" lang="ar" dir="rtl">${rendererFor(false).utils.escapeHtml(text)}</span>`;
-}
-
 function bracketedFootnotesToMarkdown(content: string) {
   const notes: string[] = [];
-  const text = (content || '').replace(/(?:\\\[|\[)(?:\\\[|\[)([\s\S]*?)(?:\\\]|\])(?:\\\]|\])/g, function (match, note) {
+  const text = (content || '').replace(/(?:\\\[|\[)(?:\\\[|\[)(?!\^)([\s\S]*?)(?:\\\]|\])(?:\\\]|\])/g, function (match, note) {
     note = note.trim();
     if (!note)
       return '';

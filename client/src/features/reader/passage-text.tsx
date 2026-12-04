@@ -1,3 +1,4 @@
+import { installInlineArabic } from "../../../../shared/markdown-inline-arabic";
 import { configureFootnotes } from "../../shared/markdown-footnotes";
 import MarkdownIt from "markdown-it";
 import { installHistoryMarkdown } from "./history-markdown";
@@ -7,7 +8,7 @@ import footnote from "markdown-it-footnote";
 import { Show } from "solid-js";
 import { FormattedBody } from "../../shared/formatted-body";
 import { Markdown } from "../../shared/text";
-const md = new MarkdownIt({ breaks: true, html: false }).use(footnote);
+const md = new MarkdownIt({ breaks: true, html: false }).use(footnote).use(installInlineArabic);
 installHistoryMarkdown(md);
 installHistoryVideoPreview(md);
 const rules = md.renderer.rules;
@@ -18,7 +19,7 @@ for (const type of ["em_open", "em_close"] as const) {
   };
 }
 configureFootnotes(md);
-const translationMarkdown = new MarkdownIt({ html: true, breaks: true }).use(footnote);
+const translationMarkdown = new MarkdownIt({ html: true, breaks: true }).use(footnote).use(installInlineArabic);
 configureFootnotes(translationMarkdown);
 // Split the inline reading text from its endnotes while keeping paired marker IDs.
 export function passageFragments(body: string, notes: string, prefix: string) {

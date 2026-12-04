@@ -213,7 +213,7 @@ async function commentaryJoin(alias = 'bc', passageAlias = 'hc') {
 
 async function commentaryBookByAlias(alias: string) {
 	var rows = await runtime.query(`
-		SELECT id, alias, source, hidden, content_lastmod, lastmod
+		SELECT id, alias, type, source, hidden, content_lastmod, lastmod
 		FROM books
 		WHERE alias=${runtime.dbPool.escape(alias)}
 			AND source='local'

@@ -70,13 +70,6 @@ function create({ references = false, footnotePrefix = '', propheticSpeech = tru
   }
   notebookHtml(markdown, renderArabicText);
   markdown.renderer.rules.text = (tokens, index) => renderAyahMarkers(tokens[index].content, value => renderArabicText(value, tokens[index].meta?.notebookUnderline));
-  markdown.renderer.rules.code_inline = (tokens, index) => {
-    const text = tokens[index].content;
-    const hasArabic = /\p{Script_Extensions=Arabic}/u.test(text);
-    return hasArabic
-      ? `<code dir="auto" class="notebook-arabic">${renderArabicText(text)}</code>`
-      : `<code>${markdown.utils.escapeHtml(text)}</code>`;
-  };
   // Direction is determined independently for each block, including mixed-language notes.
   markdown.core.ruler.push('notebook_direction', state => {
     const blocks: {token: typeof state.tokens[number]; text: string}[] = [];

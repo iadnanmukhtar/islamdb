@@ -270,3 +270,8 @@ input:focus-visible {
   color: var(--bs-secondary-color);
   font: var(--ux-light-weight) var(--ux-caption-size)/1.5 var(--ux-font-ui);
 }
+
+.markdown-inline-arabic[lang="ar"] {
+  font-family: Kitab, serif;
+  unicode-bidi: isolate;
+}

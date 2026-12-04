@@ -1,3 +1,4 @@
+import { installInlineArabic } from "./markdown-inline-arabic.js";
 import type MarkdownIt from "markdown-it";
 import { parallelRow } from "./markdown-parallel.js";
 import markdownItDeflist from "markdown-it-deflist";
@@ -8,6 +9,7 @@ import markdownItSup from "markdown-it-sup";
 import markdownCallouts from "./markdown-callouts.js";
 
 export default function configureNotebookFormatting(markdown: InstanceType<typeof MarkdownIt>) {
+  installInlineArabic(markdown);
   markdown.set({ linkify: true });
   markdown.use(markdownItDeflist);
   markdown.use(markdownItTaskLists);

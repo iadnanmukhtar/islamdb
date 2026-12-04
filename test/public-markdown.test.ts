@@ -28,3 +28,16 @@ test("hadith and sharh use the public document grammar and keep authored source 
   assert.equal($(".footnote-backref").length, 2);
   assert.ok(!$.text().includes("Private drafting text"));
 });
+
+test("Arabic backticks use the Arabic text font across public Markdown and tafsir", async () => {
+  const {default: tafsir} = await import("../server/features/quran/services/Tafsir.js");
+  const source = "Say `أَعُوذُ` or `word قال <img>`. Use `echo` here.\n\n```\nقال\n```";
+  for (const rendered of [markdown.renderPublic(source), tafsir.renderCommentaryText(source, "", "md")]) {
+    const $ = load(rendered, null, false);
+    assert.deepEqual($("span.markdown-inline-arabic[lang=ar]").map((_, el) => $(el).text()).get(), ["أَعُوذُ", "قال"]);
+    assert.equal($("p code").text(), "echo");
+    assert.equal($("pre code").text().trim(), "قال");
+    assert.equal($("img").length, 0);
+    assert.ok($("p").text().includes("word قال <img>"));
+  }
+});

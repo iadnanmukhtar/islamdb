@@ -54,7 +54,6 @@ export async function editCommentary(
   }
   if (col === "text" && status.value != null)
     status.value = Utils.normalizeArabicHonorifics(String(status.value))
-      .replace(/[ \t]{2,}/g, " ")
       .trim();
   const commentaryId =
     ids[0] === "new-commentary"
@@ -71,6 +70,7 @@ export async function editCommentary(
       col,
       status,
       commentary.format,
+      commentary.commentary_type,
     );
     message =
       ids[0] === "new-commentary"
@@ -140,8 +140,11 @@ async function updateCommentaryWithRenumberedFootnotes(
   col: string,
   status: CommentaryEdit,
   format: string,
+  type: string,
 ) {
-  if (commentaryFormat(format, col.endsWith("_en") ? "en" : "ar") !== "md") {
+  if (type === "tafsir" && col.startsWith("footnotes"))
+    throw createError(400, "Put tafsir footnote definitions in the passage text.");
+  if (type === "tafsir" || commentaryFormat(format, col.endsWith("_en") ? "en" : "ar") !== "md") {
     status.commentaryValues = { [col]: status.value };
     return write(`UPDATE hadiths_commentary
       SET ${col}=${sql(status.value)}, lastmod=CURRENT_TIMESTAMP()
@@ -234,6 +237,9 @@ async function createLocalCommentaryPassage(
 
   const book = await Books.commentaryBookByAlias(alias);
   if (!book) throw createError(404, "Local commentary book not found");
+
+  if (book.type === "tafsir" && col.startsWith("footnotes"))
+    throw createError(400, "Put tafsir footnote definitions in the passage text.");
 
   const quranAyah = (
     await runtime.query(`

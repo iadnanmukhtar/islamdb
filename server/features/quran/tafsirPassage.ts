@@ -50,7 +50,6 @@ export async function tafsirPassage(
             work.format || "md",
             {
               bracketedFootnotes: lang === "ar",
-              quranBackticks: lang === "en",
               footnoteIdPrefix:
                 "tafsir-" +
                 work.alias +

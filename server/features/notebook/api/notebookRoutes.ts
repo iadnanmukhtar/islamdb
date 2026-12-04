@@ -189,12 +189,12 @@ router.post('/auto-expand', async (req, res, next) => {
 });
 // The admin editor uses the same renderer as published source content.
 router.post('/content-preview', (req, res) => {
-  const { markdown, commentary, englishQuotationMarks, quranBackticks, bracketedFootnotes, footnotes, prefix } = req.body || {};
+  const { markdown, commentary, englishQuotationMarks, bracketedFootnotes, footnotes, prefix } = req.body || {};
   if (typeof markdown !== 'string' || markdown.length > 1000000)
     return res.status(400).json({ error: 'Invalid Markdown.' });
   const html = commentary
     ? tafsir.renderCommentaryText(markdown, typeof footnotes === 'string' ? footnotes : '', 'md', {
-      englishQuotationMarks: englishQuotationMarks === true, quranBackticks: quranBackticks === true,
+      englishQuotationMarks: englishQuotationMarks === true,
       bracketedFootnotes: bracketedFootnotes === true,
       footnoteIdPrefix: typeof prefix === 'string' ? prefix.replace(/[^a-zA-Z0-9_-]/g, '') : 'content-preview'
     })

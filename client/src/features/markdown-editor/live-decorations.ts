@@ -1,3 +1,4 @@
+import { hasInlineArabic } from "../../../../shared/markdown-inline-arabic";
 import { isNamedFootnote } from "../../../../shared/notebook-footnote-labels.js";
 import { createComponent } from "solid-js";
 import { render as mountComponent } from "solid-js/web";
@@ -430,7 +431,7 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
         em: "em",
         highlight: "mark",
         del: "s",
-        codespan: "code",
+        codespan: hasInlineArabic(t.text || "") ? "span" : "code",
         superscript: "sup",
         subscript: "sub",
         link: "span",

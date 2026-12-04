@@ -162,7 +162,7 @@ function target(kind: string, id: string) {
   const item = table === "hadiths";
   const joins = explanation
     ? sharhJoin
-    : item
+    : item || kind === "commentary"
       ? "JOIN books b ON b.id=s.bookId"
       : "";
   const owner =
@@ -173,14 +173,18 @@ function target(kind: string, id: string) {
       : kind === "item"
         ? " AND b.type IN ('hadith','sirah','history')"
         : "";
-  const select = `SELECT ${fields.map((f) => "s." + f).join(",")},${owner} ownerId
+  const select = `SELECT ${fields.map((f) => "s." + f).join(",")},${owner} ownerId${kind === "commentary" ? ", b.type AS commentaryType" : ""}
     FROM ${table} s ${joins} WHERE s.id=?${condition}`;
   return { table, fields, select };
 }
 contentEditing.get(route, async (req, res) => {
   const { kind, id } = req.params;
   const { select } = target(kind, id);
-  const { ownerId, ...fields } = required((await rows(select, [id]))[0]);
+  const { ownerId, commentaryType, ...fields } = required((await rows(select, [id]))[0]);
+  if (commentaryType === "tafsir") {
+    delete fields.footnotes;
+    delete fields.footnotes_en;
+  }
   res.json({ fields });
 });
 contentEditing.patch(route, async (req, res) => {
@@ -220,6 +224,8 @@ contentEditing.patch(route, async (req, res) => {
     );
     const record = required(records[0]);
     quranHeading = kind === "heading" && Number(record.ownerId) === 0;
+    if (record.commentaryType === "tafsir" && changes.some(c => c.field.startsWith("footnotes")))
+      throw new HttpError(400, "Put tafsir footnote definitions in the passage text.");
     const writes = changes.filter((c) => record[c.field] !== c.value);
     if (writes.some((c) => record[c.field] !== c.original))
       throw new HttpError(
@@ -227,7 +233,7 @@ contentEditing.patch(route, async (req, res) => {
         "Another editor changed this field. Copy your draft before reopening the editor.",
       );
     if (writes.length) {
-      if (kind === "commentary") {
+      if (kind === "commentary" && record.commentaryType !== "tafsir") {
         const [owners] = await conn.execute<RowDataPacket[]>(
           "SELECT format FROM books WHERE id=?",
           [record.ownerId],

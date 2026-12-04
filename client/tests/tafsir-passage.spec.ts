@@ -13,8 +13,9 @@ for (const width of [390, 1440]) {
       ["ibn-kathir", 138],
       ["tabari", 45],
     ] as const) {
-      await page.goto("/quran/tafsir/" + work + "/quran:1:1");
-      const passage = page.locator(".tafsir-passage").first();
+      const path = "/quran/tafsir/" + work + "/quran:1:1";
+      await page.goto(path);
+      const passage = page.locator(`.tafsir-passage[data-passage-url="${path}"]`);
       await expect(passage.locator(".tafsir-source-ayahs > a")).toHaveAttribute(
         "href",
         "/quran:1:1",

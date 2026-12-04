@@ -18,7 +18,7 @@ export function cachedReader<T>(
   build: () => Promise<T>,
 ): Promise<T> {
   const request = queryRequest.getStore();
-  const address = ["reader-v2", ...identity];
+  const address = ["reader-v3", ...identity];
   if (request?.flushKeys) {
     request.flushKeys.add(corpusKey(address, true));
     request.flushKeys.add(corpusKey(address, false));

@@ -9,9 +9,8 @@ import {
   onCleanup,
   onMount,
 } from "solid-js";
-import { marked } from "marked";
 import { json, load, type Row } from "../../shared/data";
-import { html } from "../../shared/text";
+import { html, sourceMarkdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { shareRows, shareVerseText } from "../quran/share-rows";
 import { devicePreferences } from "../settings/preferences";
@@ -22,7 +21,7 @@ function EditableBody(p: { source: string; editing: boolean }) {
   const incomingText = createMemo(() => p.source);
   let source = "";
   function render() {
-    node.innerHTML = html(marked.parse(source, { async: false }) as string);
+    node.innerHTML = html(sourceMarkdown.parse(source, { async: false }) as string);
   }
   createEffect(() => {
     source = incomingText();

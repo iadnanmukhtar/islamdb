@@ -37,15 +37,18 @@ const TYPES = Object.freeze({
 
 async function revise(type: keyof typeof TYPES, value: unknown, options: Options = {}) {
 	
-	const definition = TYPES[type];
+	let definition: Definition = TYPES[type];
 	const id = Number(value);
 	if (!definition || !Number.isSafeInteger(id) || id <= 0)
 		throw createError(400, 'Invalid content revision target');
 	const source = await load(type, id);
 	if (!source)
 		throw createError(404, 'Content revision target not found');
+	if (source.commentary_type === "tafsir")
+		definition = { ...definition, fields: ["text", "text_en"] };
 	const result = await requestRevision(source, definition, options);
-	const fields = normalizeMarkdownFootnotes(definition, normalizedFields(definition.fields, result));
+	const revised = normalizedFields(definition.fields, result);
+	const fields = source.commentary_type === "tafsir" ? revised : normalizeMarkdownFootnotes(definition, revised);
 	validateRevision(source, definition, fields);
 	const columns = definition.fields.map(field => field + "=?");
   const values = definition.fields.map(field => fields[field]);
@@ -91,7 +94,7 @@ async function load(type: keyof typeof TYPES, id: number) {
 		const join = await Books.commentaryJoin('bc', 'hc');
 		return (await runtime.query(`SELECT hc.id, hc.text, hc.text_en, hc.footnotes, hc.footnotes_en,
 			hc.surah, hc.ayahFrom, hc.ayahTo, ${join.bookIdSelect},
-			bc.alias AS book_alias, bc.shortName AS book_name, bc.shortName_en AS book_name_en,
+			bc.type AS commentary_type, bc.alias AS book_alias, bc.shortName AS book_name, bc.shortName_en AS book_name_en,
 			bc.author, bc.author_en
 			FROM ${join.from} ${join.join}
 			WHERE hc.id=${id} AND bc.source='local' AND ${join.typePredicate} LIMIT 1`))[0];
@@ -129,6 +132,9 @@ async function requestRevision(source: RowDataPacket, definition: Definition, op
 }
 
 function buildMessages(source: RowDataPacket, definition: Definition) {
+	const footnoteStorage = source.commentary_type === "tafsir"
+		? "Place all definitions, including those containing Markdown links, at the end of their language's passage body. Preserve existing labels and repeated references."
+		: "A short inline footnote may use ^[Note text], and an inline footnote containing a link may use [^[Label](https://example.com)]. Keep definitions in the matching footnotes field when supplied, otherwise at the end of the corresponding text or intro field.";
 	const fieldText = definition.fields.map(field => `${field}:\n${Utils.trimToEmpty(source[field])}`).join('\n\n');
 	const range = source.surah ? `${source.surah}:${source.ayahFrom}${Number(source.ayahTo) > Number(source.ayahFrom) ? `-${source.ayahTo}` : ''}` : '';
 	return [{
@@ -140,8 +146,8 @@ When Arabic exists, revise it faithfully and create or revise the English field 
 Identify explicit or unmistakable Quran quotations and Quranic phrases. In Arabic surround their wording with Quran verse marks like ﴿النص﴾. In English retain standard English double quotation marks like "text"; do not use ﴿...﴾ in English. Add a missing Quran reference when the surah and ayah can be identified confidently; never guess. Format its Markdown link as ([Āl ʿImrān 3:29](https://quran.islamunlocked.com/quran:3:29)) in English and ([آل عمران ٣:٢٩](https://quran.islamunlocked.com/quran:3:29)) in Arabic. Use the correct localized surah name and digits in the label, and ASCII digits in the URL.
 Identify quoted hadith wording. In Arabic surround it with guillemets like «النص». In English retain standard English double quotation marks like "text"; do not use «...» in English. Link every identifiable hadith citation in Markdown, for example ([Muslim 2985](https://hadithunlocked.com/muslim:2985)) in English and ([مسلم ٢٩٨٥](https://hadithunlocked.com/muslim:2985)) in Arabic. Use the canonical Hadith Unlocked alias and ASCII reference in the URL. Do not manufacture a hadith reference when the collection and number cannot be established confidently.
 Convert existing plain-text Quran and hadith references to those links. Do not change an already correct link target. Do not put the quoted verse or hadith itself inside the citation link.
-Keep Quran and hadith citation links inline in parentheses unless the source intentionally places the citation in a footnote. Preserve linked inline footnotes in the form [^[Dhāriyāt 51:56–57](https://quran.islamunlocked.com/quran:51:56-57)].
-Preserve existing Markdown footnote references and definitions. When an editorial or source note belongs in a footnote, use standard Markdown footnote syntax in the matching language, with a reference such as [^1] and a definition such as [^1]: Note text. A short inline footnote may use ^[Note text], and an inline footnote containing a link may use [^[Label](https://example.com)]. Keep Arabic and English footnote numbering independently sequential. For fields without a separate footnotes field, keep the definitions at the end of the corresponding text or intro field. For tafsir fields with separate footnotes and footnotes_en fields, keep the definitions in the matching footnotes field. Do not invent footnotes.
+Keep Quran and hadith citation links inline in parentheses unless the source intentionally places the citation in a footnote.
+Preserve existing Markdown footnote references and definitions. When an editorial or source note belongs in a footnote, use standard Markdown footnote syntax in the matching language, with a reference such as [^1] and a definition such as [^1]: Note text. Keep Arabic and English footnotes independent. ${footnoteStorage} Do not invent footnotes.
 Use ﷺ, ؓ, ᴿᴬ, and ﷻ according to the language and context. In English personal names use b. and bt. rather than ibn/bin and bint.`
 	}, {
 		role: 'user',

@@ -73,6 +73,17 @@ export default function Page() {
         <Match when={!new URLSearchParams(loc.search).has("q") && path().match(/^\/quran\/translations\/(?:quran:|passage:)?(\d+)[:/](\d+)\/?$/)}>
           {match => <QuranTranslations reference={match()[1] + ":" + match()[2]}/>}
         </Match>
+        <Match when={path().match(/^\/quran\/(\d+)$/)}>
+          {match => {
+            const chapter = Number(match()[1]);
+            if (chapter < 1 || chapter > 114)
+              return <section><HttpStatusCode code={404} /><h1>Unknown Quran chapter</h1></section>;
+            const target = "/quran/" + chapter + "/1" + loc.search;
+            return isServer ? <>
+              <HttpStatusCode code={301} /><HttpHeader name="Location" value={target} />
+            </> : <Navigate href={target + loc.hash} />;
+          }}
+        </Match>
         <Match when={studyAddress(path()) && !new URLSearchParams(loc.search).has("q")}><QuranStudyPage/></Match>
         <Match when={path() === "/quran/page"}>
           <HttpHeader name="Cache-Control" value="private, no-store" />

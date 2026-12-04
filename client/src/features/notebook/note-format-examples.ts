@@ -51,6 +51,7 @@ export const formatTopics: FormatTopic[] = [
   {name:"Tables & code", icon:"list-ol", examples:[
     {name:"Table alignment", source:"| Source | Volume | Page |\n| :--- | :---: | ---: |\n| Edition A | II | 42 |\n| Edition B | III | 108 |",hint:"Place colons on the left, both sides or right of a separator. Escape a literal pipe in a cell with a backslash."},
     {name:"Definition lists", source:"Isnād\n: A chain of transmission.\n\nMatn\n: The text of a report."},
+    {name:"Inline Arabic", source:"The word `أَعُوذُ` means “I seek refuge.”", hint:"Wrap Arabic in backticks to use the standard Arabic font within a sentence."},
     {name:"Inline code and escapes", source:"`literal text` · ``a`b`` · \\*asterisks\\* · \\|\\|"},
     {name:"Fenced and indented code", source:'```json\n{"volume": 2, "page": 42}\n```',hint:"Use matching backtick or tilde fences. Add a language for highlighting, or start a new paragraph and indent each line by four spaces (two Tab presses) for plain code."}
   ]},

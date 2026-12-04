@@ -1,3 +1,4 @@
+import { hasInlineArabic, inlineArabicHtml } from "../../../shared/markdown-inline-arabic";
 import { mediaId } from "../../../shared/notebook-media";
 import { renderAyahMarkers } from "../../../shared/ayah-markers";
 import { Show } from "solid-js";
@@ -56,6 +57,10 @@ export function html(value: string, article = false, privateNote = false, underT
         frame.tag === "input" && frame.attribs.type !== "checkbox",
     }),
     transformTags: {
+      // Saved previews from the previous renderer wrap Arabic runs in inline code.
+      code: (tagName, attribs) => attribs.class === "notebook-arabic"
+        ? {tagName: "span", attribs: {dir: "auto"}}
+        : {tagName, attribs},
       ...(prefix && {"*": (tagName: string, attribs: Record<string,string>) => {
         // Locally generated anchors can recur in a feed, a print dialog, or
         // two copies of a report. Preserve external links and authored IDs.
@@ -82,6 +87,7 @@ export function html(value: string, article = false, privateNote = false, underT
     },
     allowedAttributes: {
       ...(!article && {
+        span: [{name: "class", values: ["markdown-inline-arabic"]}],
         em: [{ name: "class", values: ["source-prophetic-speech"] }],
         i: [{ name: "class", values: ["source-italic"] }],
       }),
@@ -101,6 +107,9 @@ export function html(value: string, article = false, privateNote = false, underT
 // Match the emphasis convention used by Community and notebook Markdown.
 export const sourceMarkdown = new Marked({
   renderer: {
+    codespan({text}) {
+      return hasInlineArabic(text) ? inlineArabicHtml(text, escapeHtml) : false;
+    },
     text(token) {
       if (("tokens" in token && token.tokens) || !/\p{Script_Extensions=Arabic}/u.test(token.text)) return false;
       return Renderer.prototype.text.call(this, token).replace(arabicRuns, '<span lang="ar">$&</span>');
