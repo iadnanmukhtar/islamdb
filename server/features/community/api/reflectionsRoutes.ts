@@ -24,7 +24,7 @@ interface Config {
 }
 type Email = SourceFields & {user: ReturnType<typeof buildCommentUser>; text:string};
 type VoteEmail = SourceFields & {voter:AccountProfile; direction:"up"|"down"; text:string;row:Reflection;commentId:Id};
-import Markdown from "../../notebook/services/ContentMarkdown.js";
+import contentMarkdown from "../../notebook/services/ContentMarkdown.js";
 
 import notificationEmail from "../services/NotificationEmail.js";
 import userAvatar from "../../account/services/UserAvatar.js";
@@ -438,7 +438,7 @@ function createReflectionRouter(config: Config) {
       ...config.responseFields(row),
       parentId: row.parentId,
       text: deleted ? '' : row.text,
-      html: deleted ? '' : Markdown.render(row.text, { footnoteIdPrefix: `reflection-${config.table}-${row.id}` }),
+      html: deleted ? '' : contentMarkdown.renderPublic(row.text, `reflection-${config.table}-${row.id}`),
       deleted,
       ts: row.createdAt,
       upVote: deleted ? 0 : (vote.upVote || row.up_vote || 0),
@@ -455,7 +455,7 @@ function createReflectionRouter(config: Config) {
       id: row.id,
       parentId: row.parentId,
       text: row.text,
-      html: Markdown.render(row.text, { footnoteIdPrefix: `reflection-${config.table}-${row.id}` }),
+      html: contentMarkdown.renderPublic(row.text, `reflection-${config.table}-${row.id}`),
       deleted: false,
       ts: row.createdAt,
       upVote: vote.upVote || row.up_vote || 0,

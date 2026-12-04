@@ -213,6 +213,10 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .community-article-excerpt .notebook-arabic { font:inherit; font-family:Kitab,serif; font-size:calc(1.45 * var(--ux-body-size)); }
 :is(.community-reading-body,.notebook-live-editor) .notebook-arabic { font-family:Kitab,serif; font-size:1.45em; line-height:1lh; }
 .community-reading-body [dir="ltr"] .notebook-arabic { vertical-align:top; }
+/* Arabic corpus columns already use the reader's Arabic text size. */
+.content-markdown:lang(ar) .notebook-arabic { font-size:inherit; }
+.content-markdown:lang(ar) .source-prophetic-speech { font-style:normal; }
+body :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) :is(strong,b) { font-weight:800; }
 :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) code:not(pre code) { color:inherit; }
 :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) .source-prophetic-speech { font-style:italic; color:var(--c-speech,#1b7b00); }
 :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) .source-prophetic-speech :is(.notebook-arabic,[lang="ar"]),
@@ -331,6 +335,7 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
   font:500 .84rem/1 var(--ux-font-ui); white-space:nowrap;
 }
 .community-writer-format > button { width:1.9rem; }
+.community-writer .community-writer-format > select { display:inline-flex; align-items:center; }
 .community-writer .community-writer-format > select, .community-writer-format > select, .community-writer-format select::picker(select),
 .community-writer-format select option { font:500 .72rem/1.25 var(--ux-font-ui); }
 .community-writer-format > :is(select,[aria-label="Highlight"],[aria-label="Quotation"]) {

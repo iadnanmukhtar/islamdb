@@ -1,3 +1,4 @@
+import { PassageField } from "../reader/passage-text";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
@@ -24,7 +25,6 @@ import {
 } from "solid-js";
 import { useBeforeLeave, useLocation } from "@solidjs/router";
 import { load, type Row } from "../../shared/data";
-import { Markdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { BookCollectionNav } from "../library/book-collection-nav";
 import { FilterSearch } from "../../shared/filter-search";
@@ -425,8 +425,8 @@ export function BookIntroduction(p: { data: Row }) {
                 </h2>
               </div>
               <div class="passage-columns">
-                <InlineText block kind="heading" id={r.id} field="intro_en"><Markdown text={r.intro_en}/></InlineText>
-                <InlineText block kind="heading" id={r.id} field="intro"><Markdown arabic text={r.intro}/></InlineText>
+                <InlineText block kind="heading" id={r.id} field="intro_en"><PassageField row={r} field="intro_en" /></InlineText>
+                <InlineText block kind="heading" id={r.id} field="intro"><PassageField row={r} field="intro" /></InlineText>
               </div>
               <IntroductionBookmark label="Bookmark this introduction" location={{key:"intro:" + r.id, metadata:{
                 type:"intro", title:r.title_en || "Introduction", titleAr:r.title, ref:book().shortName_en,

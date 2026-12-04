@@ -173,6 +173,8 @@ body:has(.notebook-note-dialog[open]) { overflow:hidden; }
 .notebook-note-dialog > .ui-dialog-heading .btn-close { margin:0; }
 .notebook-note-tools,.notebook-note-meta,.notebook-note-footer,.notebook-zoom { display:flex; align-items:center; gap:.25rem; }
 .notebook-note-tools { margin-inline-start:auto; font-size:.76rem; }
+.notebook-note-tools:has(.notebook-sampler-reset) { flex-wrap:wrap; }
+.notebook-note-tools .notebook-sampler-reset { display:inline-flex; align-items:center; gap:.3rem; white-space:nowrap; }
 .notebook-note-tools a { white-space:nowrap; }
 .notebook-note-dialog :is(.notebook-note-tools,.notebook-note-meta,.notebook-note-footer,.notebook-note-tags) > button,
 .notebook-note-title button,.notebook-rail-heading {
@@ -186,6 +188,7 @@ body:has(.notebook-note-dialog[open]) { overflow:hidden; }
 .notebook-note-paper { --reader-note-size:calc(.84 * var(--ux-body-size,1rem)); --reader-note-arabic-size:var(--ux-body-size,1rem); --shared-note-scale:var(--notebook-scale); flex:1; min-width:0; overflow:auto; padding:.35rem clamp(.65rem,1.5vw,1.35rem); overscroll-behavior:contain; }
 .notebook-note-meta { min-height:2.4rem; justify-content:flex-start; margin-bottom:.25rem; font-size:.76rem; }
 .notebook-note-dialog .notebook-note-title { display:flex; align-items:center; gap:.4rem; margin:0; font:var(--ux-emphasis-weight) 1.05rem/1.3 var(--ux-font-ui); }
+.notebook-title-drive-link { flex:none; display:inline-grid; place-items:center; width:1.6rem; height:1.6rem; }
 .notebook-note-title button,.notebook-note-title input { min-width:0; width:100%; padding:.2rem; font:inherit; text-align:start; color:inherit; border:0; border-radius:.2rem; background:transparent; }
 .notebook-note-title button { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .notebook-title-input:focus { outline:1px solid var(--note-edge); }

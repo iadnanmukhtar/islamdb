@@ -47,7 +47,7 @@ test("a virtual report keeps its own link, social destinations and bilingual pos
   expect(text).toMatch(/The value of deeds[\s\S]*إِنَّمَا[\s\S]*I heard[\s\S]*riyad:1\s+hadithunlocked\.com$/);
   await dialog.getByRole("button", { name: "Post", exact: true }).click();
   const composer = page.locator("dialog[open]").last();
-  await expect(composer.getByRole("button", { name: "Switch to Markdown editing" })).toBeVisible();
+  await expect(composer.getByRole("textbox", { name: "Post text" })).toBeVisible();
   const caption = composer.getByRole("textbox", { name: "Post text" });
   const value = await caption.evaluate(el => el instanceof HTMLTextAreaElement ? el.value : el.textContent);
   expect(value).toMatch(/إِنَّمَا[\s\S]*I heard[\s\S]*— riyad:1$/);
@@ -121,7 +121,7 @@ test("a selected Quran range keeps all ayahs and its explicit translation in a p
   const composer = page.locator("dialog[open]").last();
   const source = composer.locator('a[href*="en-khattab"]');
   await expect(source).toHaveAttribute("href", /\/quran\/en-khattab\/quran:2:255-257$/);
-  await expect(composer.getByRole("button", { name: "Switch to Markdown editing" })).toBeVisible();
+  await expect(composer.getByRole("textbox", { name: "Post text" })).toBeVisible();
   const caption = composer.getByRole("textbox", { name: "Post text" });
   await caption.press("ControlOrMeta+a");
   const value = await caption.evaluate(el => {
@@ -176,7 +176,7 @@ test("a local publishing fixture preserves the edited caption across failure and
   await page.locator(".hadith-source-record").getByRole("button", { name: "Share", exact: true }).click();
   await chooser(page).getByRole("button", { name: "Post", exact: true }).click();
   const composer = page.locator("dialog[open]").last();
-  await expect(composer.getByRole("button", { name: "Switch to Markdown editing" })).toBeVisible();
+  await expect(composer.getByRole("textbox", { name: "Post text" })).toBeVisible();
   const caption = composer.getByRole("textbox", { name: "Post text" });
   await caption.fill("My edited caption");
   const submit = composer.getByRole("button", { name: "Post", exact: true });
@@ -246,7 +246,7 @@ test("Community image upload reuses the PNG when posting needs a retry", async (
   const composer = page.getByRole("dialog", { name: "Share a Community post" });
   await expect(composer.locator("img[src^='blob:']")).toBeVisible();
   expect(uploads).toHaveLength(0);
-  await expect(composer.getByRole("button", { name: "Switch to Markdown editing" })).toBeVisible();
+  await expect(composer.getByRole("textbox", { name: "Post text" })).toBeVisible();
   await composer.getByRole("textbox", { name: "Post text" }).fill("My image caption");
   const submit = composer.getByRole("button", { name: "Post", exact: true });
   await submit.click();
@@ -286,7 +286,7 @@ test("a Tafsir item shares its commentary link and opens an empty post with a pr
   await expect(dialog.getByRole("button", { name: "Image", exact: true })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Post", exact: true }).click();
   const composer = page.locator("dialog[open]").last();
-  await expect(composer.getByRole("button", { name: "Switch to Markdown editing" })).toBeVisible();
+  await expect(composer.getByRole("textbox", { name: "Post text" })).toBeVisible();
   const caption = composer.getByRole("textbox", { name: "Post text" });
   expect(await caption.evaluate(el => el instanceof HTMLTextAreaElement ? el.value : el.textContent?.trim())).toBe("");
   await expect(composer.locator('a[href*="jalalayn"]')).toHaveAttribute("href", /\/quran\/tafsir\/jalalayn\/quran:2:255$/);

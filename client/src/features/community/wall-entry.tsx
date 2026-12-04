@@ -1,4 +1,5 @@
 import { OverflowMenu } from "../../shared/overflow-menu";
+import { FormattedBody } from "../../shared/formatted-body";
 import { WallDiscussion } from "./wall-discussion";
 import { useWallReactions, WallReactionButtons } from "./wall-reactions";
 import { createSignal, For, Show } from "solid-js";
@@ -197,7 +198,9 @@ export function WallEntry(p: {
         }
         fallback={excerpt(r.excerpt)}
       >
-        {(body) => <div class="prose" classList={{ "community-article-excerpt": kind === "article" }} dir="auto" innerHTML={html(body())} />}
+        {(body) => kind === "comment"
+          ? <FormattedBody rendered={body()} prefix={`feed-${r.activity}-${r.id}`} />
+          : <div class="prose" classList={{ "community-article-excerpt": kind === "article" }} dir="auto" innerHTML={html(body())} />}
       </Show>
       <Show when={media.slides.length && !r.title}>
         <a href={href}>Read post</a>

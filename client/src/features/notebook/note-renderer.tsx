@@ -74,6 +74,29 @@ for (const name of ["paragraph_open", "blockquote_open", "heading_open", "list_i
     return renderer.renderToken(tokens,i,options);
   };
 }
+// Source line numbers remain available when CodeMirror unmounts distant headings.
+export function sourceOutline(markdown: string) {
+  const env = {};
+  const tokens = noteMarkdown.parse(markdown, env);
+  const rows: {text:string; depth:number; line:number}[] = [];
+  let parallel: number | undefined, quoteDepth = 0;
+  const fragment = document.createElement("template");
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type === "notebook_parallel_open") parallel = token.map?.[0];
+    if (token.type === "notebook_parallel_close") parallel = undefined;
+    if (token.type === "blockquote_open") quoteDepth++;
+    if (token.type === "blockquote_close") quoteDepth--;
+    if (quoteDepth || token.type !== "heading_open") continue;
+    const line = parallel ?? token.map?.[0];
+    if (line === undefined) continue;
+    const inline = tokens[i + 1];
+    fragment.innerHTML = noteMarkdown.renderer.renderInline(inline?.children || [], noteMarkdown.options, env);
+    rows.push({text: fragment.content.textContent?.trim() || inline?.content || "", depth:Number(token.tag[1]), line:line + 1});
+  }
+  return rows;
+}
+
 export function noteBodyTags(body: string, saved: string[]) {
   return notebookTags(body, noteMarkdown, saved);
 }

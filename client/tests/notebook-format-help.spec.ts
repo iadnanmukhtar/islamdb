@@ -22,6 +22,8 @@ for (const width of [390,1440]) test("Notebook formatting guide at " + width, as
   await expect(guide.locator(".footnotes")).toHaveCount(2);
   await choose("Tables & code");
   await expect(guide.locator(".notebook-format-preview th").last()).toHaveCSS("text-align","right");
+  await choose("Mermaid diagrams");
+  await expect(guide.getByRole("img",{name:"Reading workflow"})).toBeVisible();
   await choose("Images & files");
   await expect(guide.getByRole("img",{name:"Notebook icon"}).first()).toHaveCSS("width","48px");
   await expect(guide.getByText("Reading list.pdf",{exact:true})).toHaveCSS("display","inline-flex");

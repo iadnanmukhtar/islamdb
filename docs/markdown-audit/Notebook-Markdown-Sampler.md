@@ -112,6 +112,15 @@ Literal **markers** and > quote
     Indented code block
     Second code line
 
+## Mermaid diagrams
+
+```mermaid
+flowchart LR
+  accTitle: Reading workflow
+  A[Read] --> B[Compare sources]
+  B --> C[Write a note]
+```
+
 العربية || Parallel English
 ## عنوان || Parallel heading
 **عريض** || **Parallel bold**

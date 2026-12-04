@@ -1,3 +1,5 @@
+import { namedNotebookFootnotes } from "../../../../shared/notebook-footnote-labels.js";
+import { sizeQuotedHeadings } from "../../../../shared/markdown-quote-headings.js";
 import { renderAyahMarkers } from "../../../../shared/ayah-markers.js";
 import MarkdownIt from "markdown-it";
 import markdownItFootnote from "markdown-it-footnote";
@@ -111,6 +113,21 @@ function create({ references = false, footnotePrefix = '', propheticSpeech = tru
   return markdown;
 }
 
+let documentParser: ReturnType<typeof create>;
+function documentRenderer() {
+  if (!documentParser) {
+    documentParser = create({ references:true, footnotePrefix:'notebook' });
+    namedNotebookFootnotes(documentParser);
+    documentParser.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
+  }
+  return documentParser;
+}
+// Public bodies are already Markdown. In particular, a leading horizontal rule
+// in a corpus passage is not a personal notebook's YAML frontmatter.
+function renderPublic(body: string, footnoteIdPrefix = "notebook") {
+  return finish(documentRenderer().render(body, {publicBody:true, includeHidden:false, footnoteIdPrefix}), body);
+}
+
 let renderer: MarkdownIt | undefined;
 function finish(html: string, text: string) {
   html = notebookDirection(html);
@@ -156,4 +173,4 @@ function renderCached(text: string, options: Record<string, unknown> = {}) {
   }
   return html;
 }
-export default { create, render, renderCached, finish };
+export default { create, documentRenderer, renderPublic, render, renderCached, finish };

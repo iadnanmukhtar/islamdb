@@ -54,6 +54,9 @@ export const formatTopics: FormatTopic[] = [
     {name:"Inline code and escapes", source:"`literal text` · ``a`b`` · \\*asterisks\\* · \\|\\|"},
     {name:"Fenced and indented code", source:'```json\n{"volume": 2, "page": 42}\n```',hint:"Use matching backtick or tilde fences. Add a language for highlighting, or start a new paragraph and indent each line by four spaces (two Tab presses) for plain code."}
   ]},
+  {name:"Mermaid diagrams", icon:"diagram-3", examples:[
+    {name:"Reading workflow", source:'~~~mermaid\nflowchart LR\n  accTitle: Reading workflow\n  A[Read] --> B[Compare sources]\n  B --> C[Write a note]\n~~~',hint:"Label a fenced code block mermaid. Each arrow connects two steps. Select the diagram in the live editor to edit its source."}
+  ]},
   {name:"Images & files", icon:"image", examples:[
     {name:"Images and optional titles", source:'![Notebook icon|48](/icon192.png "Notebook")',hint:"Write the description between brackets. The optional size follows a pipe."},
     {name:"Image width and height", source:'![Notebook icon|30%x64px](/icon192.png)',hint:"A bare number means pixels. Width can be pixels or a percentage of the note width. Height can be pixels or a percentage of the viewport height."},

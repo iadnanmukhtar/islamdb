@@ -40,7 +40,7 @@
 :is(.notebook-markdown, .content-markdown) .notebook-arabic { font-family: Kitab, serif; line-height: 1lh; font-synthesis: style; }
 /* Keep Arabic runs within the surrounding Latin line box. */
 :is(.notebook-markdown, .content-markdown) [dir="ltr"] .notebook-arabic { vertical-align: top; }
-:is(.notebook-markdown, .content-markdown) strong, :is(.notebook-markdown, .content-markdown) strong .notebook-arabic { font-weight: 700; }
+:is(.notebook-markdown, .content-markdown) strong, :is(.notebook-markdown, .content-markdown) strong .notebook-arabic { font-weight: 800; }
 :is(.notebook-markdown, .content-markdown) em, :is(.notebook-markdown, .content-markdown) em .notebook-arabic { font-style: italic; }
 :is(.notebook-markdown, .content-markdown) mark { background: #ffe680; color: #302a1b; padding: .05em 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 :is(.notebook-markdown, .content-markdown) u { text-decoration: none; }
@@ -304,3 +304,5 @@ main .hadith-sharh-body.content-markdown:lang(en) {
 :is(.notebook-markdown, .content-markdown) .markdown-spacer { min-height: 1.8em; margin-block: 0; }
 
 [data-bs-theme="dark"] :is(.notebook-markdown, .content-markdown) { --markdown-heading-underline: #565c64; }
+
+.notebook-markdown img.notebook-mermaid { display:block; max-width:100%; height:auto; }

@@ -1,3 +1,4 @@
+import { renderPassageFields } from "../reader/renderedPassages.js";
 import sharhModule from "./services/Sharh.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
@@ -100,7 +101,10 @@ export async function sharh(
   ]);
   const [metadata] = await rows("SELECT author,author_en,death,published_year,publisher FROM books WHERE id=?", [owner.id]);
   const end = page.explicitLimit || page.offset ? page.offset + page.size : items.length;
-  return { book: {...owner,...metadata}, items: items.slice(page.offset, end),
+  const visible = items.slice(page.offset, end);
+  for (const row of visible) renderPassageFields(row, ["text"]);
+  for (const row of context) renderPassageFields(row, ["intro"]);
+  return { book: {...owner,...metadata}, items: visible,
     nextOffset: end < items.length ? end : null, kind, context, navigation,
     choices: choices.map((b: Record<string, any>) => ({alias: b.alias, label: b.choiceLabel, href: b.url, author: b.author_en, authorAr: b.author, arabic: b.shortName})),
   };

@@ -66,12 +66,12 @@ export function ChapterHeading(p: {
           <div class="passage-columns chapter-introduction" id={(p.commentary ? p.commentary + "-" : "") + "note-intro-" + h().id}>
             <Show when={h().intro_en}>
               <section lang="en">
-                <InlineText block kind="heading" id={h().id} field="intro_en"><PassageText lang="en" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-en"} body={h().intro_en} /></InlineText>
+                <InlineText block kind="heading" id={h().id} field="intro_en"><PassageText lang="en" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-en"} rendered={h().rendered?.intro_en} body={h().intro_en} /></InlineText>
               </section>
             </Show>
             <Show when={h().intro}>
               <section lang="ar" dir="rtl">
-                <InlineText block kind="heading" id={h().id} field="intro"><PassageText lang="ar" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-ar"} body={h().intro} /></InlineText>
+                <InlineText block kind="heading" id={h().id} field="intro"><PassageText lang="ar" preserveLines prefix={(p.commentary || "") + "toc-intro-" + h().id + "-ar"} rendered={h().rendered?.intro} body={h().intro} /></InlineText>
               </section>
             </Show>
           </div>

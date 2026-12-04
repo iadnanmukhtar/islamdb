@@ -45,7 +45,7 @@ export function metadataSections(data: Row) {
 
 function ExplanationBody(p: {
   entryId:unknown; heading?:boolean; lang: string;
-  body: string;
+  body: string; rendered?: string;
   id: string;
   expanded: boolean;
   toggle: () => void;
@@ -69,7 +69,7 @@ function ExplanationBody(p: {
         class="reminder-explanation-body"
         classList={{ expanded: p.expanded }}
       >
-        <InlineText block kind={p.heading?"headingSharh":"sharh"} id={p.entryId} field={ar?"text":"text_en"}><PassageText prefix={p.id} lang={p.lang} body={p.body} /></InlineText>
+        <InlineText block kind={p.heading?"headingSharh":"sharh"} id={p.entryId} field={ar?"text":"text_en"}><PassageText prefix={p.id} lang={p.lang} body={p.body} rendered={p.rendered} /></InlineText>
       </div>
       <Show when={long() || p.expanded}>
         <button
@@ -125,7 +125,7 @@ export function Explanation(p: { entry: Row; href?: string; heading?: boolean; p
       </header>
       <SharhLanguageColumns id={anchor() + "-columns"} english={p.entry.text_en} arabic={p.entry.text}
         preferred={p.preferred} render={(lang, visible) => (
-          <ExplanationBody entryId={p.entry.id} heading={p.heading} lang={lang} body={lang === "en" ? p.entry.text_en : p.entry.text}
+          <ExplanationBody entryId={p.entry.id} heading={p.heading} lang={lang} rendered={p.entry.rendered?.[lang === "en" ? "text_en" : "text"]} body={lang === "en" ? p.entry.text_en : p.entry.text}
             id={bodyId(lang)} controls={visible().map(bodyId).join(" ")}
             expanded={expanded()} toggle={() => setExpanded(!expanded())} />
         )} />

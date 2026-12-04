@@ -1,3 +1,4 @@
+import { samplerDefaults } from "./sampler-defaults";
 import { notebookThemes } from "../../../../shared/notebook-theme";
 import { splitNoteFrontmatter } from "./note-frontmatter";
 import { normalizeNoteTitle } from "../../../../shared/notebook-links";
@@ -23,14 +24,15 @@ import { NoteTagInput } from "./note-tag-input";
 import { LinkedNotes } from "./note-links";
 import { NoteRailSize } from "./note-rail-size";
 import { NumberedNoteBody } from "./note-lines";
-import { noteOutline, type NoteHeading } from "./note-outline";
+import type { EditorView } from "@codemirror/view";
+import { noteOutline } from "./note-outline";
 import { followCurrentHeading } from "../../shared/follow-current-heading";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
 import type { Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
-import { LinkedText, noteBodyTags } from "./note-renderer";
+import { LinkedText, noteBodyTags, sourceOutline } from "./note-renderer";
 import { savePreference } from "../settings/preferences";
 import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
@@ -55,6 +57,7 @@ type Props = {
   close: () => void;
   tidyFootnotes: () => void;
   save: () => Promise<boolean | undefined>;
+  resetSampler: () => Promise<void>;
   keepBoth: () => Promise<void>;
   remove: () => Promise<void>;
   loadMore: () => void;
@@ -67,7 +70,7 @@ export function NoteDialog(p: Props) {
     preview!: HTMLDivElement;
   let mountedEditor: MarkdownControls | undefined;
   const [helpOpen, setHelpOpen] = createSignal(false);
-  const [liveRoot, setLiveRoot] = createSignal<HTMLElement>();
+  const [liveView, setLiveView] = createSignal<EditorView>();
   let clickedCaret: NoteCaret | undefined;
   const [edit, setEdit] = createSignal(false),
     [locked, lock] = createSignal(false),
@@ -89,33 +92,46 @@ export function NoteDialog(p: Props) {
   const changeBody = (text: string) =>
     p.update("markdown", frontmatter().header + text);
   const key = createMemo(() => p.note?.source_key);
-  const [headingRows, setHeadings] = createSignal<NoteHeading[]>([]);
-  const [activeHeading, setActiveHeading] = createSignal<HTMLElement>();
-  let navigation: ReturnType<typeof noteOutline> | undefined;
+  const [headingRows, setHeadings] = createSignal<{text:string; depth:number}[]>([]);
+  const [activeHeading, setActiveHeading] = createSignal(-1);
+  let jumpToHeading: (index: number) => void = () => {};
   createEffect(() => {
-    const editing = edit();
-    const live = liveRoot();
     key();
+    if (edit()) {
+      const view = liveView();
+      if (!view || !p.expanded) { setHeadings([]); return; }
+      const rows = sourceOutline(body());
+      setHeadings(rows);
+      const position = () => {
+        const height = paper.getBoundingClientRect().top + 40 - view.documentTop;
+        const line = view.state.doc.lineAt(view.lineBlockAtHeight(height).from).number;
+        let index = 0;
+        while (index + 1 < rows.length && rows[index + 1].line <= line) index++;
+        setActiveHeading(index);
+      };
+      jumpToHeading = index => {
+        const row = rows[index];
+        if (!row || row.line > view.state.doc.lines) return;
+        const pos = view.state.doc.line(row.line).from;
+        paper.scrollTop += view.documentTop + view.lineBlockAt(pos).top - paper.getBoundingClientRect().top;
+      };
+      const frame = requestAnimationFrame(position);
+      paper.addEventListener("scroll", position, {passive:true});
+      onCleanup(() => { cancelAnimationFrame(frame); paper.removeEventListener("scroll",position); });
+      return;
+    }
     let disposed = false;
+    let navigation: ReturnType<typeof noteOutline> | undefined;
     queueMicrotask(() => {
-      if (disposed || !paper) return;
-      const root = editing
-        ? live
-        : preview;
-      setHeadings([]);
-      if (root)
-        navigation = noteOutline(
-          root,
-          paper,
-          !editing,
-          setHeadings,
-          setActiveHeading,
-        );
+      if (disposed || !preview || !paper) return;
+      let elements: HTMLElement[] = [];
+      navigation = noteOutline(preview, paper, rows => {
+        elements = rows.map(h => h.element);
+        setHeadings(rows);
+      }, el => setActiveHeading(el ? elements.indexOf(el) : -1));
+      jumpToHeading = index => { if (elements[index]) navigation?.jump(elements[index]); };
     });
-    onCleanup(() => {
-      disposed = true;
-      navigation?.dispose();
-    });
+    onCleanup(() => { disposed = true; navigation?.dispose(); });
   });
 
   createEffect(() => {
@@ -286,10 +302,6 @@ export function NoteDialog(p: Props) {
       >
         Links <Icon name="chevron-down" />
       </button>
-      <Show when={p.note?.driveFileUrl}>
-        <a href={p.note?.driveFileUrl} target="_blank" rel="noopener"
-          aria-label="Open note in Google Drive">Google Drive</a>
-      </Show>
       <button
         data-note-edit-control
         aria-label="Show frontmatter"
@@ -328,7 +340,12 @@ export function NoteDialog(p: Props) {
         customHeading={
           <>
             <h2 class="notebook-note-title">
-              <Icon name="sticky" />
+              <Show when={p.note?.driveFileUrl} fallback={<Icon name="sticky" />}>
+                {url => <a class="notebook-title-drive-link" href={url()} target="_blank" rel="noopener"
+                  aria-label="Open note in Google Drive" title="Open note in Google Drive">
+                  <img src="/static/img/notebook-drive.svg" width="20" height="18" alt="" />
+                </a>}
+              </Show>
               <Show when={edit() && p.note} fallback={
                 <button dir="auto" disabled={locked() || !p.note} title={p.note?.title}
                   onClick={() => {
@@ -344,6 +361,15 @@ export function NoteDialog(p: Props) {
               </Show>
             </h2>
             <div class="notebook-note-tools">
+              <Show when={samplerDefaults(key())}>
+                <IconButton
+                  label="Reset sampler to default"
+                  class="notebook-sampler-reset"
+                  icon="arrow-counterclockwise"
+                  disabled={locked() || working()}
+                  onClick={() => void run(p.resetSampler)}
+                >Reset sampler</IconButton>
+              </Show>
               <Show when={edit()}><NoteMetadataActions /></Show>
               <IconButton
                 label="Choose note background"
@@ -647,7 +673,7 @@ export function NoteDialog(p: Props) {
                 <Show when={key()} keyed>{(_key) =>
                   <Suspense>
                     <LiveMarkdownEditor upload={uploadNoteFile} discardUpload={discardNoteUpload} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
-                      change={changeBody} ready={(editor, root) => { mountedEditor = editor; setLiveRoot(root); clickedCaret = undefined; }} />
+                      change={changeBody} ready={(editor, _root, view) => { mountedEditor = editor; setLiveView(view); clickedCaret = undefined; }} />
                   </Suspense>
                 }</Show>
               </Show>
@@ -698,16 +724,16 @@ export function NoteDialog(p: Props) {
             </button>
             <Show when={outline()}>
               <For each={headingRows()}>
-                {(h) => (
+                {(h, index) => (
                   <button
                     class="dropdown-item notebook-rail-item"
                     style={{
                       "padding-inline-start": (h.depth - 1) * 0.6 + 0.5 + "rem",
                     }}
                     aria-current={
-                      activeHeading() === h.element ? "location" : undefined
+                      activeHeading() === index() ? "location" : undefined
                     }
-                    onClick={() => navigation?.jump(h.element)}
+                    onClick={() => jumpToHeading(index())}
                   >
                     <small>H{h.depth}</small> {h.text}
                   </button>
@@ -783,13 +809,6 @@ export function NoteDialog(p: Props) {
           icon="tags"
           aria-expanded={tags()}
           onClick={() => setTags(!tags())}
-        />
-        <IconButton
-          data-note-edit-control
-          label={edit() ? "Preview note" : "Edit Markdown"}
-          icon={edit() ? "eye" : "pencil"}
-          disabled={locked() || !p.note}
-          onClick={() => edit() ? leaveEditor() : setEdit(true)}
         />
         <IconButton
           label="Download Markdown"

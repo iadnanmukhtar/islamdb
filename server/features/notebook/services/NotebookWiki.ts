@@ -8,6 +8,11 @@ function install(md: MarkdownIt) {
     if (silent || ("linkLevel" in state && state.linkLevel) || state.src.slice(state.pos, state.pos + 2) !== '[[') return false;
     const link = parseWikiLink(state.src.slice(state.pos));
     if (!link) return false;
+    if (state.env.publicBody && !link.citation) {
+      state.push('text', '', 0).content = link.label;
+      state.pos += link.raw.length;
+      return true;
+    }
     const open = state.push('link_open', 'a', 1);
     open.attrSet('href', link.href);
     if (!link.citation) open.attrSet('data-notebook-wiki', link.target);

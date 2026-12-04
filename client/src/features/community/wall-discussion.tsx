@@ -1,7 +1,7 @@
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { json, type Row } from "../../shared/data";
-import { html } from "../../shared/text";
+import { FormattedBody } from "../../shared/formatted-body";
 import { DiscussionActions, DiscussionComposer, DiscussionEntry, emptyDiscussion, orderedReplies } from "../discussion/discussion";
 import { SignInButton } from "../account/sign-in-button";
 import { WallReactionButtons } from "./wall-reactions";
@@ -103,7 +103,7 @@ export function WallDiscussion(p: { item: Row; signed: boolean; detailCount?: (c
       <For each={thread()}>
         {(r) => (
           <DiscussionEntry id={"comment-" + r.id} author={r.author?.name} deleted={!!r.deleted} reply={!!r.parentId}
-            body={<div innerHTML={html(r.html || "")} />}>
+            body={<FormattedBody rendered={r.html} prefix={`thread-${p.item.id}-${r.id}`}>{r.html == null ? r.text : ""}</FormattedBody>}>
               <Show when={editing()?.id === r.id}>
                 <DiscussionComposer value={editText()} busy={busy()} label="Edit reflection" placeholder="Edit reflection"
                   context="Edit reflection" cancelLabel="Cancel edit" cancel={() => setEditing(undefined)}

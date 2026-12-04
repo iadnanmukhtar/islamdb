@@ -2,7 +2,7 @@ import communityName from "./CommunityName.js";
 import crypto from "crypto";
 import createError from "http-errors";
 import Frontmatter from "../../notebook/services/NotebookFrontmatter.js";
-import Notebook from "../../notebook/services/UserNotebook.js";
+import contentMarkdown from "../../notebook/services/ContentMarkdown.js";
 import UserAvatar from "../../account/services/UserAvatar.js";
 import {pool} from "../../../db.js";
 import {editTransaction, type EditQueries} from "../../../editTransaction.js";
@@ -184,7 +184,7 @@ async function saveProfile(user: Member, input: PostInput) {
 function content(markdown: unknown, excerptLimit = 280, { linkPreviews = true } = {}) {
   const body = Frontmatter.exportFields(text(markdown, 1000000, 'Content', true)).body;
   if (!body.trim()) throw createError(400, 'Content is required.');
-  const $ = load(Notebook.render(body), null, false);
+  const $ = load(contentMarkdown.renderPublic(body), null, false);
   $('[data-notebook-reference], .notebook-expand-reference').remove();
   $('[data-notebook-wiki]').each((_, el) => { $(el).replaceWith($(el).contents()); });
   // Published HTML must never expose private Drive files or notebook destinations.

@@ -89,7 +89,7 @@ for (const action of ["blur", "preview", "save", "close"]) {
       );
     await expect.poll(stored).toBe(source);
     if (action === "blur") await page.getByLabel("Hide tags").focus();
-    if (action === "preview") await page.getByLabel("Preview note").click();
+    if (action === "preview") await page.getByLabel("Save note").click();
     if (action === "save") await editor.press("ControlOrMeta+s");
     if (action === "close") await editor.press("Escape");
     await expect.poll(stored).toBe(expected);
@@ -113,7 +113,7 @@ test("definitions stay at their authored positions in the live editor and collec
   await editor.press("End");
   await page.keyboard.insertText(" More.");
   await expect(editor).toHaveText(/Opening.*Local detail\. More\..*Final paragraph\./s);
-  await page.getByLabel("Preview note").click();
+  await page.getByLabel("Save note").click();
   const preview = page.getByLabel("Note preview");
   await expect(preview).toHaveText(/Opening.*Final paragraph\..*Local detail\. More\./s);
   await expect(preview.locator(".footnotes li")).toContainText("Local detail.");

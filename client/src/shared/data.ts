@@ -12,6 +12,7 @@ type Cached = { etag?: string; readerRevision?: number; key: string; data: Row; 
 class Library extends Dexie {
   pages!: Table<Cached, string>;
   notes!: Table<Row, [string, string]>;
+  notebookStarts!: Table<{owner: string}, string>;
   reviews!: Table<Row, string>;
   constructor() {
     super("islamdb-study");
@@ -20,6 +21,7 @@ class Library extends Dexie {
       notes: "[owner+source_key],owner",
       reviews: "attempt_token,owner",
     });
+    this.version(2).stores({ notebookStarts: "owner" });
   }
 }
 export const db = new Library();

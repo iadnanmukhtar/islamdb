@@ -52,9 +52,9 @@ test("local notebook citation, links and persisted draft", async ({ page }) => {
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByLabel("Note preview")).toContainText("Linked note");
   await page.goto("/notebook?cite=/quran:2:255");
-  await page.getByLabel("Preview note").click();
+  await page.getByLabel("Save note").click();
   await expect(page.locator("blockquote")).toContainText("quran:2:255");
-  await page.getByRole("button", {name:"Edit Markdown"}).click();
+  await page.getByLabel("Note preview", {exact:true}).press("Enter");
   await page.getByLabel("Title", { exact: true }).fill("Intentions");
   const source = page.getByLabel("Live Markdown note");
   await source.fill("See [[Mercy]].");

@@ -1,3 +1,4 @@
+import { samplerDefaults } from "./sampler-defaults";
 import { defaultNotebookTheme, normalizeNotebookTheme } from "../../../../shared/notebook-theme";
 import { splitNoteFrontmatter } from "./note-frontmatter";
 import { linksToNote, normalizeNoteTitle } from "../../../../shared/notebook-links";
@@ -7,7 +8,7 @@ import { currentUser, signedInUser } from "../account/google-sign-in";
 import { noteFootnoteChanges, applyFootnoteChanges } from "./note-footnotes";
 import { noteFingerprint } from "./note-version";
 import { renameNotebookTag } from "./note-tag-rename";
-import { cacheNotes, syncNotebookCards } from "./notebook-cache";
+import { cacheNotes, startDeviceNotebook, syncNotebookCards } from "./notebook-cache";
 import { NotebookLanding } from "./notebook-landing";
 import { NoteDialog } from "./note-dialog";
 
@@ -320,10 +321,11 @@ export default function Notebook(
       setStatus(e.message);
     }
   }
-  async function save() {
+  async function save(keepSamplerFormatting = false) {
     let savedOnDevice = false;
     try {
-      tidyFootnotes(true);
+      if (keepSamplerFormatting) editedMarkdownKey = undefined;
+      else tidyFootnotes(true);
       await pendingWrite;
       const draft = current();
       if (!draft || !(draft.title?.trim() || draft.markdown?.trim())) return;
@@ -429,6 +431,7 @@ export default function Notebook(
     (async () => {
       if (!props.source && auth() && navigator.onLine)
         await currentUser().catch(() => null);
+      if (!auth()) await startDeviceNotebook();
       setOwner(auth()?.uid || "device");
       await refresh();
 
@@ -490,23 +493,26 @@ export default function Notebook(
       void pendingWrite.then(flush).catch(() => {});
   });
   function update(field: string, value: any) {
+    updateFields({[field]: value});
+  }
+  function updateFields(fields: Row) {
     const previous = current()!;
-    if (field === "markdown") editedMarkdownKey = previous.source_key;
+    if ("markdown" in fields) editedMarkdownKey = previous.source_key;
     const removed = new Set<string>(previous.removed_media);
-    if (field === "markdown" && previous.markdown?.includes("drive.google.com/file/d/")) {
-      const retained = mediaIds(value);
+    if ("markdown" in fields && previous.markdown?.includes("drive.google.com/file/d/")) {
+      const retained = mediaIds(fields.markdown);
       for (const id of mediaIds(previous.markdown)) if (!retained.has(id)) removed.add(id);
     }
     const note: Row = {
       ...previous,
       ...(removed.size && {removed_media: [...removed]}),
-      ...(field === "markdown" && { html: undefined }),
-      ...(field === "attachments" && {
+      ...("markdown" in fields && { html: undefined }),
+      ...("attachments" in fields && {
         links_explicit: true,
         links_edited: true,
         attachment_edit: true,
       }),
-      [field]: value,
+      ...fields,
       owner: owner(),
       dirty: true,
       edit: crypto.randomUUID(),
@@ -627,6 +633,13 @@ export default function Notebook(
           update={update}
           tidyFootnotes={tidyFootnotes}
           save={save}
+          resetSampler={async () => {
+            const defaults = samplerDefaults(current()?.source_key);
+            if (!defaults ||
+                !confirm("Reset the sampler to its original title and text and clear its tags and linked sources?")) return;
+            updateFields({title: defaults.title, markdown: defaults.markdown, tags: [], attachments: []});
+            await save(true);
+          }}
           keepBoth={keepBoth}
           backlinks={back()}
           more={more()}

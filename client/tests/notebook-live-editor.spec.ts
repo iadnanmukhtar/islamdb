@@ -81,6 +81,7 @@ test("Obsidian-style typing, emphasis markers and individual list bullets", asyn
   await expect(editor.locator("strong")).toHaveText("**bold**");
   await dialog.getByRole("textbox", { name: "Title", exact: true }).focus();
   await expect(editor.locator("strong")).toHaveText("bold");
+  await expect(dialog.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
   await page.reload();
   await expect(
     dialog.getByRole("button", { name: "Live Markdown editor" }),
@@ -206,12 +207,12 @@ test("Tab writes Markdown indentation and formatted tables have a cell grid", as
   await editor.press("Tab");
   await page.keyboard.insertText("code");
   expect(await copySource(editor)).toBe("Paragraph\n\n    code");
-  await page.getByLabel("Preview note").click();
+  await page.getByLabel("Save note").click();
   await expect(page.getByLabel("Note preview").locator("pre code")).toHaveText(/code/);
-  await page.getByLabel("Edit Markdown", {exact:true}).click();
+  await page.getByLabel("Note preview", {exact:true}).press("Enter");
   await editor.fill("| One | Two |\n| --- | --- |\n| A | B |\n\nEnd");
   for (const surface of [editor, page.getByLabel("Note preview")]) {
-    if (surface !== editor) await page.getByLabel("Preview note").click();
+    if (surface !== editor) await page.getByLabel("Save note").click();
     const cells = surface.locator("tr > :is(th, td)");
     await expect(cells).toHaveCount(4);
     const table = surface.locator("table");
@@ -412,7 +413,7 @@ test("Arabic uses the notebook preview's Kitab scale while editing", async ({pag
   const size = await live.first().evaluate(el => getComputedStyle(el).fontSize);
   await expect(live.last()).toHaveCSS("font-size", size);
   await expect(live.first()).toHaveCSS("font-family", /Kitab/);
-  await page.getByLabel("Preview note").click();
+  await page.getByLabel("Save note").click();
   await expect(page.locator(".notebook-note-preview .notebook-arabic").first()).toHaveCSS("font-size", size);
 });
 
@@ -458,7 +459,7 @@ test("quoted heading levels change text size without creating note sections", as
   await expect(editor.getByRole("heading")).toHaveCount(1);
   await heading.click();
   await expect(editor.locator(".cm-line.notebook-live-quote").filter({has: page.locator(".notebook-quote-size-1")})).toContainText("> # Large quotation");
-  await page.getByLabel("Preview note").click();
+  await page.getByLabel("Save note").click();
   const preview = page.getByLabel("Note preview");
   await expect(preview.getByRole("heading")).toHaveCount(1);
   await expect(preview.locator("blockquote [data-heading-fold]")).toHaveCount(0);
@@ -487,7 +488,7 @@ test("prophetic speech matches ordinary emphasis typography and renders green", 
   await editor.fill("*Speech كلام* and _emphasis مائل_");
   for (const mode of ["editing", "at the caret", "preview"]) {
     if (mode === "at the caret") await editor.locator(".source-prophetic-speech").first().click();
-    if (mode === "preview") await page.getByLabel("Preview note").click();
+    if (mode === "preview") await page.getByLabel("Save note").click();
     const root = mode === "preview" ? page.getByLabel("Note preview") : editor;
     const speech = root.locator(".source-prophetic-speech").first();
     const italic = root.locator(".source-italic").first();
@@ -562,7 +563,7 @@ test("wiki links open their saved target and reference links open Notebook", asy
   for (const preview of [false, true]) {
     await page.goto("/notebook?title=Link%20check");
     await editor.fill(source);
-    if (preview) await page.getByLabel("Preview note").click();
+    if (preview) await page.getByLabel("Save note").click();
     const root = preview ? page.getByLabel("Note preview") : editor;
     await expect(root.getByRole("link", {name:"Reading list"})).toHaveAttribute("href","/notebook?note=Reading%20list");
     await expect(root.getByRole("link", {name:"Hadith reference"})).toHaveAttribute("href","/bukhari:1");
@@ -571,7 +572,7 @@ test("wiki links open their saved target and reference links open Notebook", asy
   }
 
   await page.goto("/notebook?title=Link%20check");
-  await page.getByLabel("Preview note").click();
+  await page.getByLabel("Save note").click();
   await page.getByLabel("Note preview").getByRole("link", {name:"Notebook", exact:true}).click();
   await expect(page.getByRole("dialog", {name:"Personal note"})).toHaveCount(0);
   await expect(page).toHaveURL(/\/notebook$/);
@@ -605,7 +606,7 @@ for (const width of [390, 1440]) test("table and glossary rows keep their own li
   await editor.press("ControlOrMeta+End");
   await expect(editor.locator("dd").first()).toHaveText("First definition updated");
   for (const preview of [false,true]) {
-    if (preview) await page.getByLabel("Preview note").click();
+    if (preview) await page.getByLabel("Save note").click();
     const root = preview ? page.getByLabel("Note preview") : editor;
     if (preview) await expect(page.locator(".notebook-line-numbers span")).toHaveCount(7);
     const definitions = root.locator("dd");
@@ -625,7 +626,7 @@ test("disclosure chevron toggles formatted content in editing and preview", asyn
   await editor.fill(source + "\n\nEnd");
   await editor.press("ControlOrMeta+End");
   for (const root of [editor, dialog.getByLabel("Note preview")]) {
-    if (root !== editor) await dialog.getByLabel("Preview note").click();
+    if (root !== editor) await dialog.getByLabel("Save note").click();
     const summary = root.locator("summary");
     const detail = root.locator("details strong");
     await expect(detail).toBeHidden();

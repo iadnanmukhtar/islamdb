@@ -5,12 +5,12 @@ export type NoteHeading = { element: HTMLElement; text: string; depth: number };
 export function noteOutline(
   root: HTMLElement,
   paper: HTMLElement,
-  preview: boolean,
   change: (rows: NoteHeading[]) => void,
   active: (heading: HTMLElement | undefined) => void,
 ) {
   const collapsed = new Set<HTMLElement>();
   let headings: NoteHeading[] = [];
+  let initialized = false;
   const level = (heading: HTMLElement) => Number(heading.dataset.noteHeadingLevel || heading.tagName[1]);
   function members(heading: HTMLElement) {
     const nodes: Element[] = [];
@@ -59,29 +59,32 @@ export function noteOutline(
     position();
   }
   function read() {
-    headings = Array.from(root.querySelectorAll<HTMLElement>(headingSelector))
+    const next = Array.from(root.querySelectorAll<HTMLElement>(headingSelector))
       .filter((el) => !el.closest("blockquote,.footnotes,[data-notebook-raw]"))
       .map((element) => ({
         element,
         text: element.textContent?.trim() || "",
         depth: level(element),
       }));
-    if (preview)
-      for (const { element } of headings) {
-        if (element.querySelector("[data-heading-fold]")) continue;
-        const button = document.createElement("button");
-        button.type = "button";
-        button.dataset.headingFold = "";
-        button.innerHTML =
-          '<i class="bi bi-chevron-right" aria-hidden="true"></i>';
-        button.onclick = (e) => {
-          e.stopPropagation();
-          if (collapsed.has(element)) collapsed.delete(element);
-          else collapsed.add(element);
-          fold();
-        };
-        element.prepend(button);
-      }
+    if (initialized && headings.length === next.length && headings.every((h,i) =>
+      h.element === next[i].element && h.text === next[i].text && h.depth === next[i].depth)) return;
+    initialized = true;
+    headings = next;
+    for (const { element } of headings) {
+      if (element.querySelector("[data-heading-fold]")) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.headingFold = "";
+      button.innerHTML =
+        '<i class="bi bi-chevron-right" aria-hidden="true"></i>';
+      button.onclick = (e) => {
+        e.stopPropagation();
+        if (collapsed.has(element)) collapsed.delete(element);
+        else collapsed.add(element);
+        fold();
+      };
+      element.prepend(button);
+    }
     change(headings);
     fold();
   }

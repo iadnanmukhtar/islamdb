@@ -21,7 +21,7 @@ import { QuranShare } from "../quran/quran-share";
 import { MushafReader } from "../quran/mushaf-reader";
 import { BookIntroduction } from "../hadith/hadith-contents";
 import { HadithToc, HadithDetail, HadithChapter } from "../hadith/hadith-pages";
-import { PassageText } from "./passage-text";
+import { PassageField, PassageText } from "./passage-text";
 import {
   createResource,
   createSignal,
@@ -38,7 +38,6 @@ import { HttpStatusCode } from "@solidjs/start";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";
 
 import { load, json, type Row } from "../../shared/data";
-import { Markdown } from "../../shared/text";
 const links = [
   ["Quran", "/quran"],
   ["Tafsir", "/quran/tafsir"],
@@ -372,6 +371,8 @@ export function Reader() {
       <InlineText block kind={study() && lang==="en"?"commentary":kind()} id={study() && lang==="en"?translationFor(r)?.id:r.id}
         field={kind()==="ayah" && lang==="ar" ? (r[edition()]?edition():"body") : (kind()==="heading"?"intro":kind()==="item" || (kind()==="ayah" && !study())?"body":"text")+(lang==="en"?"_en":"")}>
       <PassageText lang={lang} prefix={"source-" + r.id + "-" + lang}
+        rendered={r.rendered?.[(r.body || r.body_en ? "body" : r.text || r.text_en ? "text" : "intro") + (lang === "ar" ? "" : "_en")]}
+        renderedNote={r.rendered?.[lang === "ar" ? "footnote" : "footnote_en"]}
         body={lang === "ar" ? arabicBody() : englishBody()}
         notes={lang === "ar" ? r.footnotes || r.footnote : study() ? translationFor(r)?.footnotes_en : r.footnotes_en || r.footnote_en} /></InlineText>
     );
@@ -423,19 +424,21 @@ export function Reader() {
           <Match when={!study() && (book()?.type === "hadith" || book()?.type === "sirah")}>
             <div class="passage-bilingual">
               <div>
-                <Markdown text={r.chain_en} />
+                <PassageField row={r} field="chain_en" />
                 <InlineText block kind="item" id={r.id} field="body_en"><PassageText
                   lang="en"
                   prefix={"sirah-" + r.id + "-en"}
+                  rendered={r.rendered?.body_en} renderedNote={r.rendered?.footnote_en}
                   body={r.body_en}
                   notes={r.footnote_en}
                 /></InlineText>
               </div>
               <div>
-                <Markdown arabic text={r.chain} />
+                <PassageField row={r} field="chain" />
                 <InlineText block kind="item" id={r.id} field="body"><PassageText
                   lang="ar"
                   prefix={"sirah-" + r.id + "-ar"}
+                  rendered={r.rendered?.body} renderedNote={r.rendered?.footnote}
                   body={r.body}
                   notes={r.footnote}
                 /></InlineText>
@@ -449,8 +452,8 @@ export function Reader() {
           body={translationFor(r)?.text_ur || r.text_ur}
           notes={translationFor(r)?.footnotes_ur || r.footnotes_ur}
         />
-        <Markdown text={r.note_en} />
-        <Markdown arabic text={r.note} />
+        <PassageField row={r} field="note_en" />
+        <PassageField row={r} field="note" />
         <Show
           when={
             /^\d+:\d+$/.test(r.num || "") &&
@@ -708,12 +711,14 @@ export function Reader() {
                             <PassageText
                               lang="ar"
                               prefix={"sirah-" + r.id + "-ar"}
+                              rendered={r.rendered?.body} renderedNote={r.rendered?.footnote}
                               body={r.body}
                               notes={r.footnote}
                             />
                             <PassageText
                               lang="en"
                               prefix={"sirah-" + r.id + "-en"}
+                              rendered={r.rendered?.body_en} renderedNote={r.rendered?.footnote_en}
                               body={r.body_en}
                               notes={r.footnote_en}
                             />
@@ -752,8 +757,8 @@ export function Reader() {
                   </Show>
                   <Show when={data().introduction}>
                     <h2>Introduction</h2><ContentEditor kind="heading" id={data().introduction.id}/>
-                    <InlineText block kind="heading" id={data().introduction.id} field="intro"><Markdown arabic text={data().introduction.intro} /></InlineText>
-                    <InlineText block kind="heading" id={data().introduction.id} field="intro_en"><Markdown text={data().introduction.intro_en} /></InlineText>
+                    <InlineText block kind="heading" id={data().introduction.id} field="intro"><PassageField row={data().introduction} field="intro" /></InlineText>
+                    <InlineText block kind="heading" id={data().introduction.id} field="intro_en"><PassageField row={data().introduction} field="intro_en" /></InlineText>
                     <a href={path() + "/introduction"}>Full introduction</a>
                   </Show>
                   <For
@@ -764,8 +769,8 @@ export function Reader() {
                     {(r) => (
                       <>
                         <ContentEditor kind="heading" id={r.id}/>
-                        <InlineText block kind="heading" id={r.id} field="intro"><Markdown arabic text={r.intro} /></InlineText>
-                        <InlineText block kind="heading" id={r.id} field="intro_en"><Markdown text={r.intro_en} /></InlineText>
+                        <InlineText block kind="heading" id={r.id} field="intro"><PassageField row={r} field="intro" /></InlineText>
+                        <InlineText block kind="heading" id={r.id} field="intro_en"><PassageField row={r} field="intro_en" /></InlineText>
                       </>
                     )}
                   </For>

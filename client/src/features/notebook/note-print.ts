@@ -1,3 +1,4 @@
+import { renderNoteDiagrams } from "./note-diagrams";
 import { hydrateNoteMedia } from "./note-media";
 import type { Row } from "../../shared/data";
 import { html } from "../../shared/text";
@@ -41,7 +42,7 @@ export async function printNote(note: Row, markdown: string, current: () => bool
   }
   const media = hydrateNoteMedia(article);
   try {
-    await media.ready;
+    await Promise.all([media.ready, renderNoteDiagrams(article)]);
     await printReading(article, note.title || note.source_title || "Untitled note", [markdownStyles, tableStyles, printStyles].join("\n"), current);
   } finally { media.destroy(); }
 }

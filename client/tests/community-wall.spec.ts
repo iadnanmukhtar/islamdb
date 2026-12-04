@@ -164,9 +164,6 @@ for (const width of [390, 1440]) {
       ).toHaveAttribute("href", "/community/@writer");
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "What's on your mind?" }).click();
-      await page
-        .getByRole("button", { name: "Switch to Markdown editing" })
-        .click();
       const post = page.getByRole("textbox", { name: "Post text" });
       await post.fill("a a");
       await post.press("ControlOrMeta+f");

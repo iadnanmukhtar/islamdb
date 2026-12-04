@@ -29,7 +29,7 @@ function normalizeCachedQuoteHeadings(value: string) {
   }
   return template.innerHTML;
 }
-export function html(value: string, article = false, privateNote = false, underTitle = false) {
+export function html(value: string, article = false, privateNote = false, underTitle = false, prefix?: string) {
   if (privateNote) value = normalizeCachedQuoteHeadings(value);
   return sanitize(value, {
     allowedTags: [
@@ -56,6 +56,15 @@ export function html(value: string, article = false, privateNote = false, underT
         frame.tag === "input" && frame.attribs.type !== "checkbox",
     }),
     transformTags: {
+      ...(prefix && {"*": (tagName: string, attribs: Record<string,string>) => {
+        // Locally generated anchors can recur in a feed, a print dialog, or
+        // two copies of a report. Preserve external links and authored IDs.
+        const scope = (id: string) => id.replace(/^(fn(?:ref)?)-(?:passage|notebook|reflection-[\w-]+?)-(\d+(?::\d+)?)$/, "$1-" + prefix + "-$2")
+          .replace(/^(article-[a-f0-9]{10}-\d+)$/, prefix + "-$1");
+        if (attribs.id) attribs.id = scope(attribs.id);
+        if (attribs.href?.startsWith("#")) attribs.href = "#" + scope(attribs.href.slice(1));
+        return {tagName, attribs};
+      }}),
       ...(article && {input: sanitize.simpleTransform("input", {disabled:"disabled"})}),
       ...(underTitle && /<h1(?:\s|>)/i.test(value) ? Object.fromEntries(
         [1,2,3,4,5].map(level => ["h"+level, sanitize.simpleTransform("h"+(level+1),privateNote ? {"data-note-heading-level":String(level)} : {})]),

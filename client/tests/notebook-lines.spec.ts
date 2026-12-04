@@ -17,7 +17,7 @@ for (const width of [390, 1280]) {
       );
       const numbers = dialog.locator(".notebook-line-numbers span");
       await expect(dialog.locator(".cm-lineNumbers .cm-gutterElement:visible")).toHaveCount(10);
-      await dialog.getByRole("button", { name: "Preview note" }).click();
+      await dialog.getByRole("button", { name: "Save note" }).click();
       for (const mode of ["normal", "full"]) {
         if (mode === "full") await dialog.getByLabel("Expand note").click();
         const body = dialog.getByLabel("Note preview");
@@ -146,7 +146,7 @@ for (const width of [390, 1280]) {
     const markdown = Array.from({length:90}, (_, i) => "Paragraph " + i + " has the same ending.").join("\n\n");
     const source = dialog.getByLabel("Live Markdown note");
     await source.fill("# A heading which wraps in the outline of this note\n\n" + markdown);
-    await dialog.getByLabel("Preview note").click();
+    await dialog.getByLabel("Save note").click();
     for (const i of [40, 60]) {
       if (i === 60) await dialog.getByLabel("Expand note").click();
       const paragraph = dialog.getByLabel("Note preview").getByText("Paragraph " + i + " has the same ending.", {exact:true});
@@ -165,7 +165,7 @@ for (const width of [390, 1280]) {
       await expect(rich.locator(".cm-line").filter({hasText:"Paragraph " + i + " has the same ending."})).toBeInViewport();
       await page.keyboard.insertText("INSERT");
       await expect(source).toContainText(new RegExp("ParagINSERTraph " + i));
-      await dialog.getByLabel("Preview note").click();
+      await dialog.getByLabel("Save note").click();
     }
   });
 }
@@ -175,7 +175,7 @@ test("a short note stays under the pointer when the formatting toolbar opens", a
   await page.goto("/notebook?title=Short");
   const dialog = page.getByRole("dialog", {name:"Personal note"});
   await dialog.getByLabel("Live Markdown note").fill("A single sentence.");
-  await dialog.getByLabel("Preview note").click();
+  await dialog.getByLabel("Save note").click();
   const point = await dialog.getByLabel("Note preview").getByText("A single sentence.").evaluate(el => {
     const range = document.createRange();
     range.setStart(el.firstChild!, 5);
@@ -252,12 +252,13 @@ for (const width of [390,1280]) {
     for (const mode of ["normal","full"]) {
       if (mode === "full") {
         await d.getByLabel("Expand note").click();
-        await d.getByLabel("Edit Markdown",{exact:true}).click();
+        await d.getByLabel("Note preview", {exact:true}).press("Enter");
       }
       const styles: string[][][] = [];
       for (const surface of [".cm-content",".notebook-note-preview"]) {
-        if (surface.includes("preview")) await d.getByLabel("Preview note").click();
+        if (surface.includes("preview")) await d.getByLabel("Save note").click();
         const body = d.locator(surface);
+        await expect(body.locator("h1,h2,h3")).toHaveCount(2);
         styles.push(await body.locator("h1,h2,h3").evaluateAll(headings => headings.map(heading => {
           // The active line may split an Arabic run around a visible space.
           const runs = Array.from(heading.querySelectorAll(".notebook-arabic"))
@@ -292,12 +293,12 @@ test("switching between editing and preview retains the draft", async ({page}) =
   for (const mode of ["normal","full"]) {
     if (mode === "full") {
       await d.getByLabel("Expand note").click();
-      await d.getByLabel("Edit Markdown",{exact:true}).click();
+      await d.getByLabel("Note preview", {exact:true}).press("Enter");
     }
     await d.getByLabel("Live Markdown note").fill("Draft in " + mode + " mode");
     await d.getByLabel("Title",{exact:true}).click();
     await expect(d.getByLabel("Live Markdown note")).toBeVisible();
-    await d.getByLabel("Preview note").click();
+    await d.getByLabel("Save note").click();
     const preview = d.getByLabel("Note preview");
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("Draft in " + mode + " mode");
@@ -309,7 +310,7 @@ test("switching between editing and preview retains the draft", async ({page}) =
     await d.getByLabel("Markdown help",{exact:true}).click();
     await d.getByLabel("Close Markdown help").click();
     await expect(rich).toBeVisible();
-    await d.getByLabel("Preview note").click();
+    await d.getByLabel("Save note").click();
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("Draft in " + mode + " mode updated");
   }
@@ -327,9 +328,9 @@ test("formatting a note body preserves its frontmatter across editor mounts", as
   await source.press("ControlOrMeta+a");
   await dialog.getByRole("button", { name: "Bold", exact: true }).click();
   await expect(source).toContainText("بالعربية");
-  await dialog.getByLabel("Preview note").click();
+  await dialog.getByLabel("Save note").click();
   await expect(dialog.getByLabel("Note preview").locator("strong")).toHaveText("بالعربية");
-  await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+  await dialog.getByLabel("Note preview", {exact:true}).press("Enter");
   await dialog.getByLabel("Title", {exact:true}).focus();
   await expect(dialog.locator(".cm-content strong")).toHaveText("بالعربية");
   await expect(frontmatter).toHaveValue("language: ar");
@@ -346,7 +347,7 @@ for (const width of [390, 1280]) {
     const markdown = "## " + english + " || " + arabic;
     const source = dialog.getByLabel("Live Markdown note");
     await source.fill(markdown);
-    await dialog.getByLabel("Preview note").click();
+    await dialog.getByLabel("Save note").click();
 
     async function checkRow(surface: string) {
       const row = dialog.locator(surface + " .notebook-parallel");
@@ -365,7 +366,7 @@ for (const width of [390, 1280]) {
     }
 
     await checkRow(".notebook-note-preview");
-    await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+    await dialog.getByLabel("Note preview", {exact:true}).press("Enter");
     await dialog.getByLabel("Title", {exact:true}).focus();
     const headings = await checkRow(".cm-content");
     await headings.last().click();
@@ -374,9 +375,9 @@ for (const width of [390, 1280]) {
     await source.press("Home");
     await source.press("ArrowRight");
     await expect(source).toContainText(arabic + " هنا");
-    await dialog.getByLabel("Preview note").click();
+    await dialog.getByLabel("Save note").click();
     await checkRow(".notebook-note-preview");
-    await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+    await dialog.getByLabel("Note preview", {exact:true}).press("Enter");
     await dialog.getByLabel("Title", {exact:true}).focus();
     await checkRow(".cm-content");
   });
@@ -390,12 +391,17 @@ for (const width of [390, 1280]) {
     const dialog = page.getByRole("dialog", { name: "Personal note" });
     const markdown = Array.from({ length: 70 }, (_, i) => "## Section " + i + "\n\nBody text.").join("\n\n");
     await dialog.getByLabel("Live Markdown note").fill(markdown);
-    await dialog.getByLabel("Preview note").click();
+    await dialog.getByLabel("Save note").click();
     await dialog.getByLabel("Expand note").click();
     const rail = dialog.locator(".notebook-heading-rail");
     for (const surface of [".notebook-note-preview", ".cm-content"]) {
       if (surface === ".cm-content")
-        await dialog.getByLabel("Edit Markdown", { exact: true }).click();
+        await dialog.getByLabel("Note preview", {exact:true}).press("Enter");
+      const entries = rail.locator(".notebook-rail-item");
+      await expect(entries).toHaveCount(70);
+      const first = await entries.first().elementHandle();
+      await entries.nth(45).click();
+      await expect(rail.locator('[aria-current="location"]')).toHaveText("H2 Section 45");
       for (const i of [60, 3]) {
         if (surface === ".cm-content") {
           await dialog.locator(".notebook-note-paper").evaluate(async (el, index) => {
@@ -419,6 +425,8 @@ for (const width of [390, 1280]) {
           const rect = item.getBoundingClientRect();
           return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
         })).toBe(true);
+        await expect(entries).toHaveCount(70);
+        expect(await first!.evaluate(node => node.isConnected)).toBe(true);
         expect(await dialog.locator(".notebook-note-paper").evaluate(p => p.scrollTop)).toBe(position);
       }
     }

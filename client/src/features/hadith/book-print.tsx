@@ -1,9 +1,8 @@
 import { onCleanup, createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { load, type Row } from "../../shared/data";
-import { PassageText } from "../reader/passage-text";
+import { PassageField, PassageText } from "../reader/passage-text";
 import { TafsirPrintEntry, tafsirPrintChoices, tafsirPrintPage, tafsirPrintSection } from "../quran/tafsir-print";
-import { Markdown } from "../../shared/text";
 
 export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId?: string }) {
   let dialog!: HTMLDialogElement;
@@ -196,8 +195,8 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
                       {page.heading.title_en}{" "}
                       <span dir="rtl">{page.heading.title}</span>
                     </h2>
-                    <Markdown text={page.heading.intro_en} />
-                    <Markdown arabic text={page.heading.intro} />
+                    <PassageField row={page.heading} field="intro_en" />
+                    <PassageField row={page.heading} field="intro" />
                   </Show>
                   <For each={page.items}>
                     {(r) => (
@@ -213,21 +212,16 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
                                 <Show when={r["title" + suffix]}>
                                   <h4 lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>{r["title" + suffix]}</h4>
                                 </Show>
-                                <Markdown
-                                  arabic={lang === "ar"}
-                                  text={r["chain" + suffix]}
-                                />
+                                <PassageField row={r} field={"chain"+suffix} prefix="print" />
                                 <PassageText
                                   lang={lang}
                                   history={p.book.type === "sirah"}
                                   prefix={"print-" + r.id + lang}
+                                  rendered={r.rendered?.["body"+suffix]} renderedNote={r.rendered?.["footnote"+suffix]}
                                   body={r["body" + suffix]}
                                   notes={r["footnote" + suffix]}
                                 />
-                                <Markdown
-                                  arabic={lang === "ar"}
-                                  text={r["note" + suffix]}
-                                />
+                                <PassageField row={r} field={"note"+suffix} prefix="print" />
                               </div>
                             );
                           }}

@@ -52,6 +52,7 @@ for (const width of [390, 1440]) {
     await expect(panel.getByLabel("English text", {exact:true})).toHaveText("English source");
     const arabic = panel.getByLabel("Arabic text", {exact:true});
     await expect(arabic).toHaveAttribute("dir", "rtl");
+    await expect(panel.getByRole("button", { name: "Bold", exact: true })).toHaveCount(0);
     await arabic.fill("نص جديد");
     const footnote = panel.getByLabel("English footnotes", {exact:true});
     await expect(panel.getByRole("combobox")).toHaveCount(0);
@@ -109,8 +110,10 @@ for (const width of [390, 1440]) {
     await page.route("**/api/v1/pages/bukhari:100*", async (route) => {
       const response = await route.fetch();
       const data = await response.json();
-      if (saves)
+      if (saves) {
         data.item.body_en = revised ? "Revised source" : "Edited source";
+        data.item.rendered = {...data.item.rendered, body_en: "<p>" + data.item.body_en + "</p>"};
+      }
       return route.fulfill({ response, json: data });
     });
     await page.route("**/api/v1/admin/content/actions/item/*", (route) => {
@@ -167,17 +170,20 @@ for (const width of [390, 1440]) {
     await page.evaluate(() => {
       document.body.dataset.readerInstance = "kept";
     });
+    const active = article.locator(".inline-source-editing");
+    await article.getByRole("button", { name: "Edit Arabic text", exact: true }).first().click();
+    await expect(active.getByRole("textbox")).toHaveText("نص");
+    await expect(active.getByRole("button", { name: "Switch to Markdown editing" })).toHaveCount(0);
+    await active.getByRole("textbox").fill("تعديل");
+    await active.getByRole("button", { name: "Cancel" }).click();
+    await expect(active).toHaveCount(0);
+    expect(saves).toBe(0);
     await region
       .locator(".inline-source-original")
       .locator("p")
       .first()
       .click();
-    const active = article.locator(".inline-source-editing");
     await expect(active.getByRole("textbox")).toBeFocused();
-    await expect(active.getByRole("button",{name:"Switch to Markdown editing"})).toBeVisible();
-    await active.getByRole("button",{name:"Switch to Markdown editing"}).click();
-    await expect(active.getByRole("textbox")).toBeFocused();
-    await active.getByRole("button",{name:"Switch to formatted editing"}).click();
     await expect(article.locator(".content-editor-panel")).toHaveCount(0);
     const editingBox = await region.boundingBox();
     expect(Math.abs(editingBox!.height - before!.height)).toBeLessThan(2);

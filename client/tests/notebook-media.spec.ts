@@ -46,7 +46,7 @@ test("paste, pick and drop attachments and edit their Markdown in place", async 
   await dialog.getByRole("button",{name:"Upload image",exact:true}).click();
   await (await imageChooser).setFiles({name:"image-two.png",mimeType:"image/png",buffer:png});
   await expect(editor.getByRole("img",{name:"image-two.png"})).toHaveJSProperty("naturalWidth",1);
-  await dialog.getByRole("button",{name:"Preview note",exact:true}).click();
+  await dialog.getByRole("button",{name:"Save note",exact:true}).click();
   const preview = dialog.getByLabel("Note preview", {exact:true});
   await expect(preview.getByRole("img",{name:"image.png",exact:true})).toHaveCSS("height","48px");
   await expect(preview.getByRole("img",{name:"image-two.png"})).toHaveJSProperty("naturalWidth",1);

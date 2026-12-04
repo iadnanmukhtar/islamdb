@@ -1,3 +1,4 @@
+import { renderHadith } from "../reader/renderedPassages.js";
 import bookGroups from "./services/BookGroups.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import homeArticles from "../community/services/HomeArticles.js";
@@ -131,6 +132,7 @@ export async function randomReading() {
       rows("SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level", [reminder.bookId, reminder.h1, reminder.h2]),
       decorateHadiths([reminder]),
     ]);
+    renderHadith(reminder);
     reminder.context = context.map(row => ({ ...row, href: headingPath(reminder.alias, row) }));
   }
   return reminder || null;
@@ -160,5 +162,6 @@ export async function bookReminder(alias: string) {
     ...h,
     href: headingPath(item.alias, h),
   }));
+  if (owner.type === "hadith") renderHadith(item);
   return { item };
 }

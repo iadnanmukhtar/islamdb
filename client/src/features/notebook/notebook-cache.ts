@@ -1,5 +1,18 @@
+import { notebookSampler } from "../../../../shared/notebook-sampler";
 import { auth, db, type Row } from "../../shared/data";
 import { notebookJson } from "./notebook-request";
+
+export async function startDeviceNotebook() {
+  const owner = "device";
+  await db.transaction("rw", db.notes, db.notebookStarts, async () => {
+    if (await db.notebookStarts.get(owner)) return;
+    if (!(await db.notes.where("owner").equals(owner).count())) {
+      const now = new Date().toISOString();
+      await db.notes.add({...notebookSampler, owner, tags: [], version: 1, created_at: now, updated_at: now});
+    }
+    await db.notebookStarts.add({owner});
+  });
+}
 
 export async function cacheNotes(owner: string, notes: Row[]) {
   await db.transaction("rw", db.notes, async () => {

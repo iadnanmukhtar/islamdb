@@ -5,6 +5,7 @@ import { installHistoryVideoPreview } from "./history-video-preview";
 import sanitize from "sanitize-html";
 import footnote from "markdown-it-footnote";
 import { Show } from "solid-js";
+import { FormattedBody } from "../../shared/formatted-body";
 import { Markdown } from "../../shared/text";
 const md = new MarkdownIt({ breaks: true, html: false }).use(footnote);
 installHistoryMarkdown(md);
@@ -29,14 +30,25 @@ export function passageFragments(body: string, notes: string, prefix: string) {
   return { body: boundary < 0 ? markup : markup.slice(0, boundary),
     notes: boundary < 0 ? "" : markup.slice(boundary).replace(/^<hr[^>]*>/, "") };
 }
-export function PassageText(p: {
+// Fields such as introductions and collection notes are independent Markdown documents.
+export function PassageField(p: {row: Record<string, any>; field: string; prefix?: string}) {
+  return <PassageText lang={p.field.endsWith("_en") ? "en" : "ar"}
+    prefix={(p.prefix || "field") + "-" + p.row.id + "-" + p.field}
+    body={p.row[p.field]} rendered={p.row.rendered?.[p.field]} />;
+}
+
+type PassageProps = {
   body?: string;
   notes?: string;
+  rendered?: string;
+  renderedNote?: string;
   lang: string;
   prefix: string;
   preserveLines?: boolean;
   history?: boolean;
-}) {
+};
+
+function SourcePassage(p: PassageProps) {
   const linkedNotes = () => !p.history || /^ {0,3}\[\^[^\]]+\]:/m.test(p.notes || "");
   const source = () => [p.body, linkedNotes() && p.notes].filter(Boolean).join("\n\n");
   const linked = () => /\[\^|\^\[/.test(source());
@@ -61,4 +73,17 @@ export function PassageText(p: {
       </Show>
     </Show>
   );
+}
+
+export function PassageText(p: PassageProps) {
+  const classes = () => ["content-markdown", p.lang === "ar" && "arabic", p.history && "history-passage-text"].filter(Boolean).join(" ");
+  return <Show when={p.rendered !== undefined || p.renderedNote !== undefined} fallback={<SourcePassage {...p} />}>
+    <Show when={p.rendered}>
+      <FormattedBody rendered={p.rendered} prefix={p.prefix} lang={p.lang} class={classes()} />
+    </Show>
+    <Show when={p.renderedNote}>
+      <FormattedBody rendered={p.renderedNote} prefix={p.prefix + "-note"} lang={p.lang}
+        class={classes() + (p.history ? " passage-endnote" : "")} />
+    </Show>
+  </Show>;
 }

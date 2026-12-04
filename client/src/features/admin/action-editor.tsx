@@ -291,8 +291,8 @@ export function ActionEditor(p: {
                             />
                           }
                         >
-                            <PublishingMarkdown plainText={!a.op.startsWith("newCommentary.")} label={f.label} value={values()[f.key] || ""} change={v => update(f, v)}
-                              disabled={busy() || saved()} lang={a.op.endsWith(".en") ? "en" : "ar"} />
+                            <PublishingMarkdown label={f.label} value={values()[f.key] || ""} change={v => update(f, v)}
+                              disabled={busy() || saved()} dir="auto" lang={a.op.startsWith("newCommentary.") ? a.op.slice("newCommentary.".length) : undefined} />
                         </Show>
                       }
                     >

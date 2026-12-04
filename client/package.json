@@ -28,6 +28,7 @@
     "markdown-it": "^15.0.3",
     "markdown-it-footnote": "^4.0.0",
     "marked": "^18.3.0",
+    "mermaid": "12.4.1",
     "postcss": "^8.5.34",
     "sanitize-html": "^2.18.2",
     "solid-js": "^1.9.20",

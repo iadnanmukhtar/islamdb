@@ -87,7 +87,7 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
       saved = body.text;
       return route.fulfill({json:{ok:true}});
     }
-    return route.fulfill({json:saved ? [{id:1,text:saved,user:{name:"Reader"}}] : []});
+    return route.fulfill({json:saved ? [{id:1,text:saved,html:"<p><strong>Fixture reflection</strong></p><p>Closing line</p>",user:{name:"Reader"}}] : []});
   });
   await page.goto("/quran/translations/quran:6:82");
   const discussion = page.locator("details#comments");
@@ -100,7 +100,7 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
   await editor.locator("strong").click();
   await expect(editor).toContainText("**Fixture reflection**");
   await discussion.getByRole("button",{name:"Post",exact:true}).click();
-  await expect(discussion.locator("article")).toContainText("Fixture reflection");
+  await expect(discussion.locator("article .community-reading-body strong")).toHaveText("Fixture reflection");
   expect(saved).toContain("**Fixture reflection**\n\nClosing line");
   expect(saved).toContain("[Quran 6:82](/quran:6:82)");
   await expect(page.locator(".discussion-disclosure")).toHaveCount(1);

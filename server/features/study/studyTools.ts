@@ -19,7 +19,9 @@ async function notebook(uid: string) {
   const drive = notebookDrive;
   const status = await drive.connectionStatus(uid);
   // A disconnected migrated notebook still belongs to Drive.
-  return status.migrated ? drive : userNotebook;
+  if (status.migrated) return drive;
+  await userNotebook.ensureStarted(uid);
+  return userNotebook;
 }
 // Expand public source text without sending the surrounding private note.
 studyTools.get("/notebook/reference-text", async (req, res) => {

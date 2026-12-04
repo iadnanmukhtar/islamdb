@@ -1,4 +1,5 @@
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { observeNoteDiagrams } from "./note-diagrams";
+import { createSignal, createUniqueId, onCleanup, onMount, For, Show } from "solid-js";
 import { Icon } from "../../shared/icon";
 import { imageDimensions } from "../../../../shared/notebook-media";
 import { renderNoteFragment } from "./note-renderer";
@@ -35,6 +36,7 @@ export default function NoteFormatHelp() {
   const sections = [...formatTopics, { name:"Using your notebook", icon:"journal-bookmark", examples:[] }];
   const prefix = createUniqueId();
   let content!: HTMLElement;
+  onMount(() => onCleanup(observeNoteDiagrams(content)));
   function select(index: number) {
     setTopic(index);
     content.scrollTop = 0;

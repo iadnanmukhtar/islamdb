@@ -125,7 +125,9 @@ router.post('/cards', async (req, res, next) => {
     if (!versions || typeof versions !== 'object' || Array.isArray(versions))
       return res.status(400).json({error: 'Invalid notebook versions.'});
     await Shares.rememberAuthor(req.user!);
-    res.json(await Notebook.cards(req.user!.uid, new Map(Object.entries<string>(versions))));
+    const uid = req.user!.uid;
+    const status = await Notebook.connectionStatus(uid);
+    res.json(status.migrated ? await Notebook.cards(uid, new Map(Object.entries<string>(versions))) : await userNotebook.cards(uid));
   } catch (err) { next(err); }
 });
 router.get('/tags', async (req, res, next) => {

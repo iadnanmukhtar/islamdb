@@ -59,7 +59,7 @@ function install(md: markdownIt) {
           if (match.index > offset) { const text = new state.Token('text', '', 0); text.content = token.content.slice(offset, match.index); output.push(text); }
           const open = new state.Token('link_open', 'a', 1); open.attrSet('href', `/${ref}`);
           const text = new state.Token('text', '', 0); text.content = match[0];
-          output.push(open, text, new state.Token('link_close', 'a', -1), ...button(ref));
+          output.push(open, text, new state.Token('link_close', 'a', -1), ...(state.env.publicBody ? [] : button(ref)));
           offset = match.index + match[0].length;
         }
         if (offset < token.content.length) { const text = new state.Token('text', '', 0); text.content = token.content.slice(offset); output.push(text); }

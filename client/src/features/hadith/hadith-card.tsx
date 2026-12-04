@@ -4,9 +4,8 @@ import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { type Row } from "../../shared/data";
-import { Markdown } from "../../shared/text";
 import { chapterNumber } from "../reader/book-heading-number";
-import { PassageText } from "../reader/passage-text";
+import { PassageField, PassageText } from "../reader/passage-text";
 import { ReadingActions } from "../reader/reading-actions";
 import { ItemTranslation } from "../reader/item-translation";
 import { HadithDetailLink } from "./hadith-detail-link";
@@ -91,26 +90,28 @@ export function HadithCard(p: {
           <Show when={!arabic && (!p.full || p.embedded) && !historyBook()}>
             <HadithDetailLink href={url()} />{" "}
           </Show>
-          {chain() && <>– <Show when={p.full || historyBook() || chain()===r()["chain"+suffix]} fallback={chain()}><InlineText kind="item" id={r().id} field={"chain"+suffix}>{chain()}</InlineText></Show></>}
+          {chain() && <>– <Show when={p.full || historyBook() || chain()===r()["chain"+suffix]} fallback={chain()}><InlineText kind="item" id={r().id} field={"chain"+suffix}><Show when={r().rendered?.["chain"+suffix]} fallback={chain()}><PassageField row={r()} field={"chain"+suffix} /></Show></InlineText></Show></>}
         </div>
         <InlineText block kind="item" id={r().id} field={"body"+suffix}><PassageText
           lang={lang}
           history={p.chapter && historyBook()}
           prefix={(p.chapter && historyBook() ? "sirah-" : "hadith-") + (r().virtualId || r().id) + "-" + lang}
+          rendered={r().rendered?.["body" + suffix]}
+          renderedNote={plainChapterNote() ? undefined : r().rendered?.["footnote" + suffix]}
           body={body()}
           preserveLines={p.chapter}
           notes={plainChapterNote() ? undefined : sourceNote()}
         /></InlineText>
         <Show when={plainChapterNote()}>
           <footer class="chapter-source-footnote" lang={lang} title="Ḥadīth Footnote">
-            <InlineText block kind="item" id={r().id} field={"footnote"+suffix}><Markdown arabic={arabic} text={sourceNote()} preserveLines /></InlineText>
+            <InlineText block kind="item" id={r().id} field={"footnote"+suffix}><PassageText lang={lang} prefix={"footnote-" + r().id + lang} body={sourceNote()} rendered={r().rendered?.["footnote"+suffix]} preserveLines /></InlineText>
           </footer>
         </Show>
-        <Show when={p.chapter} fallback={<Markdown arabic={arabic} text={r()["note" + suffix]} />}>
+        <Show when={p.chapter} fallback={<PassageText lang={lang} prefix={"note-" + (r().virtualId || r().id) + lang} body={r()["note"+suffix]} rendered={r().rendered?.["note"+suffix]} />}>
           <Show when={r().virtualId && r()["note" + suffix]?.trim()}>
             <aside class="chapter-virtual-note" lang={lang} title="Ḥadīth Note"><InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>
               <PassageText
-                body={r()["note" + suffix]}
+                rendered={r().rendered?.["note"+suffix]} body={r()["note" + suffix]}
                 lang={lang}
                 prefix={`virtual-${r().virtualId}-${lang}-note`}
                 preserveLines

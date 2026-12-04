@@ -56,9 +56,6 @@
 .publishing-markdown .notebook-live-editor:focus-within { border-color:var(--bs-link-color); box-shadow:0 0 0 1px var(--bs-link-color); }
 .publishing-markdown .cm-editor { min-height:5rem; }
 .publishing-markdown:has(#community-markdown) .cm-editor { min-height:18rem; }
-.markdown-mode-button { display:inline-flex; align-items:center; gap:.35em; min-height:1.8rem; margin-block:.2rem; padding-inline:.35rem; font-size:.8rem; }
-.markdown-mode-button:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
-.markdown-mode-button i { font-size:1em; }
 .publishing-markdown > small { margin-inline-start:.5rem; }
 
 .publishing-markdown .cm-placeholder [data-placeholder]::before { content:attr(data-placeholder); }
@@ -66,5 +63,4 @@
 .inline-source-surface .notebook-live-editor,
 .inline-source-surface .cm-editor { height:100%; min-height:0; }
 .inline-source-surface .cm-scroller { overflow:auto; }
-.inline-source-surface .publishing-markdown > button { position:absolute; inset-inline-start:0; bottom:100%; margin:0; }
 .inline-source-surface .cm-content { outline:none; }

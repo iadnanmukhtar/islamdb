@@ -10,7 +10,10 @@ for (const width of [390,1440]) test("sampler formatting follows the source hier
   await dialog.getByRole("textbox",{name:"Title",exact:true}).focus();
   const sizes: number[][] = [];
   for (const mode of [".notebook-live-editor",".notebook-note-preview"]) {
-    if (mode.includes("preview")) await dialog.getByRole("button",{name:"Preview note",exact:true}).click();
+    if (mode.includes("preview")) {
+      await dialog.getByRole("button",{name:"Save note",exact:true}).click();
+      await expect(dialog.getByRole("img",{name:"Reading workflow"})).toBeVisible();
+    }
     const paper = dialog.locator(".notebook-note-paper");
     const report = await paper.evaluate(async (paper,mode) => {
       const seen = new Set<string>(), sizes: number[] = [];

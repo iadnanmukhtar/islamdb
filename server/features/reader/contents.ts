@@ -1,3 +1,4 @@
+import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
@@ -24,6 +25,8 @@ export async function contents(
     );
     if (!result.items.length && !page.offset)
       throw new HttpError(404, "No authored introduction");
+    if (["hadith","sharh"].includes(owner.type))
+      for (const row of result.items) renderPassageFields(row, ["intro"]);
     return { book: owner, ...result };
   }
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
@@ -105,6 +108,7 @@ export async function contents(
        ORDER BY t.h2,t.ordinal,t.id`,
       [owner.id],
     );
+    if (introductions[0] && ["hadith","sharh"].includes(owner.type)) renderPassageFields(introductions[0], ["intro"]);
     const details = ["hadith", "sirah"].includes(owner.type)
       ? (
           await rows(
@@ -170,7 +174,10 @@ export async function contents(
         if (decimal) canonical = headingPath(alias, decimal);
       }
     }
-    if (owner.type === "hadith") await decorateHadiths(items.items);
+    if (owner.type === "hadith") {
+      await decorateHadiths(items.items);
+      for (const row of items.items) renderHadith(row);
+    }
     const index = current ? sequence.indexOf(current) : -1;
     const [previousGroup, nextGroup] = current ? await Promise.all([
       sequence[index - 1] || adjacentHistoryChapter(owner.id, alias, parts[0], false),
@@ -213,12 +220,14 @@ export async function contents(
     const displayed = [chapter, heading, ...subheadings].filter(Boolean);
     const ids = [...new Set(displayed.map((h) => h.id))];
     if (owner.type === "hadith" && ids.length) {
+      for (const row of displayed) renderPassageFields(row, ["intro"]);
       const annotations = await rows(
         `SELECT s.toc_id,s.id,s.text,s.text_en,b.name,b.name_en,b.shortName,b.shortName_en,b.alias FROM hdith_toc_sharh s ${sharhJoin}
         WHERE s.toc_id IN (${ids.map(() => "?").join(",")}) AND (TRIM(COALESCE(s.text,''))<>'' OR TRIM(COALESCE(s.text_en,''))<>'')
         ORDER BY s.toc_id,s.ordinal,s.id`,
         ids,
       );
+      for (const entry of annotations) renderPassageFields(entry, ["text"]);
       for (const h of displayed)
         h.explanations = annotations.filter((a) => a.toc_id === h.id);
     }

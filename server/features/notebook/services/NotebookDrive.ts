@@ -1620,7 +1620,7 @@ async function migrate(uid: string) {
     const store = await clientFor(uid, true);
     if (store.record.migrated) return { done: true, remaining: 0 };
     await store.ensureFolder();
-    await Notebook.ensureTable();
+    await Notebook.ensureStarted(uid);
     // Copy small resumable batches; never remove the original database notes.
     const rows = await sql(
       "SELECT * FROM user_notebook WHERE user_uid=? ORDER BY source_key",

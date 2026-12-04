@@ -125,6 +125,8 @@
 }
 
 /* Historical sources can quote another language within either narrative column. */
+.hadith-narrator .content-markdown,
+.hadith-narrator .content-markdown > p:only-child { display:inline; margin:0; }
 .history-passage-text .passage-arabic {
   font-family: Kitab, serif;
   font-size: 1.2em;

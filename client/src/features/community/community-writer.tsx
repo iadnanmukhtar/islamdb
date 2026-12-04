@@ -1,6 +1,5 @@
 import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { PageMetadata } from "../../shared/page-metadata";
-import { FormattedBody } from "../../shared/formatted-body";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import { PagePending } from "../../shared/page-pending";
 import { FormSwitch } from "../../shared/form-switch";
@@ -43,8 +42,7 @@ export function Writer() {
     [loaded, setLoaded] = createSignal(!edit);
   const [account, setAccount] = createSignal<Row>();
   const [actionsOpen, setActionsOpen] = createSignal(false);
-  const [preview, setPreview] = createSignal<Row>(),
-    [expanded, setExpanded] = createSignal(false);
+  const [expanded, setExpanded] = createSignal(false);
   const [notebook, setNotebook] = createSignal(false),
     [query, setQuery] = createSignal("");
   const [linkMode, setLinkMode] = createSignal(""),
@@ -760,23 +758,6 @@ export function Writer() {
                       Save draft
                     </button>
                     <button
-                      type="button"
-                      class="ux-secondary-action"
-                      disabled={busy() || !post().markdown.trim()}
-                      onClick={() =>
-                        work(async () =>
-                          setPreview(
-                            await json("/community/preview", "POST", {
-                              kind: post().kind,
-                              markdown: post().markdown,
-                            }),
-                          ),
-                        )
-                      }
-                    >
-                      Preview
-                    </button>
-                    <button
                       class="ux-text-action"
                       type="button"
                       disabled={busy()}
@@ -859,18 +840,6 @@ export function Writer() {
               Got it
             </button>
           </WallDialog>
-        </Show>
-        <Show when={preview()}>
-          {(data) => (
-            <WallDialog
-              title="Article preview"
-              close={() => setPreview(undefined)}
-            >
-              <h3>{post().title || data().title}</h3>
-              <p>{post().subtitle}</p>
-              <FormattedBody rendered={data().html}/>
-            </WallDialog>
-          )}
         </Show>
       </Show>
     </main>

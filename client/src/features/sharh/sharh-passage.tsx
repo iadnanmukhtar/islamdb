@@ -64,7 +64,7 @@ function ExplanationPage(p: {data: Row; url: string}) {
         <ContentEditor kind={hadith ? "sharh" : "headingSharh"} id={r.id}/><RecordAction kind={hadith?"sharh":"headingSharh"} id={r.id} op={hadith?"hdith_sharh.revise":"hdith_toc_sharh.revise"} label="Revise explanation" icon="arrow-repeat"/>
         </ActionMenu>
         <SharhLanguageColumns id={id+"-columns"} english={r.text_en} arabic={r.text} render={lang =>
-          <section lang={lang} dir={lang==="ar"?"rtl":"ltr"}><InlineText block kind={hadith ? "sharh":"headingSharh"} id={r.id} field={lang==="en"?"text_en":"text"}><PassageText lang={lang} prefix={id+lang} body={lang==="en"?r.text_en:r.text} /></InlineText></section>
+          <section lang={lang} dir={lang==="ar"?"rtl":"ltr"}><InlineText block kind={hadith ? "sharh":"headingSharh"} id={r.id} field={lang==="en"?"text_en":"text"}><PassageText lang={lang} prefix={id+lang} rendered={r.rendered?.[lang==="en"?"text_en":"text"]} body={lang==="en"?r.text_en:r.text} /></InlineText></section>
         } />
         <Suspense><ExplanationActions entryId={r.id} headingSharh={!hadith} text={r.text_en || r.text}/></Suspense>
       </article>;

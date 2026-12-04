@@ -23,7 +23,6 @@ export default function LiveMarkdownEditor(p: {
   paper?: HTMLElement;
   publishing?: boolean;
   openWiki?: (title: string) => void;
-  sourceMode?: boolean;
   plainText?: boolean;
   label?: string;
   id?: string;
@@ -39,6 +38,7 @@ export default function LiveMarkdownEditor(p: {
   ready: (
     editor?: MarkdownControls,
     root?: HTMLElement,
+    view?: EditorView,
   ) => void;
 }) {
   let root!: HTMLDivElement, view!: EditorView;
@@ -166,7 +166,6 @@ export default function LiveMarkdownEditor(p: {
         pending.delete(job);
       }
     }
-    const display = new Compartment();
     const editable = new Compartment();
     const editing = () => [
       EditorState.readOnly.of(!!p.disabled), EditorView.editable.of(!p.disabled),
@@ -269,7 +268,7 @@ export default function LiveMarkdownEditor(p: {
             hint.dataset.placeholder = p.placeholder || "";
             return hint;
           } : "Write your note…"),
-          display.of(p.sourceMode ? [] : liveMarkdown),
+          p.plainText ? [] : liveMarkdown,
           expandReference.of(expand),
           p.plainText ? [] : pairEmphasis,
           p.search ? autocompletion({
@@ -366,10 +365,9 @@ export default function LiveMarkdownEditor(p: {
         ],
       }),
     });
-    p.ready({ format: toolbar }, root);
+    p.ready({ format: toolbar }, root, view);
     if (p.autofocus ?? !p.publishing) view.focus();
     createEffect(on(() => p.disabled, () => view.dispatch({effects: editable.reconfigure(editing())}), {defer: true}));
-    createEffect(on(() => p.sourceMode, source => view.dispatch({effects: display.reconfigure(source ? [] : liveMarkdown)}), {defer: true}));
     if (caret)
       view.requestMeasure({
         read: (v) => v.coordsAtPos(anchor)?.top,

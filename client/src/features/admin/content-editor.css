@@ -101,13 +101,6 @@
   min-width: 0;
   gap: 0.25rem;
 }
-.content-editor-format {
-  margin-inline-start: auto;
-  display: flex;
-}
-.content-editor-format button {
-  padding: 0.15rem 0.25rem;
-}
 .content-editor {
   --admin-ink: #7040a3;
   --admin-wash: #f4edfb;

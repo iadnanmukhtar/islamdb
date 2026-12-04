@@ -4,7 +4,6 @@ import { CoverField } from "./cover-field";
 import { uploadCommunityImage } from "./community-image";
 import { createSignal, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
-import { html } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { Avatar, WallDialog } from "./wall-controls";
 import { SignInButton } from "../account/sign-in-button";
@@ -29,13 +28,11 @@ export function WallComposer(p: {
     );
   const [busy, setBusy] = createSignal(false),
     [status, setStatus] = createSignal(""),
-    [preview, setPreview] = createSignal(""),
     [link, setLink] = createSignal(""),
     [linkMode, setLinkMode] = createSignal("");
   let rich: MarkdownControls | undefined;
   function insert(value: string) {
     setText([text(), value].filter(Boolean).join("\n\n"));
-    setPreview("");
   }
   async function work(fn: () => Promise<void>) {
     if (busy()) return;
@@ -138,7 +135,7 @@ export function WallComposer(p: {
         </div>
         <PublishingMarkdown label="Post text" placeholder="What's on your mind?" value={text()}
           maxLength={10000} controls={controls => rich = controls} imageUpload={uploadCommunityImage}
-          change={value => {setText(value); setPreview("");}} />
+          change={setText} />
         <div class="reading-action-bar community-composer-media">
           <button type="button" disabled={busy()} onClick={() => file.click()}>
             <Icon name="image" /> Image
@@ -187,36 +184,11 @@ export function WallComposer(p: {
             Add preview
           </button>
         </Show>
-        <Show when={preview()}>
-          <div class="prose" innerHTML={html(preview())} />
-        </Show>
         <footer>
           <Show when={!p.post}>
             <a class="ux-text-action" href="/community/write?kind=article"><Icon name="file-earmark-text" /> Write an article</a>
           </Show>
           <div class="community-posting-actions">
-          <Show when={text().trim()}>
-            <button class="ux-secondary-action"
-              type="button"
-              disabled={busy()}
-              onClick={() =>
-                preview()
-                  ? setPreview("")
-                  : work(async () =>
-                      setPreview(
-                        (
-                          await json("/community/preview", "POST", {
-                            markdown: text(),
-                            kind: "note",
-                          })
-                        ).html,
-                      ),
-                    )
-              }
-            >
-              {preview() ? "Hide preview" : "Preview"}
-            </button>
-          </Show>
           <button
             type="button"
             disabled={busy()}

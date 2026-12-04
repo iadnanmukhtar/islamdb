@@ -306,7 +306,7 @@ function Editor(p: EditorProps) {
                           )}
                         >
                           {(key) => (
-                            <SourceField
+                            <SourceField kind={p.kind}
                               groupLabel={allFields() ? labels[name] || name : undefined}
                               field={key}
                               value={draft()[key] || ""}

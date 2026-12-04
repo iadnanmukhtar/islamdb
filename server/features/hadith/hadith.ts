@@ -1,3 +1,4 @@
+import { renderHadith, renderPassageFields } from "../reader/renderedPassages.js";
 import type { VirtualReference } from "./services/HadithVirtualReferences.js";
 import hdithMetadata from "./services/HdithMetadata.js";
 import hadithVirtualReferences from "./services/HadithVirtualReferences.js";
@@ -176,6 +177,8 @@ export async function hadith(alias: string, num: string) {
       };
     },
   );
+  for (const record of [item, ...similar]) renderHadith(record);
+  for (const entry of explanations) renderPassageFields(entry, ["text"]);
   return {
     book: owner,
     item,

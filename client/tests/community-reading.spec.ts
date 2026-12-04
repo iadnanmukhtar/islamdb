@@ -59,7 +59,7 @@ for (const width of [390, 1440]) {
   );
 }
 
-test("article edits made during autosave survive preview and publication", async ({
+test("article edits made during autosave survive publication", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 860 });
@@ -88,9 +88,6 @@ test("article edits made during autosave survive preview and publication", async
       },
     });
   });
-  await page.route("**/api/v1/community/preview", (r) =>
-    r.fulfill({ json: { html: "<p>Latest text</p>" } }),
-  );
   await page.route("**/api/v1/pages/community/p/example", (r) =>
     r.fulfill({
       json: {
@@ -128,9 +125,7 @@ test("article edits made during autosave survive preview and publication", async
     version: 1,
   });
   await page.getByRole("button", { name: "Article actions" }).click();
-  await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByRole("dialog").getByText("Latest text")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Preview", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page).toHaveURL(/community\/p\/example$/);
   await expect(

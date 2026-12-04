@@ -1,6 +1,5 @@
+import { notebookSampler } from "../../../../shared/notebook-sampler.js";
 import { notebookTags, normalizeSearch } from "../../../../shared/notebook-tags.js";
-import { namedNotebookFootnotes } from "../../../../shared/notebook-footnote-labels.js";
-import { sizeQuotedHeadings } from "../../../../shared/markdown-quote-headings.js";
 import type {ResultSetHeader, RowDataPacket} from "mysql2";
 interface StoredNote {source_key: string; source_title: string; source_url: string; title?: string; markdown: string; version: number; tags?: unknown}
 import {pool} from "../../../db.js";
@@ -12,15 +11,6 @@ import {hasDatabaseCode} from "../../../dbErrors.js";
 type ExportNote = Parameters<typeof Frontmatter.linkedItems>[0] & {markdown: string; title?: string|null; tags?: unknown};
 import runtime from "../../../runtime.js";
 
-let renderer: ReturnType<typeof contentMarkdown.create>;
-function noteRenderer() {
-  if (!renderer) {
-    renderer = contentMarkdown.create({ references:true, footnotePrefix:'notebook' });
-    namedNotebookFootnotes(renderer);
-    renderer.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
-  }
-  return renderer;
-}
 function parseTags(value: unknown) {
   if (value === undefined || value === null) return [];
   if (typeof value === 'string') value = value.trim().split(/\s+/u).filter(Boolean);
@@ -44,7 +34,7 @@ function storedTags(row: Record<string, unknown>) {
 function allTags(text: string, tags: string[] = []) {
   let body = "";
   try { body = Frontmatter.parse(text).body; } catch { /* An unfinished header can occur in a draft. */ }
-  return notebookTags(body, noteRenderer(), tags);
+  return notebookTags(body, contentMarkdown.documentRenderer(), tags);
 }
 function searchFields(title: string, text: string, tags: string[] = []) {
   return [normalizeSearch(`${title}\n${text}`), '\n' + allTags(text, tags).map(normalizeSearch).join('\n') + '\n'];
@@ -67,6 +57,9 @@ function ensureTable() {
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (user_uid, source_key), KEY notebook_updated (user_uid, updated_at)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+    await runtime.query(`CREATE TABLE IF NOT EXISTS user_notebook_starts (
+      user_uid VARCHAR(128) COLLATE utf8mb4_bin PRIMARY KEY
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
     const columns = await runtime.query('SHOW COLUMNS FROM user_notebook');
     for (const [name, definition] of Object.entries({ search_text: 'MEDIUMTEXT COLLATE utf8mb4_bin NULL', search_tags: 'MEDIUMTEXT COLLATE utf8mb4_bin NULL', tags: 'MEDIUMTEXT COLLATE utf8mb4_bin NULL', title: 'VARCHAR(500) NULL', created_at: 'DATETIME(3) NULL' })) {
       if (!columns.some(column => column.Field === name)) {
@@ -85,6 +78,42 @@ function ensureTable() {
   })().catch(err => { ready = null; throw err; });
   return ready;
 }
+// Keep the first-use marker after deletion. The marker and the initial note
+// commit together so a retry or a second browser cannot recreate the sample.
+async function ensureStarted(uid: string) {
+  await ensureTable();
+  const [started] = await pool.execute<RowDataPacket[]>('SELECT 1 FROM user_notebook_starts WHERE user_uid=?', [uid]);
+  if (started.length) return;
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [claim] = await conn.execute<ResultSetHeader>('INSERT IGNORE INTO user_notebook_starts (user_uid) VALUES (?)', [uid]);
+    if (claim.affectedRows) {
+      const [existing] = await conn.execute<RowDataPacket[]>('SELECT 1 FROM user_notebook WHERE user_uid=? LIMIT 1', [uid]);
+      if (!existing.length) {
+        const {source_key, source_title, source_url, title, markdown} = notebookSampler;
+        await conn.execute(`INSERT INTO user_notebook
+          (user_uid, source_key, source_title, source_url, title, markdown, search_text, search_tags, tags, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, '[]', CURRENT_TIMESTAMP(3))`,
+          [uid, source_key, source_title, source_url, title, markdown, ...searchFields(source_title + "\n" + title, markdown)]);
+      }
+    }
+    await conn.commit();
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}
+
+async function cards(uid: string) {
+  await ensureStarted(uid);
+  const [rows] = await pool.execute<(RowDataPacket & StoredNote)[]>(
+    'SELECT source_key, source_title, source_url, title, markdown, tags, version, created_at, updated_at FROM user_notebook WHERE user_uid=?', [uid]);
+  return { keys: rows.map(row => row.source_key), notes: rows.map(present), skipped: 0 };
+}
+
 function key(value: unknown) {
   if (typeof value !== 'string' || !/^(general(?::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|item:\d+|heading:\d+|intro:\d+|sharh:\d+|heading-sharh:\d+|tafsir:[A-Za-z0-9_-]+:\d+:\d+|tafsir-heading:[A-Za-z0-9_-]+:[\d.]+)$/.test(value) || value.length > 191)
     throw createError(400, 'Invalid note source.');
@@ -99,12 +128,12 @@ function sourceUrl(value: unknown) {
 }
 function render(text: string, options: {includeHidden?: boolean} = {}) {
   const body = Frontmatter.parse(text).body;
-  return contentMarkdown.finish(noteRenderer().render(body, { includeHidden: options.includeHidden !== false }), body);
+  return contentMarkdown.finish(contentMarkdown.documentRenderer().render(body, { includeHidden: options.includeHidden !== false }), body);
 }
 function privatePreview(text: string, tags: string[]) {
   let html;
   try { html = render(text); }
-  catch (_) { html = '<pre>' + noteRenderer().utils.escapeHtml(text) + '</pre>'; }
+  catch (_) { html = '<pre>' + contentMarkdown.documentRenderer().utils.escapeHtml(text) + '</pre>'; }
   return { html, hashtags: allTags(text, tags) };
 }
 function exportMarkdown(note: ExportNote) {
@@ -139,16 +168,16 @@ async function expandedDraft<T extends {markdown: string; reference?: string}>(b
   const ref = References.reference(body.reference);
   const env = {notebookExpandableReferences: new Set<string>()};
   const custom = Frontmatter.parse(body.markdown);
-  noteRenderer().render(custom.body, env);
+  contentMarkdown.documentRenderer().render(custom.body, env);
   if (!env.notebookExpandableReferences.has(ref)) throw createError(400, 'This reference is not present in the note.');
   const snapshot = await References.snapshot(ref);
-  return { ...body, markdown: custom.header + References.replaceReference(custom.body, ref, noteRenderer(), snapshot) };
+  return { ...body, markdown: custom.header + References.replaceReference(custom.body, ref, contentMarkdown.documentRenderer(), snapshot) };
 }
 // Return draft edits only; persistence remains in the editor's normal autosave path.
 async function autoExpandDraft(body: {markdown: string; newlineOffset: number}) {
   if (typeof body.markdown !== 'string' || body.markdown.length > 200000) throw createError(400, 'Invalid Markdown.');
   const custom = Frontmatter.parse(body.markdown), env = {notebookExpandableReferences: new Set<string>()};
-  noteRenderer().render(custom.body, env);
+  contentMarkdown.documentRenderer().render(custom.body, env);
   const newline = body.newlineOffset - custom.header.length;
   if (!Number.isInteger(newline) || newline < 0 || custom.body[newline] !== '\n') return { edits: [] };
   const lineStart = custom.body.lastIndexOf('\n', newline - 1) + 1;
@@ -156,7 +185,7 @@ async function autoExpandDraft(body: {markdown: string; newlineOffset: number}) 
   const ref = line.trim().toLowerCase();
   if (!env.notebookExpandableReferences.has(ref)) return { edits: [] };
   const positions: {start: number; end: number; text: string}[] = [];
-  References.replaceReference(custom.body, ref, noteRenderer(), 'placeholder', positions);
+  References.replaceReference(custom.body, ref, contentMarkdown.documentRenderer(), 'placeholder', positions);
   const eligible = positions.filter(edit => edit.start >= lineStart && edit.end <= newline
     && !custom.body.slice(lineStart, edit.start).trim() && !custom.body.slice(edit.end, newline).trim());
   if (!eligible.length) return { edits: [] };
@@ -217,4 +246,4 @@ async function remove(uid: string, source: string, version: number, _driveRevisi
   if (!result.affectedRows) throw createError(409, 'This note changed elsewhere. Reopen it before deleting.');
 }
 
-export default {list,get,save,remove,storedTags, privatePreview, autoExpandDraft, expandedDraft, exportMarkdown, parseTags, normalizeSearch, key, sourceUrl, render, ensureTable};
+export default {cards,ensureStarted,list,get,save,remove,storedTags, privatePreview, autoExpandDraft, expandedDraft, exportMarkdown, parseTags, normalizeSearch, key, sourceUrl, render, ensureTable};

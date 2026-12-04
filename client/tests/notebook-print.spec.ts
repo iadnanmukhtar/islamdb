@@ -66,7 +66,7 @@ test("full-screen print includes folded sections and preserves the reading posit
   await page.goto("/notebook?title=Folded");
   const dialog = page.getByRole("dialog",{name:"Personal note"});
   await dialog.getByLabel("Live Markdown note").fill("# Section\n\nBody inside the fold.\n\n> [!TIP] Callout");
-  await dialog.getByLabel("Preview note").click();
+  await dialog.getByLabel("Save note").click();
   await dialog.getByLabel("Expand note").click();
   await dialog.getByLabel("Collapse Section").click();
   const paper = dialog.locator(".notebook-note-paper");

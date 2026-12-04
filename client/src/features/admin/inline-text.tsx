@@ -1,4 +1,5 @@
 import { PublishingMarkdown } from "../../shared/publishing-markdown";
+import { isMarkdownField } from "./source-field";
 import { refreshReader } from "./reader-refresh";
 import { fetchApi } from "../../shared/data";
 import { createSignal, Show, type JSX } from "solid-js";
@@ -18,8 +19,8 @@ export function InlineText(p: {
   let original!: HTMLSpanElement,
     button!: HTMLButtonElement,
     area!: HTMLElement;
-  const prose = () => p.block && p.kind !== "ayah" &&
-    /^(body|intro|text|note|footnotes?)(_en)?$/.test(p.field);
+  const prose = () => isMarkdownField(p.kind, p.field);
+  const passage = () => p.block || prose() || p.kind === "ayah";
   const [editing, setEditing] = createSignal(false),
     [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal(""),
@@ -72,9 +73,9 @@ export function InlineText(p: {
       }
       setDraft(baseline ?? "");
       if (!original.isConnected) return;
-      setEditing(true);
       setBusy(false);
-      if (!p.block) area.focus({ preventScroll: true });
+      setEditing(true);
+      if (!passage()) area.focus({ preventScroll: true });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -170,7 +171,7 @@ export function InlineText(p: {
           });
         }}
         classList={{
-          "inline-source-block": p.block,
+          "inline-source-block": p.block || (editing() && passage()),
           "inline-source-editing": editing(),
         }}
       >
@@ -210,7 +211,7 @@ export function InlineText(p: {
           fallback={
             <>
               <Show
-                when={p.block}
+                when={passage()}
                 fallback={
                   <span
                     role="textbox"

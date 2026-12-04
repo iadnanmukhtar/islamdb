@@ -1,9 +1,11 @@
+import { observeNoteDiagrams } from "./note-diagrams";
 import { onMount, onCleanup, type JSX } from "solid-js";
 
 // Number authored lines once. Soft wrapping changes their height, never their count.
 export function NumberedNoteBody(p: { children: JSX.Element }) {
   let frame!: HTMLDivElement, gutter!: HTMLDivElement;
   onMount(() => {
+    onCleanup(observeNoteDiagrams(frame));
     let raf = 0,
       disposed = false;
     function schedule() {
