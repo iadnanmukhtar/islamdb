@@ -1,3 +1,4 @@
+import { readerBodyTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
 import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
@@ -77,6 +78,10 @@ export async function request(path: string, method = "GET", body?: unknown, opti
   const etag = res.headers.get("etag") ?? undefined;
   if (res.status === 304) return { data: undefined, cache, etag, notModified: true };
   const data = await res.json();
+  if (isServer && res.ok) {
+    const tags = getRequestEvent()?.nativeEvent.context.readerBodyTags as Set<string> | undefined;
+    if (tags) for (const tag of readerBodyTags(data)) tags.add(tag);
+  }
   if (!res.ok)
     throw Object.assign(Error(data.error || data.message || "Request failed"), {
       status: res.status,

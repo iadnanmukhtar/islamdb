@@ -273,3 +273,51 @@ body:has(.notebook-note-dialog[open]) { overflow:hidden; }
   .notebook-note-dialog .notebook-note-tools button { padding:.14rem .45rem; }
   .notebook-note-footer .notebook-note-tags { max-width:25%; }
 }
+
+.notebook-live-editor .cm-editor { font:inherit; font-size:calc(var(--ux-body-size,1rem) * var(--notebook-scale)); min-height:35vh; }
+.notebook-live-editor .cm-editor.cm-focused { outline:none; }
+.notebook-live-editor .cm-scroller { font:inherit; overflow:visible; line-height:1.75; }
+.notebook-live-editor .cm-content { caret-color:var(--note-ink); min-width:0; }
+.notebook-live-editor .cm-line { unicode-bidi:plaintext; text-align:start; }
+.notebook-live-editor .cm-gutters { color:var(--note-ink); opacity:.55; border:0; background:transparent; font-size:.72em; }
+.notebook-live-editor .notebook-live-token { white-space:normal; cursor:text; }
+/* Include child margins in the block height CodeMirror uses for pointer and gutter positions. */
+.notebook-live-editor div.notebook-live-token { display:flow-root; }
+.notebook-live-link { color:var(--bs-link-color); text-decoration:underline; }
+.notebook-numbered-body:has(.notebook-live-editor) { padding-inline-start:0; }
+.notebook-numbered-body:has(.notebook-live-editor) > .notebook-line-numbers { display:none; }
+.notebook-note-meta button[aria-pressed="true"] { background:var(--note-edge); }
+.notebook-live-bullet { display:inline-block; min-width:1.1em; text-align:end; color:var(--note-ink); opacity:.65; }
+.notebook-live-editor .cm-line .notebook-live-heading { display:inline; margin:0; }
+.notebook-live-overline { text-decoration:overline; }
+
+.notebook-note-dialog .notebook-subtext { font-size:.8em; opacity:.75; }
+.notebook-live-editor .cm-highlightSpace { position:relative; background:none; }
+.notebook-live-editor .cm-highlightSpace::before {
+  content:"·"; position:absolute; inset-inline:0; top:50%; transform:translateY(-50%);
+  text-align:center; font:400 .75em/1 var(--ux-font-ui); color:var(--note-ink); opacity:.32;
+  pointer-events:none; user-select:none;
+}
+/* On an empty line CodeMirror inserts a BR. Paint the marker before that break. */
+.notebook-live-line-end:has(> br:only-child)::before,
+.notebook-live-line-end:not(:has(> br:only-child))::after { content:"↵"; position:absolute; opacity:.38; font-size:.75em; pointer-events:none; }
+
+.notebook-note-meta .community-writer-format > [aria-label="Find and replace"] { border-inline-end:1px solid var(--toolbar-edge); border-radius:0; }
+.notebook-find-dialog[open] { width:min(26rem,calc(100vw - 1.5rem)); height:max-content; max-height:90dvh; margin:auto; padding:1rem; color:var(--note-ink); background:var(--note-paper); }
+.notebook-find-fields { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.65rem; }
+.notebook-find-fields label { display:grid; gap:.22rem; font-size:.85rem; }
+.notebook-find-replacement { grid-column:1 / -1; }
+.notebook-find-fields .notebook-find-case { display:flex; align-items:center; gap:.4rem; }
+.notebook-find-navigation,.notebook-find-dialog footer { display:flex; gap:.3rem; }
+.notebook-find-navigation button { border:1px solid var(--note-edge); color:inherit; background:transparent; border-radius:.3rem; padding:.4rem; }
+.notebook-find-status { font-size:.8em; text-align:end; }
+.notebook-find-dialog footer { justify-content:flex-end; margin-top:1rem; }
+.notebook-find-fields label { margin:0; }
+.notebook-find-case input { width:auto; margin:0; }
+
+.notebook-markdown .notebook-quote-size-1 { font-size:1.4em; }
+.notebook-markdown .notebook-quote-size-2 { font-size:1.25em; }
+.notebook-markdown .notebook-quote-size-3 { font-size:1.15em; }
+.notebook-markdown .notebook-quote-size-4 { font-size:1.08em; }
+.notebook-markdown .notebook-quote-size-5 { font-size:1.04em; }
+.notebook-markdown .notebook-quote-size-6 { font-size:1em; }

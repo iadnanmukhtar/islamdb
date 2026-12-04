@@ -87,20 +87,14 @@ export function NotebookLanding(p: {
     more = false,
     loading = false;
   const visible = createMemo(() => {
-    const drafts = signed()
-      ? p.localNotes.filter(
-          (n) =>
-            (n.dirty || !online()) &&
-            normalize([n.title, n.markdown, n.source_title].join(" ")).includes(
-              normalize(query().trim()),
-            ) &&
-            (!tag().trim() ||
-              (n.hashtags || n.tags || []).some(
-                (t: string) =>
-                  normalize(t) === normalize(tag().trim().replace(/^#/, "")),
-              )),
-        )
-      : [];
+    const drafts = p.localNotes.filter((n) =>
+      n.owner === p.owner &&
+      (p.owner === "device" || n.dirty || !online() || failed()) &&
+      normalize([n.title, n.markdown, n.source_title].join(" ")).includes(normalize(query().trim())) &&
+      (!tag().trim() || (n.hashtags || n.tags || []).some(
+        (t: string) => normalize(t) === normalize(tag().trim().replace(/^#/, "")),
+      )),
+    );
     const keys = new Set(drafts.map((n) => n.source_key));
     const result = [
       ...drafts,
@@ -378,8 +372,8 @@ export function NotebookLanding(p: {
               <article class="notebook-tile">
                 <button
                   class="notebook-tile-open"
-                  disabled={!signed()}
-                  aria-describedby={signed() ? undefined : "notebook-signin"}
+                  disabled={!signed() && n === general}
+                  aria-describedby={!signed() && n === general ? "notebook-signin" : undefined}
                   aria-label={"Open note: " + (n.title || n.source_title)}
                   onClick={() => p.open(n === general ? { ...general } : n)}
                 >

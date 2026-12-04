@@ -142,7 +142,7 @@ export async function quranResource(req: Request) {
         FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref]))[0]);
       if (kind === "similar" || kind === "phrase-groups") {
         const work = await book(String(req.query.work || "en-khattab"), "trans");
-        const verseFields = `d.num ref,d.num,COALESCE(NULLIF(d.body_ar_alt,''),d.body) body,
+        const verseFields = `d.id,c.id commentaryId,d.num ref,d.num,COALESCE(NULLIF(d.body_ar_alt,''),d.body) body,
           d.body_indopak,d.body_warsh,d.body_en,c.text,c.text_en,c.text_ur`;
         const translationJoin = `LEFT JOIN hadiths_commentary c ON c.id=(
           SELECT t.id FROM hadiths_commentary t WHERE t.bookId=? AND t.surah=d.h1
@@ -174,7 +174,7 @@ export async function quranResource(req: Request) {
           ...group, matches: matches.filter(match => match.phrase_id === group.id)
         }))};
       }
-      if(kind==="phrases")return list(`SELECT DISTINCT o.phrase_id,o.word_from,o.word_to,d.num ref,m.word_from match_from,m.word_to match_to,d.body
+      if(kind==="phrases")return list(`SELECT DISTINCT o.phrase_id,o.word_from,o.word_to,d.num ref,m.word_from match_from,m.word_to match_to,d.id,d.body
         FROM books b JOIN hadiths h ON h.bookId=b.id JOIN quran_mutashabihat_occurrences o ON o.hadith_id=h.id
         JOIN quran_mutashabihat_occurrences m ON m.phrase_id=o.phrase_id AND m.hadith_id<>h.id JOIN hadiths d ON d.id=m.hadith_id
         WHERE b.alias='quran' AND h.num=? ORDER BY o.word_from,o.phrase_id,d.num,m.word_from`,[ref],page);

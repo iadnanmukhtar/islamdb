@@ -88,6 +88,40 @@ You can follow new publications through the Atom feed. Sitemaps and page descrip
 
 Developers can use the JSON API under `/api/v1` to work with the catalog, reader, search, and account features. For example, `GET /api/v1/pages/bukhari:1` returns the report and its related material, while `GET /api/v1/search?q=mercy` returns matching excerpts and links to open them in the reader. [API and search contracts](docs/PHASE-2.md)
 
+## Technology stack and architecture
+
+IslamDB runs two Node.js services. On a direct visit to a passage, the SolidStart reader obtains the page data from the Express API and renders HTML on the server. SolidJS hydrates that HTML in the browser. From there the reader behaves as a single-page application (SPA). Solid Router handles in-app navigation, and the browser can reuse public reader data or request JSON through the reader’s same-origin API proxy.
+
+| Layer | Technology and responsibility |
+| --- | --- |
+| Reader | TypeScript, SolidJS, SolidStart, and Bootstrap. File-based routes select the page, and feature components implement reading, playback, editing, and study interactions. |
+| API | TypeScript and Express 5. The API resolves reading references, assembles passages and commentary, and handles account, notebook, Community, and review operations. The browser and API share Quran review scheduling code from `packages/quran-review-core`. |
+| Database | MySQL is the source of record for the corpus and application data, including accounts, bookmarks, reviews, and Community posts. The API queries it through a connection pool. |
+| Search | Meilisearch indexes searchable corpus text and published Community content from MySQL. Selected Quran, translation, and tafsir readers can also serve complete indexed records after checking them against chapter membership and checksums. They fall back to MySQL when a record is missing or stale. |
+
+### External interfaces
+
+| Interface | How IslamDB uses it |
+| --- | --- |
+| Google | Google sign-in authenticates readers. Google Drive stores notebooks for users who have connected and moved their notebook there. |
+| Quran and community sources | Quran.com supplies Tajwid verse text and manzil boundaries. Tafsir.app supplies commentary for works configured with that source. Masjidal supplies announcements. |
+| Translation | OpenAI and DeepSeek provide model-backed translation for supported content, according to the configured model and access settings. |
+| Payments and email | Stripe handles points purchases and optional automatic recharge. The API receives Stripe webhooks. Nodemailer sends notification emails through the configured SMTP service. |
+| Interfaces for other applications | The versioned JSON API exposes reader and account features. The read-only Model Context Protocol (MCP) endpoint exposes library tools to assistants. The Atom feed publishes updates and can announce them to a configured WebSub hub. |
+
+### Caching strategy
+
+| Layer | What is cached and when it changes |
+| --- | --- |
+| Browser reader data | Dexie stores up to 5,000 public resources in IndexedDB and evicts the least recently used first. A public passage is fresh for five minutes. After expiry, the reader sends its ETag. A `304 Not Modified` renews the entry without downloading the passage again. A previously stored passage can still open offline. Searches, private pages, and Community feeds bypass this cache, as do reads in edit mode. |
+| Browser application assets | In production, a Workbox service worker precaches versioned scripts, styles, fonts, and the offline page. Document navigation tries the network first. If the network is unavailable, the offline page can reopen locally stored reading data. |
+| Server reader data and HTML | The API and reader share a SQLite file at `publication.stateDir/cache/reader.sqlite` on block storage. It holds gzip-compressed public reader data and eligible anonymous corpus HTML for up to 72 hours. An 8 GiB compressed payload budget evicts the oldest entries first. Corpus edits and completed index refreshes advance a shared cache generation so workers stop serving entries from the previous generation. |
+| HTML eligibility | The reader caches successful document GETs for an explicit set of public corpus routes, keyed by reader build, origin, and path. Cookies, authorization headers, query parameters, and private routes bypass it. Redirects and responses that set cookies also stay out of the cache. |
+
+Local tafsir readers also reuse passage ranges by book and surah, reducing SQL work when readers open different verses from the same commentary.
+
+To inspect a request, check `X-Reader-HTML-Cache` on an eligible HTML response and `Server-Timing` on a public API response that used the reader cache. The browser and server policies are implemented in [reader data access](client/src/shared/data.ts), the [service worker](client/pwa/sw.ts), the [shared SQLite cache](server/http/corpusCache.ts), and the [HTML cache handler](client/src/shared/corpus-html.server.ts).
+
 ## Run locally
 
 Use Node.js 22.12 or newer and npm in both the project root and `client/`. The API and reader share the Quran review rules in `packages/quran-review-core`. The API needs access to the existing MySQL corpus.
@@ -95,10 +129,6 @@ Use Node.js 22.12 or newer and npm in both the project root and `client/`. The A
 Edit `settings.json` in the repository root for both services. On a fresh checkout, copy `settings.example.json` to `settings.json`, set permissions to `0600`, and enter the corpus connection, search credentials, and settings for the integrations you use. Git ignores the live file. The example includes placeholders for optional integrations. `search` controls shared autocomplete and reader pagination. `meilisearch` configures the full-text index, its credentials, timeout, and indexing batch size.
 
 The `server` section controls the bind host and both ports. Set `server.apiOrigin` when the reader uses a separate API host. The optional `publication` section accepts `publicOrigin`, `websubHub`, and `stateDir`. Set `mysql.connectionLimit` to size the API connection pool. The `upstreams` section selects the Tajwid verse endpoint and Masjidal announcements feed. Existing database, search, and publication environment overrides take precedence. Use `ISLAMDB_SETTINGS` to select another file.
-
-The browser keeps recently fetched public reader data in IndexedDB. A fresh entry serves subsequent in-app reads locally for five minutes. After that, the browser validates its ETag and extends freshness on a 304. An offline reader can still use a previously stored entry.
-
-Public reader data and anonymous corpus HTML share `publication.stateDir/cache/reader.sqlite` on block storage. Each successful build stays fresh for 72 hours. An 8 GiB compressed payload budget evicts the oldest entries first under pressure. Corpus edits and completed index refreshes invalidate prior entries across workers. Rendered HTML is also scoped to the reader build and origin. Requests with cookies, credentials, query parameters, or private routes bypass the HTML cache. Inspect `X-Reader-HTML-Cache` on eligible document GETs and `Server-Timing` on public API responses. Local tafsir pages share passage ranges per book and surah to reduce SQL work on first visits to distinct verses.
 
 SQL statements and Meilisearch searches taking at least `logging.slowQueryMs` in milliseconds (default 3,000 ms) emit a JSON `slow_query` warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
 
@@ -152,8 +182,6 @@ The server feature services, MCP resources, and Quran review rules incorporate s
 The API imports feature routes and services directly. Quran scheduling and its tests live in `packages/quran-review-core`. Both lockfiles resolve the historical package name to that directory. Account and bookmark requests, Notebook rendering, Community uploads, hadith grading, Quran study, admin edits, and MCP tools share the IslamDB API. Community and email SQL resources live in `server/sql`, downloadable MCP skill resources in `server/features/mcp/skills`, and the admin similarity worker in `dist/scripts/find-similar.js`.
 
 The root lockfile supplies the scheduling binding, SQLite, Sharp, Markdown and HTML processing, Google authentication, mail, and payment libraries used by those features. Reader pages use Solid components. The content-actions API can still return its historical HTML fragment to older clients. The persistent reader cache uses the configured publication state directory. Existing Quran edition manifests and hashed files remain readable from their previous SQLite location.
-
-The reader uses SolidStart and Bootstrap. The Express API reads the HadithDB MySQL corpus, and Meilisearch provides full-text search. The optional Tajwid color edition retrieves verse text from Quran.com on first use.
 
 Reader components live in `client/src/features/<feature>/`. SolidStart maps URLs through `client/src/routes/`. The navigation shell lives in `client/src/shell/`. Feature styles live beside their components. Shared interface styles, rendering, and data access live in `client/src/shared/`.
 

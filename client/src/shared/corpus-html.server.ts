@@ -40,6 +40,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
         directory,
         ["html", __CORPUS_HTML_BUILD__, url.origin, url.pathname],
         async () => {
+          event.context.readerBodyTags = new Set<string>();
           ownResult = await render(event);
           rendered = true;
           if (
@@ -68,6 +69,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
           return { html: ownResult, headers };
         },
         (result) => res.setHeader("X-Reader-HTML-Cache", result),
+        () => [...event.context.readerBodyTags],
       );
       for (const [name, value] of Object.entries(cached.headers))
         res.setHeader(name, value);

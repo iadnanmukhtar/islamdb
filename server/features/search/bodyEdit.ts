@@ -1,0 +1,27 @@
+import { rows } from "../../db.js";
+import { emptyEditScope } from "./editScope.js";
+
+const bodyFields: Record<string, readonly string[]> = {
+  sharh: ["text"], headingSharh: ["text"], commentary: ["text", "footnotes"],
+  item: ["body", "chain", "footnote"], ayah: ["body", "body_ar_alt", "body_indopak", "body_warsh", "footnote"],
+  virtual: ["note"], heading: ["intro"],
+};
+export function bodyOnly(kind: string, fields: string[]) {
+  return fields.length > 0 && fields.every(field => bodyFields[kind]?.includes(field.replace(/_en$/, "")));
+}
+export function bodyTag(kind: string, id: string) {
+  return (kind === "ayah" ? "item" : kind) + ":" + id;
+}
+export async function bodyIndexScope(kind: string, id: string) {
+  const scope = emptyEditScope();
+  switch (kind) {
+    case "item":
+      scope.virtual = (await rows("SELECT id FROM hadiths_virtual WHERE hadithId=?", [id])).map(row => String(row.id));
+      // Virtual search documents embed the original report's text.
+    case "ayah": scope.record = [id]; break;
+    case "heading": scope.intro = [id]; break;
+    case "sharh": case "headingSharh": case "commentary": case "virtual": scope[kind] = [id]; break;
+    default: throw Error("Unknown body edit " + kind);
+  }
+  return scope;
+}

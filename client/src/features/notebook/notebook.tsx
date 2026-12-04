@@ -1,4 +1,5 @@
 import { currentUser, signedInUser } from "../account/google-sign-in";
+import { noteFootnoteChanges, applyFootnoteChanges } from "./note-footnotes";
 import { noteFingerprint } from "./note-version";
 import { cacheNotes } from "./notebook-cache";
 import { NotebookLanding } from "./notebook-landing";
@@ -42,7 +43,17 @@ export default function Notebook(
       history.replaceState(history.state, "", returnUrl || "/notebook");
     setExpanded(value);
   }
+  let editedMarkdownKey: string | undefined;
+  function tidyFootnotes(explicitSave = false) {
+    const note = current();
+    if (!note || (!explicitSave && editedMarkdownKey !== note.source_key)) return;
+    const markdown = String(note.markdown || "");
+    const changes = noteFootnoteChanges(markdown);
+    if (changes.length) update("markdown", applyFootnoteChanges(markdown, changes));
+    editedMarkdownKey = undefined;
+  }
   function close() {
+    tidyFootnotes();
     ++routeGeneration;
     const syncing =
       current()?.dirty && accountOwnsNotebook() && navigator.onLine
@@ -65,6 +76,9 @@ export default function Notebook(
       });
   }
   function open(note?: Row) {
+    const reopeningEditedNote = note && note.source_key === editedMarkdownKey;
+    tidyFootnotes();
+    if (reopeningEditedNote) note = current();
     if (current()?.dirty && accountOwnsNotebook() && navigator.onLine)
       void pendingWrite.then(flush).catch((e) => setStatus(e.message));
     setStatus("");
@@ -75,29 +89,38 @@ export default function Notebook(
     void refresh();
   }
   async function openStored(selected?: Row) {
+    const request = ++routeGeneration;
     if (!selected?.version && !selected?.dirty) {
       open(selected);
       return;
     }
-    const request = ++routeGeneration;
-    let note = (await db.notes.get([owner(), selected.source_key])) || selected;
+    const uid = owner();
+    const key: [string, string] = [uid, selected.source_key];
+    let note = (await db.notes.get(key)) || selected;
+    if (request !== routeGeneration || uid !== owner()) return;
+    const opened = note;
+    open(opened);
+    // Closing, navigating or typing takes precedence over a late Drive refresh.
+    const stillOpen = () => request === routeGeneration && owner() === uid && current() === opened;
     if (accountOwnsNotebook() && navigator.onLine && (!note.dirty || note.conflict)) {
       try {
         const { note: remote } = await json(
           "/study/notes?source=" + encodeURIComponent(selected.source_key),
         );
-        if (request !== routeGeneration) return;
+        if (!stillOpen()) return;
         if (!note.dirty && remote) {
-          await cacheNotes(owner(), [remote]);
-          note = (await db.notes.get([owner(), selected.source_key])) || remote;
+          await cacheNotes(uid, [remote]);
+          note = (await db.notes.get(key)) || remote;
         } else if (note.conflict) {
           if (!remote && !note.version) {
             note = { ...note, conflict: false };
             await db.notes.put(note);
           } else if (remote) {
             const fingerprint = await noteFingerprint(remote);
-            if (fingerprint === (await noteFingerprint(note))) {
-              note = { ...remote, owner: owner(), dirty: false };
+            const localFingerprint = await noteFingerprint(note);
+            if (!stillOpen()) return;
+            if (fingerprint === localFingerprint) {
+              note = { ...remote, owner: uid, dirty: false };
               await db.notes.put(note);
             } else if (
               fingerprint === note.baseHash ||
@@ -116,14 +139,11 @@ export default function Notebook(
           }
         }
       } catch (error) {
-        if (!(error instanceof TypeError)) {
-          setStatus((error as Error).message);
-          setEditing(true);
-          return;
-        }
+        if (stillOpen()) setStatus((error as Error).message);
+        return;
       }
     }
-    if (request === routeGeneration) open(note);
+    if (stillOpen() && note !== opened) setCurrent(note);
   }
   const [theme, setTheme] = createSignal("note");
   const [owner, setOwner] = createSignal(""),
@@ -293,6 +313,7 @@ export default function Notebook(
   async function save() {
     let savedOnDevice = false;
     try {
+      tidyFootnotes(true);
       await pendingWrite;
       const draft = current();
       if (!draft || !(draft.title?.trim() || draft.markdown?.trim())) return;
@@ -446,12 +467,14 @@ export default function Notebook(
   });
   let timer: ReturnType<typeof setTimeout>;
   onCleanup(() => {
+    tidyFootnotes();
     clearTimeout(timer);
     if (current()?.dirty && accountOwnsNotebook() && navigator.onLine)
-      void flush().catch(() => {});
+      void pendingWrite.then(flush).catch(() => {});
   });
   function update(field: string, value: any) {
     const previous = current()!;
+    if (field === "markdown") editedMarkdownKey = previous.source_key;
     const note: Row = {
       ...previous,
       ...(field === "markdown" && { html: undefined }),
@@ -556,6 +579,7 @@ export default function Notebook(
           close={close}
           open={open}
           update={update}
+          tidyFootnotes={tidyFootnotes}
           save={save}
           keepBoth={keepBoth}
           backlinks={back()}
@@ -566,7 +590,9 @@ export default function Notebook(
           remove={async () => {
             const note = current();
             if (!note || !confirm("Delete this note?")) return;
+            editedMarkdownKey = undefined;
             clearTimeout(timer);
+            await pendingWrite;
             await navigator.locks.request(
               "islamdb-notes-" + owner(),
               async () => {

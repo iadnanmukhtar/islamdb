@@ -1,4 +1,4 @@
-import { onCleanup, onMount } from "solid-js";
+import { createEffect, onCleanup, onMount } from "solid-js";
 import { installWiki, caretRect } from "./note-wiki";
 import { expandCommunityReference } from "../community/community-reference";
 import { install, caretOffset } from "../community/share-editor";
@@ -53,10 +53,16 @@ export function NoteBodyEditor(p: {
 }) {
   let source!: HTMLTextAreaElement, popup!: HTMLDivElement;
 
+  let lastBody = p.body;
   onMount(() => {
     const disposeWiki = installWiki(source, popup, p.search);
     const editor = install(source, p.modeSlot);
     if (p.caret) restoreCaret(source, editor, p.paper, p.caret);
+    createEffect(() => {
+      if (lastBody === p.body) return;
+      source.value = lastBody = p.body;
+      editor?.hydrate();
+    });
     p.ready(editor);
     onCleanup(disposeWiki);
     onCleanup(() => {
@@ -79,7 +85,7 @@ export function NoteBodyEditor(p: {
         aria-expanded="false"
         placeholder="Write your note…"
         onInput={(e) => {
-          p.change(e.currentTarget.value);
+          p.change(lastBody = e.currentTarget.value);
           void expandCommunityReference(e.currentTarget, e as InputEvent);
         }}
       />

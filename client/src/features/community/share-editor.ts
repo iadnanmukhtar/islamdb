@@ -1,5 +1,5 @@
 // Adapted from HadithDB's Community short editor. Each dialog owns its listeners.
-import { parallelText, shortcuts } from "./share-formatting.js";
+import { footnoteInsertion, parallelText, shortcuts } from "./share-formatting.js";
 import { caretRect } from "../notebook/note-wiki.js";
 import { caretOffset } from "./editor-caret.js";
 export { caretOffset } from "./editor-caret.js";
@@ -33,8 +33,9 @@ export function install(source: HTMLTextAreaElement, modeSlot?: HTMLElement) {
   if (installed) return installed;
   source.dataset.propheticSpeech = "";
   const isArticle = source.dataset.articleEditor !== undefined;
+  const isNote = source.id === "notebook-editor";
   const renderContent = (text: string) =>
-    render(text, source.dataset.propheticSpeech !== undefined);
+    render(text, source.dataset.propheticSpeech !== undefined, false, isNote);
   function toFormatted() {
     mode = "rich";
     hydrate();
@@ -803,23 +804,11 @@ export function install(source: HTMLTextAreaElement, modeSlot?: HTMLElement) {
         end = source.selectionEnd;
       let label;
       if (command === "footnote") {
-        const used = new Set(
-          Array.from(value.matchAll(/\[\^([^\]\s]+)\]/g), (m) => m[1]),
-        );
-        let number = 1;
-        while (used.has(String(number))) number++;
-        label = String(number);
-        source.value =
-          value.slice(0, end) +
-          "[^" +
-          label +
-          "]" +
-          value.slice(end) +
-          "\n\n[^" +
-          label +
-          "]: Footnote text";
-        const start = source.value.lastIndexOf("Footnote text");
-        source.setSelectionRange(start, start + 13);
+        const edit = footnoteInsertion(value, end, isNote);
+        label = edit.label;
+        source.value = value.slice(0, end) + edit.ref + value.slice(end, edit.at) +
+          edit.definition + value.slice(edit.at);
+        source.setSelectionRange(edit.selectStart, edit.selectEnd);
       } else {
         const next = value.indexOf("\n", end),
           at = next < 0 ? value.length : next;

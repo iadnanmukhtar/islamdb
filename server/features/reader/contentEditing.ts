@@ -1,3 +1,5 @@
+import { bodyOnly } from "../search/bodyEdit.js";
+import { emptyEditScope } from "../search/editScope.js";
 import adminAccess from "../account/services/AdminAccess.js";
 import hdithMetadata from "../hadith/services/HdithMetadata.js";
 import hadithBilingualPairs from "../hadith/services/HadithBilingualPairs.js";
@@ -190,14 +192,16 @@ contentEditing.patch(route, async (req, res) => {
     )
   )
     throw new HttpError(400, "Invalid content fields");
-  const { prepareEditIndex, queueEditIndex, runEditIndex } = await import(
+  const { prepareEditIndex, queueEditIndex, runEditIndex, publishBodyEdit } = await import(
     "../search/contentIndex.js"
   );
   const { editScope } = await import("../search/editScope.js");
   await prepareEditIndex();
-  const scope = await editScope(kind, id);
+  const candidate = bodyOnly(kind, changes.map(c => c.field));
+  const scope = candidate ? emptyEditScope() : await editScope(kind, id);
+  let scoped = candidate;
   const conn = await pool.getConnection();
-  let job: string;
+  let job: string | undefined;
   let quranHeading = false;
   try {
     await conn.beginTransaction();
@@ -246,6 +250,13 @@ contentEditing.patch(route, async (req, res) => {
             writes.push({ field, value: normalized.footnotes });
         }
       }
+      // Empty-to-readable transitions can add a navigation destination.
+      if (["heading", "sharh", "headingSharh"].includes(kind)) {
+        const prefix = kind === "heading" ? "intro" : "text";
+        const readable = (r: Record<string, unknown>) => [prefix, prefix + "_en"].some(k => String(r[k] ?? "").trim());
+        const updated = {...record, ...Object.fromEntries(writes.map(c => [c.field, c.value]))};
+        if (readable(record) !== readable(updated)) scoped = false;
+      }
       const assignments = writes.map((c) => c.field + "=?");
       const values = writes.map((c) => c.value);
       const body = writes.find((c) => c.field === "body_en");
@@ -270,8 +281,8 @@ contentEditing.patch(route, async (req, res) => {
         "UPDATE books SET content_lastmod=CURRENT_TIMESTAMP WHERE id=?",
         [record.ownerId],
       );
+      job = await queueEditIndex(conn, scope, { kind, id, structural: false, bodyOnly: scoped });
     }
-    job = await queueEditIndex(conn, scope, { kind, id, structural: false });
     await conn.commit();
   } catch (err) {
     await conn.rollback();
@@ -280,7 +291,9 @@ contentEditing.patch(route, async (req, res) => {
     conn.release();
   }
   try {
-    await invalidateReaderCache();
+    if (!job) { res.json({ saved: true, refreshPending: false }); return; }
+    if (scoped) await publishBodyEdit(job, kind, id);
+    else await invalidateReaderCache();
     if (kind === "book") await refreshBookCatalog();
     if (quranHeading) {
       quranTocSubdivisions.invalidateAll();

@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { cacheCorpus, invalidateCorpus } from "../server/http/corpusCache.js";
+import { readerBodyTags } from "../shared/reader-body-tags.js";
+import { bodyIndexScope, bodyOnly } from "../server/features/search/bodyEdit.js";
+
+test("body edits fence affected HTML and API builds, preserving siblings and old warm entries", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "body-edit-"));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const explanation = (id: string) => ({items:[{id, parentBook:"bukhari", text_en:"translation"}], kind:"hadith"});
+  const original = explanation("99904");
+  const other = explanation("10000");
+  const read = (key: string, data: typeof other) =>
+    cacheCorpus(dir, [key], async () => data, undefined, readerBodyTags, true);
+  const unexpected = () => { throw Error("unexpected rebuild"); };
+  await cacheCorpus(dir, ["sibling"], async () => other);
+  await cacheCorpus(dir, ["legacy-edited"], async () => original);
+  await read("edited", original);
+  await cacheCorpus(dir, ["html"], async () => "old html", undefined, () => ["sharh:99904"]);
+  let start!: () => void;
+  let finish!: (value: typeof original) => void;
+  const started = new Promise<void>(resolve => { start = resolve; });
+  const result = new Promise<typeof original>(resolve => { finish = resolve; });
+  const render = cacheCorpus(dir, ["inflight"], () => { start(); return result; }, undefined, readerBodyTags);
+  await started;
+  await invalidateCorpus(dir, "sharh:99904");
+  const later = read("inflight", explanation("90000"));
+  finish(original);
+  await render;
+  assert.deepEqual(await later, explanation("90000"));
+  const edited = explanation("99904");
+  edited.items[0].text_en = "edited translation";
+  for (const key of ["edited", "legacy-edited"]) assert.deepEqual(await read(key, edited), edited);
+  assert.equal(await cacheCorpus(dir, ["html"], async () => "new html", undefined, () => ["sharh:99904"]), "new html");
+  assert.deepEqual(await cacheCorpus(dir, ["sibling"], unexpected, undefined, readerBodyTags, true), other);
+  assert.deepEqual(readerBodyTags({kind:"heading",items:original.items}), ["headingSharh:99904"]);
+  assert.deepEqual(readerBodyTags({explanations:[{id:"99904",text:"",page_num:null}]}), ["sharh:99904"]);
+  assert.deepEqual(readerBodyTags([{id:10,stamp:"a"}], ["tafsir-members"]), ["commentary:10"]);
+  assert.deepEqual(readerBodyTags([{id:10,href:"/sharh/example/bukhari:182"}]), []);
+  assert.equal(bodyOnly("sharh", ["text_en"]), true);
+  assert.equal(bodyOnly("heading", ["intro_en","title"]), false);
+  const scope = await bodyIndexScope("sharh", "99904");
+  assert.deepEqual(scope.sharh, ["99904"]);
+  assert.deepEqual(Object.values(scope).flat(), ["99904"]);
+});

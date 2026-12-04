@@ -16,6 +16,7 @@ export const corpusLifetime = 72 * 60 * 60_000;
 const capacity = 8 * 1024 ** 3;
 type Entry = {
   generation: number;
+  edit: number;
   revision: number;
   owner: string | null;
   until: number;
@@ -29,7 +30,7 @@ function statement(db: DB, sql: string, args: unknown[] = []) {
     db.all<Entry>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows[0]))),
   );
 }
-const builds = new Map<string, Promise<unknown>>();
+const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
 let opening: Promise<DB> | undefined;
 async function open(directory: string) {
   await mkdir(directory, { recursive: true });
@@ -52,6 +53,18 @@ async function open(directory: string) {
       CREATE TABLE IF NOT EXISTS reader_state(id INTEGER PRIMARY KEY,generation INTEGER NOT NULL);
       INSERT OR IGNORE INTO reader_state VALUES(1,1);
       CREATE TABLE IF NOT EXISTS corpus(key TEXT PRIMARY KEY, revision INTEGER NOT NULL, owner TEXT, until INTEGER NOT NULL, body BLOB);
+      CREATE TABLE IF NOT EXISTS corpus_dependencies(key TEXT,tag TEXT,PRIMARY KEY(key,tag)) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS corpus_by_tag ON corpus_dependencies(tag);
+      CREATE TABLE IF NOT EXISTS corpus_edits(seq INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT UNIQUE NOT NULL);
+      CREATE TRIGGER IF NOT EXISTS corpus_edit AFTER INSERT ON corpus_edits BEGIN
+        DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_dependencies WHERE tag=NEW.tag);
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_forget AFTER DELETE ON corpus BEGIN
+        DELETE FROM corpus_dependencies WHERE key=OLD.key;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_reclaim AFTER UPDATE OF owner ON corpus WHEN NEW.owner IS NOT NULL BEGIN
+        DELETE FROM corpus_dependencies WHERE key=NEW.key;
+      END;
       CREATE INDEX IF NOT EXISTS corpus_expiry ON corpus(until) WHERE body IS NOT NULL;
       CREATE TABLE IF NOT EXISTS corpus_usage(id INTEGER PRIMARY KEY,bytes INTEGER NOT NULL);
       INSERT OR IGNORE INTO corpus_usage VALUES(1,0);
@@ -76,7 +89,11 @@ function store(directory: string) {
     throw error;
   }));
 }
-export async function invalidateCorpus(directory: string) {
+export async function invalidateCorpus(directory: string, tag?: string) {
+  if (tag) {
+    await statement(await store(directory), "INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?)", [tag]);
+    return;
+  }
   await statement(
     await store(directory),
     "UPDATE reader_state SET generation=generation+1 WHERE id=1",
@@ -88,12 +105,15 @@ export async function cacheCorpus<T>(
   identity: unknown[],
   build: () => Promise<T>,
   metric?: (name: string) => void,
+  dependencies?: (data: T) => string[],
+  reuseUntagged = false,
 ): Promise<T> {
   const key = createHash("sha256")
-    .update(JSON.stringify(identity))
+    .update(JSON.stringify(dependencies ? ["tagged", ...identity] : identity))
     .digest("hex");
   const owner = randomUUID();
   let db: DB;
+  let edit = 0;
   try {
     db = await store(directory);
     for (;;) {
@@ -101,6 +121,7 @@ export async function cacheCorpus<T>(
       const entry = await statement(
         db,
         `SELECT generation,revision,owner,until,
+        CASE WHEN owner IS NOT NULL THEN (SELECT COALESCE(MAX(seq),0) FROM corpus_edits) END AS edit,
         CASE WHEN revision=generation AND until>? THEN body END AS body
         FROM reader_state LEFT JOIN corpus ON key=? WHERE reader_state.id=1`,
         [now, key],
@@ -122,9 +143,9 @@ export async function cacheCorpus<T>(
           }
         }
         const pending = entry.owner && builds.get(entry.owner);
-        if (pending) {
+        if (pending && (!dependencies || pending.edit === entry.edit)) {
           metric?.("coalesced");
-          return pending as Promise<T>;
+          return pending.data as Promise<T>;
         }
         await delay(100);
         continue;
@@ -134,26 +155,69 @@ export async function cacheCorpus<T>(
         `INSERT INTO corpus(key,revision,owner,until)
         SELECT ?,generation,?,? FROM reader_state WHERE id=1 AND generation=?
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
-        WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner`,
+        WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner,(SELECT COALESCE(MAX(seq),0) FROM corpus_edits) AS edit`,
         [key, owner, now + 60_000, entry.generation, now],
       );
-      if (claimed) break;
+      if (claimed) {
+        edit = claimed.edit;
+        break;
+      }
     }
   } catch (error) {
     logFailure("Reader disk cache unavailable", error);
     return build();
   }
-  metric?.("miss");
-  const pending = Promise.resolve().then(build);
-  builds.set(owner, pending);
+  let expires: number | undefined;
+  let previousKey: string | undefined;
+  const pending = Promise.resolve().then(async () => {
+    // Adopt warm API entries on first use. HTML needs a render to discover
+    // its API dependencies. Preserve the original expiry when adopting.
+    if (reuseUntagged && dependencies) {
+      previousKey = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+      const previous = await statement(db, `SELECT body,until FROM corpus
+        WHERE key=? AND revision=(SELECT generation FROM reader_state WHERE id=1)
+        AND until>? AND body IS NOT NULL`, [previousKey, Date.now()]);
+      if (!previous) previousKey = undefined;
+      if (previous?.body) {
+        try {
+          const value = JSON.parse((await expand(previous.body)).toString());
+          const changed = await statement(db, `SELECT 1 FROM json_each(?) t
+            JOIN corpus_edits e ON e.tag=t.value LIMIT 1`, [JSON.stringify(dependencies(value))]);
+          if (!changed) {
+            expires = previous.until;
+            metric?.("hit");
+            return value as T;
+          }
+        } catch (error) {
+          logFailure("Could not adopt previous reader cache entry", error);
+        }
+      }
+    }
+    metric?.("miss");
+    return build();
+  });
+  builds.set(owner, { edit, data: pending });
   try {
     const data = await pending;
     const body = await compress(JSON.stringify(data));
+    const tags = dependencies?.(data) ?? [];
+    if (tags.length) {
+      const list = JSON.stringify(tags);
+      // An edit can commit before we know which rows this render contains.
+      // Drop that lease if it read an edited row. Later edits remove registered keys.
+      await statement(db, `INSERT OR IGNORE INTO corpus_dependencies(key,tag)
+        SELECT c.key,t.value FROM corpus c,json_each(?) t WHERE c.key=? AND c.owner=?`, [list,key,owner]);
+      // Fence edits that happened before registration.
+      await statement(db, `DELETE FROM corpus WHERE key=? AND owner=? AND EXISTS
+        (SELECT 1 FROM corpus_dependencies d JOIN corpus_edits e ON e.tag=d.tag WHERE d.key=? AND e.seq>?)`,
+        [key, owner, key, edit]);
+    }
     await statement(
       db,
       "UPDATE corpus SET body=?,until=?,owner=NULL WHERE key=? AND owner=?",
-      [body, Date.now() + corpusLifetime, key, owner],
+      [body, expires ?? Date.now() + corpusLifetime, key, owner],
     );
+    if (previousKey) await statement(db, "DELETE FROM corpus WHERE key=? AND owner IS NULL", [previousKey]);
     // Reclaim in small batches and only touch the expiry index when over budget.
     // SQLite reuses freed pages for later entries.
     while (

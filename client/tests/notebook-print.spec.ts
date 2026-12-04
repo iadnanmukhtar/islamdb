@@ -51,7 +51,7 @@ test("Print uses current Markdown and paginates the complete formatted note", as
   await expect(article.getByText("Colored words")).toHaveCSS("color","rgb(255, 0, 0)");
   await expect(article).not.toContainText("omit-me");
   await expect(article).not.toContainText("Private drafting text");
-  await expect(article).toContainText("End of note.");
+  await expect(article).toHaveText(/End of note\.[\s\S]*Footnote content\./);
   await page.pdf({path:info.outputPath("notebook.pdf"), format:"A4", printBackground:true});
   await page.evaluate(() => window.dispatchEvent(new Event("finish-test-print")));
   await expect(article).toHaveCount(0);

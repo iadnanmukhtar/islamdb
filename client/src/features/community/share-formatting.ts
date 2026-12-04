@@ -122,7 +122,7 @@ import { parallelSeparator as separator } from "../../shared/markdown-parallel";
     });
   }
 
-export const shortcuts = { install, replacement, continueLine };
+export const shortcuts = { install, replacement, continueLine, indentLines };
 
   const arabic = 'نص عربي هنا';
   function parallelReplacement(value: string, position: number) {
@@ -136,3 +136,17 @@ export const shortcuts = { install, replacement, continueLine };
   }
   export const parallelText = {replacement:parallelReplacement,separator};
 
+
+export function footnoteInsertion(source: string, caret: number, nearParagraph: boolean) {
+  const used = new Set(Array.from(source.matchAll(/\[\^([^\]\s]+)\]/g), match => match[1]));
+  let number = 1;
+  while (used.has(String(number))) number++;
+  const label = String(number);
+  const ref = "[^" + label + "]";
+  const boundary = nearParagraph ? /\n[ \t]*\n/.exec(source.slice(caret)) : null;
+  const at = boundary ? caret + boundary.index : source.length;
+  const placeholder = "Footnote text";
+  const prefix = "\n\n" + ref + ": ";
+  const selectStart = at + ref.length + prefix.length;
+  return { label, ref, at, definition: prefix + placeholder, selectStart, selectEnd: selectStart + placeholder.length };
+}

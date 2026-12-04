@@ -1,11 +1,12 @@
+import { readerBodyTags } from "../../shared/reader-body-tags.js";
 import { join } from "node:path";
 import { settings } from "../../scripts/config.js";
 import { queryRequest } from "../slowQuery.js";
 import { cacheCorpus, invalidateCorpus } from "./corpusCache.js";
 
 const directory = () => join(settings.publication.stateDir, "cache");
-export function invalidateReaderCache() {
-  return invalidateCorpus(directory());
+export function invalidateReaderCache(tag?: string) {
+  return invalidateCorpus(directory(), tag);
 }
 
 export function cachedReader<T>(
@@ -21,6 +22,8 @@ export function cachedReader<T>(
     (result) => {
       if (request) (request.readerCache ??= []).push(result);
     },
+    data => readerBodyTags(data, identity),
+    true,
   );
 }
 export function cachedSharhSequence<T>(

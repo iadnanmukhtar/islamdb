@@ -59,7 +59,7 @@ export function noteOutline(
   }
   function read() {
     headings = Array.from(root.querySelectorAll<HTMLElement>(headingSelector))
-      .filter((el) => !el.closest(".footnotes,[data-notebook-raw]"))
+      .filter((el) => !el.closest("blockquote,.footnotes,[data-notebook-raw]"))
       .map((element) => ({
         element,
         text: element.textContent?.trim() || "",

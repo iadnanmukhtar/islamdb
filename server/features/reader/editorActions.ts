@@ -8,7 +8,7 @@ import { affectedGradeReports } from "../hadith/gradeDependencies.js";
 import { Router } from "express";
 import { HttpError, required, rows } from "../../db.js";
 import { refreshBookCatalog } from "../library/books.js";
-import { editScope } from "../search/editScope.js";
+import { editScope, emptyEditScope } from "../search/editScope.js";
 
 type Option = { value: string; label: string };
 type Field = {
@@ -622,8 +622,9 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     if (positive(revision)) relatedReports.push(revision);
     if (args.reference) relatedReports.push(args.value);
   }
-  const before = await editScope(scopeKind, scopeId, true, relatedReports);
-  const { withIndexIntent, runEditIndex } =
+  const scopedRevision = ["sharh", "headingSharh", "commentary"].includes(kind) && op.endsWith(".revise");
+  const before = scopedRevision ? emptyEditScope() : await editScope(scopeKind, scopeId, true, relatedReports);
+  const { withIndexIntent, runEditIndex, publishBodyEdit } =
     await import("../search/contentIndex.js");
 
   let command: ReaderCommand;
@@ -676,9 +677,9 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     };
   }
   const { result, id: job } = await withIndexIntent(
-    { kind: scopeKind, id: scopeId, relatedReports },
+    { kind: scopeKind, id: scopeId, relatedReports, bodyOnly: scopedRevision },
     before,
-    () => readerUpdate(req.user!, command),
+    jobId => readerUpdate(req.user!, command, scopedRevision ? () => publishBodyEdit(jobId, kind, id) : undefined),
   );
   if (kind === "book") await refreshBookCatalog();
   if (op.startsWith("toc.")) quranTocSubdivisions.invalidateAll();

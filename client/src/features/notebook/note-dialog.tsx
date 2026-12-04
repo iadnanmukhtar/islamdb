@@ -4,9 +4,11 @@ import {
   createMemo,
   createSignal,
   For,
+  lazy,
   onCleanup,
   onMount,
   Show,
+  Suspense,
   untrack,
 } from "solid-js";
 import { NoteBodyEditor, previewCaret, type NoteCaret, type NoteEditor } from "./note-body-editor";
@@ -26,6 +28,8 @@ import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import markdownHelp from "../../shared/markdown-help.html?raw";
 
+const NoteBetaEditor = lazy(() => import("./note-beta-editor"));
+
 type Props = {
   note?: Row;
   notes: Row[];
@@ -41,6 +45,7 @@ type Props = {
   open: (note?: Row) => void;
   expand: (value: boolean) => void;
   close: () => void;
+  tidyFootnotes: () => void;
   save: () => Promise<boolean | undefined>;
   keepBoth: () => Promise<void>;
   remove: () => Promise<void>;
@@ -53,7 +58,9 @@ export function NoteDialog(p: Props) {
     paper!: HTMLElement,
     preview!: HTMLDivElement,
     modeSlot!: HTMLSpanElement;
-  let mountedEditor: NoteEditor | undefined;
+  let mountedEditor: Pick<NonNullable<NoteEditor>, "format"> | undefined;
+  const [beta, setBeta] = createSignal(false);
+  const [betaRoot, setBetaRoot] = createSignal<HTMLElement>();
   let clickedCaret: NoteCaret | undefined;
   const [edit, setEdit] = createSignal(false),
     [locked, lock] = createSignal(false),
@@ -95,13 +102,15 @@ export function NoteDialog(p: Props) {
   let navigation: ReturnType<typeof noteOutline> | undefined;
   createEffect(() => {
     const editing = edit();
+    const live = beta() ? betaRoot() : undefined;
     key();
     let disposed = false;
     queueMicrotask(() => {
       if (disposed || !paper) return;
       const root = editing
-        ? paper.querySelector<HTMLElement>(".community-rich-input")
+        ? live ?? paper.querySelector<HTMLElement>(".community-rich-input")
         : preview;
+      setHeadings([]);
       if (root)
         navigation = noteOutline(
           root,
@@ -120,7 +129,7 @@ export function NoteDialog(p: Props) {
   createEffect(() => {
     key();
     untrack(() => {
-      setEdit(!!p.note && !p.note.markdown);
+      setEdit(!!p.note && (beta() || !p.note.markdown));
       lock(false);
       setPanel("");
       setEditTags(false);
@@ -147,7 +156,32 @@ export function NoteDialog(p: Props) {
       clearTimeout(timer);
     });
   });
-  onMount(() => dialog.showModal());
+  onMount(() => {
+    setBeta(localStorage.getItem("notebook-beta-editor") === "true");
+    if (beta() && p.note) setEdit(true);
+    dialog.showModal();
+  });
+  const searchNotes = async (q: string) =>
+    p.signed && navigator.onLine
+      ? json("/notebook/links?q=" + encodeURIComponent(q))
+      : {
+          notes: p.notes
+            .filter((n) =>
+              n.title?.toLowerCase().includes(q.toLowerCase()),
+            )
+            .map((n) => ({ title: n.title })),
+        };
+  function leaveEditor() {
+    p.tidyFootnotes();
+    setEdit(false);
+  }
+  function switchEditor() {
+    p.tidyFootnotes();
+    const next = !beta();
+    localStorage.setItem("notebook-beta-editor", String(next));
+    setBeta(next);
+    setEdit(true);
+  }
   function toggle(which: string) {
     setPanel(panel() === which ? "" : which);
   }
@@ -266,8 +300,13 @@ export function NoteDialog(p: Props) {
       classList={{ "notebook-expanded": p.expanded }}
       data-note-theme={p.theme}
       aria-label="Personal note"
+      onFocusOut={(e) => {
+        const surface = ".notebook-edit-body,.community-writer-format,.notebook-find-dialog,.notebook-mode-slot";
+        if (edit() && e.target instanceof Element && e.target.closest(surface) &&
+          !(e.relatedTarget instanceof Element && e.relatedTarget.closest(surface))) p.tidyFootnotes();
+      }}
       onClick={(e) => {
-        if (!edit() || !(e.target instanceof Element) || !dialog.contains(e.target)) return;
+        if (!edit() || beta() || !(e.target instanceof Element) || !dialog.contains(e.target)) return;
         // A preview click enters the editor. Its bubbling click must not close it again.
         const editingSurface = e.target.closest([
           ".notebook-edit-body", ".notebook-note-preview", ".notebook-note-title input",
@@ -276,7 +315,7 @@ export function NoteDialog(p: Props) {
           ".notebook-note-panel", ".notebook-note-tags", ".notebook-zoom",
           "[data-note-edit-control]",
         ].join(","));
-        if (!editingSurface) setEdit(false);
+        if (!editingSurface) leaveEditor();
       }}
       onCancel={(e) => {
         e.preventDefault();
@@ -333,8 +372,8 @@ export function NoteDialog(p: Props) {
                 icon={locked() ? "lock" : "unlock"}
                 aria-pressed={locked()}
                 onClick={() => {
+                  leaveEditor();
                   lock(!locked());
-                  setEdit(false);
                   setEditTags(false);
                   setPanel("");
                 }}
@@ -510,11 +549,16 @@ export function NoteDialog(p: Props) {
             </Show>
             <div class="notebook-note-meta">
               <Show when={edit()}>
-                <MarkdownToolbar label="Note formatting" styleId="notebook-format-style"
+                <MarkdownToolbar editTools={beta()} label="Note formatting" styleId="notebook-format-style"
                   format={(command, value) => mountedEditor?.format(command, value)}
                   help={() => help.showModal()} />
               </Show>
               <Show when={!edit()}><NoteMetadataActions /></Show>
+              <Show when={!locked()}>
+                <button type="button" data-note-edit-control aria-pressed={beta()}
+                  onPointerEnter={() => void NoteBetaEditor.preload()} onFocus={() => void NoteBetaEditor.preload()}
+                  onClick={switchEditor}>Beta editor</button>
+              </Show>
               <span class="notebook-mode-slot" ref={modeSlot} />
               <Show when={!edit()}>
                 <IconButton
@@ -611,28 +655,27 @@ export function NoteDialog(p: Props) {
             </Show>
             <NumberedNoteBody>
               <Show when={edit()}>
-                <NoteBodyEditor
-                  body={body()}
-                  modeSlot={modeSlot}
-                  paper={paper}
-                  caret={clickedCaret}
-                  ready={(editor) => {
-                    clickedCaret = undefined;
-                    mountedEditor = editor;
-                  }}
-                  search={async (q) =>
-                    p.signed && navigator.onLine
-                      ? json("/notebook/links?q=" + encodeURIComponent(q))
-                      : {
-                          notes: p.notes
-                            .filter((n) =>
-                              n.title?.toLowerCase().includes(q.toLowerCase()),
-                            )
-                            .map((n) => ({ title: n.title })),
-                        }
-                  }
-                  change={changeBody}
-                />
+                <Show when={!beta()} fallback={
+                  <Show when={key()} keyed>{(_key) =>
+                    <Suspense>
+                      <NoteBetaEditor report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
+                        change={changeBody} ready={(editor, root) => { mountedEditor = editor; setBetaRoot(root); clickedCaret = undefined; }} />
+                    </Suspense>
+                  }</Show>
+                }>
+                  <NoteBodyEditor
+                    body={body()}
+                    modeSlot={modeSlot}
+                    paper={paper}
+                    caret={clickedCaret}
+                    ready={(editor) => {
+                      clickedCaret = undefined;
+                      mountedEditor = editor;
+                    }}
+                    search={searchNotes}
+                    change={changeBody}
+                  />
+                </Show>
               </Show>
               <Show when={!edit()}>
                 <div
@@ -788,7 +831,7 @@ export function NoteDialog(p: Props) {
           label={edit() ? "Preview note" : "Edit Markdown"}
           icon={edit() ? "eye" : "pencil"}
           disabled={locked() || !p.note}
-          onClick={() => setEdit(!edit())}
+          onClick={() => edit() ? leaveEditor() : setEdit(true)}
         />
         <IconButton
           label="Download Markdown"

@@ -147,7 +147,7 @@ export function BookDetails(p: {
               </Show>
             </div>
           </Show>
-          <InlineText block kind="book" id={p.book.id} field="description" action="book.description" label="Edit description"><Markdown bookDescription text={p.book.description}/></InlineText>
+          <InlineText block kind="book" id={p.book.id} field="description" action="book.description" label="Edit description"><Markdown text={p.book.description}/></InlineText>
           <For each={drafts.error ? [] : drafts()}>{r => <div>
             {r.title_en || r.title} <ActionMenu label="Draft actions"><ContentEditor kind="heading" id={r.id} label="introduction draft"/>
             <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" label="Delete introduction draft" icon="trash"/></ActionMenu>

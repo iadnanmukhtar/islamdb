@@ -103,7 +103,7 @@ export function HadithCard(p: {
         /></InlineText>
         <Show when={plainChapterNote()}>
           <footer class="chapter-source-footnote" lang={lang} title="Ḥadīth Footnote">
-            <InlineText block kind="item" id={r().id} field={"footnote"+suffix}><Markdown arabic={arabic} text={sourceNote()} bookDescription preserveLines /></InlineText>
+            <InlineText block kind="item" id={r().id} field={"footnote"+suffix}><Markdown arabic={arabic} text={sourceNote()} preserveLines /></InlineText>
           </footer>
         </Show>
         <Show when={p.chapter} fallback={<Markdown arabic={arabic} text={r()["note" + suffix]} />}>

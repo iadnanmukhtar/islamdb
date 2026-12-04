@@ -1,3 +1,4 @@
+import { bodyIndexScope, bodyTag } from "./bodyEdit.js";
 import virtualHadithSnapshot from "../hadith/services/VirtualHadithSnapshot.js";
 import sharhBooks from "../sharh/services/SharhBooks.js";
 import model from "../library/services/Model.js";
@@ -27,7 +28,7 @@ export function prepareEditIndex() {
 export async function queueEditIndex(
   conn: Pick<PoolConnection, "execute">,
   scope: EditScope,
-  selector?: { kind: string; id: string; structural: boolean; relatedReports?: string[] },
+  selector?: { kind: string; id: string; structural: boolean; bodyOnly?: boolean; relatedReports?: string[] },
 ) {
   const id = randomUUID();
   await conn.execute(
@@ -36,12 +37,18 @@ export async function queueEditIndex(
   );
   return id;
 }
-async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: boolean) {
+// The job is durable before cache publication. A worker can retry a failed
+// invalidation without evicting a freshly rebuilt page after normal indexing.
+export async function publishBodyEdit(job: string, kind: string, id: string) {
+  await invalidateReaderCache(bodyTag(kind, id));
+  await pool.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [job]);
+}
+async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: boolean, bodyOnly: boolean) {
   const client = searchClient("write"),
     index = client.index(indexName);
   const snapshots = virtualHadithSnapshot;
   const virtualBooks = new Set();
-  if (scope.sharh.length || scope.headingSharh.length) {
+  if (!bodyOnly && (scope.sharh.length || scope.headingSharh.length)) {
     const catalog = await sharhBooks.sync();
     if (catalog.created) await model.Library.reloadBooks();
   }
@@ -124,7 +131,12 @@ export async function runEditIndex(id: string) {
     );
     if (jobs.length) {
       const payload = JSON.parse(jobs[0].scope);
-      const scope = payload.selector
+      const bodyOnly = payload.selector?.bodyOnly === true;
+      if (bodyOnly && !payload.cachePublished) {
+        await invalidateReaderCache(bodyTag(payload.selector.kind, payload.selector.id));
+        await conn.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [id]);
+      }
+      const scope = bodyOnly ? await bodyIndexScope(payload.selector.kind, payload.selector.id) : payload.selector
         ? combineScopes(
             payload.before,
             await editScope(
@@ -135,8 +147,8 @@ export async function runEditIndex(id: string) {
             ),
           )
         : payload;
-      await updateSearch(scope, conn, payload.selector?.kind === "grades");
-      await invalidateReaderCache();
+      await updateSearch(scope, conn, payload.selector?.kind === "grades", bodyOnly);
+      if (!bodyOnly) await invalidateReaderCache();
       await conn.execute("DELETE FROM islamdb_content_index_jobs WHERE id=?", [
         id,
       ]);
@@ -183,9 +195,9 @@ export function startEditIndexWorker() {
 // The legacy command owns its SQL transaction. Publish its recovery scope first,
 // holding a connection-scoped lock so the worker only reads the committed result.
 export async function withIndexIntent<T>(
-  selector: { kind: string; id: string; relatedReports?: string[] },
+  selector: { kind: string; id: string; bodyOnly?: boolean; relatedReports?: string[] },
   before: EditScope,
-  mutate: () => Promise<T>,
+  mutate: (jobId: string) => Promise<T>,
 ) {
   await prepareEditIndex();
   const conn = await pool.getConnection(),
@@ -196,7 +208,7 @@ export async function withIndexIntent<T>(
       "INSERT INTO islamdb_content_index_jobs(id,scope) VALUES(?,?)",
       [id, JSON.stringify({ selector, before })],
     );
-    return { id, result: await mutate() };
+    return { id, result: await mutate(id) };
   } finally {
     conn.destroy();
   }

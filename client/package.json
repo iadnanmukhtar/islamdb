@@ -13,6 +13,10 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
     "@hadithdb/quran-review-core": "file:../packages/quran-review-core",
     "@solidjs/meta": "^0.29.8",
     "@solidjs/router": "^0.15.4",

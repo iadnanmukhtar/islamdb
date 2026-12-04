@@ -195,16 +195,20 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .community-reading-body :is(ul,ol) { padding-inline:0; }
 .community-reading-body li { margin-inline-start:1.6em; }
 .community-reading-body li > :is(p,ul,ol) { margin-block:0; }
-.community-reading-body blockquote { border:0; border-inline-start:3px solid var(--c-accent,#2c9be5); padding:0; padding-inline-start:1rem; margin:1rem 0; }
-.community-reading-body blockquote > :last-child { margin-bottom:0; }
+.community-reading-body blockquote,
+.notebook-live-editor blockquote,
+.notebook-live-editor .cm-line.notebook-live-quote { border:0; border-inline-start:3px solid var(--c-accent,#2c9be5); padding:0; padding-inline-start:1rem; margin:1rem 0; }
+.notebook-live-editor .cm-line.notebook-live-quote { margin:0; }
+.notebook-live-editor blockquote .notebook-rich-line { display:block; }
+:is(.community-reading-body,.notebook-live-editor) blockquote > :last-child { margin-bottom:0; }
 .community-reading-body [dir="rtl"],.community-reading-body [dir="ltr"] { unicode-bidi:isolate; }
 .community-reading-body > :last-child { margin-bottom:0; }
 .community-reading-body :is(p,li)[dir="rtl"] { line-height:1.8; text-align:right; }
 .community-article-excerpt .notebook-arabic { font:inherit; font-family:Kitab,serif; font-size:calc(1.45 * var(--ux-body-size)); }
-.community-reading-body .notebook-arabic { font:1.45em/1lh Kitab,serif; font-weight:inherit; }
+:is(.community-reading-body,.notebook-live-editor) .notebook-arabic { font-family:Kitab,serif; font-size:1.45em; line-height:1lh; }
 .community-reading-body [dir="ltr"] .notebook-arabic { vertical-align:top; }
-.community-reading-body .source-prophetic-speech { font:inherit; color:var(--c-speech,#1b7b00); }
-.community-reading-body .source-italic { color:inherit; font-style:italic; }
+:is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) .source-prophetic-speech { font-style:normal; color:var(--c-speech,#1b7b00); }
+:is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) .source-italic { color:inherit; font-style:italic; }
 .community-reading-page .community-wall-rail { top:7rem; max-height:calc(100dvh - 7.75rem); }
 .community-reading-page .community-reading-author { padding:.1rem 1rem .6rem .35rem; }
 .community-reading-page .community-reading-author > p { margin:.75rem 0 .5rem; }
@@ -470,6 +474,7 @@ body:has(.community-writer) .reading-dock { display: none; }
 @font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-phrases.woff2?v=3") format("woff2"); font-weight:450 599; size-adjust:145%; unicode-range:U+06DE,U+06E9,U+E100-E103,U+FD40-FD45,U+FD47-FD4F,U+FDFA-FDFB,U+FDFD-FDFF; }
 @font-face { font-family:CommunityTextArabic; src:url("/static/fonts/kitab-phrases.woff2?v=3") format("woff2"); font-weight:600 1000; size-adjust:145%; unicode-range:U+06DE,U+06E9,U+E100-E103,U+FD40-FD45,U+FD47-FD4F,U+FDFA-FDFB,U+FDFD-FDFF; }
 .community-article-excerpt,
+.notebook-live-editor .notebook-live-token,
 .community-reading-page .community-reading-body,
 .community-rich-input.community-reading-body .notebook-edit-has-arabic,
 .community-rich-input.community-reading-body .notebook-edit-mixed { font-family:CommunityTextArabic,var(--ux-font-ui); }

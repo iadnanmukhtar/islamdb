@@ -1,3 +1,4 @@
+import { sizeQuotedHeadings } from "../../../../shared/markdown-quote-headings.js";
 import type {ResultSetHeader, RowDataPacket} from "mysql2";
 interface StoredNote {source_key: string; source_title: string; source_url: string; title?: string; markdown: string; version: number; tags?: unknown}
 import {pool} from "../../../db.js";
@@ -10,7 +11,13 @@ type ExportNote = Parameters<typeof Frontmatter.linkedItems>[0] & {markdown: str
 import runtime from "../../../runtime.js";
 
 let renderer: ReturnType<typeof contentMarkdown.create>;
-function noteRenderer() { return renderer ||= contentMarkdown.create({ references:true, footnotePrefix:'notebook' }); }
+function noteRenderer() {
+  if (!renderer) {
+    renderer = contentMarkdown.create({ references:true, footnotePrefix:'notebook' });
+    renderer.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
+  }
+  return renderer;
+}
 function normalizeSearch(text: string) {
   return text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[ـʿʾ]/g, '').toLowerCase();
 }

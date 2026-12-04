@@ -1,5 +1,5 @@
 // Adapted from HadithDB notebook-wiki for a mounted note editor.
-function context(text: string, cursor: number) {
+export function wikiContext(text: string, cursor: number) {
   const match = /\[\[([^\[\]|\r\n]*)$/.exec(text.slice(0, cursor));
   if (!match || [...match[1].trim()].length < 2 || match[1].length > 500)
     return null;
@@ -8,7 +8,7 @@ function context(text: string, cursor: number) {
   const escapes = /\\*$/.exec(text.slice(0, start))![0].length;
   return escapes % 2 ? null : { start, query: match[1].trim(), cursor };
 }
-function replacement(text: string, ctx: NonNullable<ReturnType<typeof context>>, title: string) {
+export function wikiReplacement(text: string, ctx: NonNullable<ReturnType<typeof wikiContext>>, title: string) {
   const tail = /^([^\[\]\r\n]*)\]\]/.exec(text.slice(ctx.cursor));
   const alias = tail?.[1].includes("|")
     ? tail[1].slice(tail[1].indexOf("|"))
@@ -82,7 +82,7 @@ export function installWiki(editor: HTMLTextAreaElement, popup: HTMLElement, sea
     timer: ReturnType<typeof setTimeout> | undefined,
     choices: {title: string}[] = [],
     selected = 0,
-    ctx: ReturnType<typeof context>;
+    ctx: ReturnType<typeof wikiContext>;
   function close() {
     ++request;
     clearTimeout(timer);
@@ -134,7 +134,7 @@ export function installWiki(editor: HTMLTextAreaElement, popup: HTMLElement, sea
   function choose(index: number) {
     if (!ctx || !choices[index] || editor.selectionStart !== ctx.cursor)
       return close();
-    const edit = replacement(editor.value, ctx, choices[index].title);
+    const edit = wikiReplacement(editor.value, ctx, choices[index].title);
     editor.setRangeText(edit.text, edit.start, edit.end, "end");
     close();
     editor.focus();
@@ -143,7 +143,7 @@ export function installWiki(editor: HTMLTextAreaElement, popup: HTMLElement, sea
   function update() {
     close();
     if (editor.hidden || editor.selectionStart !== editor.selectionEnd) return;
-    ctx = context(editor.value, editor.selectionStart);
+    ctx = wikiContext(editor.value, editor.selectionStart);
     if (!ctx) return;
     const own = request,
       original = editor.value;

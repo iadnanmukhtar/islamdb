@@ -48,7 +48,7 @@ export function PassageText(p: {
   return (
     <Show when={p.history || linked()} fallback={
       <>
-        <Markdown arabic={p.lang === "ar"} bookDescription={p.preserveLines} preserveLines={p.preserveLines} text={p.body} />
+        <Markdown arabic={p.lang === "ar"} preserveLines={p.preserveLines} text={p.body} />
         <Markdown arabic={p.lang === "ar"} text={p.notes} />
       </>
     }>

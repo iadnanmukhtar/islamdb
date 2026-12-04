@@ -112,12 +112,13 @@ import { Heading, Item, Library } from "../../library/services/Model.js";
 export async function readerUpdate(
   user: AccountProfile,
   command: ReaderCommand,
+  publishCache: () => Promise<void> = invalidateReaderCache,
 ): Promise<EditResult> {
   const result =
     "structure" in command
       ? await saveBookToc(user, command.id, command.structure)
       : await applyEdit(user, command.id, command.operation, command.body);
-  if (result.code === 200) await invalidateReaderCache();
+  if (result.code === 200) await publishCache();
   return result;
 }
 

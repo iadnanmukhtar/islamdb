@@ -1,3 +1,4 @@
+import { sizeQuotedHeadings } from "../../../shared/markdown-quote-headings";
 import { renderAyahMarkers } from "../../../shared/ayah-markers";
 import { Portal } from "solid-js/web";
 import { configureParallelRows } from "./markdown-parallel";
@@ -5,10 +6,36 @@ import { configureFootnotes } from "./markdown-footnotes";
 import { For, Show, createResource, createEffect, createMemo, createSignal } from "solid-js";
 import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
-import { Marked, marked } from "marked";
+import { Marked } from "marked";
 import sanitize from "sanitize-html";
 import { load } from "./data";
+// Older saved previews include quoted headings and their generated TOC links.
+function normalizeCachedQuoteHeadings(value: string) {
+  if (!value.includes("<blockquote") || !/<h[1-6]\b/i.test(value) || typeof document === "undefined") return value;
+  const template = document.createElement("template");
+  template.innerHTML = value;
+  const headings = template.content.querySelectorAll("blockquote :is(h1,h2,h3,h4,h5,h6)");
+  if (!headings.length) return value;
+  const removed = new Set<string>();
+  for (const heading of headings) {
+    const p = document.createElement("p");
+    p.className = "notebook-quote-size-" + heading.tagName[1];
+    p.dir = heading.getAttribute("dir") || "auto";
+    if (heading.id) removed.add("#" + heading.id);
+    p.append(...heading.childNodes);
+    heading.replaceWith(p);
+  }
+  for (const toc of template.content.querySelectorAll(".community-toc")) {
+    for (const item of toc.querySelectorAll("li")) {
+      const href = item.querySelector(":scope > a")?.getAttribute("href");
+      if (href && removed.has(href)) item.replaceWith(...item.querySelectorAll(":scope > ul > li"));
+    }
+    if (!toc.querySelector("li")) toc.remove();
+  }
+  return template.innerHTML;
+}
 export function html(value: string, article = false, privateNote = false, underTitle = false) {
+  if (privateNote) value = normalizeCachedQuoteHeadings(value);
   return sanitize(value, {
     allowedTags: [
       ...sanitize.defaults.allowedTags,
@@ -51,6 +78,10 @@ export function html(value: string, article = false, privateNote = false, underT
       }),
     },
     allowedAttributes: {
+      ...(!article && {
+        em: [{ name: "class", values: ["source-prophetic-speech"] }],
+        i: [{ name: "class", values: ["source-italic"] }],
+      }),
       ...(privateNote && Object.fromEntries(["h2","h3","h4","h5","h6"].map(tag => [tag,["data-note-heading-level"]]))),
       ...(privateNote && {button:["type","aria-label","title","data-notebook-reference"], span:["data-notebook-overline"]}),
       ...(article && {
@@ -64,22 +95,22 @@ export function html(value: string, article = false, privateNote = false, underT
     },
   });
 }
-// The source uses * for speech and _ for ordinary italics in book descriptions.
-const bookDescriptionMarkdown = new Marked({
+// Match the emphasis convention used by Community and notebook Markdown.
+export const sourceMarkdown = new Marked({
   renderer: {
     em({ raw, tokens }) {
       const tag = raw.startsWith("_") ? "i" : "em";
-      return `<${tag}>${this.parser.parseInline(tokens)}</${tag}>`;
+      return `<${tag} class="${tag === "i" ? "source-italic" : "source-prophetic-speech"}">${this.parser.parseInline(tokens)}</${tag}>`;
     },
   },
 });
-export function Markdown(p: { text?: string; arabic?: boolean; bookDescription?: boolean; preserveLines?: boolean }) {
+export function Markdown(p: { text?: string; arabic?: boolean; preserveLines?: boolean }) {
   return (
     <Show when={p.text}>
       <div
         class={p.arabic ? "arabic prose" : "prose"}
         dir={p.arabic ? "rtl" : "auto"}
-        innerHTML={html((p.bookDescription ? bookDescriptionMarkdown : marked).parse(p.text!, { async: false, breaks: p.preserveLines }) as string)}
+        innerHTML={html(sourceMarkdown.parse(p.text!, { async: false, breaks: p.preserveLines }) as string)}
       />
     </Show>
   );
@@ -112,6 +143,7 @@ function Embed(p: { citation: string }) {
 }
 // Offline notes use the same emphasis markers and Arabic runs as ContentMarkdown.
 const noteMarkdown = new MarkdownIt({ html: false, breaks: true }).use(footnote);
+noteMarkdown.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
 configureFootnotes(noteMarkdown);
 configureParallelRows(noteMarkdown);
 // Keep links and citations in the same Markdown document as their footnote definitions.

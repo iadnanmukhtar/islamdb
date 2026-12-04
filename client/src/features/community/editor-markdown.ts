@@ -71,7 +71,8 @@ export function reconcileFootnotes(root: HTMLElement) {
     marker.setAttribute("aria-label", "Footnote " + number);
   }
   root.querySelectorAll<HTMLElement>("[data-footnote]").forEach((row) => {
-    const number = labels.get(row.dataset.footnote);
+    const number = labels.get(row.dataset.footnote) ??
+      (row.dataset.noteDefinition !== undefined ? row.dataset.footnote : undefined);
     row.classList.toggle("community-orphan-footnote", !number);
     const caption = row.querySelector(".community-footnote-label");
     const text = number
@@ -311,10 +312,245 @@ export function styleContent(root: HTMLElement, editing = false) {
     }
   });
 }
+export function createNoteParser() {
+  const split = parallelText.separator;
+  const parser = new marked.Marked({ breaks: true });
+  parser.use({
+    extensions: [
+      {
+        name: "hiddenNote",
+        level: "block",
+        start(src) {
+          return /^ {0,3}%%(?:[^\n]*?%%)?[ \t]*(?:\n|$)/m.exec(src)?.index;
+        },
+        tokenizer(src: string) {
+          const single = /^ {0,3}%%([^\n]*?)%%[ \t]*(?:\n|$)/.exec(src);
+          if (single)
+            return {
+              type: "hiddenNote",
+              raw: single[0],
+              text: single[1].trim(),
+              singleLine: true,
+            };
+          const open = /^ {0,3}%%[ \t]*(?:\n|$)/.exec(src);
+          if (!open) return;
+          const rest = src.slice(open[0].length),
+            close = /^ {0,3}%%[ \t]*(?:\n|$)/m.exec(rest);
+          return {
+            type: "hiddenNote",
+            raw:
+              open[0] +
+              (close ? rest.slice(0, close.index + close[0].length) : rest),
+            text: (close ? rest.slice(0, close.index) : rest).replace(
+              /\n$/,
+              "",
+            ),
+          };
+        },
+      },
+      {
+        name: "literalItalic",
+        level: "inline",
+        start(src) {
+          return src.indexOf("<em>");
+        },
+        tokenizer(src: string) {
+          const m = /^<em>([^\n]*?)<\/em>/.exec(src);
+          if (m)
+            return {
+              type: "literalItalic",
+              raw: m[0],
+              tokens: this.lexer.inlineTokens(m[1]),
+            };
+        },
+      },
+      {
+        name: "notebookWiki",
+        level: "inline",
+        start(src) {
+          return src.indexOf("[[");
+        },
+        tokenizer(src: string) {
+          const m = /^\[\[([^\[\]|\r\n]+)(?:\|([^\[\]\r\n]+))?\]\]/.exec(src);
+          if (m && m[1].trim() && (m[2] === undefined || m[2].trim()))
+            return {
+              type: "notebookWiki",
+              raw: m[0],
+              target: m[1].trim(),
+              label: (m[2] || m[1]).trim(),
+            };
+        },
+      },
+      ...[
+        ["subscript", "~"],
+        ["superscript", "^"],
+      ].map(([name, marker]) => ({
+        name,
+        level: "inline" as const,
+        start(src: string) {
+          return src.indexOf(marker);
+        },
+        tokenizer(src: string) {
+          if (src[0] !== marker || src[1] === marker) return;
+          let text = "",
+            at = 1;
+          for (; at < src.length; at++) {
+            const char = src[at];
+            if (char === marker) {
+              if (text && src[at + 1] !== marker)
+                return { type: name, raw: src.slice(0, at + 1), text };
+              return;
+            }
+            if (
+              char === "\\" &&
+              at + 1 < src.length &&
+              !/[\r\n]/.test(src[at + 1])
+            ) {
+              const next = src[++at],
+                code = next.charCodeAt(0);
+              text +=
+                code === 32 ||
+                (code >= 33 && code <= 47) ||
+                (code >= 58 && code <= 64) ||
+                (code >= 91 && code <= 96) ||
+                (code >= 123 && code <= 126)
+                  ? next
+                  : "\\" + next;
+              continue;
+            }
+            if (/\s/.test(char)) return;
+            text += char;
+          }
+        },
+      })),
+      {
+        name: "footnoteDefinition",
+        level: "block",
+        start(src) {
+          return /^ {0,3}\[\^[^\]\s]+\]:/m.exec(src)?.index;
+        },
+        tokenizer(src: string) {
+          const match = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]*([^\n]*)(?:\n|$)/.exec(
+            src,
+          );
+          if (!match) return;
+          let raw = match[0],
+            text = match[2],
+            rest = src.slice(raw.length),
+            part;
+          while (
+            (part = /^(?:[ \t]*\n)*(?: {4}|\t)[^\n]*(?:\n|$)/.exec(rest))
+          ) {
+            raw += part[0];
+            text +=
+              "\n" + part[0].replace(/^(?: {4}|\t)/gm, "").replace(/\n$/, "");
+            rest = rest.slice(part[0].length);
+          }
+          if (/\[\^[^\]]+\]/.test(text))
+            throw Error("Nested footnotes use Markdown");
+          return { type: "footnoteDefinition", raw, label: match[1], text };
+        },
+      },
+      {
+        name: "footnoteReference",
+        level: "inline",
+        start(src) {
+          return src.indexOf("[^");
+        },
+        tokenizer(src: string) {
+          const match = /^\[\^([^\]\s]+)\]/.exec(src);
+          if (match)
+            return {
+              type: "footnoteReference",
+              raw: match[0],
+              label: match[1],
+            };
+        },
+      },
+      {
+        name: "subtext",
+        level: "block",
+        start(src) {
+          return /^-# /m.exec(src)?.index;
+        },
+        tokenizer(src: string) {
+          const match = /^-# ([^\n]*)(?:\n|$)/.exec(src);
+          if (match)
+            return {
+              type: "subtext",
+              raw: match[0],
+              tokens: this.lexer.inlineTokens(match[1]),
+            };
+        },
+      },
+      {
+        name: "highlight",
+        level: "inline",
+        start(src) {
+          return src.indexOf("==");
+        },
+        tokenizer(src: string) {
+          const match = /^==(?=\S)([^\n]+?\S|\S)==/.exec(src);
+          if (match)
+            return {
+              type: "highlight",
+              raw: match[0],
+              tokens: this.lexer.inlineTokens(match[1]),
+            };
+        },
+      },
+      {
+        name: "center",
+        level: "block",
+        start(src) {
+          const match = /^<center>[ \t]*\n/im.exec(src);
+          return match?.index;
+        },
+        tokenizer(src: string) {
+          const match =
+            /^<center>[ \t]*\n([\s\S]*?)\n<\/center>[ \t]*(?:\n|$)/i.exec(
+              src,
+            );
+          if (match && !/<\/?center>/i.test(match[1]))
+            return { type: "center", raw: match[0], text: match[1] };
+        },
+      },
+    ],
+  });
+  if (split)
+    parser.use({
+      extensions: [
+        {
+          name: "parallel",
+          level: "block",
+          start(src) {
+            let offset = 0;
+            for (const line of src.split("\n")) {
+              if (split(line) >= 0) return offset;
+              offset += line.length + 1;
+            }
+          },
+          tokenizer(src) {
+            const line = src.split("\n")[0],
+              at = split(line);
+            if (at < 0 || /^ {4}|^\t/.test(line)) return;
+            return {
+              type: "parallel",
+              raw: line + (src[line.length] === "\n" ? "\n" : ""),
+              left: line.slice(0, at),
+              right: line.slice(at + 2),
+            };
+          },
+        },
+      ],
+    });
+  return parser;
+}
 export function render(
   markdown: string,
   propheticSpeech = true,
   privateBody = false,
+  notebookEditor = false,
 ) {
   const guarded = markdown
     .replace(
@@ -363,7 +599,7 @@ export function render(
         block.dataset.noteHidden = "true";
         if (t.singleLine) block.dataset.hiddenSingleLine = "true";
         block.setAttribute("aria-label", "Hidden from sharing and printing");
-        const formatted = render(t.text, propheticSpeech, true);
+        const formatted = render(t.text, propheticSpeech, true, notebookEditor);
         if (!formatted) throw Error("Unsupported private Markdown");
         block.append(...formatted.childNodes);
         parent.append(block);
@@ -411,6 +647,10 @@ export function render(
         row.dataset.footnoteHtml = row.querySelector(
           ".community-footnote-body",
         )!.innerHTML;
+        if (notebookEditor) {
+          row.dataset.noteDefinition = "";
+          parent.append(row);
+        }
         definitions.set(t.label, row);
         continue;
       }
@@ -558,256 +798,36 @@ export function render(
     }
   }
   try {
-    const split = parallelText?.separator;
-    if (!split && markdown.includes("||")) return null;
-    parser = new marked.Marked({ breaks: true });
-    parser.use({
-      extensions: [
-        {
-          name: "hiddenNote",
-          level: "block",
-          start(src) {
-            return /^ {0,3}%%(?:[^\n]*?%%)?[ \t]*(?:\n|$)/m.exec(src)?.index;
-          },
-          tokenizer(src: string) {
-            const single = /^ {0,3}%%([^\n]*?)%%[ \t]*(?:\n|$)/.exec(src);
-            if (single)
-              return {
-                type: "hiddenNote",
-                raw: single[0],
-                text: single[1].trim(),
-                singleLine: true,
-              };
-            const open = /^ {0,3}%%[ \t]*(?:\n|$)/.exec(src);
-            if (!open) return;
-            const rest = src.slice(open[0].length),
-              close = /^ {0,3}%%[ \t]*(?:\n|$)/m.exec(rest);
-            return {
-              type: "hiddenNote",
-              raw:
-                open[0] +
-                (close ? rest.slice(0, close.index + close[0].length) : rest),
-              text: (close ? rest.slice(0, close.index) : rest).replace(
-                /\n$/,
-                "",
-              ),
-            };
-          },
-        },
-        {
-          name: "literalItalic",
-          level: "inline",
-          start(src) {
-            return src.indexOf("<em>");
-          },
-          tokenizer(src: string) {
-            const m = /^<em>([^\n]*?)<\/em>/.exec(src);
-            if (m)
-              return {
-                type: "literalItalic",
-                raw: m[0],
-                tokens: this.lexer.inlineTokens(m[1]),
-              };
-          },
-        },
-        {
-          name: "notebookWiki",
-          level: "inline",
-          start(src) {
-            return src.indexOf("[[");
-          },
-          tokenizer(src: string) {
-            const m = /^\[\[([^\[\]|\r\n]+)(?:\|([^\[\]\r\n]+))?\]\]/.exec(src);
-            if (m && m[1].trim() && (m[2] === undefined || m[2].trim()))
-              return {
-                type: "notebookWiki",
-                raw: m[0],
-                target: m[1].trim(),
-                label: (m[2] || m[1]).trim(),
-              };
-          },
-        },
-        ...[
-          ["subscript", "~"],
-          ["superscript", "^"],
-        ].map(([name, marker]) => ({
-          name,
-          level: "inline" as const,
-          start(src: string) {
-            return src.indexOf(marker);
-          },
-          tokenizer(src: string) {
-            if (src[0] !== marker || src[1] === marker) return;
-            let text = "",
-              at = 1;
-            for (; at < src.length; at++) {
-              const char = src[at];
-              if (char === marker) {
-                if (text && src[at + 1] !== marker)
-                  return { type: name, raw: src.slice(0, at + 1), text };
-                return;
-              }
-              if (
-                char === "\\" &&
-                at + 1 < src.length &&
-                !/[\r\n]/.test(src[at + 1])
-              ) {
-                const next = src[++at],
-                  code = next.charCodeAt(0);
-                text +=
-                  code === 32 ||
-                  (code >= 33 && code <= 47) ||
-                  (code >= 58 && code <= 64) ||
-                  (code >= 91 && code <= 96) ||
-                  (code >= 123 && code <= 126)
-                    ? next
-                    : "\\" + next;
-                continue;
-              }
-              if (/\s/.test(char)) return;
-              text += char;
-            }
-          },
-        })),
-        {
-          name: "footnoteDefinition",
-          level: "block",
-          start(src) {
-            return /^ {0,3}\[\^[^\]\s]+\]:/m.exec(src)?.index;
-          },
-          tokenizer(src: string) {
-            const match = /^ {0,3}\[\^([^\]\s]+)\]:[ \t]*([^\n]*)(?:\n|$)/.exec(
-              src,
-            );
-            if (!match) return;
-            let raw = match[0],
-              text = match[2],
-              rest = src.slice(raw.length),
-              part;
-            while (
-              (part = /^(?:[ \t]*\n)*(?: {4}|\t)[^\n]*(?:\n|$)/.exec(rest))
-            ) {
-              raw += part[0];
-              text +=
-                "\n" + part[0].replace(/^(?: {4}|\t)/gm, "").replace(/\n$/, "");
-              rest = rest.slice(part[0].length);
-            }
-            if (/\[\^[^\]]+\]/.test(text))
-              throw Error("Nested footnotes use Markdown");
-            return { type: "footnoteDefinition", raw, label: match[1], text };
-          },
-        },
-        {
-          name: "footnoteReference",
-          level: "inline",
-          start(src) {
-            return src.indexOf("[^");
-          },
-          tokenizer(src: string) {
-            const match = /^\[\^([^\]\s]+)\]/.exec(src);
-            if (match)
-              return {
-                type: "footnoteReference",
-                raw: match[0],
-                label: match[1],
-              };
-          },
-        },
-        {
-          name: "subtext",
-          level: "block",
-          start(src) {
-            return /^-# /m.exec(src)?.index;
-          },
-          tokenizer(src: string) {
-            const match = /^-# ([^\n]*)(?:\n|$)/.exec(src);
-            if (match)
-              return {
-                type: "subtext",
-                raw: match[0],
-                tokens: this.lexer.inlineTokens(match[1]),
-              };
-          },
-        },
-        {
-          name: "highlight",
-          level: "inline",
-          start(src) {
-            return src.indexOf("==");
-          },
-          tokenizer(src: string) {
-            const match = /^==(?=\S)([^\n]+?\S|\S)==/.exec(src);
-            if (match)
-              return {
-                type: "highlight",
-                raw: match[0],
-                tokens: this.lexer.inlineTokens(match[1]),
-              };
-          },
-        },
-        {
-          name: "center",
-          level: "block",
-          start(src) {
-            const match = /^<center>[ \t]*\n/im.exec(src);
-            return match?.index;
-          },
-          tokenizer(src: string) {
-            const match =
-              /^<center>[ \t]*\n([\s\S]*?)\n<\/center>[ \t]*(?:\n|$)/i.exec(
-                src,
-              );
-            if (match && !/<\/?center>/i.test(match[1]))
-              return { type: "center", raw: match[0], text: match[1] };
-          },
-        },
-      ],
-    });
-    if (split)
-      parser.use({
-        extensions: [
-          {
-            name: "parallel",
-            level: "block",
-            start(src) {
-              let offset = 0;
-              for (const line of src.split("\n")) {
-                if (split(line) >= 0) return offset;
-                offset += line.length + 1;
-              }
-            },
-            tokenizer(src) {
-              const line = src.split("\n")[0],
-                at = split(line);
-              if (at < 0 || /^ {4}|^\t/.test(line)) return;
-              return {
-                type: "parallel",
-                raw: line + (src[line.length] === "\n" ? "\n" : ""),
-                left: line.slice(0, at),
-                right: line.slice(at + 2),
-              };
-            },
-          },
-        ],
-      });
+    parser = createNoteParser();
     append(parser.lexer(markdown), root);
-    for (const marker of root.querySelectorAll<HTMLElement>(
-      "[data-footnote-ref]",
-    ))
-      if (
-        !marker.closest("[data-note-hidden]") &&
-        !definitions.has(marker.dataset.footnoteRef!)
-      ) {
-        const content = document.createElement("p");
-        content.textContent = "Footnote text";
-        const holder = document.createElement("div");
-        holder.append(content);
-        definitions.set(
-          marker.dataset.footnoteRef!,
-          footnoteRow(marker.dataset.footnoteRef!, holder),
-        );
+    if (notebookEditor) {
+      for (const heading of root.querySelectorAll<HTMLElement>("blockquote :is(h1,h2,h3,h4,h5,h6)")) {
+        const paragraph = document.createElement("p");
+        paragraph.className = "notebook-quote-size-" + heading.tagName[1];
+        paragraph.dir = heading.dir;
+        paragraph.append(...heading.childNodes);
+        heading.replaceWith(paragraph);
       }
-    root.append(...definitions.values());
+    }
+    if (!notebookEditor) {
+      for (const marker of root.querySelectorAll<HTMLElement>(
+        "[data-footnote-ref]",
+      ))
+        if (
+          !marker.closest("[data-note-hidden]") &&
+          !definitions.has(marker.dataset.footnoteRef!)
+        ) {
+          const content = document.createElement("p");
+          content.textContent = "Footnote text";
+          const holder = document.createElement("div");
+          holder.append(content);
+          definitions.set(
+            marker.dataset.footnoteRef!,
+            footnoteRow(marker.dataset.footnoteRef!, holder),
+          );
+        }
+      root.append(...definitions.values());
+    }
     reconcileFootnotes(root);
     styleContent(root);
     [...root.querySelectorAll<HTMLElement>("[data-callout-kind]")]
@@ -897,7 +917,7 @@ export function serialize(root: HTMLElement): string {
     if (el.dataset.footnote) {
       const body = el.querySelector(".community-footnote-body") || el,
         text = contents(body).trim();
-      if (!referenced.has(el.dataset.footnote))
+      if (el.dataset.noteDefinition === undefined && !referenced.has(el.dataset.footnote))
         return (
           "Orphaned footnote (" +
           escape(el.dataset.footnote) +
@@ -997,6 +1017,8 @@ export function serialize(root: HTMLElement): string {
       }
       case "P":
       case "DIV":
+        const quoteSize = /(?:^|\s)notebook-quote-size-([1-6])(?:\s|$)/.exec(el.className);
+        if (quoteSize) return "#".repeat(Number(quoteSize[1])) + " " + text() + "\n\n";
         if (
           el.parentElement === root &&
           el.previousElementSibling &&

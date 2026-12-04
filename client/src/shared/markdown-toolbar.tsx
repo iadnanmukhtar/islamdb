@@ -1,14 +1,21 @@
 import { For, Show } from "solid-js";
+import { IconButton } from "./icon-button";
 import { Icon } from "./icon";
 
 export function MarkdownToolbar(p: {
   label: string;
   styleId?: string;
+  editTools?: boolean;
   format: (command: string, value?: string) => void;
   help?: () => void;
 }) {
   return (
     <div class="community-writer-format" role="group" aria-label={p.label}>
+      <Show when={p.editTools}>
+        <IconButton label="Copy" icon="copy" onMouseDown={e => e.preventDefault()} onClick={() => p.format("copy")} />
+        <IconButton label="Paste" icon="clipboard" onMouseDown={e => e.preventDefault()} onClick={() => p.format("paste")} />
+        <IconButton label="Find and replace" icon="search" aria-haspopup="dialog" onMouseDown={e => e.preventDefault()} onClick={() => p.format("find")} />
+      </Show>
       <select
         id={p.styleId}
         aria-label="Text style"

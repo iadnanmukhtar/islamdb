@@ -262,6 +262,11 @@ export async function editExplanation(
     owner = await entryForEdit(kind, id);
     await updateEntry(kind, id, col, owner, edit, selection, userId);
   }
+  if (["text", "text_en", "revise"].includes(col)) {
+    // The owner report and its virtual snapshot do not store explanation text.
+    await Books.touchBookContentLastmodById(owner.sharh_book_id ?? owner.sharh_book?.id);
+    return;
+  }
   if (kind === "hadith") {
     await refreshEditedHadith(
       col === "add" || col === "reorder" ? id : owner.hadith_id,

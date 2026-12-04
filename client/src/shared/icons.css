@@ -26,6 +26,7 @@
   --icon-chevron-left: url("./icons/chevron-left.svg");
   --icon-chevron-right: url("./icons/chevron-right.svg");
   --icon-chevron-up: url("./icons/chevron-up.svg");
+  --icon-copy: url("./icons/copy.svg");
   --icon-clipboard: url("./icons/clipboard.svg");
   --icon-clock: url("./icons/clock.svg");
   --icon-clock-history: url("./icons/clock-history.svg");
@@ -135,6 +136,7 @@
 .bi-chevron-left { --glyph: var(--icon-chevron-left); }
 .bi-chevron-right { --glyph: var(--icon-chevron-right); }
 .bi-chevron-up { --glyph: var(--icon-chevron-up); }
+.bi-copy { --glyph: var(--icon-copy); }
 .bi-clipboard { --glyph: var(--icon-clipboard); }
 .bi-clock { --glyph: var(--icon-clock); }
 .bi-clock-history { --glyph: var(--icon-clock-history); }

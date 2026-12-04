@@ -18,6 +18,7 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
     await rm(cacheDir, {recursive:true,force:true});
   });
   const scope = { ...emptyEditScope(), record: ["21", "22"] };
+  let payload: unknown = scope;
   const statements: string[] = [];
   const writes: {path: string; body: unknown}[] = [];
   let failed = false;
@@ -25,7 +26,7 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
     async execute(sql: string) {
       statements.push(sql);
       if (sql.includes("GET_LOCK")) return [[{ ok: 1 }]];
-      if (sql.startsWith("SELECT scope")) return [[{ scope: JSON.stringify(scope) }]];
+      if (sql.startsWith("SELECT scope")) return [[{ scope: JSON.stringify(payload) }]];
       if (sql.includes("sourceId")) return [[{
         sourceId: "21", reportId: "21", book: "bukhari", url: "/bukhari:1", title: "Report", corpus: "hadith", original: "Text",
       }]];
@@ -62,6 +63,19 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   failed = true;
   assert.equal(await runEditIndex("fixture"), false);
   assert.ok(!statements.some(sql => sql.startsWith("DELETE FROM islamdb_content_index_jobs")));
+  // Finishing a translation job must preserve the refreshed page and its siblings.
+  failed = false;
+  payload = {before: emptyEditScope(), selector: {kind:"sharh",id:"21",bodyOnly:true},cachePublished:1};
+  const {cachedReader} = await import("../server/http/readerCache.js");
+  const page = () => ({items:[{id:21,parentBook:"bukhari",text_en:"new translation"}]});
+  await cachedReader(["translated-page"], async () => page());
+  statements.length = writes.length = 0;
+  assert.equal(await runEditIndex("translated"), true);
+  assert.deepEqual((writes[0].body as {id:string}[]).map(doc => doc.id), ["sharh_21"]);
+  assert.equal(writes.length, 1);
+  assert.ok(!statements.some(sql => /CALL |FROM hadiths_virtual/.test(sql)));
+  assert.deepEqual(await cachedReader(["translated-page"], async () => { throw Error("index evicted page"); }), page());
+
 });
 
 test("Quran suggestions query only the scoped Meilisearch index", async t => {
