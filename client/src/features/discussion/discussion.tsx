@@ -1,3 +1,4 @@
+import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
@@ -63,7 +64,7 @@ export function DiscussionActions(p: { children: JSX.Element }) {
 export function DiscussionComposer(p: {
   value: string; label: string; placeholder: string; busy: boolean; disabled?: boolean;
   context?: string; cancelLabel?: string; cancel?: () => void;
-  inputRef?: (el: HTMLTextAreaElement) => void; onInput: (value: string) => void;
+  inputRef?: (el: HTMLElement) => void; onInput: (value: string) => void;
   onSubmit: () => void; submitLabel?: string;
 }) {
   return <form class="discussion-composer" onSubmit={event => {
@@ -76,9 +77,8 @@ export function DiscussionComposer(p: {
         <button type="button" class="ux-text-action" onClick={p.cancel}>{p.cancelLabel || "Cancel"}</button>
       </p>
     </Show>
-    <textarea ref={p.inputRef} class="form-control" rows={3} maxlength={10000} required dir="auto"
-      aria-label={p.label} placeholder={p.placeholder} disabled={p.disabled} value={p.value}
-      onInput={event => p.onInput(event.currentTarget.value)} />
+    <PublishingMarkdown label={p.label} placeholder={p.placeholder} disabled={p.disabled || p.busy}
+      value={p.value} change={p.onInput} inputRef={p.inputRef} maxLength={10000} />
     <button class="btn btn-primary btn-sm" type="submit" disabled={p.busy || p.disabled || !p.value.trim()}>
       {p.submitLabel || "Post"}
     </button>

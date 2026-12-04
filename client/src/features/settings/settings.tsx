@@ -1,3 +1,4 @@
+import { normalizeNotebookTheme, notebookThemes } from "../../../../shared/notebook-theme";
 import { PageMetadata } from "../../shared/page-metadata";
 import { SectionNavigation } from "../../shared/section-navigation";
 import {
@@ -122,7 +123,6 @@ const scripts = [
   ["indo-pak", "Indo-Pak", "قُلْ هُوَ اللّٰهُ اَحَدٌ ۝١ۚ"],
   ["warsh", "Warsh", "قُلْ هُوَ اَ۬للَّهُ أَحَدٌۖ"],
 ];
-const themes = ["note", "paper", "calm", "focus", "sage", "quiet"];
 const normalize = (text: string) =>
   text
     .normalize("NFKD")
@@ -315,7 +315,7 @@ export function Settings() {
         )?.reciter_name || fallback
       );
     if (key === "theme")
-      return (prefs().notebook?.theme || "note").replace(/^./, (c: string) =>
+      return normalizeNotebookTheme(prefs().notebook?.theme).replace(/^./, (c: string) =>
         c.toUpperCase(),
       );
     if (key === "session")
@@ -531,14 +531,13 @@ export function Settings() {
                                         role="group"
                                         aria-label="Default note background"
                                       >
-                                        <For each={themes}>
+                                        <For each={notebookThemes}>
                                           {(name) => (
                                             <button
                                               data-note-theme={name}
                                               disabled={locked()}
                                               aria-pressed={
-                                                (prefs().notebook?.theme ||
-                                                  "note") === name
+                                                normalizeNotebookTheme(prefs().notebook?.theme) === name
                                               }
                                               onClick={() =>
                                                 void save("notebook", {

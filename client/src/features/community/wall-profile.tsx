@@ -1,3 +1,4 @@
+import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { FormSwitch } from "../../shared/form-switch";
 import {
   createSignal,
@@ -99,13 +100,7 @@ function EditProfile(p: { author: Row; done: () => void; close: () => void }) {
         </small>
         <label>
           Bio
-          <textarea
-            class="form-control"
-            rows={3}
-            dir="auto"
-            value={bio()}
-            onInput={(e) => setBio(e.currentTarget.value)}
-          />
+          <PublishingMarkdown plainText label="Bio" value={bio()} change={setBio} dir="auto" disabled={busy()} />
         </label>
         <small>
           Up to 150 characters, 3 lines, and 5 web links.{" "}

@@ -123,7 +123,12 @@ test("a selected Quran range keeps all ayahs and its explicit translation in a p
   await expect(source).toHaveAttribute("href", /\/quran\/en-khattab\/quran:2:255-257$/);
   await expect(composer.getByRole("button", { name: "Switch to Markdown editing" })).toBeVisible();
   const caption = composer.getByRole("textbox", { name: "Post text" });
-  const value = await caption.evaluate(el => el instanceof HTMLTextAreaElement ? el.value : el.textContent);
+  await caption.press("ControlOrMeta+a");
+  const value = await caption.evaluate(el => {
+    const data = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", {clipboardData:data, bubbles:true, cancelable:true}));
+    return data.getData("text/plain");
+  });
   expect(value).toMatch(/٢٥٥[\s\S]*٢٥٦[\s\S]*٢٥٧[\s\S]*— Khattab$/);
   expect(value).not.toMatch(/[\uE000-\uF8FF]/);
 });
@@ -533,16 +538,15 @@ test("Quran image copies and native shares keep the latest format, edited body a
 });
 
 test("late translator options preserve Quran text already edited in either image format", async ({ page }) => {
-  let hold = false, release!: () => void;
+  let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/api/v1/pages/quran/translations?limit=100", async route => {
-    if (hold) await pending;
+    await pending;
     const response = await route.fetch();
     await route.fulfill({ response, headers: { ...response.headers(), "cache-control": "no-store" } });
   });
   await page.goto("/quran/en-khattab/quran:2:255");
   await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
-  hold = true;
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Share selected ayah" });
   await editor.getByRole("button", { name: "Edit text" }).click();

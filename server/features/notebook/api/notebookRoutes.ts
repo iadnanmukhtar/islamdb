@@ -119,11 +119,26 @@ router.post('/drive/migrate', async (req, res, next) => {
 router.delete('/drive', async (req, res, next) => {
   try { await Notebook.disconnect(req.user!.uid); res.json({ disconnected: true }); } catch (err) { next(err); }
 });
+router.post('/cards', async (req, res, next) => {
+  try {
+    const versions = req.body?.versions;
+    if (!versions || typeof versions !== 'object' || Array.isArray(versions))
+      return res.status(400).json({error: 'Invalid notebook versions.'});
+    await Shares.rememberAuthor(req.user!);
+    res.json(await Notebook.cards(req.user!.uid, new Map(Object.entries<string>(versions))));
+  } catch (err) { next(err); }
+});
 router.get('/tags', async (req, res, next) => {
   try { res.json({ tags: await Notebook.tagList(req.user!.uid) }); } catch (err) { next(err); }
 });
 router.get('/stats', async (req, res, next) => {
   try { res.json(await Notebook.stats(req.user!.uid)); } catch (err) { next(err); }
+});
+router.get('/backlinks', async (req, res, next) => {
+  try {
+    const origin = new URL(req.get('referer') || req.protocol + '://' + req.get('host')).origin;
+    res.json(await Notebook.backlinks(req.user!.uid, req.query.source, String(req.query.title || ''), origin));
+  } catch (err) { next(err); }
 });
 router.get('/links', async (req, res, next) => {
   try { res.json(await Notebook.links(req.user!.uid, String(req.query.q || ''), typeof req.query.title === 'string' ? req.query.title : undefined)); } catch (err) { next(err); }

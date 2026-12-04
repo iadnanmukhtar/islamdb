@@ -1,5 +1,8 @@
 import "./footnote-preview.css";
 
+// An editor can keep the definition off screen or expose its Markdown at the caret.
+export const liveFootnoteBodies = new WeakMap<HTMLElement, () => HTMLElement>();
+
 // Rendered references point to fragment IDs. Editable references retain the
 // Markdown label so the preview can read the current, unsaved definition.
 export function installFootnotePreview() {
@@ -38,10 +41,10 @@ export function installFootnotePreview() {
     if (anchor === marker) return;
     hide();
     const label = marker.dataset.footnoteRef;
-    const root = marker.closest(".community-rich-input,.community-reading-body,.prose");
+    const root = marker.closest(".notebook-live-editor,.community-reading-body,.prose");
     if (label === undefined && !(marker as HTMLAnchorElement).hash.slice(1)) return;
     const note = label !== undefined
-      ? root?.querySelector('[data-footnote="' + CSS.escape(label) + '"] .community-footnote-body')
+      ? root?.querySelector('[data-footnote="' + CSS.escape(label) + '"] .community-footnote-body') ?? liveFootnoteBodies.get(marker)?.()
       : root?.querySelector("#"+CSS.escape((marker as HTMLAnchorElement).hash.slice(1))) ||
         document.getElementById((marker as HTMLAnchorElement).hash.slice(1));
     if (!note) return;

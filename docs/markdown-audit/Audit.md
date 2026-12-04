@@ -2,11 +2,19 @@
 
 [Open the saved sampler](http://localhost:3006/notebook?title=Notebook%20Markdown%20sampler) · [Markdown source](Notebook-Markdown-Sampler.md) · [Computed measurements](Measurements.csv)
 
-Compared the live beta editor with the saved-note preview in Chrome at 390 × 900 and 1440 × 900. The notebook was expanded, text zoom was 100%, and the page used its light appearance. Both modes used the same Markdown, including Arabic and English. Measurements below use CSS pixels. The sampler was also saved and synced in the regular browser on port 3006.
+Compared the live Markdown editor with the saved-note preview in Chrome at 390 × 900 and 1440 × 900. The notebook was expanded, text zoom was 100%, and the page used its light appearance. Both modes used the same Markdown, including Arabic and English. Measurements below use CSS pixels. The sampler was also saved and synced in the regular browser on port 3006.
 
 ## Sampler follow-up
 
-The beta editor and preview now render the six authored heading levels at 23.25, 20.4, 18.3, 16.8, 15.9, and 15 CSS pixels at 100% zoom. Browser regression coverage uses the sampler source at 390 and 1440 pixels and checks heading order, contents navigation, anchor labels, side-by-side columns, table alignment, definition lists, code highlighting, emoji, entities, inline footnotes and Arabic text. The screenshots and CSV below record the original audit.
+The live Markdown editor and preview now render the six authored heading levels at 23.25, 20.4, 18.3, 16.8, 15.9, and 15 CSS pixels at 100% zoom. Browser regression coverage uses the sampler source at 390 and 1440 pixels and checks heading order, contents navigation, anchor labels, side-by-side columns, table alignment, definition lists, code highlighting, emoji, entities, inline footnotes and Arabic text. The screenshots and CSV below record the original audit.
+
+## Shared editor review
+
+The CodeMirror component, editing commands, gutter measurements, find/replace dialog and editor controls live in `client/src/features/markdown-editor/`. Notebook and publishing fields load the same component. Each caller supplies its own upload handler so its storage rules and size limit apply to pasted, dropped and selected files.
+
+Marked supplies token source ranges for revealing delimiters under the caret. The Markdown preview renderer supplies sanitized HTML for formatted blocks. Wiki-link parsing is shared with the server, so aliases and citation destinations can be tested against the same input in both modes.
+
+Long documents still incur a full tokenization on every text change. In a local desktop Chrome spot check, the median time from inserting a character to the next animation frame was about 17 ms in a 156-line bilingual note and 43 ms in a 1,000-line note (12 insertions each). Device and frame timing affect these numbers. A future incremental parser should be tested against edits that affect distant lines, especially fences, reference definitions and footnote numbering.
 
 ## Original findings
 
@@ -52,4 +60,4 @@ Each cell shows the measured foreground-to-paper contrast, **edit / preview**. T
 | 390 px | [Phone editor](390-edit.png) | [Phone preview](390-preview.png) |
 | 1440 px | [Desktop editor](1440-edit.png) | [Desktop preview](1440-preview.png) |
 
-Screenshots show the opening viewport. The measurement pass scrolled the entire note so it included editor lines mounted only when near the viewport. Each CSV row describes the element containing the sample text and its nearest block. Coordinates are relative to the scrolling paper. A missing exact text match can also mean that formatting split the text among several nodes. Preview measurements used the notebook server renderer’s HTML in a local test fixture. This audit covers the beta editor and rendered notebook preview; printing, OS dark mode, floating windows, offline fallback and other zoom levels were outside the measured scope.
+Screenshots show the opening viewport. The measurement pass scrolled the entire note so it included editor lines mounted only when near the viewport. Each CSV row describes the element containing the sample text and its nearest block. Coordinates are relative to the scrolling paper. A missing exact text match can also mean that formatting split the text among several nodes. Preview measurements used the notebook server renderer’s HTML in a local test fixture. This audit covers the live Markdown editor and rendered notebook preview; printing, OS dark mode, floating windows, offline fallback and other zoom levels were outside the measured scope.

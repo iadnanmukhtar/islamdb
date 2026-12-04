@@ -1,4 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
+
+async function copySource(editor: Locator) {
+  const page = editor.page();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await editor.press("ControlOrMeta+a");
+  await editor.press("ControlOrMeta+c");
+  return page.evaluate(() => navigator.clipboard.readText());
+}
 
 for (const width of [390, 1280]) {
   test(
@@ -8,9 +16,8 @@ for (const width of [390, 1280]) {
       await page.addInitScript(() =>
         sessionStorage.setItem("sunnah-seen", "1"),
       );
-      await page.goto("/notebook?title=Beta");
+      await page.goto("/notebook?title=Live");
       const dialog = page.getByRole("dialog", { name: "Personal note" });
-      await dialog.getByRole("button", { name: "Beta editor" }).click();
       const editor = dialog.getByRole("textbox", {
         name: "Live Markdown note",
       });
@@ -37,9 +44,7 @@ for (const width of [390, 1280]) {
       await expect(editor.locator("strong")).toHaveText("first");
       await page.keyboard.press("End");
       await page.keyboard.insertText(" two");
-      await dialog.getByRole("button", { name: "Beta editor" }).click();
-      await dialog.getByLabel("Switch to Markdown editing").click();
-      await expect(dialog.locator("#notebook-editor")).toHaveValue(
+      expect(await copySource(editor)).toBe(
         source.replace("Section", "Section two"),
       );
     },
@@ -52,7 +57,6 @@ test("Obsidian-style typing, emphasis markers and individual list bullets", asyn
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/notebook?title=Live%20typing");
   const dialog = page.getByRole("dialog", { name: "Personal note" });
-  await dialog.getByRole("button", { name: "Beta editor" }).click();
   const editor = dialog.getByRole("textbox", { name: "Live Markdown note" });
   await expect(editor).toBeFocused();
   await page.keyboard.type("**bold");
@@ -79,8 +83,8 @@ test("Obsidian-style typing, emphasis markers and individual list bullets", asyn
   await expect(editor.locator("strong")).toHaveText("bold");
   await page.reload();
   await expect(
-    dialog.getByRole("button", { name: "Beta editor" }),
-  ).toHaveAttribute("aria-pressed", "true");
+    dialog.getByRole("button", { name: "Live Markdown editor" }),
+  ).toHaveCount(0);
   await expect(editor).toContainText("bullet 2");
 });
 
@@ -90,7 +94,6 @@ test("multiline blocks, inline code and incomplete markers retain their source",
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/notebook?title=Blocks");
   const dialog = page.getByRole("dialog", { name: "Personal note" });
-  await dialog.getByRole("button", { name: "Beta editor" }).click();
   const editor = dialog.getByRole("textbox", { name: "Live Markdown note" });
   const source =
     "| A | B |\n| --- | --- |\n| left | right |\n\n```js\nconst a = '**literal**';\n```\n\n`**literal**` and ==highlight== and **incomplete\n\nEnd";
@@ -103,12 +106,7 @@ test("multiline blocks, inline code and incomplete markers retain their source",
   await expect(editor).toContainText("| left | right |");
   await page.keyboard.press("End");
   await page.keyboard.type(" ");
-  await dialog.getByRole("button", { name: "Beta editor" }).click();
-  // Advanced blocks can open the classic editor directly in source mode.
-  const classic = dialog.locator("#notebook-editor");
-  if (!(await classic.isVisible()))
-    await dialog.getByLabel("Switch to Markdown editing").click();
-  await expect(classic).toHaveValue(
+  expect(await copySource(editor)).toBe(
     source.replace("| left | right |", "| left | right | "),
   );
 });
@@ -124,7 +122,6 @@ for (const width of [390, 1280]) {
       );
       await page.goto("/notebook?title=Line%20positions");
       const dialog = page.getByRole("dialog", { name: "Personal note" });
-      await dialog.getByRole("button", { name: "Beta editor" }).click();
       const editor = dialog.getByRole("textbox", {
         name: "Live Markdown note",
       });
@@ -149,7 +146,8 @@ for (const width of [390, 1280]) {
           )),
       );
       await expect(numbers.filter({ hasText: /^1$/ })).toHaveCount(1);
-      await expect(numbers.filter({ hasText: /^3–4$/ })).toHaveCount(1);
+      await expect(numbers.filter({ hasText: /^3$/ })).toHaveCount(1);
+      await expect(numbers.filter({ hasText: /^4$/ })).toHaveCount(1);
       await editor.getByText("Line 5", { exact: true }).click();
       await page.keyboard.press("End");
       await page.keyboard.insertText(" edited");
@@ -169,7 +167,6 @@ test("nested bullets retain source indentation and reveal whitespace on the acti
 }) => {
   await page.goto("/notebook?title=Indented%20bullets");
   const dialog = page.getByRole("dialog", { name: "Personal note" });
-  await dialog.getByRole("button", { name: "Beta editor" }).click();
   const editor = dialog.getByRole("textbox", { name: "Live Markdown note" });
   const source =
     "- Parent\n  - Child  item  \n    - **Grand**\n  - [x] Done\n- Other\n\n- Tabs\n\t- Tabbed\n\nTail";
@@ -191,10 +188,44 @@ test("nested bullets retain source indentation and reveal whitespace on the acti
   await lines.nth(7).click();
   await expect(lines.nth(7).locator(".cm-highlightTab")).toHaveCount(1);
   await expect(lines.nth(1).locator(".cm-highlightSpace")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Beta editor" }).click();
-  if (!(await dialog.locator("#notebook-editor").isVisible()))
-    await dialog.getByLabel("Switch to Markdown editing").click();
-  await expect(dialog.locator("#notebook-editor")).toHaveValue(source);
+  expect(await copySource(editor)).toBe(source);
+});
+
+test("Tab writes Markdown indentation and formatted tables have a cell grid", async ({page}) => {
+  await page.goto("/notebook?title=Indentation");
+  const editor = page.getByLabel("Live Markdown note");
+  await editor.fill("10. Parent\n- Child");
+  await editor.press("Tab");
+  expect(await copySource(editor)).toBe("10. Parent\n    - Child");
+  await editor.press("ArrowRight");
+  await editor.press("Shift+Tab");
+  expect(await copySource(editor)).toBe("10. Parent\n- Child");
+
+  await editor.fill("Paragraph\n\n");
+  await editor.press("Tab");
+  await editor.press("Tab");
+  await page.keyboard.insertText("code");
+  expect(await copySource(editor)).toBe("Paragraph\n\n    code");
+  await page.getByLabel("Preview note").click();
+  await expect(page.getByLabel("Note preview").locator("pre code")).toHaveText(/code/);
+  await page.getByLabel("Edit Markdown", {exact:true}).click();
+  await editor.fill("| One | Two |\n| --- | --- |\n| A | B |\n\nEnd");
+  for (const surface of [editor, page.getByLabel("Note preview")]) {
+    if (surface !== editor) await page.getByLabel("Preview note").click();
+    const cells = surface.locator("tr > :is(th, td)");
+    await expect(cells).toHaveCount(4);
+    const table = surface.locator("table");
+    await expect(table).toHaveCSS("border-top-width", "1px");
+    await expect(table).toHaveCSS("overflow-x", "visible");
+    await expect(table).toHaveCSS("overflow-y", "visible");
+    expect(await table.evaluate(el => {
+      const css = getComputedStyle(el);
+      return [css.borderTopLeftRadius, css.borderTopRightRadius, css.borderBottomRightRadius, css.borderBottomLeftRadius]
+        .every(radius => parseFloat(radius) > 0);
+    })).toBe(true);
+    await expect(cells.first()).toHaveCSS("border-inline-end-width", "1px");
+    await expect(cells.first()).toHaveCSS("border-block-end-width", "1px");
+  }
 });
 
 test("opening a saved note from the Notebook list survives a slow or failed detail request", async ({
@@ -209,18 +240,19 @@ test("opening a saved note from the Notebook list survives a slow or failed deta
     version: 1,
   };
   await page.addInitScript(() => {
+    localStorage.setItem("notebook-live-editor", "false"); // Previously opted out.
     localStorage.setItem(
       "islamdb-session",
       JSON.stringify({ uid: "fixture", token: "fixture" }),
     );
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.route("**/api/v1/login/session", (r) =>
     r.fulfill({ json: { user: { uid: "fixture" } } }),
   );
-  await page.route("**/api/v1/notebook?**", (r) =>
-    r.fulfill({ json: { notes: [note], hasMore: false } }),
+  await page.route("**/api/v1/notebook/cards", (r) =>
+    r.fulfill({ json: { notes: [note], keys: [note.source_key] } }),
   );
   let finish!: () => void;
   const delayed = new Promise<void>((resolve) => {
@@ -251,7 +283,7 @@ test("opening a saved note from the Notebook list survives a slow or failed deta
 
 test("reopen a device draft from its Notebook card", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=Device%20draft");
@@ -269,7 +301,7 @@ test("the newline marker stays inside the active blank line", async ({
   page,
 }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=Blank%20lines");
@@ -303,7 +335,7 @@ test("find and replace searches literal Markdown and supports undo", async ({
   page,
 }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.setViewportSize({ width: 390, height: 800 });
@@ -343,7 +375,7 @@ test("toolbar copies selected source and pastes over the selection", async ({
   page,
 }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
     let clipboard = "";
     Object.defineProperty(navigator, "clipboard", {
@@ -369,7 +401,7 @@ test("toolbar copies selected source and pastes over the selection", async ({
 
 test("Arabic uses the notebook preview's Kitab scale while editing", async ({page}) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=Arabic");
@@ -386,20 +418,24 @@ test("Arabic uses the notebook preview's Kitab scale while editing", async ({pag
 
 test("blockquotes retain their side border in rendered and editable lines", async ({page}) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=Quotes");
   const editor = page.getByLabel("Live Markdown note");
-  await editor.fill("> First line\n> Second line\n\n> العربية\n\n---\n\nEnd");
+  await page.setViewportSize({width:390, height:850});
+  await editor.fill("> First line " + "long quotation ".repeat(5) +
+    "\n> Second line\n>\n> > Nested line\n\n> العربية\n\n---\n\nEnd");
   await editor.press("ControlOrMeta+End");
-  const quotes = editor.locator("blockquote");
-  await expect(quotes).toHaveCount(2);
+  const quotes = editor.locator(".cm-line.notebook-live-quote");
+  await expect(quotes).toHaveCount(5);
   await expect(quotes.first()).toHaveCSS("border-top-width", "0px");
   await expect(quotes.first()).toHaveCSS("border-left-width", "3px");
   await expect(quotes.last()).toHaveCSS("border-right-width", "3px");
-  await expect(quotes.first().locator(".notebook-rich-line").first()).toHaveCSS("display", "block");
-  await quotes.first().getByText("Second line").click();
+  const numbers = page.locator(".cm-lineNumbers .cm-gutterElement:visible");
+  await expect(numbers).toHaveText(Array.from({length:10}, (_, i) => String(i + 1)));
+  await expect(quotes.nth(3)).toHaveCSS("--quote-depth","2");
+  await quotes.nth(1).click();
   const active = editor.locator(".cm-line").filter({hasText: "> Second line"});
   await expect(active).toHaveCSS("border-inline-start-width", "3px");
   await expect(editor.locator("hr")).toHaveCount(1);
@@ -407,7 +443,7 @@ test("blockquotes retain their side border in rendered and editable lines", asyn
 
 test("quoted heading levels change text size without creating note sections", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=Quoted%20headings");
@@ -421,7 +457,7 @@ test("quoted heading levels change text size without creating note sections", as
   expect(await heading.evaluate(fontSize)).toBeGreaterThan(await small.evaluate(fontSize));
   await expect(editor.getByRole("heading")).toHaveCount(1);
   await heading.click();
-  await expect(editor.locator(".cm-line.notebook-quote-size-1")).toContainText("> # Large quotation");
+  await expect(editor.locator(".cm-line.notebook-live-quote").filter({has: page.locator(".notebook-quote-size-1")})).toContainText("> # Large quotation");
   await page.getByLabel("Preview note").click();
   const preview = page.getByLabel("Note preview");
   await expect(preview.getByRole("heading")).toHaveCount(1);
@@ -441,9 +477,9 @@ test("quoted heading levels change text size without creating note sections", as
   expect(output).toEqual([0,"ContentsReal section","Smaller quotation"]);
 });
 
-test("prophetic speech stays green and upright, and underscores render ordinary italics", async ({ page }) => {
+test("prophetic speech matches ordinary emphasis typography and renders green", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=Emphasis");
@@ -455,8 +491,15 @@ test("prophetic speech stays green and upright, and underscores render ordinary 
     const root = mode === "preview" ? page.getByLabel("Note preview") : editor;
     const speech = root.locator(".source-prophetic-speech").first();
     const italic = root.locator(".source-italic").first();
-    await expect(speech).toHaveCSS("font-style", "normal");
+    await expect(speech).toHaveCSS("font-style", "italic");
+    for (const property of ["font-family", "font-size", "font-weight"]) {
+      const ordinary = await italic.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property);
+      await expect(speech).toHaveCSS(property, ordinary);
+    }
     await expect(speech).toHaveCSS("color", "rgb(27, 123, 0)");
+    const arabicSpeech = root.getByText("كلام", {exact:true});
+    await expect(arabicSpeech).toHaveCSS("font-style", "normal");
+    await expect(arabicSpeech).toHaveCSS("color", "rgb(27, 123, 0)");
     await expect(italic).toHaveCSS("font-style", "italic");
     await expect(italic).not.toHaveCSS("color", "rgb(27, 123, 0)");
   }
@@ -464,7 +507,7 @@ test("prophetic speech stays green and upright, and underscores render ordinary 
 
 test("plain references expand by button or Enter while later typing is preserved", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=References");
@@ -492,4 +535,175 @@ test("plain references expand by button or Enter while later typing is preserved
     await page.keyboard.type("Another thought.");
   } finally { finish(); }
   await expect(editor).toHaveText(/Opening.*Ayah quotation.*Another thought\./s);
+});
+
+test("wiki links open their saved target and reference links open Notebook", async ({page}) => {
+  await page.addInitScript(() => {
+
+    sessionStorage.setItem("sunnah-seen", "1");
+  });
+  const editor = page.getByLabel("Live Markdown note");
+  await page.goto("/notebook?title=Reading%20list");
+  await editor.fill("Saved target body");
+  await editor.press("Control+s");
+  await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
+
+  const source = "[[Reading list]] and [[ Reading list | My sources | notes ]]. [[bukhari:1|Hadith reference]]\n\n[Notebook][destination]\n\n[destination]: /notebook\n\nEnd";
+  const print = await page.request.post("/api/v1/notebook/print", {
+    headers: {Origin: new URL(page.url()).origin}, data: {markdown: source},
+  });
+  expect(print.ok()).toBe(true);
+  const printed = await page.evaluate(html => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return Array.from(doc.querySelectorAll("a"), a => [a.textContent, a.getAttribute("href")]);
+  }, (await print.json()).html);
+  expect(printed).toContainEqual(["Hadith reference", "/bukhari:1"]);
+  expect(printed).toContainEqual(["My sources | notes", "/notebook?note=Reading%20list"]);
+  for (const preview of [false, true]) {
+    await page.goto("/notebook?title=Link%20check");
+    await editor.fill(source);
+    if (preview) await page.getByLabel("Preview note").click();
+    const root = preview ? page.getByLabel("Note preview") : editor;
+    await expect(root.getByRole("link", {name:"Reading list"})).toHaveAttribute("href","/notebook?note=Reading%20list");
+    await expect(root.getByRole("link", {name:"Hadith reference"})).toHaveAttribute("href","/bukhari:1");
+    await root.getByRole("link", {name:"My sources | notes"}).click(preview ? {} : {modifiers:["ControlOrMeta"]});
+    await expect(editor).toContainText("Saved target body");
+  }
+
+  await page.goto("/notebook?title=Link%20check");
+  await page.getByLabel("Preview note").click();
+  await page.getByLabel("Note preview").getByRole("link", {name:"Notebook", exact:true}).click();
+  await expect(page.getByRole("dialog", {name:"Personal note"})).toHaveCount(0);
+  await expect(page).toHaveURL(/\/notebook$/);
+});
+
+for (const width of [390, 1440]) test("table and glossary rows keep their own line numbers at " + width, async ({page}) => {
+  await page.addInitScript(() => {
+
+    sessionStorage.setItem("sunnah-seen","1");
+  });
+  await page.setViewportSize({width,height:900});
+  await page.goto("/notebook?title=Rows");
+  const editor = page.getByLabel("Live Markdown note");
+  await editor.fill("| Name | Details |\n| --- | --- |\n| Alpha | " + "Text ".repeat(12) +
+    "|\n| Beta | Second row |\n\nGlossary term\n: First definition\n: Second definition\n\nEnd");
+  const labels = page.locator(".cm-lineNumbers [data-note-line]");
+  await expect(labels).toHaveText(["1","3","4","6","7","8"]);
+  await expect.poll(() => editor.locator("[data-note-row]").evaluateAll(rows => {
+    const labels = Array.from(document.querySelectorAll(".cm-lineNumbers [data-note-line]"));
+    return rows.every((row,i) => Math.abs(row.getBoundingClientRect().top - labels[i].getBoundingClientRect().top) < 2);
+  })).toBe(true);
+  await labels.filter({hasText:/^1$/}).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(editor.locator(".cm-line").filter({hasText:"| --- | --- |"})).toBeVisible();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" ");
+  await editor.press("ControlOrMeta+End");
+  await labels.filter({hasText:/^7$/}).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" updated");
+  await editor.press("ControlOrMeta+End");
+  await expect(editor.locator("dd").first()).toHaveText("First definition updated");
+  for (const preview of [false,true]) {
+    if (preview) await page.getByLabel("Preview note").click();
+    const root = preview ? page.getByLabel("Note preview") : editor;
+    if (preview) await expect(page.locator(".notebook-line-numbers span")).toHaveCount(7);
+    const definitions = root.locator("dd");
+    await expect(definitions).toHaveCount(2);
+    const left = (await definitions.first().boundingBox())!.x;
+    expect(left).toBeGreaterThan((await root.locator("dt").boundingBox())!.x);
+    expect((await definitions.last().boundingBox())!.x).toBe(left);
+    await expect(definitions.first()).toHaveCSS("margin-bottom","0px");
+  }
+});
+
+test("disclosure chevron toggles formatted content in editing and preview", async ({page}) => {
+  await page.goto("/notebook?title=Disclosure");
+  const dialog = page.getByRole("dialog", {name:"Personal note"});
+  const editor = dialog.getByLabel("Live Markdown note");
+  const source = "<details><summary>Disclosure summary</summary><strong>Edition detail</strong></details>";
+  await editor.fill(source + "\n\nEnd");
+  await editor.press("ControlOrMeta+End");
+  for (const root of [editor, dialog.getByLabel("Note preview")]) {
+    if (root !== editor) await dialog.getByLabel("Preview note").click();
+    const summary = root.locator("summary");
+    const detail = root.locator("details strong");
+    await expect(detail).toBeHidden();
+    await summary.click({position:{x:3,y:10}});
+    await expect(detail).toBeVisible();
+    await expect(detail).toHaveText("Edition detail");
+    await summary.click();
+    await expect(detail).toBeHidden();
+    if (root === editor) {
+      await summary.click();
+      await detail.click();
+      await expect(editor.locator(".cm-line").filter({hasText:"<details>"})).toHaveText(source);
+    }
+  }
+});
+
+for (const width of [390, 1280]) test("gutter centers on the first visual row and the empty quote at " + width, async ({page}) => {
+  await page.setViewportSize({width, height:900});
+  await page.goto("/notebook?title=Gutter");
+  const editor = page.getByLabel("Live Markdown note");
+  await editor.fill("\n".repeat(30) + [
+    "-# Secondary text in English والعربية.", "", "Wrapped text ".repeat(30), "",
+    "> Quoted paragraph.", "> Second quoted line.", ">", "> # Large quoted words",
+    "> > ### Nested quoted words", "> > Smaller quotation with **bold**.", ">", "> - Quoted bullet",
+  ].join("\n"));
+  await editor.press("ControlOrMeta+End");
+  await page.getByLabel("Title", {exact:true}).focus();
+  await page.evaluate(() => document.fonts.ready);
+  const errors = () => editor.evaluate(root => {
+    const labels = [...root.closest(".cm-editor")!.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement")];
+    const quote = [...root.querySelectorAll(".cm-line")].find(line => line.textContent === "Quoted paragraph.");
+    if (!quote) return Infinity;
+    const lines = [...root.children];
+    const range = document.createRange();
+    return Math.max(...[31, 33, 35, 38, 39, 40, 41, 42].map(n => {
+      const cell = labels.find(el => el.textContent === String(n));
+      const line = lines[lines.indexOf(quote) + n - 35];
+      if (!cell || !line) return Infinity;
+      const text = document.createTreeWalker(line, NodeFilter.SHOW_TEXT).nextNode();
+      let rect = line.getBoundingClientRect();
+      if (text) {
+        range.setStart(text, 0);
+        range.setEnd(text, 1);
+        rect = range.getBoundingClientRect();
+      }
+      range.selectNodeContents(cell);
+      const number = range.getBoundingClientRect();
+      return Math.abs((number.top + number.bottom - rect.top - rect.bottom) / 2);
+    }));
+  });
+  await expect.poll(errors).toBeLessThan(1.5);
+  const label = page.locator(".cm-lineNumbers .cm-gutterElement").filter({hasText:/^41$/});
+  await label.click();
+  await expect(editor.locator(".cm-line").filter({hasText:/^>$/})).toHaveCount(1);
+  await expect.poll(errors).toBeLessThan(1.5);
+});
+
+test("backlinks point to distinct referring notes and exclude self-links and literal examples", async ({page}) => {
+  const editor = page.getByLabel("Live Markdown note");
+  for (const [title, body] of [
+    ["Target", "[[Target]] and [[Target|Self]]."],
+    ["Reading list", "[[TARGET|The source]] and [[Target]]."],
+    ["Sources", "[A note](/notebook?note=Target)"],
+    ["Examples", "See `[[Target]]`.\n\n~~~md\n[[Target]]\n~~~\n\n[[Other|Target]]"],
+  ]) {
+    await page.goto("/notebook?title=" + encodeURIComponent(title));
+    await editor.fill(body);
+    await page.getByLabel("Save note", {exact:true}).click();
+    await expect(page.getByLabel("Note preview")).toBeVisible();
+  }
+  await page.goto("/notebook?title=Target");
+  const back = page.getByRole("navigation", {name:"Backlinks"});
+  await expect(back.getByRole("button")).toHaveText(["Reading list", "Sources"]);
+  await back.getByRole("button", {name:"Reading list"}).click();
+  await expect(page.getByLabel("Title", {exact:true})).toHaveValue("Reading list");
+  await editor.fill("Source removed.");
+  await page.getByLabel("Save note", {exact:true}).click();
+  await expect(page.getByLabel("Note preview")).toBeVisible();
+  await page.goto("/notebook?title=Target");
+  await expect(back.getByRole("button")).toHaveText(["Sources"]);
 });

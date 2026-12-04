@@ -401,9 +401,9 @@ test("notebook uses the saved account color for cards, hover and editing", async
     if (route.request().method() === "PUT") settings = route.request().postDataJSON().settings;
     return route.fulfill({ json: { settings } });
   });
-  await page.route("**/api/v1/notebook?**", route => route.fulfill({ json: {
+  await page.route("**/api/v1/notebook/cards", route => route.fulfill({ json: {
     notes: populated ? [{ source_key: "general:fixture", title: "Study", markdown: "Text", version: 1 }] : [],
-    hasMore: false,
+    keys: populated ? ["general:fixture"] : [],
   } }));
   await page.goto("/settings#storage");
   await page.locator("summary").filter({ hasText: "Note appearance" }).click();
@@ -422,7 +422,8 @@ test("notebook uses the saved account color for cards, hover and editing", async
   await expect(card).toHaveCSS("--note-edge", "#aebca8");
   await expect(open).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await open.click();
-  await expect(page.getByLabel("Markdown")).toHaveCSS("background-color", paper);
+  await expect(page.getByLabel("Live Markdown note")).toBeVisible();
+  await expect(page.getByRole("dialog", {name:"Personal note"})).toHaveCSS("background-color", paper);
   populated = false;
   await page.mouse.move(0, 0);
   await page.reload();

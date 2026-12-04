@@ -1,3 +1,4 @@
+import { OverflowMenu } from "../../shared/overflow-menu";
 import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
 import { FormattedBody } from "../../shared/formatted-body";
 import { DiscussionDisclosure } from "../discussion/discussion";
@@ -29,9 +30,11 @@ function ArticleLinks(p: { title: string; articles?: Row[] }) {
     <Show when={p.articles?.length}>
       <section class="community-reading-links">
         <h2 class="ux-rail-title">{p.title}</h2>
-        <For each={p.articles}>
-          {(item) => <HomeArticleLink article={item} />}
-        </For>
+        <nav class="home-articles-list" aria-label={p.title}>
+          <For each={p.articles}>
+            {(item) => <HomeArticleLink article={item} />}
+          </For>
+        </nav>
       </section>
     </Show>
   );
@@ -95,7 +98,6 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
     [active, setActive] = createSignal("");
   let body!: HTMLDivElement,
     discussion!: HTMLDetailsElement,
-    actions!: HTMLDetailsElement,
     contents: HTMLElement | undefined;
   const tags = [
     ...new Set(
@@ -116,22 +118,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
     discussion.open = true;
     discussion.scrollIntoView();
   }
-  function positionActions() {
-    if (!actions.open) return;
-    const room = document.documentElement.clientWidth - actions.getBoundingClientRect().left - 8;
-    const width = actions.querySelector("div")!.getBoundingClientRect().width;
-    actions.style.setProperty("--menu-offset", Math.min(0, room - width) + "px");
-  }
   onMount(() => {
-    const dismissActions = (e: PointerEvent) => {
-      if (actions.open && e.target instanceof Node && !actions.contains(e.target)) actions.open = false;
-    };
-    document.addEventListener("pointerdown", dismissActions);
-    window.addEventListener("resize", positionActions);
-    onCleanup(() => {
-      document.removeEventListener("pointerdown", dismissActions);
-      window.removeEventListener("resize", positionActions);
-    });
     const nodes = article
       ? Array.from(
           body.querySelectorAll<HTMLElement>("h1,h2,h3,h4,h5,h6"),
@@ -342,28 +329,10 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                   },
                 }}
               />
-              <details
-                class="community-entry-menu community-article-menu"
-                ref={actions}
-                onToggle={positionActions}
-                onFocusOut={e => {
-                  if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget))
-                    e.currentTarget.open = false;
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    e.currentTarget.open = false;
-                    e.currentTarget.querySelector("summary")?.focus();
-                  }
-                }}
-              >
-                <summary aria-label="More actions">
-                  <Icon name="three-dots" />
-                </summary>
-                <div>
+              <OverflowMenu label="More actions" toolbar>
                   <button
                     title="Print / Save as PDF"
-                    onClick={(e) => { e.currentTarget.closest("details")!.open = false; void printReading(body, title); }}
+                    onClick={() => void printReading(body, title)}
                   >
                     <Icon name="printer" />
                     Print
@@ -403,8 +372,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                       Report
                     </button>
                   </Show>
-                </div>
-              </details>
+              </OverflowMenu>
             </div>
             <Show when={message()}>
               <p role="status">{message()}</p>

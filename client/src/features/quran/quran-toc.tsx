@@ -225,7 +225,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
         <Show when={needle() && !visible().length && !intros().length}><p role="status">No matching entries.</p></Show>
       </section>
     </>,
-    Rail: () => <BookHeadingRail class={commentary ? "col-lg-3" : "book-rail col-lg-3 d-none d-lg-block"} contents label="Book contents" listClass={commentary ? undefined : "ux-menu-list d-block"}
+    Rail: () => <BookHeadingRail class={"quran-toc-rail col-lg-3" + (commentary ? "" : " book-rail d-none d-lg-block")} contents label="Book contents" listClass={commentary ? undefined : "ux-menu-list d-block"}
       title="Book contents" header={search()}>
       <For each={intros()}>{(r: Row) => <a href={introHref(r)}>{r.title_en || r.title || "Introduction by the author"}</a>}</For>
       <For each={visible()}>{r =>

@@ -70,12 +70,39 @@ for (const width of [390, 1280]) {
   );
 }
 
+test("Quran home searches Quran by default for suggestions and Enter", async ({ page }) => {
+  await page.goto("/quran");
+  await page.getByRole("button", { name: "Search the library", exact: true }).click();
+  const dialog = page.locator(".command-search-dialog");
+  const input = dialog.getByRole("searchbox", { name: "Search the library" });
+  await input.fill("mercy");
+  await expect(dialog.locator(".command-search-match").first()).toHaveAttribute("href", /^\/quran:/);
+  await input.press("Enter");
+  await expect(page).toHaveURL(url => url.pathname === "/quran" && url.searchParams.get("q") === "mercy");
+  await expect(page.locator("article a").first()).toHaveAttribute("href", /^\/quran:/);
+});
+
+test("bilingual ayah suggestions use each language's font and direction", async ({ page }) => {
+  await page.goto("/quran");
+  await page.getByRole("button", { name: "Search the library", exact: true }).click();
+  const dialog = page.locator(".command-search-dialog");
+  await dialog.locator(".command-search-input").fill("لا تدري لعل الله");
+  const match = dialog.locator('.command-search-match[href="/quran:65:1"]');
+  const arabic = match.locator('.command-search-fragment[lang="ar"]').first();
+  const english = match.locator('.command-search-fragment[lang="en"]').first();
+  await expect(arabic.locator("mark").first()).toBeVisible();
+  await expect(arabic).toHaveCSS("direction", "rtl");
+  await expect(english).toHaveCSS("direction", "ltr");
+  await expect(english).toHaveCSS("font-family", /^["']?Inter Display/);
+  await expect(english).toContainText("In the name of Allah");
+});
+
 test("Quran study and Mushaf open search in their reading context", async ({page}) => {
   await page.goto("/quran/1/1");
   await page.getByRole("button",{name:"Search the library",exact:true}).click();
   const dialog = page.locator(".command-search-dialog");
   await expect(dialog.getByRole("button",{name:"Search within Khattab"})).toBeVisible();
-  await expect(dialog.getByLabel("Search scope")).toHaveValue("all");
+  await expect(dialog.getByLabel("Search scope")).toHaveValue("quran");
   await page.keyboard.press("Escape");
   await page.goto("/quran/page/2");
   await page.getByRole("button",{name:"Search Quran",exact:true}).first().click();
@@ -142,7 +169,7 @@ test("Quran suggestions keep the current Mushaf or Tafsir destination", async ({
     await page.goto(path);
     await page.getByRole("button", { name: "Search the library", exact: true }).click();
     const dialog = page.locator(".command-search-dialog");
-    await dialog.getByLabel("Search scope").selectOption("quran");
+    await expect(dialog.getByLabel("Search scope")).toHaveValue("quran");
     await dialog.locator(".command-search-input").fill("الرحمن");
     const match = dialog.locator(".command-search-match").nth(1);
     await expect(match).toHaveAttribute("href", destination, { timeout: 20000 });
@@ -167,7 +194,7 @@ test("the displayed work supplies the search shortcut before filters load", asyn
     if (path !== "/quran") await expect(page.locator('[data-search-book="' + alias + '"]')).toBeVisible();
     await page.getByRole("button", { name: "Search the library", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Search the library" });
-    await expect(dialog.getByLabel("Search scope")).toHaveValue("all");
+    await expect(dialog.getByLabel("Search scope")).toHaveValue(path.startsWith("/quran") ? "quran" : "all");
     await dialog.getByRole("button", { name: "Search within " + name, exact: true }).click();
     const query = dialog.getByRole("searchbox", { name: "Search within " + name });
     await query.fill("mercy");

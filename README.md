@@ -9,8 +9,8 @@ IslamDB is a place to read and study the Quran and hadith in Arabic and English.
 My Notebook is a personal research notebook you can keep open beside the Quran, hadith, or commentary you’re reading. For example, while comparing two tafsirs, you can pin one note beside both, collect the passages you want to cite, and link your observations to an earlier note. [Open My Notebook](https://hadithunlocked.com/notebook)
 
 - **Keep a research notebook.** Start a general note or attach one to a passage. Pin it beside the reader as you navigate, or open it fullscreen. Find notes by source, text, or tag. Link notes with `[[Note title]]` and follow backlinks to see which notes cite them.
-- **Write and navigate long notes.** Edit Markdown or use the beta formatted editor, preview autosaved changes, find and replace text, and add footnotes and callouts. Jump between headings, fold sections, adjust text size, or switch to a recent note from the fullscreen sidebar.
-- **Insert sources and attachments.** Expand a reference such as `bukhari:1` or a Quran range into Arabic, English, and source citations. With Google Drive connected, the beta editor can upload images and attach files by picker or drag and drop, and paste images from the clipboard.
+- **Write and navigate long notes.** Write in the shared live Markdown editor, preview autosaved changes, find and replace text, and add footnotes and callouts. Jump between headings, fold sections, adjust text size, or switch to a recent note from the fullscreen sidebar.
+- **Insert sources and attachments.** Expand a reference such as `bukhari:1` or a Quran range into Arabic, English, and source citations. With Google Drive connected, the live Markdown editor can upload images and attach files by picker or drag and drop, and paste images from the clipboard.
 - **Share and export notes.** Create a revocable, read-only link to a saved account note. Mark private comments with `%%` to omit them from sharing and printing. Markdown downloads retain those comments. Print a note, save it as PDF through the print dialog, download its Markdown, or export the notebook as a ZIP.
 
 ### Library, hadith, and search

@@ -1,3 +1,4 @@
+import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { PageMetadata } from "../../shared/page-metadata";
 import { FormattedBody } from "../../shared/formatted-body";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
@@ -6,7 +7,7 @@ import { FormSwitch } from "../../shared/form-switch";
 import { CoverField } from "./cover-field";
 import markdownHelp from "../../shared/markdown-help.html?raw";
 import articleHelp from "./community-markdown-help.html?raw";
-import { expandCommunityReference } from "./community-reference";
+import { uploadCommunityImage } from "./community-image";
 import {
   createEffect,
   createSignal,
@@ -53,8 +54,7 @@ export function Writer() {
     dirty = false,
     disposed = false;
   let imagePicker!: HTMLInputElement;
-  let editor: HTMLTextAreaElement,
-    rich: ReturnType<typeof import("./share-editor").install> | undefined;
+  let rich: MarkdownControls | undefined;
   const [help, setHelp] = createSignal(false);
   let workspace!: HTMLElement, expandButton!: HTMLButtonElement;
   createEffect(() => {
@@ -106,14 +106,7 @@ export function Writer() {
   onCleanup(() => {
     disposed = true;
     clearTimeout(timer);
-    rich?.dispose();
   });
-  function hydrate() {
-    if (editor) {
-      editor.value = post().markdown;
-      rich?.hydrate();
-    }
-  }
   function close() {
     if (busy() || (dirty && !confirm("Discard unsaved changes?"))) return;
     go("/community/mine");
@@ -266,22 +259,10 @@ export function Writer() {
     setBusy(true);
     setStatus("");
     try {
-      const user = auth();
-      if (!user) throw Error("Sign in to upload an image.");
-      const res = await fetch("/api/v1/community/media", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + user.token,
-          "Content-Type": file.type || "application/octet-stream",
-        },
-        body: file,
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data.error || "Upload failed.");
-      if (cover) field("coverUrl", data.url);
+      const url = await uploadCommunityImage(file);
+      if (cover) field("coverUrl", url);
       else
-        field("markdown", post().markdown + "\n\n![Image](" + data.url + ")\n");
-      hydrate();
+        field("markdown", post().markdown + "\n\n![Image](" + url + ")\n");
       setStatus(cover ? "Cover selected." : "Image inserted.");
     } catch (e) {
       setStatus((e as Error).message);
@@ -310,7 +291,7 @@ export function Writer() {
           url +
           ")\n",
       );
-      hydrate();
+
     } catch (e: any) {
       setStatus(e.message);
     }
@@ -479,7 +460,6 @@ export function Writer() {
                                 markdown: copied.markdown,
                                 tags: copied.tags,
                               });
-                              hydrate();
                               changed();
                               setNotebook(false);
                             })
@@ -586,7 +566,6 @@ export function Writer() {
                                 match.index! + match[0].length,
                               ),
                           );
-                          hydrate();
                         }}
                       >
                         Remove image
@@ -596,38 +575,12 @@ export function Writer() {
                 </For>
                 <div class="community-writing-label">
                   <label for="community-markdown">Article</label>
-                  <div data-article-editor-mode />
                 </div>
                 <MarkdownToolbar label="Article formatting" styleId="community-format-style"
                   format={(command, value) => rich?.format(command, value)} help={() => setHelp(true)} />
-                <textarea
-                  id="community-markdown"
-                  ref={(el) => {
-                    editor = el;
-                    void import("./share-editor").then(({ install }) => {
-                      if (!disposed && el.parentNode) rich = install(el);
-                    });
-                  }}
-                  aria-label="Article"
-                  data-article-editor
-                  rows="16"
-                  dir="auto"
-                  placeholder="Start writing your article…"
-                  value={post().markdown}
-                  onInput={(e) => {
-                    field("markdown", e.currentTarget.value);
-                    void expandCommunityReference(editor, e as InputEvent);
-                  }}
-                  onPaste={(e) => {
-                    const f = Array.from(e.clipboardData?.files || []).find(
-                      (f) => f.type.startsWith("image/"),
-                    );
-                    if (f) {
-                      e.preventDefault();
-                      void upload(f);
-                    }
-                  }}
-                />
+                <PublishingMarkdown id="community-markdown" label="Article" placeholder="Start writing your article…"
+                  value={post().markdown} change={text => field("markdown", text)}
+                  controls={controls => rich = controls} imageUpload={uploadCommunityImage} />
                 <details class="community-post-options">
                   <summary class="ui-disclosure-summary">
                     Insert passage
@@ -861,7 +814,6 @@ export function Writer() {
                     "markdown",
                     [post().markdown, link()].filter(Boolean).join("\n\n"),
                   );
-                  hydrate();
                   setLinkMode("");
                 });
               }}

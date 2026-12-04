@@ -1,7 +1,8 @@
+import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import { CoverField } from "./cover-field";
-import { expandCommunityReference } from "./community-reference";
-import { createSignal, onMount, onCleanup, Show } from "solid-js";
+import { uploadCommunityImage } from "./community-image";
+import { createSignal, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
 import { html } from "../../shared/text";
 import { Icon } from "../../shared/icon";
@@ -16,7 +17,7 @@ export function WallComposer(p: {
   deleted: () => void;
   saved: (post: Row) => void;
 }) {
-  let editor!: HTMLTextAreaElement, file!: HTMLInputElement;
+  let file!: HTMLInputElement;
   const [text, setText] = createSignal(
       p.post?.markdown ?? p.draft?.markdown ?? "",
     ),
@@ -31,17 +32,9 @@ export function WallComposer(p: {
     [preview, setPreview] = createSignal(""),
     [link, setLink] = createSignal(""),
     [linkMode, setLinkMode] = createSignal("");
-  let modeSlot!: HTMLSpanElement;
-  let rich: ReturnType<typeof import("../community/share-editor").install> | undefined;
-  onMount(async () => {
-    const { install } = await import("./share-editor");
-    if (editor.isConnected) rich = install(editor, modeSlot);
-  });
-  onCleanup(() => rich?.dispose());
+  let rich: MarkdownControls | undefined;
   function insert(value: string) {
     setText([text(), value].filter(Boolean).join("\n\n"));
-    editor.value = text();
-    rich?.hydrate();
     setPreview("");
   }
   async function work(fn: () => Promise<void>) {
@@ -62,18 +55,9 @@ export function WallComposer(p: {
   }
   function upload(f: File, isCover = false) {
     return work(async () => {
-      const res = await fetch("/api/v1/community/media", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer " + auth()!.token,
-          "Content-Type": f.type,
-        },
-        body: f,
-      });
-      const data = await res.json();
-      if (!res.ok) throw Error(data.error || "Upload failed.");
-      if (isCover) setCover(data.url);
-      else insert("![Image](" + data.url + ")");
+      const url = await uploadCommunityImage(f);
+      if (isCover) setCover(url);
+      else insert("![Image](" + url + ")");
     });
   }
   function allowClose() {
@@ -151,22 +135,10 @@ export function WallComposer(p: {
         </details>
         <div class="community-post-toolbar">
           <MarkdownToolbar label="Post formatting" format={(command, value) => rich?.format(command, value)} />
-          <span ref={modeSlot} />
         </div>
-        <textarea
-          ref={editor}
-          rows={6}
-          maxlength={10000}
-          dir="auto"
-          aria-label="Post text"
-          placeholder="What's on your mind?"
-          value={text()}
-          onInput={(e) => {
-            setText(e.currentTarget.value);
-            void expandCommunityReference(editor, e as InputEvent);
-            setPreview("");
-          }}
-        />
+        <PublishingMarkdown label="Post text" placeholder="What's on your mind?" value={text()}
+          maxLength={10000} controls={controls => rich = controls} imageUpload={uploadCommunityImage}
+          change={value => {setText(value); setPreview("");}} />
         <div class="reading-action-bar community-composer-media">
           <button type="button" disabled={busy()} onClick={() => file.click()}>
             <Icon name="image" /> Image

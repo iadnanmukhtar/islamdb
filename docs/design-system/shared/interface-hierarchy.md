@@ -39,3 +39,15 @@ Use the [reader discussion](../../../client/src/features/discussion/reader-discu
 Reader and Community actions use the [account sign-in prompt](../../../client/src/features/account/sign-in-prompt.tsx) when a guest action requires authentication. Mudhakkir uses the [review notice](../../../client/src/features/memorization/review-notice.tsx) for starting a review and advancing after a grade.
 
 Use [PagePending](../../../client/src/shared/page-pending.tsx) while waiting for the main page content. The masthead owns the delayed progress line. For in-page loading, errors and retry actions, use [FeedbackMessage](../../../client/src/shared/feedback-message.tsx) next to the affected content.
+
+## Overflow actions
+
+Place the horizontal ellipsis at the trailing edge of a section heading or entry header for secondary actions. In a reading action bar, use the toolbar variant for a 44 px trigger. Give each trigger a contextual accessible label such as “Tag actions”. Use links for destinations and buttons for commands.
+
+Use the shared [OverflowMenu component](../../../client/src/shared/overflow-menu.tsx). It owns the trigger, panel placement, keyboard and pointer dismissal, and focus return when an action opens a dialog. Supply the actions as children so each feature controls its labels, permissions and disabled states.
+
+```tsx
+<OverflowMenu label="Tag actions">
+  <button type="button" onClick={openRenameDialog}>Rename tag</button>
+</OverflowMenu>
+```

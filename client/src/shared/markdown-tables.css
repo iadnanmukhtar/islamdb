@@ -1,0 +1,37 @@
+:is(.notebook-markdown, .content-markdown, .community-reading-body) table {
+  --markdown-table-rule: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  display: table;
+  width: auto;
+  max-width: 100%;
+  overflow: visible;
+  border: var(--markdown-table-rule);
+  border-radius: .5rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-block: 0 1rem;
+}
+
+:is(.notebook-markdown, .content-markdown, .community-reading-body) table :is(th, td) {
+  border: 0;
+  border-inline-end: var(--markdown-table-rule);
+  border-block-end: var(--markdown-table-rule);
+  padding: .32em .65em;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+:is(.notebook-markdown, .content-markdown, .community-reading-body) tr > :is(th, td):last-child {
+  border-inline-end: 0;
+}
+
+:is(.notebook-markdown, .content-markdown, .community-reading-body) table > :last-child > tr:last-child > :is(th, td) {
+  border-block-end: 0;
+}
+
+/* A long URL should not squeeze adjacent columns down to individual letters. */
+@media screen and (max-width: 576px) {
+  :is(.notebook-markdown, .content-markdown, .community-reading-body) table {
+    width: 100%;
+    table-layout: fixed;
+  }
+}

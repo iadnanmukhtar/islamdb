@@ -4,6 +4,7 @@ import { html } from "../../shared/text";
 import { printReading } from "../reader/print-reading";
 import { notebookJson } from "./notebook-request";
 import markdownStyles from "./markdown-content.css?raw";
+import tableStyles from "../../shared/markdown-tables.css?raw";
 import printStyles from "./note-print.css?raw";
 
 export async function printNote(note: Row, markdown: string, current: () => boolean) {
@@ -41,6 +42,6 @@ export async function printNote(note: Row, markdown: string, current: () => bool
   const media = hydrateNoteMedia(article);
   try {
     await media.ready;
-    await printReading(article, note.title || note.source_title || "Untitled note", markdownStyles + "\n" + printStyles, current);
+    await printReading(article, note.title || note.source_title || "Untitled note", [markdownStyles, tableStyles, printStyles].join("\n"), current);
   } finally { media.destroy(); }
 }

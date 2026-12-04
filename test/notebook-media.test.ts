@@ -72,3 +72,27 @@ test("uploads create the attachments folder once and preserve original bytes and
   for (let i = 0; i < 2; i++) assert.deepEqual(await store.uploadMedia("ملف.png","image/png",bytes),{url:mediaUrl("asset"),image:true});
   assert.equal(created,1);
 });
+
+test("card sync reads bodies only for new or changed Drive files across metadata pages", async t => {
+  const {createHash} = await import("node:crypto");
+  const ids = ["unchanged", "changed", "new", "deleted"];
+  t.mock.method(pool, "query", async () => [ids.map(file_id => ({file_id, source_key: "general:" + file_id}))]);
+  const store = new Notebook.Store("user", {folder_id:"root"} as RowDataPacket, {} as OAuth2Client);
+  t.mock.method(store, "folder", async () => "root");
+  t.mock.method(store, "scheduleDiscovery", async () => {});
+  t.mock.method(store, "request", async (_path: string, options: {params:{pageToken?: string}}) => {
+    const second = !!options.params.pageToken;
+    const files = (second ? ["new"] : ["unchanged", "changed"]).map(id => ({
+      id, version:"2", mimeType:"text/markdown",
+      appProperties: {source_hash:createHash("sha256").update("general:" + id).digest("hex")},
+    }));
+    return {data:{files, nextPageToken:second ? undefined : "next"}};
+  });
+  const reads = t.mock.method(store, "read", async (id: string, source_key: string) => ({
+    _id:id, source_key, source_url:"/notebook", source_title:"General", version:"2", markdown:id,
+  }));
+  const result = await store.cards(new Map([["unchanged","2"],["changed","1"],["deleted","2"]]));
+  assert.deepEqual(result.keys, ["general:unchanged", "general:changed", "general:new"]);
+  assert.deepEqual(reads.mock.calls.map(call => call.arguments[0]), ["changed","new"]);
+  assert.deepEqual(result.notes.map(note => note.markdown), ["changed","new"]);
+});

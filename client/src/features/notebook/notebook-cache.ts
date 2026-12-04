@@ -1,4 +1,5 @@
-import { db, type Row } from "../../shared/data";
+import { auth, db, type Row } from "../../shared/data";
+import { notebookJson } from "./notebook-request";
 
 export async function cacheNotes(owner: string, notes: Row[]) {
   await db.transaction("rw", db.notes, async () => {
@@ -8,4 +9,37 @@ export async function cacheNotes(owner: string, notes: Row[]) {
         await db.notes.put({ ...note, owner });
     }
   });
+}
+
+// Compare the snapshot again at commit time. An edit, save or deletion in
+// another tab may have completed while Drive was listing the folder.
+export async function syncNotebookCards(owner: string) {
+  const snapshot = await db.notes.where("owner").equals(owner).toArray();
+  const previous = new Map(snapshot.map(note => [note.source_key, note]));
+  const versions: Record<string, string> = Object.create(null);
+  for (const note of snapshot) {
+    const id = note.driveFileUrl?.match(/^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)\/view$/)?.[1];
+    if (id && note.version) versions[id] = String(note.version);
+  }
+  if (auth()?.uid !== owner) throw Error("Your notebook account changed.");
+  const result = await notebookJson("/notebook/cards", "POST", {versions});
+  if (!Array.isArray(result.keys) || !Array.isArray(result.notes))
+    throw Error("The notebook returned an unreadable list. Please retry.");
+  const keys = new Set(result.keys);
+  await db.transaction("rw", db.notes, async () => {
+    const unchanged = async (key: string) => {
+      const before = previous.get(key);
+      const current = await db.notes.get([owner, key]);
+      return !current?.dirty && !!current === !!before && current?.version === before?.version &&
+        current?.revision === before?.revision && current?.driveFileUrl === before?.driveFileUrl;
+    };
+    for (const note of result.notes) {
+      if (await unchanged(note.source_key)) await db.notes.put({...note, owner});
+    }
+    for (const note of snapshot) {
+      if (!keys.has(note.source_key) && await unchanged(note.source_key))
+        await db.notes.delete([owner, note.source_key]);
+    }
+  });
+  return Number(result.skipped) || 0;
 }

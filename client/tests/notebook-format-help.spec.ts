@@ -10,7 +10,7 @@ for (const width of [390,1440]) test("Notebook formatting guide at " + width, as
     if (width < 700) await guide.getByRole("combobox",{name:"Topic",exact:true}).selectOption({label:topic});
     else await guide.getByRole("button",{name:topic,exact:true}).click();
   };
-  await expect(guide.locator(".source-prophetic-speech")).toHaveCSS("font-style","normal");
+  await expect(guide.locator(".source-prophetic-speech")).toHaveCSS("font-style","italic");
   await choose("Headings & structure");
   await expect(guide.locator(".notebook-format-preview h6")).toHaveText("Note");
   await expect(guide.locator(".community-toc a")).toHaveText("Reading list");

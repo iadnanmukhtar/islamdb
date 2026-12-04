@@ -1,11 +1,15 @@
+import { isNamedFootnote } from "../../../../shared/notebook-footnote-labels.js";
+import { createComponent } from "solid-js";
+import { render as mountComponent } from "solid-js/web";
+import { CommunityImage } from "../community/wall-media";
 import { mediaId } from "../../../../shared/notebook-media";
-import { attachmentNode } from "./note-media";
+import { attachmentNode } from "../notebook/note-media";
 import {
   Facet,
   StateEffect,
   StateField,
   type Range,
-  type Text,
+  Text,
 } from "@codemirror/state";
 import {
   Decoration,
@@ -15,9 +19,10 @@ import {
   WidgetType,
 } from "@codemirror/view";
 import { marked, type Tokens } from "marked";
-import { createNoteParser, render } from "../community/editor-markdown";
-import { caretOffset } from "../community/editor-caret";
-import { formattedSymbol, renderNoteFragment } from "./note-renderer";
+import { createNoteParser, safeLink } from "./markdown-tokens";
+import { liveFootnoteBodies } from "../../shared/footnote-preview";
+import { caretOffset } from "./editor-caret";
+import { formattedSymbol, renderNoteFragment } from "../notebook/note-renderer";
 
 const parser = createNoteParser();
 parser.use({extensions: [{
@@ -37,7 +42,13 @@ parser.use({extensions: [{
 type Token = Tokens.Generic;
 
 // Source ranges always refer to the authored document. Decorations never enter it.
+const mountedImages = new WeakMap<HTMLElement, () => void>();
+
 class FormattedToken extends WidgetType {
+  destroy(element: HTMLElement) {
+    mountedImages.get(element)?.();
+    mountedImages.delete(element);
+  }
   constructor(
     readonly token: Token,
     readonly source: string,
@@ -51,17 +62,26 @@ class FormattedToken extends WidgetType {
       this.token.type === other.token.type &&
       this.token.depth === other.token.depth &&
       this.token.label === other.token.label &&
+      this.token.definition === other.token.definition &&
       this.token.contentsSource === other.token.contentsSource &&
       this.token.contentsTargets?.join() === other.token.contentsTargets?.join() &&
       this.block === other.block
     );
+  }
+  get hasNumberedRows() {
+    return this.block && (this.token.type === "table" ||
+      (this.token.type === "paragraph" && /\n[ \t]*:[ \t]+/.test(this.source)));
   }
   toDOM(view: EditorView) {
     const el = document.createElement(this.block ? "div" : "span");
     el.className = "notebook-live-token";
     const token = this.token;
     if (token.type === "image" || (token.type === "link" && mediaId(token.href))) {
-      el.append(attachmentNode(token.type === "image", token.text, token.href));
+      if (token.type === "image" && /^\/community\/media\/[a-f0-9]{32}$/.test(token.href)) {
+        mountedImages.set(el, mountComponent(() => createComponent(CommunityImage, {
+          src: "/api/v1" + token.href, alt: token.text, private: true,
+        }), el));
+      } else el.append(attachmentNode(token.type === "image", token.text, token.href));
       el.addEventListener("load", () => view.requestMeasure(), true);
     } else if (token.type === "bullet") {
       el.classList.add("notebook-live-bullet");
@@ -71,11 +91,18 @@ class FormattedToken extends WidgetType {
     } else if (token.type === "symbol") {
       el.textContent = token.text;
     } else if (token.type === "footnoteReference" || token.type === "inlineFootnote") {
-      el.append(
-        Object.assign(document.createElement("sup"), {
-          textContent: "[" + token.label + "]",
-        }),
-      );
+      const marker = document.createElement("sup");
+      marker.textContent = "[" + token.label + "]";
+      if (token.type === "footnoteReference") {
+        marker.dataset.footnoteRef = token.label;
+        marker.tabIndex = 0;
+        if (token.definition) liveFootnoteBodies.set(marker, () => {
+          const body = document.createElement("div");
+          body.innerHTML = renderNoteFragment(token.definition);
+          return body;
+        });
+      }
+      el.append(marker);
     } else {
       if (token.type === "contents") {
         const template = document.createElement("template");
@@ -95,10 +122,20 @@ class FormattedToken extends WidgetType {
           });
           el.append(nav);
         }
-      } else if (["footnoteDefinition", "notebookWiki", "blockquote"].includes(token.type)) {
-        const body = render(this.source, true, true, true);
-        if (body) el.append(...body.childNodes);
-        else el.innerHTML = renderNoteFragment(this.source);
+      } else if (token.type === "footnoteDefinition") {
+        const row = document.createElement("div");
+        row.className = "community-edit-footnote";
+        row.dataset.footnote = token.label;
+        const caption = document.createElement("span");
+        caption.className = "community-footnote-label";
+        caption.textContent = token.label + ".";
+        const body = document.createElement("div");
+        body.className = "community-footnote-body";
+        body.dir = "auto";
+        body.setAttribute("aria-label", "Footnote " + token.label);
+        body.innerHTML = renderNoteFragment(token.text);
+        row.append(caption, body);
+        el.append(row);
       } else {
         const template = document.createElement("template");
         template.innerHTML = renderNoteFragment(this.source);
@@ -107,6 +144,25 @@ class FormattedToken extends WidgetType {
         el.append(...content.childNodes);
       }
     }
+    if (this.hasNumberedRows) {
+      const table = el.querySelector("table");
+      const rows = table ? Array.from(table.rows) : el.querySelectorAll("dl > dt, dl > dd");
+      // The second Markdown line sets column alignment and has no rendered row.
+      if (rows.length + Number(!!table) === this.source.split("\n").length) {
+        rows.forEach((row, index) => row.setAttribute("data-note-row", String(table && index > 0 ? index + 1 : index)));
+        el.classList.add("notebook-numbered-widget");
+      }
+    }
+    for (const details of el.querySelectorAll("details")) {
+      details.addEventListener("toggle", () => view.requestMeasure());
+      const summary = details.querySelector(":scope > summary");
+      // Keep the rendered widget mounted while the browser toggles the disclosure.
+      summary?.addEventListener("mousedown", event => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      summary?.addEventListener("click", event => event.stopPropagation());
+    }
     el.addEventListener("mousedown", (event) => {
       if (
         !(event instanceof MouseEvent) ||
@@ -114,8 +170,11 @@ class FormattedToken extends WidgetType {
         event.shiftKey
       )
         return;
-      const offset = caretOffset({ value: this.source }, el, event);
+      const row = event.target instanceof Element && event.target.closest<HTMLElement>("[data-note-row]");
       const start = view.posAtDOM(el);
+      const line = row && view.state.doc.line(view.state.doc.lineAt(start).number + Number(row.dataset.noteRow));
+      const offset = line && row ? line.from - start + caretOffset({value:line.text}, row, event)
+        : caretOffset({ value: this.source }, el, event);
       event.preventDefault();
       view.focus();
       view.dispatch({
@@ -167,13 +226,14 @@ class ReferenceButton extends WidgetType {
 
 type Piece = {
   reference?: string;
+  anchorId?: string;
   from: number;
   to: number;
   decorations: Range<Decoration>[];
   active?: Range<Decoration>[];
   revealOnLine?: boolean;
 };
-function parsePieces(doc: Text) {
+function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
   const source = doc.toString();
   const pieces: Piece[] = [];
   // Marked removes one level of indentation when it tokenizes a list item.
@@ -246,15 +306,41 @@ function parsePieces(doc: Text) {
       row += item.raw.split("\n").length - 1;
     }
   }
-  function sizeQuotedLines(tokens: Token[], firstLine: number, active: Range<Decoration>[]) {
-    let row = firstLine;
-    for (const token of tokens) {
-      if (token.type === "heading") {
-        active.push(Decoration.line({ class: "notebook-quote-size-" + token.depth }).range(doc.line(row).from));
-      } else if (token.type === "blockquote") {
-        sizeQuotedLines(token.tokens ?? [], row, active);
-      }
-      row += token.raw.split("\n").length - 1;
+  // Parse the body normally, then map its decorations back to the authored
+  // lines. Keeping the newlines in CodeMirror also keeps its native gutter.
+  function visitQuote(raw: string, from: number) {
+    const first = doc.lineAt(from).number;
+    const starts: number[] = [];
+    const body = Text.of(raw.split("\n").map((text, index) => {
+      const line = doc.line(first + index);
+      const prefix = /^ {0,3}>[ \t]?/.exec(text)?.[0] || "";
+      const at = index === 0 ? from : line.from;
+      starts.push(at + prefix.length);
+      const depth = quoteDepth + 1;
+      const lineStyle = Decoration.line({
+        class: "notebook-live-quote",
+        attributes: {style: "--quote-depth:" + depth},
+      }).range(line.from);
+      const decorations = [lineStyle];
+      if (prefix) decorations.push(Decoration.replace({}).range(at, at + prefix.length));
+      pieces.push({from: at, to: at + prefix.length, revealOnLine: true,
+        decorations, active: [lineStyle]});
+      return text.slice(prefix.length);
+    }));
+    const physical = (pos: number) => {
+      const line = body.lineAt(pos);
+      return starts[line.number - 1] + pos - line.from;
+    };
+    const mapRange = (range: Range<Decoration>) => {
+      const start = physical(range.from);
+      // Line decorations must land before the outer quote prefix.
+      if (range.value.spec.class === "notebook-live-quote")
+        return range.value.range(doc.lineAt(start).from);
+      return range.value.range(start, physical(range.to));
+    };
+    for (const piece of parsePieces(body, quoteDepth + 1)) {
+      pieces.push({...piece, from: physical(piece.from), to: physical(piece.to),
+        decorations: piece.decorations.map(mapRange), active: piece.active?.map(mapRange)});
     }
   }
   function visit(t: Token, from: number, block: boolean) {
@@ -271,6 +357,10 @@ function parsePieces(doc: Text) {
         const widget = new FormattedToken({type:"symbol", raw:match[0], text}, match[0], false);
         pieces.push({from:start, to:end, decorations:[Decoration.replace({widget}).range(start,end)]});
       }
+      return;
+    }
+    if (t.type === "blockquote" && !/^\[![a-z][a-z0-9_-]*\]/i.test(t.text) && !/\{\.callout\}/.test(t.text)) {
+      visitQuote(raw, from);
       return;
     }
     if (t.type === "list" && t.items) {
@@ -290,14 +380,14 @@ function parsePieces(doc: Text) {
         const anchor = !subtext && /\s+\{#([\p{L}_][\p{L}\p{N}_:.-]*)\}\s*$/u.exec(t.text);
         const style = Decoration.mark({
           ...(anchor && {attributes: {id:anchor[1]}}),
-          tagName: subtext ? "span" : "h" + t.depth,
-          class: subtext ? "notebook-subtext" : "notebook-live-heading",
+          tagName: subtext || quoteDepth ? "span" : "h" + t.depth,
+          class: subtext ? "notebook-subtext" : quoteDepth ? "notebook-quote-size-" + t.depth : "notebook-live-heading",
         }).range(from, to);
         const start = from + prefix[0].length;
         const end = subtext ? to : start + (anchor ? anchor.index : t.text.length);
         const decorations = [style, Decoration.replace({}).range(from, start)];
         if (end < to) decorations.push(Decoration.replace({}).range(end, to));
-        pieces.push({ from, to, decorations, active: [style] });
+        pieces.push({ from, to, anchorId: anchor ? anchor[1] : undefined, decorations, active: [style] });
         let pos = start;
         for (const child of t.tokens) {
           if (!source.startsWith(child.raw, pos) || pos >= end) break;
@@ -344,13 +434,17 @@ function parsePieces(doc: Text) {
         superscript: "sup",
         subscript: "sub",
         link: "span",
+        notebookWiki: "span",
         literalItalic: "em",
       } as Record<string, string>
     )[t.type];
-    const label = t.text;
+    const wiki = t.type === "notebookWiki";
+    const label = wiki ? t.label : t.text;
+    const noteLink = wiki && !t.citation;
+    const href = wiki ? t.href : t.type === "link" && safeLink(t.href);
     // Locate the content after the opening delimiter, even for [x](x).
     const inset =
-      t.type === "link" && raw.startsWith("[")
+      wiki ? raw.indexOf(label, raw.includes("|") ? raw.indexOf("|") + 1 : 2) : t.type === "link" && raw.startsWith("[")
         ? 1
         : tag && label
           ? raw.indexOf(label)
@@ -368,11 +462,14 @@ function parsePieces(doc: Text) {
           ? "source-prophetic-speech"
           : tag === "em"
             ? "source-italic"
-            : t.type === "link"
+            : href
               ? "notebook-live-link"
               : "";
       const decorations = [
-        Decoration.mark({ tagName: tag, class: cls }).range(start, end),
+        Decoration.mark({ tagName: href ? "a" : tag, class: cls,
+          ...(href && {attributes: {href, title: (t.title ? t.title + " · " : "") + "⌘/Ctrl-click to follow link",
+            ...(noteLink && {"data-notebook-wiki": t.target})}}),
+        }).range(start, end),
       ];
       if (tag === "u") {
         for (const run of label.matchAll(
@@ -424,12 +521,6 @@ function parsePieces(doc: Text) {
       const delimiter = doc.lineAt(to);
       active.push(Decoration.mark({tagName:"h" + t.depth, class:"notebook-live-heading"}).range(from,delimiter.from - 1));
     }
-    if (t.type === "blockquote" && !/^\[![a-z][a-z0-9_-]*\]/i.test(t.text) && !/\{\.callout\}/.test(t.text)) {
-      sizeQuotedLines(t.tokens ?? [], doc.lineAt(from).number, active);
-      const quote = Decoration.line({ class: "notebook-live-quote" });
-      for (let at = doc.lineAt(from).from; at <= to; at = doc.lineAt(at).to + 1)
-        active.push(quote.range(at));
-    }
     pieces.push({
       from,
       to,
@@ -449,11 +540,16 @@ function parsePieces(doc: Text) {
   } catch {
     tokens = marked.lexer(source);
   }
+  const definitions = new Map<string, string>();
+  for (const t of tokens as Token[]) {
+    if (t.type === "footnoteDefinition") definitions.set(t.label, t.text);
+  }
   const labels = new Set<string>();
   let number = 0;
   parser.walkTokens(tokens, token => {
     const t = token as Token;
-    if (t.type === "footnoteReference" && !labels.has(t.label)) {
+    if (t.type === "footnoteReference") t.definition = definitions.get(t.label);
+    if (t.type === "footnoteReference" && !isNamedFootnote(t.label) && !labels.has(t.label)) {
       labels.add(t.label);
       number++;
     }
@@ -499,8 +595,11 @@ const pieces = StateField.define<Piece[]>({
   create: (state) => parsePieces(state.doc),
   update: (old, tr) => (tr.docChanged ? parsePieces(tr.newDoc) : old),
 });
+export function anchorPosition(state: import("@codemirror/state").EditorState, id: string) {
+  return state.field(pieces, false)?.find(piece => piece.anchorId === id)?.from;
+}
 export function referenceAt(state: import("@codemirror/state").EditorState, from: number) {
-  return state.field(pieces).find(piece => piece.from === from && piece.reference)?.reference;
+  return state.field(pieces, false)?.find(piece => piece.from === from && piece.reference)?.reference;
 }
 const focused = StateField.define<boolean>({
   create: () => false,
@@ -518,11 +617,34 @@ class BlockLineNumber extends GutterMarker {
   }
 }
 
+// A rendered table must share column widths across rows. Keep its semantic DOM
+// intact and measure the gutter against those rows after wrapping or resizing.
+class RowLineNumbers extends GutterMarker {
+  constructor(readonly first: number, readonly last: number, readonly table: boolean) { super(); }
+  eq(other: RowLineNumbers) {
+    return this.first === other.first && this.last === other.last && this.table === other.table;
+  }
+  toDOM() {
+    const group = document.createElement("span");
+    group.className = "notebook-row-numbers";
+    for (let line = this.first; line <= this.last; line++) {
+      if (this.table && line === this.first + 1) continue;
+      const label = document.createElement("span");
+      label.textContent = label.dataset.noteLine = String(line);
+      group.append(label);
+    }
+    return group;
+  }
+}
+
 export const liveMarkdown = [
   lineNumberWidgetMarker.of((view, widget, block) => {
     if (!(widget instanceof FormattedToken) || !widget.block) return null;
     const first = view.state.doc.lineAt(block.from).number;
     const last = view.state.doc.lineAt(block.to).number;
+    if (widget.hasNumberedRows && (widget.token.type === "table" ||
+        widget.source.split("\n").slice(1).every(line => /^[ \t]*:[ \t]+/.test(line))))
+      return new RowLineNumbers(first, last, widget.token.type === "table");
     return new BlockLineNumber(
       first === last ? String(first) : first + "–" + last,
     );

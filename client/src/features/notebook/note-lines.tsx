@@ -11,90 +11,56 @@ export function NumberedNoteBody(p: { children: JSX.Element }) {
     }
     function draw() {
       raf = 0;
-      const root = Array.from(
-        frame.querySelectorAll<HTMLElement>(
-          ".notebook-note-preview,.community-rich-input,#notebook-editor",
-        ),
-      ).find((el) => el.getClientRects().length);
+      const root = frame.querySelector<HTMLElement>(".notebook-note-preview");
       if (!root) {
         gutter.replaceChildren();
         return;
       }
-      let measured = root;
       const rect = root.getBoundingClientRect();
-      if (root instanceof HTMLTextAreaElement) {
-        const style = getComputedStyle(root);
-        measured = document.createElement("div");
-        for (const name of [
-          "font",
-          "line-height",
-          "letter-spacing",
-          "padding",
-          "border",
-          "box-sizing",
-          "tab-size",
-          "white-space",
-          "overflow-wrap",
-          "word-break",
-          "direction",
-          "text-align",
-        ])
-          measured.style.setProperty(name, style.getPropertyValue(name));
-        Object.assign(measured.style, {
-          position: "fixed",
-          left: "-100000px",
-          top: "0",
-          width: rect.width + "px",
-          visibility: "hidden",
-        });
-        for (const line of root.value.split("\n")) {
-          const row = document.createElement("div");
-          row.textContent = line || "\u200b";
-          measured.append(row);
-        }
-        document.body.append(measured);
-      }
       const centers: number[] = [];
       const range = document.createRange();
       const mark = (rect?: DOMRect) => {
         if (rect?.height) centers.push((rect.top + rect.bottom) / 2);
       };
-      if (measured !== root) {
-        for (const row of measured.children) {
-          range.selectNodeContents(row); mark(range.getClientRects()[0]);
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+        acceptNode(node) {
+          // A rendered table row gets one label, regardless of its cell count.
+          return node instanceof HTMLTableCellElement ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+        },
+      });
+      let block: Element | null = null, startLine = true;
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (node instanceof Element) {
+          if (node instanceof HTMLTableRowElement && node.cells.length && node.getClientRects().length) {
+            const cell = Array.from(node.cells).find(cell => cell.textContent?.trim()) || node.cells[0];
+            range.selectNodeContents(cell);
+            mark(range.getClientRects()[0] || cell.getBoundingClientRect());
+            startLine = true;
+          } else if(node.matches("br") && node.getClientRects().length) {
+            if(startLine) mark(node.getBoundingClientRect());
+            startLine=true;
+          } else if (node.matches("hr,img") && node.getClientRects().length) {
+            mark(node.getBoundingClientRect()); startLine=true;
+          }
+          continue;
         }
-      } else {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
-        let block: Element | null = null, startLine = true;
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (node instanceof Element) {
-            if(node.matches("br") && node.getClientRects().length) {
-              if(startLine) mark(node.getBoundingClientRect());
-              startLine=true;
-            } else if (node.matches("hr,img") && node.getClientRects().length) {
-              mark(node.getBoundingClientRect()); startLine=true;
-            }
-            continue;
+        const parent=node.parentElement;
+        if (!parent || !node.textContent?.trim() || parent.closest("button,[hidden],.notebook-section-folded,.footnote-backref,.community-footnote-label")) continue;
+        const line=parent.closest(".notebook-text-line,.notebook-rich-line,p,li,h1,h2,h3,h4,h5,h6,pre,td,th,dt,dd,div");
+        if (line!==block) { block=line; startLine=true; }
+        const parts=parent.closest("pre") ? node.textContent.split("\n") : [node.textContent];
+        let offset=0;
+        for (const [index,part] of parts.entries()) {
+          if (startLine || index) {
+            range.setStart(node,offset); range.setEnd(node,Math.min(node.textContent.length, offset+Math.max(1,part.length)));
+            mark(range.getClientRects()[0]);
           }
-          const parent=node.parentElement;
-          if (!parent || !node.textContent?.trim() || parent.closest("button,[hidden],.notebook-section-folded,.footnote-backref,.community-footnote-label")) continue;
-          const line=parent.closest(".notebook-text-line,.notebook-rich-line,p,li,h1,h2,h3,h4,h5,h6,pre,td,th,dt,dd,div");
-          if (line!==block) { block=line; startLine=true; }
-          const parts=parent.closest("pre") ? node.textContent.split("\n") : [node.textContent];
-          let offset=0;
-          for (const [index,part] of parts.entries()) {
-            if (startLine || index) {
-              range.setStart(node,offset); range.setEnd(node,Math.min(node.textContent.length, offset+Math.max(1,part.length)));
-              mark(range.getClientRects()[0]);
-            }
-            offset+=part.length+1; startLine=false;
-          }
+          offset+=part.length+1; startLine=false;
         }
       }
-      const origin = measured.getBoundingClientRect().top;
+      const origin = rect.top;
       const offset =
         rect.top - frame.getBoundingClientRect().top - root.scrollTop;
-      if (measured !== root) measured.remove();
       while (gutter.childElementCount > centers.length)
         gutter.lastElementChild!.remove();
       centers.forEach((center, i) => {

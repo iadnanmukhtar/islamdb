@@ -66,14 +66,20 @@ export function NoteFindReplace(p: {
   }
   function replace(all: boolean) {
     const found = matches();
-    if (!found.length) return;
+    if (!found.length || p.view().state.readOnly) return;
     const targets = all ? found : [found[index()]];
     const insert = value();
     batch(() => {
-      p.view().dispatch({
+      const view = p.view();
+      const transaction = view.state.update({
         changes: targets.map((m) => ({ ...m, insert })),
         userEvent: "input.replace",
       });
+      if (!transaction.docChanged) {
+        setMessage("Replacement could not be applied.");
+        return;
+      }
+      view.dispatch(transaction);
       setPosition(all ? 0 : targets[0].from + insert.length);
       setMessage(
         all

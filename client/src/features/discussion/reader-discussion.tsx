@@ -19,7 +19,7 @@ export function ReaderDiscussion(p: {
   content?: boolean;
   heading?: boolean;
 }) {
-  let textarea: HTMLTextAreaElement | undefined;
+  let textarea: HTMLElement | undefined;
   const disclosureId = createUniqueId();
   const [open, setOpen] = createSignal(!!p.initiallyOpen),
     [draft, setDraft] = createSignal(""),
@@ -127,6 +127,7 @@ export function ReaderDiscussion(p: {
           )}
         </For>
         </Suspense>
+        <Show when={open()}>
         <DiscussionComposer inputRef={el => textarea = el} value={draft()} busy={busy()} disabled={!p.signed}
           label="Your reflection" placeholder={p.label ? "Write a reflection on this passage…" : p.content ? "Write a reflection on this item..." : "Write a reflection on this Hadith..."}
           context={edit() ? "Edit reflection" : reply() ? "Reply to " + reply()?.user?.name : undefined}
@@ -136,6 +137,7 @@ export function ReaderDiscussion(p: {
             text: [!edit() && !reply() && p.citation, draft().trim()].filter(Boolean).join("\n\n"),
             parentId: reply()?.id,
           })} />
+        </Show>
         <FeedbackMessage error message={message()} />
       </section>
     </DiscussionDisclosure>

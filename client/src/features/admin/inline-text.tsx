@@ -1,6 +1,7 @@
+import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { refreshReader } from "./reader-refresh";
 import { fetchApi } from "../../shared/data";
-import { createSignal, onCleanup, Show, type JSX } from "solid-js";
+import { createSignal, Show, type JSX } from "solid-js";
 import { editorEnabled, editSource, type Kind } from "./content-editor";
 
 export function InlineText(p: {
@@ -17,21 +18,13 @@ export function InlineText(p: {
   let original!: HTMLSpanElement,
     button!: HTMLButtonElement,
     area!: HTMLElement;
-  let modeSlot!: HTMLSpanElement;
-  let rich:
-    | ReturnType<typeof import("../community/share-editor").install>
-    | undefined;
-  const disposeRich = () => {
-    rich?.dispose();
-    rich = undefined;
-  };
-  onCleanup(disposeRich);
+  const prose = () => p.block && p.kind !== "ayah" &&
+    /^(body|intro|text|note|footnotes?)(_en)?$/.test(p.field);
   const [editing, setEditing] = createSignal(false),
     [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal(""),
     [draft, setDraft] = createSignal(""),
     [saved, setSaved] = createSignal(false);
-  const [height, setHeight] = createSignal(0);
   let baseline: string | null,
     revision = "";
   const actionPath = () => "/admin/content/actions/" + p.kind + "/" + p.id;
@@ -78,30 +71,10 @@ export function InlineText(p: {
         baseline = fields[p.field];
       }
       setDraft(baseline ?? "");
-      const range = document.createRange();
-      range.selectNodeContents(original);
-      setHeight(Math.max(26, range.getBoundingClientRect().height));
-      const prose =
-        p.block &&
-        p.kind !== "ayah" &&
-        /^(body|intro|text|note|footnotes?)(_en)?$/.test(p.field);
-      const formatter = prose
-        ? await import("../community/share-editor").catch(() => null)
-        : null;
       if (!original.isConnected) return;
       setEditing(true);
       setBusy(false);
-      if (formatter && area instanceof HTMLTextAreaElement) {
-        rich = formatter.install(area, modeSlot);
-        const formatted = area.parentElement?.querySelector<HTMLElement>(
-          ".community-rich-input",
-        );
-        if (formatted) {
-          formatted.lang = area.lang;
-          formatted.dir = area.dir;
-        }
-      }
-      area.focus({ preventScroll: true });
+      if (!p.block) area.focus({ preventScroll: true });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -109,7 +82,6 @@ export function InlineText(p: {
     }
   }
   function cancel(restoreFocus = true) {
-    disposeRich();
     setEditing(false);
     setError("");
     if (restoreFocus) button?.focus({ preventScroll: true });
@@ -178,7 +150,7 @@ export function InlineText(p: {
       <span
         class="inline-source"
         onKeyDown={(e) => {
-          if (editing()) handleKey(e);
+          if (editing() && !(e.target as Element).closest(".notebook-find-dialog")) handleKey(e);
         }}
         onFocusOut={(e) => {
           const field = e.currentTarget;
@@ -265,29 +237,12 @@ export function InlineText(p: {
                 }
               >
                 <span class="inline-source-surface">
-                  <textarea
-                    ref={(node) => {
-                      area = node;
-                    }}
-                    lang={language() === "English" ? "en" : "ar"}
-                    dir={
-                      p.action
-                        ? "auto"
-                        : language() === "English"
-                          ? "ltr"
-                          : "rtl"
-                    }
-                    aria-label={label()}
-                    title={label()}
-                    style={{ height: height() + "px" }}
-                    value={draft()}
-                    readOnly={busy() || saved()}
-                    onInput={(e) => setDraft(e.currentTarget.value)}
-                  />
+                    <PublishingMarkdown plainText={!prose()} label={label()} value={draft()} change={setDraft} autofocus inputRef={el => area = el}
+                      disabled={busy() || saved()} lang={language() === "English" ? "en" : "ar"}
+                      dir={p.action ? "auto" : language() === "English" ? "ltr" : "rtl"} />
                 </span>
               </Show>
               <span class="inline-source-tools" dir="ltr">
-                <span ref={modeSlot} />
                 <button
                   type="button"
                   title={saved() ? "Reload" : "Save"}

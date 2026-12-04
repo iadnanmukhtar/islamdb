@@ -1,3 +1,4 @@
+import { normalizeNotebookTheme } from "../../../../shared/notebook-theme.js";
 import { normalizeIdArray, normalizeAliasArray, normalizeTafsirBookmarkArray } from "../bookmarkKeys.js";
 type User = {uid: string; email?: string | null};
 function object(value: unknown): Record<string, unknown> {
@@ -60,11 +61,6 @@ function normalizeReviewTimeBudget(value: unknown) {
 function normalizeQuranScript(value: unknown) {
   const key = String(value || "").trim().toLowerCase();
   return ['uthmani', 'indo-pak', 'warsh'].includes(key) ? key : 'uthmani';
-}
-
-function normalizeNotebookTheme(value: unknown) {
-  const key = String(value || "").trim().toLowerCase();
-  return ['note', 'paper', 'calm', 'focus', 'sage', 'quiet'].includes(key) ? key : 'note';
 }
 
 function normalizeSettings(settings: unknown) {

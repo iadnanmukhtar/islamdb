@@ -140,11 +140,6 @@
 .search-result-columns h2 a:hover {
   text-decoration: underline;
 }
-.search-result mark {
-  background: var(--ux-secondary-fill);
-  color: var(--ux-secondary-ink);
-  padding: 0;
-}
 .search-result-grading,
 .search-result .passage-context {
   display: block;

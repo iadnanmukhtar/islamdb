@@ -56,12 +56,7 @@
 .notebook-expand-reference { color: var(--note-link, #805d00); margin-inline-start: .3rem; font-size: .85em; }
 :is(.notebook-markdown, .content-markdown) pre { direction: ltr; text-align: left; overflow: auto; }
 :is(.notebook-markdown, .content-markdown) img { max-width: 100%; }
-:is(.notebook-markdown, .content-markdown) table { display: block; overflow-x: auto; max-width: 100%; border-collapse: collapse; margin-block: 0 1rem; }
-/* Keep prose columns readable; the table scrolls within the reading pane when
-   these minimums no longer fit. Retain wrapping for long links and Arabic. */
-:is(.notebook-markdown, .content-markdown) td, :is(.notebook-markdown, .content-markdown) th { min-width: 12em; border: 1px solid var(--note-edge, #bbb); padding: .4rem; vertical-align: top; }
-
-/* Keep bilingual rows in source order, with equal tracks even on small screens. */
+/* Keep both parallel text columns equally wide in print. */
 :is(.notebook-markdown, .content-markdown) .notebook-parallel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
 :is(.notebook-markdown, .content-markdown) .notebook-parallel-cell { min-width: 0; padding-inline: 0; }
 :is(.notebook-markdown, .content-markdown) .notebook-parallel-cell > :first-child { margin-top: 0; }
@@ -137,20 +132,11 @@
   size-adjust: 120%;
   unicode-range: U+06DE,U+06E9,U+E100-E103,U+FD40-FD45,U+FD47-FD4F,U+FDFA-FDFB,U+FDFD-FDFF;
 }
-.community-short-editor textarea[data-short-editor], .community-rich-input:is(.notebook-markdown, .content-markdown) { font-family: NotebookEditableArabic, var(--ux-font-ui); }
-.community-rich-input blockquote.notebook-edit-quote { border: 0; padding: 0; }
-.community-rich-input .notebook-quote-section { border: 0; border-inline-start: 3px solid #2c9be5; padding-inline: 0; padding-inline-start: 1rem; }
-.community-rich-input .notebook-quote-section[dir="rtl"] { direction: rtl; text-align: right; }
-.community-rich-input .notebook-quote-section[dir="ltr"] { direction: ltr; text-align: left; }
-.community-rich-input .notebook-quote-section.notebook-quote-switch { margin-block-start: 1rem; }
 
 /* Keep native editable text nodes intact so browser undo remains reliable. */
-.community-rich-input .notebook-arabic.notebook-edit-mixed { font-family: NotebookEditableArabic, var(--ux-font-ui); font-size: 1em; line-height: 1lh; }
-.community-rich-input .notebook-edit-has-arabic { line-height: 1.8em; }
 
 /* Source readers retain their surrounding language font and size. */
 .content-markdown { font-family: inherit; font-size: inherit; color: inherit; }
-.markdown-editing:has(.community-short-editor) { white-space: normal; }
 
 /* Footnotes inherit the ordinary Markdown rules at a smaller relative scale.
    Reset legacy reader overrides here instead of restyling their contents. */
@@ -160,10 +146,6 @@
 
 /* The inline source editor keeps the surrounding reader's scale. Whitespace
    between generated blocks must not become extra visible blank lines. */
-.content-markdown .community-rich-input { font-family: inherit; font-size: inherit; line-height: inherit; white-space: normal; }
-.content-markdown .community-rich-input :is(p, li) { font-size: inherit; line-height: inherit; }
-.content-markdown .community-rich-input p { margin-block: 0 .25rem; }
-.content-markdown .community-rich-input :is(p, .notebook-rich-line) { white-space: pre-wrap; }
 [data-bs-theme="dark"] :is(.quran-commentary-introduction-article, .hadith-heading-sharh) { --c-ghostwhite: var(--bs-tertiary-bg); }
 [data-bs-theme="dark"] .hadith-sharh-title-input { background-color: var(--bs-body-bg) !important; color: var(--bs-body-color); }
 [data-bs-theme="dark"] :is(.quran-commentary-introduction-article, .hadith-heading-sharh) .hadith-admin-action { color: var(--bs-secondary-color); }
@@ -174,14 +156,14 @@
 
 /* Editable spans keep a real caret box, using the block's resolved line height
    rather than multiplying it again by the larger Arabic font size. */
-.community-rich-input .notebook-arabic { line-height: 1lh; }
 
 /* Source Markdown distinguishes prophetic speech (*) from ordinary italics (_). */
-:is(.notebook-markdown, .content-markdown) em.source-prophetic-speech,
-:is(.notebook-markdown, .content-markdown) em.source-prophetic-speech .notebook-arabic {
+:is(.notebook-markdown, .content-markdown) em.source-prophetic-speech {
   color: var(--c-speech, #1b7b00);
-  font-style: normal;
+  font-style: italic;
 }
+:is(.notebook-markdown, .content-markdown) em.source-prophetic-speech .notebook-arabic,
+:is(.notebook-markdown, .content-markdown) .notebook-arabic em.source-prophetic-speech { font-style: normal; }
 :is(.notebook-markdown, .content-markdown) em.source-italic,
 :is(.notebook-markdown, .content-markdown) em.source-italic .notebook-arabic {
   color: inherit;
@@ -190,8 +172,7 @@
 
 /* Arabic source readers already establish their language size (including the
    isnad). Do not enlarge Markdown runs a second time inside those readers. */
-.content-markdown:lang(ar) .notebook-arabic,
-.content-markdown:lang(ar) .community-rich-input .notebook-arabic {
+.content-markdown:lang(ar) .notebook-arabic {
   font-size: inherit;
 }
 
@@ -234,7 +215,7 @@
 :is(.notebook-markdown, .content-markdown) .markdown-callout > .markdown-callout-title .notebook-arabic {
   font-weight: 700;
 }
-:is(.notebook-markdown, .content-markdown) .markdown-callout > .markdown-callout-title { margin-block: 0 .35em; }
+:is(.notebook-markdown, .content-markdown) .markdown-callout > .markdown-callout-title { margin-block: 0 .35em; color: color-mix(in srgb, var(--callout-color) 60%, currentColor); }
 
 /* Commentary reading text shares the hadith scale. History and sirah share the
    hadith language containers and Markdown body classes. */
@@ -285,78 +266,12 @@ main .hadith-sharh-body.content-markdown:lang(en) {
 
 /* Native contenteditable indentation nests a list directly inside another list.
    Give that structure the same inset as a list nested inside its parent item. */
-.community-rich-input :is(ul, ol) > :is(ul, ol) {
-  margin-inline-start: 1.6em;
-}
-.community-rich-input :is(ul, ol) > :is(ul, ol):has(> li:first-child[dir="rtl"]) {
-  direction: rtl;
-}
-.community-rich-input a[href],
-.community-rich-input a[href] * {
-  cursor: pointer;
-}
 
 /* Editor chrome is interface text, even inside an Arabic note or footnote. */
-.community-short-editor .community-short-tools,
-.community-short-editor .community-selection-tools {
-  font-family: var(--bs-font-sans-serif, system-ui, sans-serif);
-  font-size: .75rem;
-  font-style: normal;
-  font-weight: 400;
-  line-height: 1.5;
-  text-indent: 0;
-  text-align: start;
-  letter-spacing: normal;
-}
-.community-short-editor .community-short-tools { flex-wrap: wrap; }
-.community-short-editor .community-short-tools .community-editor-hint { font-size: inherit; }
-.community-short-editor .community-editor-mode {
-  min-height: 2rem;
-  text-indent: 0;
-  margin-inline-start: auto;
-}
-.community-short-editor .community-editor-mode:is(:hover, :focus-visible) {
-  border-color: var(--community-accent);
-  background: var(--c-primary-soft-08);
-}
-.community-short-editor .community-editor-mode:focus-visible {
-  outline: 2px solid var(--community-accent);
-  outline-offset: 2px;
-}
 /* Neutralize reader-only indentation and note colors while editing. */
-.markdown-editing:has(> .community-short-editor) {
-  text-indent: 0;
-  border: 1px solid var(--bs-border-color);
-  border-radius: .375rem;
-  background: var(--bs-body-bg);
-  padding: .5rem .65rem;
-}
-.markdown-editing:has(> .community-short-editor):focus-within {
-  border-color: var(--c-accent);
-}
 .h .hadith-content-editor._e { text-indent: 0; }
 .h .hadith-content-editor._e:focus { border-color: var(--c-accent); }
-.h .hadith-content-editor.markdown-editing { border-style: solid; }
-.markdown-editing .community-short-editor .community-rich-input,
-.markdown-editing .community-short-editor textarea[data-short-editor] {
-  color: var(--bs-body-color);
-  font-size: var(--reader-body-en, var(--ux-body-size));
-  line-height: 1.8;
-  text-indent: 0;
-}
-.h .markdown-editing .community-rich-input p {
-  color: inherit;
-  font-size: inherit;
-  text-indent: 0;
-}
 /* Reflection composers use the same quiet, clearly bounded writing surface. */
-.comment-feed .community-short-editor {
-  padding: .5rem .65rem;
-  border: 1px solid var(--community-line);
-  border-radius: .375rem;
-  background: var(--community-paper);
-}
-.comment-feed .community-short-editor:focus-within { border-color: var(--community-accent); }
 .comment-feed .comment-submit-btn {
   width: auto;
   min-width: 3.5rem;
@@ -367,10 +282,6 @@ main .hadith-sharh-body.content-markdown:lang(en) {
 }
 
 /* Keep the speech action distinct from ordinary italic formatting. */
-:is(.community-format-toolbar, .community-selection-tools) :is([data-format="propheticSpeech"], [data-command="propheticSpeech"]) {
-  color: var(--c-speech, #1b7b00);
-  font-size: 1.25rem;
-}
 
 /* Folding is a local reading/editing preference, never part of saved Markdown. */
 .notebook-markdown :is(h1,h2,h3,h4,h5,h6):has(> [data-heading-fold]) { position: relative; }

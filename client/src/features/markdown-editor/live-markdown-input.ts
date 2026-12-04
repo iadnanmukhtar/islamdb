@@ -1,5 +1,5 @@
 import { EditorView } from "@codemirror/view";
-import { shortcuts } from "../community/share-formatting";
+import { continueLine, indentLines } from "./markdown-shortcuts";
 
 // Complete the pair as it is typed and let the author type through the closer.
 export const pairEmphasis = EditorView.inputHandler.of(
@@ -32,7 +32,7 @@ export const pairEmphasis = EditorView.inputHandler.of(
 
 export function continueList(view: EditorView) {
   const { from, to } = view.state.selection.main;
-  const edit = shortcuts.continueLine(view.state.doc.toString(), from, to);
+  const edit = continueLine(view.state.doc.toString(), from, to);
   if (!edit) return false;
   view.dispatch({
     changes: { from: edit.start, to: edit.end, insert: edit.text },
@@ -42,19 +42,16 @@ export function continueList(view: EditorView) {
   return true;
 }
 
-export function indentList(view: EditorView, outdent: boolean) {
-  const { from, to } = view.state.selection.main;
-  const edit = shortcuts.indentLines(
-    view.state.doc.toString(),
-    from,
-    to,
-    outdent,
-  );
-  if (!edit) return false;
+export function indentMarkdown(view: EditorView, outdent: boolean) {
+  if (view.state.readOnly) return false;
+  const {from, to, anchor, head} = view.state.selection.main;
+  const changes = view.state.changes(indentLines(view.state.doc.toString(), from, to, outdent));
+  if (changes.empty) return false;
   view.dispatch({
-    changes: { from: edit.start, to: edit.end, insert: edit.text },
-    selection: { anchor: edit.selectStart, head: edit.selectEnd },
+    changes,
+    selection: {anchor: changes.mapPos(anchor, 1), head: changes.mapPos(head, 1)},
     userEvent: "input.indent",
+    scrollIntoView: true,
   });
   return true;
 }

@@ -16,6 +16,38 @@ import { toggleFilter, SearchFilters, sources, broad, quranSources, type Section
 import { devicePreferences } from "../settings/preferences";
 import "./search-modal.css";
 
+function suggestionLines(row: Row) {
+  const content = document.createElement("template");
+  content.innerHTML = sanitize(row.fragment || row.label || "", {
+    allowedTags: ["mark", "i", "b", "em", "strong"],
+    allowedAttributes: {},
+  });
+  const walker = document.createTreeWalker(content.content, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  range.selectNodeContents(content.content);
+  let lang: "en" | "ar" | undefined;
+  const lines: { lang: string; html: string }[] = [];
+  function append() {
+    const part = document.createElement("div");
+    part.append(range.cloneContents());
+    lines.push({ lang: lang ?? (row.lang === "ar" ? "ar" : "en"), html: part.innerHTML });
+  }
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (const word of node.textContent!.matchAll(/\p{Script=Arabic}+|\p{Script=Latin}+/gu)) {
+      const next = /\p{Script=Arabic}/u.test(word[0]) ? "ar" : "en";
+      if (lang && lang !== next) {
+        range.setEnd(node, word.index);
+        append();
+        range.setStart(node, word.index);
+      }
+      lang = next;
+    }
+  }
+  range.setEnd(content.content, content.content.childNodes.length);
+  append();
+  return lines;
+}
+
 export function SearchModal(p: {
   bind: (open: (quranScope?: boolean, editResults?: boolean) => void) => void;
   onLabel: (label: string) => void;
@@ -80,6 +112,7 @@ export function SearchModal(p: {
         path.startsWith("/quran/translations/") ? { ...broad[0], label: "quran" } : undefined)
     );
   });
+  const quranScopeFilters = broad.filter(f => f.value === "quran" || f.value === "translations");
   const scope = () =>
     !selected().length
       ? "all"
@@ -164,16 +197,18 @@ export function SearchModal(p: {
           for (const value of params().getAll(field))
             filters.push({ field, value, label: value });
         if (!filters.length && isQuran()) filters.push(...broad.filter(f => quranSources.includes(f.value)));
+      } else if (isQuran()) {
+        filters.push(...quranScopeFilters);
       }
       setSelected(filters);
-      setArea(isResult() && isQuran() ? "quran" : "hadith");
+      setArea(isQuran() ? "quran" : "hadith");
       setExpanded(false);
       setFind("");
       previousLocation = key;
     }
 
     if (quranScope && !bookMode()) {
-      setSelected([broad[0], broad[2]]);
+      setSelected(quranScopeFilters);
       setArea("quran");
     }
     let saved = "";
@@ -243,7 +278,7 @@ export function SearchModal(p: {
   createEffect(() => {
     if (!items().length) return;
     const position = () => {
-      const box = input.getBoundingClientRect(),
+      const box = input.closest(".command-search-input-wrap")!.getBoundingClientRect(),
         parent = dialog.getBoundingClientRect();
       setPopupStyle({
         left: box.left - parent.left + "px",
@@ -468,7 +503,7 @@ export function SearchModal(p: {
             {filter => <input type="hidden" name={filter.field} value={filter.value} />}
           </For>
           <Show when={!bookMode()}>
-            <Show when={current() && !has(current()!.field, current()!.value)}>
+            <Show when={current() && (selected().length !== 1 || !has(current()!.field, current()!.value))}>
               <button
                 type="button"
                 class="btn btn-sm btn-outline-secondary command-search-book-shortcut"
@@ -547,14 +582,15 @@ export function SearchModal(p: {
                   }
                 }}
               >
-                <span
-                  class="command-search-fragment"
-                  classList={{ "command-search-name": ["Book", "Surah"].includes(row.type) }}
-                  innerHTML={sanitize(row.fragment || row.label || "", {
-                    allowedTags: ["mark", "i", "b", "em", "strong"],
-                    allowedAttributes: {},
-                  })}
-                />
+                <For each={suggestionLines(row)}>
+                  {line => <span
+                    class="command-search-fragment"
+                    lang={line.lang}
+                    dir={line.lang === "ar" ? "rtl" : "ltr"}
+                    classList={{ "command-search-name": ["Book", "Surah"].includes(row.type) }}
+                    innerHTML={line.html}
+                  />}
+                </For>
                 <small classList={{ "command-search-metadata-lines": !!row.metadata_lines?.length }}>
                   <For each={row.metadata_lines?.length ? row.metadata_lines : [
                     { lang: "ar", text: row.lang === "ar" && row.metadata_ar },

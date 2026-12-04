@@ -1,3 +1,4 @@
+import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { siteBrand } from "../../shared/site-brand";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import {
@@ -37,7 +38,7 @@ export function dismissShareBackdrop(
 let lastCaption: { url: string; uid?: string; value: string } | undefined;
 
 export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
-  let dialog!: HTMLDialogElement, editor!: HTMLTextAreaElement;
+  let dialog!: HTMLDialogElement;
   const draft = p.draft;
   const url = new URL(draft.path, location.origin);
   const imageUrl = draft.image && URL.createObjectURL(draft.image);
@@ -74,32 +75,13 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
   const [posted, setPosted] = createSignal<{ url: string; pending: boolean }>();
   let uploaded = "",
     owner = user();
-  const [editorReady, setEditorReady] = createSignal(false);
-  let modeSlot!: HTMLSpanElement;
-  let rich: ReturnType<typeof import("../community/share-editor").install> | undefined;
-  onMount(async () => {
-    dialog.showModal();
-    const initialFocus = document.activeElement;
-    try {
-      const { install } = await import("../community/share-editor");
-      if (!editor.isConnected) return;
-      rich = install(editor, modeSlot);
-    } catch {
-      setStatus(
-        "Formatted editing could not load. You can still edit the Markdown.",
-      );
-    }
-    if (!editor.isConnected) return;
-    setEditorReady(true);
-    if (document.activeElement === initialFocus)
-      editor.focus({ preventScroll: true });
-  });
+  let rich: MarkdownControls | undefined;
+  onMount(() => dialog.showModal());
   onCleanup(() => {
     if (!draft.image)
       lastCaption = posted()
         ? undefined
         : { url: url.href, uid: owner, value: caption() };
-    rich?.dispose();
     if (imageUrl) URL.revokeObjectURL(imageUrl);
   });
   async function publish(event: SubmitEvent) {
@@ -196,23 +178,13 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
         <label class="share-post-label" for="share-post-caption">
           Post text
         </label>
-        <div hidden={!editorReady()}>
+        <div>
           <div class="community-post-toolbar">
             <MarkdownToolbar label="Post formatting" format={(command, value) => rich?.format(command, value)} />
-            <span ref={modeSlot} />
           </div>
-          <textarea
-            id="share-post-caption"
-            ref={editor}
-            aria-label="Post text"
-            dir="auto"
-            rows={4}
-            maxLength={10000}
-            placeholder="Add your thoughts…"
-            disabled={busy() || !!posted()}
-            value={caption()}
-            onInput={(e) => setCaption(e.currentTarget.value)}
-          />
+          <PublishingMarkdown id="share-post-caption" label="Post text" placeholder="Add your thoughts…"
+            autofocus value={caption()} maxLength={10000} disabled={busy() || !!posted()}
+            controls={controls => rich = controls} change={setCaption} />
         </div>
         <Show
           when={imageUrl}

@@ -77,6 +77,7 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
   await page.addInitScript(() => sessionStorage.setItem("islamdb-session", JSON.stringify({uid:"fixture",token:"fixture"})));
   await page.route("**/api/v1/user-settings", route => route.fulfill({json:{settings:{}}}));
   await page.route("**/api/v1/likes/**", route => route.fulfill({json:{likes:0,liked:false}}));
+  await page.route("**/api/v1/login/session", route => route.fulfill({json:{user:{uid:"fixture", name:"Reader"}}}));
   let saved = "";
   await page.route("**/api/v1/comments/**", route => {
     expect(new URL(route.request().url()).pathname).toBe("/api/v1/comments/205282");
@@ -92,9 +93,15 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
   const discussion = page.locator("details#comments");
   await expect(discussion).not.toHaveAttribute("open");
   await page.locator(".quran-study-hero").getByLabel("View reflections").click();
-  await discussion.getByLabel("Your reflection").fill("Fixture reflection");
+  const editor = discussion.getByRole("textbox", {name:"Your reflection"});
+  await expect(editor).toHaveAttribute("contenteditable", "true");
+  await editor.fill("**Fixture reflection**\n\nClosing line");
+  await expect(editor.locator("strong")).toHaveText("Fixture reflection");
+  await editor.locator("strong").click();
+  await expect(editor).toContainText("**Fixture reflection**");
   await discussion.getByRole("button",{name:"Post",exact:true}).click();
   await expect(discussion.locator("article")).toContainText("Fixture reflection");
+  expect(saved).toContain("**Fixture reflection**\n\nClosing line");
   expect(saved).toContain("[Quran 6:82](/quran:6:82)");
   await expect(page.locator(".discussion-disclosure")).toHaveCount(1);
 });

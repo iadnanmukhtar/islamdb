@@ -1,29 +1,43 @@
-import { noteFootnoteChanges, applyFootnoteChanges } from "./note-footnotes";
-import { createEffect, onCleanup, onMount } from "solid-js";
-import { EditorState, Transaction } from "@codemirror/state";
+import type { MarkdownControls } from "./editor";
+import { noteFootnoteChanges, applyFootnoteChanges } from "../notebook/note-footnotes";
+import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { Compartment, EditorState, Transaction } from "@codemirror/state";
 import { EditorView, keymap, placeholder, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
-import { inlineImage, mediaId, mediaLimit } from "../../../../shared/notebook-media";
-import { notebookResponse, notebookJson } from "./notebook-request";
-import { wikiContext, wikiReplacement } from "./note-wiki";
-import { pairEmphasis, continueList, indentList } from "./note-beta-input";
-import { expandReference, referenceAt, liveMarkdown } from "./note-live-markdown";
-import { NoteFindReplace } from "./note-find-replace";
-import { formatBeta } from "./note-beta-format";
-import type { NoteCaret } from "./note-body-editor";
+import { inlineImage } from "../../../../shared/notebook-media";
+import { notebookJson } from "../notebook/notebook-request";
+import { wikiContext, wikiReplacement } from "../notebook/note-wiki";
+import { pairEmphasis, continueList, indentMarkdown } from "./live-markdown-input";
+import { anchorPosition, expandReference, referenceAt, liveMarkdown } from "./live-decorations";
+import { lineNumberAlignment } from "./line-number-alignment";
+import { NoteFindReplace } from "./find-replace";
+import { formatLiveMarkdown } from "./live-markdown-format";
+import type { NoteCaret } from "../notebook/preview-caret";
 
-export default function NoteBetaEditor(p: {
+export default function LiveMarkdownEditor(p: {
   body: string;
   report: (message: string) => void;
-  search: (q: string) => Promise<{ notes: { title: string }[] }>;
+  search?: (q: string) => Promise<{ notes: { title: string }[] }>;
   caret?: NoteCaret;
-  paper: HTMLElement;
+  paper?: HTMLElement;
+  publishing?: boolean;
+  openWiki?: (title: string) => void;
+  sourceMode?: boolean;
+  plainText?: boolean;
+  label?: string;
+  id?: string;
+  lang?: string;
+  dir?: string;
+  placeholder?: string;
+  disabled?: boolean;
+  maxLength?: number;
+  autofocus?: boolean;
+  upload?: (file: File) => Promise<{url: string; image: boolean}>;
+  discardUpload?: (url: string) => Promise<void>;
   change: (text: string) => void;
   ready: (
-    editor?: {
-      format: (command: string, value?: string) => void;
-    },
+    editor?: MarkdownControls,
     root?: HTMLElement,
   ) => void;
 }) {
@@ -32,6 +46,12 @@ export default function NoteBetaEditor(p: {
   let picker!: HTMLInputElement;
   const uploads = new Set<{from: number; to: number}>();
   async function attach(files: File[], from: number, to = from) {
+    if (p.disabled) return;
+    const upload = p.upload;
+    if (!upload) {
+      p.report("This field accepts Markdown text.");
+      return;
+    }
     const target = {from, to};
     uploads.add(target);
     const failures: string[] = [];
@@ -39,13 +59,10 @@ export default function NoteBetaEditor(p: {
       for (const file of files) {
         if (!root.isConnected) break;
         try {
-          if (file.size > mediaLimit) throw Error("The attachment limit is 20 MiB per file.");
           p.report("Uploading " + file.name + "…");
-          const params = new URLSearchParams({name: file.name, type: file.type});
-          const result = await notebookJson("/notebook/media?" + params, "POST", file);
-          if (!root.isConnected) {
-            const id = mediaId(result.url);
-            if (id) await notebookResponse("/notebook/media/" + id, "DELETE");
+          const result = await upload(file);
+          if (!root.isConnected || p.disabled) {
+            await p.discardUpload?.(result.url);
             break;
           }
           const label = file.name.replace(/[\\[\]*_`|<>~]/g, char => "\\" + char);
@@ -53,17 +70,23 @@ export default function NoteBetaEditor(p: {
           const selection = view.state.selection.main;
           const move = selection.from === target.from && selection.to === target.to;
           const end = target.from + insert.length;
-          view.dispatch({changes: {from: target.from, to: target.to, insert},
+          const transaction = view.state.update({changes: {from: target.from, to: target.to, insert},
             ...(move && {selection: {anchor: end}}), userEvent: "input.attachment"});
+          if (!transaction.docChanged) {
+            await p.discardUpload?.(result.url);
+            throw Error("The attachment could not be inserted in this field.");
+          }
+          view.dispatch(transaction);
           target.from = target.to = end;
         } catch (error) {
           failures.push(file.name + " — " + (error instanceof Error ? error.message : "Upload failed."));
         }
       }
-      if (root.isConnected) p.report(failures.join(" ") || "Attached to your note.");
+      if (root.isConnected && !p.disabled) p.report(failures.join(" ") || "Attachment inserted.");
     } finally { uploads.delete(target); }
   }
   async function toolbar(command: string, value?: string) {
+    if (p.disabled) return;
     if (command === "uploadImage" || command === "uploadFile") {
       picker.accept = command === "uploadImage" ? "image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" : "";
       picker.click();
@@ -71,7 +94,7 @@ export default function NoteBetaEditor(p: {
     }
     if (command === "find") return openFind(false);
     if (command !== "paste" && command !== "copy")
-      return formatBeta(view, command, value);
+      return formatLiveMarkdown(view, command, value);
     const { doc, selection } = view.state;
     const { from, to } = selection.main;
     view.focus();
@@ -90,7 +113,10 @@ export default function NoteBetaEditor(p: {
             if (type) images.push(new File([await item.getType(type)], "Pasted image." + type.slice(6), {type}));
             else if (item.types.includes("text/plain")) text += await (await item.getType("text/plain")).text();
           }
-          if (images.length && root.isConnected && doc === view.state.doc) return attach(images,from,to);
+          if (images.length) {
+            if (root.isConnected && doc === view.state.doc && selection.eq(view.state.selection)) await attach(images, from, to);
+            return;
+          }
         } else text = await navigator.clipboard.readText();
         if (
           !root.isConnected ||
@@ -140,6 +166,12 @@ export default function NoteBetaEditor(p: {
         pending.delete(job);
       }
     }
+    const display = new Compartment();
+    const editable = new Compartment();
+    const editing = () => [
+      EditorState.readOnly.of(!!p.disabled), EditorView.editable.of(!p.disabled),
+      EditorView.contentAttributes.of({"aria-disabled": String(!!p.disabled)}),
+    ];
     view = new EditorView({
       parent: root,
       state: EditorState.create({
@@ -147,7 +179,36 @@ export default function NoteBetaEditor(p: {
         selection: { anchor },
         extensions: [
           history(),
+          editable.of(editing()),
+          EditorState.transactionFilter.of(tr => {
+            if (!tr.docChanged || tr.annotation(Transaction.remote)) return tr;
+            if (p.disabled) return [];
+            if (p.maxLength && tr.newDoc.length > p.maxLength && tr.newDoc.length > tr.startState.doc.length) {
+              queueMicrotask(() => p.report("Limit: " + p.maxLength + " characters."));
+              return [];
+            }
+            return tr;
+          }),
           EditorView.domEventHandlers({
+            mousedown(event) {
+              if (!(event.metaKey || event.ctrlKey) || !(event.target instanceof Element) ||
+                  !event.target.closest("a.notebook-live-link")) return false;
+              event.preventDefault();
+              return true;
+            },
+            click(event, editor) {
+              const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a.notebook-live-link");
+              if (!link) return false;
+              event.preventDefault();
+              if (!(event.metaKey || event.ctrlKey)) return true;
+              const href = link.getAttribute("href") || "";
+              if (link.dataset.notebookWiki && p.openWiki) p.openWiki(link.dataset.notebookWiki);
+              else if (href.startsWith("#")) {
+                const at = anchorPosition(editor.state, href.slice(1));
+                if (at !== undefined) editor.dispatch({selection:{anchor:at}, effects:EditorView.scrollIntoView(at,{y:"center"})});
+              } else window.open(link.href, "_blank", "noopener");
+              return true;
+            },
             paste(event, editor) {
               const files = Array.from(event.clipboardData?.files || []);
               if (!files.length) return false;
@@ -172,16 +233,19 @@ export default function NoteBetaEditor(p: {
               return true;
             }
           }),
-          lineNumbers({
+          p.plainText ? [] : lineNumberAlignment,
+          p.plainText ? [] : lineNumbers({
             domEventHandlers: {
               mousedown(view, line, event) {
                 if (!(event instanceof MouseEvent) || event.button !== 0)
                   return false;
+                const label = event.target instanceof Element && event.target.closest<HTMLElement>("[data-note-line]");
+                const head = label ? view.state.doc.line(Number(label.dataset.noteLine)).from : line.from;
                 const anchor = event.shiftKey
                   ? view.state.selection.main.anchor
-                  : line.from;
+                  : head;
                 view.dispatch({
-                  selection: { anchor, head: line.from },
+                  selection: { anchor, head },
                   userEvent: "select.pointer",
                 });
                 view.focus();
@@ -192,20 +256,28 @@ export default function NoteBetaEditor(p: {
           EditorView.lineWrapping,
           EditorView.perLineTextDirection.of(true),
           EditorView.contentAttributes.of({
-            "aria-label": "Live Markdown note",
+            "aria-label": p.label || "Live Markdown note",
+            ...(p.id && {id: p.id}),
+            ...(p.lang && {lang: p.lang}),
+            ...(p.dir && {dir: p.dir}),
             "aria-multiline": "true",
+            ...(p.placeholder && {"aria-placeholder": p.placeholder}),
             role: "textbox",
           }),
-          placeholder("Write your note…"),
-          liveMarkdown,
+          placeholder(p.publishing ? () => {
+            const hint = document.createElement("span");
+            hint.dataset.placeholder = p.placeholder || "";
+            return hint;
+          } : "Write your note…"),
+          display.of(p.sourceMode ? [] : liveMarkdown),
           expandReference.of(expand),
-          pairEmphasis,
-          autocompletion({
+          p.plainText ? [] : pairEmphasis,
+          p.search ? autocompletion({
             override: [
               async (context) => {
                 const text = context.state.doc.toString();
                 const wiki = wikiContext(text, context.pos);
-                if (!wiki) return null;
+                if (!wiki || !p.search) return null;
                 const result = await p.search(wiki.query);
                 if (context.aborted) return null;
                 return {
@@ -219,7 +291,7 @@ export default function NoteBetaEditor(p: {
                 };
               },
             ],
-          }),
+          }) : [],
           keymap.of([
             {
               key: "Mod-f",
@@ -237,25 +309,27 @@ export default function NoteBetaEditor(p: {
               },
             },
             ...completionKeymap,
-            { key: "Enter", run: continueList },
-            {
-              key: "Tab",
-              run: (view) => indentList(view, false),
-              shift: (view) => indentList(view, true),
-            },
-            ...[
-              ["Mod-Shift-h", "highlight"],
-              ["Mod-Shift-x", "strikeThrough"],
-              ["Mod-b", "bold"],
-              ["Mod-i", "italic"],
-              ["Mod-u", "underline"],
-            ].map(([key, command]) => ({
-              key,
-              run: (view: EditorView) => {
-                formatBeta(view, command);
-                return true;
+            ...(p.plainText ? [] : [
+              { key: "Enter", run: continueList },
+              {
+                key: "Tab",
+                run: (view: EditorView) => indentMarkdown(view, false),
+                shift: (view: EditorView) => indentMarkdown(view, true),
               },
-            })),
+              ...[
+                ["Mod-Shift-h", "highlight"],
+                ["Mod-Shift-x", "strikeThrough"],
+                ["Mod-b", "bold"],
+                ["Mod-i", "italic"],
+                ["Mod-u", "underline"],
+              ].map(([key, command]) => ({
+                key,
+                run: (view: EditorView) => {
+                  formatLiveMarkdown(view, command);
+                  return true;
+                },
+              })),
+            ]),
             ...historyKeymap,
             ...defaultKeymap,
           ]),
@@ -275,7 +349,7 @@ export default function NoteBetaEditor(p: {
             if (update.transactions.some(tr => tr.annotation(Transaction.remote))) return;
             const doc = update.state.doc;
             p.change(doc.sliceString(0, undefined, separator));
-            if (!update.transactions.some(tr => tr.isUserEvent("input.type") ||
+            if (p.plainText || !update.transactions.some(tr => tr.isUserEvent("input.type") ||
                 tr.isUserEvent("input.paste") || tr.annotation(Transaction.userEvent) === "input")) return;
             update.changes.iterChanges((_from, _to, start, _end, inserted) => {
               let newline = start;
@@ -293,19 +367,21 @@ export default function NoteBetaEditor(p: {
       }),
     });
     p.ready({ format: toolbar }, root);
-    view.focus();
+    if (p.autofocus ?? !p.publishing) view.focus();
+    createEffect(on(() => p.disabled, () => view.dispatch({effects: editable.reconfigure(editing())}), {defer: true}));
+    createEffect(on(() => p.sourceMode, source => view.dispatch({effects: display.reconfigure(source ? [] : liveMarkdown)}), {defer: true}));
     if (caret)
       view.requestMeasure({
         read: (v) => v.coordsAtPos(anchor)?.top,
         write: (top) => {
-          if (top != null) p.paper.scrollTop += top - caret.top;
+          if (top != null && p.paper) p.paper.scrollTop += top - caret.top;
         },
       });
     createEffect(() => {
       const next = p.body;
       if (view.state.doc.sliceString(0, undefined, separator) !== next) {
         const doc = view.state.doc.toString();
-        const tidy = noteFootnoteChanges(doc);
+        const tidy = p.plainText ? [] : noteFootnoteChanges(doc);
         view.dispatch({
           changes: tidy.length && applyFootnoteChanges(doc,tidy) === next.replace(/\r\n/g,"\n")
             ? tidy : { from: 0, to: view.state.doc.length, insert: next },

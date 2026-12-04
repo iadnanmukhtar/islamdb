@@ -1,3 +1,5 @@
+import { notebookTags, normalizeSearch } from "../../../../shared/notebook-tags.js";
+import { namedNotebookFootnotes } from "../../../../shared/notebook-footnote-labels.js";
 import { sizeQuotedHeadings } from "../../../../shared/markdown-quote-headings.js";
 import type {ResultSetHeader, RowDataPacket} from "mysql2";
 interface StoredNote {source_key: string; source_title: string; source_url: string; title?: string; markdown: string; version: number; tags?: unknown}
@@ -14,26 +16,10 @@ let renderer: ReturnType<typeof contentMarkdown.create>;
 function noteRenderer() {
   if (!renderer) {
     renderer = contentMarkdown.create({ references:true, footnotePrefix:'notebook' });
+    namedNotebookFootnotes(renderer);
     renderer.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
   }
   return renderer;
-}
-function normalizeSearch(text: string) {
-  return text.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[ـʿʾ]/g, '').toLowerCase();
-}
-function hashtags(text: string) {
-  const tags = new Map<string,string>();
-  let blocks;
-  try { blocks = noteRenderer().parse(Frontmatter.parse(text).body, {}); } catch (_) { return []; }
-  for (const block of blocks) {
-    for (const token of block.children || []) {
-      if (token.type !== 'text') continue;
-      for (const match of token.content.matchAll(/(?:^|[^\p{L}\p{M}\p{N}_/#])#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*)/gu)) {
-        tags.set(normalizeSearch(match[1]), match[1]);
-      }
-    }
-  }
-  return [...tags.values()];
 }
 function parseTags(value: unknown) {
   if (value === undefined || value === null) return [];
@@ -55,7 +41,11 @@ function storedTags(row: Record<string, unknown>) {
   }
   return Array.isArray(values) ? values.filter(tag => typeof tag === 'string') : [];
 }
-function allTags(text: string, tags: string[] = []) { return [...new Map([...hashtags(text), ...tags].map(tag => [normalizeSearch(tag), tag])).values()]; }
+function allTags(text: string, tags: string[] = []) {
+  let body = "";
+  try { body = Frontmatter.parse(text).body; } catch { /* An unfinished header can occur in a draft. */ }
+  return notebookTags(body, noteRenderer(), tags);
+}
 function searchFields(title: string, text: string, tags: string[] = []) {
   return [normalizeSearch(`${title}\n${text}`), '\n' + allTags(text, tags).map(normalizeSearch).join('\n') + '\n'];
 }

@@ -126,7 +126,7 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
   const matches = new Map<string, Suggestion>();
   for (const row of generated) {
     if (row.type === "Translation" && scopes.includes("quran") && !allowsTranslations) continue;
-    matches.set(row.url, row);
+    matches.set(row.url, { ...row, fragment: snippet(row.label || "", term, true) });
   }
 
   const page = { size: 10, offset: 0 };

@@ -1,3 +1,4 @@
+import { OverflowMenu } from "../../shared/overflow-menu";
 import { WallDiscussion } from "./wall-discussion";
 import { useWallReactions, WallReactionButtons } from "./wall-reactions";
 import { createSignal, For, Show } from "solid-js";
@@ -95,20 +96,7 @@ export function WallEntry(p: {
           <Icon name="eye-slash" />
         </span>
       </Show>
-      <details
-        class="community-entry-menu"
-        name="community-entry-menu"
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.currentTarget.open = false;
-            e.currentTarget.querySelector("summary")?.focus();
-          }
-        }}
-      >
-        <summary aria-label="More actions">
-          <Icon name="three-dots" />
-        </summary>
-        <div>
+      <OverflowMenu label="More actions">
           <a href={microType(r) ? r.hadithUrl || href : href}>Open</a>
           <Show
             when={
@@ -157,8 +145,7 @@ export function WallEntry(p: {
               Undo repost
             </button>
           </Show>
-        </div>
-      </details>
+      </OverflowMenu>
     </>
   );
   const author = () => (

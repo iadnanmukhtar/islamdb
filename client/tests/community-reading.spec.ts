@@ -105,7 +105,7 @@ test("article edits made during autosave survive preview and publication", async
   );
   await page.goto("/community/write?kind=article");
   const workspace = page.getByRole("region", { name: "Publication editor" });
-  const editor = workspace.locator(".community-rich-input");
+  const editor = workspace.getByRole("textbox", { name: "Article", exact: true });
   await workspace.getByRole("button", { name: "Expand article" }).click();
   await expect(workspace.getByRole("button", { name: "Restore article size" })).toHaveAttribute("aria-pressed", "true");
   expect((await workspace.boundingBox())?.width).toBe(390);
@@ -190,7 +190,7 @@ test("article owner can open More actions, edit, and update the same Blog articl
   await menu.getByRole("link",{name:"Edit article"}).click();
   await expect(page).toHaveURL(new RegExp("/community/write\\?post="+article.id+"$"));
   await expect(page.getByLabel("Title",{exact:true})).toHaveValue(article.title);
-  await page.locator(".community-rich-input").fill("Revised article text");
+  await page.getByRole("textbox", { name: "Article", exact: true }).fill("Revised article text");
   await page.getByRole("button",{name:"Update",exact:true}).click();
   await expect(page).toHaveURL(new RegExp(path+"$"));
   expect(updated).toBe(true);

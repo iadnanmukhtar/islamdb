@@ -1,8 +1,13 @@
+import { defaultNotebookTheme, normalizeNotebookTheme } from "../../../../shared/notebook-theme";
+import { splitNoteFrontmatter } from "./note-frontmatter";
+import { linksToNote, normalizeNoteTitle } from "../../../../shared/notebook-links";
+import { renderNoteFragment } from "./note-renderer";
 import { mediaIds } from "../../../../shared/notebook-media";
 import { currentUser, signedInUser } from "../account/google-sign-in";
 import { noteFootnoteChanges, applyFootnoteChanges } from "./note-footnotes";
 import { noteFingerprint } from "./note-version";
-import { cacheNotes } from "./notebook-cache";
+import { renameNotebookTag } from "./note-tag-rename";
+import { cacheNotes, syncNotebookCards } from "./notebook-cache";
 import { NotebookLanding } from "./notebook-landing";
 import { NoteDialog } from "./note-dialog";
 
@@ -16,6 +21,7 @@ import {
   untrack,
   createEffect,
 } from "solid-js";
+import Dexie from "dexie";
 import { useLocation } from "@solidjs/router";
 import { auth, db, type Row } from "../../shared/data";
 import { notebookJson as json, notebookResponse } from "./notebook-request";
@@ -26,7 +32,7 @@ export default function Notebook(
   const loc = useLocation();
   const filters = { query: "", tag: "" };
   const [expanded, setExpanded] = createSignal(false);
-  const [revision, reloadLanding] = createSignal(0);
+
   let returnUrl = "",
     routeGeneration = 0;
   let pendingWrite: Promise<unknown> = Promise.resolve();
@@ -69,12 +75,7 @@ export default function Notebook(
     setEditing(false);
     setCurrent(undefined);
     setStatus("");
-    void syncing
-      .catch((e) => setStatus(e.message))
-      .finally(() => {
-        reloadLanding((n) => n + 1);
-        void refresh();
-      });
+    void syncing.catch((e) => setStatus(e.message));
   }
   function open(note?: Row) {
     const reopeningEditedNote = note && note.source_key === editedMarkdownKey;
@@ -87,7 +88,7 @@ export default function Notebook(
     else blank();
     setEditing(true);
     if (expanded()) expand(true);
-    void refresh();
+    if (props.source) void refresh();
   }
   async function openStored(selected?: Row) {
     const request = ++routeGeneration;
@@ -146,7 +147,7 @@ export default function Notebook(
     }
     if (stillOpen() && note !== opened) setCurrent(note);
   }
-  const [theme, setTheme] = createSignal("note");
+  const [theme, setTheme] = createSignal<string>(defaultNotebookTheme);
   const [owner, setOwner] = createSignal(""),
     [list, setList] = createSignal<Row[]>([]),
     [current, setCurrent] = createSignal<Row>(),
@@ -154,7 +155,8 @@ export default function Notebook(
     [offset, setOffset] = createSignal(0),
     [more, setMore] = createSignal(false);
   const [editing, setEditing] = createSignal(!!props.source || !!loc.search);
-  const [back, setBack] = createSignal<Row[]>([]);
+  const [remoteBacklinks, setRemoteBacklinks] = createSignal<Row[]>();
+  const backlinkSource = createMemo(() => current()?.source_key);
   const title = createMemo(() => current()?.title || "");
   function accountOwnsNotebook() {
     return !!owner() && owner() === auth()?.uid;
@@ -167,6 +169,13 @@ export default function Notebook(
       setOwner(uid);
       void refresh().catch(e => setStatus(e.message));
     }
+  });
+  createEffect(() => {
+    const uid = owner();
+    if (!uid || props.source) return;
+    const subscription = Dexie.liveQuery(() => db.notes.where("owner").equals(uid).toArray())
+      .subscribe({next: notes => setList(notes), error: err => setStatus(String(err))});
+    onCleanup(() => subscription.unsubscribe());
   });
   async function refresh() {
     const uid = owner();
@@ -393,12 +402,12 @@ export default function Notebook(
     function refreshTheme() {
       const request = ++themeRequest;
       const uid = auth()?.uid;
-      setTheme(devicePreferences().notebook?.theme || "note");
+      setTheme(normalizeNotebookTheme(devicePreferences().notebook?.theme));
       if (uid && navigator.onLine)
         void readPreferences()
           .then((settings) => {
             if (request === themeRequest && uid === auth()?.uid)
-              setTheme(settings.notebook?.theme || "note");
+              setTheme(normalizeNotebookTheme(settings.notebook?.theme));
           })
           .catch(() => {});
     }
@@ -438,33 +447,40 @@ export default function Notebook(
           }),
       );
   });
-  createEffect(() => {
-    const name = title().trim();
-    const fallback = list().filter(
-      (n) => name && n.markdown?.includes("[[" + name + "]]"),
-    );
-    setBack(fallback);
-    let active = true;
-    onCleanup(() => {
-      active = false;
-    });
-    if (name && accountOwnsNotebook() && navigator.onLine) {
-      const search = setTimeout(
-        () =>
-          void json("/study/notes?q=" + encodeURIComponent("[[" + name + "]]"))
-            .then((r) => {
-              if (active)
-                setBack([
-                  ...new Map(
-                    [...fallback, ...r.notes].map((n) => [n.source_key, n]),
-                  ).values(),
-                ]);
-            })
-            .catch(() => {}),
-        250,
-      );
-      onCleanup(() => clearTimeout(search));
+  const back = createMemo(() => {
+    const key = backlinkSource();
+    if (!key || !editing()) return [];
+    const name = title();
+    const local = list();
+    const uniqueTitle = local.some(n => n.source_key !== key && normalizeNoteTitle(n.title) === normalizeNoteTitle(name)) ? "" : name;
+    const remote = remoteBacklinks();
+    const matches = new Map((remote || []).map(n => [n.source_key, n]));
+    for (const n of local) {
+      if (n.source_key === key || (remote && !n.dirty)) continue;
+      matches.delete(n.source_key);
+      const markdown = String(n.markdown || "");
+      const {body} = splitNoteFrontmatter(markdown);
+      if (!/\[\[|notebook/i.test(body)) continue;
+      const template = document.createElement("template");
+      template.innerHTML = n.html || renderNoteFragment(body);
+      if ([...template.content.querySelectorAll("a[href]")].some(a =>
+        linksToNote(a.getAttribute("href")!, a.getAttribute("data-notebook-wiki"), key, uniqueTitle, location.origin)))
+        matches.set(n.source_key, n);
     }
+    matches.delete(key);
+    return [...matches.values()].sort((a,b) => (a.title || a.source_title || "").localeCompare(b.title || b.source_title || ""));
+  });
+  createEffect(() => {
+    const key = backlinkSource(), name = title();
+    setRemoteBacklinks(undefined);
+    if (!editing() || !key || !accountOwnsNotebook() || !navigator.onLine) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      void json("/notebook/backlinks?" + new URLSearchParams({source:key, title:name}))
+        .then(r => { if (active) setRemoteBacklinks(r.notes); })
+        .catch(() => {});
+    }, 250);
+    onCleanup(() => { active = false; clearTimeout(timer); });
   });
   let timer: ReturnType<typeof setTimeout>;
   onCleanup(() => {
@@ -557,9 +573,31 @@ export default function Notebook(
       .catch((e) => setStatus(e.message));
   }
   createEffect(() => {
-    if (expanded() && owner() !== "device" && navigator.onLine)
+    if (props.source && expanded() && owner() !== "device" && navigator.onLine)
       untrack(() => void pull().catch((e) => setStatus(e.message)));
   });
+  async function renameTag(old: string, name: string) {
+    const uid = owner();
+    await pendingWrite;
+    if (uid !== "device") {
+      if (!navigator.onLine || uid !== auth()?.uid) throw Error("Reconnect to your notebook to rename a tag across all notes.");
+      if (await syncNotebookCards(uid)) throw Error("Some notes could not be loaded. Retry before renaming the tag.");
+    }
+    if (owner() !== uid) throw Error("Your notebook account changed.");
+    const keys = await renameNotebookTag(uid,old,name);
+    if (current() && keys.includes(current()!.source_key)) {
+      const renamed = await db.notes.get([uid,current()!.source_key]);
+      if (renamed && current()?.source_key === renamed.source_key) setCurrent(renamed);
+    }
+    await refresh();
+    const summary = "Renamed “" + old + "” to “" + name + "” in " + keys.length + (keys.length === 1 ? " note." : " notes.");
+    if (uid === "device") return summary;
+    try { await flush(); }
+    catch (error) { return summary + " Saved on this device. " + (error as Error).message; }
+    const saved = await db.notes.bulkGet(keys.map(key => [uid,key]));
+    if (saved.some(note => note?.conflict)) return summary + " Open the conflicting notes to finish syncing.";
+    return summary;
+  }
   return (
     <>
       <Show when={!props.source}>
@@ -568,12 +606,13 @@ export default function Notebook(
           owner={owner()}
           theme={theme()}
           localNotes={list()}
-          revision={revision()}
+          renameTag={renameTag}
           open={openStored}
         />
       </Show>
       <Show when={editing() && owner()}>
         <NoteDialog
+          renameTag={renameTag}
           note={current()}
           notes={list()}
           status={status()}

@@ -1,22 +1,23 @@
 import type { EditorView } from "@codemirror/view";
-import { plainMarkdownLine, safeLink } from "../community/editor-markdown";
-import { shortcuts, parallelText, footnoteInsertion } from "../community/share-formatting";
+import { plainMarkdownLine, safeLink } from "./markdown-tokens";
+import { wrapSelection, insertParallelText, footnoteInsertion } from "./markdown-shortcuts";
 
-export function formatBeta(view: EditorView, command: string, value?: string) {
+const markers: Record<string, string> = {
+  bold: "**",
+  italic: "_",
+  propheticSpeech: "*",
+  underline: "__",
+  strikeThrough: "~~",
+  highlight: "==",
+  subscript: "~",
+  superscript: "^",
+};
+
+export function formatLiveMarkdown(view: EditorView, command: string, value?: string) {
   const doc = view.state.doc,
     source = doc.toString();
   const { from, to } = view.state.selection.main;
   const selected = source.slice(from, to);
-  const markers: Record<string, string> = {
-    bold: "**",
-    italic: "_",
-    propheticSpeech: "*",
-    underline: "__",
-    strikeThrough: "~~",
-    highlight: "==",
-    subscript: "~",
-    superscript: "^",
-  };
   let start = from,
     end = to,
     text = selected,
@@ -25,8 +26,8 @@ export function formatBeta(view: EditorView, command: string, value?: string) {
   const marker = markers[command];
   if (marker || command === "parallel") {
     const edit = marker
-      ? shortcuts.replacement(source, from, to, marker)
-      : parallelText.replacement(source, from);
+      ? wrapSelection(source, from, to, marker)
+      : insertParallelText(source, from);
     if (edit) {
       ({ start, end, text, selectStart: anchor, selectEnd: head } = edit);
     } else if (from === to) {
@@ -34,6 +35,11 @@ export function formatBeta(view: EditorView, command: string, value?: string) {
       anchor += marker.length;
       head = anchor + 4;
     } else return;
+  } else if (command === "inlineFootnote" || command === "sourceLink") {
+    const link = command === "sourceLink";
+    text = link ? "[" + selected + "](https://)" : "^[" + selected + "]";
+    anchor = from + (link ? selected.length + 3 : 2);
+    head = from + text.length - 1;
   } else if (command === "link") {
     const href = window.prompt("Link URL", "https://");
     if (!href || !safeLink(href)) return;

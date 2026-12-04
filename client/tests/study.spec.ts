@@ -47,12 +47,16 @@ test("search from the library on a narrow screen", async ({ page }) => {
   ).toBeLessThanOrEqual(390);
 });
 test("local notebook citation, links and persisted draft", async ({ page }) => {
+  await page.goto("/notebook?title=Mercy");
+  await page.getByLabel("Live Markdown note").fill("Linked note");
+  await page.getByRole("button", { name: "Save note" }).click();
+  await expect(page.getByLabel("Note preview")).toContainText("Linked note");
   await page.goto("/notebook?cite=/quran:2:255");
+  await page.getByLabel("Preview note").click();
   await expect(page.locator("blockquote")).toContainText("quran:2:255");
   await page.getByRole("button", {name:"Edit Markdown"}).click();
   await page.getByLabel("Title", { exact: true }).fill("Intentions");
-  const source = page.locator("#notebook-editor");
-  if (!await source.isVisible()) await page.getByLabel("Switch to Markdown editing").click();
+  const source = page.getByLabel("Live Markdown note");
   await source.fill("See [[Mercy]].");
   await page.getByRole("button", { name: "Save note" }).click();
   await page.getByRole("link", { name: "Mercy", exact: true }).click();
@@ -64,7 +68,7 @@ test("local notebook citation, links and persisted draft", async ({ page }) => {
   await expect(page).toHaveURL(/note_source=general/);
   await page.reload();
   await expect(page.getByRole("button",{name:"Exit full screen"})).toBeVisible();
-  await expect(page.locator(".notebook-note-preview")).toContainText("Mercy");
+  await expect(source).toContainText("Mercy");
   await page.getByRole("button",{name:"Exit full screen"}).click();
   await expect(page).toHaveURL(/\/notebook$/);
 });
@@ -136,7 +140,7 @@ test("draft article editor preserves the returned identity and embeds a real cit
   await page.locator("summary").filter({hasText:"Insert passage"}).click();
   await page.getByLabel("Citation", { exact: true }).fill("bukhari:1");
   await page.getByRole("button", { name: "Insert passage" }).click();
-  await expect(page.locator("textarea[aria-label=Article]")).toHaveValue(/intentions/);
+  await expect(page.getByRole("textbox", {name:"Article", exact:true})).toContainText(/intentions/);
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("status")).toHaveText("Draft saved.");
   await page.getByLabel("Title", { exact: true }).fill("Updated draft");
@@ -188,7 +192,7 @@ test("notebook retains both local and server versions on conflict", async ({
   await page.goto("/notebook");
   await page.getByRole("button", { name: /New note/ }).click();
   await page.getByLabel("Title", { exact: true }).fill("Local");
-  await page.getByRole("textbox",{name:"Markdown",exact:true}).fill("Local edits");
+  await page.getByRole("textbox",{name:"Live Markdown note",exact:true}).fill("Local edits");
   await page.getByRole("button", { name: "Save note" }).click();
   await expect(page.getByRole("alert")).toContainText("changed elsewhere");
   await page.getByRole("button", { name: "Keep both versions" }).click();
@@ -416,7 +420,7 @@ test("Hadith source detail uses the displayed reference and source ID for signed
   const card = page.locator(".hadith-source-record");
   await expect(card.getByRole("link",{name:"ibnrajab50:11",exact:true})).toBeVisible();
   await card.getByLabel("Add note").click();
-  await expect(page.getByLabel("Note preview",{exact:true})).toHaveText("Source note");
+  await expect(page.getByLabel("Live Markdown note",{exact:true})).toHaveText("Source note");
   await page.getByRole("dialog",{name:"Personal note"}).getByRole("button",{name:"Close",exact:true}).click();
   await card.locator("#comments > summary").click();
   await expect(card.getByLabel("Your reflection")).toBeVisible();
@@ -438,7 +442,7 @@ test("Hadith source detail explanation actions use the explanation's own referen
   await share.getByRole("button",{name:"Post",exact:true}).click();
   const composer = page.getByRole("dialog",{name:"Share a Community post"});
   await expect(composer.locator(".share-source-preview")).toHaveAttribute("href",/\/sharh\/arbain-ibndaqiq\/bukhari:1#note-sharh-87429$/);
-  await expect(composer.getByRole("textbox",{name:"Post text"})).toBeEmpty();
+  await expect(composer.getByRole("textbox",{name:"Post text"})).toHaveText("");
   await composer.getByLabel("Close post editor").click();
 });
 
@@ -471,7 +475,7 @@ test("signed-in explanation bookmark, note and reflection stay attached to the S
   expect(await mask()).not.toBe(outline);
   expect(saved).toBe(true);
   await footer.getByLabel("Add note").click();
-  await expect(footer.getByLabel("Note preview",{exact:true})).toHaveText("Explanation note");
+  await expect(footer.getByLabel("Live Markdown note",{exact:true})).toHaveText("Explanation note");
   await footer.getByRole("button",{name:"Close",exact:true}).click();
   await footer.getByLabel("View reflections").click();
   await expect(footer.getByLabel("Your reflection")).toBeVisible();

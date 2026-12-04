@@ -30,8 +30,7 @@ test("Print uses current Markdown and paginates the complete formatted note", as
   await page.route("**/print-sample.svg", r => r.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="10"><rect width="40" height="10" fill="#255c44"/></svg>'}));
   await page.goto("/notebook?title=Notebook%20print");
   const dialog = page.getByRole("dialog", {name:"Personal note"});
-  await dialog.getByLabel("Switch to Markdown editing").click();
-  await dialog.locator("#notebook-editor").fill(markdown);
+  await dialog.getByLabel("Live Markdown note").fill(markdown);
   await dialog.getByLabel("Print / Save as PDF").click();
   await expect(page.locator("html")).toHaveAttribute("data-print-ready","yes");
   await page.emulateMedia({media:"print"});
@@ -66,8 +65,7 @@ test("full-screen print includes folded sections and preserves the reading posit
   });
   await page.goto("/notebook?title=Folded");
   const dialog = page.getByRole("dialog",{name:"Personal note"});
-  await dialog.getByLabel("Switch to Markdown editing").click();
-  await dialog.locator("#notebook-editor").fill("# Section\n\nBody inside the fold.\n\n> [!TIP] Callout");
+  await dialog.getByLabel("Live Markdown note").fill("# Section\n\nBody inside the fold.\n\n> [!TIP] Callout");
   await dialog.getByLabel("Preview note").click();
   await dialog.getByLabel("Expand note").click();
   await dialog.getByLabel("Collapse Section").click();

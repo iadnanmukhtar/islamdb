@@ -1,3 +1,5 @@
+import { splitNoteFrontmatter } from "./note-frontmatter";
+import { isNamedFootnote } from "../../../../shared/notebook-footnote-labels.js";
 import MarkdownIt from "markdown-it";
 import footnotes from "markdown-it-footnote";
 
@@ -8,10 +10,7 @@ parser.core.ruler.disable("footnote_tail");
 export function noteFootnoteChanges(markdown: string) {
   const changes: { from: number; to: number; insert: string }[] = [];
   if (!markdown.includes("[^")) return changes;
-  const header = /^---\r?\n/.test(markdown)
-    ? markdown.match(/^---\r?\n[\s\S]*?^---(?:\r?\n|$)/m)?.[0] || ""
-    : "";
-  const body = markdown.slice(header.length);
+  const {header, body} = splitNoteFrontmatter(markdown);
   const marker = /\[\^([^\]\s]+)\]/g;
   const labels: string[] = [];
   const refs: Record<string, number> = {};
@@ -53,6 +52,7 @@ export function noteFootnoteChanges(markdown: string) {
     const id = Number(ref),
       label = labels[id],
       group = definitions.get(label);
+    if (isNamedFootnote(label)) continue;
     const left = remaining.get(label)!;
     remaining.set(label, left - 1);
     if (!group) {
@@ -77,7 +77,7 @@ export function noteFootnoteChanges(markdown: string) {
   for (const token of tokens) {
     if (token.type !== "footnote_reference_open") continue;
     const id = Number(token.meta!.label);
-    if (!numbers.has(id)) numbers.set(id, next++);
+    if (!isNamedFootnote(labels[id]) && !numbers.has(id)) numbers.set(id, next++);
   }
   let position = 0;
   for (const match of body.matchAll(marker)) {

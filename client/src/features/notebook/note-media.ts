@@ -1,5 +1,16 @@
-import { imageDimensions, mediaId } from "../../../../shared/notebook-media";
-import { notebookResponse } from "./notebook-request";
+import { imageDimensions, mediaId, mediaLimit } from "../../../../shared/notebook-media";
+import { notebookResponse, notebookJson } from "./notebook-request";
+
+export async function uploadNoteFile(file: File): Promise<{url: string; image: boolean}> {
+  if (file.size > mediaLimit) throw Error("The attachment limit is 20 MiB per file.");
+  const params = new URLSearchParams({name: file.name, type: file.type});
+  return notebookJson("/notebook/media?" + params, "POST", file);
+}
+
+export async function discardNoteUpload(url: string) {
+  const id = mediaId(url);
+  if (id) await notebookResponse("/notebook/media/" + id, "DELETE");
+}
 
 export function attachmentNode(image: boolean, label: string, href: string) {
   if (!image) {

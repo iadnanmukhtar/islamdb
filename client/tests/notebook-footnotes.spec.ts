@@ -9,19 +9,20 @@ test("tidy changes only footnote labels and is stable on subsequent sweeps", () 
     "---",
     "title: '[^keep]'",
     "---",
-    "A^[inline] [^٧] [^later] [^٧].",
+    "A^[inline] [^٧] [^91] [^٧].",
     "",
-    "[^later]: second definition",
+    "[^91]: second definition",
     "    continuation",
     "[^٧]: first definition",
     "",
-    "Pasted[^later]",
+    "Pasted[^91]",
     "",
-    "[^later]: pasted definition",
+    "[^91]: pasted definition",
     "",
-    "unresolved[^x] and again[^x]",
+    "unresolved[^88] and again[^88]; named[^edition] twice[^edition]",
     "",
-    "[^unused]: orphan",
+    "[^99]: orphan",
+    "[^edition]: named definition",
     "",
     "`[^sample]` and \\[^escape]",
     "",
@@ -31,11 +32,11 @@ test("tidy changes only footnote labels and is stable on subsequent sweeps", () 
   ].join("\r\n");
   const expected = source
     .replaceAll("[^٧]", "[^٢]")
-    .replace(" [^later]", " [^3]")
-    .replace("[^later]: second", "[^3]: second")
-    .replaceAll("[^later]", "[^4]")
-    .replaceAll("[^x]", "[^5]")
-    .replace("[^unused]", "[^6]");
+    .replace(" [^91]", " [^3]")
+    .replace("[^91]: second", "[^3]: second")
+    .replaceAll("[^91]", "[^4]")
+    .replaceAll("[^88]", "[^5]")
+    .replace("[^99]", "[^6]");
   expect(applyFootnoteChanges(source, noteFootnoteChanges(source))).toBe(
     expected,
   );
@@ -45,14 +46,14 @@ test("tidy changes only footnote labels and is stable on subsequent sweeps", () 
 for (const action of ["blur", "preview", "save", "close"]) {
   test("pasted footnotes are tidied on " + action, async ({ page }) => {
     await page.addInitScript(() => {
-      localStorage.setItem("notebook-beta-editor", "true");
+
       sessionStorage.setItem("sunnah-seen", "1");
     });
     const title = "Tidy " + action;
     await page.goto("/notebook?title=" + encodeURIComponent(title));
     const editor = page.getByLabel("Live Markdown note");
-    const source = "First[^9] second[^4] repeat[^9]\n\n[^4]: B\n[^9]: A";
-    const expected = "First[^1] second[^2] repeat[^1]\n\n[^2]: B\n[^1]: A";
+    const source = "Edition[^edition]. First[^9] second[^4] repeat[^9]\n\n[^4]: B\n[^9]: A\n\n[^edition]: Comparison.";
+    const expected = "Edition[^edition]. First[^1] second[^2] repeat[^1]\n\n[^2]: B\n[^1]: A\n\n[^edition]: Comparison.";
     await editor.focus();
     await editor.evaluate((el, text) => {
       const clipboardData = new DataTransfer();
@@ -97,9 +98,9 @@ for (const action of ["blur", "preview", "save", "close"]) {
   });
 }
 
-test("definitions stay at their authored positions across notebook editors and collect below the preview", async ({ page }) => {
+test("definitions stay at their authored positions in the live editor and collect below the preview", async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor", "true");
+
     sessionStorage.setItem("sunnah-seen", "1");
   });
   await page.goto("/notebook?title=Definition%20placement");
@@ -109,15 +110,9 @@ test("definitions stay at their authored positions across notebook editors and c
   await page.getByLabel("Insert footnote").click();
   await page.keyboard.insertText("Local detail.");
   await expect(editor).toHaveText(/Opening.*Local detail\..*Final paragraph\./s);
-  await page.getByRole("button", { name: "Beta editor" }).click();
-  const rich = page.locator(".notebook-edit-body .community-rich-input");
-  await expect(rich).toHaveText(/Opening.*Local detail\..*Final paragraph\./s);
-  await rich.getByText("Local detail.", {exact:true}).click();
-  await page.keyboard.press("End");
+  await editor.press("End");
   await page.keyboard.insertText(" More.");
-  await page.getByLabel("Switch to Markdown editing").click();
-  const source = page.locator("#notebook-editor");
-  await expect(source).toHaveValue(/Opening[\s\S]*\[\^1\]: Local detail\. More\.[\s\S]*Final paragraph\./);
+  await expect(editor).toHaveText(/Opening.*Local detail\. More\..*Final paragraph\./s);
   await page.getByLabel("Preview note").click();
   const preview = page.getByLabel("Note preview");
   await expect(preview).toHaveText(/Opening.*Final paragraph\..*Local detail\. More\./s);
@@ -127,7 +122,7 @@ test("definitions stay at their authored positions across notebook editors and c
 test("footnote numbers align beside their first line and wrap with a hanging indent", async ({page}) => {
   await page.setViewportSize({width:390,height:850});
   await page.addInitScript(() => {
-    localStorage.setItem("notebook-beta-editor","true");
+
     sessionStorage.setItem("sunnah-seen","1");
   });
   await page.goto("/notebook?title=Footnote%20alignment");

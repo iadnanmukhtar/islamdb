@@ -1,4 +1,7 @@
 /// <reference path="../../../../shared/markdown-plugins.d.ts" />
+import { namedNotebookFootnotes } from "../../../../shared/notebook-footnote-labels.js";
+import { notebookTags } from "../../../../shared/notebook-tags";
+import { parseWikiLink } from "../../../../shared/notebook-links";
 import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
 import hljs from "highlight.js/lib/common";
@@ -6,7 +9,7 @@ import configureNotebookFormatting from "../../../../shared/markdown-formatting"
 import hiddenBlocks from "../../../../shared/markdown-hidden";
 import { sizeQuotedHeadings } from "../../../../shared/markdown-quote-headings";
 import { configureFootnotes } from "../../shared/markdown-footnotes";
-import { arabicRunsHtml, citationUrl, html, isCitation, Markdown } from "../../shared/text";
+import { arabicRunsHtml, citationUrl, html, Markdown } from "../../shared/text";
 import { load } from "../../shared/data";
 import { For, createResource, createEffect, createMemo, createSignal } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -36,26 +39,29 @@ const noteMarkdown = new MarkdownIt({ html: true, breaks: true, highlight(code, 
 }}).use(footnote).use(configureNotebookFormatting).use(hiddenBlocks);
 noteMarkdown.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
 configureFootnotes(noteMarkdown);
+namedNotebookFootnotes(noteMarkdown);
 
 // Keep links and citations in the same Markdown document as their footnote definitions.
 noteMarkdown.inline.ruler.before("link", "notebook_wiki", (state, silent) => {
-  const match = /^(!?)\[\[([^\]\n]+)\]\]/.exec(state.src.slice(state.pos));
-  if (!match) return false;
+  const embed = state.src[state.pos] === "!";
+  const link = parseWikiLink(state.src.slice(state.pos + Number(embed)));
+  if (!link || (embed && !link.citation) || state.linkLevel) return false;
   if (!silent) {
-    const [target, label = target] = match[2].split("|");
     const token = state.push("notebook_wiki", "", 0);
-    token.content = label;
-    token.meta = { target, embed: !!match[1] && isCitation(target) };
+    token.content = link.label;
+    token.meta = { ...link, embed };
   }
-  state.pos += match[0].length;
+  state.pos += link.raw.length + Number(embed);
   return true;
 });
 noteMarkdown.renderer.rules.notebook_wiki = (tokens,i) => {
   const token = tokens[i], target = String(token.meta?.target);
   const escape = noteMarkdown.utils.escapeHtml;
   if (token.meta?.embed) return '<span class="notebook-citation-slot" title="' + escape(target) + '"></span>';
-  const url = isCitation(target) ? citationUrl(target) : "/notebook?title=" + encodeURIComponent(target);
-  return '<a href="' + escape(url) + '">' + escape(token.content) + '</a>';
+  const href = escape(String(token.meta?.href));
+  if (token.meta?.citation) return '<a href="' + href + '">' + escape(token.content) + '</a>';
+  return '<a data-notebook-wiki="' + escape(target) + '" href="' +
+    href + '">' + escape(token.content) + '</a>';
 };
 noteMarkdown.renderer.rules.em_open = (tokens, index, options, _env, renderer) => {
   tokens[index].attrSet("class", tokens[index].markup === "*" ? "source-prophetic-speech" : "source-italic");
@@ -68,6 +74,10 @@ for (const name of ["paragraph_open", "blockquote_open", "heading_open", "list_i
     return renderer.renderToken(tokens,i,options);
   };
 }
+export function noteBodyTags(body: string, saved: string[]) {
+  return notebookTags(body, noteMarkdown, saved);
+}
+
 export function formattedSymbol(source: string) {
   // Markdown-it decodes entities, escaped punctuation and named emoji in text tokens.
   const tokens = noteMarkdown.parseInline(source, {})[0]?.children || [];

@@ -116,7 +116,7 @@ Literal **markers** and > quote
 ## عنوان || Parallel heading
 **عريض** || **Parallel bold**
 
-A footnote marker[^1], repeated here[^1], and Arabic digits[^٢]. Inline annotation.^[Inline note body.]
+A footnote marker[^1], repeated here[^1], and Arabic digits[^٢]. Inline annotation.^[Inline note body.] Compare the editions[^edition].
 
 [^1]: First footnote detail in its authored location.
 
@@ -125,6 +125,8 @@ A footnote marker[^1], repeated here[^1], and Arabic digits[^٢]. Inline annotat
 A paragraph after the definition.
 
 [^٢]: حاشية عربية.
+
+[^edition]: This named footnote identifies the edition used for comparison.
 
 <center>Centered line</center>
 

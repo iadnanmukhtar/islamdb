@@ -15,7 +15,6 @@ test("paste, pick and drop attachments and edit their Markdown in place", async 
   await page.route("**/api/v1/notebook/media/pic", route => route.fulfill({body: png, contentType:"image/png"}));
   await page.goto("/notebook?title=Attachments");
   const dialog = page.getByRole("dialog", {name:"Personal note"});
-  await dialog.getByRole("button", {name:"Beta editor"}).click();
   const editor = dialog.getByRole("textbox", {name:"Live Markdown note"});
   await editor.evaluate(el => {
     const data = new DataTransfer();

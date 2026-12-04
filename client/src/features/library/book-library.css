@@ -53,11 +53,6 @@ main.home-library {
 .quran-library-header {
   padding: 0 0 0.35rem;
 }
-.book-rail a span {
-  font:
-    1.2rem Kitab,
-    serif;
-}
 @media (max-width: 800px) {
   .library-shelf-toolbar .library-shelf-filter {
     width: 100%;

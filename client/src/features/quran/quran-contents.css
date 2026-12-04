@@ -138,10 +138,9 @@ main.quran-library.ux-book-toc { margin-block-start: calc(1rem + 1px); }
 @media (min-width: 992px) {
   .ux-book-toc .book-rail.d-lg-block { display: flex !important; flex-direction: column; height: calc(100dvh - 11.6rem); }
 }
-.ux-book-toc .book-rail a span { line-height: 1.5; }
+.quran-toc-rail .ux-menu-list a span[lang="ar"] { font: 1.2rem/1.5 Kitab, serif; }
 
 /* Use the division list sizes for references and titles at every outline depth. */
 .ux-book-toc #toc-surahs .toc-section-row td:first-child { font-size: inherit; }
 .ux-book-toc #toc-surahs tr td:nth-child(2) { font-size: .9rem; }
 .ux-book-toc #toc-surahs tr td[lang="ar"] { font-size: 1.3rem; }
-.tafsir-contents .book-heading-list a span[lang="ar"] { float: right; font-family: Kitab, serif; }

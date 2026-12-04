@@ -1,4 +1,7 @@
-import { hydrateNoteMedia } from "./note-media";
+import { notebookThemes } from "../../../../shared/notebook-theme";
+import { splitNoteFrontmatter } from "./note-frontmatter";
+import { normalizeNoteTitle } from "../../../../shared/notebook-links";
+import { hydrateNoteMedia, uploadNoteFile, discardNoteUpload } from "./note-media";
 import { FormattedBody } from "../../shared/formatted-body";
 import {
   createEffect,
@@ -12,7 +15,11 @@ import {
   Suspense,
   untrack,
 } from "solid-js";
-import { NoteBodyEditor, previewCaret, type NoteCaret, type NoteEditor } from "./note-body-editor";
+import { previewCaret, type NoteCaret } from "./preview-caret";
+import { LiveMarkdownEditor, type MarkdownControls } from "../markdown-editor/editor";
+import { notebookTagCounts } from "./note-tag-rename";
+import { NoteTagRenameDialog } from "./note-tag-rename-dialog";
+import { NoteTagInput } from "./note-tag-input";
 import { LinkedNotes } from "./note-links";
 import { NoteRailSize } from "./note-rail-size";
 import { NumberedNoteBody } from "./note-lines";
@@ -23,18 +30,18 @@ import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
 import type { Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
-import { LinkedText } from "./note-renderer";
+import { LinkedText, noteBodyTags } from "./note-renderer";
 import { savePreference } from "../settings/preferences";
 import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 const NoteFormatHelp = lazy(() => import("./note-format-help"));
 
-const NoteBetaEditor = lazy(() => import("./note-beta-editor"));
 
 type Props = {
   note?: Row;
   notes: Row[];
   backlinks: Row[];
+  renameTag: (old: string, name: string) => Promise<string>;
   signed: boolean;
   theme: string;
   expanded: boolean;
@@ -57,12 +64,10 @@ export function NoteDialog(p: Props) {
   let dialog!: HTMLDialogElement,
     help!: HTMLDialogElement,
     paper!: HTMLElement,
-    preview!: HTMLDivElement,
-    modeSlot!: HTMLSpanElement;
-  let mountedEditor: Pick<NonNullable<NoteEditor>, "format"> | undefined;
+    preview!: HTMLDivElement;
+  let mountedEditor: MarkdownControls | undefined;
   const [helpOpen, setHelpOpen] = createSignal(false);
-  const [beta, setBeta] = createSignal(false);
-  const [betaRoot, setBetaRoot] = createSignal<HTMLElement>();
+  const [liveRoot, setLiveRoot] = createSignal<HTMLElement>();
   let clickedCaret: NoteCaret | undefined;
   const [edit, setEdit] = createSignal(false),
     [locked, lock] = createSignal(false),
@@ -77,40 +82,25 @@ export function NoteDialog(p: Props) {
     [reference, setReference] = createSignal(""),
     [rendered, setRendered] = createSignal("");
   const markdown = createMemo(() => String(p.note?.markdown || ""));
-  const header = createMemo(() =>
-    /^---\r?\n/.test(markdown())
-      ? markdown().match(/^---\r?\n([\s\S]*?)^---(?:\r?\n|$)/m)
-      : null,
-  );
-  const body = createMemo(() => markdown().slice(header()?.[0].length || 0));
-  const noteTags = createMemo(() =>
-    Array.from(
-      new Set<string>(
-        [
-          ...(p.note?.tags || []),
-          ...Array.from(
-            body().matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu),
-            (m) => m[1],
-          ),
-        ].map((t) => String(t).replace(/^#/, "")),
-      ),
-    ),
-  );
+  const frontmatter = createMemo(() => splitNoteFrontmatter(markdown()));
+  const body = () => frontmatter().body;
+  const [renameFrom,setRenameFrom] = createSignal("");
+  const noteTags = createMemo(() => noteBodyTags(body(), p.note?.tags || []));
   const changeBody = (text: string) =>
-    p.update("markdown", (header()?.[0] || "") + text);
+    p.update("markdown", frontmatter().header + text);
   const key = createMemo(() => p.note?.source_key);
   const [headingRows, setHeadings] = createSignal<NoteHeading[]>([]);
   const [activeHeading, setActiveHeading] = createSignal<HTMLElement>();
   let navigation: ReturnType<typeof noteOutline> | undefined;
   createEffect(() => {
     const editing = edit();
-    const live = beta() ? betaRoot() : undefined;
+    const live = liveRoot();
     key();
     let disposed = false;
     queueMicrotask(() => {
       if (disposed || !paper) return;
       const root = editing
-        ? live ?? paper.querySelector<HTMLElement>(".community-rich-input")
+        ? live
         : preview;
       setHeadings([]);
       if (root)
@@ -131,7 +121,7 @@ export function NoteDialog(p: Props) {
   createEffect(() => {
     key();
     untrack(() => {
-      setEdit(!!p.note && (beta() || !p.note.markdown));
+      setEdit(!!p.note);
       lock(false);
       setPanel("");
       setEditTags(false);
@@ -159,8 +149,6 @@ export function NoteDialog(p: Props) {
     });
   });
   onMount(() => {
-    setBeta(localStorage.getItem("notebook-beta-editor") === "true");
-    if (beta() && p.note) setEdit(true);
     dialog.showModal();
     const media = hydrateNoteMedia(dialog);
     void media.ready.catch(() => {});
@@ -179,13 +167,6 @@ export function NoteDialog(p: Props) {
   function leaveEditor() {
     p.tidyFootnotes();
     setEdit(false);
-  }
-  function switchEditor() {
-    p.tidyFootnotes();
-    const next = !beta();
-    localStorage.setItem("notebook-beta-editor", String(next));
-    setBeta(next);
-    setEdit(true);
   }
   function toggle(which: string) {
     setPanel(panel() === which ? "" : which);
@@ -233,21 +214,42 @@ export function NoteDialog(p: Props) {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  function openWiki(title: string) {
+    void run(async () => {
+      const source = key();
+      if (p.signed && navigator.onLine) {
+        const result = await json("/notebook/links?title=" + encodeURIComponent(title));
+        if (source === key() && result.note && result.note.source_key !== source) p.open(result.note);
+      } else {
+        if (p.note && normalizeNoteTitle(p.note.title || "") === normalizeNoteTitle(title)) return;
+        const matches = p.notes.filter(note => normalizeNoteTitle(note.title || "") === normalizeNoteTitle(title));
+        if (matches.length !== 1) throw Error(matches.length ? "Multiple notes have this title." : "This linked note could not be found on this device.");
+        p.open(matches[0]);
+      }
+    });
+  }
   function onPreviewClick(e: MouseEvent) {
-    const target = e.target as Element,
-      wiki = target.closest<HTMLElement>("[data-notebook-wiki]");
-    if (wiki) {
+    const target = e.target as Element;
+    const wiki = target.closest<HTMLElement>("[data-notebook-wiki]");
+    if (wiki?.dataset.notebookWiki) {
       e.preventDefault();
-      const title =
-        wiki.dataset.notebookWiki || wiki.textContent || "";
-      void run(async () => {
-        const source = key();
-        const result = await json(
-          "/notebook/links?title=" + encodeURIComponent(title),
-        );
-        if (source === key() && result.note) p.open(result.note);
-      });
+      openWiki(wiki.dataset.notebookWiki);
       return;
+    }
+    const fragment = target.closest("a")?.getAttribute("href");
+    if (fragment === location.pathname && /^\/(?:quran\/)?notebook$/.test(fragment) &&
+        !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      p.close();
+      return;
+    }
+    if (fragment?.startsWith("#") && fragment.length > 1) {
+      const anchor = preview.querySelector<HTMLElement>("#" + CSS.escape(fragment.slice(1)));
+      if (anchor) {
+        e.preventDefault();
+        anchor.scrollIntoView({block:"center"});
+        return;
+      }
     }
     const ref = target.closest<HTMLElement>(
       "[data-notebook-reference]",
@@ -306,21 +308,9 @@ export function NoteDialog(p: Props) {
       data-note-theme={p.theme}
       aria-label="Personal note"
       onFocusOut={(e) => {
-        const surface = ".notebook-edit-body,.community-writer-format,.notebook-find-dialog,.notebook-mode-slot";
+        const surface = ".notebook-edit-body,.community-writer-format,.notebook-find-dialog";
         if (edit() && e.target instanceof Element && e.target.closest(surface) &&
           !(e.relatedTarget instanceof Element && e.relatedTarget.closest(surface))) p.tidyFootnotes();
-      }}
-      onClick={(e) => {
-        if (!edit() || beta() || !(e.target instanceof Element) || !dialog.contains(e.target)) return;
-        // A preview click enters the editor. Its bubbling click must not close it again.
-        const editingSurface = e.target.closest([
-          ".notebook-edit-body", ".notebook-note-preview", ".notebook-note-title input",
-          ".notebook-note-title button", ".community-writer-format", ".notebook-mode-slot",
-          ".reading-footnote-preview", ".notebook-help", ".notebook-frontmatter",
-          ".notebook-note-panel", ".notebook-note-tags", ".notebook-zoom",
-          "[data-note-edit-control]",
-        ].join(","));
-        if (!editingSurface) leaveEditor();
       }}
       onCancel={(e) => {
         e.preventDefault();
@@ -411,7 +401,7 @@ export function NoteDialog(p: Props) {
           class="notebook-note-panel settings-themes"
           aria-label="Note background"
         >
-          <For each={["note", "paper", "calm", "focus", "sage", "quiet"]}>
+          <For each={notebookThemes}>
             {(theme) => (
               <button
                 data-note-theme={theme}
@@ -554,17 +544,11 @@ export function NoteDialog(p: Props) {
             </Show>
             <div class="notebook-note-meta">
               <Show when={edit()}>
-                <MarkdownToolbar editTools={beta()} label="Note formatting" styleId="notebook-format-style"
+                <MarkdownToolbar editTools label="Note formatting" styleId="notebook-format-style"
                   format={(command, value) => mountedEditor?.format(command, value)}
                   help={() => { setHelpOpen(true); help.showModal(); }} />
               </Show>
               <Show when={!edit()}><NoteMetadataActions /></Show>
-              <Show when={!locked()}>
-                <button type="button" data-note-edit-control aria-pressed={beta()}
-                  onPointerEnter={() => void NoteBetaEditor.preload()} onFocus={() => void NoteBetaEditor.preload()}
-                  onClick={switchEditor}>Beta editor</button>
-              </Show>
-              <span class="notebook-mode-slot" ref={modeSlot} />
               <Show when={!edit()}>
                 <IconButton
                   label="Markdown help"
@@ -647,7 +631,7 @@ export function NoteDialog(p: Props) {
                   rows="6"
                   dir="ltr"
                   readOnly={locked()}
-                  value={header()?.[1]?.replace(/\r?\n$/, "") || ""}
+                  value={frontmatter().fields}
                   onInput={(e) => {
                     const raw = e.currentTarget.value;
                     p.update(
@@ -660,27 +644,12 @@ export function NoteDialog(p: Props) {
             </Show>
             <NumberedNoteBody>
               <Show when={edit()}>
-                <Show when={!beta()} fallback={
-                  <Show when={key()} keyed>{(_key) =>
-                    <Suspense>
-                      <NoteBetaEditor report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
-                        change={changeBody} ready={(editor, root) => { mountedEditor = editor; setBetaRoot(root); clickedCaret = undefined; }} />
-                    </Suspense>
-                  }</Show>
-                }>
-                  <NoteBodyEditor
-                    body={body()}
-                    modeSlot={modeSlot}
-                    paper={paper}
-                    caret={clickedCaret}
-                    ready={(editor) => {
-                      clickedCaret = undefined;
-                      mountedEditor = editor;
-                    }}
-                    search={searchNotes}
-                    change={changeBody}
-                  />
-                </Show>
+                <Show when={key()} keyed>{(_key) =>
+                  <Suspense>
+                    <LiveMarkdownEditor upload={uploadNoteFile} discardUpload={discardNoteUpload} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
+                      change={changeBody} ready={(editor, root) => { mountedEditor = editor; setLiveRoot(root); clickedCaret = undefined; }} />
+                  </Suspense>
+                }</Show>
               </Show>
               <Show when={!edit()}>
                 <div
@@ -701,14 +670,14 @@ export function NoteDialog(p: Props) {
               </Show>
             </NumberedNoteBody>
             <Show when={p.backlinks.length}>
-              <h4>Backlinks</h4>
-              <For each={p.backlinks}>
-                {(n) => (
-                  <button onClick={() => p.open(n)}>
-                    {n.title || n.source_title}
-                  </button>
-                )}
-              </For>
+              <nav class="notebook-backlinks" aria-label="Backlinks">
+                <h4><Icon name="link-45deg" /> Backlinks <span>{p.backlinks.length}</span></h4>
+                <ul><For each={p.backlinks}>{note =>
+                  <li><button type="button" onClick={() => p.open(note)}>
+                    <Icon name="sticky" /><bdi>{note.title || note.source_title}</bdi>
+                  </button></li>
+                }</For></ul>
+              </nav>
             </Show>
           </Show>
         </section>
@@ -782,28 +751,12 @@ export function NoteDialog(p: Props) {
                 </button>
               }
             >
-              <input
-                ref={(el) => queueMicrotask(() => el.focus())}
-                aria-label="Tags separated by spaces"
-                placeholder="Add tags separated by spaces"
-                class="form-control"
-                value={(p.note?.tags || []).join(" ")}
-                onBlur={(e) => {
-                  p.update(
-                    "tags",
-                    e.currentTarget.value
-                      .trim()
-                      .split(/[\s,]+/)
-                      .filter(Boolean),
-                  );
-                  setEditTags(false);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") e.currentTarget.blur();
-                }}
-              />
+              <NoteTagInput initial={p.note?.tags || []} inline={noteBodyTags(body(), [])}
+                notes={p.notes} signed={p.signed}
+                commit={values => { p.update("tags", values); setEditTags(false); }} />
             </Show>
           </div>
+          <Show when={noteTags().length && !locked()}><IconButton label="Rename tag" icon="pencil" onClick={() => setRenameFrom(noteTags()[0])} /></Show>
         </Show>
         <span role="status">{p.status}</span>
         <label class="notebook-zoom">
@@ -864,6 +817,9 @@ export function NoteDialog(p: Props) {
           }
         />
       </footer>
+      <Show when={renameFrom()}>{initial => <NoteTagRenameDialog initial={initial()}
+        tags={notebookTagCounts([...p.notes.filter(n => n.source_key !== p.note?.source_key), ...(p.note ? [p.note] : [])])}
+        close={() => setRenameFrom("")} rename={async (old,name) => p.setStatus(await p.renameTag(old,name))} />}</Show>
       <Show when={panel() === "dates"}>
         <div class="notebook-note-panel">
           Created {p.note?.created_at} · Updated {p.note?.updated_at}

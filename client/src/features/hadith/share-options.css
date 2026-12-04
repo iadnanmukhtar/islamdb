@@ -182,78 +182,6 @@
     font-size: 0.68rem;
   }
 }
-
-.community-short-editor [hidden] {
-  display: none !important;
-}
-.community-short-editor {
-  position: relative;
-  min-width: 0;
-  color: var(--community-ink);
-}
-.community-rich-input {
-  min-height: 5rem;
-  max-height: 45dvh;
-  overflow: auto;
-  padding: 0.75rem 0;
-  outline: none;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.community-rich-input:empty::before {
-  content: attr(data-placeholder);
-  color: var(--community-muted);
-  pointer-events: none;
-}
-.community-rich-input > p:last-child {
-  margin-bottom: 0;
-}
-.community-rich-input center [dir] {
-  text-align: center;
-}
-.community-rich-input[aria-disabled="true"] {
-  opacity: 0.6;
-}
-.community-rich-input[aria-invalid="true"] {
-  outline: 1px solid var(--bs-danger);
-}
-.community-rich-input:focus-visible {
-  box-shadow: inset 2px 0 var(--community-accent);
-  padding-inline-start: 0.6rem;
-}
-.community-composer .community-rich-input {
-  min-height: 180px;
-}
-.community-short-tools {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  align-items: center;
-  font-size: var(--ux-caption-size);
-  color: var(--community-muted);
-}
-.community-editor-mode {
-  border: 1px solid var(--community-line, var(--bs-border-color, #ccc));
-  border-radius: 0.35rem;
-  background: var(--community-paper, var(--bs-body-bg, white));
-  padding: 0.35rem 0.65rem;
-  color: var(--community-accent, var(--bs-body-color, #222));
-  font: inherit;
-  font-weight: var(--ux-emphasis-weight);
-  white-space: nowrap;
-}
-.community-editor-mode-toggle {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 2rem;
-  block-size: 2rem;
-  padding: 0;
-  font-size: 1rem;
-  line-height: 1;
-}
-.community-short-editor > .community-short-tools {
-  padding-block: 0.5rem;
-}
 .community-post-options {
   margin: 0.5rem 0;
   color: var(--community-muted);
@@ -272,21 +200,6 @@
 .share-post-label {
   font-size: 0.88rem;
   font-weight: var(--ux-heading-weight);
-}
-.share-composer .community-rich-input {
-  min-height: 9rem;
-}
-.share-composer .community-rich-input p {
-  direction: inherit;
-}
-.share-composer .community-rich-input [dir="rtl"] {
-  direction: rtl;
-}
-.share-composer .community-rich-input [dir="ltr"] {
-  direction: ltr;
-}
-.share-composer .community-rich-input em {
-  color: #185d96;
 }
 @media (max-width: 575px) {
   .ui-dialog.share-composer {

@@ -1,4 +1,6 @@
 import { inlineImage, mediaIds, mediaUrl } from "../../../../shared/notebook-media.js";
+import { linksToNote } from "../../../../shared/notebook-links.js";
+import { load as parseHtml } from "cheerio";
 import crypto from "crypto";
 import createError from "http-errors";
 import Notebook from "./UserNotebook.js";
@@ -44,6 +46,7 @@ interface DriveFile {
   appProperties?: Record<string, string>;
 }
 interface Page {
+  incompleteSearch?: boolean;
   files: DriveFile[];
   nextPageToken?: string;
 }
@@ -1166,6 +1169,45 @@ class Store {
     discoveryJobs.set(key, job);
     return job;
   }
+  async cards(versions: Map<string, string>) {
+    const folder = await this.folder();
+    this.scheduleDiscovery();
+    const mappings = await sql("SELECT source_key,file_id FROM user_notebook_drive_files WHERE user_uid=?", [this.uid]);
+    const sources = new Map<string, string>(mappings.map(row => [row.file_id, row.source_key]));
+    const keys: string[] = [];
+    const changed: { id: string; source: string }[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page: Page = (await this.request<Page>("drive/v3/files", {params: {
+        q: `'${folder}' in parents and trashed=false`,
+        fields: "nextPageToken,incompleteSearch,files(id,version,mimeType,appProperties)",
+        pageSize: 1000, pageToken,
+      }})).data;
+      if (page.incompleteSearch) throw createError(503, "Drive returned an incomplete notebook listing. Please retry.");
+      for (const file of page.files) {
+        const source = sources.get(file.id);
+        if (!source || file.mimeType !== "text/markdown" || file.appProperties?.source_hash !== sourceHash(source)) continue;
+        keys.push(source);
+        if (versions.get(file.id) !== file.version) changed.push({id: file.id, source});
+      }
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+
+    const notes = [];
+    let skipped = 0;
+    for (let i = 0; i < changed.length; i += 5) {
+      const batch = await Promise.all(changed.slice(i, i + 5).map(async ({id, source}) => {
+        try { return publicNote(await this.read(id, source)); }
+        catch (error) {
+          if (![400, 404, 409, 422].includes(statusCode(error))) throw error;
+          skipped++;
+          return null;
+        }
+      }));
+      notes.push(...batch.filter(note => note !== null));
+    }
+    return {keys, notes: await notebookIntro.resolve(notes), skipped};
+  }
   async all(partial?: { skipped?: number }) {
     if (partial) partial.skipped = 0;
     await this.folder();
@@ -1464,13 +1506,19 @@ async function list(uid: string, offset = 0, query = "", tag = "") {
   };
 }
 async function tagList(uid: string) {
-  const counts = new Map<string, number>();
-  for (const note of await (await clientFor(uid)).all({}))
-    for (const tag of new Set(note.hashtags.map(Notebook.normalizeSearch)))
-      counts.set(tag, (counts.get(tag) || 0) + 1);
-  return [...counts]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([tag, count]) => ({ tag, count }));
+  const counts = new Map<string, {tag: string; count: number}>();
+  for (const note of await (await clientFor(uid)).all({})) {
+    const seen = new Set<string>();
+    for (const tag of note.hashtags) {
+      const key = Notebook.normalizeSearch(tag);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const entry = counts.get(key);
+      if (entry) entry.count++;
+      else counts.set(key, {tag, count: 1});
+    }
+  }
+  return [...counts.values()].sort((a,b) => a.tag.localeCompare(b.tag));
 }
 async function links(uid: string, query = "", title?: string) {
   if (
@@ -1510,6 +1558,19 @@ async function links(uid: string, query = "", title?: string) {
       .slice(0, 20)
       .map((note) => ({ title: note.title, source_key: note.source_key })),
   };
+}
+async function backlinks(uid: string, source: unknown, title: string, origin: string) {
+  const key = Notebook.key(source);
+  if (title.length > 500) throw createError(400, "Invalid note title.");
+  const partial = { skipped: 0 };
+  const all = await (await clientFor(uid)).all(partial);
+  const uniqueTitle = all.some(n => n.source_key !== key && normalizeTitle(n.title) === normalizeTitle(title)) ? "" : title;
+  const matches = all.filter(n => {
+    if (n.source_key === key || !n.html.includes("href=")) return false;
+    const $ = parseHtml(n.html, null, false);
+    return $("a[href]").toArray().some(a => linksToNote(a.attribs.href, a.attribs["data-notebook-wiki"] ?? null, key, uniqueTitle, origin));
+  });
+  return { notes: await notebookIntro.resolve(matches.map(n => publicNote(n)!)), skipped: partial.skipped };
 }
 async function related(uid: string, source: unknown) {
   Notebook.key(source);
@@ -1666,7 +1727,9 @@ export default {
   list,
   status,
   stats,
+  cards: async (uid: string, versions: Map<string, string>) => (await clientFor(uid)).cards(versions),
   tagList,
+  backlinks,
   links,
   related,
   exportZip,

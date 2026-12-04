@@ -1,3 +1,4 @@
+import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { SourceLookup } from "./source-lookup";
 import { ReferencePicker } from "./reference-picker";
 import {
@@ -290,12 +291,8 @@ export function ActionEditor(p: {
                             />
                           }
                         >
-                          <textarea
-                            value={values()[f.key] || ""}
-                            dir="auto"
-                            disabled={busy() || saved()}
-                            onInput={(e) => update(f, e.currentTarget.value)}
-                          />
+                            <PublishingMarkdown plainText={!a.op.startsWith("newCommentary.")} label={f.label} value={values()[f.key] || ""} change={v => update(f, v)}
+                              disabled={busy() || saved()} lang={a.op.endsWith(".en") ? "en" : "ar"} />
                         </Show>
                       }
                     >

@@ -49,18 +49,18 @@ for (const width of [390, 1440]) {
     await page.getByRole("button", {name:"Passage actions",exact:true}).first().click();
     await trigger.click();
     const panel = page.getByRole("dialog", { name: "Edit hadith", exact: true });
-    await expect(panel.getByLabel("English text", {exact:true})).toHaveValue("English source");
+    await expect(panel.getByLabel("English text", {exact:true})).toHaveText("English source");
     const arabic = panel.getByLabel("Arabic text", {exact:true});
     await expect(arabic).toHaveAttribute("dir", "rtl");
     await arabic.fill("نص جديد");
     const footnote = panel.getByLabel("English footnotes", {exact:true});
     await expect(panel.getByRole("combobox")).toHaveCount(0);
     await footnote.fill("Source note");
-    await expect(arabic).toHaveValue("نص جديد");
+    await expect(arabic).toHaveText("نص جديد");
     await panel.getByRole("button", { name: "Save" }).click();
     await expect(panel.getByRole("alert")).toContainText("Another editor");
-    await expect(arabic).toHaveValue("نص جديد");
-    await expect(footnote).toHaveValue("Source note");
+    await expect(arabic).toHaveText("نص جديد");
+    await expect(footnote).toHaveText("Source note");
     const box = await panel.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
@@ -68,7 +68,7 @@ for (const width of [390, 1440]) {
     await expect(panel).toHaveCount(0);
     await page.getByRole("button", {name:"Passage actions",exact:true}).first().click();
     await trigger.click();
-    await expect(panel.getByLabel("Arabic text", {exact:true})).toHaveValue("النص");
+    await expect(panel.getByLabel("Arabic text", {exact:true})).toHaveText("النص");
     expect(saves).toBe(1);
   });
 }
@@ -176,7 +176,7 @@ for (const width of [390, 1440]) {
     await expect(active.getByRole("textbox")).toBeFocused();
     await expect(active.getByRole("button",{name:"Switch to Markdown editing"})).toBeVisible();
     await active.getByRole("button",{name:"Switch to Markdown editing"}).click();
-    await expect(active.locator("textarea")).toBeVisible();
+    await expect(active.getByRole("textbox")).toBeFocused();
     await active.getByRole("button",{name:"Switch to formatted editing"}).click();
     await expect(article.locator(".content-editor-panel")).toHaveCount(0);
     const editingBox = await region.boundingBox();
@@ -419,7 +419,7 @@ test("al-Ayni's Bukhari 3385 editor recovers from a busy database and keeps an u
   await english.fill("Edited source");
   await dialog.getByRole("button", {name: "Save", exact: true}).click();
   await expect(dialog.getByRole("alert")).toContainText("temporarily unavailable");
-  await expect(english).toHaveValue("Edited source");
+  await expect(english).toHaveText("Edited source");
   expect(writes).toBe(1);
   await dialog.getByRole("button", {name: "Save", exact: true}).click();
   await expect(dialog).toHaveCount(0);

@@ -2,7 +2,7 @@ import { mediaId } from "../../../shared/notebook-media";
 import { renderAyahMarkers } from "../../../shared/ayah-markers";
 import { Show } from "solid-js";
 import MarkdownIt from "markdown-it";
-import { Marked } from "marked";
+import { Marked, Renderer } from "marked";
 import sanitize from "sanitize-html";
 // Older saved previews include quoted headings and their generated TOC links.
 function normalizeCachedQuoteHeadings(value: string) {
@@ -92,6 +92,10 @@ export function html(value: string, article = false, privateNote = false, underT
 // Match the emphasis convention used by Community and notebook Markdown.
 export const sourceMarkdown = new Marked({
   renderer: {
+    text(token) {
+      if (("tokens" in token && token.tokens) || !/\p{Script_Extensions=Arabic}/u.test(token.text)) return false;
+      return Renderer.prototype.text.call(this, token).replace(arabicRuns, '<span lang="ar">$&</span>');
+    },
     em({ raw, tokens }) {
       const tag = raw.startsWith("_") ? "i" : "em";
       return `<${tag} class="${tag === "i" ? "source-italic" : "source-prophetic-speech"}">${this.parser.parseInline(tokens)}</${tag}>`;
@@ -109,12 +113,7 @@ export function Markdown(p: { text?: string; arabic?: boolean; preserveLines?: b
     </Show>
   );
 }
-export function isCitation(ref: string) {
-  return /^\/?(?:[\w.-]+:[\w.:-]+|(?:sharh|quran)\/[\w.:/-]+)$/.test(ref);
-}
-export function citationUrl(ref: string) {
-  return "/" + ref.replace(/^\//, "");
-}
+export { citationUrl, isCitation } from "../../../shared/notebook-links";
 const escapeHtml = new MarkdownIt().utils.escapeHtml;
 const arabicRuns = /[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu;
 export function arabicRunsHtml(text: string) {

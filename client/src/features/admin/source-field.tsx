@@ -1,12 +1,12 @@
-import { For, Show, onMount } from "solid-js";
-import { shortcuts } from "../community/share-formatting";
+import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
+import { For, Show } from "solid-js";
 
 const formats = [
-  ["type-bold", "Bold", "**"],
-  ["type-italic", "Emphasis", "_"],
-  ["quote", "Prophetic speech", "*"],
-  ["link-45deg", "Link", "link"],
-  ["journal-text", "Inline footnote", "note"],
+  ["type-bold", "Bold", "bold"],
+  ["type-italic", "Emphasis", "italic"],
+  ["quote", "Prophetic speech", "propheticSpeech"],
+  ["link-45deg", "Link", "sourceLink"],
+  ["journal-text", "Inline footnote", "inlineFootnote"],
 ];
 export function SourceField(p: {
   field: string;
@@ -15,42 +15,11 @@ export function SourceField(p: {
   disabled: boolean;
   change: (text: string) => void;
 }) {
-  let area!: HTMLTextAreaElement;
+  let editor: MarkdownControls | undefined;
+  const label = () => [english() ? "English" : "Arabic", p.groupLabel?.toLowerCase()].filter(Boolean).join(" ");
   const english = () => p.field.endsWith("_en");
   const prose = () =>
     /^(body|intro|text|footnotes?|note)(?:_en)?$/.test(p.field);
-  onMount(() =>
-    shortcuts.install(
-      area,
-      () => prose() && !p.disabled,
-      () => {},
-    ),
-  );
-  function format(mark: string) {
-    const { value, selectionStart: start, selectionEnd: end } = area;
-    let edit = shortcuts.replacement(value, start, end, mark);
-    if (mark === "link" || mark === "note") {
-      const selected = value.slice(start, end);
-      const text =
-        mark === "link"
-          ? "[" + selected + "](https://)"
-          : "^[" + selected + "]";
-      edit = {
-        start,
-        end,
-        text,
-        selectStart: start + (mark === "link" ? selected.length + 3 : 2),
-        selectEnd: start + text.length - 1,
-      };
-    }
-    if (!edit) return;
-    area.focus({preventScroll:true});
-    area.setSelectionRange(edit.start, edit.end);
-    if (!document.execCommand("insertText", false, edit.text))
-      area.setRangeText(edit.text, edit.start, edit.end, "end");
-    area.setSelectionRange(edit.selectStart, edit.selectEnd);
-    p.change(area.value);
-  }
   return (
     <span class="content-editor-field">
       <span class="content-editor-bar">
@@ -66,7 +35,7 @@ export function SourceField(p: {
                   aria-label={label}
                   disabled={p.disabled}
                   onPointerDown={(e) => e.preventDefault()}
-                  onClick={() => format(mark)}
+                  onClick={() => editor?.format(mark)}
                 >
                   <i class={"bi bi-" + icon} />
                 </button>
@@ -75,15 +44,8 @@ export function SourceField(p: {
           </span>
         </Show>
       </span>
-      <textarea
-        ref={area}
-        aria-label={[english() ? "English" : "Arabic", p.groupLabel?.toLowerCase()].filter(Boolean).join(" ")}
-        lang={english() ? "en" : "ar"}
-        dir={english() ? "ltr" : "rtl"}
-        value={p.value}
-        disabled={p.disabled}
-        onInput={(e) => p.change(e.currentTarget.value)}
-      />
+        <PublishingMarkdown plainText={!prose()} label={label()} value={p.value} change={p.change} disabled={p.disabled}
+          lang={english() ? "en" : "ar"} dir={english() ? "ltr" : "rtl"} controls={controls => editor = controls} />
     </span>
   );
 }

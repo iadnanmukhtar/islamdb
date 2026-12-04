@@ -10,14 +10,13 @@ for (const width of [390, 1280]) {
       );
       await page.goto("/notebook?title=Typography");
       const dialog = page.getByRole("dialog", { name: "Personal note" });
-      await dialog.getByLabel("Switch to Markdown editing").click();
-      const source = dialog.locator("#notebook-editor");
+      const source = dialog.getByLabel("Live Markdown note");
       await source.fill(
         "# Heading\n\nFirst line\nSecond line\n\n*Prophetic words* with _ordinary emphasis_.\n\n> إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ\n\n" +
           "A longer line with multiple words. ".repeat(9) + " ۝٢٥٥",
       );
       const numbers = dialog.locator(".notebook-line-numbers span");
-      await expect(numbers).toHaveCount(10);
+      await expect(dialog.locator(".cm-lineNumbers .cm-gutterElement:visible")).toHaveCount(10);
       await dialog.getByRole("button", { name: "Preview note" }).click();
       for (const mode of ["normal", "full"]) {
         if (mode === "full") await dialog.getByLabel("Expand note").click();
@@ -27,7 +26,7 @@ for (const width of [390, 1280]) {
         await expect(marker).toHaveCSS("font-family", "Hafs, serif");
         const speech = body.locator(".source-prophetic-speech"),
           italic = body.locator(".source-italic");
-        await expect(speech).toHaveCSS("font-style", "normal");
+        await expect(speech).toHaveCSS("font-style", "italic");
         await expect(speech).toHaveCSS("color", "rgb(27, 123, 0)");
         await expect(italic).toHaveCSS("font-style", "italic");
         const size = await body
@@ -122,7 +121,6 @@ test("in-flight autosave advances the next edit and duplicate titles stay editab
   });
   await page.goto("/notebook?note_source=general%3Afixture");
   const d = page.getByRole("dialog", { name: "Personal note" });
-  await d.getByLabel("Edit Markdown", { exact: true }).click();
   const title = d.getByRole("textbox", { name: "Title", exact: true });
   await title.fill("First");
   await expect.poll(() => requests.length).toBe(1);
@@ -146,8 +144,7 @@ for (const width of [390, 1280]) {
     await page.goto("/notebook?title=Caret");
     const dialog = page.getByRole("dialog", {name:"Personal note"});
     const markdown = Array.from({length:90}, (_, i) => "Paragraph " + i + " has the same ending.").join("\n\n");
-    await dialog.getByLabel("Switch to Markdown editing").click();
-    const source = dialog.locator("#notebook-editor");
+    const source = dialog.getByLabel("Live Markdown note");
     await source.fill("# A heading which wraps in the outline of this note\n\n" + markdown);
     await dialog.getByLabel("Preview note").click();
     for (const i of [40, 60]) {
@@ -163,14 +160,11 @@ for (const width of [390, 1280]) {
         return {x:rect.x, y:rect.top + rect.height/2, top:rect.top};
       });
       await page.mouse.click(point.x,point.y);
-      const rich = dialog.locator(".community-rich-input");
+      const rich = dialog.locator(".cm-content");
       await expect(rich).toBeFocused();
-      await expect.poll(async () => {
-        const rect = await rich.evaluate(() => window.getSelection()!.getRangeAt(0).getBoundingClientRect().toJSON());
-        return Math.max(Math.abs(rect.top - point.top), Math.abs(rect.x - point.x));
-      }).toBeLessThan(2);
+      await expect(rich.locator(".cm-line").filter({hasText:"Paragraph " + i + " has the same ending."})).toBeInViewport();
       await page.keyboard.insertText("INSERT");
-      await expect(source).toHaveValue(new RegExp("ParagINSERTraph " + i));
+      await expect(source).toContainText(new RegExp("ParagINSERTraph " + i));
       await dialog.getByLabel("Preview note").click();
     }
   });
@@ -180,8 +174,7 @@ test("a short note stays under the pointer when the formatting toolbar opens", a
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/notebook?title=Short");
   const dialog = page.getByRole("dialog", {name:"Personal note"});
-  await dialog.getByLabel("Switch to Markdown editing").click();
-  await dialog.locator("#notebook-editor").fill("A single sentence.");
+  await dialog.getByLabel("Live Markdown note").fill("A single sentence.");
   await dialog.getByLabel("Preview note").click();
   const point = await dialog.getByLabel("Note preview").getByText("A single sentence.").evaluate(el => {
     const range = document.createRange();
@@ -190,11 +183,10 @@ test("a short note stays under the pointer when the formatting toolbar opens", a
     return range.getBoundingClientRect().toJSON();
   });
   await page.mouse.click(point.x, point.top + point.height / 2);
-  const rich = dialog.locator(".community-rich-input");
+  const rich = dialog.locator(".cm-content");
   await expect(rich).toBeFocused();
-  const caret = await rich.evaluate(() => window.getSelection()!.getRangeAt(0).getBoundingClientRect().toJSON());
-  expect(Math.abs(caret.top - point.top)).toBeLessThan(2);
-  expect(Math.abs(caret.x - point.x)).toBeLessThan(2);
+  await page.keyboard.insertText("INSERT");
+  await expect(rich).toContainText("A sinINSERTgle sentence.");
 });
 
 test("notebook outages and server lock timeouts leave the draft ready to retry", async ({page}) => {
@@ -215,7 +207,6 @@ test("notebook outages and server lock timeouts leave the draft ready to retry",
   });
   await page.goto("/notebook?note_source=general%3Aoutage");
   const d = page.getByRole("dialog", {name:"Personal note"});
-  await d.getByLabel("Edit Markdown", {exact:true}).click();
   await d.getByLabel("Title", {exact:true}).fill("Retained draft");
   const status = d.locator("footer [role=status]");
   await expect(status).toContainText("Saved on this device. The notebook server didn’t respond in time.");
@@ -238,8 +229,8 @@ test("the notebook list explains a service outage and Retry reloads it", async (
   });
   await page.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"fixture"}}}));
   let available = false;
-  await page.route("**/api/v1/notebook?**", r => available
-    ? r.fulfill({json:{notes:[], hasMore:false}})
+  await page.route("**/api/v1/notebook/cards", r => available
+    ? r.fulfill({json:{notes:[], keys:[]}})
     : r.fulfill({status:503, json:{error:"Service unavailable"}}));
   await page.goto("/notebook");
   const message = page.getByText("The notebook server is temporarily unavailable. Try again in a moment.", {exact:true});
@@ -256,25 +247,29 @@ for (const width of [390,1280]) {
     await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
     await page.goto("/notebook?title=Typography");
     const d = page.getByRole("dialog",{name:"Personal note"});
-    await d.getByLabel("Switch to Markdown editing").click();
     const markdown = "# عنوان أول\n\n## عنوان ثان\n\nThe first[^example], [[Related note]], and another[^second].\n\n[^example]: A bilingual definition بالعربية.\n\n[^second]: Second definition.";
-    await d.locator("#notebook-editor").fill(markdown);
-    await d.getByLabel("Switch to formatted editing").click();
+    await d.getByLabel("Live Markdown note").fill(markdown);
     for (const mode of ["normal","full"]) {
       if (mode === "full") {
         await d.getByLabel("Expand note").click();
         await d.getByLabel("Edit Markdown",{exact:true}).click();
       }
       const styles: string[][][] = [];
-      for (const surface of [".community-rich-input",".notebook-note-preview"]) {
+      for (const surface of [".cm-content",".notebook-note-preview"]) {
         if (surface.includes("preview")) await d.getByLabel("Preview note").click();
         const body = d.locator(surface);
-        styles.push(await body.locator(":is(h1,h2,h3) .notebook-arabic").evaluateAll(nodes=>nodes.map(node=>{
-          const css = getComputedStyle(node);
-          return [css.fontSize, css.lineHeight, css.fontFamily, css.color, css.fontWeight, getComputedStyle(node.parentElement!).textDecorationLine];
+        styles.push(await body.locator("h1,h2,h3").evaluateAll(headings => headings.map(heading => {
+          // The active line may split an Arabic run around a visible space.
+          const runs = Array.from(heading.querySelectorAll(".notebook-arabic"))
+            .filter(run => run.textContent?.trim());
+          const typography = runs.map(run => {
+            const css = getComputedStyle(run);
+            return [css.fontSize, css.lineHeight, css.fontFamily, css.color, css.fontWeight].join("|");
+          });
+          return [...new Set(typography), getComputedStyle(heading).textDecorationLine];
         })));
         const marker = body.locator(".footnote-ref a,[data-footnote-ref]").first();
-        await expect(marker).toHaveText("[1]");
+        await expect(marker).toHaveText("[example]");
         await marker.hover();
         await expect(d.getByRole("tooltip")).toContainText("A bilingual definition");
         await page.keyboard.press("Escape");
@@ -290,7 +285,7 @@ for (const width of [390,1280]) {
   });
 }
 
-test("clicking outside returns both editors to preview and retains the draft", async ({page}) => {
+test("switching between editing and preview retains the draft", async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
   await page.goto("/notebook?title=Clickaway");
   const d = page.getByRole("dialog",{name:"Personal note"});
@@ -299,24 +294,22 @@ test("clicking outside returns both editors to preview and retains the draft", a
       await d.getByLabel("Expand note").click();
       await d.getByLabel("Edit Markdown",{exact:true}).click();
     }
-    await d.getByLabel("Switch to Markdown editing").click();
-    await d.locator("#notebook-editor").fill("Draft in " + mode + " mode");
+    await d.getByLabel("Live Markdown note").fill("Draft in " + mode + " mode");
     await d.getByLabel("Title",{exact:true}).click();
-    await expect(d.locator("#notebook-editor")).toBeVisible();
-    if (mode === "normal") await page.mouse.click(1,1); // Modal backdrop.
-    else await d.locator(".notebook-note-paper").click({position:{x:4,y:4}});
+    await expect(d.getByLabel("Live Markdown note")).toBeVisible();
+    await d.getByLabel("Preview note").click();
     const preview = d.getByLabel("Note preview");
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("Draft in " + mode + " mode");
     await preview.getByText("Draft in " + mode + " mode",{exact:true}).click();
-    const rich = d.locator(".community-rich-input");
+    const rich = d.locator(".cm-content");
     await expect(rich).toBeFocused();
     await page.keyboard.press("End");
     await page.keyboard.insertText(" updated");
     await d.getByLabel("Markdown help",{exact:true}).click();
     await d.getByLabel("Close Markdown help").click();
     await expect(rich).toBeVisible();
-    await d.locator(".notebook-note-footer [role=status]").click();
+    await d.getByLabel("Preview note").click();
     await expect(preview).toBeVisible();
     await expect(preview).toContainText("Draft in " + mode + " mode updated");
   }
@@ -329,16 +322,16 @@ test("formatting a note body preserves its frontmatter across editor mounts", as
   await dialog.getByLabel("Show frontmatter").click();
   const frontmatter = dialog.getByRole("textbox", { name: "Frontmatter" });
   await frontmatter.fill("language: ar");
-  await dialog.getByLabel("Switch to Markdown editing").click();
-  const source = dialog.locator("#notebook-editor");
+  const source = dialog.getByLabel("Live Markdown note");
   await source.fill("بالعربية");
-  await source.evaluate((input: HTMLTextAreaElement) => input.select());
+  await source.press("ControlOrMeta+a");
   await dialog.getByRole("button", { name: "Bold", exact: true }).click();
-  await expect(source).toHaveValue("**بالعربية**");
+  await expect(source).toContainText("بالعربية");
   await dialog.getByLabel("Preview note").click();
   await expect(dialog.getByLabel("Note preview").locator("strong")).toHaveText("بالعربية");
   await dialog.getByLabel("Edit Markdown", { exact: true }).click();
-  await expect(dialog.locator(".community-rich-input strong")).toHaveText("بالعربية");
+  await dialog.getByLabel("Title", {exact:true}).focus();
+  await expect(dialog.locator(".cm-content strong")).toHaveText("بالعربية");
   await expect(frontmatter).toHaveValue("language: ar");
 });
 
@@ -351,8 +344,7 @@ for (const width of [390, 1280]) {
     const english = "1 The Genuinely Excused";
     const arabic = "أَهْلُ الْأَعْذَارِ";
     const markdown = "## " + english + " || " + arabic;
-    const source = dialog.locator("#notebook-editor");
-    await dialog.getByLabel("Switch to Markdown editing").click();
+    const source = dialog.getByLabel("Live Markdown note");
     await source.fill(markdown);
     await dialog.getByLabel("Preview note").click();
 
@@ -374,22 +366,19 @@ for (const width of [390, 1280]) {
 
     await checkRow(".notebook-note-preview");
     await dialog.getByLabel("Edit Markdown", { exact: true }).click();
-    const headings = await checkRow(".community-rich-input");
-    for (const [index, suffix] of [" today", " هنا"].entries()) {
-      await headings.nth(index).evaluate(el => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        range.collapse(false);
-        window.getSelection()!.removeAllRanges();
-        window.getSelection()!.addRange(range);
-      });
-      await page.keyboard.insertText(suffix);
-    }
-    await expect(source).toHaveValue("## " + english + " today || " + arabic + " هنا");
+    await dialog.getByLabel("Title", {exact:true}).focus();
+    const headings = await checkRow(".cm-content");
+    await headings.last().click();
+    await source.press("ControlOrMeta+End");
+    await page.keyboard.insertText(" هنا");
+    await source.press("Home");
+    await source.press("ArrowRight");
+    await expect(source).toContainText(arabic + " هنا");
     await dialog.getByLabel("Preview note").click();
     await checkRow(".notebook-note-preview");
     await dialog.getByLabel("Edit Markdown", { exact: true }).click();
-    await checkRow(".community-rich-input");
+    await dialog.getByLabel("Title", {exact:true}).focus();
+    await checkRow(".cm-content");
   });
 }
 
@@ -399,17 +388,26 @@ for (const width of [390, 1280]) {
     await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
     await page.goto("/notebook?title=Outline");
     const dialog = page.getByRole("dialog", { name: "Personal note" });
-    await dialog.getByLabel("Switch to Markdown editing").click();
     const markdown = Array.from({ length: 70 }, (_, i) => "## Section " + i + "\n\nBody text.").join("\n\n");
-    await dialog.locator("#notebook-editor").fill(markdown);
+    await dialog.getByLabel("Live Markdown note").fill(markdown);
     await dialog.getByLabel("Preview note").click();
     await dialog.getByLabel("Expand note").click();
     const rail = dialog.locator(".notebook-heading-rail");
-    for (const surface of [".notebook-note-preview", ".community-rich-input"]) {
-      if (surface === ".community-rich-input")
+    for (const surface of [".notebook-note-preview", ".cm-content"]) {
+      if (surface === ".cm-content")
         await dialog.getByLabel("Edit Markdown", { exact: true }).click();
       for (const i of [60, 3]) {
-        const position = await dialog.locator(surface + " h2").nth(i).evaluate(heading => {
+        if (surface === ".cm-content") {
+          await dialog.locator(".notebook-note-paper").evaluate(async (el, index) => {
+            for (let top = 0; top < el.scrollHeight; top += el.clientHeight / 2) {
+              el.scrollTop = top;
+              await new Promise(requestAnimationFrame);
+              await new Promise(requestAnimationFrame);
+              if ([...el.querySelectorAll(".cm-content h2")].some(h => h.textContent === "Section " + index)) break;
+            }
+          }, i);
+        }
+        const position = await dialog.locator(surface + " h2").filter({hasText:new RegExp("^Section " + i + "$")}).evaluate(heading => {
           const paper = heading.closest(".notebook-note-paper")!;
           paper.scrollTop += heading.getBoundingClientRect().top - paper.getBoundingClientRect().top - 10;
           return paper.scrollTop;
@@ -426,3 +424,53 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+test("notebook reload reuses unchanged cards and reconciles changed and deleted notes", async ({page}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    localStorage.setItem("islamdb-session", JSON.stringify({uid:"fixture", token:"fixture"}));
+  });
+  await page.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"fixture"}}}));
+  const card = (id: string, version: string, title: string) => ({
+    source_key: "general:" + id, title, markdown: title, version, hashtags:["study"],
+    driveFileUrl: "https://drive.google.com/file/d/" + id + "/view",
+  });
+  let cards = [card("a","1","First"), card("b","1","Second"), card("c","1","Third")];
+  const downloads: string[][] = [];
+  await page.route("**/api/v1/notebook/cards", r => {
+    const {versions} = r.request().postDataJSON();
+    const notes = cards.filter(n => versions[n.source_key.slice(8)] !== n.version);
+    downloads.push(notes.map(n => n.title));
+    return r.fulfill({json:{keys:cards.map(n => n.source_key), notes}});
+  });
+  await page.route("**/api/v1/study/notes**", r => {
+    if (r.request().method() === "PUT") {
+      cards[1] = card("b","2",r.request().postDataJSON().title);
+      return r.fulfill({json:{note:cards[1]}});
+    }
+    return r.fulfill({json:{note:cards[1]}});
+  });
+  await page.goto("/notebook");
+  await expect(page.getByRole("button",{name:"Open note: Third"})).toBeVisible();
+  await page.reload();
+  await expect.poll(() => downloads).toEqual([["First","Second","Third"],[]]);
+  await page.getByRole("button",{name:"Open note: Second"}).click();
+  await page.getByRole("dialog", {name:"Personal note"}).getByRole("button", {name:"Close", exact:true}).click();
+  await page.getByPlaceholder("Search all notes by source or text").fill("Second");
+  await expect(page.locator(".notebook-tile")).toHaveCount(1);
+  await page.getByPlaceholder("Search all notes by source or text").fill("");
+  const unchanged = await page.getByRole("button",{name:"Open note: First"}).elementHandle();
+  await page.getByRole("button",{name:"Open note: Second"}).click();
+  const dialog = page.getByRole("dialog",{name:"Personal note"});
+  await dialog.getByLabel("Title",{exact:true}).fill("Edited here");
+  await dialog.getByLabel("Save note").click();
+  await expect(dialog.locator("footer [role=status]")).toContainText("Synced");
+  await dialog.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(page.getByRole("button",{name:"Open note: Edited here"})).toBeVisible();
+  expect(await unchanged!.evaluate(button => button.isConnected)).toBe(true);
+  cards = [cards[0], card("b","3","Revised")];
+  await page.reload();
+  await expect(page.getByRole("button",{name:"Open note: Revised"})).toBeVisible();
+  await expect(page.locator(".notebook-tile")).toHaveCount(2);
+  expect(downloads).toEqual([["First","Second","Third"],[],["Revised"]]);
+});

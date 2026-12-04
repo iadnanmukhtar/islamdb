@@ -120,6 +120,7 @@ for (const width of [390, 1440]) {
         });
       await profile.getByRole("button", { name: "Apply crop" }).click();
       await profile.getByLabel("Bio", { exact: true }).fill("A new bio");
+      await expect(profile.locator(".publishing-markdown .cm-gutters")).toHaveCount(0);
       await profile.getByRole("button", { name: "Save profile" }).click();
       await expect(page.getByText("A new bio", { exact: true })).toBeVisible();
       await page.reload();
@@ -166,9 +167,17 @@ for (const width of [390, 1440]) {
       await page
         .getByRole("button", { name: "Switch to Markdown editing" })
         .click();
-      await page
-        .getByRole("textbox", { name: "Post text" })
-        .fill("A new reflection");
+      const post = page.getByRole("textbox", { name: "Post text" });
+      await post.fill("a a");
+      await post.press("ControlOrMeta+f");
+      const find = page.getByRole("dialog", {name:"Find and replace"});
+      await find.getByLabel("Find", {exact:true}).fill("a");
+      await find.getByLabel("Replace with").fill("x".repeat(5001));
+      await find.getByRole("button", {name:"Replace all"}).click();
+      await expect(find.getByRole("status")).toHaveText("Replacement could not be applied.");
+      await find.getByRole("button", {name:"Close find and replace"}).click();
+      await expect(post).toHaveText("a a");
+      await post.fill("A new reflection");
       await page.getByRole("button", { name: "Post", exact: true }).click();
       const saving = page
         .getByRole("dialog")
@@ -302,7 +311,8 @@ test("A wall appends cursor pages, groups activity, and keeps a reply attached t
   const field = thread.getByRole("textbox", { name: "Write a reply" });
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const fieldBox = (await field.boundingBox())!;
+    const fieldBox = (await thread.locator(".publishing-markdown").boundingBox())!;
+    await expect(field).toBeVisible();
     const threadBox = (await thread.boundingBox())!;
     expect(fieldBox.width).toBeCloseTo(threadBox.width, 0);
     expect((await thread.getByRole("button", { name: "Post", exact: true }).boundingBox())!.y)

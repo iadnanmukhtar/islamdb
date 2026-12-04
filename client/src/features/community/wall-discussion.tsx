@@ -35,7 +35,7 @@ export function WallDiscussion(p: { item: Row; signed: boolean; detailCount?: (c
     } catch(e){setStatus((e as Error).message);}
     finally {setBusy(false);}
   }
-  let textarea: HTMLTextAreaElement | undefined;
+  let textarea: HTMLElement | undefined;
   const blog =
     p.item.blogCommentSlug &&
     "/blog-comments/" + encodeURIComponent(p.item.blogCommentSlug);

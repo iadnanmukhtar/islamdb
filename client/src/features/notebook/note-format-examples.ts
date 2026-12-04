@@ -29,14 +29,14 @@ export const formatTopics: FormatTopic[] = [
     {name:"Private text", source:"%% Check this date %%\n\n%%\nDraft translation.\nVerify the source.\n%%",hint:"These annotations appear in your own note and downloaded Markdown. Sharing and printing omit them."}
   ]},
   {name:"Lists & quotations", icon:"quote", examples:[
-    {name:"Bullets and nested lists", source:"- Sources\n  - Primary texts\n  - Commentaries\n- Further reading",hint:"Asterisks (*) and plus signs (+) also start bullets. Align continuation text beneath its parent item."},
-    {name:"Numbered and mixed lists", source:"3. Read the passage\n4. Compare translations\n   - Record differences",hint:"The first number sets the starting value. You can also use 1) and 2)."},
+    {name:"Bullets and nested lists", source:"- Sources\n  - Primary texts\n  - Commentaries\n- Further reading",hint:"Asterisks (*) and plus signs (+) also start bullets. Indent a child bullet or continuation by two spaces. Tab inserts spaces; Shift+Tab outdents. Press Escape then Tab to leave the editor."},
+    {name:"Numbered and mixed lists", source:"3. Read the passage\n4. Compare translations\n   - Record differences",hint:"The first number sets the starting value. Align children under the parent text: three spaces after 1. and four after 10. The same rule applies to 1) and 10)."},
     {name:"Tasks", source:"- [x] Read the chapter\n- [ ] Review the notes"},
     {name:"Quotations and quoted headings", source:"> ## Commentary\n> A passage under discussion.\n>\n> > A quotation within it.\n>\n> - Supporting point",hint:"A heading inside a quotation changes its size and stays outside the note outline."},
     {name:"Callouts", source:"> [!NOTE] Source detail\n> Compare the two editions.\n\n> [!TIP] Reading tip\n> Start with the shorter account.",hint:"Other callout types include IMPORTANT, WARNING, CAUTION, DANGER, ERROR and SUCCESS. The {.callout} marker also styles a quotation."}
   ]},
   {name:"Arabic & parallel text", icon:"text-center", examples:[
-    {name:"Bilingual columns", source:"النَّصُّ العَرَبِيُّ || English translation\n## الفَصْل || Chapter",hint:"Place two pipes between columns. A heading in the first column sets the level for both."},
+    {name:"Bilingual columns", source:"النَّصُّ العَرَبِيُّ || English translation\n## الفَصْل || Chapter",hint:"Separate the two texts with two pipes. English appears on the left and Arabic on the right in either source order. A heading at the start of the line sets the level for both."},
     {name:"Arabic emphasis and ayah markers", source:"**عَرَبِيّ** · _عَرَبِيّ_ · ==عَرَبِيّ== · ۝٢٥٥"},
     {name:"Explicit direction and centering", source:'<p dir="rtl">نَصٌّ عَرَبِيٌّ</p>\n\n<center>Translation</center>',hint:'Use dir="ltr" for a left-to-right block.'}
   ]},
@@ -45,21 +45,21 @@ export const formatTopics: FormatTopic[] = [
     {name:"Reusable reference links", source:'[Read the source][edition] · [edition][] · [edition]\n\n[edition]: https://example.org "Edition"'},
     {name:"Internal note links", source:"[[Reading list]] · [[Reading list|My sources]]",hint:"Type two opening brackets and part of a note title to see matching notes."},
     {name:"Scripture references", source:"bukhari:1\n\nquran:17:18-20",hint:"In a note, use the expand icon or press Enter after a reference on its own line to insert the Arabic, translation and citation. Use ![[quran:1:1]] for an embedded citation."},
-    {name:"Named and repeated footnotes", source:"A reading[^1] and its variant[^1].\n\n[^1]: Compare both editions.\n\n    A second paragraph.",hint:"Type definitions anywhere. Preview and print collect them below the text. The beta editor tidies numbering when you leave editing or save. Arabic digits such as [^١] also work."},
+    {name:"Named and repeated footnotes", source:"A reading[^edition] and its variant[^edition].\n\n[^edition]: Compare both editions.\n\n    A second paragraph.",hint:"Type definitions anywhere. Preview and print collect them below the text. Named labels stay as written. The live Markdown editor tidies numeric labels when you leave editing or save. Arabic digits such as [^١] also work."},
     {name:"Inline footnotes", source:"Another reading.^[A short explanation.]"}
   ]},
   {name:"Tables & code", icon:"list-ol", examples:[
     {name:"Table alignment", source:"| Source | Volume | Page |\n| :--- | :---: | ---: |\n| Edition A | II | 42 |\n| Edition B | III | 108 |",hint:"Place colons on the left, both sides or right of a separator. Escape a literal pipe in a cell with a backslash."},
     {name:"Definition lists", source:"Isnād\n: A chain of transmission.\n\nMatn\n: The text of a report."},
     {name:"Inline code and escapes", source:"`literal text` · ``a`b`` · \\*asterisks\\* · \\|\\|"},
-    {name:"Fenced and indented code", source:'```json\n{"volume": 2, "page": 42}\n```',hint:"Use matching backtick or tilde fences. Add a language for highlighting, or indent each line by four spaces for plain code."}
+    {name:"Fenced and indented code", source:'```json\n{"volume": 2, "page": 42}\n```',hint:"Use matching backtick or tilde fences. Add a language for highlighting, or start a new paragraph and indent each line by four spaces (two Tab presses) for plain code."}
   ]},
   {name:"Images & files", icon:"image", examples:[
     {name:"Images and optional titles", source:'![Notebook icon|48](/icon192.png "Notebook")',hint:"Write the description between brackets. The optional size follows a pipe."},
     {name:"Image width and height", source:'![Notebook icon|30%x64px](/icon192.png)',hint:"A bare number means pixels. Width can be pixels or a percentage of the note width. Height can be pixels or a percentage of the viewport height."},
     {name:"Linked images", source:"[![Notebook icon|36](/icon192.png)](/notebook)"},
     {name:"Video links", source:"[Lecture recording](https://example.org/lecture.mp4)", video:true, hint:"Supported YouTube, Vimeo and direct video links appear as video cards in the saved preview."},
-    {name:"Drive file thumbnails", source:"[Reading list.pdf](https://drive.google.com/file/d/FILE_ID/view#notebook-attachment)",hint:"Use Attach file or Upload image, paste an image, or drop files into the beta editor. The editor writes the Drive URL. Click the thumbnail to edit its Markdown. Removing the last saved reference moves the attachment to Drive Trash."}
+    {name:"Drive file thumbnails", source:"[Reading list.pdf](https://drive.google.com/file/d/FILE_ID/view#notebook-attachment)",hint:"Use Attach file or Upload image, paste an image, or drop files into the live Markdown editor. The editor writes the Drive URL. Click the thumbnail to edit its Markdown. Removing the last saved reference moves the attachment to Drive Trash."}
   ]},
   {name:"HTML formatting", icon:"type-italic", examples:[
     {name:"Text and inline styles", source:'<span style="color:#236644; background-color:#e0f0df; font-weight:bold">Verified</span>',hint:"Supported styles include color, background-color, text-align, font-weight, font-style, text-decoration and font-size."},

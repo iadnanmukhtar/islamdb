@@ -255,8 +255,6 @@
   display: block;
 }
 .inline-source-surface > textarea,
-.inline-source-surface .community-short-editor,
-.inline-source-surface .community-rich-input,
 .inline-source-surface textarea:not([hidden]) {
   box-sizing: border-box;
   width: 100%;
@@ -266,20 +264,8 @@
   margin: 0;
   resize: none;
 }
-.inline-source-surface .community-rich-input {
-  overflow: auto;
-  padding: 0;
-  outline: 1px solid var(--admin-ink);
-  white-space: normal;
-  font: inherit;
-  color: inherit;
-  background: var(--bs-body-bg);
-}
 .inline-source-surface [hidden] {
   display: none !important;
-}
-.inline-source-surface .community-rich-input p {
-  margin-block-start: 0;
 }
 
 .hadith-reference-picker {
