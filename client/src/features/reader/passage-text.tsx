@@ -30,11 +30,22 @@ export function passageFragments(body: string, notes: string, prefix: string) {
   return { body: boundary < 0 ? markup : markup.slice(0, boundary),
     notes: boundary < 0 ? "" : markup.slice(boundary).replace(/^<hr[^>]*>/, "") };
 }
-// Fields such as introductions and collection notes are independent Markdown documents.
-export function PassageField(p: {row: Record<string, any>; field: string; prefix?: string}) {
-  return <PassageText lang={p.field.endsWith("_en") ? "en" : "ar"}
-    prefix={(p.prefix || "field") + "-" + p.row.id + "-" + p.field}
-    body={p.row[p.field]} rendered={p.row.rendered?.[p.field]} />;
+export function PassageField(p: {
+  row: Record<string, any>;
+  field: string;
+  noteField?: string;
+  prefix?: string;
+  history?: boolean;
+  preserveLines?: boolean;
+}) {
+  return <PassageText
+    lang={p.field.endsWith("_en") ? "en" : "ar"}
+    prefix={p.prefix ?? `field-${p.row.id}-${p.field}`}
+    history={p.history} preserveLines={p.preserveLines}
+    body={p.row[p.field]} rendered={p.row.rendered?.[p.field]}
+    notes={p.noteField ? p.row[p.noteField] : undefined}
+    renderedNote={p.noteField ? p.row.rendered?.[p.noteField] : undefined}
+  />;
 }
 
 type PassageProps = {
@@ -82,8 +93,9 @@ export function PassageText(p: PassageProps) {
       <FormattedBody rendered={p.rendered} prefix={p.prefix} lang={p.lang} class={classes()} />
     </Show>
     <Show when={p.renderedNote}>
-      <FormattedBody rendered={p.renderedNote} prefix={p.prefix + "-note"} lang={p.lang}
-        class={classes() + (p.history ? " passage-endnote" : "")} />
+      <footer class="footnote" lang={p.lang}>
+        <FormattedBody rendered={p.renderedNote} prefix={p.prefix + "-note"} lang={p.lang} class={classes()} />
+      </footer>
     </Show>
   </Show>;
 }

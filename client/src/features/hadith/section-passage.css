@@ -96,17 +96,9 @@
   font-size: calc(1.15rem * var(--chapter-font-scale, 1));
   line-height: 1.8;
 }
-.chapter-stream .chapter-source-footnote {
-  color: #75787a;
-  font-size: calc(.84rem * var(--chapter-font-scale, 1));
-  line-height: 1.5;
-}
-.chapter-stream .chapter-source-footnote[lang="ar"] {
-  font-size: calc(1rem * var(--chapter-font-scale, 1));
-  line-height: 1.6;
-}
-.chapter-stream .hadith-record .chapter-source-footnote .prose p { text-indent: 0; }
-.chapter-stream .hadith-record .prose em { color: #1b7b00; }
+.chapter-stream .footnote { --shared-note-scale: var(--chapter-font-scale, 1); }
+.chapter-stream .hadith-record .footnote p { text-indent: 0; }
+.chapter-stream .history-passage-text em:not([class]) { color: var(--c-speech, #1b7b00); }
 .chapter-stream .hadith-narrator a.hadith-detail-link { color: var(--section-accent); }
 .chapter-stream .hadith-card-footer { color: var(--section-accent); }
 .chapter-stream .hadith-card-footer .reading-action-bar { direction: ltr; }

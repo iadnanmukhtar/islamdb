@@ -1,7 +1,7 @@
 import { onCleanup, createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { load, type Row } from "../../shared/data";
-import { PassageField, PassageText } from "../reader/passage-text";
+import { PassageField } from "../reader/passage-text";
 import { TafsirPrintEntry, tafsirPrintChoices, tafsirPrintPage, tafsirPrintSection } from "../quran/tafsir-print";
 
 export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId?: string }) {
@@ -212,16 +212,10 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
                                 <Show when={r["title" + suffix]}>
                                   <h4 lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>{r["title" + suffix]}</h4>
                                 </Show>
-                                <PassageField row={r} field={"chain"+suffix} prefix="print" />
-                                <PassageText
-                                  lang={lang}
-                                  history={p.book.type === "sirah"}
-                                  prefix={"print-" + r.id + lang}
-                                  rendered={r.rendered?.["body"+suffix]} renderedNote={r.rendered?.["footnote"+suffix]}
-                                  body={r["body" + suffix]}
-                                  notes={r["footnote" + suffix]}
-                                />
-                                <PassageField row={r} field={"note"+suffix} prefix="print" />
+                                <PassageField row={r} field={"chain"+suffix} prefix={`print-${r.id}-chain${suffix}`} />
+                                <PassageField row={r} field={"body"+suffix} noteField={"footnote"+suffix}
+                                  history={p.book.type === "sirah"} prefix={"print-" + r.id + lang} />
+                                <PassageField row={r} field={"note"+suffix} prefix={`print-${r.id}-note${suffix}`} />
                               </div>
                             );
                           }}

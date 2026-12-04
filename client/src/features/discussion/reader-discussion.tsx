@@ -1,7 +1,6 @@
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { createResource, createSignal, createUniqueId, For, Show, Suspense } from "solid-js";
 import { json, type Row } from "../../shared/data";
-import { FormattedBody } from "../../shared/formatted-body";
 import { IconButton } from "../../shared/icon-button";
 import { DiscussionActions, DiscussionComposer, DiscussionDisclosure, DiscussionEntry, emptyDiscussion, orderedReplies } from "./discussion";
 
@@ -70,7 +69,7 @@ export function ReaderDiscussion(p: {
         <FeedbackMessage message={thread()?.rows?.length === 0 ? emptyDiscussion : undefined} />
         <For each={orderedReplies(thread()?.rows || [])}>
           {(r) => (
-            <DiscussionEntry author={r.user?.name} deleted={!!r.deleted} reply={!!r.parentId} body={<FormattedBody rendered={r.html} prefix={`reader-${p.id}-${r.id}`}>{r.html == null ? r.text : ""}</FormattedBody>}>
+            <DiscussionEntry author={r.user?.name} deleted={!!r.deleted} reply={!!r.parentId} rendered={r.html} text={r.text} prefix={`reader-${p.id}-${r.id}`}>
               <Show when={p.signed}>
                 <DiscussionActions>
                   <For each={["up", "down"]}>

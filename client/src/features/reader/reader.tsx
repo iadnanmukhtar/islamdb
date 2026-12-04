@@ -365,13 +365,15 @@ export function Reader() {
   function item(r: Row) {
     const headingSharh = () => book()?.type === "sharh" && path().includes("/heading/");
     const kind = () => path().endsWith("/introduction") ? "heading" : r.ayahFrom != null ? "commentary" : r.parentId ? (headingSharh() ? "headingSharh" : "sharh") : study() || book()?.alias === "quran" ? "ayah" : "item";
-    const arabicBody = () => r[edition()] || r.body || r.text || r.intro;
-    const englishBody = () => study() ? translationFor(r)?.text_en : r.body_en || r.text_en || r.intro_en;
+    const arabicField = () => r[edition()] ? edition() : r.body ? "body" : r.text ? "text" : "intro";
+    const englishField = () => r.body_en ? "body_en" : r.text_en ? "text_en" : "intro_en";
+    const arabicBody = () => r[arabicField()];
+    const englishBody = () => study() ? translationFor(r)?.text_en : r[englishField()];
     const sourceText = (lang: "en" | "ar") => (
       <InlineText block kind={study() && lang==="en"?"commentary":kind()} id={study() && lang==="en"?translationFor(r)?.id:r.id}
         field={kind()==="ayah" && lang==="ar" ? (r[edition()]?edition():"body") : (kind()==="heading"?"intro":kind()==="item" || (kind()==="ayah" && !study())?"body":"text")+(lang==="en"?"_en":"")}>
       <PassageText lang={lang} prefix={"source-" + r.id + "-" + lang}
-        rendered={r.rendered?.[(r.body || r.body_en ? "body" : r.text || r.text_en ? "text" : "intro") + (lang === "ar" ? "" : "_en")]}
+        rendered={lang === "ar" ? r.rendered?.[arabicField()] : !study() ? r.rendered?.[englishField()] : undefined}
         renderedNote={r.rendered?.[lang === "ar" ? "footnote" : "footnote_en"]}
         body={lang === "ar" ? arabicBody() : englishBody()}
         notes={lang === "ar" ? r.footnotes || r.footnote : study() ? translationFor(r)?.footnotes_en : r.footnotes_en || r.footnote_en} /></InlineText>
@@ -425,23 +427,11 @@ export function Reader() {
             <div class="passage-bilingual">
               <div>
                 <PassageField row={r} field="chain_en" />
-                <InlineText block kind="item" id={r.id} field="body_en"><PassageText
-                  lang="en"
-                  prefix={"sirah-" + r.id + "-en"}
-                  rendered={r.rendered?.body_en} renderedNote={r.rendered?.footnote_en}
-                  body={r.body_en}
-                  notes={r.footnote_en}
-                /></InlineText>
+                <InlineText block kind="item" id={r.id} field="body_en"><PassageField row={r} field="body_en" noteField="footnote_en" prefix={"sirah-" + r.id + "-en"} /></InlineText>
               </div>
               <div>
                 <PassageField row={r} field="chain" />
-                <InlineText block kind="item" id={r.id} field="body"><PassageText
-                  lang="ar"
-                  prefix={"sirah-" + r.id + "-ar"}
-                  rendered={r.rendered?.body} renderedNote={r.rendered?.footnote}
-                  body={r.body}
-                  notes={r.footnote}
-                /></InlineText>
+                <InlineText block kind="item" id={r.id} field="body"><PassageField row={r} field="body" noteField="footnote" prefix={"sirah-" + r.id + "-ar"} /></InlineText>
               </div>
             </div>
           </Match>
@@ -708,20 +698,8 @@ export function Reader() {
                       >
                         {(r) => (
                           <>
-                            <PassageText
-                              lang="ar"
-                              prefix={"sirah-" + r.id + "-ar"}
-                              rendered={r.rendered?.body} renderedNote={r.rendered?.footnote}
-                              body={r.body}
-                              notes={r.footnote}
-                            />
-                            <PassageText
-                              lang="en"
-                              prefix={"sirah-" + r.id + "-en"}
-                              rendered={r.rendered?.body_en} renderedNote={r.rendered?.footnote_en}
-                              body={r.body_en}
-                              notes={r.footnote_en}
-                            />
+                            <PassageField row={r} field="body" noteField="footnote" prefix={"sirah-" + r.id + "-ar"} />
+                            <PassageField row={r} field="body_en" noteField="footnote_en" prefix={"sirah-" + r.id + "-en"} />
                           </>
                         )}
                       </For>

@@ -9,6 +9,7 @@
 .hadith-record .passage-columns > section:only-child {
   grid-column: 1 / -1;
 }
+.hadith-reading-record { --reader-note-size: var(--ux-secondary-size); }
 .hadith-reading-record h2 {
   font-size: max(15px, .85rem);
   margin: 0 0 1rem;
@@ -24,7 +25,7 @@
 }
 .hadith-reading-record .passage-columns .prose { margin: 0; }
 .hadith-reading-record .prose p { margin: 0 0 .25rem; text-indent: 2em; }
-:is(.chapter-stream, .hadith-reading-record) .hadith-narrator { color: #75787a; }
+:is(.chapter-stream, .hadith-reading-record) .hadith-narrator { color: var(--c-footnote-muted, var(--ux-muted)); }
 .hadith-reading-record .hadith-card-footer {
   color: #2c9be5;
   margin-top: .65rem;
