@@ -84,11 +84,11 @@ export function TafsirPrintEntry(p: { entry: Row; ayahs: Row[] }) {
       >
         {(v) => (
           <h3 lang="ar" dir="rtl">
-            <bdi dir="ltr">{v.num}</bdi> {v.body} ۝
-            {String(Number(v.numInChapter)).replace(
+            <bdi dir="ltr">{v.num}</bdi> {v.body}{" "}
+            <span class="tafsir-ayah-ending" dir="rtl">{"۝" + String(Number(v.numInChapter)).replace(
               /\d/g,
               (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)],
-            )}
+            )}</span>
           </h3>
         )}
       </For>

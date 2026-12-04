@@ -79,7 +79,7 @@ function SourceAyah(p: { verse: Row; current: boolean }) {
     <a href={"/quran:" + p.verse.num} title={"Read Quran " + p.verse.num}
       data-script={edition()} aria-current={p.current ? "location" : undefined}>
       <bdi dir="ltr">{p.verse.num}</bdi>{" "}<span>{text()}</span>{" "}
-      <span class="tafsir-ayah-ending">{edition() === "body_warsh" ? "" : "۝"}{digits(Number(p.verse.numInChapter))}</span>
+      <span class="tafsir-ayah-ending" dir="rtl">{(edition() === "body_warsh" ? "" : "۝") + digits(Number(p.verse.numInChapter))}</span>
     </a>
   );
 }

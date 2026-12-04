@@ -75,7 +75,7 @@ main.tafsir-passage-layout.book-reader-layout.row {
 }
 .tafsir-source-ayahs a[data-script="body_indopak"] { font-family: QuranIndoPak, serif; }
 .tafsir-source-ayahs a[data-script="body_warsh"] { font-family: QuranWarsh, serif; }
-.tafsir-ayah-ending { font-weight: 700; white-space: nowrap; }
+.tafsir-ayah-ending { display: inline-block; font-weight: 400; white-space: nowrap; }
 .reader-section-nav:has(+ .tafsir-passage-layout) {
   top: var(--tafsir-masthead-height);
 }

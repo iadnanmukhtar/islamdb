@@ -218,7 +218,10 @@ test("Tafsir script changes load the selected typeface and display one verse end
   ]) {
     await selector.selectOption(script);
     await expect(ayah).toHaveCSS("font-family", new RegExp(font));
-    await expect(ayah.locator(".tafsir-ayah-ending")).toHaveText(marker);
+    const ending = ayah.locator(".tafsir-ayah-ending");
+    await expect(ending).toHaveText(marker);
+    expect(await ending.evaluate(el => Array.from(el.childNodes)
+      .filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent))).toEqual([marker]);
     expect((await ayah.innerText()).split("١٤٣")).toHaveLength(2);
     expect(await ayah.evaluate(async (el, family) =>
       (await document.fonts.load("400 24px " + family, el.textContent || "")).some(face => face.status === "loaded"), font)).toBe(true);
