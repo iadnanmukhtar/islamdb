@@ -19,6 +19,7 @@ import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { publishBookPagination } from "../reader/book-pagination";
 import { ayahNumber } from "./quran-study-data";
 import { MushafPage } from "./mushaf-practice";
+import { revealRecitedAyah } from "./recited-ayah-scroll";
 import { followMushafAudio } from "./mushaf-audio-page";
 import { useQuranAudio } from "./quran-study-audio";
 import { MushafBook } from "./mushaf-book";
@@ -189,20 +190,25 @@ export function MushafReader(p: { initial: Row }) {
     }
     const [surah, ayah] = key.split(":").map(Number);
     setActive({ surah, ayah });
-    if (n === untrack(currentPage)) return;
     const scroll = () => {
-      const sheet = root.querySelector<HTMLElement>(`article[data-mushaf-page="${n}"]`);
-      if (!sheet) return false;
-      sheet.scrollIntoView({ block: "start", behavior: "instant" });
+      const line = root.querySelector(
+        `article[data-mushaf-page="${n}"] [data-ayah="${key}"]`,
+      )?.closest(".quran-mushaf-ayah-line");
+      if (!line) return false;
+      revealRecitedAyah(line);
       setCurrentPage(n);
       syncAddress(n);
       return true;
     };
-    if (!scroll()) {
-      const observer = new MutationObserver(() => { if (scroll()) observer.disconnect(); });
+    const frame = requestAnimationFrame(() => {
+      if (scroll()) return;
       observer.observe(root, { childList: true, subtree: true });
-      onCleanup(() => observer.disconnect());
-    }
+    });
+    const observer = new MutationObserver(() => { if (scroll()) observer.disconnect(); });
+    onCleanup(() => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    });
   });
   async function more() {
     const next = pages().at(-1)!.page + 1;

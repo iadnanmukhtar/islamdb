@@ -9,7 +9,9 @@ import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-met
 import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
-import { QuranSurahHeading } from "./quran-surah-heading";
+import { devicePreferences } from "../settings/preferences";
+import { portableAyah } from "./quran-selection-copy";
+import { TafsirBasmalah, QuranSurahHeading } from "./quran-surah-heading";
 import {
   createMemo,
   createSignal,
@@ -78,7 +80,7 @@ function SourceAyah(p: { verse: Row; current: boolean }) {
   return (
     <a href={"/quran:" + p.verse.num} title={"Read Quran " + p.verse.num}
       data-script={edition()} aria-current={p.current ? "location" : undefined}>
-      <bdi dir="ltr">{p.verse.num}</bdi>{" "}<span>{text()}</span>{" "}
+      <bdi dir="ltr">{p.verse.num}</bdi>{" "}<span data-quran-copy={portableAyah(p.verse)}>{text()}</span>{" "}
       <span class="tafsir-ayah-ending" dir="rtl">{(edition() === "body_warsh" ? "" : "۝") + digits(Number(p.verse.numInChapter))}</span>
     </a>
   );
@@ -131,6 +133,8 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
     d.chapter.title_en;
   const Tools = createTafsirTools(d, title);
   const first = d.verses[0];
+  const [translation, setTranslation] = createSignal("en-khattab");
+  onMount(() => setTranslation(devicePreferences().translations?.preferredAlias || "en-khattab"));
   const [count, setCount] = createSignal(Number(first?.commented || 0)),
     [signed, setSigned] = createSignal(false);
   const [prompt, setPrompt] = createSignal(false);
@@ -216,6 +220,7 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
           </Suspense>
         </section>
       </Show>
+      <TafsirBasmalah reference={first?.num} alias={translation()} />
       <div class="tafsir-source-ayahs" lang="ar" dir="rtl">
         <For each={d.verses}>
           {(v) => <SourceAyah verse={v} current={d.end > d.start && Number(v.numInChapter) === verse} />}

@@ -1,6 +1,7 @@
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { load, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
+import { portableAyah } from "./quran-selection-copy";
 import { shareRows, shareVerseText } from "./share-rows";
 import { RecordShare } from "../hadith/record-share";
 import { devicePreferences } from "../settings/preferences";
@@ -87,7 +88,7 @@ export function QuranShare(p: {
               return {
                 num: row.num,
                 body: row[field] || row.body,
-                portableArabic: row.body_ar_alt || row.body,
+                portableArabic: portableAyah(row) || row.body,
                 body_en: duplicate
                   ? ""
                   : shareVerseText(

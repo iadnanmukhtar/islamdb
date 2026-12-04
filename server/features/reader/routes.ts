@@ -127,5 +127,5 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   if (context && parts[0] === "quran" && parts[1] === "tafsir") context.tafsirRead = true;
   const build = () => reader(parts, page, source);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
-  sendPublic(res, sheet ? await build() : await cachedReader(["page", parts, page, source, "public-markdown"], build), true);
+  sendPublic(res, sheet ? await build() : await cachedReader(["page", parts, page, source, parts[0] === "quran" && parts[1] === "tafsir" ? "tafsir-portable-arabic" : "public-markdown"], build), true);
 });

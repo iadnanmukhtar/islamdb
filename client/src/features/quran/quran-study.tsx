@@ -12,8 +12,10 @@ import { useQuranReadingKeys } from "./quran-reading-keys";
 import { verseField, ArabicVerse, verseEnding } from "./quran-verse-words";
 import type { OpenAyahDialog } from "./ayah-dialog";
 import { AyahMarker } from "./ayah-marker";
+import { revealRecitedAyah } from "./recited-ayah-scroll";
 import { QuranAudioControls, useQuranAudio } from "./quran-study-audio";
 import {
+  createEffect,
   createMemo,
   createResource,
   createSignal,
@@ -40,7 +42,7 @@ import {
 import { devicePreferences } from "../settings/preferences";
 import { AyahDialog, AyahStudy } from "./ayah-study";
 import { QuranShare } from "./quran-share";
-import { digits, QuranSurahHeading } from "./quran-surah-heading";
+import { digits, BasmalahTranslation, QuranBasmalah, QuranSurahHeading } from "./quran-surah-heading";
 import {
   ayahNumber,
   headingPath,
@@ -101,6 +103,8 @@ function StudyPassage(p: {
   }
   const [hover, setHover] = createSignal<[number, number]>();
   const highlighted = (first: number, last = first) => {
+    const [surah, ayah] = audio.currentRef().split(":").map(Number);
+    if (surah === d.address.surah && first <= ayah && ayah <= last) return true;
     const range = hover();
     return !!range && first <= range[1] && last >= range[0];
   };
@@ -322,6 +326,7 @@ function StudyPassage(p: {
               <div class="ui-reading-columns quran-study-columns">
                 <Show when={only() !== "ar"}>
                   <div class="quran-study-translation" dir="auto">
+                    <BasmalahTranslation reference={verses[0]?.num} alias={p.alias} />
                     <For each={entries()}>
                       {(t, i) => {
                         const n = Math.max(t.ayahFrom, ayahNumber(h.start)),
@@ -385,6 +390,7 @@ function StudyPassage(p: {
                 {player(h, "phone")}
                 <Show when={only() !== "en"}>
                   <div class="quran-study-arabic" dir="rtl" lang="ar">
+                    <QuranBasmalah reference={verses[0]?.num} />
                     <For each={verses}>
                       {(v) => (
                         <>
@@ -477,6 +483,16 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
   let main!: HTMLElement,
     disposed = false;
   const go = useNavigate();
+  createEffect(() => {
+    const ref = audio.currentRef();
+    if (!ref) return;
+    const frame = requestAnimationFrame(() => {
+      const target = Array.from(main.querySelectorAll(`[data-study-ayah="${ref}"]`))
+        .find(element => element.getClientRects().length);
+      if (target) revealRecitedAyah(target, [bar(), main.querySelector(".commentary-book-switcher")]);
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
   function scrollToHero(path: string) {
     const hero = main.querySelector<HTMLElement>(`[data-passage-url="${CSS.escape(path)}"] .quran-study-hero`);
     if (!hero) return;

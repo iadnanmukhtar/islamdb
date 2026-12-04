@@ -8,6 +8,7 @@ import {
 } from "solid-js";
 import type { Row } from "../../shared/data";
 import { script } from "../settings/reader-settings";
+import { portableAyah } from "./quran-selection-copy";
 import { digits } from "./quran-surah-heading";
 import { ayahNumber } from "./quran-study-data";
 
@@ -47,7 +48,7 @@ export function ArabicVerse(p: {
   const { preview, hide, Tooltip } = createWordTranslation();
   return (
     <span data-script={field()}>
-      <For each={tokens()}>
+      <span data-quran-copy={portableAyah(p.verse)}><For each={tokens()}>
         {(token) => (
           <Show when={token.meaning} fallback={token.text}>
             {(meaning) => (
@@ -77,7 +78,7 @@ export function ArabicVerse(p: {
             )}
           </Show>
         )}
-      </For>
+      </For></span>
       <Show when={p.marker}>
         {" "}
         <span class="quran-study-ending">{verseEnding(p.verse)}</span>

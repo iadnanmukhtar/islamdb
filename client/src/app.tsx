@@ -1,3 +1,4 @@
+import { copyQuranSelection } from "./features/quran/quran-selection-copy";
 import { PageFlush } from "./features/admin/page-flush";
 import { PagePending } from "./shared/page-pending";
 import { siteBrand } from "./shared/site-brand";
@@ -58,7 +59,11 @@ function SiteHead() {
 }
 
 export default function App() {
-  onMount(() => onCleanup(installFootnotePreview()));
+  onMount(() => {
+    onCleanup(installFootnotePreview());
+    document.addEventListener("copy", copyQuranSelection);
+    onCleanup(() => document.removeEventListener("copy", copyQuranSelection));
+  });
   return (
     <Router
       root={(p) => (

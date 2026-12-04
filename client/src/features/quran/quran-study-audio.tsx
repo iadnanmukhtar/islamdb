@@ -136,6 +136,7 @@ function createPlayback() {
         let n = index();
         const track = playlist[n].url;
         // Ayah timestamps drive highlighting while the surah recording keeps playing.
+        while (playlist[n - 1]?.url === track && positionMs < playlist[n].startMs) n--;
         while (playlist[n + 1]?.url === track && positionMs >= playlist[n + 1].startMs) n++;
         if (n !== index()) {
           setIndex(n);

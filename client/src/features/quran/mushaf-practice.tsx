@@ -302,8 +302,8 @@ export function MushafPage(p: {
     }
   }
   const highlighted = (w: Row) =>
+    audio.currentRef() ? audio.currentRef() === ref(w) :
     focusRef() === ref(w) ||
-    audio.currentRef() === ref(w) ||
     (selected() && ref(selected()!) === ref(w));
   function passages() {
     return (
@@ -760,6 +760,7 @@ export function MushafPage(p: {
                                 "quran-study-selected": highlighted(w),
                                 "quran-mushaf-hover": hover() === ref(w),
                               }}
+                              data-quran-copy={w.text_alt || w.source_text}
                               onPointerEnter={(e) => {
                                 setHover(ref(w));
                                 if (
@@ -806,7 +807,7 @@ export function MushafPage(p: {
                       >
                         <Show
                           when={!p.continuity}
-                          fallback={<span>{label()}</span>}
+                          fallback={<span data-quran-copy={marker ? undefined : w.text_alt || w.source_text}>{label()}</span>}
                         >
                           <Show
                             when={!marker}
@@ -902,6 +903,7 @@ export function MushafPage(p: {
                             <button
                               data-ayah={ref(w)}
                               class="quran-practice-word"
+                              data-quran-copy={visible(w) ? w.text_alt || w.source_text : undefined}
                               data-memorization-state={assessment?.record(ref(w))?.lifecycle_state}
                               classList={{
                                 concealed: !marker && !visible(w),
@@ -1071,6 +1073,7 @@ export function MushafPage(p: {
       <Show when={!p.practice && !p.leaf}>
         <AyahDialog
           markerOnly
+          translationAlias={alias()}
           bindOpen={(fn) => (openAyah = fn)}
           refNum={ref(p.words[0])}
         />

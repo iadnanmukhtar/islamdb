@@ -5,7 +5,7 @@ import commentaryHeadings from "./services/CommentaryHeadings.js";
 import { quranHeadings } from "./studyOutline.js";
 import { HttpError, rows } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
-import { textFields } from "../reader/fields.js";
+import { verseFields } from "../reader/fields.js";
 
 type RecordData = Record<string, any>;
 
@@ -115,7 +115,7 @@ export async function tafsirPassage(
       : 1,
     verseChapter(surah).then(members => indexedPassageRows("record",
       members.filter(row => row.first >= start && row.first <= end), () => rows(
-      `SELECT ${textFields} FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
+      `SELECT ${verseFields} FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
       AND h.numInChapter BETWEEN ? AND ? ORDER BY h.numInChapter,h.ordinal,h.id`,
       [surah, start, end],
     ))),
@@ -166,7 +166,7 @@ export async function tafsirPassage(
     surah,
     start,
     end,
-    verses: verses.map(({body_ar_alt, ...verse}) => verse),
+    verses,
     chapter,
     sections: headings.filter((h) => h.level > 1),
     intro: intro && {

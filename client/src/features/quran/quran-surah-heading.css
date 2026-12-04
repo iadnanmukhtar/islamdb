@@ -56,3 +56,24 @@
   font-feature-settings: "liga" 1, "clig" 1;
   unicode-bidi: isolate;
 }
+
+@font-face {
+  font-family: QuranBasmalah;
+  src: url("/static/fonts/kitab-phrases.woff2?v=3") format("woff2");
+  font-display: swap;
+  unicode-range: U+FDFD;
+}
+.quran-basmalah {
+  margin-block: .3rem;
+  color: var(--bs-secondary-color);
+  font: 400 .72em/1.5 QuranBasmalah, serif;
+  text-align: start;
+}
+
+.quran-basmalah-translation {
+  align-self: center;
+  margin-block: .3rem;
+  color: var(--bs-secondary-color);
+  font-size: inherit;
+  text-align: start;
+}

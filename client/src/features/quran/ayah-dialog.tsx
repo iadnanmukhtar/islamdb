@@ -22,6 +22,7 @@ import { translationPreference, TranslationEntry, TranslationBody } from "./tran
 import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
 import { ExplanationActions } from "../hadith/explanation-actions";
 import { CommentaryBody } from "./tafsir-passage";
+import { TafsirBasmalah } from "./quran-surah-heading";
 import { ArabicVerse } from "./quran-verse-words";
 import { ayahNumber, type StudyPage } from "./quran-study-data";
 import { shareRows } from "./share-rows";
@@ -33,6 +34,7 @@ export function AyahDialog(p: {
   bindOpen?: (open: OpenAyahDialog) => void;
   refNum: string;
   markerOnly?: boolean;
+  translationAlias?: string;
   tafsirTrigger?: boolean;
   separateTriggers?: boolean;
   hero?: boolean;
@@ -176,9 +178,10 @@ export function AyahDialog(p: {
     localVerse()
       ? p.studyPage?.words[ayahNumber(reference())]
       : external()?.words;
+  const translationAlias = () => p.studyPage?.address.work || p.translationAlias || preferred();
   const activeTranslation = () =>
     entries()?.items?.find(
-      (r: Row) => r.alias === (p.studyPage?.address.work || preferred()),
+      (r: Row) => r.alias === translationAlias(),
     ) || entries()?.items?.[0];
   const visibleTranslations = () =>
     (entries()?.items || []).filter(
@@ -386,6 +389,7 @@ export function AyahDialog(p: {
                     when={translations()}
                     fallback={
                       <>
+                        <TafsirBasmalah reference={reference()} alias={translationAlias()} />
                         <Show when={source()}>
                           {(v) => (
                             <div
