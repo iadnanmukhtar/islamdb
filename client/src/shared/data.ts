@@ -1,4 +1,4 @@
-import { readerBodyTags } from "../../../shared/reader-body-tags";
+import { readerBodyTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
 import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
@@ -42,6 +42,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     throw Error("Invalid API path");
   const headers = new Headers(options?.headers);
   if (isServer) {
+    if (getRequestEvent()?.nativeEvent.context.flushPaths && method === "GET") headers.set("x-reader-cache-trace", "1");
     for (const [name, value] of Object.entries(queryOriginHeaders(getRequestEvent()?.request)))
       headers.set(name, value);
   }
@@ -80,7 +81,14 @@ export async function request(path: string, method = "GET", body?: unknown, opti
   const data = await res.json();
   if (isServer && res.ok) {
     const tags = getRequestEvent()?.nativeEvent.context.readerBodyTags as Set<string> | undefined;
-    if (tags) for (const tag of readerBodyTags(data)) tags.add(tag);
+    if (tags && cache.includes("public")) {
+      const paths = getRequestEvent()?.nativeEvent.context.flushPaths as Set<string> | undefined;
+      for (const tag of paths ? flushContentTags(path, data) : readerBodyTags(data)) tags.add(tag);
+      if (paths) {
+        paths.add(cleanFlushPath(path));
+        for (const key of (res.headers.get("x-reader-cache-keys") || "").split(",").filter(Boolean)) tags.add("key:" + key);
+      }
+    }
   }
   if (!res.ok)
     throw Object.assign(Error(data.error || data.message || "Request failed"), {
@@ -108,7 +116,11 @@ function publicReaderPath(path: string) {
 const navigationData = query((path: string) => readPage(path), "public-reader");
 export const readerQueryKey = navigationData.key;
 
+export const flushBrowserReads = new Set<string>();
 export function load(path: string): Promise<Row> {
+  path = cleanFlushPath(path);
+  if (!isServer && new URLSearchParams(location.search).has("flush") && publicReaderPath(path))
+    flushBrowserReads.add(path);
   if (!publicReaderPath(path)) return readPage(path);
   if (isServer) {
     // createResource serializes its value for hydration. Reuse the same promise

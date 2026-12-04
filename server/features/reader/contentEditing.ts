@@ -6,7 +6,7 @@ import hadithBilingualPairs from "../hadith/services/HadithBilingualPairs.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import quranTocSubdivisions from "../quran/services/QuranTocSubdivisions.js";
 import surahs from "../quran/services/Surahs.js";
-import { invalidateReaderCache } from "../../http/readerCache.js";
+import { flushReaderTags, invalidateReaderCache } from "../../http/readerCache.js";
 import { hadithPicker } from "../search/hadithPicker.js";
 import { logFailure } from "../../logFailure.js";
 import { catalogAdmin } from "./catalogAdmin.js";
@@ -57,6 +57,14 @@ const specs = {
 const admin = adminAccess;
 export const contentEditing = Router();
 contentEditing.use(admin.privateResponse, admin.authorize);
+contentEditing.post("/flush", async (req, res) => {
+  const tags = req.body?.tags;
+  if (!Array.isArray(tags) || tags.some(tag => typeof tag !== "string" ||
+      !/^(?:key:[0-9a-f]{64}|(?:item|heading|sharh|headingSharh|virtual|commentary):[0-9]{1,20})$/.test(tag)))
+    throw new HttpError(400, "Invalid reader cache entries");
+  await flushReaderTags(tags);
+  res.json({flushed: true});
+});
 contentEditing.use("/catalog", catalogAdmin);
 contentEditing.use("/actions", editorActions);
 contentEditing.get("/hadith-picker", async (req, res) => {

@@ -2,11 +2,15 @@ import { readerBodyTags } from "../../shared/reader-body-tags.js";
 import { join } from "node:path";
 import { settings } from "../../scripts/config.js";
 import { queryRequest } from "../slowQuery.js";
-import { cacheCorpus, invalidateCorpus } from "./corpusCache.js";
+import { cacheCorpus, corpusKey, invalidateCorpusTags, invalidateCorpus } from "./corpusCache.js";
 
 const directory = () => join(settings.publication.stateDir, "cache");
 export function invalidateReaderCache(tag?: string) {
   return invalidateCorpus(directory(), tag);
+}
+
+export function flushReaderTags(tags: string[]) {
+  return invalidateCorpusTags(directory(), tags);
 }
 
 export function cachedReader<T>(
@@ -14,11 +18,16 @@ export function cachedReader<T>(
   build: () => Promise<T>,
 ): Promise<T> {
   const request = queryRequest.getStore();
+  const address = ["reader-v2", ...identity];
+  if (request?.flushKeys) {
+    request.flushKeys.add(corpusKey(address, true));
+    request.flushKeys.add(corpusKey(address, false));
+  }
   if (request?.freshReader) return build();
   return cacheCorpus(
     directory(),
-    ["reader-v2", ...identity],
-    build,
+    address,
+    request?.flushKeys ? () => queryRequest.run({...request, flushKeys: undefined}, build) : build,
     (result) => {
       if (request) (request.readerCache ??= []).push(result);
     },

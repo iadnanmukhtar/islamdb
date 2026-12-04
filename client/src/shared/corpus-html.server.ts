@@ -1,7 +1,7 @@
 import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
 import { resolve } from "node:path";
 import { homedir } from "node:os";
-import { cacheCorpus } from "../../../server/http/corpusCache";
+import { cacheCorpus, corpusKey } from "../../../server/http/corpusCache";
 
 // Solid renders account and editor surfaces on other routes. Only anonymous
 // document GETs for explicit corpus addresses can enter this cache.
@@ -16,6 +16,19 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
   return eventHandler(async (event) => {
     const { req, res } = event.node;
     const url = getRequestURL(event);
+    if (req.method === "GET" && url.searchParams.has("flush") && !req.headers["x-server-function"]) {
+      const tags = new Set<string>();
+      event.context.readerBodyTags = tags;
+      const paths = new Set<string>();
+      event.context.flushPaths = paths;
+      const result = await render(event);
+      if (typeof result !== "string" || !result.includes("</body>")) return result;
+      if (publicPath.test(url.pathname))
+        tags.add("key:" + corpusKey(["html", __CORPUS_HTML_BUILD__, url.origin, url.pathname], true));
+      res.setHeader("Cache-Control", "private, no-store");
+      const manifest = JSON.stringify({tags:[...tags], paths:[...paths]}).replace(/</g, "\\u003c");
+      return result.replace("</body>", () => '<script type="application/json" id="reader-flush-data">' + manifest + '</script></body>');
+    }
     if (
       req.method !== "GET" ||
       req.headers.cookie ||

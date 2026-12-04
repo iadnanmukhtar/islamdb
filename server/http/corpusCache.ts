@@ -59,6 +59,9 @@ async function open(directory: string) {
       CREATE TRIGGER IF NOT EXISTS corpus_edit AFTER INSERT ON corpus_edits BEGIN
         DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_dependencies WHERE tag=NEW.tag);
       END;
+      CREATE TRIGGER IF NOT EXISTS corpus_key_edit AFTER INSERT ON corpus_edits WHEN NEW.tag LIKE 'key:%' BEGIN
+        DELETE FROM corpus WHERE key=substr(NEW.tag,5);
+      END;
       CREATE TRIGGER IF NOT EXISTS corpus_forget AFTER DELETE ON corpus BEGIN
         DELETE FROM corpus_dependencies WHERE key=OLD.key;
       END;
@@ -89,6 +92,16 @@ function store(directory: string) {
     throw error;
   }));
 }
+export function corpusKey(identity: unknown[], tagged: boolean) {
+  return createHash("sha256").update(JSON.stringify(tagged ? ["tagged", ...identity] : identity)).digest("hex");
+}
+
+export async function invalidateCorpusTags(directory: string, tags: string[]) {
+  if (!tags.length) return;
+  await statement(await store(directory),
+    "INSERT OR REPLACE INTO corpus_edits(tag) SELECT DISTINCT value FROM json_each(?)", [JSON.stringify(tags)]);
+}
+
 export async function invalidateCorpus(directory: string, tag?: string) {
   if (tag) {
     await statement(await store(directory), "INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?)", [tag]);
@@ -108,9 +121,7 @@ export async function cacheCorpus<T>(
   dependencies?: (data: T) => string[],
   reuseUntagged = false,
 ): Promise<T> {
-  const key = createHash("sha256")
-    .update(JSON.stringify(dependencies ? ["tagged", ...identity] : identity))
-    .digest("hex");
+  const key = corpusKey(identity, !!dependencies);
   const owner = randomUUID();
   let db: DB;
   let edit = 0;
@@ -173,7 +184,7 @@ export async function cacheCorpus<T>(
     // Adopt warm API entries on first use. HTML needs a render to discover
     // its API dependencies. Preserve the original expiry when adopting.
     if (reuseUntagged && dependencies) {
-      previousKey = createHash("sha256").update(JSON.stringify(identity)).digest("hex");
+      previousKey = corpusKey(identity, false);
       const previous = await statement(db, `SELECT body,until FROM corpus
         WHERE key=? AND revision=(SELECT generation FROM reader_state WHERE id=1)
         AND until>? AND body IS NOT NULL`, [previousKey, Date.now()]);

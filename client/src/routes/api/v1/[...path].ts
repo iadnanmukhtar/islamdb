@@ -13,6 +13,7 @@ async function forward({ request }: APIEvent) {
     "content-type",
     "if-none-match",
     "x-islamdb-reader-fresh",
+    "x-reader-cache-trace",
   ])
     if (request.headers.has(name))
       headers.set(name, request.headers.get(name)!);
@@ -42,6 +43,8 @@ async function forward({ request }: APIEvent) {
     "cache-control",
     "etag",
     "server-timing",
+    "x-reader-cache-keys",
+    "vary",
     "referrer-policy",
     "x-robots-tag",
   ])

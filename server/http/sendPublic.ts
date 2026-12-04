@@ -4,6 +4,9 @@ import { createHash } from "node:crypto";
 
 export function sendPublic(res: Response, data: unknown, revalidate = false) {
   const body = JSON.stringify(data);
+  const keys = queryRequest.getStore()?.flushKeys;
+  if (keys?.size) res.set("X-Reader-Cache-Keys", [...keys].join(","));
+  if (keys) res.vary("X-Reader-Cache-Trace");
   const metrics = queryRequest.getStore()?.readerCache;
   if (metrics?.length) res.set("Server-Timing", metrics.map(result => "reader-" + result).join(", "));
   res.set({

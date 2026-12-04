@@ -31,3 +31,25 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
   visit(data);
   return [...tags];
 }
+
+// A helper such as a surah outline can contain every heading in the book.
+// Flush its own cached response, but only follow source rows from page content.
+export function flushContentTags(path: string, data: any): string[] {
+  if (!path.startsWith("/pages/") || !data) return [];
+  return readerBodyTags({
+    kind: data.kind,
+    items: data.items, item: data.item, verses: data.verses,
+    explanations: data.explanations, passage: data.passage,
+    intro: data.intro, introduction: data.introduction,
+    heading: data.heading, chapterIntroduction: data.chapterIntroduction,
+  });
+}
+
+export function cleanFlushPath(path: string) {
+  if (!path.includes("?")) return path;
+  const [name, query] = path.split("?", 2);
+  const params = new URLSearchParams(query);
+  if (!params.has("flush")) return path;
+  params.delete("flush");
+  return name + (params.size ? "?" + params.toString() : "");
+}

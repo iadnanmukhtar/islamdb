@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { cacheCorpus, invalidateCorpus } from "../server/http/corpusCache.js";
+import { cacheCorpus, corpusKey, invalidateCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
 import { readerBodyTags } from "../shared/reader-body-tags.js";
 import { bodyIndexScope, bodyOnly } from "../server/features/search/bodyEdit.js";
 
@@ -40,6 +40,13 @@ test("body edits fence affected HTML and API builds, preserving siblings and old
   assert.deepEqual(readerBodyTags({explanations:[{id:"99904",text:"",page_num:null}]}), ["sharh:99904"]);
   assert.deepEqual(readerBodyTags([{id:10,stamp:"a"}], ["tafsir-members"]), ["commentary:10"]);
   assert.deepEqual(readerBodyTags([{id:10,href:"/sharh/example/bukhari:182"}]), []);
+  const outline = ["outline", 7];
+  const linkOnly = () => cacheCorpus(dir, outline, async () => 1);
+  await linkOnly();
+  await invalidateCorpusTags(dir, ["key:" + corpusKey(outline, false), "sharh:99904"]);
+  assert.equal(await cacheCorpus(dir, outline, async () => 2), 2);
+  assert.deepEqual(await cacheCorpus(dir, ["sibling"], unexpected, undefined, readerBodyTags, true), other);
+  assert.equal(bodyOnly("item", ["title", "title_en", "footnote", "chain_en"]), true);
   assert.equal(bodyOnly("sharh", ["text_en"]), true);
   assert.equal(bodyOnly("heading", ["intro_en","title"]), false);
   const scope = await bodyIndexScope("sharh", "99904");

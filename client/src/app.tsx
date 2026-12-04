@@ -1,3 +1,4 @@
+import { PageFlush } from "./features/admin/page-flush";
 import { PagePending } from "./shared/page-pending";
 import { siteBrand } from "./shared/site-brand";
 import { Router, useLocation } from "@solidjs/router";
@@ -64,6 +65,7 @@ export default function App() {
           <SiteHead />
           <BookPaginationProvider><QuranAudioProvider>
             <Shell />
+            <PageFlush />
             <div class="page-body">
               <Suspense fallback={<PagePending />}>
                 {p.children}

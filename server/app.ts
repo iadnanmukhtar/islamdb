@@ -35,7 +35,8 @@ app.use((req, res, next) => {
   const apiUrl = queryLogUrl(req.originalUrl) ?? "/";
   const url = queryLogUrl(req.get(readerUrlHeader)) ?? apiUrl;
   const freshReader = !!req.headers.authorization && req.get("x-islamdb-reader-fresh") === "1";
-  queryRequest.run({ url, apiUrl: url === apiUrl ? undefined : apiUrl, freshReader }, next);
+  const flushKeys = req.get("x-reader-cache-trace") === "1" ? new Set<string>() : undefined;
+  queryRequest.run({ flushKeys, url, apiUrl: url === apiUrl ? undefined : apiUrl, freshReader }, next);
 });
 app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   res.set({

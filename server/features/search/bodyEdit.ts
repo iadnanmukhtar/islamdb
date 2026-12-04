@@ -3,7 +3,7 @@ import { emptyEditScope } from "./editScope.js";
 
 const bodyFields: Record<string, readonly string[]> = {
   sharh: ["text"], headingSharh: ["text"], commentary: ["text", "footnotes"],
-  item: ["body", "chain", "footnote"], ayah: ["body", "body_ar_alt", "body_indopak", "body_warsh", "footnote"],
+  item: ["title", "body", "chain", "footnote"], ayah: ["body", "body_ar_alt", "body_indopak", "body_warsh", "footnote"],
   virtual: ["note"], heading: ["intro"],
 };
 export function bodyOnly(kind: string, fields: string[]) {
