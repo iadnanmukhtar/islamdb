@@ -1,3 +1,4 @@
+import { openCorpus } from "./corpusStore.js";
 import { readerBodyTags } from "../../shared/reader-body-tags.js";
 import { join } from "node:path";
 import { settings } from "../../scripts/config.js";
@@ -7,6 +8,35 @@ import { cacheCorpus, corpusKey, invalidateCorpusTags, invalidateCorpus } from "
 const directory = () => join(settings.publication.stateDir, "cache");
 export function invalidateReaderCache(tag?: string) {
   return invalidateCorpus(directory(), tag);
+}
+
+// The MySQL job and SQLite eviction cannot commit together. Keep a receipt
+// with the eviction until MySQL acknowledges it, so a retry preserves warm pages.
+export async function publishReaderEdit(job: string, tag?: string, gradeDocuments: string[] = []) {
+  const db = await openCorpus(directory());
+  await db.transaction(async write => {
+    const first = await write("INSERT OR IGNORE INTO corpus_edits(tag) VALUES(?) RETURNING seq", ["published:" + job]);
+    if (!first) return;
+    if (gradeDocuments.length) {
+      await write("INSERT OR IGNORE INTO reader_grade_jobs(document,job) SELECT value,? FROM json_each(?)",
+        [job, JSON.stringify(gradeDocuments)]);
+    }
+    if (tag) await write("INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?)", [tag]);
+    else await write("UPDATE reader_state SET generation=generation+1 WHERE id=1");
+  });
+}
+
+export async function forgetReaderEdit(job: string) {
+  await (await openCorpus(directory())).transaction(async write => {
+    await write("DELETE FROM reader_grade_jobs WHERE job=?", [job]);
+    await write("DELETE FROM corpus_edits WHERE tag=?", ["published:" + job]);
+  });
+}
+
+export async function pendingGradeDocuments(ids: string[]): Promise<Set<string>> {
+  const row = await (await openCorpus(directory())).read<{ids:string}>(`SELECT json_group_array(value) AS ids
+    FROM json_each(?) WHERE EXISTS (SELECT 1 FROM reader_grade_jobs WHERE document=value)`, [JSON.stringify(ids)]);
+  return new Set(JSON.parse(row!.ids));
 }
 
 export function flushReaderTags(tags: string[]) {

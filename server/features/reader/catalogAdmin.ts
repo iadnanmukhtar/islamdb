@@ -5,7 +5,6 @@ import { catalogGradeReports } from "../hadith/gradeDependencies.js";
 import { logFailure } from "../../logFailure.js";
 import { Router } from "express";
 import { HttpError, pool } from "../../db.js";
-import { refreshBookCatalog } from "../library/books.js";
 import { editScope, emptyEditScope } from "../search/editScope.js";
 import { readerUpdate } from "./services/applyEdit.js";
 
@@ -38,10 +37,9 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
   const numericId = /^\d+$/.test(id) && Number.isSafeInteger(Number(id));
   if (type === "aliases" && command === "save" && numericId && Number(id) > 0) {
     const scope = await editScope("book", id, true);
-    const job = await withIndexIntent({ kind: "book", id }, scope, () =>
-      readerUpdate(req.user!, { id, operation: "book.alias", body: req.body }),
+    const job = await withIndexIntent({ kind: "book", id, reloadCatalog: true }, scope, publish =>
+      readerUpdate(req.user!, { id, operation: "book.alias", body: req.body }, publish),
     );
-    if (job.result.code === 200) await refreshBookCatalog();
     scheduleEditIndex(job.id);
     return res.status(job.result.code).json({
       ...job.result,
@@ -70,12 +68,12 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
       false,
       selector.relatedReports,
     );
-    const job = await withIndexIntent(selector, before, () =>
+    const job = await withIndexIntent(selector, before, publish =>
       readerUpdate(req.user!, {
         id,
         operation,
         body: { ...req.body, pairType: type },
-      }),
+      }, publish),
     );
     scheduleEditIndex(job.id);
     return res.status(job.result.code).json({
@@ -102,7 +100,7 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
         id: ids[0],
         structural: false,
         relatedReports: ids.slice(1),
-      });
+      }, true);
       scheduleEditIndex(job);
       result.refreshPending = true;
     } catch (error) {

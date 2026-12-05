@@ -3,7 +3,7 @@ import virtualHadithSnapshot from "../hadith/services/VirtualHadithSnapshot.js";
 import sharhBooks from "../sharh/services/SharhBooks.js";
 import model from "../library/services/Model.js";
 import { attachIndexGrades } from "../hadith/gradeIndex.js";
-import { invalidateReaderCache } from "../../http/readerCache.js";
+import { forgetReaderEdit, invalidateReaderCache, publishReaderEdit } from "../../http/readerCache.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { logFailure } from "../../logFailure.js";
@@ -25,24 +25,78 @@ export function prepareEditIndex() {
       throw e;
     }));
 }
+type EditSelector = {
+  kind: string;
+  id: string;
+  structural?: boolean;
+  bodyOnly?: boolean;
+  relatedReports?: string[];
+  reloadCatalog?: boolean;
+  refreshSubdivisions?: boolean;
+  reloadSurahs?: boolean;
+};
+
 export async function queueEditIndex(
   conn: Pick<PoolConnection, "execute">,
   scope: EditScope,
-  selector?: { kind: string; id: string; structural: boolean; bodyOnly?: boolean; relatedReports?: string[] },
+  selector?: EditSelector,
+  cachePublished = false,
 ) {
   const id = randomUUID();
   await conn.execute(
     "INSERT INTO islamdb_content_index_jobs(id,scope) VALUES(?,?)",
-    [id, JSON.stringify(selector ? { before: scope, selector } : scope)],
+    [id, JSON.stringify(selector ? { before: scope, selector, cachePublished } : scope)],
   );
   return id;
 }
-// The job is durable before cache publication. A worker can retry a failed
-// invalidation without evicting a freshly rebuilt page after normal indexing.
-export async function publishBodyEdit(job: string, kind: string, id: string) {
-  await invalidateReaderCache(bodyTag(kind, id));
-  await pool.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [job]);
+// Serialize the save and recovery paths on the durable job, including the
+// case where recovery finishes before the original request resumes.
+async function publishJob(conn: PoolConnection, job: string) {
+  await conn.beginTransaction();
+  try {
+    const [rows] = await conn.execute<RowDataPacket[]>(
+      "SELECT scope FROM islamdb_content_index_jobs WHERE id=? FOR UPDATE", [job]);
+    const payload = rows.length ? JSON.parse(rows[0].scope) : undefined;
+    if (payload && !payload.cachePublished) {
+      const selector: EditSelector | undefined = payload.selector;
+      // A reader rebuilding immediately after eviction must see updated metadata.
+      // Keep these steps on the job so recovery repeats a failed local refresh.
+      if (selector?.reloadCatalog) {
+        const { refreshBookCatalog } = await import("../library/books.js");
+        await refreshBookCatalog();
+      }
+      if (selector?.refreshSubdivisions) {
+        const { default: divisions } = await import("../quran/services/QuranTocSubdivisions.js");
+        divisions.invalidateAll();
+      }
+      if (selector?.reloadSurahs) {
+        const { default: surahs } = await import("../quran/services/Surahs.js");
+        await surahs.load();
+      }
+      const grades = selector?.kind === "grades" ? payload.before as EditScope : undefined;
+      const documents = grades && [
+        ...grades.record.map(id => "record_" + id),
+        ...grades.virtual.map(id => "virtual_" + id),
+      ];
+      await publishReaderEdit(job, selector?.bodyOnly ? bodyTag(selector.kind, selector.id) : undefined, documents);
+      await conn.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [job]);
+    }
+    await conn.commit();
+    return payload;
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  }
 }
+export async function publishCommittedEdit(job: string) {
+  const conn = await pool.getConnection();
+  try {
+    await publishJob(conn, job);
+  } finally {
+    conn.release();
+  }
+}
+
 async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: boolean, bodyOnly: boolean) {
   const client = searchClient("write"),
     index = client.index(indexName);
@@ -115,27 +169,15 @@ export async function runEditIndex(id: string) {
     const key = createHash("sha256")
       .update("islamdb/search/" + indexName)
       .digest("hex");
-    const [locked] = await conn.execute<RowDataPacket[]>(
-      "SELECT GET_LOCK(?,0) ok",
-      [key],
-    );
-    if (Number(locked[0].ok) !== 1) return false;
-    const [available] = await conn.execute<RowDataPacket[]>(
-      "SELECT GET_LOCK(?,0) ok",
-      [id],
-    );
+    const [available] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [id]);
     if (Number(available[0].ok) !== 1) return false;
-    const [jobs] = await conn.execute<RowDataPacket[]>(
-      "SELECT scope FROM islamdb_content_index_jobs WHERE id=?",
-      [id],
-    );
-    if (jobs.length) {
-      const payload = JSON.parse(jobs[0].scope);
+    const payload = await publishJob(conn, id);
+    if (payload) {
+      // Reader freshness must recover even when a full search rebuild owns
+      // the index lock or Meilisearch is down.
+      const [locked] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [key]);
+      if (Number(locked[0].ok) !== 1) return false;
       const bodyOnly = payload.selector?.bodyOnly === true;
-      if (bodyOnly && !payload.cachePublished) {
-        await invalidateReaderCache(bodyTag(payload.selector.kind, payload.selector.id));
-        await conn.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [id]);
-      }
       const scope = bodyOnly ? await bodyIndexScope(payload.selector.kind, payload.selector.id) : payload.selector
         ? combineScopes(
             payload.before,
@@ -149,6 +191,7 @@ export async function runEditIndex(id: string) {
         : payload;
       await updateSearch(scope, conn, payload.selector?.kind === "grades", bodyOnly);
       if (!bodyOnly) await invalidateReaderCache();
+      await forgetReaderEdit(id);
       await conn.execute("DELETE FROM islamdb_content_index_jobs WHERE id=?", [
         id,
       ]);
@@ -193,17 +236,17 @@ export function scheduleEditIndex(id: string) {
 
 export function startEditIndexWorker() {
   let busy = false;
-  const timer = setInterval(async () => {
+  async function recover() {
     if (busy) return;
     busy = true;
     try {
       const pending = await rows(
-        "SELECT id FROM islamdb_content_index_jobs ORDER BY created LIMIT 1",
+        "SELECT id FROM islamdb_content_index_jobs ORDER BY created,id LIMIT 32",
       );
       if (pending[0]) {
         const { initialize } = await import("../study/studyGateway.js");
         await initialize();
-        await runEditIndex(pending[0].id);
+        for (const job of pending) await runEditIndex(job.id);
       }
     } catch (e) {
       if ((e as { code?: string }).code !== "ER_NO_SUCH_TABLE")
@@ -211,7 +254,9 @@ export function startEditIndexWorker() {
     } finally {
       busy = false;
     }
-  }, 60000);
+  }
+  void recover();
+  const timer = setInterval(recover, 60000);
   timer.unref();
   return () => clearInterval(timer);
 }
@@ -219,9 +264,9 @@ export function startEditIndexWorker() {
 // The legacy command owns its SQL transaction. Publish its recovery scope first,
 // holding a connection-scoped lock so the worker only reads the committed result.
 export async function withIndexIntent<T>(
-  selector: { kind: string; id: string; bodyOnly?: boolean; relatedReports?: string[] },
+  selector: EditSelector,
   before: EditScope,
-  mutate: (jobId: string) => Promise<T>,
+  mutate: (publish: () => Promise<void>) => Promise<T>,
 ) {
   await prepareEditIndex();
   const conn = await pool.getConnection(),
@@ -232,7 +277,7 @@ export async function withIndexIntent<T>(
       "INSERT INTO islamdb_content_index_jobs(id,scope) VALUES(?,?)",
       [id, JSON.stringify({ selector, before })],
     );
-    return { id, result: await mutate(id) };
+    return { id, result: await mutate(async () => { await publishJob(conn, id); }) };
   } finally {
     conn.destroy();
   }

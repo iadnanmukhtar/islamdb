@@ -1,13 +1,12 @@
+import { bodyTag } from "../search/bodyEdit.js";
 import { readerUpdate, type ReaderCommand } from "./services/applyEdit.js";
 import hadithAttributions from "../hadith/services/HadithAttributions.js";
 import hadithChainCategories from "../hadith/services/HadithChainCategories.js";
 import hdithMetadata from "../hadith/services/HdithMetadata.js";
 import bookTocEditing from "../library/services/BookTocEditing.js";
-import quranTocSubdivisions from "../quran/services/QuranTocSubdivisions.js";
 import { affectedGradeReports } from "../hadith/gradeDependencies.js";
 import { Router } from "express";
 import { HttpError, required, rows } from "../../db.js";
-import { refreshBookCatalog } from "../library/books.js";
 import { editScope, emptyEditScope } from "../search/editScope.js";
 
 type Option = { value: string; label: string };
@@ -624,7 +623,7 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
   }
   const scopedRevision = ["sharh", "headingSharh", "commentary"].includes(kind) && op.endsWith(".revise");
   const before = scopedRevision ? emptyEditScope() : await editScope(scopeKind, scopeId, true, relatedReports);
-  const { withIndexIntent, scheduleEditIndex, publishBodyEdit } =
+  const { withIndexIntent, scheduleEditIndex } =
     await import("../search/contentIndex.js");
 
   let command: ReaderCommand;
@@ -677,15 +676,15 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     };
   }
   const { result, id: job } = await withIndexIntent(
-    { kind: scopeKind, id: scopeId, relatedReports, bodyOnly: scopedRevision },
+    { kind: scopeKind, id: scopeId, relatedReports, bodyOnly: scopedRevision,
+      reloadCatalog: kind === "book", refreshSubdivisions: op.startsWith("toc.") },
     before,
-    jobId => readerUpdate(req.user!, command, scopedRevision ? () => publishBodyEdit(jobId, kind, id) : undefined),
+    publish => readerUpdate(req.user!, command, publish),
   );
-  if (kind === "book") await refreshBookCatalog();
-  if (op.startsWith("toc.")) quranTocSubdivisions.invalidateAll();
   scheduleEditIndex(job);
   res.status(Number(result.code) || 500).json({
     ...result,
+    cacheTags: scopedRevision ? [bodyTag(kind, id)] : undefined,
     warning: result.warning || result.refreshPending,
     refreshPending: true,
   });

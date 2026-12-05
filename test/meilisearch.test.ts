@@ -35,6 +35,7 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
       }]];
       return [[]];
     },
+    async beginTransaction() {}, async commit() {}, async rollback() {},
     destroy() {},
   };
   t.mock.method(pool, "getConnection", async () => conn);
@@ -78,6 +79,40 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
 
 });
 
+test("cache publication survives a lost job acknowledgement and a locked search index", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "async-reader-edit-"));
+  const previous = settings.publication.stateDir;
+  settings.publication.stateDir = dir;
+  t.after(async () => { settings.publication.stateDir = previous; await rm(dir, {recursive: true, force: true}); });
+  const { cachedReader } = await import("../server/http/readerCache.js");
+  const { publishCommittedEdit } = await import("../server/features/search/contentIndex.js");
+  const job = "receipt-retry";
+  const payload = {selector: {kind: "sharh", id: "21", bodyOnly: true}, cachePublished: 0};
+  let failAck = true;
+  t.mock.method(pool, "getConnection", async () => ({
+    async execute(sql: string, params: unknown[]) {
+      if (sql.includes("GET_LOCK")) return [[{ok: Number(params[0] === job)}]];
+      if (sql.startsWith("SELECT scope")) return [[{scope: JSON.stringify(payload)}]];
+      assert.match(sql, /cachePublished/);
+      if (failAck) throw Error("simulated interruption");
+      payload.cachePublished = 1;
+      return [[]];
+    },
+    async beginTransaction() {}, async commit() {}, async rollback() {}, release() {}, destroy() {},
+  }));
+  const read = (id: string, value: string) => cachedReader(["page", id],
+    async () => ({id, parentBook: "bukhari", text_en: value}));
+  await read("21", "original");
+  await read("22", "sibling");
+  await assert.rejects(publishCommittedEdit(job), /interruption/);
+  assert.equal((await read("21", "edited")).text_en, "edited");
+  failAck = false;
+  assert.equal(await runEditIndex(job), false);
+  assert.equal(payload.cachePublished, 1);
+  assert.equal((await read("21", "unexpected rebuild")).text_en, "edited");
+  assert.equal((await read("22", "unexpected rebuild")).text_en, "sibling");
+});
+
 test("committed edits schedule indexing without waiting for an earlier job", async t => {
   let start!: () => void, release!: () => void, finish!: () => void;
   const firstStarted = new Promise<void>(resolve => { start = resolve; });
@@ -95,6 +130,7 @@ test("committed edits schedule indexing without waiting for an earlier job", asy
       }
       return [[]];
     },
+    async beginTransaction() {}, async commit() {}, async rollback() {},
     destroy() {
       if (jobs.length === 2) finish();
     },
@@ -140,6 +176,11 @@ test("an indexed report with no opinions skips SQL, and a pre-upgrade report use
   settings.meilisearch = {...previous, host: "http://meili.test", writeKey: "fixture"};
   t.after(() => { settings.meilisearch = previous; });
 
+  const directory = await mkdtemp(join(tmpdir(), "grade-edits-"));
+  const originalDir = settings.publication.stateDir;
+  settings.publication.stateDir = directory;
+  t.after(async () => { settings.publication.stateDir = originalDir; await rm(directory, {recursive:true, force:true}); });
+  const {publishReaderEdit, forgetReaderEdit, pendingGradeDocuments} = await import("../server/http/readerCache.js");
   const empty = { grades: [], opinions: [], legacy: [] };
   let indexed = true;
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -155,6 +196,17 @@ test("an indexed report with no opinions skips SQL, and a pre-upgrade report use
   });
   assert.deepEqual(await reportGradeData("21"), empty);
   assert.equal(sql.mock.callCount(), 0);
+
+  // Overlapping jobs must both finish before an affected document can be read from search.
+  await publishReaderEdit("first", undefined, ["record_21", "virtual_7"]);
+  await publishReaderEdit("second", undefined, ["record_21"]);
+  assert.deepEqual(await pendingGradeDocuments(["record_22", "virtual_7"]), new Set(["virtual_7"]));
+  assert.equal((await reportGradeData("21")).legacy[0].grade_en, "Sound");
+  await forgetReaderEdit("first");
+  assert.deepEqual(await pendingGradeDocuments(["record_21", "virtual_7"]), new Set(["record_21"]));
+  await forgetReaderEdit("second");
+  assert.deepEqual(await reportGradeData("21"), empty);
+  sql.mock.resetCalls();
 
   indexed = false;
   const result = await reportGradeData("21");

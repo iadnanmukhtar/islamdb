@@ -1,3 +1,4 @@
+import { pendingGradeDocuments } from "../../http/readerCache.js";
 import hdithMetadata from "./services/HdithMetadata.js";
 import { rows } from "../../db.js";
 import { indexName, searchClient } from "../search/searchService.js";
@@ -95,9 +96,13 @@ export async function indexedGradeFields<K extends keyof GradeFields>(
   const result = new Map<string, GradeFields[K]>();
   if (!ids.length || queryRequest.getStore()?.freshReader) return result;
   try {
+    // These indexed fields have no source stamp. Read changed reports from SQL
+    // until every job affecting their physical or virtual document has finished.
+    const pending = await pendingGradeDocuments(ids);
+    const current = ids.filter(id => !pending.has(id));
     const index = searchClient("write").index(indexName);
-    for (let i = 0; i < ids.length; i += 500) {
-      const batch = ids.slice(i, i + 500);
+    for (let i = 0; i < current.length; i += 500) {
+      const batch = current.slice(i, i + 500);
       const start = performance.now();
       let failed = true;
       try {

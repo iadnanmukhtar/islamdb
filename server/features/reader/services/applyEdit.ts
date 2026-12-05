@@ -112,13 +112,22 @@ import { Heading, Item, Library } from "../../library/services/Model.js";
 export async function readerUpdate(
   user: AccountProfile,
   command: ReaderCommand,
-  publishCache: () => Promise<void> = invalidateReaderCache,
+  publishCache?: () => Promise<void>,
 ): Promise<EditResult> {
   const result =
     "structure" in command
       ? await saveBookToc(user, command.id, command.structure)
       : await applyEdit(user, command.id, command.operation, command.body);
-  if (result.code === 200) await publishCache();
+  if (result.code === 200) {
+    if (!publishCache) await invalidateReaderCache();
+    else try {
+      await publishCache();
+    } catch (error) {
+      // The edit committed and its durable job will retry publication.
+      debug.error("Reader cache publication pending", error);
+      return { ...result, warning: true, refreshPending: true, message: "Saved. Reader refresh is pending." };
+    }
+  }
   return result;
 }
 

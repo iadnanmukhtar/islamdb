@@ -4,14 +4,11 @@ import adminAccess from "../account/services/AdminAccess.js";
 import hdithMetadata from "../hadith/services/HdithMetadata.js";
 import hadithBilingualPairs from "../hadith/services/HadithBilingualPairs.js";
 import tafsirModule from "../quran/services/Tafsir.js";
-import quranTocSubdivisions from "../quran/services/QuranTocSubdivisions.js";
-import surahs from "../quran/services/Surahs.js";
-import { flushReaderTags, invalidateReaderCache } from "../../http/readerCache.js";
+import { flushReaderTags } from "../../http/readerCache.js";
 import { hadithPicker } from "../search/hadithPicker.js";
 import { logFailure } from "../../logFailure.js";
 import { catalogAdmin } from "./catalogAdmin.js";
 import { editorActions } from "./editorActions.js";
-import { refreshBookCatalog } from "../library/books.js";
 import { Router } from "express";
 import type { RowDataPacket } from "mysql2/promise";
 import { HttpError, pool, required, rows } from "../../db.js";
@@ -204,7 +201,7 @@ contentEditing.patch(route, async (req, res) => {
     )
   )
     throw new HttpError(400, "Invalid content fields");
-  const { prepareEditIndex, queueEditIndex, scheduleEditIndex, publishBodyEdit } = await import(
+  const { prepareEditIndex, queueEditIndex, scheduleEditIndex, publishCommittedEdit } = await import(
     "../search/contentIndex.js"
   );
   const { editScope } = await import("../search/editScope.js");
@@ -295,7 +292,10 @@ contentEditing.patch(route, async (req, res) => {
         "UPDATE books SET content_lastmod=CURRENT_TIMESTAMP WHERE id=?",
         [record.ownerId],
       );
-      job = await queueEditIndex(conn, scope, { kind, id, structural: false, bodyOnly: scoped });
+      job = await queueEditIndex(conn, scope, {
+        kind, id, structural: false, bodyOnly: scoped,
+        reloadCatalog: kind === "book", refreshSubdivisions: quranHeading, reloadSurahs: quranHeading,
+      });
     }
     await conn.commit();
   } catch (err) {
@@ -307,18 +307,13 @@ contentEditing.patch(route, async (req, res) => {
   const cacheTags = scoped ? [bodyTag(kind, id)] : undefined;
   try {
     if (!job) { res.json({ saved: true, cacheTags: [], refreshPending: false }); return; }
-    if (scoped) await publishBodyEdit(job, kind, id);
-    else await invalidateReaderCache();
-    if (kind === "book") await refreshBookCatalog();
-    if (quranHeading) {
-      quranTocSubdivisions.invalidateAll();
-      await surahs.load();
-    }
-    scheduleEditIndex(job);
+    await publishCommittedEdit(job);
     res.json({ saved: true, cacheTags, refreshPending: true });
   } catch (err) {
     logFailure("Content refresh failed after save", err, { kind, id, jobId: job });
     res.json({ saved: true, cacheTags, refreshPending: true, warning: true,
       message: "Saved. Reader refresh is pending." });
+  } finally {
+    if (job) scheduleEditIndex(job);
   }
 });

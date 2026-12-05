@@ -67,6 +67,7 @@ export function RecordAction(p: {
           : undefined;
         await refreshReader(
           pair ? '[data-similar-pair="' + CSS.escape(pair) + '"]' : undefined,
+          result.cacheTags,
         );
       } catch (error) {
         if (

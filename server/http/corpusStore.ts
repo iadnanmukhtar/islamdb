@@ -55,7 +55,7 @@ async function open(directory: string) {
     await statement(db, "PRAGMA journal_size_limit=67108864");
     // After initial setup a restarted worker can open a warm cache without
     // acquiring a writer lock for the schema or its seed rows.
-    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 1");
+    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 2");
     if (!initialized) await retryBusy(() => new Promise<void>((resolve, reject) =>
       db.exec(
         `
@@ -87,7 +87,9 @@ async function open(directory: string) {
       CREATE TRIGGER IF NOT EXISTS corpus_size_delete AFTER DELETE ON corpus WHEN OLD.body IS NOT NULL BEGIN
         UPDATE corpus_usage SET bytes=bytes-length(OLD.body) WHERE id=1;
       END;
-      PRAGMA user_version=1;`,
+      CREATE TABLE IF NOT EXISTS reader_grade_jobs(document TEXT,job TEXT,PRIMARY KEY(document,job)) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS reader_grade_jobs_by_job ON reader_grade_jobs(job);
+      PRAGMA user_version=2;`,
         (err) => (err ? reject(err) : resolve()),
       ),
     ));
@@ -108,7 +110,7 @@ async function open(directory: string) {
     }
     const write = (sql: string, args: unknown[] = []) => statement(db, sql, args);
     return {
-      read: (sql: string, args: unknown[] = []) => statement(reader, sql, args),
+      read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = []) => enqueue(deadline => statement(db, sql, args, deadline)),
       transaction: <T>(work: (execute: typeof write) => Promise<T>) => enqueue(async deadline => {
         await statement(db, "BEGIN IMMEDIATE", [], deadline);
