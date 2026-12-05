@@ -106,17 +106,25 @@ for (const width of [390, 1440]) {
       r.fulfill({ json: { href: "/admin" } }),
     );
     let saves = 0;
+    const save = Promise.withResolvers<void>();
+    const saveRefresh = Promise.withResolvers<void>();
     let revised = false;
+    let completeRevision!: () => void;
+    const revisionPending = new Promise<void>(resolve => { completeRevision = resolve; });
+    let completeRefresh!: () => void;
+    const refreshPending = new Promise<void>(resolve => { completeRefresh = resolve; });
     await page.route("**/api/v1/pages/bukhari:100*", async (route) => {
       const response = await route.fetch();
       const data = await response.json();
+      if (revised) await refreshPending;
+      else if (saves) await saveRefresh.promise;
       if (saves) {
         data.item.body_en = revised ? "Revised source" : "Edited source";
         data.item.rendered = {...data.item.rendered, body_en: "<p>" + data.item.body_en + "</p>"};
       }
       return route.fulfill({ response, json: data });
     });
-    await page.route("**/api/v1/admin/content/actions/item/*", (route) => {
+    await page.route("**/api/v1/admin/content/actions/item/*", async (route) => {
       const id = new URL(route.request().url()).pathname.split("/").pop();
       if (route.request().method() === "GET")
         return route.fulfill({
@@ -131,10 +139,11 @@ for (const width of [390, 1440]) {
         values: {},
         revision: "",
       });
+      await revisionPending;
       revised = true;
       return route.fulfill({ json: { code: 200 } });
     });
-    await page.route("**/api/v1/admin/content/item/*", (r) => {
+    await page.route("**/api/v1/admin/content/item/*", async (r) => {
       if (r.request().method() === "GET")
         return r.fulfill({
           json: { fields: { body_en: "Source", body: "نص" } },
@@ -145,6 +154,7 @@ for (const width of [390, 1440]) {
         ],
       });
       saves++;
+      await save.promise;
       return r.fulfill({ json: { saved: true, refreshPending: true } });
     });
     await page.goto("/bukhari:100");
@@ -189,7 +199,15 @@ for (const width of [390, 1440]) {
     expect(Math.abs(editingBox!.height - before!.height)).toBeLessThan(2);
     await active.getByRole("textbox").fill("Edited source");
     const scrollBefore = await page.evaluate(() => scrollY);
+    const progress = page.locator(".page-load-progress");
     await active.getByRole("button", { name: "Save" }).click();
+    await expect(progress).toBeVisible();
+    const refreshAfterSave = page.waitForRequest("**/api/v1/pages/bukhari:100*");
+    save.resolve();
+    await refreshAfterSave;
+    await expect(progress).toBeVisible();
+    saveRefresh.resolve();
+    await expect(progress).toBeHidden();
     await expect(active).toHaveCount(0);
     await expect(region).toContainText("Edited source");
     await expect(region.getByRole("status")).toContainText("Reindex queued");
@@ -204,7 +222,14 @@ for (const width of [390, 1440]) {
     await article
       .getByRole("button", { name: "Revise Arabic and English", exact: true })
       .click();
+    await expect(progress).toBeVisible();
+    const refreshing = page.waitForRequest("**/api/v1/pages/bukhari:100*");
+    completeRevision();
+    await refreshing;
+    await expect(progress).toBeVisible();
+    completeRefresh();
     await expect(region).toContainText("Revised source");
+    await expect(progress).toBeHidden();
     expect(
       await page.evaluate(() => document.body.dataset.readerInstance),
     ).toBe("kept");
@@ -307,7 +332,10 @@ test("replacing a virtual source refreshes the mounted collection entry", async 
     const changed = data.items.find(
       (item: { virtualId: number }) => String(item.virtualId) === replaced,
     );
-    if (changed) changed.body_en = "Replacement narration";
+    if (changed) {
+      changed.body_en = "Replacement narration";
+      changed.rendered = {...changed.rendered, body_en: "<p>Replacement narration</p>"};
+    }
     return r.fulfill({ response, json: data });
   });
   await page.goto("/riyad/1/1");
@@ -430,4 +458,40 @@ test("al-Ayni's Bukhari 3385 editor recovers from a busy database and keeps an u
   await dialog.getByRole("button", {name: "Save", exact: true}).click();
   await expect(dialog).toHaveCount(0);
   expect(writes).toBe(2);
+});
+
+test("inline tafsir Markdown renders without outlines around its widgets", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem("islamdb-session", JSON.stringify({uid: "editor", token: "fixture"}));
+    localStorage.setItem("hadithdb_edit_mode", "1");
+  });
+  await page.route("**/api/v1/login/session", route =>
+    route.fulfill({json: {user: {uid: "editor", admin: true}}}));
+  const save = Promise.withResolvers<void>();
+  await page.route("**/api/v1/admin/content/commentary/*", async route => {
+    if (route.request().method() === "PATCH") {
+      await save.promise;
+      return route.fulfill({status: 409, json: {error: "Concurrent edit"}});
+    }
+    return route.fulfill({json: {fields: {text_en: "# Sūrat al-Ikhlāṣ\n\n- Review: Sun Letter[^1]\n\n[^1]: Read the ṣād with its shaddah."}}});
+  });
+  await page.goto("/quran/tafsir/easy-tajwid/quran:112:2");
+  const passage = page.locator(".tafsir-commentary").filter({hasText: "Sūrat al-Ikhlāṣ 112:2"});
+  await passage.getByRole("button", {name: "Edit English text", exact: true}).click();
+  const editor = passage.locator(".notebook-live-editor");
+  await expect(editor.getByRole("textbox")).toBeFocused();
+  await expect(editor.locator(".notebook-live-bullet")).toBeVisible();
+  await expect(editor.locator(".community-edit-footnote")).toContainText("shaddah");
+  await expect(editor).toHaveCSS("box-shadow", "none");
+  expect(await editor.locator("[contenteditable]").evaluateAll(nodes =>
+    nodes.filter(node => getComputedStyle(node).outlineStyle !== "none").length)).toBe(0);
+  await editor.getByRole("textbox").fill("Edited commentary");
+  await passage.getByRole("button", {name: "Save", exact: true}).click();
+  const progress = page.locator(".page-load-progress");
+  await expect(progress).toBeVisible();
+  save.resolve();
+  await expect(passage.getByRole("alert")).toHaveText("Concurrent edit");
+  await expect(progress).toBeHidden();
+  await expect(editor.getByRole("textbox")).toHaveText("Edited commentary");
 });

@@ -88,6 +88,7 @@ export function InlineText(p: {
     if (restoreFocus) button?.focus({ preventScroll: true });
   }
   async function finish(message: string, restoreFocus = true) {
+    setBusy(true);
     try {
       await refreshReader();
       setBusy(false);
@@ -97,6 +98,7 @@ export function InlineText(p: {
       );
       setError(message);
     } catch {
+      setBusy(false);
       setError("Saved. Retry the reader refresh.");
     }
   }
@@ -150,6 +152,7 @@ export function InlineText(p: {
     >
       <span
         class="inline-source"
+        data-page-pending={(editing() && busy()) || undefined}
         onKeyDown={(e) => {
           if (editing() && !(e.target as Element).closest(".notebook-find-dialog")) handleKey(e);
         }}

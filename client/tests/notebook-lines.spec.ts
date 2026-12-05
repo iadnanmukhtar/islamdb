@@ -482,3 +482,32 @@ test("notebook reload reuses unchanged cards and reconciles changed and deleted 
   await expect(page.locator(".notebook-tile")).toHaveCount(2);
   expect(downloads).toEqual([["First","Second","Third"],[],["Revised"]]);
 });
+
+test("editing follows the first letter on each Markdown line", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/notebook?title=Direction");
+  const source = page.getByRole("dialog", { name: "Personal note" }).getByLabel("Live Markdown note");
+  await source.fill("## الله\n\n> **שלום** English\n\n- [x] العربية English\n\nEnglish العربية\n\n");
+  const lines = source.locator(".cm-line");
+  await expect(lines.nth(0)).toHaveCSS("direction", "rtl");
+  await expect(lines.nth(2)).toHaveCSS("direction", "rtl");
+  await expect(lines.nth(4)).toHaveCSS("direction", "rtl");
+  await expect(lines.nth(6)).toHaveCSS("direction", "ltr");
+  await source.press("ControlOrMeta+End");
+  await page.keyboard.insertText("## ");
+  await page.keyboard.insertText("الله");
+  const active = lines.last();
+  await expect(active).toHaveCSS("direction", "rtl");
+  const inset = await active.evaluate(line => {
+    const range = document.createRange();
+    range.selectNodeContents(line);
+    return line.getBoundingClientRect().right - range.getBoundingClientRect().right;
+  });
+  expect(inset).toBeGreaterThanOrEqual(0);
+  expect(inset).toBeLessThan(12);
+  await source.press("ControlOrMeta+Home");
+  await page.keyboard.insertText("English ");
+  await expect(lines.first()).toHaveCSS("direction", "ltr");
+  await expect(lines.last()).toHaveCSS("direction", "rtl");
+  await expect(lines.last()).toHaveCSS("text-align", "right");
+});

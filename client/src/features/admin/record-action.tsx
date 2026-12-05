@@ -96,6 +96,7 @@ export function RecordAction(p: {
           title={p.label}
           aria-label={p.label}
           aria-busy={busy()}
+          data-page-pending={busy() || undefined}
           disabled={busy()}
           onClick={run}
         >

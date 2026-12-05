@@ -198,6 +198,7 @@ function Editor(p: EditorProps) {
         class="content-editor-trigger"
         type="button"
         aria-expanded={open()}
+        data-page-pending={saving() || actionBusy() || undefined}
         aria-controls={uid}
         title={p.actionLabel || "Edit " + label()}
         aria-label={p.actionLabel || "Edit " + label()}

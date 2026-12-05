@@ -652,11 +652,32 @@ export const liveMarkdown = [
   }),
   EditorView.decorations.compute(["doc"], (state) => {
     const ranges: Range<Decoration>[] = [];
-    const direction = Decoration.line({ attributes: { dir: "auto" } });
+    const directions = {
+      auto: Decoration.line({ attributes: { dir: "auto" } }),
+      rtl: Decoration.line({ attributes: { dir: "rtl" } }),
+      ltr: Decoration.line({ attributes: { dir: "ltr" } }),
+    };
+    // Use the authored text even when CodeMirror hides Markdown delimiters or
+    // replaces text with widgets. The browser supplies Unicode bidi direction.
+    const probe = document.createElement("bdi");
+    probe.dir = "auto";
+    const letters = new Map<string, Decoration>();
     const arabic = Decoration.mark({ class: "notebook-arabic" });
     const ayahMarker = Decoration.mark({class:"quran-ayah-end-marker", attributes:{lang:"ar",dir:"rtl"}});
     for (let i = 1; i <= state.doc.lines; i++) {
       const line = state.doc.line(i);
+      const content = line.text.replace(/^[\s>]*(?:[-+*]|\d+[.)])\s+\[[ xX]\]\s+/, "");
+      const letter = content.match(/\p{Letter}/u)?.[0];
+      let direction = directions.auto;
+      if (letter) {
+        const cached = letters.get(letter);
+        if (cached) direction = cached;
+        else {
+          probe.textContent = letter;
+          direction = probe.matches(":dir(rtl)") ? directions.rtl : directions.ltr;
+          letters.set(letter, direction);
+        }
+      }
       ranges.push(direction.range(line.from));
       let offset = line.from;
       for (const part of line.text.split(/(۝[٠-٩۰-۹]+)/u)) {

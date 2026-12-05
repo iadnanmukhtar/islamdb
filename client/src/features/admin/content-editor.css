@@ -206,7 +206,7 @@
   background-color: var(--bs-body-bg) !important;
 }
 
-.inline-source [contenteditable] {
+.inline-source > [contenteditable] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   outline: 1px solid var(--admin-ink);
