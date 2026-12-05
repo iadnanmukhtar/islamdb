@@ -1,5 +1,6 @@
 import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
 import { resolve } from "node:path";
+import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { cacheCorpus, corpusKey } from "../../../server/http/corpusCache";
 
@@ -10,6 +11,7 @@ const publicPath =
 const reserved =
   /^\/(?:api|admin|blog|community|notebook|bookmarks|settings|mcp|quran\/(?:review|settings))(?:\/|$)/;
 declare const __CORPUS_HTML_BUILD__: string;
+const htmlBuild = typeof __CORPUS_HTML_BUILD__ === "undefined" ? randomUUID() : __CORPUS_HTML_BUILD__;
 class SkipCache extends Error {}
 
 export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
@@ -40,7 +42,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
       const result = await render(event);
       if (typeof result !== "string" || !result.includes("</body>")) return result;
       if (publicPath.test(url.pathname))
-        tags.add("key:" + corpusKey(["html", __CORPUS_HTML_BUILD__, url.origin, url.pathname], true));
+        tags.add("key:" + corpusKey(["html", htmlBuild, url.origin, url.pathname], true));
       res.setHeader("Cache-Control", "private, no-store");
       const manifest = JSON.stringify({tags:[...tags], paths:[...paths]}).replace(/</g, "\\u003c");
       return result.replace("</body>", () => '<script type="application/json" id="reader-flush-data">' + manifest + '</script></body>');
@@ -67,7 +69,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     try {
       const cached = await cacheCorpus(
         directory,
-        ["html", __CORPUS_HTML_BUILD__, url.origin, url.pathname],
+        ["html", htmlBuild, url.origin, url.pathname],
         async () => {
           event.context.readerBodyTags = new Set<string>();
           ownResult = await render(event);
