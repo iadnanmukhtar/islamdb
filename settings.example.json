@@ -21,6 +21,11 @@
   "publication": {
     "websubHub": ""
   },
+  "newRelic": {
+    "appName": "IslamDB",
+    "licenseKey": "",
+    "logDirectory": ""
+  },
   "logging": {
     "slowQueryMs": 3000
   },

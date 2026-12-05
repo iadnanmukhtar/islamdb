@@ -48,6 +48,7 @@
     "meilisearch": "^0.63.0",
     "mysql": "2.18.1",
     "mysql2": "^3.24.6",
+    "newrelic": "14.3.7",
     "nodemailer": "9.0.5",
     "sharp": "0.34.5",
     "sqlite3": "6.0.1",
@@ -74,7 +75,8 @@
     "typescript": "^7.0.2"
   },
   "imports": {
-    "#repository": "./package.json"
+    "#repository": "./package.json",
+    "#newrelic": "./scripts/newrelic.cjs"
   },
   "allowScripts": {
     "sqlite3@6.0.1": true

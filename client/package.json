@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "dev": "node --experimental-strip-types --import ../scripts/reader-env.ts node_modules/vinxi/bin/cli.mjs dev",
+    "dev": "node --require ../scripts/newrelic.cjs --experimental-strip-types --import ../scripts/reader-env.ts node_modules/vinxi/bin/cli.mjs dev",
     "build": "npm run prepare && vinxi build",
     "start": "node --experimental-strip-types --import ../scripts/reader-env.ts .output/server/index.mjs",
     "check": "tsc --noEmit",

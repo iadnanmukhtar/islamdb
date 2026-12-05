@@ -1,5 +1,7 @@
 import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
+import { eventHandler } from "vinxi/http";
+
 declare const __READER_STYLESHEETS__: string[];
 
 const hub = process.env.ISLAMDB_WEBSUB_HUB;
@@ -37,4 +39,13 @@ const render = createHandler(
   { mode: "async" },
 );
 
-export default cacheReaderHtml(render);
+const servePage = cacheReaderHtml(render);
+export default eventHandler(async event => {
+  const html = await servePage(event);
+  if (typeof html !== "string" || !html.startsWith("<!DOCTYPE html>") && !html.startsWith("<!doctype html>")) return html;
+
+  // Generate timing in the current request, including when the HTML came from cache.
+  const agent = globalThis as typeof globalThis & { islamdbBrowserTimingHeader?: () => string };
+  const header = agent.islamdbBrowserTimingHeader?.();
+  return header ? html.replace("</head>", () => header + "</head>") : html;
+});
