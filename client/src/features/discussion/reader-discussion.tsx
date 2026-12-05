@@ -1,3 +1,4 @@
+import { writePublishedContent } from "../admin/published-content-write";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { createResource, createSignal, createUniqueId, For, Show, Suspense } from "solid-js";
 import { json, type Row } from "../../shared/data";
@@ -48,7 +49,8 @@ export function ReaderDiscussion(p: {
     setBusy(true);
     setMessage("");
     try {
-      await json(path, method, body);
+      if (path.endsWith("/vote")) await json(path, method, body);
+      else await writePublishedContent("Comment", path, method, body);
       if (method !== "DELETE" && !path.endsWith("/vote")) reset();
       await refetch();
     } catch (e) {

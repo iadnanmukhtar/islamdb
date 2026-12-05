@@ -20,7 +20,8 @@ function stop(exitCode: number) {
 }
 
 function start(name: string, entry: string, cwd: string, port: number) {
-  const child = spawn(process.execPath, [entry], {
+  const args = name === "Reader" ? ["-r", "../scripts/reader-env.cjs", entry] : [entry];
+  const child = spawn(process.execPath, args, {
     cwd,
     env: {
       ...process.env,

@@ -58,7 +58,7 @@ for (const width of [390, 1440]) {
     await page.getByLabel("Alias", { exact: true }).fill("renamed");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Saved" }),
+      page.getByRole("status").filter({ hasText: "Saved · Book aliases" }),
     ).toBeVisible();
     await page.getByLabel("Manage", { exact: true }).selectOption("legacy");
     await page.getByRole("button", { name: "Add record" }).click();
@@ -66,7 +66,7 @@ for (const width of [390, 1440]) {
     await page.getByLabel("Arabic short name").fill("محرر");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Saved" }),
+      page.getByRole("status").filter({ hasText: "Saved · Legacy graders" }),
     ).toBeVisible();
     await page.getByLabel("Manage", { exact: true }).selectOption("grade");
     await page.getByRole("button", { name: /First/ }).click();
@@ -78,7 +78,7 @@ for (const width of [390, 1440]) {
       .getByRole("button", { name: "Merge selected into this pair" })
       .click();
     await expect(
-      page.getByRole("status").filter({ hasText: "Saved" }),
+      page.getByRole("status").filter({ hasText: "Saved · Grades" }),
     ).toBeVisible();
     expect(writes).toHaveLength(3);
   });

@@ -27,7 +27,10 @@
     "logDirectory": ""
   },
   "logging": {
-    "slowQueryMs": 3000
+    "slowQueryMs": 3000,
+    "memory": true,
+    "cacheMisses": false,
+    "mcpRequests": true
   },
   "mysql": {
     "connectionLimit": 6,

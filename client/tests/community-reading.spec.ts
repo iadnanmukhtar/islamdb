@@ -164,7 +164,7 @@ test("article owner can open More actions, edit, and update the same Blog articl
     sessionStorage.setItem("sunnah-seen","1");
     sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"author-fixture",token:"fixture"}));
   });
-  await page.route("**/api/v1/login/session",route=>route.fulfill({json:{user:{uid:"author-fixture"}}}));
+  await page.route("**/api/v1/login/session",route=>route.fulfill({json:{user:{uid:"author-fixture",admin:true}}}));
   await page.route("**/api/v1/community/me",route=>route.fulfill({json:{author:article.author,admin:true}}));
   let updated=false;
   await page.route("**/api/v1/community/posts/"+article.id+"*",async route=>{
@@ -189,6 +189,7 @@ test("article owner can open More actions, edit, and update the same Blog articl
   await page.getByRole("button",{name:"Update",exact:true}).click();
   await expect(page).toHaveURL(new RegExp(path+"$"));
   expect(updated).toBe(true);
+  await expect(page.locator(".admin-save-toast").getByRole("status")).toHaveText("Saved · Article");
 });
 
 test("published article footnotes preview on touch and follow the link on a second tap", async ({browser}) => {

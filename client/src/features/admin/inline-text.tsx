@@ -1,3 +1,4 @@
+import { editNotice, savedNotice } from "./save-notices";
 import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { isMarkdownField } from "./source-field";
 import { refreshReader } from "./reader-refresh";
@@ -89,26 +90,12 @@ export function InlineText(p: {
     setError("");
     if (restoreFocus) button?.focus({ preventScroll: true });
   }
-  async function finish(message: string, restoreFocus = true, tags?: string[]) {
-    setBusy(true);
-    try {
-      await refreshReader(undefined, tags);
-      setBusy(false);
-      cancel(
-        restoreFocus &&
-          area?.parentElement?.contains(document.activeElement) === true,
-      );
-      setError(message);
-    } catch {
-      setBusy(false);
-      setError("Saved. Retry the reader refresh.");
-    }
-  }
   async function save(restoreFocus = true) {
     if (busy() || saved()) return;
     if (draft() === (baseline ?? "")) return cancel(restoreFocus);
     setBusy(true);
     setError("");
+    const subject = { label: label(), record: p.kind + " " + p.id };
     try {
       const result = operation()
         ? await actionRequest({
@@ -122,12 +109,16 @@ export function InlineText(p: {
             { field: p.field, original: baseline, value: draft() },
           ]);
       setSaved(true);
-      await finish(
-        result.refreshPending ? "Saved. Reindex queued." : "",
-        restoreFocus, result.cacheTags,
-      );
+      cancel(restoreFocus && area?.parentElement?.contains(document.activeElement) === true);
+      savedNotice(subject, result);
+      try {
+        await refreshReader(undefined, result.cacheTags);
+      } catch {
+        editNotice(subject, "Saved. Reload the page to refresh the reader.", true);
+      }
     } catch (e) {
       setError((e as Error).message);
+      editNotice(subject, (e as Error).message, true);
     } finally {
       setBusy(false);
     }
@@ -154,7 +145,7 @@ export function InlineText(p: {
     >
       <span
         class="inline-source"
-        data-page-pending={(editing() && busy()) || undefined}
+        data-page-pending={(busy() && (editing() || saved())) || undefined}
         onKeyDown={(e) => {
           if (editing() && !(e.target as Element).closest(".notebook-find-dialog")) handleKey(e);
         }}
@@ -233,7 +224,7 @@ export function InlineText(p: {
                           ? "ltr"
                           : "rtl"
                     }
-                    contentEditable={saved() ? false : "plaintext-only"}
+                    contentEditable={busy() ? false : "plaintext-only"}
                     tabindex="0"
                     onBeforeInput={(e) => {
                       if (busy() || saved()) e.preventDefault();
@@ -251,13 +242,13 @@ export function InlineText(p: {
               <span class="inline-source-tools" dir="ltr">
                 <button
                   type="button"
-                  title={saved() ? "Reload" : "Save"}
-                  aria-label={saved() ? "Reload" : "Save"}
+                  title="Save"
+                  aria-label="Save"
                   disabled={busy()}
-                  onClick={() => (saved() ? finish("") : save())}
+                  onClick={() => save()}
                 >
                   <i
-                    class={"bi bi-" + (saved() ? "arrow-clockwise" : "check")}
+                    class="bi bi-check"
                   />
                 </button>
                 <button

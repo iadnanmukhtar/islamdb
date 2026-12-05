@@ -1,0 +1,38 @@
+.admin-save-stack {
+  position: fixed;
+  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
+  width: max-content;
+  max-width: min(24rem, calc(100vw - 2rem));
+  max-height: 45dvh;
+  margin: 0;
+  padding: .35rem;
+  overflow: auto;
+  background: transparent;
+  border: 0;
+  pointer-events: none;
+}
+.admin-save-stack:popover-open { display: flex; flex-direction: column; gap: .5rem; }
+.admin-save-toast {
+  display: grid;
+  grid-template-columns: 1rem 1fr 1.35rem;
+  align-items: center;
+  gap: .55rem;
+  padding: .4rem .45rem .4rem .65rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--ux-card-radius);
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  box-shadow: 0 .15rem .45rem #0002;
+  font: var(--ux-body-weight) var(--ux-caption-size)/1.4 var(--ux-font-ui);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+.admin-save-toast > i { color: var(--bs-secondary-color); }
+.admin-save-error > i { color: var(--bs-danger-text-emphasis); }
+.admin-save-toast .content-editor-trigger {
+  display: grid;
+  place-items: center;
+  inline-size: 1.35rem;
+  block-size: 1.35rem;
+  padding: 0;
+}

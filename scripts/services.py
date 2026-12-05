@@ -37,6 +37,8 @@ def processes():
             continue
         pid, entry = match.groups()
         for name, (directory, expected) in ENTRIES.items():
+            if name == "reader" and entry == f"-r ../scripts/reader-env.cjs {expected}":
+                entry = expected
             if entry not in (expected, str(directory / expected)) and not (name == "launcher" and entry in ("scripts/start-all.mjs", str(ROOT / "scripts/start-all.mjs"))):
                 continue
             cwd = output("lsof", "-a", "-p", pid, "-d", "cwd", "-Fn", empty_ok=True)

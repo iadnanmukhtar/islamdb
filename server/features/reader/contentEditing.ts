@@ -204,7 +204,7 @@ contentEditing.patch(route, async (req, res) => {
     )
   )
     throw new HttpError(400, "Invalid content fields");
-  const { prepareEditIndex, queueEditIndex, runEditIndex, publishBodyEdit } = await import(
+  const { prepareEditIndex, queueEditIndex, scheduleEditIndex, publishBodyEdit } = await import(
     "../search/contentIndex.js"
   );
   const { editScope } = await import("../search/editScope.js");
@@ -314,9 +314,11 @@ contentEditing.patch(route, async (req, res) => {
       quranTocSubdivisions.invalidateAll();
       await surahs.load();
     }
-    res.json({ saved: true, cacheTags, refreshPending: !(await runEditIndex(job)) });
+    scheduleEditIndex(job);
+    res.json({ saved: true, cacheTags, refreshPending: true });
   } catch (err) {
     logFailure("Content refresh failed after save", err, { kind, id, jobId: job });
-    res.json({ saved: true, cacheTags, refreshPending: true });
+    res.json({ saved: true, cacheTags, refreshPending: true, warning: true,
+      message: "Saved. Reader refresh is pending." });
   }
 });

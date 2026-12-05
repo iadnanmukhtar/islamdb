@@ -1,3 +1,4 @@
+import { AdminSaveNotices } from "./features/admin/save-notices";
 import { copyQuranSelection } from "./features/quran/quran-selection-copy";
 import { PageFlush } from "./features/admin/page-flush";
 import { PagePending } from "./shared/page-pending";
@@ -72,7 +73,7 @@ export default function App() {
           <SiteHead />
           <BookPaginationProvider><QuranAudioProvider>
             <Shell />
-            <PageFlush />
+            <PageFlush /><AdminSaveNotices />
             <div class="page-body">
               <Suspense fallback={<PagePending />}>
                 {p.children}

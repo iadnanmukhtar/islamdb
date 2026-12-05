@@ -101,7 +101,12 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
           }
           return { html: ownResult, headers };
         },
-        (result) => res.setHeader("X-Reader-HTML-Cache", result),
+        (result) => {
+          res.setHeader("X-Reader-HTML-Cache", result);
+          if (result === "miss" && process.env.ISLAMDB_LOG_CACHE_MISSES === "true")
+            console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss",
+              service: "reader", cache: "html", path: url.pathname }));
+        },
         () => [...event.context.readerBodyTags],
       );
       for (const [name, value] of Object.entries(cached.headers))

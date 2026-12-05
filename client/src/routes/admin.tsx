@@ -1,3 +1,4 @@
+import { editNotice, savedNotice } from "../features/admin/save-notices";
 import { Meta, Title } from "@solidjs/meta";
 import {
   createEffect,
@@ -44,8 +45,7 @@ function CatalogManager() {
   const [record, setRecord] = createSignal<Row>(),
     [draft, setDraft] = createSignal<Row>({});
   const [mergeRows, setMergeRows] = createSignal<Row[]>([]);
-  const [busy, setBusy] = createSignal(false),
-    [notice, setNotice] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
   const pairs = () => !["legacy", "aliases"].includes(type());
   const base = () => "/admin/content/catalog/" + type();
   createEffect(() => {
@@ -88,7 +88,6 @@ function CatalogManager() {
   function select(row?: Row) {
     setRecord(row);
     setDraft(row ? { ...row } : {});
-    setNotice("");
   }
   function switchType(next: string) {
     setType(next);
@@ -117,8 +116,10 @@ function CatalogManager() {
     )
       return;
     setBusy(true);
-    setNotice("");
-    let committed = false;
+    const subject = {
+      label: dictionaries.find(([key]) => key === type())![1],
+      record: String(record()!.id ?? record()!.key ?? "new record"),
+    };
     try {
       const r = record()!,
         d = draft();
@@ -137,19 +138,14 @@ function CatalogManager() {
               };
       const result = await json(base() + "/" + command, "POST", body);
       if (result.code !== 200) throw Error(result.message || "Update failed");
-      committed = true;
+      savedNotice(subject, result);
       setMergeRows([]);
       select();
-      await refetch();
-      setNotice(
-        result.refreshPending
-          ? "Saved. Reindex pending."
-          : result.message || "Saved",
-      );
+      void Promise.resolve(refetch()).then(list => {
+        if (list?.error) editNotice(subject, "Saved. List refresh failed.", true);
+      }).catch(() => editNotice(subject, "Saved. List refresh failed.", true));
     } catch (e) {
-      setNotice(
-        committed ? "Saved. List refresh failed." : (e as Error).message,
-      );
+      editNotice(subject, (e as Error).message, true);
     } finally {
       setBusy(false);
     }
@@ -307,7 +303,7 @@ function CatalogManager() {
           </div>
         </Show>
       </fieldset>
-      <span role="status">{busy() ? "Saving…" : notice()}</span>
+      <span role="status">{busy() && "Saving…"}</span>
     </main>
   );
 }

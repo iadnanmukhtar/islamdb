@@ -1,3 +1,4 @@
+import { writePublishedContent } from "../admin/published-content-write";
 import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { siteBrand } from "../../shared/site-brand";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
@@ -124,7 +125,7 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
       ]
         .filter(Boolean)
         .join("\n\n");
-      const { post } = await json("/community/posts", "POST", {
+      const { post } = await writePublishedContent("Post", "/community/posts", "POST", {
         kind: "note",
         title: "",
         markdown,

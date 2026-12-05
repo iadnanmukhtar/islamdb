@@ -3,6 +3,8 @@ import { startPublicationNotifications, stopPublicationNotifications } from "./f
 import { app } from "./app.js";
 import { pool } from "./db.js";
 import { host as configuredHost, apiPort } from "../scripts/config.js";
+import { startMemoryLog } from "../scripts/runtime-memory.js";
+startMemoryLog("api");
 const preflight = process.env.ISLAMDB_PREFLIGHT === "1";
 const stopEditIndexWorker = preflight ? undefined : startEditIndexWorker();
 const port = Number(process.env.PORT || apiPort);

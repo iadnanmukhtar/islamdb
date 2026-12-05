@@ -1,3 +1,4 @@
+import { settings } from "../../../../scripts/config.js";
 import { toolProviders } from "../providers.js";
 import express, { type Request, type Response } from "express";
 import crypto from "crypto";
@@ -120,8 +121,9 @@ const mcpRequestLimiter = rateLimit({
 });
 
 router.use(function identifyAndAuditMcpRequest(req, res, next) {
-  const startedAt = process.hrtime.bigint();
   res.setHeader('X-Request-ID', safeRequestId(req.get('x-request-id')));
+  if (!settings.logging.mcpRequests) return next();
+  const startedAt = process.hrtime.bigint();
   res.on('finish', function () {
     const latencyMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
     const rpcMethod = auditableRpcMethod(req);

@@ -31,7 +31,7 @@ catalogAdmin.get("/:type", async (req, res) => {
   );
 });
 catalogAdmin.post("/:type/:command", async (req, res) => {
-  const { prepareEditIndex, queueEditIndex, runEditIndex, withIndexIntent } =
+  const { prepareEditIndex, queueEditIndex, scheduleEditIndex, withIndexIntent } =
     await import("../search/contentIndex.js");
   const { type, command } = req.params;
   const id = String(req.body.id ?? "");
@@ -42,10 +42,10 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
       readerUpdate(req.user!, { id, operation: "book.alias", body: req.body }),
     );
     if (job.result.code === 200) await refreshBookCatalog();
-    const indexed = await runEditIndex(job.id);
+    scheduleEditIndex(job.id);
     return res.status(job.result.code).json({
       ...job.result,
-      refreshPending: job.result.refreshPending || !indexed,
+      refreshPending: true,
     });
   }
   let operation: string;
@@ -77,10 +77,10 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
         body: { ...req.body, pairType: type },
       }),
     );
-    const indexed = await runEditIndex(job.id);
+    scheduleEditIndex(job.id);
     return res.status(job.result.code).json({
       ...job.result,
-      refreshPending: job.result.refreshPending || !indexed,
+      refreshPending: true,
     });
   }
   await prepareEditIndex();
@@ -103,7 +103,8 @@ catalogAdmin.post("/:type/:command", async (req, res) => {
         structural: false,
         relatedReports: ids.slice(1),
       });
-      result.refreshPending = !(await runEditIndex(job)) || result.warning;
+      scheduleEditIndex(job);
+      result.refreshPending = true;
     } catch (error) {
       logFailure("Catalog reindex registration failed after save", error, {
         type,

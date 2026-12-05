@@ -1,3 +1,4 @@
+import { editNotice, savedNotice } from "./save-notices";
 import { Portal } from "solid-js/web";
 import { onMount } from "solid-js";
 import { useActionMenu } from "./action-menu";
@@ -111,7 +112,6 @@ function Editor(p: EditorProps) {
   const uid = createUniqueId();
   const [tools, setTools] = createSignal(!!p.action);
   const [actionBusy, setActionBusy] = createSignal(false);
-  const [committed, setCommitted] = createSignal(false);
   const [open, setOpen] = createSignal(false);
   const [group, setGroup] = createSignal("");
   const [draft, setDraft] = createSignal<Fields>({});
@@ -151,29 +151,33 @@ function Editor(p: EditorProps) {
   const label = () => p.actionLabel || p.label || titles[p.kind];
   let dialog: HTMLDialogElement | undefined;
   let trigger!: HTMLButtonElement;
-  function close() {
-    activeEditor = undefined;
+  function close(restoreFocus = true) {
+    if (activeEditor === uid) activeEditor = undefined;
     dialog?.close();
     setOpen(false);
     setCreated(undefined);
     setTools(!!p.action);
     setError("");
-    setCommitted(false);
-    if (!closeMenu) trigger?.focus({ preventScroll: true });
+    if (restoreFocus && !closeMenu) trigger?.focus({ preventScroll: true });
   }
-  async function finish(message = "", tags?: string[]) {
-    try {
-      await refreshReader(undefined, tags);
-      close();
-      setNotice(message);
-    } catch {
-      setError("Saved. Retry the reader refresh.");
+  function background() {
+    if (activeEditor === uid) activeEditor = undefined;
+    dialog?.close();
+  }
+  function resumeIfIdle() {
+    if (dialog?.isConnected && !document.querySelector("dialog:modal, .inline-source-editing") &&
+        (document.activeElement === document.body || document.activeElement === trigger ||
+         document.activeElement?.matches(".admin-action-toggle"))) {
+      activeEditor = uid;
+      dialog.showModal();
     }
   }
-  const [notice, setNotice] = createSignal("");
   async function save() {
+    if (saving()) return;
+    const subject = { label: label(), record: path() };
     setSaving(true);
     setError("");
+    background();
     try {
       const result = await editSource(
         path(),
@@ -183,11 +187,16 @@ function Editor(p: EditorProps) {
           value: draft()[field],
         })),
       );
-      setCommitted(true);
-      await finish(result.refreshPending ? "Saved. Reindex queued." : "", result.cacheTags);
-      setSaving(false);
+      close(false);
+      savedNotice(subject, result);
+      void refreshReader(undefined, result.cacheTags).catch(() =>
+        editNotice(subject, "Saved. Reload the page to refresh the reader.", true));
     } catch (err) {
-      setError((err as Error).message);
+      const message = (err as Error).message;
+      setError(message);
+      editNotice(subject, message, true);
+      resumeIfIdle();
+    } finally {
       setSaving(false);
     }
   }
@@ -197,13 +206,13 @@ function Editor(p: EditorProps) {
         ref={trigger}
         class="content-editor-trigger"
         type="button"
-        aria-expanded={open()}
+        aria-expanded={open() && !saving() && !actionBusy()}
+        disabled={saving() || actionBusy()}
         data-page-pending={saving() || actionBusy() || undefined}
         aria-controls={uid}
         title={p.actionLabel || "Edit " + label()}
         aria-label={p.actionLabel || "Edit " + label()}
         onClick={() => {
-          if (open()) return;
           if (activeEditor && document.getElementById(activeEditor)) {
             document
               .getElementById(activeEditor)
@@ -212,7 +221,7 @@ function Editor(p: EditorProps) {
           }
           closeMenu?.();
           activeEditor = uid;
-          setNotice("");
+          if (open()) { dialog?.showModal(); return; }
           setError("");
           setOpen(true);
         }}
@@ -220,9 +229,6 @@ function Editor(p: EditorProps) {
         <i class={"bi bi-" + (p.icon || "gear")} aria-hidden="true" />
         <Show when={closeMenu}><span>{p.actionLabel || "Edit " + label()}</span></Show>
       </button>
-      <Show when={notice()}>
-        <Portal><span class="admin-action-notice" role="status">{notice()} <button type="button" title="Dismiss" aria-label="Dismiss" onClick={() => setNotice("")}>×</button></span></Portal>
-      </Show>
       <Show when={open()}>
         <Portal>
           <dialog id={uid} ref={el => { dialog = el; onMount(() => el.showModal()); }}
@@ -252,7 +258,7 @@ function Editor(p: EditorProps) {
                   title="Cancel"
                   aria-label="Cancel"
                   disabled={saving() || actionBusy()}
-                  onClick={close}
+                  onClick={() => close()}
                 >
                   <i class="bi bi-x-lg" />
                 </button>
@@ -266,11 +272,8 @@ function Editor(p: EditorProps) {
                     initial={p.action} options={p.options}
                     preset={p.preset} underHeading={p.underHeading}
                     target={p.target}
-                    busy={setActionBusy}
-                    done={(message) => {
-                      close();
-                      setNotice(message);
-                    }}
+                    busy={setActionBusy} background={background} resumeIfIdle={resumeIfIdle}
+                    done={() => close(false)}
                     editCreated={(kind, id) => {
                       setCreated({ kind, id });
                       setTools(false);
@@ -311,7 +314,7 @@ function Editor(p: EditorProps) {
                               groupLabel={allFields() ? labels[name] || name : undefined}
                               field={key}
                               value={draft()[key] || ""}
-                              disabled={saving() || committed()}
+                              disabled={saving()}
                               change={(v) => setDraft({ ...draft(), [key]: v })}
                             />
                           )}
@@ -331,7 +334,6 @@ function Editor(p: EditorProps) {
                     type="button"
                     class="btn btn-primary btn-sm"
                     disabled={
-                      committed() ||
                       !changed().length ||
                       saving() ||
                       original.loading
@@ -345,17 +347,6 @@ function Editor(p: EditorProps) {
                       aria-hidden="true"
                     />
                   </button>
-                  <Show when={committed()}>
-                    <button
-                      type="button"
-                      class="content-editor-trigger"
-                      title="Reload"
-                      aria-label="Reload"
-                      onClick={() => finish()}
-                    >
-                      <i class="bi bi-arrow-clockwise" />
-                    </button>
-                  </Show>
                 </span>
               </Show>
             </Suspense>

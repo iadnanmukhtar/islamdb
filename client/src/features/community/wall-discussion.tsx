@@ -1,3 +1,4 @@
+import { writePublishedContent } from "../admin/published-content-write";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import { json, type Row } from "../../shared/data";
@@ -26,7 +27,7 @@ export function WallDiscussion(p: { item: Row; signed: boolean; detailCount?: (c
         await json("/community/posts/"+p.item.id+"/report","POST",{reason,commentId:row.id});
         setStatus("Report submitted to moderators.");
       } else {
-        await json((blog?"/blog-comments/":"/community/comments/")+row.id,action==="edit"?"PUT":"DELETE",action==="edit"?{text:editText()}:undefined);
+        await writePublishedContent("Reflection", (blog?"/blog-comments/":"/community/comments/")+row.id,action==="edit"?"PUT":"DELETE",action==="edit"?{text:editText()}:undefined);
         setEditing(undefined);
         if(reply()?.id===row.id)setReply(undefined);
         await read();
@@ -73,7 +74,7 @@ export function WallDiscussion(p: { item: Row; signed: boolean; detailCount?: (c
     if (!p.signed || busy() || !body().trim()) return;
     setBusy(true);
     try {
-      await json(
+      await writePublishedContent("Reflection",
         blog || postComments || path(reply() || p.item),
         "POST",
         blog

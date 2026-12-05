@@ -1,4 +1,4 @@
-import { Portal } from "solid-js/web";
+import { editNotice, savedNotice } from "./save-notices";
 import { useActionMenu } from "./action-menu";
 import { Show, createSignal } from "solid-js";
 import { fetchApi } from "../../shared/data";
@@ -19,13 +19,12 @@ export function RecordAction(p: {
   confirmation?: string;
 }) {
   const closeMenu = useActionMenu();
-  const [busy, setBusy] = createSignal(false),
-    [message, setMessage] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
   async function run() {
     if (busy()) return;
     closeMenu?.();
     setBusy(true);
-    setMessage("");
+    const subject = { label: p.label, record: p.kind + " " + p.id };
     let committed = false;
     try {
       const path = "/admin/content/actions/" + p.kind + "/" + p.id;
@@ -61,6 +60,7 @@ export function RecordAction(p: {
       if (!write.ok || (result.code && result.code !== 200))
         throw Error(result.error || result.message || "Action failed.");
       committed = true;
+      savedNotice(subject, result);
       try {
         const pair = p.referenceId
           ? String(p.id) + "-" + p.referenceId
@@ -78,10 +78,10 @@ export function RecordAction(p: {
         }
         throw error;
       }
-      setMessage(result.refreshPending ? "Saved. Reindex queued." : "");
+
     } catch (e) {
-      setMessage(
-        committed ? "Saved. Reader refresh failed." : (e as Error).message,
+      editNotice(subject,
+        committed ? "Saved. Reader refresh failed." : (e as Error).message, true,
       );
     } finally {
       setBusy(false);
@@ -106,11 +106,6 @@ export function RecordAction(p: {
           />
           <Show when={closeMenu}><span>{p.label}</span></Show>
         </button>
-        <Show when={message()}>
-          <Portal><span class="admin-action-notice" role="status">
-            {message()} <button type="button" title="Dismiss" aria-label="Dismiss" onClick={() => setMessage("")}>×</button>
-          </span></Portal>
-        </Show>
       </span>
     </Show>
   );

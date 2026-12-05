@@ -302,7 +302,7 @@ for (const width of [390, 1440]) {
     await expect(progress).toBeHidden();
     await expect(active).toHaveCount(0);
     await expect(region).toContainText("Edited source");
-    await expect(region.getByRole("status")).toContainText("Reindex queued");
+    await expect(page.locator(".admin-save-toast").getByRole("status")).toContainText("Saved · English text");
     expect(
       await page.evaluate(() => document.body.dataset.readerInstance),
     ).toBe("kept");
@@ -586,4 +586,60 @@ test("inline tafsir Markdown renders without outlines around its widgets", async
   await expect(passage.getByRole("alert")).toHaveText("Concurrent edit");
   await expect(progress).toBeHidden();
   await expect(editor.getByRole("textbox")).toHaveText("Edited commentary");
+});
+
+test("a background save can fail while another field stays editable", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: "editor", token: "fixture" }));
+    localStorage.setItem("hadithdb_edit_mode", "1");
+  });
+  await page.route("**/api/v1/login/session", route =>
+    route.fulfill({ json: { user: { uid: "editor", admin: true } } }));
+  const release = Promise.withResolvers<void>();
+  const messages: string[] = [];
+  page.on("console", message => messages.push(message.text()));
+  await page.route("**/api/v1/admin/content/item/*", async route => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { fields: { body_en: "First", footnote_en: "Second" } } });
+    if (route.request().postDataJSON().changes[0].field === "body_en") {
+      await release.promise;
+      return route.fulfill({ status: 409, json: { error: "Another editor changed this field." } });
+    }
+    return route.fulfill({ json: { saved: true } });
+  });
+  await page.goto("/bukhari:100");
+  const article = page.locator("#reading .hadith-record").first();
+  const open = async () => {
+    await article.getByRole("button", { name: "Passage actions" }).click();
+    await article.getByRole("button", { name: "Edit hadith", exact: true }).click();
+  };
+  await open();
+  const modal = page.getByRole("dialog", { name: "Edit hadith" });
+  await modal.getByLabel("English text", { exact: true }).fill("Retain this draft");
+  await modal.getByRole("button", { name: "Save" }).click();
+  await expect(modal).toBeHidden();
+  await article.getByRole("button", { name: "Edit English footnote", exact: true }).click();
+  const field = article.getByRole("textbox", { name: "Edit English footnote" });
+  await field.fill("Another change");
+  release.resolve();
+  await expect(page.locator(".admin-save-toast").getByRole("alert")).toContainText("Another editor");
+  await expect(field).toBeFocused();
+  await article.locator(".inline-source-editing").getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".admin-save-toast")).toHaveCount(2);
+  const toasts = page.locator(".admin-save-toast");
+  const newest = await toasts.first().boundingBox();
+  const oldest = await toasts.last().boundingBox();
+  expect(newest!.y + newest!.height).toBeLessThanOrEqual(oldest!.y);
+  await expect(toasts.first()).toHaveCSS("font-size", "14px");
+  for (const icon of [".bi-check", ".bi-info-circle"]) {
+    const mask = await toasts.locator(icon).evaluate(node => getComputedStyle(node, "::before").maskImage);
+    expect(mask).toContain("url(");
+  }
+  await expect(toasts.first()).toHaveText("Saved · English footnote");
+  expect(messages.filter(message => message.includes("[Admin edit]"))).toHaveLength(2);
+  await open();
+  await expect(modal.getByLabel("English text", { exact: true })).toHaveText("Retain this draft");
+  await modal.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator(".admin-save-toast")).toHaveCount(0, {timeout: 15000});
 });

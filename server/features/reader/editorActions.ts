@@ -624,7 +624,7 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
   }
   const scopedRevision = ["sharh", "headingSharh", "commentary"].includes(kind) && op.endsWith(".revise");
   const before = scopedRevision ? emptyEditScope() : await editScope(scopeKind, scopeId, true, relatedReports);
-  const { withIndexIntent, runEditIndex, publishBodyEdit } =
+  const { withIndexIntent, scheduleEditIndex, publishBodyEdit } =
     await import("../search/contentIndex.js");
 
   let command: ReaderCommand;
@@ -683,13 +683,10 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
   );
   if (kind === "book") await refreshBookCatalog();
   if (op.startsWith("toc.")) quranTocSubdivisions.invalidateAll();
-  const indexed = await runEditIndex(job);
+  scheduleEditIndex(job);
   res.status(Number(result.code) || 500).json({
     ...result,
-    refreshPending: !indexed || result.refreshPending,
-    ...(!indexed &&
-      result.code === 200 && {
-        message: "Saved. Search reindex queued for retry.",
-      }),
+    warning: result.warning || result.refreshPending,
+    refreshPending: true,
   });
 });

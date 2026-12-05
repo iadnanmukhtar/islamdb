@@ -167,6 +167,30 @@ export async function runEditIndex(id: string) {
     conn.destroy();
   }
 }
+// Process newly committed jobs serially. The durable worker also recovers
+// jobs interrupted by a restart or deferred by another index writer.
+const recentJobs = new Set<string>();
+let draining = false;
+export function scheduleEditIndex(id: string) {
+  recentJobs.add(id);
+  if (draining) return;
+  draining = true;
+  void (async () => {
+    try {
+      for (const job of recentJobs) {
+        recentJobs.delete(job);
+        try {
+          await runEditIndex(job);
+        } catch (error) {
+          logFailure("Content reindex deferred", error, { jobId: job });
+        }
+      }
+    } finally {
+      draining = false;
+    }
+  })();
+}
+
 export function startEditIndexWorker() {
   let busy = false;
   const timer = setInterval(async () => {

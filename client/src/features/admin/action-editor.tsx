@@ -1,3 +1,4 @@
+import { editNotice, savedNotice } from "./save-notices";
 import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { SourceLookup } from "./source-lookup";
 import { ReferencePicker } from "./reference-picker";
@@ -35,7 +36,9 @@ export function ActionEditor(p: {
   preset?: Record<string, string>;
   underHeading?: string;
   editCreated: (kind: "sharh" | "headingSharh" | "heading", id: string) => void;
-  done: (message: string) => void;
+  done: () => void;
+  background: () => void;
+  resumeIfIdle: () => void;
   busy: (value: boolean) => void;
 }) {
   const path = () => "/admin/content/actions/" + p.kind + "/" + p.id;
@@ -147,8 +150,12 @@ export function ActionEditor(p: {
     const a = action();
     if (!a || busy() || (a.destructive && !window.confirm(a.label + "?")))
       return;
+    const subject = { label: a.label, record: p.kind + " " + p.id };
+    const editedPage = location.href;
     setBusy(true);
     p.busy(true);
+    const opensCreated = /^(hdith_(toc_)?sharh\.add|toc\.(commentaryArticleAdd|commentarySurahEnsure))$/.test(a.op);
+    if (!opensCreated) p.background();
     setError("");
     try {
       const r = await fetchApi(path(), "POST", {
@@ -164,19 +171,15 @@ export function ActionEditor(p: {
       if (!r.ok || (result.code && result.code !== 200))
         throw Error(result.error || result.message || "Update failed");
       setSaved(true);
-      try {
-        await refreshReader();
-      } catch (error) {
-        if (
-          (error as { status?: number }).status === 404 &&
-          result.redirect &&
-          /^\/(?!\/)/.test(result.redirect)
-        ) {
+      savedNotice(subject, result);
+      void refreshReader(undefined, result.cacheTags).catch(error => {
+        if (location.href === editedPage && (error as { status?: number }).status === 404 &&
+            result.redirect && /^\/(?!\/)/.test(result.redirect)) {
           location.assign(result.redirect);
-          return;
+        } else {
+          editNotice(subject, "Saved. Reload the page to refresh the reader.", true);
         }
-        throw error;
-      }
+      });
       if (result.createdSharhId)
         p.editCreated(
           a.op.startsWith("hdith_toc_") ? "headingSharh" : "sharh",
@@ -189,13 +192,10 @@ export function ActionEditor(p: {
         result.value?.id
       )
         p.editCreated("heading", String(result.value.id));
-      else
-        p.done(
-          result.refreshPending || result.warning
-            ? result.message || "Saved. Reindex queued."
-            : "",
-        );
+      else p.done();
     } catch (e) {
+      p.resumeIfIdle();
+      editNotice(subject, (e as Error).message, true);
       setError(
         saved() ? "Saved. Retry the reader refresh." : (e as Error).message,
       );
@@ -441,21 +441,6 @@ export function ActionEditor(p: {
       </Show>
       <Show when={error()}>
         <span role="alert">{error()}</span>
-      </Show>
-      <Show when={saved()}>
-        <button
-          type="button"
-          title="Reload"
-          aria-label="Reload"
-          class="content-editor-trigger"
-          onClick={() =>
-            refreshReader()
-              .then(() => p.done(""))
-              .catch(() => setError("Saved. Retry the reader refresh."))
-          }
-        >
-          <i class="bi bi-arrow-clockwise" />
-        </button>
       </Show>
     </span>
   );

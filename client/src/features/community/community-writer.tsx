@@ -1,3 +1,4 @@
+import { writePublishedContent } from "../admin/published-content-write";
 import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { PageMetadata } from "../../shared/page-metadata";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
@@ -185,7 +186,7 @@ export function Writer() {
     setBusy(true);
     try {
       const p = post();
-      const { post: saved } = await json(
+      const { post: saved } = await writePublishedContent(p.kind === "article" ? "Article" : "Post",
         "/community/posts" + (p.id ? "/" + p.id : ""),
         p.id ? "PUT" : "POST",
         {
@@ -669,7 +670,7 @@ export function Writer() {
                       onClick={() => {
                         if (confirm("Delete this post and its discussion?"))
                           void work(async () => {
-                            await json(
+                            await writePublishedContent(post().kind === "article" ? "Article" : "Post",
                               "/community/posts/" + post().id,
                               "DELETE",
                               {
@@ -698,7 +699,7 @@ export function Writer() {
                           const enabled = e.currentTarget.checked;
                           e.currentTarget.checked = !enabled;
                           void work(async () => {
-                            await json(
+                            await writePublishedContent("Article",
                               "/community/posts/" + post().id + "/blog",
                               "PUT",
                               { enabled },

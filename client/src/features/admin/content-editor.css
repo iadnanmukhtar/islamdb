@@ -281,8 +281,7 @@
   max-height: calc(100dvh - 2rem); overflow: auto; padding: 1rem; box-shadow: 0 .75rem 3rem #0003;
 }
 .content-editor-modal::backdrop { background: rgb(20 17 33 / 40%); }
-.admin-action-notice { position: fixed; bottom: 3rem; left: 50%; transform: translateX(-50%); z-index: 1100; background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); padding: .45rem .75rem; border-radius: .4rem; }
-.admin-action-notice button { background: transparent; color: inherit; border: 0; }
+.content-editor-modal:not([open]) { display: none; }
 .admin-action-toggle[aria-expanded="false"] + .admin-action-list:popover-open { visibility: hidden; }
 
 .content-editor-field-group { margin: 0; padding: 0; border: 0; min-width: 0; }

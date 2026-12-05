@@ -142,6 +142,14 @@ Edit `settings.json` in the repository root for both services. On a fresh checko
 
 The `server` section controls the bind host and both ports. Set `server.apiOrigin` when the reader uses a separate API host. The optional `publication` section accepts `publicOrigin`, `websubHub`, and `stateDir`. Set `mysql.connectionLimit` to size the API connection pool. The `upstreams` section selects the Tajwid verse endpoint. Existing database, search, and publication environment overrides take precedence. Use `ISLAMDB_SETTINGS` to select another file.
 
+The API and reader read the following booleans from `settings.json` at startup. Restart the affected service after editing them.
+
+| Setting | Default | Log output |
+| --- | --- | --- |
+| `logging.memory` | `true` | Both services emit `runtime_memory` on startup and every 30 seconds. Compare samples within a PID. RSS, heap usage, V8 heap limit, external memory, and buffer sizes are in bytes. `lastMajorGc.heapUsed` is sampled when Node delivers a major GC notification. |
+| `logging.cacheMisses` | `false` | Emit `cache_miss` when a reader HTML or API corpus entry needs rebuilding. |
+| `logging.mcpRequests` | `true` | Emit the MCP request completion line, including tool, search terms when available, duration, and outcome. |
+
 SQL statements and Meilisearch searches taking at least `logging.slowQueryMs` in milliseconds (default 3,000 ms) emit a JSON `slow_query` warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
 
 From the repository root, install both sets of dependencies on first setup or after a lockfile changes.

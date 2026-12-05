@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 process.env.ISLAMDB_MYSQL_URL ||= "mysql://test@127.0.0.1/islamdb_test";
 const { pool, settings } = await import("../server/db.js");
-const { runEditIndex } = await import("../server/features/search/contentIndex.js");
+const { runEditIndex, scheduleEditIndex } = await import("../server/features/search/contentIndex.js");
 const { emptyEditScope } = await import("../server/features/search/editScope.js");
 
 test("edit jobs upsert and remove Meilisearch documents before acknowledging the SQL job", async t => {
@@ -76,6 +76,36 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   assert.ok(!statements.some(sql => /CALL |FROM hadiths_virtual/.test(sql)));
   assert.deepEqual(await cachedReader(["translated-page"], async () => { throw Error("index evicted page"); }), page());
 
+});
+
+test("committed edits schedule indexing without waiting for an earlier job", async t => {
+  let start!: () => void, release!: () => void, finish!: () => void;
+  const firstStarted = new Promise<void>(resolve => { start = resolve; });
+  const blocked = new Promise<void>(resolve => { release = resolve; });
+  const finished = new Promise<void>(resolve => { finish = resolve; });
+  const jobs: string[] = [];
+  t.mock.method(pool, "getConnection", async () => ({
+    async execute(sql: string, [id]: string[]) {
+      if (sql.includes("GET_LOCK")) return [[{ ok: 1 }]];
+      assert.match(sql, /SELECT scope/);
+      jobs.push(id);
+      if (id === "first") {
+        start();
+        await blocked;
+      }
+      return [[]];
+    },
+    destroy() {
+      if (jobs.length === 2) finish();
+    },
+  }));
+  scheduleEditIndex("first");
+  await firstStarted;
+  scheduleEditIndex("second");
+  assert.deepEqual(jobs, ["first"]);
+  release();
+  await finished;
+  assert.deepEqual(jobs, ["first", "second"]);
 });
 
 test("Quran suggestions query only the scoped Meilisearch index", async t => {

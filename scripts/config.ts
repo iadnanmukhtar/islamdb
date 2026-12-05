@@ -75,6 +75,10 @@ mysql.connectionLimit = positiveInteger(
 );
 
 const logging = (settings.logging ??= {});
+for (const [name, fallback] of Object.entries({ memory: true, cacheMisses: false, mcpRequests: true })) {
+  logging[name] ??= fallback;
+  if (typeof logging[name] !== "boolean") throw new Error(`Expected a boolean for logging.${name}`);
+}
 logging.slowQueryMs = positiveInteger(
   "logging.slowQueryMs",
   logging.slowQueryMs ?? 3000,

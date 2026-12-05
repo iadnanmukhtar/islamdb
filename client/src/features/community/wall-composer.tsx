@@ -1,3 +1,4 @@
+import { writePublishedContent } from "../admin/published-content-write";
 import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import { CoverField } from "./cover-field";
@@ -94,7 +95,7 @@ export function WallComposer(p: {
           e.preventDefault();
           if (!text().trim()) return;
           void work(async () => {
-            const { post } = await json(
+            const { post } = await writePublishedContent("Post",
               "/community/posts" + (p.post ? "/" + p.post.id : ""),
               p.post ? "PUT" : "POST",
               {
@@ -237,7 +238,7 @@ export function WallComposer(p: {
                   )
                 )
                   void work(async () => {
-                    await json("/community/posts/" + p.post!.id, "DELETE", {
+                    await writePublishedContent("Post", "/community/posts/" + p.post!.id, "DELETE", {
                       version: p.post!.version,
                     });
                     p.deleted();

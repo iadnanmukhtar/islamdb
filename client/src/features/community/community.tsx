@@ -1,3 +1,4 @@
+import { writePublishedContent } from "../admin/published-content-write";
 import { onSessionReady } from "../account/google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
 import { CommunityReading } from "./community-reading";
@@ -97,7 +98,7 @@ function CommunityDetail() {
     if (moderating()) return;
     setModerating(true);
     try {
-      await json("/community/posts/" + id + "/moderation", "POST", {
+      await writePublishedContent("Moderation", "/community/posts/" + id + "/moderation", "POST", {
         action,
         version,
         commentId,
