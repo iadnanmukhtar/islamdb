@@ -16,6 +16,22 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
   return eventHandler(async (event) => {
     const { req, res } = event.node;
     const url = getRequestURL(event);
+    if (req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
+      const started = performance.now();
+      const timer = setTimeout(() => {
+        console.warn(JSON.stringify({ timestamp: new Date().toISOString(), event: "slow_reader_request",
+          path: url.pathname, elapsedMs: Math.round(performance.now() - started),
+          htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? null }));
+      }, 5000);
+      timer.unref();
+      const done = () => {
+        clearTimeout(timer);
+        res.off("finish", done);
+        res.off("close", done);
+      };
+      res.once("finish", done);
+      res.once("close", done);
+    }
     if (req.method === "GET" && url.searchParams.has("flush") && !req.headers["x-server-function"]) {
       const tags = new Set<string>();
       event.context.readerBodyTags = tags;

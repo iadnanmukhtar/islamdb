@@ -31,7 +31,7 @@ function statement(db: DB, sql: string, args: unknown[] = []) {
   );
 }
 const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
-let opening: Promise<DB> | undefined;
+let opening: Promise<{ reader: DB; writer: DB }> | undefined;
 async function open(directory: string) {
   await mkdir(directory, { recursive: true });
   const driver: typeof sqlite3 = createRequire(
@@ -80,7 +80,13 @@ async function open(directory: string) {
         (err) => (err ? reject(err) : resolve()),
       ),
     );
-    return db;
+    // A WAL reader can serve committed entries even while a write waits on
+    // the other process. Sharing SQLite's serialized writer queue stalls hits.
+    const reader = await new Promise<DB>((resolve, reject) => {
+      const connection = new driver.Database(join(directory, "reader.sqlite"), driver.OPEN_READONLY,
+        err => err ? reject(err) : resolve(connection));
+    });
+    return { reader, writer: db };
   } catch (err) {
     db.close();
     throw err;
@@ -98,17 +104,17 @@ export function corpusKey(identity: unknown[], tagged: boolean) {
 
 export async function invalidateCorpusTags(directory: string, tags: string[]) {
   if (!tags.length) return;
-  await statement(await store(directory),
+  await statement((await store(directory)).writer,
     "INSERT OR REPLACE INTO corpus_edits(tag) SELECT DISTINCT value FROM json_each(?)", [JSON.stringify(tags)]);
 }
 
 export async function invalidateCorpus(directory: string, tag?: string) {
   if (tag) {
-    await statement(await store(directory), "INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?)", [tag]);
+    await statement((await store(directory)).writer, "INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?)", [tag]);
     return;
   }
   await statement(
-    await store(directory),
+    (await store(directory)).writer,
     "UPDATE reader_state SET generation=generation+1 WHERE id=1",
   );
 }
@@ -126,11 +132,12 @@ export async function cacheCorpus<T>(
   let db: DB;
   let edit = 0;
   try {
-    db = await store(directory);
+    const storeHandles = await store(directory);
+    db = storeHandles.writer;
     for (;;) {
       const now = Date.now();
       const entry = await statement(
-        db,
+        storeHandles.reader,
         `SELECT generation,revision,owner,until,
         CASE WHEN owner IS NOT NULL THEN (SELECT COALESCE(MAX(seq),0) FROM corpus_edits) END AS edit,
         CASE WHEN revision=generation AND until>? THEN body END AS body
