@@ -14,7 +14,7 @@ try {
 if (!process.env.NEW_RELIC_LICENSE_KEY && settings?.licenseKey)
   process.env.NEW_RELIC_LICENSE_KEY = settings.licenseKey;
 
-if (process.env.NEW_RELIC_LICENSE_KEY && process.env.ISLAMDB_PREFLIGHT !== "1") {
+if (process.env.NEW_RELIC_LICENSE_KEY) {
   process.env.NEW_RELIC_HOME = root;
   process.env.NEW_RELIC_APP_NAME ||= settings?.appName || "IslamDB";
   const logDirectory = settings?.logDirectory;
