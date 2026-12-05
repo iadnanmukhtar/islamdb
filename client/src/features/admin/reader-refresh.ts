@@ -9,7 +9,7 @@ import {
 } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { isServer } from "solid-js/web";
-import { auth, db, load, readerQueryKey, type Row } from "../../shared/data";
+import { auth, invalidateBrowserPages, load, readerQueryKey, type Row } from "../../shared/data";
 
 const mounted = new Set<() => Promise<void>>();
 const enabled = () => !isServer && !!auth();
@@ -121,7 +121,7 @@ export function segmentLoader<T extends Row = Row>(
     return store;
   };
 }
-export async function refreshReader(anchorSelector?: string) {
+export async function refreshReader(anchorSelector?: string, tags?: string[]) {
   const anchor = anchorSelector && document.querySelector(anchorSelector);
   const top = anchor ? anchor.getBoundingClientRect().top : undefined;
   let interrupted = false;
@@ -129,8 +129,8 @@ export async function refreshReader(anchorSelector?: string) {
   const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
   if (anchor) for (const event of inputs) window.addEventListener(event, interrupt, { passive: true });
   try {
+    await invalidateBrowserPages(tags).catch(() => {});
     await revalidate(readerQueryKey);
-    await db.pages.clear().catch(() => {});
     await Promise.all([...mounted].map((refresh) => refresh()));
     if (anchorSelector && top !== undefined) {
       const updated = document.querySelector(anchorSelector);

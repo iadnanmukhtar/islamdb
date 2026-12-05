@@ -49,7 +49,7 @@ quranRoutes.get("/reader/quran/audio/:surah/:ayah", async (req, res) => {
 quranRoutes.get("/reader/quran/tafsir/:alias/print/:surah/:from/:to", async (req, res) => {
   const { alias, surah, from, to } = req.params;
   if (![surah, from, to].every(value => /^\d+$/.test(value))) throw new HttpError(400, "Invalid Quran range");
-  sendPublic(res, await passage(surah, from, to, pageOf(req.query), alias, "tafsir"));
+  sendPublic(res, await passage(surah, from, to, pageOf(req.query), alias, "tafsir"), true);
 });
 
 quranRoutes.use("/reader/quran", async (req, res) => {
@@ -59,5 +59,8 @@ quranRoutes.use("/reader/quran", async (req, res) => {
     // These resources consume only path arguments, but pageOf also validates pagination.
     pageOf(req.query);
     sendPublic(res, await cachedReader(["quran", req.path], () => quranResource(req)), true);
-  } else sendPublic(res, await quranResource(req));
+  } else {
+    const editable = /^\/(ayah-study|introductions|relationships|study-index)(?:\/|$)/.test(req.path);
+    sendPublic(res, await quranResource(req), editable);
+  }
 });

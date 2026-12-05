@@ -11,6 +11,7 @@ const readerRevision = 9;
 type Cached = { etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
   pages!: Table<Cached, string>;
+  pageEpoch!: Table<{id: string; revision: number}, string>;
   notes!: Table<Row, [string, string]>;
   notebookStarts!: Table<{owner: string}, string>;
   reviews!: Table<Row, string>;
@@ -22,9 +23,26 @@ class Library extends Dexie {
       reviews: "attempt_token,owner",
     });
     this.version(2).stores({ notebookStarts: "owner" });
+    this.version(3).stores({ pageEpoch: "id" });
   }
 }
 export const db = new Library();
+// Fence requests that were already in flight (including in another tab) when
+// an edit or explicit flush removed their entries.
+async function pageRevision() {
+  return (await db.pageEpoch.get("pages"))?.revision ?? 0;
+}
+
+export async function invalidateBrowserPages(tags?: readonly string[], paths: ReadonlySet<string> = new Set()) {
+  const affected = new Set(tags);
+  await db.transaction("rw", db.pages, db.pageEpoch, async () => {
+    await db.pageEpoch.put({id: "pages", revision: await pageRevision() + 1});
+    if (tags === undefined) await db.pages.clear();
+    else await db.pages.filter(row => paths.has(row.key) ||
+      readerBodyTags(row.data).some(tag => affected.has(tag))).delete();
+  });
+}
+
 export const sessionKey = "islamdb-session";
 export function auth() {
   if (isServer) return null;
@@ -60,7 +78,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (session && !headers.has("Authorization")) {
     for (const [name, value] of Object.entries(accountHeaders(session))) headers.set(name, value);
   }
-  if (session && method === "GET" && localStorage.getItem("hadithdb_edit_mode") === "1" && publicReaderPath(path))
+  if (session && method === "GET" && !headers.has("x-reader-cache-trace") && localStorage.getItem("hadithdb_edit_mode") === "1" && publicReaderPath(path))
     headers.set("x-islamdb-reader-fresh", "1");
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
@@ -91,7 +109,11 @@ export async function request(path: string, method = "GET", body?: unknown, opti
   const cache = res.headers.get("cache-control") || "";
   const etag = res.headers.get("etag") ?? undefined;
   if (res.status === 304) return { data: undefined, cache, etag, notModified: true };
-  const data = await res.json();
+  const data = await res.json().catch(error => {
+    const event = isServer && getRequestEvent();
+    if (event) event.nativeEvent.context.readerDataFailed = true;
+    throw error;
+  });
   if (isServer && res.ok) {
     const tags = getRequestEvent()?.nativeEvent.context.readerBodyTags as Set<string> | undefined;
     if (tags && cache.includes("public")) {
@@ -158,9 +180,8 @@ async function readPage(path: string): Promise<Row> {
   const sharedRead = publicReaderPath(path);
   const cacheable = !isServer && localStorage.getItem("hadithdb_edit_mode") !== "1" &&
     (sharedRead || path.startsWith("/reader/quran/tajwid/"));
-  const cached = cacheable
-    ? await db.pages.get(path).catch(() => undefined)
-    : undefined;
+  const revision = cacheable ? await pageRevision().catch(() => undefined) : undefined;
+  const cached = revision !== undefined ? await db.pages.get(path).catch(() => undefined) : undefined;
   // Share cards need the original book name and the portable Arabic Quran text.
   const bookReader = path.startsWith("/reader/hadith/") ||
     cached?.data.book?.type === "sirah" ||
@@ -174,9 +195,14 @@ async function readPage(path: string): Promise<Row> {
       (cached.readerRevision ?? 0) >= (cached.data.book?.virtual ? 8 : 7));
   const reuse = async (validated = false) => {
     const now = Date.now();
-    await db.pages.update(path, validated
-      ? { used: now, expires: now + readerFreshMs, readerRevision }
-      : { used: now }).catch(() => {});
+    if (!validated && now - cached!.used < readerFreshMs) return cached!.data;
+    await db.transaction("rw", db.pages, db.pageEpoch, async () => {
+      if (await pageRevision() !== revision) return;
+      if (validated && (await db.pages.get(path))?.etag !== cached?.etag) return;
+      await db.pages.update(path, validated
+        ? { used: now, expires: now + readerFreshMs, readerRevision }
+        : { used: now });
+    }).catch(() => {});
     return cached!.data;
   };
   if (current && (!sharedRead || cached.readerRevision === readerRevision) && cached.expires > Date.now()) return reuse();
@@ -197,9 +223,10 @@ async function readPage(path: string): Promise<Row> {
     if (current && error instanceof TypeError && !(cached.data.book?.type === "sirah" && cached.data.item && !cached.data.readingPage)) return cached.data;
     throw error;
   }
-  if (cacheable && response.cache.includes("public"))
+  if (revision !== undefined && response.cache.includes("public"))
     await db
-      .transaction("rw", db.pages, async () => {
+      .transaction("rw", db.pages, db.pageEpoch, async () => {
+        if (await pageRevision() !== revision) return;
         const now = Date.now();
         await db.pages.put({
           key: path,

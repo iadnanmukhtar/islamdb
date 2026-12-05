@@ -53,3 +53,36 @@ test("body edits fence affected HTML and API builds, preserving siblings and old
   assert.deepEqual(scope.sharh, ["99904"]);
   assert.deepEqual(Object.values(scope).flat(), ["99904"]);
 });
+
+test("separate cache directories keep independent entries and invalidations", async t => {
+  const root = await mkdtemp(join(tmpdir(), "corpus-stores-"));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  const read = (store: string, value: string) =>
+    cacheCorpus(join(root, store), ["same"], async () => value, undefined, () => ["item:1"]);
+  assert.equal(await read("a", "first"), "first");
+  assert.equal(await read("b", "second"), "second");
+  await invalidateCorpus(join(root, "a"), "item:1");
+  assert.equal(await read("b", "unexpected rebuild"), "second");
+  assert.equal(await read("a", "updated"), "updated");
+});
+
+test("an explicit key flush fences a pending render without cooling its sibling", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "flush-render-"));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const read = (page: string, build: () => Promise<string>) =>
+    cacheCorpus(dir, [page], build, undefined, () => []);
+  await read("sibling", async () => "untouched");
+  let markClaimed!: () => void;
+  let finish!: (value: string) => void;
+  const claimed = new Promise<void>(resolve => { markClaimed = resolve; });
+  const release = new Promise<string>(resolve => { finish = resolve; });
+  const old = read("page", () => { markClaimed(); return release; });
+  await claimed;
+  await invalidateCorpusTags(dir, ["key:" + corpusKey(["page"], true)]);
+  assert.equal(await read("page", async () => "new"), "new");
+  finish("old");
+  await old;
+  const unexpected = async () => assert.fail("unexpected rebuild");
+  assert.equal(await read("page", unexpected), "new");
+  assert.equal(await read("sibling", unexpected), "untouched");
+});

@@ -1,4 +1,4 @@
-import { bodyOnly } from "../search/bodyEdit.js";
+import { bodyOnly, bodyTag } from "../search/bodyEdit.js";
 import { emptyEditScope } from "../search/editScope.js";
 import adminAccess from "../account/services/AdminAccess.js";
 import hdithMetadata from "../hadith/services/HdithMetadata.js";
@@ -304,8 +304,9 @@ contentEditing.patch(route, async (req, res) => {
   } finally {
     conn.release();
   }
+  const cacheTags = scoped ? [bodyTag(kind, id)] : undefined;
   try {
-    if (!job) { res.json({ saved: true, refreshPending: false }); return; }
+    if (!job) { res.json({ saved: true, cacheTags: [], refreshPending: false }); return; }
     if (scoped) await publishBodyEdit(job, kind, id);
     else await invalidateReaderCache();
     if (kind === "book") await refreshBookCatalog();
@@ -313,9 +314,9 @@ contentEditing.patch(route, async (req, res) => {
       quranTocSubdivisions.invalidateAll();
       await surahs.load();
     }
-    res.json({ saved: true, refreshPending: !(await runEditIndex(job)) });
+    res.json({ saved: true, cacheTags, refreshPending: !(await runEditIndex(job)) });
   } catch (err) {
     logFailure("Content refresh failed after save", err, { kind, id, jobId: job });
-    res.json({ saved: true, refreshPending: true });
+    res.json({ saved: true, cacheTags, refreshPending: true });
   }
 });

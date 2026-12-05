@@ -1,8 +1,8 @@
 import { useLocation } from "@solidjs/router";
 import { createEffect, createSignal, onCleanup, Show } from "solid-js";
 import { isServer } from "solid-js/web";
-import { readerBodyTags, flushContentTags } from "../../../../shared/reader-body-tags";
-import { db, fetchApi, flushBrowserReads, json } from "../../shared/data";
+import { flushContentTags } from "../../../../shared/reader-body-tags";
+import { invalidateBrowserPages, fetchApi, flushBrowserReads, json } from "../../shared/data";
 
 type Manifest = {tags: string[]; paths: string[]};
 
@@ -24,8 +24,7 @@ async function flushPage(manifest: Manifest) {
       tags.add("key:" + key);
   }
   await json("/admin/content/flush", "POST", {tags:[...tags]});
-  await db.pages.filter(row => paths.has(row.key) ||
-    readerBodyTags(row.data).some(tag => tags.has(tag))).delete();
+  await invalidateBrowserPages([...tags], paths);
 }
 
 export function PageFlush() {

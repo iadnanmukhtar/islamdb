@@ -89,10 +89,10 @@ export function InlineText(p: {
     setError("");
     if (restoreFocus) button?.focus({ preventScroll: true });
   }
-  async function finish(message: string, restoreFocus = true) {
+  async function finish(message: string, restoreFocus = true, tags?: string[]) {
     setBusy(true);
     try {
-      await refreshReader();
+      await refreshReader(undefined, tags);
       setBusy(false);
       cancel(
         restoreFocus &&
@@ -124,7 +124,7 @@ export function InlineText(p: {
       setSaved(true);
       await finish(
         result.refreshPending ? "Saved. Reindex queued." : "",
-        restoreFocus,
+        restoreFocus, result.cacheTags,
       );
     } catch (e) {
       setError((e as Error).message);

@@ -5,12 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
-import { cacheCorpus } from "../server/http/corpusCache.js";
 
 test("API and reader processes can fill separate keys in the same SQLite cache", async t => {
   const dir = await mkdtemp(join(tmpdir(), "reader-writers-"));
   t.after(() => rm(dir, {recursive:true,force:true}));
-  await cacheCorpus(dir, ["initialized"], async () => true);
   const module = new URL("../server/http/corpusCache.ts", import.meta.url).href;
   await Promise.all(["api","reader"].map(async worker => {
     const script = `

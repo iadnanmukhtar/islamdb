@@ -1,0 +1,143 @@
+import type sqlite3 from "sqlite3";
+import { createRequire } from "node:module";
+import { mkdir } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { logFailure } from "../logFailure.js";
+
+type Entry = {
+  generation: number;
+  edit: number;
+  revision: number;
+  owner: string | null;
+  until: number;
+  body: Buffer | null;
+};
+type DB = sqlite3.Database;
+// WAL permits a single writer across API and reader processes. Back off outside
+// SQLite so a transient lock doesn't occupy a libuv thread for the whole wait.
+async function retryBusy<T>(operation: () => Promise<T>, deadline = performance.now() + 20_000): Promise<T> {
+  let backoff = 25;
+  for (;;) {
+    try {
+      return await operation();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== "SQLITE_BUSY" || performance.now() >= deadline) throw error;
+      await delay(backoff + Math.random() * backoff);
+      backoff = Math.min(250, backoff * 2);
+    }
+  }
+}
+
+function statement<Row = Entry>(db: DB, sql: string, args: unknown[] = [], deadline?: number) {
+  return retryBusy(() => new Promise<Row | undefined>((resolve, reject) =>
+    // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
+    // cursor (and its write transaction) open until asynchronous finalization.
+    db.all<Row>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows[0]))),
+  ), deadline);
+}
+async function open(directory: string) {
+  await mkdir(directory, { recursive: true });
+  const driver: typeof sqlite3 = createRequire(
+    join(process.cwd(), "package.json"),
+  )("sqlite3");
+  const db = await new Promise<DB>((resolve, reject) => {
+    const connection = new driver.Database(
+      join(directory, "reader.sqlite"),
+      (err) => (err ? reject(err) : resolve(connection)),
+    );
+  });
+  db.serialize();
+  try {
+    db.configure("busyTimeout", 0);
+    // Let SQLite reclaim oversized WAL files on its next normal reset without
+    // forcing a checkpoint while readers are active.
+    await statement(db, "PRAGMA journal_size_limit=67108864");
+    // After initial setup a restarted worker can open a warm cache without
+    // acquiring a writer lock for the schema or its seed rows.
+    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 1");
+    if (!initialized) await retryBusy(() => new Promise<void>((resolve, reject) =>
+      db.exec(
+        `
+      PRAGMA journal_mode=WAL;
+      CREATE TABLE IF NOT EXISTS reader_state(id INTEGER PRIMARY KEY,generation INTEGER NOT NULL);
+      INSERT OR IGNORE INTO reader_state VALUES(1,1);
+      CREATE TABLE IF NOT EXISTS corpus(key TEXT PRIMARY KEY, revision INTEGER NOT NULL, owner TEXT, until INTEGER NOT NULL, body BLOB);
+      CREATE TABLE IF NOT EXISTS corpus_dependencies(key TEXT,tag TEXT,PRIMARY KEY(key,tag)) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS corpus_by_tag ON corpus_dependencies(tag);
+      CREATE TABLE IF NOT EXISTS corpus_edits(seq INTEGER PRIMARY KEY AUTOINCREMENT,tag TEXT UNIQUE NOT NULL);
+      CREATE TRIGGER IF NOT EXISTS corpus_edit AFTER INSERT ON corpus_edits BEGIN
+        DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_dependencies WHERE tag=NEW.tag);
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_key_edit AFTER INSERT ON corpus_edits WHEN NEW.tag LIKE 'key:%' BEGIN
+        DELETE FROM corpus WHERE key=substr(NEW.tag,5);
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_forget AFTER DELETE ON corpus BEGIN
+        DELETE FROM corpus_dependencies WHERE key=OLD.key;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_reclaim AFTER UPDATE OF owner ON corpus WHEN NEW.owner IS NOT NULL BEGIN
+        DELETE FROM corpus_dependencies WHERE key=NEW.key;
+      END;
+      CREATE INDEX IF NOT EXISTS corpus_expiry ON corpus(until) WHERE body IS NOT NULL;
+      CREATE TABLE IF NOT EXISTS corpus_usage(id INTEGER PRIMARY KEY,bytes INTEGER NOT NULL);
+      INSERT OR IGNORE INTO corpus_usage VALUES(1,0);
+      CREATE TRIGGER IF NOT EXISTS corpus_size_update AFTER UPDATE OF body ON corpus BEGIN
+        UPDATE corpus_usage SET bytes=bytes+coalesce(length(NEW.body),0)-coalesce(length(OLD.body),0) WHERE id=1;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_size_delete AFTER DELETE ON corpus WHEN OLD.body IS NOT NULL BEGIN
+        UPDATE corpus_usage SET bytes=bytes-length(OLD.body) WHERE id=1;
+      END;
+      PRAGMA user_version=1;`,
+        (err) => (err ? reject(err) : resolve()),
+      ),
+    ));
+    // A WAL reader can serve committed entries even while a write waits on
+    // the other process. Sharing SQLite's serialized writer queue stalls hits.
+    const reader = await new Promise<DB>((resolve, reject) => {
+      const connection = new driver.Database(join(directory, "reader.sqlite"), driver.OPEN_READONLY,
+        err => err ? reject(err) : resolve(connection));
+    });
+    // All commands on this connection, including single writes, must queue
+    // behind a transaction until it commits or rolls back.
+    let lastWrite: Promise<void> = Promise.resolve();
+    function enqueue<T>(work: (deadline: number) => Promise<T>) {
+      const deadline = performance.now() + 20_000;
+      const result = lastWrite.then(() => work(deadline));
+      lastWrite = result.then(() => {}, () => {});
+      return result;
+    }
+    const write = (sql: string, args: unknown[] = []) => statement(db, sql, args);
+    return {
+      read: (sql: string, args: unknown[] = []) => statement(reader, sql, args),
+      write: (sql: string, args: unknown[] = []) => enqueue(deadline => statement(db, sql, args, deadline)),
+      transaction: <T>(work: (execute: typeof write) => Promise<T>) => enqueue(async deadline => {
+        await statement(db, "BEGIN IMMEDIATE", [], deadline);
+        try {
+          const result = await work(write);
+          await write("COMMIT");
+          return result;
+        } catch (error) {
+          await write("ROLLBACK").catch(rollbackError => logFailure("Reader cache rollback failed", rollbackError));
+          throw error;
+        }
+      }),
+    };
+  } catch (err) {
+    db.close();
+    throw err;
+  }
+}
+export type CorpusStore = Awaited<ReturnType<typeof open>>;
+const stores = new Map<string, Promise<CorpusStore>>();
+
+export function openCorpus(directory: string) {
+  const path = resolve(directory);
+  const existing = stores.get(path);
+  if (existing) return existing;
+  const opening = open(path).catch(error => {
+    stores.delete(path);
+    throw error;
+  });
+  stores.set(path, opening);
+  return opening;
+}

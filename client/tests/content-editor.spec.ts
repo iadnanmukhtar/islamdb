@@ -75,6 +75,27 @@ for (const width of [390, 1440]) {
 }
 
 test("hadith footer edits its own source and arrow keys stay in the editor", async ({ page }) => {
+  // Seed a v1 library as it would exist before the reader cache upgrade.
+  await page.goto("/robots.txt");
+  await page.evaluate(async () => {
+    const open = indexedDB.open("islamdb-study", 10);
+    open.onupgradeneeded = () => {
+      const db = open.result;
+      db.createObjectStore("pages", {keyPath: "key"}).createIndex("used", "used");
+      db.createObjectStore("notes", {keyPath: ["owner", "source_key"]}).createIndex("owner", "owner");
+      db.createObjectStore("reviews", {keyPath: "attempt_token"}).createIndex("owner", "owner");
+    };
+    await new Promise<void>((resolve, reject) => {
+      open.onsuccess = () => {
+        const tx = open.result.transaction("pages", "readwrite");
+        const pages = tx.objectStore("pages");
+        for (const id of [1, 2]) pages.put({key: "/fixture/" + id, data: {item: {id, body: "text"}}, used: 1, expires: 1});
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+      open.onerror = () => reject(open.error);
+    });
+  });
   await page.addInitScript(() => {
     localStorage.setItem("hadithdb_edit_mode", "1");
     sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: "editor", token: "fixture" }));
@@ -87,7 +108,7 @@ test("hadith footer edits its own source and arrow keys stay in the editor", asy
     if (r.request().method() === "GET")
       return r.fulfill({ json: { fields: { footnote_en: "Source note", footnote: "حاشية" } } });
     change = r.request().postDataJSON();
-    return r.fulfill({ json: { saved: true } });
+    return r.fulfill({ json: { saved: true, cacheTags: ["item:1"] } });
   });
   await page.goto("/bukhari:100");
   const article = page.locator("#reading .hadith-record").first();
@@ -106,6 +127,16 @@ test("hadith footer edits its own source and arrow keys stay in the editor", asy
   await expect(page).toHaveURL(/\/bukhari:100$/);
   await article.locator(".inline-source-editing").getByRole("button", { name: "Save" }).click();
   await expect(editor).toHaveCount(0);
+  const remaining = await page.evaluate(() => new Promise<IDBValidKey[]>((resolve, reject) => {
+    const open = indexedDB.open("islamdb-study");
+    open.onsuccess = () => {
+      const keys = open.result.transaction("pages").objectStore("pages").getAllKeys(IDBKeyRange.bound("/fixture/", "/fixture/~"));
+      keys.onsuccess = () => { open.result.close(); resolve(keys.result); };
+      keys.onerror = () => reject(keys.error);
+    };
+    open.onerror = () => reject(open.error);
+  }));
+  expect(remaining).toEqual(["/fixture/2"]);
   expect(change).toEqual({ changes: [{ field: "footnote_en", original: "Source note", value: "Source notXeY" }] });
 });
 

@@ -161,9 +161,9 @@ function Editor(p: EditorProps) {
     setCommitted(false);
     if (!closeMenu) trigger?.focus({ preventScroll: true });
   }
-  async function finish(message = "") {
+  async function finish(message = "", tags?: string[]) {
     try {
-      await refreshReader();
+      await refreshReader(undefined, tags);
       close();
       setNotice(message);
     } catch {
@@ -184,7 +184,7 @@ function Editor(p: EditorProps) {
         })),
       );
       setCommitted(true);
-      await finish(result.refreshPending ? "Saved. Reindex queued." : "");
+      await finish(result.refreshPending ? "Saved. Reindex queued." : "", result.cacheTags);
       setSaving(false);
     } catch (err) {
       setError((err as Error).message);
