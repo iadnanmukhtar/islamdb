@@ -29,7 +29,7 @@ function identifyVideo(href: string): Video | undefined {
 
 export function installHistoryVideoPreview(md: Parser) {
   md.core.ruler.push("history-video-preview", state => {
-    if (!state.env?.history) return;
+    if (!state.env?.history && !state.env?.videoPreviews) return;
     const videos = new Map<string, Video & { href: string; title: string; description: string }>();
     const add = (href: string, label = "", description = "") => {
       const video = identifyVideo(href);
@@ -39,6 +39,7 @@ export function installHistoryVideoPreview(md: Parser) {
     };
     const text = (content: string) => Object.assign(new state.Token("text", "", 0), { content });
     for (const token of state.tokens) {
+      if (token.type === "footnote_block_open" && !state.env?.history) break;
       if (token.type !== "inline") continue;
       const children = token.children || [];
       const linked = [];

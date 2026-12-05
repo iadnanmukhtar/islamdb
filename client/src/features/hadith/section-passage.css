@@ -171,7 +171,7 @@
 .history-passage-text .footnotes .passage-arabic {
   font: 400 calc(1rem * var(--chapter-font-scale, 1))/1.6 Kitab, serif;
 }
-:is(.history-passage-text, .community-reading-body) .markdown-video-previews {
+:is(.history-passage-text, .community-reading-body, .tafsir-commentary) .markdown-video-previews {
   padding: 0;
   border: 0;
   display: grid;
@@ -179,7 +179,7 @@
   margin-block: 1.5rem;
   text-indent: 0;
 }
-:is(.history-passage-text, .community-reading-body) .markdown-video-preview {
+:is(.history-passage-text, .community-reading-body, .tafsir-commentary) .markdown-video-preview {
   margin: 0;
   width: 100%;
   display: grid;
@@ -211,6 +211,6 @@
 .markdown-video-preview:hover strong { text-decoration: underline; text-underline-offset: .15em; }
 .markdown-video-preview:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 @media (max-width: 575px) {
-  :is(.history-passage-text, .community-reading-body) .markdown-video-preview { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: .7rem; }
+  :is(.history-passage-text, .community-reading-body, .tafsir-commentary) .markdown-video-preview { grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: .7rem; }
   .markdown-video-copy small { font-size: .8rem; }
 }

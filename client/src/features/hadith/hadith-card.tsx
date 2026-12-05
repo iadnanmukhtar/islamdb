@@ -1,10 +1,11 @@
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
-import { ContentEditor } from "../admin/content-editor";
+import { ContentEditor, editorEnabled } from "../admin/content-editor";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { type Row } from "../../shared/data";
 import { chapterNumber } from "../reader/book-heading-number";
+import { FormattedBody } from "../../shared/formatted-body";
 import { PassageField } from "../reader/passage-text";
 import { ReadingActions } from "../reader/reading-actions";
 import { ItemTranslation } from "../reader/item-translation";
@@ -66,6 +67,17 @@ export function HadithCard(p: {
     const sourceNote = () => r()["footnote" + suffix];
     const plainChapterNote = () => p.chapter && !historyBook() && sourceNote()?.trim()
       && !/\[\^|\^\[/.test(sourceNote());
+    const editNotes = () => editorEnabled("item", r().id);
+    const separateNote = () => plainChapterNote() || editNotes();
+    const prefix = () => (p.chapter && historyBook() ? "sirah-" : "hadith-") + (r().virtualId || r().id) + "-" + lang;
+    // The API renders linked definitions with the body so their anchors match.
+    const linkedFragments = () => {
+      if (!editNotes() || !/^ {0,3}\[\^[^\]]+\]:/m.test(sourceNote() || "")) return;
+      const rendered = r().rendered?.["body" + suffix] as string | undefined;
+      const boundary = rendered?.indexOf('<hr class="footnotes-sep"') ?? -1;
+      if (rendered && boundary >= 0)
+        return { body: rendered.slice(0, boundary), notes: rendered.slice(boundary) };
+    };
     const body = () => r()["body" + suffix],
       chain = () =>
         p.full || historyBook()
@@ -101,18 +113,30 @@ export function HadithCard(p: {
           </Show>
         </div>
         <InlineText block kind="item" id={r().id} field={"body"+suffix}>
-          <PassageField row={r()} field={"body"+suffix} noteField={plainChapterNote() ? undefined : "footnote"+suffix}
-            history={p.chapter && historyBook()} preserveLines={p.chapter}
-            prefix={(p.chapter && historyBook() ? "sirah-" : "hadith-") + (r().virtualId || r().id) + "-" + lang} />
+          <Show when={linkedFragments()} fallback={
+            <PassageField row={r()} field={"body"+suffix} noteField={separateNote() ? undefined : "footnote"+suffix}
+              history={p.chapter && historyBook()} preserveLines={p.chapter} prefix={prefix()} />
+          }>
+            {parts => <FormattedBody rendered={parts().body} prefix={prefix()} lang={lang} />}
+          </Show>
         </InlineText>
-        <Show when={plainChapterNote()}>
-          <footer class="footnote chapter-source-footnote" lang={lang} title="Ḥadīth Footnote">
+        <Show when={separateNote()}>
+          <footer class="footnote" classList={{ "chapter-source-footnote": p.chapter }} lang={lang} title="Ḥadīth Footnote">
             <InlineText block kind="item" id={r().id} field={"footnote"+suffix}>
-              <PassageField row={r()} field={"footnote"+suffix} prefix={"footnote-" + r().id + lang} preserveLines />
+              <Show when={linkedFragments()} fallback={
+                <Show when={sourceNote() && !r().rendered?.["footnote"+suffix] && /^ {0,3}\[\^[^\]]+\]:/m.test(sourceNote())}
+                  fallback={<PassageField row={r()} field={"footnote"+suffix} prefix={"footnote-" + r().id + lang} preserveLines />}>
+                  {sourceNote()}
+                </Show>
+              }>
+                {parts => <FormattedBody rendered={parts().notes} prefix={prefix()} lang={lang} />}
+              </Show>
             </InlineText>
           </footer>
         </Show>
-        <Show when={p.chapter} fallback={<PassageField row={r()} field={"note"+suffix} prefix={"note-" + (r().virtualId || r().id) + lang} />}>
+        <Show when={p.chapter} fallback={<InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>
+          <PassageField row={r()} field={"note"+suffix} prefix={"note-" + (r().virtualId || r().id) + lang} />
+        </InlineText>}>
           <Show when={r().virtualId && r()["note" + suffix]?.trim()}>
             <aside class="chapter-virtual-note" lang={lang} title="Ḥadīth Note">
               <InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>

@@ -303,7 +303,11 @@ export function Reader() {
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||
-        /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement).tagName)
+        e.shiftKey ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        (e.target instanceof HTMLElement && (e.target.isContentEditable ||
+          e.target.closest("input, textarea, select, [role=textbox], .inline-source-editing")))
       )
         return;
       if (

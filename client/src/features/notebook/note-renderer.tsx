@@ -3,6 +3,7 @@ import { namedNotebookFootnotes } from "../../../../shared/notebook-footnote-lab
 import { notebookTags } from "../../../../shared/notebook-tags";
 import { parseWikiLink } from "../../../../shared/notebook-links";
 import MarkdownIt from "markdown-it";
+import { installHistoryVideoPreview } from "../reader/history-video-preview";
 import footnote from "markdown-it-footnote";
 import hljs from "highlight.js/lib/common";
 import configureNotebookFormatting from "../../../../shared/markdown-formatting";
@@ -36,7 +37,7 @@ function Embed(p: { citation: string }) {
 // Offline notes use the same emphasis markers and Arabic runs as ContentMarkdown.
 const noteMarkdown = new MarkdownIt({ html: true, breaks: true, highlight(code, lang) {
   return lang && hljs.getLanguage(lang) ? hljs.highlight(code, {language:lang}).value : "";
-}}).use(footnote).use(configureNotebookFormatting).use(hiddenBlocks);
+}}).use(footnote).use(configureNotebookFormatting).use(hiddenBlocks).use(installHistoryVideoPreview);
 noteMarkdown.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
 configureFootnotes(noteMarkdown);
 namedNotebookFootnotes(noteMarkdown);
@@ -143,7 +144,7 @@ function addContents(root: DocumentFragment) {
 }
 
 export function renderNoteFragment(source: string, underTitle = false) {
-  const safe = html(noteMarkdown.render(source, {prefix:"notebook-local", includeHidden:true}), true, true, underTitle);
+  const safe = html(noteMarkdown.render(source, {prefix:"notebook-local", includeHidden:true, videoPreviews:true}), true, true, underTitle);
   if (typeof document === "undefined" || (!source.includes("@[toc]") && !source.includes("<"))) return safe;
   const template = document.createElement("template");
   template.innerHTML = safe;

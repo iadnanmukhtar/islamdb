@@ -74,7 +74,7 @@ export async function tafsirPrintPage(
 export function TafsirPrintEntry(p: { entry: Row; ayahs: Row[] }) {
   const r = p.entry;
   return (
-    <article>
+    <article class="tafsir-commentary">
       <For
         each={p.ayahs.filter(
           (v) =>
@@ -96,7 +96,7 @@ export function TafsirPrintEntry(p: { entry: Row; ayahs: Row[] }) {
         {(lang) => {
           const suffix = lang === "ar" ? "" : "_" + lang;
           return (
-            <PassageText
+            <PassageText videoPreviews
               lang={lang}
               prefix={"print-tafsir-" + r.id + "-" + lang}
               body={r["text" + suffix]}

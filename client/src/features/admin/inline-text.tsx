@@ -26,6 +26,7 @@ export function InlineText(p: {
   const [error, setError] = createSignal(""),
     [draft, setDraft] = createSignal(""),
     [saved, setSaved] = createSignal(false);
+  let passageHeight = 0;
   let baseline: string | null,
     revision = "";
   const actionPath = () => "/admin/content/actions/" + p.kind + "/" + p.id;
@@ -74,6 +75,7 @@ export function InlineText(p: {
       setDraft(baseline ?? "");
       if (!original.isConnected) return;
       setBusy(false);
+      passageHeight = passage() ? original.parentElement!.getBoundingClientRect().height : 0;
       setEditing(true);
       if (!passage()) area.focus({ preventScroll: true });
     } catch (e) {
@@ -240,7 +242,7 @@ export function InlineText(p: {
                   />
                 }
               >
-                <span class="inline-source-surface">
+                <span class="inline-source-surface" style={{ "min-height": passageHeight + "px" }}>
                     <PublishingMarkdown plainText={!prose()} label={label()} value={draft()} change={setDraft} autofocus inputRef={el => area = el}
                       disabled={busy() || saved()} lang={language() === "English" ? "en" : "ar"}
                       dir={p.action ? "auto" : language() === "English" ? "ltr" : "rtl"} />

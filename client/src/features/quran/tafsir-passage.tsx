@@ -89,10 +89,13 @@ function SourceAyah(p: { verse: Row; current: boolean }) {
 export function CommentaryBody(p: { entry: Row; lang: string }) {
   const markup = createMemo(() =>
     sanitize(p.entry["html_" + p.lang] || "", {
-      allowedTags: [...sanitize.defaults.allowedTags, "sup", "sub", "mark"],
+      allowedTags: [...sanitize.defaults.allowedTags, "img", "sup", "sub", "mark"],
       allowedAttributes: {
         "*": ["id", "lang", "dir", "class"],
-        a: ["href", "title", "aria-label"],
+        a: ["href", "title", "aria-label", "target", "rel"],
+        img: ["src", "alt", "width", "height", "loading"],
+        aside: ["aria-label"],
+        span: ["aria-hidden"],
         li: ["value"],
         ol: ["start"],
       },

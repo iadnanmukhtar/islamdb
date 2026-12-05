@@ -74,6 +74,41 @@ for (const width of [390, 1440]) {
   });
 }
 
+test("hadith footer edits its own source and arrow keys stay in the editor", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("hadithdb_edit_mode", "1");
+    sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: "editor", token: "fixture" }));
+    sessionStorage.setItem("sunnah-seen", "1");
+  });
+  await page.route("**/api/v1/login/session", r =>
+    r.fulfill({ json: { user: { uid: "editor", admin: true } } }));
+  let change;
+  await page.route("**/api/v1/admin/content/item/*", async r => {
+    if (r.request().method() === "GET")
+      return r.fulfill({ json: { fields: { footnote_en: "Source note", footnote: "حاشية" } } });
+    change = r.request().postDataJSON();
+    return r.fulfill({ json: { saved: true } });
+  });
+  await page.goto("/bukhari:100");
+  const article = page.locator("#reading .hadith-record").first();
+  await article.locator('footer.footnote[lang="ar"] p').first().click();
+  await expect(article.getByRole("textbox", { name: "Edit Arabic footnote" })).toHaveText("حاشية");
+  await article.locator(".inline-source-editing").getByRole("button", { name: "Cancel" }).click();
+  await article.getByRole("button", { name: "Edit English footnote", exact: true }).click();
+  const editor = article.getByRole("textbox", { name: "Edit English footnote" });
+  await expect(editor).toBeFocused();
+  await editor.press("End");
+  await editor.press("ArrowLeft");
+  await page.keyboard.type("X");
+  await editor.press("ArrowRight");
+  await page.keyboard.type("Y");
+  await expect(editor).toHaveText("Source notXeY");
+  await expect(page).toHaveURL(/\/bukhari:100$/);
+  await article.locator(".inline-source-editing").getByRole("button", { name: "Save" }).click();
+  await expect(editor).toHaveCount(0);
+  expect(change).toEqual({ changes: [{ field: "footnote_en", original: "Source note", value: "Source notXeY" }] });
+});
+
 test("edit mode alone grants no access to corpus editing", async ({
   page,
   request,
@@ -89,6 +124,32 @@ test("edit mode alone grants no access to corpus editing", async ({
 });
 
 for (const width of [390, 1440]) {
+  test(`long inline passages expand as they are edited at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.addInitScript(() => {
+      sessionStorage.setItem("sunnah-seen", "1");
+      sessionStorage.setItem("islamdb-session", JSON.stringify({ uid: "editor", token: "fixture" }));
+      localStorage.setItem("hadithdb_edit_mode", "1");
+    });
+    await page.route("**/api/v1/login/session", r =>
+      r.fulfill({ json: { user: { uid: "editor", admin: true } } }));
+    const arabicSource = "هذا نص عربي طويل يلتف على عدة أسطر. ".repeat(16);
+    await page.route("**/api/v1/admin/content/item/*", r =>
+      r.fulfill({ json: { fields: { body: arabicSource } } }));
+    await page.goto("/bukhari:100");
+    const article = page.locator("#reading .hadith-record").first();
+    await article.getByRole("button", { name: "Edit Arabic text", exact: true }).first().click();
+    const active = article.locator(".inline-source-editing");
+    await expect(active.getByRole("textbox")).toHaveText(arabicSource.trim());
+    await expect(active.locator(".cm-scroller")).toHaveCSS("overflow-y", "visible");
+    const startingHeight = (await active.boundingBox())!.height;
+    await active.getByRole("textbox").fill(arabicSource.repeat(2));
+    await expect.poll(async () => (await active.boundingBox())!.height).toBeGreaterThan(startingHeight + 80);
+    await expect(active.locator(".cm-scroller")).toHaveCSS("overflow-y", "visible");
+    await active.getByRole("button", { name: "Cancel" }).click();
+    await expect(active).toHaveCount(0);
+  });
+
   test(`edits the visible passage in place at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.addInitScript(() => {

@@ -58,6 +58,7 @@ type PassageProps = {
   prefix: string;
   preserveLines?: boolean;
   history?: boolean;
+  videoPreviews?: boolean;
 };
 
 function SourcePassage(p: PassageProps) {
@@ -66,11 +67,12 @@ function SourcePassage(p: PassageProps) {
   const linked = () => /\[\^|\^\[/.test(source());
   const render = (value: string, prefix = p.prefix) => md.render(value, {
     history: p.history,
+    videoPreviews: p.videoPreviews,
     preserveLines: p.preserveLines || p.history,
     prefix: prefix.replace(/[^a-zA-Z0-9_-]/g, "-"),
   });
   return (
-    <Show when={p.history || linked()} fallback={
+    <Show when={p.history || linked() || (p.videoPreviews && /https?:\/\//i.test(source()))} fallback={
       <>
         <Markdown arabic={p.lang === "ar"} preserveLines={p.preserveLines} text={p.body} />
         <Markdown arabic={p.lang === "ar"} text={p.notes} />

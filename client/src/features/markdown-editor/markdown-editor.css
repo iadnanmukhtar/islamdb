@@ -62,8 +62,5 @@
 .publishing-markdown > small { margin-inline-start:.5rem; }
 
 .publishing-markdown .cm-placeholder [data-placeholder]::before { content:attr(data-placeholder); }
-.inline-source-surface .publishing-markdown,
-.inline-source-surface .notebook-live-editor,
-.inline-source-surface .cm-editor { height:100%; min-height:0; }
-.inline-source-surface .cm-scroller { overflow:auto; }
+.inline-source-surface .cm-editor { min-height:1lh; }
 .inline-source-surface .cm-content { outline:none; }

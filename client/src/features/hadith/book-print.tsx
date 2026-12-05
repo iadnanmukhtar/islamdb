@@ -100,7 +100,12 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
       await new Promise<void>((done) =>
         requestAnimationFrame(() => requestAnimationFrame(() => done())),
       );
-      if (!dialog.open) return;
+      const thumbnails = document.querySelectorAll<HTMLImageElement>(".book-printout .markdown-video-thumbnail img");
+      await Promise.all(Array.from(thumbnails, image => {
+        image.loading = "eager";
+        return image.decode().catch(() => {});
+      }));
+      if (generation !== request || !dialog.open) return;
       dialog.close();
       window.addEventListener("afterprint", () => setPages([]), { once: true });
       window.print();

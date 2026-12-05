@@ -5,6 +5,25 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [390, 1440]) {
+  test(`Easy Tajwid shows the linked video thumbnail beside its caption before the notes at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const path = "/quran/tafsir/easy-tajwid/quran:114:1";
+    await page.goto(path);
+    const body = page.locator(`.tafsir-passage[data-passage-url="${path}"] .tafsir-commentary`);
+    const card = body.locator(".markdown-video-preview");
+    const source = "https://www.youtube.com/watch?v=Loj4DmcjwVM";
+    await expect(body.getByRole("link", { name: "YouTube", exact: true })).toHaveAttribute("href", source);
+    await expect(card).toHaveAttribute("href", source);
+    const thumbnail = card.locator("img");
+    await expect(thumbnail).toHaveAttribute("src", /ytimg\.com\/vi\/Loj4DmcjwVM\//);
+    await expect(thumbnail).toBeVisible();
+    await expect(card.locator(".markdown-video-play")).toBeHidden();
+    await expect(body.locator(".markdown-video-previews + .footnotes-sep")).toBeAttached();
+    const image = await thumbnail.boundingBox();
+    const caption = await card.getByText("YouTube · Watch video").boundingBox();
+    expect(caption!.x).toBeGreaterThan(image!.x + image!.width);
+  });
+
   test(`Ibn Kathir and Tabari preserve the source verse, languages and footnote destinations at ${width}px`, async ({
     page,
   }) => {
@@ -269,3 +288,24 @@ test("Ibn Kathir shows Arabic and English with one passage discussion", async ({
   await passage.getByText("Reflect on this tafsir passage").click();
   await expect(passage.getByRole("status").filter({hasText: "sign in to reflect"})).toBeVisible();
 });
+
+for (const action of ["Print current page", "Print range"]) {
+  test(`Easy Tajwid includes its video thumbnail when using ${action}`, async ({ page }) => {
+    await page.addInitScript(() => {
+      window.print = () => document.documentElement.setAttribute("data-print-ready", "true");
+    });
+    await page.goto("/quran/tafsir/easy-tajwid/quran:114:1");
+    await page.locator("button[id^=tafsir-print-]").first().evaluate(button => button.click());
+    await page.getByRole("button", { name: action, exact: true }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-print-ready", "true");
+    await page.emulateMedia({ media: "print" });
+    const article = page.locator(".book-printout article").filter({
+      has: page.locator('a[href*="Loj4DmcjwVM"]'),
+    }).first();
+    const card = article.locator(".markdown-video-preview");
+    await expect(card).toHaveAttribute("href", "https://www.youtube.com/watch?v=Loj4DmcjwVM");
+    await expect(card.locator("img")).toBeVisible();
+    await expect(card).toHaveCSS("display", "grid");
+    await expect(article.locator(".markdown-video-previews + .footnotes-sep")).toBeAttached();
+  });
+}

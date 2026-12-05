@@ -2,7 +2,6 @@ export interface FormatExample {
   name: string;
   source: string;
   hint?: string;
-  video?: boolean;
 }
 export interface FormatTopic {
   name: string;
@@ -62,7 +61,7 @@ export const formatTopics: FormatTopic[] = [
     {name:"Images and optional titles", source:'![Notebook icon|48](/icon192.png "Notebook")',hint:"Write the description between brackets. The optional size follows a pipe."},
     {name:"Image width and height", source:'![Notebook icon|30%x64px](/icon192.png)',hint:"A bare number means pixels. Width can be pixels or a percentage of the note width. Height can be pixels or a percentage of the viewport height."},
     {name:"Linked images", source:"[![Notebook icon|36](/icon192.png)](/notebook)"},
-    {name:"Video links", source:"[Lecture recording](https://example.org/lecture.mp4)", video:true, hint:"Supported YouTube, Vimeo and direct video links appear as video cards in the saved preview."},
+    {name:"Video links", source:"[Lecture recording](https://example.org/lecture.mp4)", hint:"Supported YouTube, Vimeo and direct video links appear as video cards in the saved preview."},
     {name:"Drive file thumbnails", source:"[Reading list.pdf](https://drive.google.com/file/d/FILE_ID/view#notebook-attachment)",hint:"Use Attach file or Upload image, paste an image, or drop files into the live Markdown editor. The editor writes the Drive URL. Click the thumbnail to edit its Markdown. Removing the last saved reference moves the attachment to Drive Trash."}
   ]},
   {name:"HTML formatting", icon:"type-italic", examples:[

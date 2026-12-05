@@ -3,20 +3,13 @@ import { createSignal, createUniqueId, onCleanup, onMount, For, Show } from "sol
 import { Icon } from "../../shared/icon";
 import { imageDimensions } from "../../../../shared/notebook-media";
 import { renderNoteFragment } from "./note-renderer";
-import MarkdownIt from "markdown-it";
-import { installHistoryVideoPreview } from "../reader/history-video-preview";
-import { html } from "../../shared/text";
 import { formatTopics, type FormatExample } from "./note-format-examples";
 import notebookHelp from "./notebook-help.html?raw";
 import "./note-format-help.css";
 
-const videoMarkdown = new MarkdownIt().use(installHistoryVideoPreview);
-
 function exampleHtml(example: FormatExample, prefix: string) {
   const template = document.createElement("template");
-  template.innerHTML = example.video
-    ? html(videoMarkdown.render(example.source, {history:true}), true)
-    : renderNoteFragment(example.source);
+  template.innerHTML = renderNoteFragment(example.source);
   const root = template.content;
   for (const el of root.querySelectorAll("[id]")) el.id = prefix + el.id;
   for (const a of root.querySelectorAll("a[href^='#']")) {
