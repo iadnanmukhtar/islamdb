@@ -8,7 +8,7 @@ import {
   onMount,
   Show,
 } from "solid-js";
-import { auth, json } from "../../shared/data";
+import { accountHeaders, auth, json } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { promptGoogleSignIn } from "../account/google-sign-in";
 
@@ -106,7 +106,7 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
           method: "POST",
           headers: {
             "Content-Type": "image/png",
-            Authorization: "Bearer " + account.token,
+            ...accountHeaders(account),
           },
           body: draft.image,
         });

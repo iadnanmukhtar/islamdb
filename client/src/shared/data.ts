@@ -37,8 +37,16 @@ export function auth() {
   return JSON.parse(saved ?? legacy ?? "null") as {
     uid: string;
     token: string;
+    admin?: boolean;
   } | null;
 }
+// The edge must verify the bearer session before granting the admin rate limit.
+export function accountHeaders(session: NonNullable<ReturnType<typeof auth>>): Record<string, string> {
+  const headers: Record<string, string> = { Authorization: "Bearer " + session.token };
+  if (session.admin === true) headers["X-IslamDB-Admin"] = "1";
+  return headers;
+}
+
 export async function fetchApi(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
@@ -49,7 +57,9 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
       headers.set(name, value);
   }
   const session = !isServer && auth();
-  if (session && !headers.has("Authorization")) headers.set("Authorization", "Bearer " + session.token);
+  if (session && !headers.has("Authorization")) {
+    for (const [name, value] of Object.entries(accountHeaders(session))) headers.set(name, value);
+  }
   if (session && method === "GET" && localStorage.getItem("hadithdb_edit_mode") === "1" && publicReaderPath(path))
     headers.set("x-islamdb-reader-fresh", "1");
   const binary = body instanceof Blob;

@@ -7,7 +7,7 @@ import {
   type JSX,
 } from "solid-js";
 import sanitize from "sanitize-html";
-import { auth } from "../../shared/data";
+import { accountHeaders, auth } from "../../shared/data";
 import { html } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { mediaUrl } from "./wall-controls";
@@ -129,7 +129,7 @@ export function CommunityImage(p: {
     const controller = new AbortController();
     let objectUrl = "";
     void fetch(src, {
-      headers: { Authorization: "Bearer " + account.token },
+      headers: accountHeaders(account),
       signal: controller.signal,
     })
       .then(async (res) => {

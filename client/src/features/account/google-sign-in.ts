@@ -47,6 +47,9 @@ export function currentUser() {
       const { user } = await json("/login/session");
       if (auth()?.token !== token) return null;
       if (!user) clearSession();
+      else if (session.admin !== (user.admin === true)) {
+        localStorage.setItem(sessionKey, JSON.stringify({ ...session, token, admin: user.admin === true }));
+      }
       setSignedInUser(user);
       return user;
     } catch (error) {
@@ -85,7 +88,7 @@ async function signIn({ credential }: { credential: string }) {
     document.cookie = "g_csrf_token=" + csrf + "; Path=/; SameSite=Strict";
     const result = await json("/login/google", "POST", { credential, g_csrf_token: csrf });
     const token = await persistentToken(result.token);
-    localStorage.setItem(sessionKey, JSON.stringify({ uid: result.userId, token }));
+    localStorage.setItem(sessionKey, JSON.stringify({ uid: result.userId, token, admin: result.admin === true }));
     batch(() => {
       setSignInRequested(false);
       setSignedInUser(result.user || { uid: result.userId });
