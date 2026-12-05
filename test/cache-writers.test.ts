@@ -28,7 +28,7 @@ test("API and reader processes can fill separate keys in the same SQLite cache",
   }));
 });
 
-test("a cache fill during a pending capacity check schedules another budget read", async t => {
+test("finished responses and warm hits can return while eviction is blocked, even at capacity", {timeout: 5000}, async t => {
   const {cacheCorpus} = await import("../server/http/corpusCache.js");
   const {openCorpus} = await import("../server/http/corpusStore.js");
   const directory = await mkdtemp(join(tmpdir(), "reader-capacity-race-"));
@@ -38,26 +38,36 @@ test("a cache fill during a pending capacity check schedules another budget read
   const events = new EventEmitter();
   let checks = 0;
   t.mock.method(db, "read", async (sql: string, args?: unknown[]) => {
-    const row = await originalRead(sql, args);
-    if (sql.includes(" AS excess") && ++checks === 1) {
-      events.emit("pending");
-      await once(events, "released");
+    if (sql.includes(" AS excess")) {
+      if (++checks === 1) {
+        events.emit("pending");
+        await once(events, "released");
+      } else events.emit("rechecked");
     }
-    return row;
+    return originalRead(sql, args);
   });
+  // Use the real admission transaction with a synthetic total in this
+  // isolated SQLite file. No multi-gigabyte fixture is needed.
+  const capacity = 8 * 1024 ** 3;
+  await db.write("UPDATE corpus_usage SET bytes=? WHERE id=1", [capacity - 4096]);
+  const entered = once(events, "pending");
   const first = cacheCorpus(directory, ["html", 1], async () => 1);
-  await once(events, "pending");
-  const originalTransaction = db.transaction.bind(db);
-  t.mock.method(db, "transaction", async (work: Parameters<typeof db.transaction>[0]) => {
-    const result = await originalTransaction(work);
-    events.emit("committed");
-    return result;
-  });
-  const second = cacheCorpus(directory, ["reader-v3", 2], async () => 2);
-  await once(events, "committed");
-  // Let the publisher register its trim before the older snapshot is released.
-  await new Promise<void>(resolve => setImmediate(resolve));
-  events.emit("released");
-  assert.deepEqual(await Promise.all([first, second]), [1, 2]);
-  assert.equal(checks, 2);
+  await entered;
+  try {
+    assert.equal(await first, 1);
+    assert.equal(await cacheCorpus(directory, ["reader-v3", 2], async () => 2), 2);
+    const unexpected = async () => assert.fail("warm page was rebuilt");
+    assert.equal(await cacheCorpus(directory, ["html", 1], unexpected), 1);
+    await db.write("UPDATE corpus_usage SET bytes=? WHERE id=1", [capacity]);
+    assert.equal(await cacheCorpus(directory, ["html", 3], async () => 3), 3);
+    const row = await db.read<{bytes:number;entries:number}>(
+      "SELECT bytes,(SELECT count(*) FROM corpus) AS entries FROM corpus_usage WHERE id=1");
+    assert.deepEqual(row, {bytes:capacity, entries:2});
+  } finally {
+    await db.write("UPDATE corpus_usage SET bytes=(SELECT sum(bytes) FROM corpus_layer_usage) WHERE id=1");
+    const rechecked = once(events, "rechecked");
+    events.emit("released");
+    await rechecked;
+  }
+  assert.equal(await cacheCorpus(directory, ["html", 3], async () => 4), 4);
 });

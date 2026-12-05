@@ -2,7 +2,7 @@ import { onSessionReady } from "../account/google-sign-in";
 import { createSignal, For, Show } from "solid-js";
 import { auth, type Row } from "../../shared/data";
 import { memory, reviewAction, stages } from "./review-session";
-import { GuideDialog } from "./memorization-guide";
+import { HelpLink } from "../../shared/help-link";
 import { ReviewLauncher } from "./review-launcher";
 
 export function createPracticeAssessment(
@@ -128,7 +128,7 @@ export function createPracticeAssessment(
               Page memorization{" "}
               <small>{rows().length ? refs.length + " āyāt" : "—"}</small>
             </h2>
-            <Picker /> <GuideDialog />
+            <Picker /> <HelpLink guide="mudhakkir" label="How it works" text class="btn btn-sm btn-outline-secondary" />
           </header>
           <div class="mudhakkir-state-legend">
             <For each={Object.entries(stages)}>

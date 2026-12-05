@@ -1,3 +1,4 @@
+import { RecentSearches } from "./recent-searches";
 import { PageMetadata } from "../../shared/page-metadata";
 import { SelectedFilterPills } from "../../shared/selected-filter-pills";
 
@@ -402,53 +403,6 @@ function ResultStream(p: {
   );
 }
 
-function RecentSearches(p: { href: string }) {
-  const [recent, setRecent] = createSignal<string[]>([]);
-  createEffect(() => {
-    const current = p.href;
-    try {
-      const key = "hadithdb.recentSearches.v1",
-        history: string[] = [],
-        seen = new Set<string>();
-      for (const value of [
-        current,
-        ...JSON.parse(localStorage.getItem(key) || "[]"),
-      ]) {
-        const url = new URL(value, location.origin),
-          q = url.searchParams.get("q")?.trim().toLowerCase();
-        if (
-          url.origin !== location.origin ||
-          !["/", "/quran"].includes(url.pathname) ||
-          !q ||
-          seen.has(q)
-        )
-          continue;
-        seen.add(q);
-        history.push(url.pathname + url.search);
-        if (history.length === 6) break;
-      }
-      setRecent(history.slice(1));
-      localStorage.setItem(key, JSON.stringify(history));
-    } catch {
-      setRecent([]);
-    }
-  });
-  return (
-    <Show when={recent().length}>
-      <nav class="search-results-recent" aria-label="Recent searches">
-        Recent searches
-        <For each={recent()}>
-          {(href) => (
-            <a class="ux-pill" href={href} dir="auto">
-              {new URLSearchParams(href.split("?")[1]).get("q")}
-            </a>
-          )}
-        </For>
-      </nav>
-    </Show>
-  );
-}
-
 export function SearchResults() {
   const loc = useLocation(),
     go = useNavigate();
@@ -530,7 +484,7 @@ export function SearchResults() {
             Edit search
           </button>
         </header>
-        <RecentSearches href={loc.pathname + "?" + withoutOffset()} />
+        <RecentSearches current={loc.pathname + "?" + withoutOffset()} />
         <Show when={endpoint()} keyed>
           {(key) => (
             <ResultStream

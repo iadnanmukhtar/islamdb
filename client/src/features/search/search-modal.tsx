@@ -1,3 +1,4 @@
+import { RecentSearches } from "./recent-searches";
 import { CountPill } from "../../shared/count-pill";
 import { DialogHeading } from "../../shared/dialog-heading";
 import {
@@ -503,6 +504,9 @@ export function SearchModal(p: {
             {filter => <input type="hidden" name={filter.field} value={filter.value} />}
           </For>
           <Show when={!bookMode()}>
+            <Show when={active()}>
+              <RecentSearches onSelect={() => dialog.close()} />
+            </Show>
             <Show when={current() && (selected().length !== 1 || !has(current()!.field, current()!.value))}>
               <button
                 type="button"

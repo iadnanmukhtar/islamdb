@@ -1,3 +1,4 @@
+import { helpGuides } from "../../../shared/help-guides.js";
 import communitySitemap from "../community/services/CommunitySitemap.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import sharhModule from "../sharh/services/Sharh.js";
@@ -36,7 +37,7 @@ async function index(tafsirs: Work[], sharhs: Work[]) {
 async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
   if (key === "1") {
     const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history') ORDER BY id");
-    return ["/", "/about", "/terms", "/html/privacy.html", "/community", "/blog/", "/mcp-server",
+    return ["/", "/about", "/help", ...Object.values(helpGuides).map(guide => guide.path), "/terms", "/html/privacy.html", "/community", "/blog/", "/mcp-server",
       ...["hadith","translation","tafsir","sharh","history","mushaf"].map(type => "/books?" + type),
       ...books.map(b => "/" + encodeURIComponent(b.alias))];
   }
@@ -48,7 +49,7 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
       rows("SELECT t.h1,t.h2 FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=2 AND t.quran_subdivision IS NULL ORDER BY t.ordinal"),
       rows("SELECT DISTINCT page_number FROM quran_mushaf_pages ORDER BY page_number"),
     ]);
-    return ["/quran", "/quran/review", "/quran/review?help",
+    return ["/quran", "/quran/review",
       ...verses.flatMap(v => ["/quran/en-khattab/quran:" + v.num, "/quran/translations/quran:" + v.num]),
       ...sections.map(h => "/quran/en-khattab/" + Number(h.h1) + "/" + Number(h.h2)),
       ...pages.flatMap(p => ["/quran/page/" + p.page_number, "/quran/page/" + p.page_number + "?memorize"]),

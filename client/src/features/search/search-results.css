@@ -5,7 +5,6 @@
 .search-results-heading,
 .search-results-summary,
 .search-results-meta,
-.search-results-recent,
 .search-result-header,
 .search-result-reference {
   display: flex;
@@ -18,18 +17,13 @@
   justify-content: space-between;
 }
 .search-results-heading h1,
-.search-result,
-.search-results-recent a {
+.search-result {
   overflow-wrap: anywhere;
 }
-.search-results-recent,
 .search-results-count,
 .search-result-header {
   color: var(--ux-muted);
   font-size: var(--ux-caption-size);
-}
-.search-results-recent {
-  margin-block: 0.5rem 1rem;
 }
 .search-results-meta {
   margin-inline-start: auto;

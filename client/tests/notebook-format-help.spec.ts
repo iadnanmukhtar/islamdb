@@ -4,42 +4,40 @@ for (const width of [390,1440]) test("Notebook formatting guide at " + width, as
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
   await page.setViewportSize({width, height:900});
   await page.goto("/notebook");
-  await page.getByRole("button",{name:"Notebook help"}).click();
-  const guide = page.getByRole("dialog",{name:"Taking notes"});
-  const choose = async (topic: string) => {
-    if (width < 700) await guide.getByRole("combobox",{name:"Topic",exact:true}).selectOption({label:topic});
-    else await guide.getByRole("button",{name:topic,exact:true}).click();
-  };
+  await expect(page.getByRole("link", {name:"Notebook help"})).toHaveAttribute("href", "/help/notebook");
+  await page.goto("/help/notebook");
+  await expect(page.getByRole("heading", {name:"Start a note"})).toBeVisible();
+  const shareIcon = page.locator("#share-a-read-only-note + p .bi-share");
+  await expect(shareIcon).toHaveCount(1);
+  expect(await shareIcon.evaluate(icon => getComputedStyle(icon, "::before").maskImage)).toContain("url(");
+  if (width < 992) {
+    await page.getByRole("combobox", {name:"Guide topic"}).selectOption("share-a-read-only-note");
+    await expect(page.locator("#share-a-read-only-note")).toBeInViewport();
+  } else {
+    const rail = await page.getByRole("complementary", {name:"Guide topics"}).boundingBox();
+    const body = await page.locator(".help-content").boundingBox();
+    expect(rail!.x).toBeGreaterThan(body!.x + body!.width);
+  }
+  await page.getByRole("link", {name:"Markdown guide", exact:true}).click();
+  const guide = page.locator("main.help-page");
   await expect(guide.locator(".source-prophetic-speech")).toHaveCSS("font-style","italic");
-  await choose("Headings & structure");
-  await expect(guide.locator(".notebook-format-preview h6")).toHaveText("Note");
+  await expect(guide.locator('[data-example-heading="6"]')).toHaveText("Note");
   await expect(guide.locator(".community-toc a")).toHaveText("Reading list");
-  await choose("Lists & quotations");
   await expect(guide.locator(".markdown-callout-tip")).toBeVisible();
-  await choose("Arabic & parallel text");
   await expect(guide.locator(".notebook-parallel").first()).toHaveCSS("display","grid");
-  await choose("Links & footnotes");
   await expect(guide.locator(".footnotes")).toHaveCount(2);
-  await choose("Tables & code");
-  await expect(guide.locator(".notebook-format-preview th").last()).toHaveCSS("text-align","right");
-  await choose("Mermaid diagrams");
+  await expect(guide.locator(".notebook-format-preview th").first()).toHaveCSS("text-align","left");
   await expect(guide.getByRole("img",{name:"Reading workflow"})).toBeVisible();
-  await choose("Images & files");
   await expect(guide.getByRole("img",{name:"Notebook icon"}).first()).toHaveCSS("width","48px");
   await expect(guide.getByText("Reading list.pdf",{exact:true})).toHaveCSS("display","inline-flex");
   await expect(guide.locator(".markdown-video-preview")).toBeVisible();
-  await choose("HTML formatting");
   await guide.getByText("Edition details",{exact:true}).click();
-  await expect(guide.locator("details[open]")).toContainText("Second printing");
+  await expect(guide.locator(".notebook-format-preview details[open]")).toContainText("Second printing");
   expect(await guide.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
-  await choose("Using your notebook");
-  await guide.getByText("Start a note",{exact:true}).click();
-  await expect(guide.getByRole("link",{name:"My Settings"})).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(guide).toBeHidden();
   await page.goto("/notebook?title=Guide");
-  await page.getByRole("button",{name:"Markdown help",exact:true}).click();
-  await expect(page.getByRole("dialog",{name:"Notebook formatting guide",exact:true}).getByText("Underline and Arabic overline")).toBeVisible();
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("link", {name:"Markdown help",exact:true}).click();
+  await expect((await opened).getByRole("heading", {name:"Markdown guide", exact:true})).toBeVisible();
 });
 
 test("a local note shows its video card before the footnotes", async ({ page }) => {
@@ -60,4 +58,50 @@ test("a local note shows its video card before the footnotes", async ({ page }) 
   await expect(card.locator("img")).toHaveAttribute("src", /ytimg\.com\/vi\/Loj4DmcjwVM\//);
   await expect(card.locator("img")).toBeVisible();
   await expect(preview.locator(".markdown-video-previews + .footnotes-sep")).toBeAttached();
+});
+
+test("public help guides are linked, indexable, and readable without JavaScript", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    await page.goto("/about");
+    await page.getByRole("contentinfo").getByRole("link", { name: "Help", exact: true }).click();
+    const sitemap = await (await context.request.get("/sitemap-1.txt")).text();
+    for (const slug of ["markdown", "notebook", "mudhakkir", "community", "quran", "hadith"]) {
+      const path = "/help/" + slug;
+      await page.locator('main a[href="' + path + '"]').click();
+      await expect(page.locator("main h1")).toHaveCount(1);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new URL(path, baseURL).href);
+      await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /\S/);
+      expect(sitemap.split("\n")).toContain(new URL(path, baseURL).href);
+      const crumbs = page.getByRole("navigation", {name:"Breadcrumb"});
+      await expect(crumbs.locator('[aria-current="page"]')).toHaveText(await page.locator("main h1").innerText());
+      await crumbs.getByRole("link", { name: "Help", exact: true }).click();
+    }
+    const legacy = await context.request.get("/quran/review?help", { maxRedirects: 0 });
+    expect(legacy.status()).toBe(301);
+    expect(legacy.headers().location).toContain("/help/mudhakkir");
+  } finally {
+    await context.close();
+  }
+});
+
+test("help navigation follows the visible topic while scrolling in either direction", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  for (const slug of ["markdown", "notebook", "mudhakkir", "community", "quran", "hadith"]) {
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.goto("/help/" + slug);
+    const headings = page.locator(".help-content section > h2[id]");
+    const rail = page.getByRole("navigation", { name: "Guide topics" });
+    // Explore two headings that can both reach the reading line, even on shorter guides.
+    for (const index of (["community", "quran", "hadith"].includes(slug) ? [1, 0] : [3, 1])) {
+      const heading = headings.nth(index);
+      await heading.evaluate(el => el.scrollIntoView({ behavior: "instant" }));
+      await expect(rail.locator('[aria-current="location"]')).toHaveAttribute("href", "#" + await heading.getAttribute("id"));
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await expect(page.getByRole("combobox", { name: "Guide topic" })).toHaveValue((await headings.last().getAttribute("id"))!);
+    await expect(page).toHaveURL(new RegExp("/help/" + slug + "$"));
+  }
 });

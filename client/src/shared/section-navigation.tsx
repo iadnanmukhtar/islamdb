@@ -1,5 +1,5 @@
 import { CountPill } from "./count-pill";
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, createSignal, onMount, type JSX } from "solid-js";
 
 export interface SectionDestination {
   label: string;
@@ -24,9 +24,11 @@ export function SectionNavigation(p: {
   mobileAction?: JSX.Element;
   navRef?: (el: HTMLElement) => void;
 }) {
+  const [ready, setReady] = createSignal(false);
+  onMount(() => setReady(true));
   return <nav ref={p.navRef} class={"site-section-nav collection-nav " + (p.class || "")} aria-label={p.label}>
     <label class="collection-mobile">{p.caption}{" "}
-      <select aria-label={p.pickerLabel} disabled={!p.items.some(item => !item.disabled)}
+      <select aria-label={p.pickerLabel} disabled={!ready() || !p.items.some(item => !item.disabled)}
         onChange={event => p.onSelect(event.currentTarget.value)}>
         <Show when={p.placeholder && !p.items.some(item => item.current && !item.disabled)}>
           <option value="" selected disabled>{p.placeholder}</option>

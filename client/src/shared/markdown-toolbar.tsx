@@ -1,3 +1,4 @@
+import { HelpLink } from "./help-link";
 import { For, Show } from "solid-js";
 import { IconButton } from "./icon-button";
 import { Icon } from "./icon";
@@ -7,7 +8,6 @@ export function MarkdownToolbar(p: {
   styleId?: string;
   editTools?: boolean;
   format: (command: string, value?: string) => void;
-  help?: () => void;
 }) {
   return (
     <div class="community-writer-format" role="group" aria-label={p.label}>
@@ -74,14 +74,7 @@ export function MarkdownToolbar(p: {
           </button>
         )}
       </For>
-      <Show when={p.help}><button
-        type="button"
-        aria-label="Markdown help"
-        title="Markdown help"
-        onClick={p.help}
-      >
-        <Icon name="question-circle" />
-      </button></Show>
+      <HelpLink guide="markdown" label="Markdown help" />
     </div>
   );
 }

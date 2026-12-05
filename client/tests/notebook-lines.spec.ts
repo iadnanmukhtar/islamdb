@@ -307,8 +307,7 @@ test("switching between editing and preview retains the draft", async ({page}) =
     await expect(rich).toBeFocused();
     await page.keyboard.press("End");
     await page.keyboard.insertText(" updated");
-    await d.getByLabel("Markdown help",{exact:true}).click();
-    await d.getByLabel("Close Markdown help").click();
+    await expect(d.getByRole("link",{name:"Markdown help",exact:true})).toHaveAttribute("href","/help/markdown");
     await expect(rich).toBeVisible();
     await d.getByLabel("Save note").click();
     await expect(preview).toBeVisible();

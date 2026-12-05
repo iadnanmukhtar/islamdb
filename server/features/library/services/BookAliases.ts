@@ -19,7 +19,7 @@ interface CatalogBook extends AliasBook {
 }
 
 // These names already own application routes or search scopes.
-const RESERVED = new Set('quran hadith sharh entry heading toc tafsir tafsirs trans translations commentaries sirah books admin api static vendor blog about terms settings login logout search recent highlights commented titled requests tag liked bookmarks notebook mcp mcp-server sitemap robots autocomplete sahihayn kutubarbaah sixbooks ninebooks juz manzil page pages study review memorization'.split(' '));
+const RESERVED = new Set('quran hadith sharh entry heading toc tafsir tafsirs trans translations commentaries sirah books admin api static vendor blog about help terms settings login logout search recent highlights commented titled requests tag liked bookmarks notebook mcp mcp-server sitemap robots autocomplete sahihayn kutubarbaah sixbooks ninebooks juz manzil page pages study review memorization'.split(' '));
 const slug = (alias: string) => String(alias || '').replace(/^(?:(?:en|ar)-)?(?:tafsir-)?/, '');
 const key = (alias: string) => String(alias || '').toLowerCase().replace(/[-_]/g, '');
 const properties = (book: AliasBook): Record<string, unknown> => Books.normalizeBookProperties(book.properties);

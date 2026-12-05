@@ -462,3 +462,18 @@ test("desktop rail keeps the current section selected at its chapter opening", a
     await expect(rail.locator('[aria-current="location"]')).toHaveAttribute("href", path);
   }
 });
+
+test("a signed-in reader hydrates the server-rendered catalog without fetching it again", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("islamdb-session", JSON.stringify({ uid: "reader", token: "fixture" })));
+  await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { uid: "reader" } } }));
+  const catalogReads: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/v1/catalog/hadith") catalogReads.push(request.url());
+  });
+
+  await Promise.all([page.waitForResponse("**/api/v1/login/session"), page.goto("/books")]);
+  const details = page.locator(".book-catalog-entry .book-catalog-info").first();
+  await details.click();
+  await expect(page.locator(".book-catalog-dialog")).toBeVisible();
+  expect(catalogReads).toHaveLength(0);
+});

@@ -1,3 +1,4 @@
+import { HelpLink } from "../../shared/help-link";
 import { samplerDefaults } from "./sampler-defaults";
 import { notebookThemes } from "../../../../shared/notebook-theme";
 import { splitNoteFrontmatter } from "./note-frontmatter";
@@ -9,7 +10,6 @@ import {
   createMemo,
   createSignal,
   For,
-  lazy,
   onCleanup,
   onMount,
   Show,
@@ -36,7 +36,6 @@ import { LinkedText, noteBodyTags, sourceOutline } from "./note-renderer";
 import { savePreference } from "../settings/preferences";
 import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
-const NoteFormatHelp = lazy(() => import("./note-format-help"));
 
 
 type Props = {
@@ -65,11 +64,9 @@ type Props = {
 
 export function NoteDialog(p: Props) {
   let dialog!: HTMLDialogElement,
-    help!: HTMLDialogElement,
     paper!: HTMLElement,
     preview!: HTMLDivElement;
   let mountedEditor: MarkdownControls | undefined;
-  const [helpOpen, setHelpOpen] = createSignal(false);
   const [liveView, setLiveView] = createSignal<EditorView>();
   let clickedCaret: NoteCaret | undefined;
   const [edit, setEdit] = createSignal(false),
@@ -571,16 +568,11 @@ export function NoteDialog(p: Props) {
             <div class="notebook-note-meta">
               <Show when={edit()}>
                 <MarkdownToolbar editTools label="Note formatting" styleId="notebook-format-style"
-                  format={(command, value) => mountedEditor?.format(command, value)}
-                  help={() => { setHelpOpen(true); help.showModal(); }} />
+                  format={(command, value) => mountedEditor?.format(command, value)} />
               </Show>
               <Show when={!edit()}><NoteMetadataActions /></Show>
               <Show when={!edit()}>
-                <IconButton
-                  label="Markdown help"
-                  icon="question-circle"
-                  onClick={() => { setHelpOpen(true); help.showModal(); }}
-                />
+                <HelpLink guide="markdown" label="Markdown help" />
               </Show>
 
             </div>
@@ -844,21 +836,6 @@ export function NoteDialog(p: Props) {
           Created {p.note?.created_at} · Updated {p.note?.updated_at}
         </div>
       </Show>
-      <dialog
-        ref={help}
-        class="ui-dialog notebook-help"
-        onClose={() => setHelpOpen(false)}
-        aria-label="Notebook formatting guide"
-        onCancel={(e) => e.stopPropagation()}
-      >
-        <DialogHeading
-          closeLabel="Close Markdown help"
-          onClose={() => help.close()}
-        >
-          Notebook formatting guide
-        </DialogHeading>
-        <Show when={helpOpen()}><Suspense><NoteFormatHelp /></Suspense></Show>
-      </dialog>
     </dialog>
   );
 }

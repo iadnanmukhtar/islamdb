@@ -11,12 +11,16 @@ export function BookHeadingRail(p: {
   asideLabel?: string;
   header?: JSX.Element;
   children: JSX.Element;
+  followCurrent?: boolean;
   listRef?: (list: HTMLElement) => void;
   contents?: boolean;
 }) {
   return <aside class={p.class + " book-heading-rail"} aria-label={p.asideLabel || p.label} data-toc-heading-rail={p.contents ? "" : undefined}>
     {p.title && <h2 class="ux-rail-title">{p.title}</h2>}
     {p.header}
-    <nav class={p.listClass || "book-heading-list ux-menu-list"} aria-label={p.label} ref={el => {followCurrentHeading(el);p.listRef?.(el);}}>{p.children}</nav>
+    <nav class={p.listClass || "book-heading-list ux-menu-list"} aria-label={p.label} ref={el => {
+      if (p.followCurrent !== false) followCurrentHeading(el);
+      p.listRef?.(el);
+    }}>{p.children}</nav>
   </aside>;
 }

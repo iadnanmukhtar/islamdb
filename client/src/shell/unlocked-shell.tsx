@@ -407,6 +407,7 @@ export function Footer() {
         </nav>
         <nav aria-label="About and support">
           <a href="/about">About</a>
+          <a href="/help">Help</a>
           <a href="https://linktr.ee/i.adnan.mukhtar">@i.adnan.mukhtar</a>
           <Show when={showSupportLink()}>
             <a href="https://www.buymeacoffee.com/adnanmukhtar">

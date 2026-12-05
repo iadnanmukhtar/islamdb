@@ -505,7 +505,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
         <toc.Rail />
       </Show>
       <Show when={p.catalog}>
-        <BookHeadingRail class="book-catalog-rail col-lg-3 d-none d-lg-flex" label="Books by group" listClass="book-heading-list" contents
+        <BookHeadingRail class="book-catalog-rail col-lg-3 d-none d-lg-flex" label="Books by group" listClass="book-heading-list" followCurrent={false} contents
           title="Book groups" header={catalogFilter()}>
           <For each={railGroups()}>{g => <section>
             <h3>{g.label}</h3><Show when={g.description}><p>{g.description}</p></Show>

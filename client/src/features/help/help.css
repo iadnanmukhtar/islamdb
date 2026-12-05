@@ -1,0 +1,12 @@
+.help-page .ux-page-heading p { max-width: 70ch; }
+.help-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-bottom: .65rem; font-size: var(--ux-secondary-size); }
+.help-content { min-width: 0; }
+.section-rail-layout .help-content section { margin-bottom: 2rem; }
+.section-rail-layout .help-content h2[id] { scroll-margin-top: 6rem; font-size: var(--ux-section-size); }
+.help-content img { max-width: 100%; }
+.help-rail { display: flex; flex-direction: column; max-height: calc(100dvh - 10rem); }
+.help-navigation { display: none; }
+@media (max-width: 991.98px) {
+  .help-page .help-rail { display: none; }
+  nav.help-navigation { display: flex; }
+}

@@ -1,0 +1,26 @@
+export const helpGuides = {
+  markdown: {
+    path: "/help/markdown", title: "Markdown guide",
+    description: "Format notes, Community articles, and posts with Markdown. Compare what you type with the result, including Arabic text, quotations, tables, and footnotes.",
+  },
+  notebook: {
+    path: "/help/notebook", title: "My Notebook guide",
+    description: "Create and organize notes, link passages, attach files, and share or download your writing.",
+  },
+  community: {
+    path: "/help/community", title: "Community guide",
+    description: "Find contributors, join discussions, publish posts and articles, and manage your public profile.",
+  },
+  quran: {
+    path: "/help/quran", title: "Quran study and Mushaf guide",
+    description: "Find an ayah, read its tafsir, listen to recitation, and practice memorization on a Mushaf page.",
+  },
+  hadith: {
+    path: "/help/hadith", title: "Hadith detail guide",
+    description: "Read a hadith in context, trace its narrators, compare scholarly grades, and open related narrations and explanations.",
+  },
+  mudhakkir: {
+    path: "/help/mudhakkir", title: "Mudhakkir guide",
+    description: "Practice reciting from memory, grade an ayah, and choose when and how much to review.",
+  },
+};

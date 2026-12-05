@@ -1,3 +1,4 @@
+import { trackVisibleHeading } from "../../shared/track-visible-heading";
 import { readerResource } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
@@ -70,30 +71,11 @@ export function SharhContents() {
   const [active, setActive] = createSignal("");
   createEffect(() => {
     if (!visible().length) return;
-    let frame = 0;
-    function update() {
-      frame = 0;
-      const rows = table?.querySelectorAll<HTMLElement>("[data-chapter]");
-      if (!rows?.length) return;
-      let current = rows[0];
-      for (const row of rows) {
-        if (row.getBoundingClientRect().top > window.innerHeight * .28) break;
-        current = row;
-      }
-      const id = current.dataset.chapter!;
-      if (active() === id) return;
-      setActive(id);
-
-    }
-    function schedule() { if (!frame) frame = requestAnimationFrame(update); }
-    schedule();
-    window.addEventListener("scroll", schedule, {passive: true});
-    window.addEventListener("resize", schedule);
-    onCleanup(() => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    });
+    onCleanup(trackVisibleHeading(
+      () => table?.querySelectorAll<HTMLElement>("[data-chapter]"),
+      row => setActive(row.dataset.chapter!),
+      () => window.innerHeight * .28,
+    ));
   });
   const titleCells = (r: Row) => <>
     <td class="toc-outline-cell" lang="en" colSpan={r.title ? 1 : 2}><InlineText kind="heading" id={r.id} field="title_en"><a href={r.href}>{r.title_en || (r.level === 1 ? "Chapter" : "Section")}</a></InlineText> <ContentEditor kind="heading" id={r.id}/></td>

@@ -335,16 +335,16 @@ export function Settings() {
   return (
     <>
       <PageMetadata title={loc.pathname.startsWith("/quran") ? "Quran settings" : "Settings"} description="Manage your account settings." robots="noindex,follow" />
-      <SectionNavigation navRef={el => navigation = el} class="settings-navigation"
+      <SectionNavigation navRef={el => navigation = el} class="settings-navigation section-picker"
         label="Settings sections" caption="Category" pickerLabel="Settings category" placeholder="Choose category"
         locationLinks items={destinations} onSelect={id => { location.hash = id; }} />
-      <main class="settings-layout ui-sidebar-page ux-system">
+      <main class="settings-layout section-rail-layout ui-sidebar-page ux-system">
         <header class="ux-page-heading">
           <h1 class="ux-page-title">Settings</h1>
           <p>{signed() ? "Signed in" : "Sign in to view account settings."}</p>
         </header>
         <BookHeadingRail
-          class="settings-rail"
+          class="settings-rail section-right-rail"
           label="Settings categories"
           asideLabel="Settings categories"
           title="Settings categories"

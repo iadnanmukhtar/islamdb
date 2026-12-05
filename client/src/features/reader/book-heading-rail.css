@@ -37,5 +37,5 @@
 .book-heading-list a[lang="ar"] { font-family: Kitab, serif; }
 .book-heading-rail > a:hover { text-decoration: underline; }
 .reader-rail.book-heading-rail, .hadith-detail-rail.book-heading-rail { display:flex; flex-direction:column; }
-@media(max-width:991px) { .hadith-detail-rail.book-heading-rail { display:none; } }
+@media(max-width:991.98px) { .hadith-detail-rail.book-heading-rail { display:none; } }
 @media(max-width:800px) { .reader-rail.book-heading-rail { display:none; } }

@@ -1,0 +1,5 @@
+/* Shared by rendered Markdown and the live editor. */
+:is(.notebook-markdown, .content-markdown, .prose, .notebook-note-dialog, .publishing-markdown) .notebook-subtext {
+  font-size: .8em;
+  opacity: .75;
+}

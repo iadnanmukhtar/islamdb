@@ -106,9 +106,11 @@ test("article edits made during autosave survive publication", async ({
   await workspace.getByRole("button", { name: "Expand article" }).click();
   await expect(workspace.getByRole("button", { name: "Restore article size" })).toHaveAttribute("aria-pressed", "true");
   expect((await workspace.boundingBox())?.width).toBe(390);
-  await workspace.getByRole("button", { name: "Markdown help" }).click();
-  await expect(page.getByRole("dialog", { name: "Markdown help" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  const opened = page.waitForEvent("popup");
+  await workspace.getByRole("link", { name: "Markdown help" }).click();
+  const help = await opened;
+  await expect(help).toHaveURL(/\/help\/markdown$/);
+  await help.close();
   await expect(workspace.getByRole("button", { name: "Restore article size" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(workspace.getByRole("button", { name: "Expand article" })).toBeFocused();

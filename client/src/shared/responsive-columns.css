@@ -28,3 +28,37 @@
 @media (min-width: 801px) and (max-width: 991.98px) {
   .row.corpus-layout > *, .row.passage-layout > *, .row.community-feed > *, .row.settings-page > * { width: auto; }
 }
+
+.section-rail-layout > :not(aside) {
+  grid-column: 1;
+}
+.section-right-rail {
+  grid-area: 1/2/3/3;
+  position: sticky;
+  top: var(--ux-page-start, 1rem);
+  border-inline-start: 1px solid var(--ux-border);
+  padding-inline: 0.75rem;
+}
+@media (max-width: 991.98px) {
+  main.section-rail-layout {
+    display: block;
+    margin: 1rem 1.5rem 5rem;
+  }
+  .section-picker .collection-mobile {
+    margin: 0;
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .section-picker .collection-mobile select {
+    display: block;
+    width: auto;
+    height: 2rem;
+    padding-block: 0;
+    appearance: auto;
+  }
+  .section-picker > a {
+    display: none;
+  }
+}

@@ -6,7 +6,7 @@ import { Icon } from "../../shared/icon";
 import reviewCore, { type ReviewGrade } from "@hadithdb/quran-review-core";
 import { auth, type Row } from "../../shared/data";
 import { memory, openNext, reviewAction, sessionPath } from "./review-session";
-import { GuideDialog } from "./memorization-guide";
+import { HelpLink } from "../../shared/help-link";
 import { promptGoogleSignIn, onSessionReady } from "../account/google-sign-in";
 
 export function createRecall(
@@ -169,7 +169,7 @@ export function createRecall(
                   : ""}
               </small>
             </h2>
-            <GuideDialog />
+            <HelpLink guide="mudhakkir" label="How it works" text class="btn btn-sm btn-outline-secondary" />
           </header>
           <div class="mudhakkir-state-legend">
             <For

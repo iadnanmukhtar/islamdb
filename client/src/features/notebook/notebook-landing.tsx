@@ -1,10 +1,9 @@
+import { HelpLink } from "../../shared/help-link";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { PageMetadata } from "../../shared/page-metadata";
 import {
   createEffect,
   createMemo,
-  lazy,
-  Suspense,
   createSignal,
   For,
   onCleanup,
@@ -16,7 +15,6 @@ import { Portal } from "solid-js/web";
 import type { Row } from "../../shared/data";
 import { notebookJson as json, notebookResponse } from "./notebook-request";
 
-import { DialogHeading } from "../../shared/dialog-heading";
 import { FilterSearch } from "../../shared/filter-search";
 import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
@@ -25,7 +23,6 @@ import { mountDrive } from "../settings/settings-drive-controls";
 import { cardTags, notebookTagCounts } from "./note-tag-rename";
 import { NoteTagRenameDialog } from "./note-tag-rename-dialog";
 import { syncNotebookCards } from "./notebook-cache";
-const NoteFormatHelp = lazy(() => import("./note-format-help"));
 
 const general: Row = {
   source_url: "/notebook",
@@ -61,7 +58,6 @@ export function NotebookLanding(p: {
   renameTag: (old: string, name: string) => Promise<string>;
 }) {
   const [renameFrom, setRenameFrom] = createSignal("");
-  const [helpOpen, setHelpOpen] = createSignal(false);
   const [query, setQuery] = createSignal(p.filters.query),
     [tag, setTag] = createSignal(p.filters.tag);
   onCleanup(() => {
@@ -80,8 +76,7 @@ export function NotebookLanding(p: {
   const [revision, reload] = createSignal(0);
   const [online, setOnline] = createSignal(true);
   const signed = () => !!p.owner && p.owner !== "device";
-  let dialog!: HTMLDialogElement,
-    drive!: HTMLDivElement,
+  let drive!: HTMLDivElement,
     sentinel!: HTMLDivElement;
   const owned = createMemo(() => p.localNotes.filter(note => note.owner === p.owner));
   const tags = createMemo(() => {
@@ -254,8 +249,7 @@ export function NotebookLanding(p: {
             <button type="button" class="ux-primary-action" onClick={() => signed() ? p.open() : setPrompt(true)}>
               <Icon name="plus" /> New note
             </button>
-            <IconButton class="ux-secondary-action" label="Notebook help" icon="question-circle"
-              onClick={() => { setHelpOpen(true); dialog.showModal(); }} />
+            <HelpLink guide="notebook" class="ux-secondary-action" label="Notebook help" />
             <IconButton class="ux-secondary-action" label="Download notebook as ZIP" icon="download"
               disabled={!ready() || downloading()} onClick={download} />
           </div>
@@ -395,17 +389,6 @@ export function NotebookLanding(p: {
           </Portal>
         )}
       </Show>
-      <dialog
-        ref={dialog}
-        class="ui-dialog notebook-help"
-        onClose={() => setHelpOpen(false)}
-        aria-label="Taking notes"
-      >
-        <DialogHeading closeLabel="Close help" onClose={() => dialog.close()}>
-          Taking notes
-        </DialogHeading>
-        <Show when={helpOpen()}><Suspense><NoteFormatHelp /></Suspense></Show>
-      </dialog>
       <Show when={renameFrom()}>{initial => <NoteTagRenameDialog initial={initial()} tags={tags()}
         close={() => setRenameFrom("")} rename={async (old,name) => {
           const message = await p.renameTag(old,name);

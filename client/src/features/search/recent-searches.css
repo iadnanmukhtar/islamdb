@@ -1,0 +1,13 @@
+.recent-searches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.75rem;
+  margin-block: 0.5rem 1rem;
+  color: var(--ux-muted);
+  font-size: var(--ux-caption-size);
+}
+.recent-searches a {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

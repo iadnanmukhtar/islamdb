@@ -142,6 +142,7 @@ export default function Page() {
         <Match when={/^\/(quran\/)?notebook$/.test(path())}>
           <Notebook />
         </Match>
+        <Match when={["/mudhakkir", "/quran/review"].includes(path()) && new URLSearchParams(loc.search).has("help")}><Navigate href={"/help/mudhakkir" + loc.hash} /></Match>
         <Match when={path() === "/mudhakkir"}><Navigate href={"/quran/review" + loc.search + loc.hash} /></Match>
         <Match when={path() === "/quran/review"}>
           <Memorizer />

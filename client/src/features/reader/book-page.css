@@ -67,6 +67,7 @@ main.book-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-sta
   .book-contents-layout > aside { display: flex; flex-direction: column; overflow: hidden; }
 }
 @media (max-width: 991.98px) {
+  main.passage-layout:is(.book-contents-layout, .detail) { display: block; }
   .book-contents-layout > aside { display: none; }
 }
 .book-contents-layout .ux-rail-search { margin-block: .5rem; }

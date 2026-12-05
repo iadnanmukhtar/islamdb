@@ -4,6 +4,7 @@ import {
   createResource,
   createSignal,
   onCleanup,
+  untrack,
   type ResourceSource,
   type Signal,
 } from "solid-js";
@@ -51,12 +52,13 @@ export function readerResource<K, T>(
       install(initial);
       return [
         value,
-        (input) =>
-          install(
-            typeof input === "function"
-              ? (input as (v: T | undefined) => T)(value())
-              : (input as T | undefined),
-          ),
+        // A resource writes its SSR value inside the computation that loads it.
+        // Reading the previous value here must not subscribe that loader to its own writes.
+        (input) => untrack(() => install(
+          typeof input === "function"
+            ? (input as (v: T | undefined) => T)(value())
+            : (input as T | undefined),
+        )),
       ] as Signal<T | undefined>;
     },
   });

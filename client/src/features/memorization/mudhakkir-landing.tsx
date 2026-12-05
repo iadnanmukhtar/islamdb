@@ -1,6 +1,6 @@
 import { createEffect, createSignal, Show } from "solid-js";
 import { googleSignIn, promptGoogleSignIn } from "../account/google-sign-in";
-import { MemorizationGuide } from "./memorization-guide";
+import { HelpLink } from "../../shared/help-link";
 import "../quran/quran-study.css";
 
 export function MudhakkirLanding(props: { signed: boolean }) {
@@ -246,7 +246,7 @@ export function MudhakkirLanding(props: { signed: boolean }) {
           </figure>
         </div>
       </section>
-      <MemorizationGuide />
+      <HelpLink guide="mudhakkir" label="How it works" text class="btn btn-sm btn-outline-secondary" />
     </section>
   );
 }

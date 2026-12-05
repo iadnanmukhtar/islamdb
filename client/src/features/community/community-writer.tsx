@@ -5,8 +5,6 @@ import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 import { PagePending } from "../../shared/page-pending";
 import { FormSwitch } from "../../shared/form-switch";
 import { CoverField } from "./cover-field";
-import markdownHelp from "../../shared/markdown-help.html?raw";
-import articleHelp from "./community-markdown-help.html?raw";
 import { uploadCommunityImage } from "./community-image";
 import {
   createEffect,
@@ -54,7 +52,6 @@ export function Writer() {
     disposed = false;
   let imagePicker!: HTMLInputElement;
   let rich: MarkdownControls | undefined;
-  const [help, setHelp] = createSignal(false);
   let workspace!: HTMLElement, expandButton!: HTMLButtonElement;
   createEffect(() => {
     if (!expanded()) return;
@@ -576,7 +573,7 @@ export function Writer() {
                   <label for="community-markdown">Article</label>
                 </div>
                 <MarkdownToolbar label="Article formatting" styleId="community-format-style"
-                  format={(command, value) => rich?.format(command, value)} help={() => setHelp(true)} />
+                  format={(command, value) => rich?.format(command, value)} />
                 <PublishingMarkdown id="community-markdown" label="Article" placeholder="Start writing your article…"
                   value={post().markdown} change={text => field("markdown", text)}
                   controls={controls => rich = controls} imageUpload={uploadCommunityImage} />
@@ -828,18 +825,6 @@ export function Writer() {
                 </button>
               </footer>
             </form>
-          </WallDialog>
-        </Show>
-        <Show when={help()}>
-          <WallDialog title="Markdown help" close={() => setHelp(false)}>
-            <div class="community-writing-help" innerHTML={markdownHelp + articleHelp} />
-            <button
-              type="button"
-              class="ux-primary-action"
-              onClick={() => setHelp(false)}
-            >
-              Got it
-            </button>
           </WallDialog>
         </Show>
       </Show>

@@ -13,6 +13,8 @@ export default createMiddleware({
     const path = url.pathname;
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!["GET", "HEAD"].includes(request.method)) return;
+    if (["/quran/review", "/mudhakkir"].includes(path) && url.searchParams.has("help"))
+      return Response.redirect(new URL("/help/mudhakkir", url), 301);
     const api = apiOrigin();
     const originHeaders = queryOriginHeaders(request);
     if (path === "/feed.atom") {
@@ -29,7 +31,7 @@ export default createMiddleware({
     if (!match) {
       if (request.headers.get("accept")?.includes("text/html") &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
-          !/^\/(?:api|community|admin|blog|books|settings|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
+          !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
         const target = response?.ok ? (await response.json()).path : "";
         if (target && target !== path && /^\/(?!\/)/.test(target)) {

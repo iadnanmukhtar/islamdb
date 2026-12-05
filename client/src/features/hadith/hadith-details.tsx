@@ -54,11 +54,19 @@ function ExplanationBody(p: {
   let content!: HTMLDivElement;
   const [long, setLong] = createSignal(false);
   onMount(() => {
+    let frame = 0;
     const observer = new ResizeObserver(() => {
-      if (!p.expanded) setLong(content.scrollHeight > content.clientHeight + 1);
+      // Showing the disclosure resizes the reader section, which also observes its size.
+      if (!frame) frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!p.expanded) setLong(content.scrollHeight > content.clientHeight + 1);
+      });
     });
     observer.observe(content);
-    onCleanup(() => observer.disconnect());
+    onCleanup(() => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    });
   });
   const ar = p.lang === "ar";
   return (

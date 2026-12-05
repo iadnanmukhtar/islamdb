@@ -1,0 +1,8 @@
+code:not(pre code) {
+  color: inherit;
+  background-color: var(--bs-tertiary-bg, #f5f5f5);
+  padding: .08em .3em;
+  border-radius: .3em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

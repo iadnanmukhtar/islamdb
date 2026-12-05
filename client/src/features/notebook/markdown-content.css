@@ -62,7 +62,6 @@
 :is(.notebook-markdown, .content-markdown) .notebook-parallel-cell > :first-child { margin-top: 0; }
 :is(.notebook-markdown, .content-markdown) .notebook-parallel-cell > :last-child { margin-bottom: .5rem; }
 
-:is(.notebook-markdown, .content-markdown) .notebook-subtext { font-size: .8em; opacity: .75; }
 :is(.notebook-markdown, .content-markdown) .task-list-item { list-style-type: none; }
 :is(.notebook-markdown, .content-markdown) .task-list-item-checkbox { margin-inline: 0 .5em; }
 :is(.notebook-markdown, .content-markdown) dd { margin-inline: 2em 0; }

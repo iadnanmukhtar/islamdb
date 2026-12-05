@@ -20,6 +20,8 @@ import "./features/notebook/notebook.css";
 import "./features/markdown-editor/markdown-editor.css";
 import "./features/community/community.css";
 import "./shared/markdown-tables.css";
+import "./shared/markdown-subtext.css";
+import "./shared/markdown-inline-code.css";
 import "./features/reader/passage-reader.css";
 import "./features/hadith/hadith-reader.css";
 import "./features/hadith/hadith-share.css";

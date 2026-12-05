@@ -3,7 +3,6 @@ import { PageMetadata } from "../../shared/page-metadata";
 import { ReviewNotice } from "./review-notice";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { FilterSearch } from "../../shared/filter-search";
-import { MudhakkirHelp } from "./mudhakkir-help";
 import { MudhakkirLanding } from "./mudhakkir-landing";
 import "./mudhakkir.css";
 import "./practice.css";
@@ -247,7 +246,7 @@ export default function Memorizer() {
   });
   createEffect(
     on(
-      () => (signed() && !params().has("help") ? loc.search : null),
+      () => (signed() ? loc.search : null),
       (search) => {
         if (search === null) return;
         const routeParams = new URLSearchParams(search);
@@ -380,16 +379,16 @@ export default function Memorizer() {
   return (
     <main
       class={
-        signed() && !params().has("help")
+        signed()
           ? "mudhakkir-home"
-          : params().has("help") ? "mudhakkir-help ui-narrow-page ux-system" : "mudhakkir-landing"
+          : "mudhakkir-landing"
       }
     >
-      <PageMetadata title="Mudhakkir | Review your hifz" path={params().has("help") ? "/quran/review?help" : "/quran/review"}
-        description={params().has("help") ? "Learn how to practice in the Mushaf and review what you’ve memorized, ayah by ayah." : "Keep track of your hifz by surah and Mushaf page, and see which ayat to review today."} />
+      <PageMetadata title="Mudhakkir | Review your hifz" path="/quran/review"
+        description="Keep track of your hifz by surah and Mushaf page, and see which ayat to review today." />
       <Show
-        when={signed() && !params().has("help")}
-        fallback={params().has("help") ? <MudhakkirHelp signed={signed()} /> : <MudhakkirLanding signed={signed()} />}
+        when={signed()}
+        fallback={<MudhakkirLanding signed={signed()} />}
       >
         <header class="mudhakkir-dashboard-heading">
           <div>
@@ -451,7 +450,7 @@ export default function Memorizer() {
               class="btn btn-sm btn-outline-secondary mudhakkir-secondary-action"
               aria-label="How Quran memorization works"
               title="How it works"
-              href="/quran/review?help"
+              href="/help/mudhakkir"
             >
               <i class="bi bi-info-circle" aria-hidden="true" />{" "}
               <span>How it works</span>

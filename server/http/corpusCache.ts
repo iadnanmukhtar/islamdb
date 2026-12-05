@@ -22,6 +22,10 @@ type Dependencies = { tags: string[]; needsExpiry: boolean };
 export const corpusLifetime = 72 * 60 * 60_000;
 const editDrivenPolicy = 2;
 const capacity = 8 * 1024 ** 3;
+// Begin reclaiming before admission can reach the hard limit. Hysteresis
+// lets a batch of ordinary fills use the free space between maintenance runs.
+const trimThreshold = capacity - 8 * 1024 ** 2;
+const trimTarget = capacity - 16 * 1024 ** 2;
 const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
 export function corpusKey(identity: unknown[], tagged: boolean) {
   return createHash("sha256").update(JSON.stringify(tagged ? ["tagged", ...identity] : identity)).digest("hex");
@@ -168,12 +172,22 @@ export async function cacheCorpus<T>(
     const {tags, needsExpiry} = adoptedDependencies ?? describe(data);
     // Compress before taking the writer lock. Publish the dependencies and
     // bytes in one commit, conditional on still owning the current generation.
-    await db.transaction(async write => {
-      const current = await write(`SELECT 1 FROM corpus WHERE key=? AND owner=?
+    const target = await db.transaction(async write => {
+      const current = await write<{bytes:number}>(`SELECT (SELECT bytes FROM corpus_usage WHERE id=1) AS bytes FROM corpus WHERE key=? AND owner=?
         AND revision=(SELECT generation FROM reader_state WHERE id=1)`, [key, owner]);
       if (!current) {
         await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
         return;
+      }
+      // A legacy adoption replaces a prior body in this same transaction.
+      // Only its net increase counts against the shared budget.
+      const previous = previousUntil === undefined ? undefined : await write<{bytes:number}>(
+        "SELECT length(body) AS bytes FROM corpus WHERE key=? AND until=? AND owner IS NULL",
+        [previousKey, previousUntil]);
+      const projected = current.bytes + body.length - (previous?.bytes ?? 0);
+      if (projected > capacity) {
+        await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+        return body.length > capacity ? undefined : Math.min(trimTarget, capacity - body.length + (previous?.bytes ?? 0));
       }
       if (tags.length) {
         const list = JSON.stringify(tags);
@@ -193,10 +207,9 @@ export async function cacheCorpus<T>(
       if (previousUntil !== undefined) {
         await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
       }
+      return projected > trimThreshold ? trimTarget : undefined;
     });
-    // Reclaim in small batches and only touch the expiry index when over budget.
-    // SQLite reuses freed pages for later entries.
-    await trimToCapacity(db, layer);
+    if (target !== undefined) scheduleTrim(db, layer, target);
     return data;
   } catch (error) {
     await db.write("DELETE FROM corpus WHERE key=? AND owner=?", [
@@ -320,26 +333,25 @@ export async function trimCorpusToCapacity(db: CorpusStore, limit: number, write
   }
 }
 
-const trimming = new WeakMap<CorpusStore, {writers: Set<CacheLayer>; done: Promise<void>}>();
-function trimToCapacity(db: CorpusStore, layer: CacheLayer) {
+const trimming = new WeakMap<CorpusStore, Map<CacheLayer, number>>();
+function scheduleTrim(db: CorpusStore, layer: CacheLayer, target: number) {
   const running = trimming.get(db);
   if (running) {
-    running.writers.add(layer);
-    return running.done;
+    running.set(layer, Math.min(target, running.get(layer) ?? target));
+    return;
   }
-  const writers = new Set([layer]);
-  const done = (async () => {
+  const writers = new Map([[layer, target]]);
+  trimming.set(db, writers);
+  void (async () => {
     try {
-      // A publication can commit while the previous budget read is in flight.
-      // Give that writer another check even if the earlier snapshot was under budget.
-      for (const writer of writers) {
+      for (const [writer, limit] of writers) {
         writers.delete(writer);
-        await trimCorpusToCapacity(db, capacity, writer);
+        await trimCorpusToCapacity(db, limit, writer);
       }
+    } catch (error) {
+      logFailure("Reader cache eviction failed", error);
     } finally {
       trimming.delete(db);
     }
   })();
-  trimming.set(db, {writers, done});
-  return done;
 }

@@ -1,0 +1,77 @@
+import { trackVisibleHeading } from "../../shared/track-visible-heading";
+import { BookHeadingRail } from "../reader/book-heading-rail";
+import { SectionNavigation } from "../../shared/section-navigation";
+import { For, Show, createSignal, onMount, onCleanup, type JSX } from "solid-js";
+import { helpGuides } from "../../../../shared/help-guides";
+import { Icon } from "../../shared/icon";
+import { PageMetadata } from "../../shared/page-metadata";
+import "./help.css";
+
+export function HelpPage(p: {
+  guide?: keyof typeof helpGuides;
+  topics?: { id: string; name: string }[];
+  children: JSX.Element;
+}) {
+  const guide = () => p.guide && helpGuides[p.guide];
+  const title = () => guide()?.title ?? "Help";
+  const description = () => guide()?.description ?? "Find guides to studying the Quran and hadith, reviewing your memorization, writing notes, and taking part in Community.";
+  let content!: HTMLDivElement;
+  const [active, setActive] = createSignal(p.topics?.[0]?.id);
+  onMount(() => {
+    if (!p.topics?.length) return;
+    const headings = content.querySelectorAll<HTMLElement>("section > h2[id]");
+    if (!headings.length) return;
+    onCleanup(trackVisibleHeading(
+      () => headings,
+      heading => setActive(heading.id),
+      () => {
+        // Short final sections can reach the bottom before their heading reaches the reading line.
+        if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1)
+          return Infinity;
+        return parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 1;
+      },
+      content,
+    ));
+  });
+  const destinations = () => (p.topics ?? []).map(topic => ({
+    label: topic.name, href: "#" + topic.id, value: topic.id, get current() { return active() === topic.id; },
+  }));
+  return <>
+    <Show when={p.topics}>
+      <SectionNavigation class="help-navigation section-picker" label="Guide sections" caption="Topic"
+        pickerLabel="Guide topic" placeholder="Choose topic" locationLinks items={destinations()}
+        onSelect={id => { location.hash = id; }} />
+    </Show>
+    <main class="ux-system help-page" classList={{ "ui-narrow-page": !p.topics, "ui-sidebar-page section-rail-layout": !!p.topics }}>
+      <PageMetadata title={title() + " | Hadith Unlocked"} description={description()}
+        path={guide()?.path ?? "/help"} pageType={guide() ? "WebPage" : "CollectionPage"} />
+      <header class="ux-page-heading">
+        <Show when={guide()}><nav class="help-breadcrumb" aria-label="Breadcrumb">
+          <a href="/help">Help</a> <Icon name="chevron-right" /> <span aria-current="page">{title()}</span>
+        </nav></Show>
+        <h1 class="ux-page-title">{title()}</h1><p>{description()}</p>
+      </header>
+      <Show when={p.topics}>
+        <BookHeadingRail class="section-right-rail help-rail" label="Guide topics" title="In this guide">
+          <For each={destinations()}>{topic =>
+            <a href={topic.href} aria-current={topic.current ? "location" : undefined}>{topic.label}</a>
+          }</For>
+        </BookHeadingRail>
+      </Show>
+      <div class="help-content" ref={content}>{p.children}</div>
+    </main>
+  </>;
+}
+
+// The heading in the authored guide also supplies its navigation label.
+export function htmlTopics(markup: string) {
+  return Array.from(markup.matchAll(/<h2 id="([^"]+)">([^<]+)<\/h2>/g),
+    ([, id, name]) => ({ id, name }));
+}
+
+export function HtmlHelpGuide(p: { guide: keyof typeof helpGuides; markup: string; children?: JSX.Element }) {
+  return <HelpPage guide={p.guide} topics={htmlTopics(p.markup)}>
+    {p.children}
+    <div innerHTML={p.markup} />
+  </HelpPage>;
+}

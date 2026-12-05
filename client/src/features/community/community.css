@@ -217,7 +217,6 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .content-markdown:lang(ar) .notebook-arabic { font-size:inherit; }
 .content-markdown:lang(ar) .source-prophetic-speech { font-style:normal; }
 body :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) :is(strong,b) { font-weight:800; }
-:is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) code:not(pre code) { color:inherit; }
 :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) .source-prophetic-speech { font-style:italic; color:var(--c-speech,#1b7b00); }
 :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) .source-prophetic-speech :is(.notebook-arabic,[lang="ar"]),
 :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) .notebook-arabic .source-prophetic-speech { font-style:normal; }
@@ -329,19 +328,20 @@ body :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) :i
   border-radius:var(--ux-card-radius); background:var(--toolbar-paper,var(--ux-inset));
 }
 .community-writer-format::-webkit-scrollbar { display:none; }
-.community-writer-format > :is(button,select), .community-writer .community-writer-format > select {
+.community-writer-format > :is(button,select,a), .community-writer .community-writer-format > select {
   flex:none; width:auto; min-width:0; height:1.9rem; padding:0 .25rem;
   border:0; border-radius:.25rem; background:transparent; color:inherit;
   font:500 .84rem/1 var(--ux-font-ui); white-space:nowrap;
 }
-.community-writer-format > button { width:1.9rem; }
+.community-writer-format > a { display:inline-grid; place-items:center; text-decoration:none; }
+.community-writer-format > :is(a,button) { width:1.9rem; }
 .community-writer .community-writer-format > select { display:inline-flex; align-items:center; }
 .community-writer .community-writer-format > select, .community-writer-format > select, .community-writer-format select::picker(select),
 .community-writer-format select option { font:500 .72rem/1.25 var(--ux-font-ui); }
 .community-writer-format > :is(select,[aria-label="Highlight"],[aria-label="Quotation"]) {
   border-inline-end:1px solid var(--toolbar-edge,var(--ux-border)); border-radius:0;
 }
-.community-writer-format button:hover { background:var(--c-primary-soft-08); }
+.community-writer-format :is(a,button):hover { background:var(--c-primary-soft-08); }
 .community-post-toolbar {
   position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:.25rem;
   background:var(--bs-body-bg);
@@ -361,9 +361,8 @@ body :is(.notebook-markdown,.community-reading-body,.content-markdown,.prose) :i
 .community-writer-fields .community-writer-preferences { justify-content: flex-start; }
 .community-writing-label [data-article-editor-mode] { margin-bottom: .35rem; }
 .community-writer .community-dialog footer { position: static; }
-.community-writer .community-dialog:has(.notebook-markdown, .community-writing-help) { width: min(900px, calc(100vw - 2rem)); }
+.community-writer .community-dialog:has(.notebook-markdown) { width: min(900px, calc(100vw - 2rem)); }
 .community-writer .community-dialog > header { position: sticky; top: 0; background: var(--bs-body-bg); z-index: 1; }
-.community-writing-help pre { overflow-x: auto; }
 body:has(.community-writer-expanded) { overflow: hidden; }
 .community-writer-workspace.community-writer-expanded { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; display: flex; flex-direction: column; z-index: 1100; border: 0; border-radius: 0; margin: 0; padding: 1rem clamp(.875rem, 2.5vw, 3rem) 0; }
 .community-writer-expanded > :is(header, form) { width: 100%; min-width: 0; }

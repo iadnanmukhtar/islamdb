@@ -260,21 +260,6 @@ main.book-reader-layout.quran-mushaf-layout.mudhakkir-review-layout {
     padding-bottom: 4rem !important;
   }
 }
-.mudhakkir-guide-dialog {
-  max-height: 85dvh;
-  width: min(52rem, 94vw);
-  padding: 1.25rem;
-}
-.mudhakkir-guide-dialog footer {
-  position: sticky;
-  bottom: 0;
-  padding: 0.55rem;
-  background: var(--bs-body-bg);
-  text-align: right;
-}
-.mudhakkir-home .quran-memorization-help-article {
-  max-width: 58rem;
-}
 body:has(.mudhakkir-grade-controls)
   .reading-dock:not(.mudhakkir-grade-controls) {
   display: none;
