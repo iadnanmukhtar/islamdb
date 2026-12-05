@@ -30,12 +30,15 @@ async function retryBusy<T>(operation: () => Promise<T>, deadline = performance.
   }
 }
 
-function statement<Row = Entry>(db: DB, sql: string, args: unknown[] = [], deadline?: number) {
-  return retryBusy(() => new Promise<Row | undefined>((resolve, reject) =>
+function allRows<Row>(db: DB, sql: string, args: unknown[], deadline?: number) {
+  return retryBusy(() => new Promise<Row[]>((resolve, reject) =>
     // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
     // cursor (and its write transaction) open until asynchronous finalization.
-    db.all<Row>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows[0]))),
+    db.all<Row>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows))),
   ), deadline);
+}
+async function statement<Row = Entry>(db: DB, sql: string, args: unknown[] = [], deadline?: number): Promise<Row | undefined> {
+  return (await allRows<Row>(db, sql, args, deadline))[0];
 }
 async function open(directory: string) {
   await mkdir(directory, { recursive: true });
@@ -132,6 +135,7 @@ async function open(directory: string) {
     }
     const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
     return {
+      readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = []) => enqueue(deadline => statement(db, sql, args, deadline)),
       transaction: <T>(work: (execute: typeof write) => Promise<T>) => enqueue(async deadline => {

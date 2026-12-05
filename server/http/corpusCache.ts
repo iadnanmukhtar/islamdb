@@ -215,36 +215,41 @@ export async function cacheCorpus<T>(
 
 type CacheLayer = "html" | "api";
 
-// Older releases stored only the key digest. Identify an old eviction
-// candidate before deciding which budget it belongs to. Do the decompression
-// outside the write transaction and fence against a concurrent replacement.
+// Older releases stored only the key digest. Classify the oldest bodies
+// outside the write transaction before choosing which layer to evict.
 const legacyCursors = new WeakMap<CorpusStore, {until:number; rowid:number}>();
-async function classifyLegacyCandidate(db: CorpusStore) {
+type LegacyEntry = {key:string; rowid:number; until:number; revision:number; body:Buffer | null};
+async function legacyCandidates(db: CorpusStore) {
   const cursor = legacyCursors.get(db);
-  const row = await db.read<{key:string; rowid:number; until:number; revision:number; body:Buffer}>(`
-    SELECT c.key,c.rowid,c.until,c.revision,c.body FROM corpus c
+  // Limit both rows and compressed bytes before loading blobs. One oversized
+  // row can still make progress. Expired rows need no decompression.
+  const rows = await db.readRows<LegacyEntry>(`WITH oldest AS MATERIALIZED (
+    SELECT c.rowid AS rid,c.until,length(c.body) AS bytes FROM corpus c
     WHERE c.body IS NOT NULL AND (c.until,c.rowid)>(?,?)
       AND NOT EXISTS (SELECT 1 FROM corpus_retention r WHERE r.key=c.key)
-    ORDER BY c.until,c.rowid LIMIT 1`, [cursor?.until ?? -1, cursor?.rowid ?? -1]);
-  if (!row) {
-    legacyCursors.delete(db);
-    return;
-  }
-  legacyCursors.set(db, {until:row.until, rowid:row.rowid});
-  if (row.until > Date.now()) {
-    let data;
-    try {
-      data = await decodeBody(row.body);
-    } catch {
-      // Corrupt and expired entries can both be reclaimed before admission.
+    ORDER BY c.until,c.rowid LIMIT 64
+  ), batch AS (
+    SELECT rid,bytes,sum(bytes) OVER (ORDER BY until,rid)-bytes AS preceding FROM oldest
+  ) SELECT c.key,c.rowid,c.until,c.revision,CASE WHEN c.until>? THEN c.body END AS body
+    FROM batch JOIN corpus c ON c.rowid=batch.rid WHERE preceding=0 OR preceding+bytes<=1048576
+    ORDER BY c.until,c.rowid`, [cursor?.until ?? -1, cursor?.rowid ?? -1, Date.now()]);
+  const last = rows.at(-1);
+  if (last) legacyCursors.set(db, {until:last.until, rowid:last.rowid});
+  else legacyCursors.delete(db);
+  const entries = [];
+  for (const row of rows) {
+    let layer: CacheLayer | null = null;
+    if (row.body) {
+      try {
+        const data = await decodeBody(row.body);
+        layer = typeof data?.html === "string" && data.html.includes("</html>") && data.headers ? "html" : "api";
+      } catch {
+        // A corrupt body can be reclaimed just like an expired one.
+      }
     }
-    if (data !== undefined) {
-      const isHtml = typeof data?.html === "string" && data.html.includes("</html>") && data.headers;
-      await registerLegacy(db, row.key, isHtml ? "html" : "api", row.revision, row.until);
-      return;
-    }
+    entries.push({key:row.key, until:row.until, revision:row.revision, layer});
   }
-  await discardBody(db, row.key, row.revision, row.until);
+  return entries;
 }
 
 function registerLegacy(db: CorpusStore, key: string, layer: CacheLayer, revision: number, until: number) {
@@ -261,12 +266,31 @@ const budgetUsage = `SELECT bytes-? AS excess,
 type Usage = {api:number; html:number; excess:number};
 
 export async function trimCorpusToCapacity(db: CorpusStore, limit: number, writer: CacheLayer) {
+  let emptyBatches = 0;
   for (;;) {
     const usage = await db.read<Usage>(budgetUsage, [limit, limit]);
     if (!usage) return;
-    if (usage.api + usage.html < limit + usage.excess)
-      await classifyLegacyCandidate(db);
-    await db.transaction(async write => {
+    const legacy = usage.api + usage.html < limit + usage.excess ? await legacyCandidates(db) : [];
+    // While older entries are still being discovered, exhaust that age
+    // range before considering newer renders. Bound lookahead for a cache
+    // consisting entirely of legacy API bodies.
+    const last = legacy.at(-1);
+    const classifiedThrough = last && emptyBatches < 3 ? last.until - corpusLifetime : null;
+    const evicted = await db.transaction(async write => {
+      if (legacy.length) {
+        // Recheck the snapshot before registering or deleting. A different
+        // process may already have claimed, invalidated or replaced the body.
+        const candidates = `FROM json_each(?) j JOIN corpus c ON c.key=j.value->>'$.key'
+          AND c.revision=j.value->>'$.revision' AND c.until=j.value->>'$.until'
+          WHERE c.owner IS NULL AND c.body IS NOT NULL`;
+        const batch = JSON.stringify(legacy);
+        await write(`INSERT OR IGNORE INTO corpus_retention(key,layer,saved,bytes)
+          SELECT c.key,j.value->>'$.layer',c.until-?,length(c.body) ${candidates}
+          AND j.value->>'$.layer' IS NOT NULL`, [corpusLifetime, batch]);
+        if (legacy.some(entry => entry.layer === null))
+          await write(`DELETE FROM corpus WHERE key IN (SELECT c.key ${candidates}
+            AND j.value->>'$.layer' IS NULL)`, [batch]);
+      }
       const current = await write<Usage>(budgetUsage, [limit, limit]);
       if (!current || (!current.api && !current.html)) return;
       // HTML fills replace HTML first, even when API data is borrowing spare
@@ -275,7 +299,7 @@ export async function trimCorpusToCapacity(db: CorpusStore, limit: number, write
       const layer = replaceHtml ? "html" : "api";
       // Either layer may already contain expired or superseded entries.
       // Inspect only the oldest indexed candidates, keeping the write lock short.
-      await write(`WITH oldest_api AS (
+      return write(`WITH oldest_api AS (
         SELECT * FROM corpus_retention WHERE layer='api' ORDER BY saved,key LIMIT 16
       ), oldest_html AS (
         SELECT * FROM corpus_retention WHERE layer='html' ORDER BY saved,key LIMIT 16
@@ -284,14 +308,15 @@ export async function trimCorpusToCapacity(db: CorpusStore, limit: number, write
       ), ranked AS (
         SELECT r.key,r.saved,r.bytes,CASE
           WHEN c.revision<>s.generation OR (c.until<=? AND r.edit_driven<>${editDrivenPolicy}) THEN 0
-          WHEN r.layer=? THEN 1 ELSE 2 END AS priority
+          WHEN r.layer=? AND (? IS NULL OR r.saved<=?) THEN 1 ELSE 2 END AS priority
         FROM oldest r JOIN corpus c ON c.key=r.key JOIN reader_state s ON s.id=1
       ), victims AS (
         SELECT key, sum(bytes) OVER (ORDER BY priority,saved,key) - bytes AS preceding
         FROM ranked WHERE priority<2
-      ) DELETE FROM corpus WHERE key IN (SELECT key FROM victims WHERE preceding<?)`,
-        [Date.now(), layer, current.excess]);
+      ) DELETE FROM corpus WHERE key IN (SELECT key FROM victims WHERE preceding<?) RETURNING 1`,
+        [Date.now(), layer, classifiedThrough, classifiedThrough, current.excess]);
     });
+    emptyBatches = evicted ? 0 : emptyBatches + 1;
   }
 }
 

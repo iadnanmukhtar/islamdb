@@ -164,3 +164,28 @@ test("API fills reclaim borrowed HTML space and expired API data yields to fresh
   assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(api, false)]), undefined);
   assert.equal(await cacheCorpus(dir, ["html", "build", 3], async () => assert.fail("evicted fresh HTML")), fresh);
 });
+
+test("a full legacy cache gives new HTML room across repeated API and HTML fills", async t => {
+  const { cacheCorpus, trimCorpusToCapacity } = await import("../server/http/corpusCache.js");
+  const { openCorpus } = await import("../server/http/corpusStore.js");
+  const directory = await mkdtemp(join(tmpdir(), "reader-legacy-pressure-"));
+  t.after(() => rm(directory, {recursive:true, force:true}));
+  const db = await openCorpus(directory);
+  const warm = (key: unknown[]) => cacheCorpus(directory, key, async () => assert.fail("unexpected miss for " + key));
+  const fill = (key: unknown[], bytes: number) => cacheCorpus(directory, key, async () => {
+    const text = randomBytes(bytes).toString("base64");
+    return key[0] === "html" ? {html:"<html>" + text + "</html>", headers:{}} : text;
+  });
+  for (let id = 0; id < 96; id++) await fill(["reader-v3", id], 256);
+  for (let id = 0; id < 80; id++) await fill(["html", "previous", id], 512);
+  const limit = (await db.read<{bytes:number}>("SELECT bytes FROM corpus_usage WHERE id=1"))!.bytes;
+  await db.write("DELETE FROM corpus_retention");
+  for (let id = 0; id < 8; id++) {
+    await fill(["html", "current", id], 3072);
+    await fill(["reader-v3", "current", id], 256);
+    await trimCorpusToCapacity(db, limit, id % 2 ? "api" : "html");
+    assert.ok((await db.read<{bytes:number}>("SELECT bytes FROM corpus_usage WHERE id=1"))!.bytes <= limit);
+  }
+  for (let id = 0; id < 8; id++) await warm(["html", "current", id]);
+  for (let id = 0; id < 96; id++) await warm(["reader-v3", id]);
+});
