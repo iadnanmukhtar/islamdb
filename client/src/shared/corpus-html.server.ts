@@ -18,12 +18,13 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
   return eventHandler(async (event) => {
     const { req, res } = event.node;
     const url = getRequestURL(event);
+    let cachePhase = "bypass";
     if (req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
       const started = performance.now();
       const timer = setTimeout(() => {
         console.warn(JSON.stringify({ timestamp: new Date().toISOString(), event: "slow_reader_request",
           path: url.pathname, elapsedMs: Math.round(performance.now() - started),
-          htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? null }));
+          htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? cachePhase }));
       }, 5000);
       timer.unref();
       const done = () => {
@@ -67,6 +68,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     let ownResult: unknown;
     let rendered = false;
     try {
+      cachePhase = "pending";
       const cached = await cacheCorpus(
         directory,
         ["html", htmlBuild, url.origin, url.pathname],

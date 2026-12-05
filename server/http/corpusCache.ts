@@ -23,12 +23,28 @@ type Entry = {
   body: Buffer | null;
 };
 type DB = sqlite3.Database;
+// WAL permits a single writer across API and reader processes. Back off outside
+// SQLite so a transient lock doesn't occupy a libuv thread for the whole wait.
+async function retryBusy<T>(operation: () => Promise<T>): Promise<T> {
+  const deadline = performance.now() + 20_000;
+  let backoff = 25;
+  for (;;) {
+    try {
+      return await operation();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code !== "SQLITE_BUSY" || performance.now() >= deadline) throw error;
+      await delay(backoff + Math.random() * backoff);
+      backoff = Math.min(250, backoff * 2);
+    }
+  }
+}
+
 function statement(db: DB, sql: string, args: unknown[] = []) {
-  return new Promise<Entry | undefined>((resolve, reject) =>
+  return retryBusy(() => new Promise<Entry | undefined>((resolve, reject) =>
     // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
     // cursor (and its write transaction) open until asynchronous finalization.
     db.all<Entry>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows[0]))),
-  );
+  ));
 }
 const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
 let opening: Promise<{ reader: DB; writer: DB }> | undefined;
@@ -45,10 +61,13 @@ async function open(directory: string) {
   });
   db.serialize();
   try {
-    await new Promise<void>((resolve, reject) =>
+    db.configure("busyTimeout", 0);
+    // After initial setup a restarted worker can open a warm cache without
+    // acquiring a writer lock for the schema or its seed rows.
+    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 1");
+    if (!initialized) await retryBusy(() => new Promise<void>((resolve, reject) =>
       db.exec(
         `
-      PRAGMA busy_timeout=5000;
       PRAGMA journal_mode=WAL;
       CREATE TABLE IF NOT EXISTS reader_state(id INTEGER PRIMARY KEY,generation INTEGER NOT NULL);
       INSERT OR IGNORE INTO reader_state VALUES(1,1);
@@ -76,10 +95,11 @@ async function open(directory: string) {
       END;
       CREATE TRIGGER IF NOT EXISTS corpus_size_delete AFTER DELETE ON corpus WHEN OLD.body IS NOT NULL BEGIN
         UPDATE corpus_usage SET bytes=bytes-length(OLD.body) WHERE id=1;
-      END;`,
+      END;
+      PRAGMA user_version=1;`,
         (err) => (err ? reject(err) : resolve()),
       ),
-    );
+    ));
     // A WAL reader can serve committed entries even while a write waits on
     // the other process. Sharing SQLite's serialized writer queue stalls hits.
     const reader = await new Promise<DB>((resolve, reject) => {
@@ -171,10 +191,10 @@ export async function cacheCorpus<T>(
       const claimed = await statement(
         db,
         `INSERT INTO corpus(key,revision,owner,until)
-        SELECT ?,generation,?,? FROM reader_state WHERE id=1 AND generation=?
+        SELECT ?,generation,?,CAST(unixepoch('subsec')*1000 AS INTEGER)+60000 FROM reader_state WHERE id=1 AND generation=?
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
         WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner,(SELECT COALESCE(MAX(seq),0) FROM corpus_edits) AS edit`,
-        [key, owner, now + 60_000, entry.generation, now],
+        [key, owner, entry.generation, now],
       );
       if (claimed) {
         edit = claimed.edit;
@@ -183,6 +203,7 @@ export async function cacheCorpus<T>(
     }
   } catch (error) {
     logFailure("Reader disk cache unavailable", error);
+    metric?.("unavailable");
     return build();
   }
   let expires: number | undefined;
@@ -245,7 +266,9 @@ export async function cacheCorpus<T>(
     )
       await statement(
         db,
-        "DELETE FROM corpus WHERE key IN (SELECT key FROM corpus WHERE body IS NOT NULL ORDER BY until LIMIT 256)",
+        `DELETE FROM corpus WHERE (SELECT bytes FROM corpus_usage WHERE id=1)>?
+           AND key IN (SELECT key FROM corpus WHERE body IS NOT NULL ORDER BY until LIMIT 32)`,
+        [capacity],
       );
     return data;
   } catch (error) {
