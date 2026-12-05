@@ -19,7 +19,8 @@ if (process.env.NEW_RELIC_LICENSE_KEY) {
   process.env.NEW_RELIC_APP_NAME ||= settings?.appName || "IslamDB";
   const logDirectory = settings?.logDirectory;
   if (logDirectory && !process.env.NEW_RELIC_LOG) {
-    const service = process.argv[1]?.includes("/client/") ? "reader" : "api";
+    const entry = process.env.pm_exec_path || process.argv[1];
+    const service = entry?.includes("/client/") ? "reader" : "api";
     process.env.NEW_RELIC_LOG = resolve(logDirectory, `newrelic-${service}.log`);
   }
   // The Mac preview has no production volume. Avoid a checkout-local log.
