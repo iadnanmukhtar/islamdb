@@ -1,5 +1,5 @@
 import { openCorpus } from "./corpusStore.js";
-import { readerBodyTags } from "../../shared/reader-body-tags.js";
+import { readerBodyDependencies } from "../../shared/reader-body-tags.js";
 import { join } from "node:path";
 import { settings } from "../../scripts/config.js";
 import { queryRequest } from "../slowQuery.js";
@@ -46,9 +46,11 @@ export function flushReaderTags(tags: string[]) {
 export function cachedReader<T>(
   identity: unknown[],
   build: () => Promise<T>,
+  responseVersion?: string,
 ): Promise<T> {
   const request = queryRequest.getStore();
   const address = ["reader-v3", ...identity];
+  if (responseVersion !== undefined) address.push(responseVersion);
   if (request?.flushKeys) {
     request.flushKeys.add(corpusKey(address, true));
     request.flushKeys.add(corpusKey(address, false));
@@ -64,8 +66,9 @@ export function cachedReader<T>(
           cache: identity[0], url: request?.url, apiUrl: request?.apiUrl }));
       if (request) (request.readerCache ??= []).push(result);
     },
-    data => readerBodyTags(data, identity),
+    data => readerBodyDependencies(data, identity),
     true,
+    settings.publication.readerImportsPublishEdits === true,
   );
 }
 export function cachedSharhSequence<T>(

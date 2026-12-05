@@ -261,6 +261,9 @@ contentEditing.patch(route, async (req, res) => {
             writes.push({ field, value: normalized.footnotes });
         }
       }
+      // Forms can also submit unchanged metadata. Only fields actually
+      // written by this transaction determine the invalidation scope.
+      scoped = bodyOnly(kind, writes.map(c => c.field));
       // Empty-to-readable transitions can add a navigation destination.
       if (["heading", "sharh", "headingSharh"].includes(kind)) {
         const prefix = kind === "heading" ? "intro" : "text";

@@ -1,3 +1,4 @@
+import { invalidateReaderCache } from "../../../http/readerCache.js";
 import { ensureInteractionType, interactionType, positiveId } from "../interactionTarget.js";
 import express from "express";
 import {activityAccess, ownsActivity} from "./activityNotifications.js";
@@ -173,10 +174,6 @@ router.post('/:hadithId', verifyGoogle, async function (req, res, next) {
       res.status(404).json({ error: 'Like target not found.' });
       return;
     }
-    await Utils.flushCacheContaining(`${target.ref}`);
-    await Utils.flushCachedFile(`${settings.publication.stateDir}/cache/liked.html`);
-    await Utils.flushCachedFile(`${settings.publication.stateDir}/cache/liked_feed.xml`);
-    await Utils.flushCachedFile(`${settings.publication.stateDir}/cache/liked_rss.xml`);
     const requestedAction = req.body && req.body.action === 'unlike' ? 'unlike' : 'like';
     const escUid = Utils.escSQL(req.user!.uid);
     const escProvider = Utils.escSQL(req.user!.provider || 'google.com');
@@ -218,23 +215,26 @@ router.post('/:hadithId', verifyGoogle, async function (req, res, next) {
       action = 'like';
     }
     if (type === 'content') await runtime.query(`UPDATE hadiths_likes SET ref_num='items/${hadithId}' WHERE hadithId=${hadithId} AND type='content'`);
-    const countRows = await runtime.query(`
-      SELECT COUNT(*) AS cnt
-      FROM hadiths_likes
-      WHERE hadithId=${hadithId}
-        AND \`type\`='${typeEsc}'
-    `);
-    const likes = countRows && countRows.length ? countRows[0].cnt || 0 : 0;
-    if (type === 'hadith') {
-      const delta = liked ? 1 : (action === 'unlike' ? -1 : 0);
+    const changed = Boolean(existing?.length) !== liked;
+    if (changed && type === 'hadith') {
+      // The mutation above has already applied the like or unlike.
       await runtime.query(`
-        UPDATE hadiths
-        SET likes=GREATEST(0, ${likes} ${delta ? `+ (${delta})` : ''}),
-            lastfixed = CURRENT_TIMESTAMP()
+        UPDATE hadiths SET likes=(SELECT COUNT(*) FROM hadiths_likes
+          WHERE hadithId=${hadithId} AND \`type\`='hadith'), lastfixed=CURRENT_TIMESTAMP()
         WHERE id=${hadithId}
       `);
+      await invalidateReaderCache(`item:${hadithId}`);
     }
-    await Utils.flushCacheContaining(`${target.ref}`);
+    if (changed) {
+      await Utils.flushCacheContaining(`${target.ref}`);
+      for (const filename of ['liked.html', 'liked_feed.xml', 'liked_rss.xml'])
+        await Utils.flushCachedFile(`${settings.publication.stateDir}/cache/${filename}`);
+    }
+    const countRows = await runtime.query(`
+      SELECT COUNT(*) AS cnt FROM hadiths_likes
+      WHERE hadithId=${hadithId} AND \`type\`='${typeEsc}'
+    `);
+    const likes = countRows[0]?.cnt || 0;
     const ref = target.ref || hadithId;
     res.json({ likes, liked, type });
     sendLikeEmail({

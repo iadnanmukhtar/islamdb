@@ -54,3 +54,113 @@ test("reader cache shares builds, retries failures and fences builds spanning an
   await old;
   assert.equal(await cachedReader(["revision"], async () => "unexpected rebuild"), "edited");
 });
+
+test("a changed HTML build at capacity preserves warm API pages across processes and a scoped edit", async t => {
+  const { cacheCorpus, trimCorpusToCapacity } = await import("../server/http/corpusCache.js");
+  const { openCorpus } = await import("../server/http/corpusStore.js");
+  const { publishReaderEdit } = await import("../server/http/readerCache.js");
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const directory = await mkdtemp(join(tmpdir(), "reader-budget-"));
+  const previous = settings.publication.stateDir;
+  settings.publication.stateDir = directory;
+  t.after(async () => { settings.publication.stateDir = previous; await rm(directory, {recursive:true, force:true}); });
+  const cacheDir = join(directory, "cache");
+  const db = await openCorpus(cacheDir);
+  const page = (id: number, version?: string) => cachedReader(["page", id],
+    async () => ({id, body: randomBytes(256).toString("hex")}), version);
+  const first = await page(1), sibling = await page(2);
+  const html = (build: string, path: number) => cacheCorpus(cacheDir, ["html", build, path],
+    async () => ({html:"<html>" + randomBytes(256).toString("hex") + "</html>", headers:{}}),
+    undefined, () => ["item:" + path]);
+  await html("before", 1);
+  const limit = (await db.read<{bytes:number}>("SELECT bytes FROM corpus_usage WHERE id=1"))!.bytes;
+  // API data is borrowing space above its minimum reservation. Simulate
+  // pre-upgrade bodies whose layer has never been observed by this release.
+  assert.ok(limit < 2 * (await db.read<{bytes:number}>("SELECT bytes FROM corpus_layer_usage WHERE layer='api'"))!.bytes);
+  await db.write("DELETE FROM corpus_retention");
+  for (let path = 1; path <= 8; path++) {
+    await html("after", path);
+    await trimCorpusToCapacity(db, limit, "html");
+  }
+  const usage = await db.read<{total:number; tracked:number}>(`SELECT bytes AS total,
+    (SELECT SUM(bytes) FROM corpus_layer_usage) AS tracked FROM corpus_usage WHERE id=1`);
+  assert.ok(usage && usage.total <= limit && usage.total === usage.tracked);
+  // A new API process must serve both first requests from the persisted store.
+  const restarted = `
+    import {settings} from "./scripts/config.ts";
+    import {cachedReader} from "./server/http/readerCache.ts";
+    settings.publication.stateDir = process.argv[1];
+    for (const id of [1,2]) console.log(JSON.stringify(await cachedReader(["page", id],
+      async () => { throw Error("cold API after reader build"); })));
+  `;
+  const {stdout} = await promisify(execFile)(process.execPath,
+    ["--import", "tsx", "--input-type=module", "-e", restarted, directory]);
+  assert.deepEqual(stdout.trim().split("\n").map(line => JSON.parse(line)), [first, sibling]);
+  await publishReaderEdit("committed-edit", "item:1");
+  assert.notDeepEqual(await page(1), first);
+  assert.deepEqual(await page(2), sibling);
+  assert.notDeepEqual(await page(2, "v2"), sibling);
+  assert.deepEqual(await page(2), sibling);
+});
+
+test("edit-published imports allow tagged API entries to survive expiry while untracked inputs expire", async t => {
+  const { openCorpus } = await import("../server/http/corpusStore.js");
+  const directory = await mkdtemp(join(tmpdir(), "reader-imports-"));
+  const {stateDir, readerImportsPublishEdits} = settings.publication;
+  settings.publication.stateDir = directory;
+  settings.publication.readerImportsPublishEdits = true;
+  t.after(async () => {
+    Object.assign(settings.publication, {stateDir, readerImportsPublishEdits});
+    await rm(directory, {recursive:true, force:true});
+  });
+  const db = await openCorpus(join(directory, "cache"));
+  const page = (text: string) => cachedReader(["page", 1], async () => ({id:1, body:text}));
+  const outline = (text: string) => cachedReader(["outline", 1], async () => text);
+  const mixed = (kind: string, text: string) => cachedReader(["page", kind], async () => ({
+    book: { type:"tafsir", source:kind === "remote" ? "remote" : "local" },
+    tafsirReader: true,
+    items: [{ id:42, ayahFrom:143, ayahTo:143, text_en:text }],
+    verses: [{ id:1, body:"verse", ...(kind === "activity" ? {commented:2} : {}) }],
+  }));
+  await mixed("remote", "before");
+  await mixed("activity", "before");
+  await mixed("local", "before");
+  await page("first");
+  await outline("first");
+  await db.write("UPDATE corpus SET until=0 WHERE owner IS NULL");
+  assert.equal((await page("rebuilt")).body, "first");
+  assert.equal(await outline("rebuilt"), "rebuilt");
+  assert.equal((await mixed("remote", "after")).items[0].text_en, "after");
+  assert.equal((await mixed("activity", "after")).items[0].text_en, "after");
+  assert.equal((await mixed("local", "after")).items[0].text_en, "before");
+  await invalidateReaderCache("item:1");
+  assert.equal((await page("edited")).body, "edited");
+  await mixed("local", "after verse edit");
+  await invalidateReaderCache("commentary:42");
+  assert.equal((await mixed("local", "edited commentary")).items[0].text_en, "edited commentary");
+  settings.publication.readerImportsPublishEdits = false;
+  await db.write("UPDATE corpus SET until=0 WHERE owner IS NULL");
+  assert.equal((await page("external import")).body, "external import");
+});
+
+test("API fills reclaim borrowed HTML space and expired API data yields to fresh HTML", async t => {
+  const { cacheCorpus, corpusKey, trimCorpusToCapacity } = await import("../server/http/corpusCache.js");
+  const { openCorpus } = await import("../server/http/corpusStore.js");
+  const dir = await mkdtemp(join(tmpdir(), "reader-borrowed-budget-"));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const db = await openCorpus(dir);
+  const api = ["reader-v3", "page", 1], html = ["html", "build", 1];
+  const payload = async () => randomBytes(256).toString("hex");
+  const value = await cacheCorpus(dir, api, payload);
+  await cacheCorpus(dir, html, payload);
+  await cacheCorpus(dir, ["html", "build", 2], payload);
+  const total = async () => (await db.read<{bytes:number}>("SELECT bytes FROM corpus_usage WHERE id=1"))!.bytes;
+  await trimCorpusToCapacity(db, await total() - 1, "api");
+  assert.equal(await cacheCorpus(dir, api, async () => assert.fail("evicted API below its reserve")), value);
+  await db.write("UPDATE corpus SET until=0 WHERE key=?", [corpusKey(api, false)]);
+  const fresh = await cacheCorpus(dir, ["html", "build", 3], payload);
+  await trimCorpusToCapacity(db, await total() - 1, "html");
+  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(api, false)]), undefined);
+  assert.equal(await cacheCorpus(dir, ["html", "build", 3], async () => assert.fail("evicted fresh HTML")), fresh);
+});

@@ -9,7 +9,18 @@ import { logFailure } from "../logFailure.js";
 
 const compress = promisify(gzip),
   expand = promisify(gunzip);
+async function decodeBody(body: Buffer) {
+  return JSON.parse((await expand(body)).toString());
+}
+
+function discardBody(db: CorpusStore, key: string, revision: number, until: number) {
+  return db.write("DELETE FROM corpus WHERE key=? AND revision=? AND until=? AND owner IS NULL",
+    [key, revision, until]);
+}
+
+type Dependencies = { tags: string[]; needsExpiry: boolean };
 export const corpusLifetime = 72 * 60 * 60_000;
+const editDrivenPolicy = 2;
 const capacity = 8 * 1024 ** 3;
 const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
 export function corpusKey(identity: unknown[], tagged: boolean) {
@@ -34,10 +45,16 @@ export async function cacheCorpus<T>(
   identity: unknown[],
   build: () => Promise<T>,
   metric?: (name: string) => void,
-  dependencies?: (data: T) => string[],
+  dependencies?: (data: T) => string[] | Dependencies,
   reuseUntagged = false,
+  editsControlExpiry = false,
 ): Promise<T> {
+  function describe(data: T): Dependencies {
+    const result = dependencies?.(data) ?? [];
+    return Array.isArray(result) ? { tags: result, needsExpiry: true } : result;
+  }
   const key = corpusKey(identity, !!dependencies);
+  const layer = identity[0] === "html" ? "html" : "api";
   const owner = randomUUID();
   let db: CorpusStore;
   let edit = 0;
@@ -48,24 +65,27 @@ export async function cacheCorpus<T>(
       const entry = await db.read(
         `SELECT generation,revision,owner,until,
         CASE WHEN owner IS NOT NULL THEN (SELECT COALESCE(MAX(seq),0) FROM corpus_edits) END AS edit,
-        CASE WHEN revision=generation AND until>? THEN body END AS body
-        FROM reader_state LEFT JOIN corpus ON key=? WHERE reader_state.id=1`,
-        [now, key],
+        r.key AS retained, CASE WHEN revision=generation
+          AND (until>? OR (? AND r.edit_driven=${editDrivenPolicy})) THEN body END AS body
+        FROM reader_state LEFT JOIN corpus ON corpus.key=? LEFT JOIN corpus_retention r ON r.key=corpus.key WHERE reader_state.id=1`,
+        [now, editsControlExpiry, key],
       );
       if (!entry) throw Error("Missing reader cache generation");
-      if (entry.revision === entry.generation && entry.until > now) {
+      if (entry.revision === entry.generation && (entry.body || entry.until > now)) {
         if (entry.body) {
+          let value: T;
           try {
-            const value = JSON.parse((await expand(entry.body)).toString());
-            metric?.("hit");
-            return value;
+            value = await decodeBody(entry.body);
           } catch {
-            await db.write(
-              "DELETE FROM corpus WHERE key=? AND revision=? AND until=? AND owner IS NULL",
-              [key, entry.revision, entry.until],
-            );
+            await discardBody(db, key, entry.revision, entry.until);
             continue;
           }
+          if (!entry.retained) {
+            void registerLegacy(db, key, layer, entry.revision, entry.until)
+              .catch(error => logFailure("Reader cache retention update failed", error));
+          }
+          metric?.("hit");
+          return value;
         }
         const pending = entry.owner && builds.get(entry.owner);
         if (pending && (!dependencies || pending.edit === entry.edit)) {
@@ -109,6 +129,7 @@ export async function cacheCorpus<T>(
   }
   renew();
   let expires: number | undefined;
+  let adoptedDependencies: Dependencies | undefined;
   let previousKey: string | undefined;
   let previousUntil: number | undefined;
   const pending = Promise.resolve().then(async () => {
@@ -122,10 +143,12 @@ export async function cacheCorpus<T>(
         AND until>? AND body IS NOT NULL`, [previousKey, Date.now()]);
         previousUntil = previous?.until;
         if (previous?.body) {
-          const value = JSON.parse((await expand(previous.body)).toString());
+          const value = await decodeBody(previous.body);
+          const inputs = describe(value);
           const changed = await db.read(`SELECT 1 FROM json_each(?) t
-            JOIN corpus_edits e ON e.tag=t.value LIMIT 1`, [JSON.stringify(dependencies(value))]);
+            JOIN corpus_edits e ON e.tag=t.value LIMIT 1`, [JSON.stringify(inputs.tags)]);
           if (!changed) {
+            adoptedDependencies = inputs;
             expires = previous.until;
             metric?.("hit");
             return value as T;
@@ -142,7 +165,7 @@ export async function cacheCorpus<T>(
   try {
     const data = await pending;
     const body = await compress(JSON.stringify(data));
-    const tags = dependencies?.(data) ?? [];
+    const {tags, needsExpiry} = adoptedDependencies ?? describe(data);
     // Compress before taking the writer lock. Publish the dependencies and
     // bytes in one commit, conditional on still owning the current generation.
     await db.transaction(async write => {
@@ -165,13 +188,15 @@ export async function cacheCorpus<T>(
       }
       await write("UPDATE corpus SET body=?,until=?,owner=NULL WHERE key=?",
         [body, expires ?? Date.now() + corpusLifetime, key]);
+      await write("INSERT INTO corpus_retention(key,layer,saved,bytes,edit_driven) VALUES(?,?,?,?,?)",
+        [key, layer, Date.now(), body.length, editsControlExpiry && !needsExpiry && tags.length > 0 && expires === undefined ? editDrivenPolicy : 0]);
       if (previousUntil !== undefined) {
         await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
       }
     });
     // Reclaim in small batches and only touch the expiry index when over budget.
     // SQLite reuses freed pages for later entries.
-    await trimToCapacity(db);
+    await trimToCapacity(db, layer);
     return data;
   } catch (error) {
     await db.write("DELETE FROM corpus WHERE key=? AND owner=?", [
@@ -188,18 +213,108 @@ export async function cacheCorpus<T>(
   }
 }
 
-const trimming = new WeakMap<CorpusStore, Promise<void>>();
-function trimToCapacity(db: CorpusStore) {
+type CacheLayer = "html" | "api";
+
+// Older releases stored only the key digest. Identify an old eviction
+// candidate before deciding which budget it belongs to. Do the decompression
+// outside the write transaction and fence against a concurrent replacement.
+const legacyCursors = new WeakMap<CorpusStore, {until:number; rowid:number}>();
+async function classifyLegacyCandidate(db: CorpusStore) {
+  const cursor = legacyCursors.get(db);
+  const row = await db.read<{key:string; rowid:number; until:number; revision:number; body:Buffer}>(`
+    SELECT c.key,c.rowid,c.until,c.revision,c.body FROM corpus c
+    WHERE c.body IS NOT NULL AND (c.until,c.rowid)>(?,?)
+      AND NOT EXISTS (SELECT 1 FROM corpus_retention r WHERE r.key=c.key)
+    ORDER BY c.until,c.rowid LIMIT 1`, [cursor?.until ?? -1, cursor?.rowid ?? -1]);
+  if (!row) {
+    legacyCursors.delete(db);
+    return;
+  }
+  legacyCursors.set(db, {until:row.until, rowid:row.rowid});
+  if (row.until > Date.now()) {
+    let data;
+    try {
+      data = await decodeBody(row.body);
+    } catch {
+      // Corrupt and expired entries can both be reclaimed before admission.
+    }
+    if (data !== undefined) {
+      const isHtml = typeof data?.html === "string" && data.html.includes("</html>") && data.headers;
+      await registerLegacy(db, row.key, isHtml ? "html" : "api", row.revision, row.until);
+      return;
+    }
+  }
+  await discardBody(db, row.key, row.revision, row.until);
+}
+
+function registerLegacy(db: CorpusStore, key: string, layer: CacheLayer, revision: number, until: number) {
+  return db.write(`INSERT OR IGNORE INTO corpus_retention(key,layer,saved,bytes)
+    SELECT key,?,until-?,length(body) FROM corpus
+    WHERE key=? AND revision=? AND until=? AND body IS NOT NULL`,
+    [layer, corpusLifetime, key, revision, until]);
+}
+
+const budgetUsage = `SELECT bytes-? AS excess,
+  (SELECT bytes FROM corpus_layer_usage WHERE layer='api') AS api,
+  (SELECT bytes FROM corpus_layer_usage WHERE layer='html') AS html
+  FROM corpus_usage WHERE id=1 AND bytes>?`;
+type Usage = {api:number; html:number; excess:number};
+
+export async function trimCorpusToCapacity(db: CorpusStore, limit: number, writer: CacheLayer) {
+  for (;;) {
+    const usage = await db.read<Usage>(budgetUsage, [limit, limit]);
+    if (!usage) return;
+    if (usage.api + usage.html < limit + usage.excess)
+      await classifyLegacyCandidate(db);
+    await db.transaction(async write => {
+      const current = await write<Usage>(budgetUsage, [limit, limit]);
+      if (!current || (!current.api && !current.html)) return;
+      // HTML fills replace HTML first, even when API data is borrowing spare
+      // space. API fills may reclaim HTML above its share of the total budget.
+      const replaceHtml = current.html > 0 && (writer === "html" || current.api <= limit / 2 || current.html > limit / 2);
+      const layer = replaceHtml ? "html" : "api";
+      // Either layer may already contain expired or superseded entries.
+      // Inspect only the oldest indexed candidates, keeping the write lock short.
+      await write(`WITH oldest_api AS (
+        SELECT * FROM corpus_retention WHERE layer='api' ORDER BY saved,key LIMIT 16
+      ), oldest_html AS (
+        SELECT * FROM corpus_retention WHERE layer='html' ORDER BY saved,key LIMIT 16
+      ), oldest AS (
+        SELECT * FROM oldest_api UNION ALL SELECT * FROM oldest_html
+      ), ranked AS (
+        SELECT r.key,r.saved,r.bytes,CASE
+          WHEN c.revision<>s.generation OR (c.until<=? AND r.edit_driven<>${editDrivenPolicy}) THEN 0
+          WHEN r.layer=? THEN 1 ELSE 2 END AS priority
+        FROM oldest r JOIN corpus c ON c.key=r.key JOIN reader_state s ON s.id=1
+      ), victims AS (
+        SELECT key, sum(bytes) OVER (ORDER BY priority,saved,key) - bytes AS preceding
+        FROM ranked WHERE priority<2
+      ) DELETE FROM corpus WHERE key IN (SELECT key FROM victims WHERE preceding<?)`,
+        [Date.now(), layer, current.excess]);
+    });
+  }
+}
+
+const trimming = new WeakMap<CorpusStore, {writers: Set<CacheLayer>; done: Promise<void>}>();
+function trimToCapacity(db: CorpusStore, layer: CacheLayer) {
   const running = trimming.get(db);
-  if (running) return running;
-  const trim = (async () => {
-    while (await db.read("SELECT id FROM corpus_usage WHERE bytes>?", [capacity]))
-      await db.write(
-        `DELETE FROM corpus WHERE (SELECT bytes FROM corpus_usage WHERE id=1)>?
-           AND key IN (SELECT key FROM corpus WHERE body IS NOT NULL ORDER BY until LIMIT 32)`,
-        [capacity],
-      );
-  })().finally(() => trimming.delete(db));
-  trimming.set(db, trim);
-  return trim;
+  if (running) {
+    running.writers.add(layer);
+    return running.done;
+  }
+  const writers = new Set([layer]);
+  const done = (async () => {
+    try {
+      // A publication can commit while the previous budget read is in flight.
+      // Give that writer another check even if the earlier snapshot was under budget.
+      for (const writer of writers) {
+        writers.delete(writer);
+        await trimCorpusToCapacity(db, capacity, writer);
+      }
+    } finally {
+      trimming.delete(db);
+    }
+  })();
+  trimming.set(db, {writers, done});
+  return done;
 }

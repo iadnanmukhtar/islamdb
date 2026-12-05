@@ -7,6 +7,7 @@ import { logFailure } from "../logFailure.js";
 
 type Entry = {
   generation: number;
+  retained: string | null;
   edit: number;
   revision: number;
   owner: string | null;
@@ -55,7 +56,7 @@ async function open(directory: string) {
     await statement(db, "PRAGMA journal_size_limit=67108864");
     // After initial setup a restarted worker can open a warm cache without
     // acquiring a writer lock for the schema or its seed rows.
-    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 2");
+    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 3");
     if (!initialized) await retryBusy(() => new Promise<void>((resolve, reject) =>
       db.exec(
         `
@@ -89,7 +90,28 @@ async function open(directory: string) {
       END;
       CREATE TABLE IF NOT EXISTS reader_grade_jobs(document TEXT,job TEXT,PRIMARY KEY(document,job)) WITHOUT ROWID;
       CREATE INDEX IF NOT EXISTS reader_grade_jobs_by_job ON reader_grade_jobs(job);
-      PRAGMA user_version=2;`,
+      -- Keys written before this migration have no layer in their digest.
+      -- Register them on first use, without rewriting or scanning cached bodies.
+      CREATE TABLE IF NOT EXISTS corpus_retention(
+        key TEXT PRIMARY KEY, layer TEXT NOT NULL, saved INTEGER NOT NULL, bytes INTEGER NOT NULL,
+        edit_driven INTEGER NOT NULL DEFAULT 0
+      ) WITHOUT ROWID;
+      CREATE INDEX IF NOT EXISTS corpus_retention_age ON corpus_retention(layer,saved);
+      CREATE TABLE IF NOT EXISTS corpus_layer_usage(layer TEXT PRIMARY KEY,bytes INTEGER NOT NULL);
+      INSERT OR IGNORE INTO corpus_layer_usage VALUES('api',0),('html',0);
+      CREATE TRIGGER IF NOT EXISTS corpus_retention_add AFTER INSERT ON corpus_retention BEGIN
+        UPDATE corpus_layer_usage SET bytes=bytes+NEW.bytes WHERE layer=NEW.layer;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_retention_remove AFTER DELETE ON corpus_retention BEGIN
+        UPDATE corpus_layer_usage SET bytes=bytes-OLD.bytes WHERE layer=OLD.layer;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_retention_forget AFTER DELETE ON corpus BEGIN
+        DELETE FROM corpus_retention WHERE key=OLD.key;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_retention_reclaim AFTER UPDATE OF owner ON corpus WHEN NEW.owner IS NOT NULL BEGIN
+        DELETE FROM corpus_retention WHERE key=NEW.key;
+      END;
+      PRAGMA user_version=3;`,
         (err) => (err ? reject(err) : resolve()),
       ),
     ));
@@ -108,7 +130,7 @@ async function open(directory: string) {
       lastWrite = result.then(() => {}, () => {});
       return result;
     }
-    const write = (sql: string, args: unknown[] = []) => statement(db, sql, args);
+    const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
     return {
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = []) => enqueue(deadline => statement(db, sql, args, deadline)),

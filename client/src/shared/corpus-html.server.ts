@@ -18,6 +18,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
   return eventHandler(async (event) => {
     const { req, res } = event.node;
     const url = getRequestURL(event);
+    const htmlIdentity = ["html", htmlBuild, url.origin, url.pathname];
     let cachePhase = "bypass";
     if (req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
       const started = performance.now();
@@ -43,7 +44,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
       const result = await render(event);
       if (typeof result !== "string" || !result.includes("</body>")) return result;
       if (publicPath.test(url.pathname))
-        tags.add("key:" + corpusKey(["html", htmlBuild, url.origin, url.pathname], true));
+        tags.add("key:" + corpusKey(htmlIdentity, true));
       res.setHeader("Cache-Control", "private, no-store");
       const manifest = JSON.stringify({tags:[...tags], paths:[...paths]}).replace(/</g, "\\u003c");
       return result.replace("</body>", () => '<script type="application/json" id="reader-flush-data">' + manifest + '</script></body>');
@@ -71,7 +72,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
       cachePhase = "pending";
       const cached = await cacheCorpus(
         directory,
-        ["html", htmlBuild, url.origin, url.pathname],
+        htmlIdentity,
         async () => {
           event.context.readerBodyTags = new Set<string>();
           ownResult = await render(event);
@@ -103,12 +104,12 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
         },
         (result) => {
           res.setHeader("X-Reader-HTML-Cache", result);
-          if (result === "miss" && process.env.ISLAMDB_LOG_CACHE_MISSES === "true")
-            console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss",
-              service: "reader", cache: "html", path: url.pathname }));
         },
         () => [...event.context.readerBodyTags],
       );
+      if (res.getHeader("X-Reader-HTML-Cache") === "miss" && process.env.ISLAMDB_LOG_CACHE_MISSES === "true")
+        console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss",
+          service: "reader", cache: "html", path: url.pathname, origin: url.origin }));
       for (const [name, value] of Object.entries(cached.headers))
         res.setHeader(name, value);
       return cached.html;

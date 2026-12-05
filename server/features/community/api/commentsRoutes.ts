@@ -1,3 +1,4 @@
+import { invalidateReaderCache } from "../../../http/readerCache.js";
 import { ensureInteractionType, interactionType, positiveId } from "../interactionTarget.js";
 import Utils from "../../reader/services/Utils.js";
 import createReflectionRouter from "./reflectionsRoutes.js";
@@ -59,17 +60,23 @@ export default createReflectionRouter({
     if (target.type === 'content') {
       await runtime.query(`UPDATE hadiths_comments SET ref_num='items/${target.value}' WHERE hadithId=${target.value} AND type='content'`);
     }
-    if (target.type === 'hadith')
+    if (target.type === 'hadith') {
       await runtime.query(`UPDATE hadiths SET commented=(commented+1), lastfixed=CURRENT_TIMESTAMP() WHERE id=${target.value}`);
+      await invalidateReaderCache(`item:${target.value}`);
+    }
     await flushCommentedCaches();
   },
   async afterEdit(row) {
-    if ((row.type || 'hadith') === 'hadith')
+    if ((row.type || 'hadith') === 'hadith') {
       await runtime.query(`UPDATE hadiths SET lastfixed=CURRENT_TIMESTAMP() WHERE id=${row.hadithId}`);
+      await invalidateReaderCache(`item:${row.hadithId}`);
+    }
   },
   async afterDelete(row) {
-    if ((row.type || 'hadith') === 'hadith')
+    if ((row.type || 'hadith') === 'hadith') {
       await runtime.query(`UPDATE hadiths SET commented=GREATEST(commented-1, 0), lastfixed=CURRENT_TIMESTAMP() WHERE id=${row.hadithId}`);
+      await invalidateReaderCache(`item:${row.hadithId}`);
+    }
     await flushCommentedCaches();
   },
   registerExtraRoutes(router, debug) {

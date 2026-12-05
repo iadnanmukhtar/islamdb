@@ -1,13 +1,15 @@
 // Identify the source rows whose editable text is embedded in a public reader payload.
 // Link-only outlines and navigation entries do not depend on the destination's body.
-export function readerBodyTags(data: unknown, identity: unknown[] = []): string[] {
+export function readerBodyDependencies(data: unknown, identity: unknown[] = []) {
+  let needsExpiry = false;
   const tags = new Set<string>();
   const add = (kind: string, id: unknown) => {
     if (id != null && /^\d+$/.test(String(id))) tags.add(kind + ":" + id);
   };
   if ((identity[0] === "verse-members" || identity[0] === "tafsir-members") && Array.isArray(data)) {
     for (const row of data) add(identity[0] === "verse-members" ? "item" : "commentary", row.id);
-    return [...tags];
+    // Verse checksums include activity counters that change independently of admin edits.
+    return { tags: [...tags], needsExpiry: identity[0] === "verse-members" };
   }
   function visit(value: unknown, headingSharh = false) {
     if (!value || typeof value !== "object") return;
@@ -16,6 +18,9 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       return;
     }
     const row = value as Record<string, unknown>;
+    if ("likes" in row || "commented" in row ||
+        (row.type === "tafsir" && typeof row.source === "string" && row.source !== "local"))
+      needsExpiry = true;
     if ("body" in row || "body_en" in row) add("item", row.id);
     if ("note" in row || "note_en" in row) add("virtual", row.virtualId);
     if ("intro" in row || "intro_en" in row) add("heading", row.id);
@@ -29,7 +34,11 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       if (typeof child === "object") visit(child, row.kind === "heading" && key === "items");
   }
   visit(data);
-  return [...tags];
+  return { tags: [...tags], needsExpiry };
+}
+
+export function readerBodyTags(data: unknown, identity: unknown[] = []): string[] {
+  return readerBodyDependencies(data, identity).tags;
 }
 
 // A helper such as a surah outline can contain every heading in the book.

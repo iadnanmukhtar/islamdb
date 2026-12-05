@@ -112,6 +112,9 @@ blog.itemsPerPage = positiveInteger(
 );
 
 const publication = (settings.publication ??= {});
+publication.readerImportsPublishEdits ??= false;
+if (typeof publication.readerImportsPublishEdits !== "boolean")
+  throw new Error("Expected a boolean for publication.readerImportsPublishEdits");
 publication.publicOrigin =
   env.ISLAMDB_PUBLIC_ORIGIN || publication.publicOrigin || settings.site?.url;
 publication.websubHub = env.ISLAMDB_WEBSUB_HUB || publication.websubHub;

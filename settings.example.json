@@ -19,7 +19,8 @@
     "itemsPerPage": 5
   },
   "publication": {
-    "websubHub": ""
+    "websubHub": "",
+    "readerImportsPublishEdits": false
   },
   "newRelic": {
     "appName": "IslamDB",
