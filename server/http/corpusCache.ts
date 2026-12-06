@@ -185,6 +185,18 @@ export async function cacheCorpus<T>(
         "SELECT length(body) AS bytes FROM corpus WHERE key=? AND until=? AND owner IS NULL",
         [previousKey, previousUntil]);
       const projected = current.bytes + body.length - (previous?.bytes ?? 0);
+      const slot = parseInt(key.slice(0, 4), 16);
+      if (projected > trimThreshold && body.length <= capacity) {
+        // The exact digest must have been seen on an earlier fill. A slot
+        // collision can delay admission but can never qualify another key.
+        const first = await write(`INSERT INTO corpus_candidates(slot,key) VALUES(?,?)
+          ON CONFLICT(slot) DO UPDATE SET key=excluded.key
+          WHERE corpus_candidates.key<>excluded.key RETURNING slot`, [slot, key]);
+        if (first) {
+          await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+          return;
+        }
+      }
       if (projected > capacity) {
         await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
         return body.length > capacity ? undefined : Math.min(trimTarget, capacity - body.length + (previous?.bytes ?? 0));
@@ -204,6 +216,7 @@ export async function cacheCorpus<T>(
         [body, expires ?? Date.now() + corpusLifetime, key]);
       await write("INSERT INTO corpus_retention(key,layer,saved,bytes,edit_driven) VALUES(?,?,?,?,?)",
         [key, layer, Date.now(), body.length, editsControlExpiry && !needsExpiry && tags.length > 0 && expires === undefined ? editDrivenPolicy : 0]);
+      await write("DELETE FROM corpus_candidates WHERE slot=? AND key=?", [slot, key]);
       if (previousUntil !== undefined) {
         await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
       }

@@ -236,6 +236,7 @@
 .ux-footer-brand { gap: .55rem; margin-inline-end: auto; font-size: 1.05rem; font-weight: var(--ux-heading-weight); }
 .ux-footer-brand img { width: 30px; height: 30px; border-radius: .35rem; background: white; padding: 2px; }
 .ux-footer-legal { flex-basis: 100%; border-top: 1px solid #ffffff38; padding-top: .25rem; color: #dce1ef; font-size: .85rem; }
+.ux-footer-fine-print { flex-basis: 100%; margin: 0; color: #c0c7d9; font-size: .75rem; line-height: 1.5; }
 @media (max-width: 46rem) {
   .ux-footer-inner { display: grid; gap: .15rem; }
   .site-footer nav { gap: 0 1rem; }

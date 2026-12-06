@@ -89,14 +89,31 @@
 }
 
 .book-contents-layout .toc-details {
-  position: relative;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 .65rem;
 }
-
-.book-contents-layout details.toc-details-toolbar {
-  display: block;
-  padding: 0;
-  border: 0;
-  background: transparent;
+.book-contents-layout details.toc-details-toolbar { display: contents; }
+.book-contents-layout .toc-details-toolbar::details-content,
+.book-contents-layout .toc-details-body { grid-column: 1 / -1; grid-row: 3; }
+.book-contents-layout .toc-details-toolbar > summary { grid-area: 1 / 1; }
+.book-contents-layout .toc-details > .admin-action-menu { grid-area: 1 / 3; }
+.book-contents-layout .toc-downloads {
+  grid-area: 1 / 2;
+  display: inline-flex;
+  align-items: center;
+  gap: .38rem;
+  color: var(--muted, #57647a);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.toc-downloads a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 575.98px) {
+  .book-contents-layout .toc-details { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .book-contents-layout .toc-details > .toc-downloads { grid-area: 2 / 1 / auto / -1; margin-block: .25rem; }
+  .book-contents-layout .toc-details > .admin-action-menu { grid-area: 1 / 2; }
+  .book-contents-layout .toc-details > nav.toc-actions { grid-column: 3; }
 }
 
 .book-contents-layout .toc-details-toolbar > summary {
@@ -124,9 +141,8 @@
 }
 
 .book-contents-layout .toc-details > .toc-actions {
-  position: absolute;
-  inset-block-start: 0.25rem;
-  inset-inline-end: 0;
+  grid-area: 1 / 4;
+  justify-self: end;
   margin: 0;
 }
 
@@ -142,4 +158,18 @@
 .book-contents-layout .toc-details > .admin-action-menu {
   float: inline-start;
   margin-inline-end: .2rem;
+}
+
+.toc-actions .toc-epub-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  color: var(--muted, #57647a);
+  font-size: 13px;
+}
+.toc-actions .toc-epub-link:hover { text-decoration: underline; }
+@media (max-width: 575.98px) {
+  .book-contents-layout .toc-details > nav.toc-actions { justify-content: flex-end; grid-column: 2 / -1; }
+  .book-contents-layout .toc-details-toolbar > summary { white-space: nowrap; }
+  .book-contents-layout .toc-details:has(.admin-action-menu) > .admin-action-menu { grid-area: 2 / 3; }
 }

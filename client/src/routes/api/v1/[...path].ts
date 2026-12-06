@@ -40,6 +40,7 @@ async function forward({ request }: APIEvent) {
   const out = new Headers();
   for (const key of [
     "content-type",
+    "content-disposition",
     "cache-control",
     "etag",
     "server-timing",
@@ -53,6 +54,9 @@ async function forward({ request }: APIEvent) {
   return new Response(res.body, { headers: out, status: res.status });
 }
 export function GET(event: APIEvent) {
+  return forward(event);
+}
+export function HEAD(event: APIEvent) {
   return forward(event);
 }
 export function POST(event: APIEvent) {

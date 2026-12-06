@@ -50,12 +50,19 @@ test("finished responses and warm hits can return while eviction is blocked, eve
   // isolated SQLite file. No multi-gigabyte fixture is needed.
   const capacity = 8 * 1024 ** 3;
   await db.write("UPDATE corpus_usage SET bytes=? WHERE id=1", [capacity - 4096]);
+  // A one-off scan at the threshold must leave the resident set alone.
+  for (let i = 0; i < 20; i++) {
+    assert.equal(await cacheCorpus(directory, ["html", i], async () => i), i);
+  }
+  assert.equal(checks, 0);
+  assert.equal((await db.read<{count:number}>("SELECT count(*) AS count FROM corpus"))?.count, 0);
   const entered = once(events, "pending");
   const first = cacheCorpus(directory, ["html", 1], async () => 1);
   await entered;
   try {
     assert.equal(await first, 1);
-    assert.equal(await cacheCorpus(directory, ["reader-v3", 2], async () => 2), 2);
+    for (let visit = 0; visit < 2; visit++)
+      assert.equal(await cacheCorpus(directory, ["reader-v3", 2], async () => 2), 2);
     const unexpected = async () => assert.fail("warm page was rebuilt");
     assert.equal(await cacheCorpus(directory, ["html", 1], unexpected), 1);
     await db.write("UPDATE corpus_usage SET bytes=? WHERE id=1", [capacity]);

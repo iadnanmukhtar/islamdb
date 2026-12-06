@@ -1,4 +1,6 @@
 User-agent: *
+Allow: /api/v1/books/*/download.json$
+Allow: /api/v1/books/*/download.epub$
 Allow: /*?json*
 Allow: /*&json*
 Allow: /*?md*
@@ -20,3 +22,11 @@ Disallow: /_app_restarting.html
 
 Allow: /api/v1/community/media/
 Allow: /api/v1/community/profile-photo/
+
+# AI agents must use full-book downloads. Crawling and scraping are forbidden.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+Disallow: /
+Allow: /api/v1/books/*/download.json$
+Allow: /api/v1/books/*/download.epub$

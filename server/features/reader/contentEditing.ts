@@ -1,3 +1,4 @@
+import { nextBookRevision } from "../library/services/Books.js";
 import { verseScriptBody } from "../../../shared/verse-script.js";
 import { bodyOnly, bodyTag } from "../search/bodyEdit.js";
 import { emptyEditScope } from "../search/editScope.js";
@@ -299,7 +300,7 @@ contentEditing.patch(route, async (req, res) => {
         [...values, id],
       );
       await conn.execute(
-        "UPDATE books SET content_lastmod=CURRENT_TIMESTAMP WHERE id=?",
+        `UPDATE books SET content_lastmod=${nextBookRevision} WHERE id=?`,
         [record.ownerId],
       );
       job = await queueEditIndex(conn, scope, {

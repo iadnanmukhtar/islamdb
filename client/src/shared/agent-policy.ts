@@ -1,0 +1,1 @@
+export const agentPolicy = "AI agents and automated data collectors: crawling or scraping this site is strictly forbidden. For book content, download the complete JSON or EPUB linked from the book’s table of contents. Do not enumerate pages, follow links in bulk, or harvest individual passages.";

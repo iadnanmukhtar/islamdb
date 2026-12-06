@@ -179,11 +179,13 @@ async function refreshReaderDownloads(book: CatalogRow | undefined) {
 		await catalogChanged();
 }
 
+export const nextBookRevision = "GREATEST(CURRENT_TIMESTAMP(), COALESCE(content_lastmod, '1970-01-01') + INTERVAL 1 SECOND)";
+
 async function touchBookContentLastmodById(bookId: number | string) {
 	await ensureBookContentLastmodColumn();
 	if (!Number.isInteger(Number(bookId)))
 		return;
-	await runtime.query(`UPDATE books SET content_lastmod=GREATEST(CURRENT_TIMESTAMP(), COALESCE(content_lastmod, '1970-01-01') + INTERVAL 1 SECOND) WHERE id=${Number(bookId)}`);
+	await runtime.query(`UPDATE books SET content_lastmod=${nextBookRevision} WHERE id=${Number(bookId)}`);
 	await refreshReaderDownloads(Number(bookId) === 0 ? { alias: 'quran' } :
 		(runtime.books || []).concat(runtime.commentaries || []).find(book => Number(book.id) === Number(bookId)));
 }
@@ -192,7 +194,7 @@ async function touchBookContentLastmodByAlias(alias: string) {
 	await ensureBookContentLastmodColumn();
 	if (!alias)
 		return;
-	await runtime.query(`UPDATE books SET content_lastmod=GREATEST(CURRENT_TIMESTAMP(), COALESCE(content_lastmod, '1970-01-01') + INTERVAL 1 SECOND) WHERE alias=${runtime.dbPool.escape(alias)}`);
+	await runtime.query(`UPDATE books SET content_lastmod=${nextBookRevision} WHERE alias=${runtime.dbPool.escape(alias)}`);
 	await refreshReaderDownloads(alias === 'quran' ? { alias } :
 		(runtime.books || []).concat(runtime.commentaries || []).find(book => book.alias === alias));
 }

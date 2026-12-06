@@ -25,6 +25,7 @@
     "bootstrap": "5.3.9",
     "dexie": "^4.4.7",
     "html-to-image": "^1.11.13",
+    "jszip": "3.10.2",
     "markdown-it": "^15.0.3",
     "markdown-it-footnote": "^4.0.0",
     "marked": "^18.3.0",

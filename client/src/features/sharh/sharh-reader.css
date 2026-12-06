@@ -1,21 +1,6 @@
 .sharh-contents .ux-toc-table tr[id] { scroll-margin-top:6rem; }
 
 .sharh-contents .ux-view-selector { gap: 0; }
-.sharh-contents .toc-details {
-  display: grid;
-  grid-template-columns: minmax(min-content, max-content) minmax(0, 1fr);
-  column-gap: .5rem;
-  align-items: center;
-}
-.sharh-contents .toc-details > details.toc-details-toolbar { display: contents; }
-.sharh-contents .toc-details-toolbar > summary { grid-area: 1 / 1; max-width: 100%; }
-.sharh-contents .toc-details-toolbar::details-content { grid-area: 2 / 1 / auto / -1; }
-.sharh-contents .toc-details > nav.toc-actions {
-  grid-area: 1 / 2;
-  position: static;
-  justify-self: end;
-}
-
 .sharh-layout { --commentary-en:calc(.833333rem * var(--chapter-font-scale,1)); }
 .sharh-page { min-width:0; overflow-wrap:anywhere; scroll-margin-top:8rem; }
 .sharh-page + .sharh-page { border-top:1px solid var(--line); margin-top:2rem; padding-top:1.5rem; }

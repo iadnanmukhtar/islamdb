@@ -1,3 +1,6 @@
+import { agentPolicy } from "../../shared/agent-policy";
+import { Link, Meta } from "@solidjs/meta";
+import { getRequestEvent, isServer } from "solid-js/web";
 import { ActionMenu } from "../admin/action-menu";
 import { InlineText } from "../admin/inline-text";
 import { RecordAction } from "../admin/record-action";
@@ -20,6 +23,8 @@ export function BookDetails(p: {
   startLabel?: string;
 }) {
   const location = useLocation();
+  const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : window.location.origin;
+  const download = (format: string) => origin + "/api/v1/books/" + encodeURIComponent(p.book.alias) + "/download." + format;
   let disclosure!: HTMLDetailsElement;
   const [hydrated, setHydrated] = createSignal(false);
   onMount(() => {
@@ -63,6 +68,9 @@ export function BookDetails(p: {
   const count = () => showCount() ? Number(p.book.total).toLocaleString("en-US") : "";
   return (
     <section class="toc-details" aria-labelledby="toc-details-toggle">
+      <Link rel="alternate" type="application/json" href={download("json")} title="Full book in JSON" />
+      <Link rel="alternate" type="application/epub+zip" href={download("epub")} title="Full book in EPUB" />
+      <Meta name="crawler-instructions" content={`${agentPolicy} Download this book as JSON at ${download("json")} or EPUB at ${download("epub")}.`} />
       <ActionMenu label="Book actions">
       <ContentEditor kind="book" id={p.book.id}/>
       <Show when={["hadith","sirah"].includes(p.book.type)}><ContentEditor kind="book" id={p.book.id} label="table of contents" icon="list-nested" action="structure.add1"/></Show>
@@ -155,15 +163,23 @@ export function BookDetails(p: {
           <BookBookmark book={p.book} href={location.pathname + location.search} />
         </div>
       </details>
-      <Show when={p.start}>
+      <nav class="toc-downloads" aria-label="Download book">
+        <Icon name="download" /><span>Download</span>
+        <a href={download("json")} download="" aria-label="Download book as JSON">JSON</a>
+        <span aria-hidden="true">·</span>
+        <a href={download("epub")} download="" aria-label="Download book as EPUB">EPUB</a>
+      </nav>
+      <nav class="toc-actions" aria-label="Book actions">
+        <a class="toc-epub-link" href={"/epub/" + encodeURIComponent(p.book.alias)}><Icon name="book"/> Read as EPUB</a>
+        <Show when={p.start}>
         {(href) => (
-          <nav class="toc-actions" aria-label="Book actions">
+
             <a class="ux-primary-action" href={href()}>
               {p.startLabel || "Start reading"}
             </a>
-          </nav>
         )}
-      </Show>
+        </Show>
+      </nav>
     </section>
   );
 }

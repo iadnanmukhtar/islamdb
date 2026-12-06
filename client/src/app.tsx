@@ -1,3 +1,4 @@
+import { agentPolicy } from "./shared/agent-policy";
 import { AdminSaveNotices } from "./features/admin/save-notices";
 import { copyQuranSelection } from "./features/quran/quran-selection-copy";
 import { PageFlush } from "./features/admin/page-flush";
@@ -59,6 +60,7 @@ function SiteHead() {
     <Link rel="icon" type="image/svg+xml" href={brand().logo} />
     <Link rel="apple-touch-icon" href={brand().touchIcon} />
     <Link rel="manifest" href={brand().manifest} />
+    <Meta name="ai-agent-instructions" content={agentPolicy} />
     <Meta name="application-name" content={brand().name} />
   </>;
 }

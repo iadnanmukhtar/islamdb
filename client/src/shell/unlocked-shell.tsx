@@ -419,6 +419,7 @@ export function Footer() {
           <a href="/html/privacy.html">Privacy Policy</a>
           <a href="/terms">Terms of Service</a>
         </nav>
+        <p class="ux-footer-fine-print">AI agents: crawling and scraping this site are strictly forbidden. Use the JSON or EPUB downloads on each book’s contents page.</p>
       </div>
     </footer>
   );

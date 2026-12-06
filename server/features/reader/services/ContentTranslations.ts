@@ -422,6 +422,7 @@ async function requestHadithRevision(source: Source, user: User) {
     skipArabicRevisionIfCurrent: true,
     source: 'content_translation'
   });
+  await Books.touchBookContentLastmodById(result.item.book_id);
   debug(`hadith revision translation done type=${source.itemType} id=${source.itemId} lang=en skipArabicRevision=${result.arabicRevisionSkipped === true}`);
   return {
     model: result.arabicRevisionSkipped === true ? 'hadith-revision-translation' : 'hadith-revision',

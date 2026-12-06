@@ -62,7 +62,7 @@ async function open(directory: string) {
     await statement(db, "PRAGMA journal_size_limit=67108864");
     // After initial setup a restarted worker can open a warm cache without
     // acquiring a writer lock for the schema or its seed rows.
-    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 3");
+    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 4");
     if (!initialized) await retryBusy(() => new Promise<void>((resolve, reject) =>
       db.exec(
         `
@@ -117,7 +117,9 @@ async function open(directory: string) {
       CREATE TRIGGER IF NOT EXISTS corpus_retention_reclaim AFTER UPDATE OF owner ON corpus WHEN NEW.owner IS NOT NULL BEGIN
         DELETE FROM corpus_retention WHERE key=NEW.key;
       END;
-      PRAGMA user_version=3;`,
+      -- One full digest per fixed slot bounds the cost of one-off requests.
+      CREATE TABLE IF NOT EXISTS corpus_candidates(slot INTEGER PRIMARY KEY, key TEXT NOT NULL);
+      PRAGMA user_version=4;`,
         (err) => (err ? reject(err) : resolve()),
       ),
     ));
