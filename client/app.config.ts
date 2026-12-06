@@ -1,7 +1,7 @@
 import type { Nitro } from "nitropack";
 import { defineConfig } from "@solidjs/start/config";
-import { build, type Rollup } from "vite";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { build, type Plugin, type Rollup } from "vite";
+import { copyFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { readerBuildId } from "./reader-build";
 import { createRequire } from "node:module";
@@ -31,7 +31,26 @@ const app = defineConfig({
       },
     },
   },
-  vite: { define: { __READER_STYLESHEETS__: JSON.stringify(stylesheets) }, server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/settings.json", ...(process.env.ISLAMDB_SETTINGS ? [process.env.ISLAMDB_SETTINGS] : [])] } } },
+  vite: {
+    define: { __READER_STYLESHEETS__: JSON.stringify(stylesheets) },
+    server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/settings.json", ...(process.env.ISLAMDB_SETTINGS ? [process.env.ISLAMDB_SETTINGS] : [])] } },
+    plugins: [{
+      name: "vinxi-public-asset-warnings",
+      apply: "build",
+      configResolved({ logger }) {
+        // Vinxi packages public assets after Vite builds each router.
+        const warnOnce = logger.warnOnce.bind(logger);
+        logger.warnOnce = (message, options) => {
+          const match = /^\s*(\/static\/[\w./-]+)(?:[?#]\S*)? referenced in \S+ didn't resolve at build time, it will remain unchanged to be resolved at runtime$/.exec(message);
+          if (match && !match[1].split("/").includes("..")) {
+            const file = new URL("./public" + match[1], import.meta.url);
+            if (statSync(file, { throwIfNoEntry: false })?.isFile()) return;
+          }
+          warnOnce(message, options);
+        };
+      },
+    } satisfies Plugin],
+  },
   middleware: "./src/middleware.ts",
   serialization: { mode: "json" },
 });
