@@ -49,6 +49,9 @@ function sharhSource(heading: boolean): Source {
 export const supportedCommentary = ["c.text", "c.text_en", "c.footnotes", "c.footnotes_en"]
   .map(field => `NULLIF(TRIM(${field}), '') IS NOT NULL`)
   .join(" OR ");
+// Editorial edition notes belong to the TOC row and are indexed alongside authored introductions.
+export const editionNote = `JSON_EXTRACT(b.properties,CONCAT('$.tocEditionNotes."',t.id,'"'))`;
+const editionNoteText = `JSON_UNQUOTE(JSON_EXTRACT(${editionNote},'$.note'))`;
 export const sources: Record<string, Source> = {
   record: {
     id: "h.id",
@@ -76,11 +79,13 @@ export const sources: Record<string, Source> = {
   },
   intro: {
     id: "t.id",
-    from: "toc t JOIN books b ON b.id=t.bookId",
+    from: `toc t JOIN books b ON b.id=t.bookId LEFT JOIN hadith_toc_canonical m ON m.toc_id=t.id
+      LEFT JOIN hadith_canonical_topics ct ON ct.id=m.topic_id`,
     where:
-      "b.hidden=0 AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')",
-    fields: `'intro' corpus,b.alias book,CONCAT(${bookPrefix},IF(${bookIntro},'/introduction',CONCAT(${headingPath}))) url,
-      CONCAT_WS(' ',t.title,t.title_en) title,CONCAT_WS('\n',t.intro,t.intro_en) original`,
+      `b.hidden=0 AND (m.topic_id IS NOT NULL OR COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'' OR ${editionNoteText} IS NOT NULL)`,
+    fields: `IF(COALESCE(t.intro,'')='' AND COALESCE(t.intro_en,'')='', 'toc', 'intro') corpus,b.alias book,CONCAT(${bookPrefix},IF((COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'') AND ${bookIntro},'/introduction',CONCAT(${headingPath}))) url,
+      m.topic_id canonicalTopic,m.topic_id category,ct.title canonicalTitle,ct.title_en canonicalTitleEn,
+      CONCAT_WS(' ',t.title,t.title_en) title,CONCAT_WS('\n',t.intro,t.intro_en,${editionNoteText}) original`,
   },
   sharh: sharhSource(false),
   headingSharh: sharhSource(true),

@@ -19,15 +19,15 @@ export const headingLabel = (r: Row) =>
   { 1: "Chapter", 2: "Section", 3: "Subsection" }[Number(r.level)] ||
   "Section";
 
-export function BookBreadcrumbs(p: {book: Row; href: string; headings: Row[]; headingHref: (heading: Row) => string}) {
+export function BookBreadcrumbs(p: {book: Row; href: string; canonical?: boolean; headings: Row[]; headingHref: (heading: Row) => string}) {
   return <nav class="passage-context chapter-breadcrumbs" aria-label="Reading location">
     <For each={["en","ar"]}>{lang => <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <a href={p.href} title={lang === "ar" ? p.book.breadcrumbTitle : p.book.name_en}>{lang === "ar" ? p.book.shortName : p.book.shortName_en}</a>
+      <a href={p.href} title={lang === "ar" ? p.book.breadcrumbTitle : p.book.name_en}>{lang === "ar" ? p.book.shortName : p.book.shortName_en}{p.canonical && (lang === "ar" ? " · الفهرس الموحّد" : " · Canonical")}</a>
       <For each={p.headings}>{h => {
         const part = () => chapterNumber(h).at(-1)!;
         return <> &gt; <a href={p.headingHref(h)} title={lang === "ar" ? h.title : h.title_en}>{lang === "ar"
           ? (h.level === 1 ? "كتاب " : "باب ") + digits(part())
-          : (h.level === 1 ? "Chapter " : "Section ") + part()}</a></>;
+          : (h.level === 1 ? "Chapter " : h.level === 3 ? "Subsection " : "Section ") + part()}</a></>;
       }}</For>
     </div>}</For>
   </nav>;
@@ -48,7 +48,7 @@ export function ChapterHeading(p: {
 }) {
   const h = () => p.heading;
   const numbers = () => chapterNumber(h());
-  const url = () => p.headingHref || "/" + p.book.alias + "/" + numbers().join("/");
+  const url = () => p.headingHref || (h().locationKey && h().href) || "/" + p.book.alias + "/" + numbers().join("/");
   const chapter = () => Number(h().level) === 1;
   const number = () => numbers().join(".");
   const arabicNumber = () => digits(numbers().join("۔"));
@@ -57,7 +57,7 @@ export function ChapterHeading(p: {
   const hasIntro = () =>
     !p.continued && !p.contextOnly && (h().intro_en || h().intro);
   const actions = () => (
-    <ReadingActions item={h()} book={p.book} headingUrl={url()} bookmarkLocation={p.bookmarkLocation} headingOnly />
+    <ReadingActions item={h()} book={p.book} headingUrl={url()} bookmarkLocation={p.bookmarkLocation || (h().locationKey ? {key:h().locationKey, title:h().title_en, type:"canonical-heading"} : undefined)} headingOnly />
   );
   const inlineActions = () => <Show when={!hasIntro() || p.commentary}>{actions()}</Show>;
   const introduction = () => <>

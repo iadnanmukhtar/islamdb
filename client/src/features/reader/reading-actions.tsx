@@ -32,7 +32,7 @@ export function ReadingActions(p: {
   renderPassage?: (toolbar: () => JSX.Element) => JSX.Element;
   headingUrl?: string;
   headingOnly?: boolean;
-  bookmarkLocation?: {key: string; title: string};
+  bookmarkLocation?: {key: string; title: string; type?: string};
   detailHref?: string;
   quranTranslation?: string;
   ayahDiscussion?: boolean;
@@ -97,7 +97,7 @@ export function ReadingActions(p: {
     () => signed() && visible() && id(),
     async (value) => {
       const [likes, settings] = await Promise.all([
-        json("/likes/" + value + "?type=" + kind()).catch(() => ({
+        p.item.locationKey ? {liked:false,likes:0} : json("/likes/" + value + "?type=" + kind()).catch(() => ({
           likes: p.item.likes,
           liked: false,
         })),
@@ -165,7 +165,7 @@ export function ReadingActions(p: {
       }
       if (p.bookmarkLocation) {
         if (remove) delete locations[p.bookmarkLocation.key];
-        else locations[p.bookmarkLocation.key] = { ...entry, type:"tafsir-heading", title:p.bookmarkLocation.title };
+        else locations[p.bookmarkLocation.key] = { ...entry, type:p.bookmarkLocation.type || "tafsir-heading", title:p.bookmarkLocation.title };
       } else if (range()) {
         if (remove) delete locations[reference];
         else locations[reference] = entry;
@@ -261,7 +261,7 @@ export function ReadingActions(p: {
         elementId={"study-reflections-"+id()} count={displayedReflections()} onCount={setReflectionCount}
         signed={signed()} requireSignIn={signInPrompt} citation={"[Quran "+p.quranPassage!.reference+"]("+p.headingUrl+")"}/></Show>
       <Show when={reportActions() && !p.contentsReminder && !p.embedded && !headingDiscussion()}><ReaderDiscussion detailPage={p.full} id={id()} count={displayedReflections()} onCount={setReflectionCount} signed={signed()} requireSignIn={signInPrompt}/></Show>
-      <Show when={noteOpen()}><ReminderNote id={id()} reference={p.headingOnly || p.quranPassage ? p.item.title_en || ref() : ref()} source={heroRange() ? { key: ref(), url: "/" + ref() } : p.headingOnly || p.quranPassage ? { key: "heading:" + id(), url: "/" + ref() } : undefined} close={()=>setNoteOpen(false)}/></Show>
+      <Show when={noteOpen()}><ReminderNote id={id()} reference={p.headingOnly || p.quranPassage ? p.item.title_en || ref() : ref()} source={heroRange() ? { key: ref(), url: "/" + ref() } : p.headingOnly || p.quranPassage ? { key: p.item.locationKey || "heading:" + id(), url: "/" + ref() } : undefined} close={()=>setNoteOpen(false)}/></Show>
       <Show when={headingDiscussion()}>
         <ReaderDiscussion heading id={id()} elementId={p.full ? "comments" : "reader-reflections-" + id()}
           label={p.contentsReminder ? "Reflect on this " + (p.item.level === 1 ? "chapter" : "section") : "Reflect on this item"}

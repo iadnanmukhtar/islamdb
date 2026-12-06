@@ -1,0 +1,10 @@
+.canonical-toc { width: 100%; border-collapse: collapse; }
+.canonical-toc td { border-bottom: 1px solid var(--ux-border); padding-inline: .5rem; }
+.canonical-toc .canonical-number { width: 1%; white-space: nowrap; }
+.canonical-number > span { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
+.canonical-toc [data-level="2"] .canonical-number > span { margin-inline-start: .85rem; }
+.canonical-toc [data-level="3"] .canonical-number > span { margin-inline-start: 1.7rem; }
+@media (max-width: 991.98px) {
+  .canonical-toc .canonical-number { width: auto; grid-row: span 2; }
+  .ux-book-toc .canonical-toc tr > td { padding-block: 0; border: 0; }
+}

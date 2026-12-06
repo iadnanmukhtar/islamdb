@@ -115,7 +115,7 @@ async function cards(uid: string) {
 }
 
 function key(value: unknown) {
-  if (typeof value !== 'string' || !/^(general(?::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|item:\d+|heading:\d+|intro:\d+|sharh:\d+|heading-sharh:\d+|tafsir:[A-Za-z0-9_-]+:\d+:\d+|tafsir-heading:[A-Za-z0-9_-]+:[\d.]+)$/.test(value) || value.length > 191)
+  if (typeof value !== 'string' || !/^(general(?::[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|item:\d+|heading:\d+|intro:\d+|sharh:\d+|heading-sharh:\d+|tafsir:[A-Za-z0-9_-]+:\d+:\d+|canonical-heading:[A-Za-z0-9_-]+:[a-z0-9-]+|tafsir-heading:[A-Za-z0-9_-]+:[\d.]+)$/.test(value) || value.length > 191)
     throw createError(400, 'Invalid note source.');
   return value;
 }

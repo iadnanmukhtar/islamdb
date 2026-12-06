@@ -52,7 +52,7 @@ export function hadithContext(book: Row, headings: Row[]): Entity {
   for (const heading of headings) {
     const numbers = chapterNumber(heading);
     const chapter = Number(heading.level) === 1;
-    const url = path + "/" + numbers.join("/");
+    const url = heading.locationKey ? heading.href : path + "/" + numbers.join("/");
     parent = { "@type": chapter ? "Chapter" : "CreativeWork", "@id": url + (chapter ? "#chapter" : "#section"),
       url, name: heading.title_en || heading.title || numbers.join("."), alternateName: heading.title, isPartOf: parent };
   }

@@ -37,7 +37,7 @@ function settingsSection(group: string, m: Row): Section {
 }
 
 const locationSections: Record<string, Section> = {
-  "quran-range": "Quran divisions", quran: "Quran passages", "tafsir-heading": "Tafsir headings",
+  "quran-range": "Quran divisions", quran: "Quran passages", "tafsir-heading": "Tafsir headings", "canonical-heading": "Hadith chapters and sections",
   book: "Books", intro: "Introductions", article: "Articles", post: "Community posts",
 };
 

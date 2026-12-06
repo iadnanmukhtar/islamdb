@@ -72,6 +72,7 @@ for (const [name, owner, foreignKey] of [
 }
 
 const usage = [
+  "npm run reindex:search -- --canonical-toc [--dry-run]",
   "npm run reindex:search -- [--days N [--until ISO_TIMESTAMP] | --book ALIAS] [--source SOURCE] [--dry-run]",
   "npm run reindex:search -- --source SOURCE --id ID [--dry-run]",
   "Sources: " + Object.keys(sources).join(", "),
@@ -80,6 +81,7 @@ const usage = [
 async function main() {
   const { values } = parseArgs({
     options: {
+      "canonical-toc": { type: "boolean" },
       days: { type: "string" },
       until: { type: "string" },
       book: { type: "string" },
@@ -92,6 +94,7 @@ async function main() {
   if (values.help) return console.log(usage);
   const days = values.days ?? "7";
   if (
+    (values["canonical-toc"] && [values.source, values.book, values.id, values.days, values.until].some(v => v !== undefined)) ||
     (values.until !== undefined &&
       (values.book !== undefined ||
         values.id !== undefined ||
@@ -158,14 +161,17 @@ async function main() {
     }
     async function enqueue(task: { taskUid: number }) {
       pending.push(task.taskUid);
-      if (pending.length >= 16) await drain();
+      // Small TOC documents can share a larger Meilisearch indexing batch.
+      if (pending.length >= (values["canonical-toc"] ? 96 : 16)) await drain();
     }
-    for (const name of values.source ? [values.source] : Object.keys(sources)) {
+    for (const name of values["canonical-toc"] ? ["intro"] : values.source ? [values.source] : Object.keys(sources)) {
       const s = sources[name],
         revision = changed[name];
       if (name === "article") await acquirePublicationLock(conn, indexName);
       await conn.query("TRUNCATE TABLE recent_search_ids");
-      if (values.id) {
+      if (values["canonical-toc"]) {
+        await conn.query("INSERT INTO recent_search_ids SELECT toc_id FROM hadith_toc_canonical");
+      } else if (values.id) {
         await conn.execute("INSERT INTO recent_search_ids VALUES (?)", [
           values.id,
         ]);
@@ -212,7 +218,7 @@ async function main() {
         unchanged = 0;
       let checked = 0,
         lastProgress = Date.now();
-      const size = Math.max(1, Math.min(500, settings.meilisearch.batchSize));
+      const size = values["canonical-toc"] ? 500 : Math.max(1, Math.min(500, settings.meilisearch.batchSize));
       for (;;) {
         const [ids] = await conn.execute<RowDataPacket[]>(
           `SELECT id FROM recent_search_ids WHERE id>CAST(? AS DECIMAL(20)) ORDER BY id LIMIT ${size}`,

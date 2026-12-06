@@ -18,7 +18,7 @@ export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JS
                 </a>
               )}
             </Show>
-            <strong class="book-heading-group">
+            <strong class="book-heading-group" aria-current={p.chapter?.locationKey && Number(p.chapter.id) === p.activeId ? "location" : undefined}>
               {formatHeadingNumber(p.heading.h1)}{" "}
               {p.chapter?.title_en || p.chapter?.title}
             </strong>
@@ -46,7 +46,7 @@ export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JS
                   }
                 }}
               >
-                {h.level !== 3 ? formatHeadingNumber(h.level === 1 ? h.h1 : h.h2) + " " : ""}
+                {h.locationKey ? h.code + " " : h.level !== 3 ? formatHeadingNumber(h.level === 1 ? h.h1 : h.h2) + " " : ""}
                 {h.title_en || h.title || label(h)}
               </a>
             )}

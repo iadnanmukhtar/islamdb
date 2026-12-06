@@ -1,3 +1,4 @@
+import { readingOutline } from "./reading-outline";
 import { onCleanup, createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import { load, type Row } from "../../shared/data";
@@ -14,13 +15,6 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
     [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(""),
     [pages, setPages] = createSignal<Row[]>([]);
-  const outline = (chapter?: number) =>
-    load(
-      "/reader/hadith/" +
-        encodeURIComponent(p.book.alias) +
-        "/outline" +
-        (chapter === undefined ? "" : "/" + chapter),
-    );
   let generation = 0;
   const entry = () => p.page.items[0];
   onCleanup(() => generation++);
@@ -31,13 +25,13 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
     setError("");
     try {
       const items: Row[] = p.tafsir ? await tafsirPrintChoices(p.book, entry(), value === "chapters") : (
-        await outline(value === "chapters" ? undefined : Number(p.page.heading.h1))
-      ).items.filter((h: Row) => value === "chapters" || Number(h.level) === 2);
+        await readingOutline(p.page, value === "chapters" ? undefined : Number(p.page.heading.h1))
+      ).items.filter((h: Row) => value === "chapters" || (p.page.trail ? h.level === p.page.heading.level && h.parent === p.page.heading.parent : Number(h.level) === 2));
       if (id !== generation) return;
       const index = Math.max(
         0,
         items.findIndex(
-          (h) => p.tafsir ? tafsirPrintSection(h, entry()) :
+          (h) => p.tafsir ? tafsirPrintSection(h, entry()) : p.page.trail ? h.id === (value === "chapters" ? p.page.chapter.id : p.page.heading.id) :
             Number(value === "chapters" ? h.h1 : h.h2) ===
             Number(value === "chapters" ? p.page.heading.h1 : p.page.heading.h2),
         ),
@@ -163,7 +157,7 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
                       selected={i() === (key === "Start" ? start() : end())}
                       disabled={key === "End" && i() < start()}
                     >
-                      {Number(h.level === 1 ? h.h1 : h.h2)}.{" "}
+                      {h.code || Number(h.level === 1 ? h.h1 : h.h2)}.{" "}
                       {h.title_en || h.title}
                     </option>
                   )}

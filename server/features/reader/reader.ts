@@ -7,6 +7,7 @@ import { mushaf, passage } from "../quran/passages.js";
 import { headingPath } from "../hadith/hadithNavigation.js";
 import { historySequence } from "../hadith/historySequence.js";
 import { hadith } from "../hadith/hadith.js";
+import { canonicalReadingPage } from "../library/canonicalHadithToc.js";
 import { contents } from "./contents.js";
 import { sharh } from "../sharh/sharh.js";
 
@@ -16,6 +17,7 @@ export async function reader(
   sourceBook?: string,
 ): Promise<unknown> {
   const [first, second, ...rest] = parts;
+  if (second === "canonical" && rest.length === 1) return canonicalReadingPage(first,rest[0],page);
   if (!first || (first === "books" && !second)) return catalog(page);
   if (first === "sharh")
     return second

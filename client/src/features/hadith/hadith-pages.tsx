@@ -1,3 +1,4 @@
+import { readingOutline } from "./reading-outline";
 import { editorEnabled } from "../admin/content-editor";
 import { readerResource, segmentLoader } from "../admin/reader-refresh";
 import { hadithContext } from "../../shared/structured-data";
@@ -35,14 +36,6 @@ const label = (r: Row) =>
   r.title_en ||
   { 1: "Chapter", 2: "Section", 3: "Subsection" }[Number(r.level)] ||
   "Section";
-function outline(alias: string, chapter?: number) {
-  return load(
-    "/reader/hadith/" +
-      encodeURIComponent(alias) +
-      "/outline" +
-      (chapter == null ? "" : "/" + chapter),
-  );
-}
 export { HadithToc } from "./hadith-contents";
 export function HadithDetail(p: { data: Row }) {
   const d = () => p.data,
@@ -243,7 +236,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     disposed = false;
   async function loadRail(chapter?: number) {
     try {
-      const data = await outline(p.initial.book.alias, chapter);
+      const data = await readingOutline(p.initial, chapter);
       return { chapter, items: data.items as Row[], failed: false };
     } catch {
       return { chapter, items: [] as Row[], failed: true };
@@ -279,11 +272,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     const items = railItems();
     const current = active().heading;
     if (current.level === 1 && items.length && !flat())
-      return [{ ...current, path: "/" + active().book.alias + "/" + n(current.h1) }, ...items];
+      return [{ ...current, path: current.locationKey ? current.href : "/" + active().book.alias + "/" + n(current.h1) }, ...items];
     return items;
   };
   function railUrl(h: Row) {
-    if (h.level !== 3) return h.path;
+    if (h.locationKey || h.level !== 3) return h.path;
     const size = active().pageSize || 50;
     const offset = Math.floor((h.itemOffset || 0) / size) * size;
     const params = new URLSearchParams(p.url.split("?")[1]);
@@ -483,16 +476,18 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         current = segments()[i];
       }
       setActive(current.data);
-      let headingId = Number(current.data.heading.id);
+      // A continuation repeats the parent title above its first report.
+      const continuation = current.data.itemOrder === "canonical" && current.data.offset > 0;
+      let headingId = Number(continuation ? current.data.items[0].canonicalHeadingId : current.data.heading.id);
       const chunk = root.querySelector<HTMLElement>(
         `[data-section-url="${CSS.escape(current.url)}"]`,
       );
       for (const heading of chunk?.querySelectorAll<HTMLElement>(
-        "[data-reading-heading]",
+        continuation ? ".hadith-record[data-reading-heading]" : "[data-reading-heading]",
       ) || []) {
         if (heading.getBoundingClientRect().top > innerHeight * 0.3) break;
         // Section streams can begin with their parent chapter's contextual title.
-        if (Number(heading.dataset.readingLevel) >= Number(current.data.heading.level))
+        if (heading.dataset.readingLevel == null || Number(heading.dataset.readingLevel) >= Number(current.data.heading.level))
           headingId = Number(heading.dataset.readingHeading);
       }
       setActiveId(headingId);
@@ -548,6 +543,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     }
     window.addEventListener("pagehide", rememberPosition);
     obs.observe(sentinel);
+    scroll();
     window.addEventListener("scroll", scroll, { passive: true });
     onCleanup(() => {
       disposed = true;
@@ -568,11 +564,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   });
   return (
     <>
-      <PageMetadata entity={hadithContext(active().book, Number(active().heading.level) === 1 ? [active().heading] : [active().chapter, active().heading])}
+      <PageMetadata entity={hadithContext(active().book, active().trail || (Number(active().heading.level) === 1 ? [active().heading] : [active().chapter, active().heading]))}
         title={readingTitle()} description={sectionDescription()}
         path={canonicalSection()} previous={active().previous} next={active().next} modified={revision()} />
       <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
-        href={railUrl} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
+        href={railUrl} canOpen={p.initial.contentsHref ? () => true : undefined} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
       <Show when={currentSections()?.failed || chapters.latest?.failed}>
         <p role="alert" class="text-center">
           Book navigation could not load.{" "}
@@ -663,8 +659,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
           </div>
           <PageUpdated date={revision()} />
         </section>
-        <SourceHeadingRail book={active().book} chapter={active().chapter} heading={active().heading}
-          items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage
+        <SourceHeadingRail book={active().book} bookHref={active().contentsHref} chapter={active().chapter} heading={active().trail ? selectedHeading() : active().heading}
+          items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage={!active().contentsHref}
           previous={chapters.latest?.items[chapterIndex()-1]} next={chapters.latest?.items[chapterIndex()+1]} />
       </BookPage>
     </>
@@ -688,10 +684,10 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
   const book = () => p.data.book,
     heading = () => p.data.heading,
     chapter = () => p.data.chapter || heading();
-  const section = () => Number(heading().level) === 2;
-  const breadcrumbs = () => <BookBreadcrumbs book={book()} href={"/" + book().alias}
-    headings={section() ? [chapter(), heading()] : [chapter()]}
-    headingHref={h => "/" + book().alias + "/" + chapterNumber(h).join("/")} />;
+  const section = () => Number(heading().level) >= 2;
+  const breadcrumbs = () => <BookBreadcrumbs book={book()} href={p.data.contentsHref || "/" + book().alias} canonical={!!p.data.contentsHref}
+    headings={p.data.trail || (section() ? [chapter(), heading()] : [chapter()])}
+    headingHref={h => h.locationKey ? h.href : "/" + book().alias + "/" + chapterNumber(h).join("/")} />;
   const sequence = createMemo(() => {
     const items: Row[] = p.data.items || [];
     const children: Row[] = p.data.subheadings || [];
@@ -729,7 +725,7 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
   const showChapterIntro = () =>
     !p.data.offset &&
     (!section() || Number(chapter().firstSection) === Number(heading().h2));
-  const continued = () => Number(p.data.offset) > 0 || !!sequence().items[0]?.h3;
+  const continued = () => Number(p.data.offset) > 0 || (!p.data.trail && !!sequence().items[0]?.h3);
   const displayedHeadings = () => [
     ...(p.showChapter && showChapterIntro() ? [chapter()] : []),
     ...(section() && !continued() ? [heading()] : []),
@@ -791,7 +787,7 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
               )}
             </For>
             <Show when={i() === 0 && !firstNote()}>{languageControls()}</Show>
-            <HadithCard book={book()} item={r} context={section() ? [chapter(), heading()] : [chapter(), ...(p.data.subheadings || []).filter((h:Row) => Number(h.level) === 2 && Number(h.h2) === Number(r.readingH2))]} chapter sectionLanguage={p.language} linkedPassage={p.focusNumber === String(r.num)} />
+            <HadithCard book={book()} item={r} context={p.data.trail || (section() ? [chapter(), heading()] : [chapter(), ...(p.data.subheadings || []).filter((h:Row) => Number(h.level) === 2 && Number(h.h2) === Number(r.readingH2))])} chapter sectionLanguage={p.language} linkedPassage={p.focusNumber === String(r.num)} />
           </>
         )}
       </For>

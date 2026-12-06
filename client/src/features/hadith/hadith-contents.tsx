@@ -16,7 +16,7 @@ import { BookHeadingRail } from "../reader/book-heading-rail";
 import {
   For,
   Show,
-  Suspense,
+
   createMemo,
   createSignal,
   onMount,
@@ -32,7 +32,7 @@ import { normalizeContentFilter } from "../quran/quran-toc";
 import { publishBookPagination } from "../reader/book-pagination";
 import { BookDetails } from "./book-details";
 import { LanguageColumns, type ColumnLanguage } from "./language-columns";
-import { BookReminder } from "./book-reminder";
+import { CanonicalOutline, canonicalMatches, topicHref } from "./canonical-contents";
 
 const matches = (r: Row, term: string) =>
   normalizeContentFilter(
@@ -45,6 +45,7 @@ type TocState = {
   filter: string;
   expanded: number[];
   collapsed: number[];
+  canonicalBranches?: Record<string, boolean>;
   details: boolean;
   outlineLanguage?: ColumnLanguage;
   y: number;
@@ -71,17 +72,23 @@ function BookContents(p: { data: Row }) {
   const base = "/reader/hadith/" + encodeURIComponent(book.alias) + "/outline";
   const [roots, { refetch: reloadRoots }] = readerResource(() => base, readOutline,
   );
+  const loc = useLocation();
+  const [canonical] = readerResource(() => book.type === "hadith" && "/books/" + encodeURIComponent(book.alias) + "/canonical-toc/outline", load);
+  const topics = (): Row[] => canonical()?.topics || [];
+  const alternate = () => topics().length > 0 && new URLSearchParams(loc.search).get("view") === "canonical";
   const chapters = (): Row[] => roots()?.items || [];
   const [filter, setFilter] = createSignal(""),
     [expanded, setExpanded] = createSignal<number[]>([]);
   const [collapsed, setCollapsed] = createSignal<number[]>([]),
     [details, setDetails] = createSignal(false);
+  const [canonicalBranches, setCanonicalBranches] = createSignal<Record<string, boolean>>({});
   const [outlineLanguage, setOutlineLanguage] = createSignal<ColumnLanguage>();
   const bilingualOutline = () => chapters().some(row => row.title?.trim()) &&
     chapters().some(row => row.title_en?.trim());
   const term = () => normalizeContentFilter(filter());
+  const filteredTopics = createMemo(() => canonicalMatches(topics(),term()));
   const [children, { refetch: reloadChildren }] = readerResource(
-    () => (term() ? base + "/children" : false),
+    () => (!alternate() && term() ? base + "/children" : false),
     readOutline,
     { initialValue: {} as Row },
   );
@@ -121,7 +128,7 @@ function BookContents(p: { data: Row }) {
   };
   const toggle = (list: number[], id: number) =>
     list.includes(id) ? list.filter((n) => n !== id) : [...list, id];
-  let rail!: HTMLElement, table!: HTMLTableElement;
+  let rail!: HTMLElement, contents!: HTMLElement;
   const [active, setActive] = createSignal<number>();
   const [restore, setRestore] = createSignal<TocState>();
   const [bound, setBound] = createSignal(false);
@@ -138,6 +145,7 @@ function BookContents(p: { data: Row }) {
       filter: filter(),
       expanded: expanded(),
       collapsed: collapsed(),
+      canonicalBranches: canonicalBranches(),
       details: details(),
       outlineLanguage: outlineLanguage(),
       y: scrollY,
@@ -155,6 +163,7 @@ function BookContents(p: { data: Row }) {
         setFilter(previous.filter);
         setExpanded(previous.expanded);
         setCollapsed(previous.collapsed);
+        setCanonicalBranches(previous.canonicalBranches || {});
         setDetails(previous.details);
         setOutlineLanguage(previous.outlineLanguage);
         setRestore(previous);
@@ -169,17 +178,22 @@ function BookContents(p: { data: Row }) {
     const update = () => {
       frame = 0;
       const rows = Array.from(
-        table.querySelectorAll<HTMLElement>("[data-chapter]"),
+        contents.querySelectorAll<HTMLElement>((alternate() ? "#canonical-toc" : "#toc") + " [data-chapter]"),
       );
       const row =
         rows.findLast((r) => r.getBoundingClientRect().top <= 160) || rows[0];
-      if (row) setActive(Number(row.dataset.chapter));
+      setActive(row ? Number(row.dataset.chapter) : undefined);
     };
     const scroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
     const resize = new ResizeObserver(scroll);
-    resize.observe(table);
+    resize.observe(contents);
+    createEffect(() => {
+      if (alternate()) filteredTopics();
+      else chapters();
+      scroll();
+    });
     window.addEventListener("scroll", scroll, { passive: true });
     window.addEventListener("pagehide", save);
     document.addEventListener("scrollend", save, true);
@@ -198,7 +212,9 @@ function BookContents(p: { data: Row }) {
   });
   createEffect(() => {
     const previous = restore();
-    if (!previous || !roots() || (term() && !children.latest?.items)) return;
+    if (!previous || !roots()) return;
+    if (new URLSearchParams(loc.search).get("view") === "canonical" && canonical.loading) return;
+    if (!alternate() && term() && !children.latest?.items) return;
     const frame = requestAnimationFrame(() => {
       window.scrollTo({ top: previous.y, behavior: "instant" });
       rail.scrollTop = previous.rail;
@@ -287,7 +303,7 @@ function BookContents(p: { data: Row }) {
         <PageMetadata entity={bookEntity(book, "/" + book.alias)} title={[book.name_en, book.author_en].filter(Boolean).join(" | ")} path={"/" + book.alias}
           description={"Browse the table of contents for " + book.name_en + ", with chapter and section links to " + (book.type === "hadith" ? "Arabic hadith and English translations." : "the historical text and translations.")}
           modified={latestRevision([book.content_lastmod])} />
-        <section class="col-lg">
+        <section ref={contents} class="col-lg">
           <BookContentsHeading title={book.name_en} arabic={book.name}
             indicator={<BookSizeIndicator size={book.size} unit={book.type === "sirah" ? "passages" : "hadith"} />} />
           <FilterSearch mobile label="Filter chapter table" placeholder="Search chapters" value={filter()} onChange={changeFilter} />
@@ -295,13 +311,21 @@ function BookContents(p: { data: Row }) {
             book={book}
             expanded={details()}
             onExpandedChange={setDetails}
-            start={chapters().find((chapter) => chapter.start)?.href}
+            start={alternate() ? topicHref(book.alias, topics()[0].id) : chapters().find((chapter) => chapter.start)?.href}
           />
+          <Show when={topics().length}><nav class="nav ux-view-selector mb-3" aria-label="Table of contents">
+            <For each={["Original","Canonical"]}>{label => <a class="ux-view-option" classList={{active: alternate() === (label === "Canonical")}}
+              aria-current={alternate() === (label === "Canonical") ? "page" : undefined}
+              href={"/" + book.alias + (label === "Canonical" ? "?view=canonical" : "")}>{label}</a>}</For>
+          </nav></Show>
           <h2 class="ux-section-title">Chapters</h2>
-          <Show when={bilingualOutline()}>
-            <LanguageColumns label="Chapter title languages" controls="toc" only={outlineLanguage()} onChange={setOutlineLanguage} />
+          <Show when={alternate() || bilingualOutline()}>
+            <LanguageColumns label="Chapter title languages" controls={alternate() ? "canonical-toc" : "toc"} only={outlineLanguage()} onChange={setOutlineLanguage} />
           </Show>
-          <table ref={table} id="toc" class="hadith-contents-table ux-toc-table">
+          <Show when={alternate()}><CanonicalOutline alias={book.alias} topics={filteredTopics()} term={term()} only={outlineLanguage()}
+            overrides={canonicalBranches()} onChange={setCanonicalBranches}/></Show>
+          <div hidden={alternate()}>
+          <table id="toc" class="hadith-contents-table ux-toc-table">
             <colgroup><col class="toc-start-column" /><col class="toc-number-column" /><col /><col /></colgroup>
             <tbody>
               <For each={intros.filter(introVisible)}>
@@ -348,13 +372,14 @@ function BookContents(p: { data: Row }) {
               {term() ? "No matching entries." : "No chapters available."}
             </p>
           </Show>
-          <Suspense fallback={<p role="status">Loading reminder…</p>}>
-            <BookReminder book={book} />
-          </Suspense>
+          </div>
         </section>
         <BookHeadingRail class="col-lg-3" label="Contents" listRef={el => rail = el}
           title="Book contents" header={<FilterSearch label="Search chapters" value={filter()} onChange={changeFilter} />}>
-                    <For each={intros.filter(introVisible)}>
+          <Show when={alternate()}><For each={filteredTopics().filter(t => !t.parent)}>{t =>
+            <a aria-current={active() === Number(t.code) ? "location" : undefined} href={topicHref(book.alias,t.id)}>{t.code} {t.title_en}</a>}</For></Show>
+          <Show when={!alternate()}>
+            <For each={intros.filter(introVisible)}>
               {(i) => (
                 <a href={introHref(i)}>
                   {i.title_en || i.title || "Introduction"}
@@ -375,6 +400,7 @@ function BookContents(p: { data: Row }) {
                 </a>
               )}
             </For>
+          </Show>
         </BookHeadingRail>
       </BookPage>
     </>

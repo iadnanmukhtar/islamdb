@@ -160,6 +160,9 @@ export interface Document {
   title: string;
   original: string;
   normalized_text: string;
+  canonicalTopic?: string;
+  canonicalTitle?: string;
+  canonicalTitleEn?: string;
   primaryGrade?: Record<string, any> | null;
   readerStamp?: string;
   readerPayload?: string;
@@ -189,9 +192,14 @@ export function toDocument(
     title,
     original,
     normalized_text: normalize(
-      [title, original, row.morphology].filter(Boolean).join("\n"),
+      [title, original, row.morphology, row.canonicalTitle, row.canonicalTitleEn].filter(Boolean).join("\n"),
     ),
   };
+  if (row.canonicalTopic) {
+    doc.canonicalTopic = String(row.canonicalTopic);
+    doc.canonicalTitle = String(row.canonicalTitle);
+    doc.canonicalTitleEn = String(row.canonicalTitleEn);
+  }
   if (row.readerStamp && (source === "commentary" || (source === "record" && row.corpus === "quran"))) {
     doc.readerStamp = String(row.readerStamp);
     doc.readerPayload = JSON.stringify(Object.fromEntries(Object.entries(row)
@@ -227,6 +235,7 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
   if (books.length || commentaries.length) {
     const clauses = new Set<string>();
     const corpora = [
+      "toc",
       "quran",
       "tafsir",
       "hadith",

@@ -4,13 +4,30 @@ import sunnahReminder from "./services/SunnahReminder.js";
 import utils from "../reader/services/Utils.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
-import { HttpError } from "../../db.js";
+import { HttpError, pageOf } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { bookCatalog } from "./bookCatalog.js";
 import { bookReminder, libraryHome, randomReading } from "./libraryHome.js";
 
+import { canonicalReaderHeadings, canonicalChapter, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
+
 export const libraryRoutes = Router();
+
+libraryRoutes.get("/hadith-toc", (_req, res) => res.json({ topics: canonicalTopics, sources: canonicalSources }));
+libraryRoutes.get("/books/:alias/canonical-toc/reader-outline{/:chapter}", async (req,res) => {
+  const {alias,chapter} = req.params;
+  const headings = await canonicalReaderHeadings(alias);
+  res.json({items: headings.filter(h => chapter === undefined ? h.level === 1 : h.level > 1 && h.h1 === Number(chapter))});
+});
+libraryRoutes.get("/books/:alias/canonical-toc/outline", async (req, res) =>
+  res.json(await canonicalOutline(req.params.alias)));
+libraryRoutes.get("/books/:alias/canonical-toc/topic/:topic", async (req, res) =>
+  res.json(await canonicalChapter(req.params.alias,req.params.topic,pageOf(req.query))));
+libraryRoutes.get("/books/:alias/canonical-toc/headings", async (req, res) =>
+  res.json(await canonicalHeadings(req.params.alias)));
+libraryRoutes.get("/books/:alias/canonical-toc", async (req, res) =>
+  res.json(await canonicalEntries(req.params.alias)));
 
 libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
   const { alias, format } = req.params;

@@ -276,6 +276,7 @@ export function HadithCard(p: {
     <article
       id={p.chapter ? num().replace(/:/g, "-") : undefined}
       data-similar-pair={p.similarParentId ? p.similarParentId + "-" + r().id : undefined}
+      data-reading-heading={p.chapter ? r().canonicalHeadingId : undefined}
       class="hadith-record"
       classList={{
         "reminder-record": p.reminder,

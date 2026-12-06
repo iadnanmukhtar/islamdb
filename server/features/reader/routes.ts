@@ -36,7 +36,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   if (canonical) return res.json({canonicalHref:canonical});
   const bookHeading =
     parts.length > 1 &&
-    /^\d+(?:\.\d+)?$/.test(parts[1]) &&
+    (/^\d+(?:\.\d+)?$/.test(parts[1]) || (parts[1] === "canonical" && parts.length === 3)) &&
     !["quran", "sharh"].includes(parts[0]);
   const page = pageOf({
     ...req.query,
@@ -127,6 +127,6 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   if (context && parts[0] === "quran" && parts[1] === "tafsir") context.tafsirRead = true;
   const build = () => reader(parts, page, source);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
-  const responseVersion = parts[0] === "quran" && parts[1] === "tafsir" ? "tafsir-portable-arabic" : "public-markdown";
+  const responseVersion = parts[1] === "canonical" ? "canonical-topic-order" : parts[0] === "quran" && parts[1] === "tafsir" ? "tafsir-portable-arabic" : "public-markdown";
   sendPublic(res, sheet ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion), true);
 });
