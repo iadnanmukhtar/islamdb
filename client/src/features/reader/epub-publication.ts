@@ -40,9 +40,12 @@ export async function openPublication(alias: string, signal: AbortSignal) {
       // The downloadable book has absolute public links. In the web reader
       // the reference should follow the user's current site and environment.
       if (ref) ref.setAttribute("href", new URL(ref.getAttribute("href")!).pathname);
+      for (const link of body.querySelectorAll('a[role="doc-noteref"]')) link.classList.add("footnote-ref");
+      for (const link of body.querySelectorAll('a[role="doc-backlink"]')) link.classList.add("footnote-backref");
       return {...page, label:ref?.textContent || page.chapter, html:sanitize(body.innerHTML, {
         allowedTags:[...sanitize.defaults.allowedTags, "h1", "h2"],
-        allowedAttributes:{a:["href"], "*":["lang","dir"]},
+        allowedClasses:{span:["quran-ayah"],a:["footnote-ref", "footnote-backref"]},
+        allowedAttributes:{span:["class"], a:["class","href","id","role","aria-label","epub:type"], aside:["id","role","epub:type"], "*":["lang","dir"]},
       })};
     }));
   }

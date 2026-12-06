@@ -1,5 +1,5 @@
 import { pipeline } from "node:stream/promises";
-import { bookDownload } from "./bookDownloads.js";
+import { bookDownload, epubEdition } from "./bookDownloads.js";
 import sunnahReminder from "./services/SunnahReminder.js";
 import utils from "../reader/services/Utils.js";
 import { cachedReader } from "../../http/readerCache.js";
@@ -18,7 +18,7 @@ libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
   const { file, digest, name } = await bookDownload(alias, format);
   try {
     res.attachment(name).type(format === "json" ? "application/json" : "application/epub+zip")
-      .set("Cache-Control", "public, no-cache").set("ETag", 'W/"' + digest + '-' + (format === 'epub' ? 'reader2' : format) + '"');
+      .set("Cache-Control", "public, no-cache").set("ETag", 'W/"' + digest + '-' + (format === 'epub' ? epubEdition : format) + '"');
     if (req.fresh) return res.status(304).end();
     res.set("Content-Length", String((await file.stat()).size));
     if (req.method === "HEAD") return res.end();

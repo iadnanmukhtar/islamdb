@@ -1,3 +1,4 @@
+import { pageTurnDirection } from "./page-turn-key";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { readerResource } from "../admin/reader-refresh";
@@ -298,38 +299,20 @@ export function Reader() {
   });
   onMount(() => {
     const turn = (e: KeyboardEvent) => {
-      if (
-        document.querySelector("dialog[open]") ||
-        e.altKey ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.shiftKey ||
-        e.defaultPrevented ||
-        e.isComposing ||
-        (e.target instanceof HTMLElement && (e.target.isContentEditable ||
-          e.target.closest("input, textarea, select, [role=textbox], .inline-source-editing")))
-      )
-        return;
-      if (
-        document.querySelector(".chapter-stream") &&
-        ["ArrowRight", "ArrowLeft"].includes(e.key)
-      ) {
+      const direction = pageTurnDirection(e);
+      if (!direction) return;
+      if (document.querySelector(".chapter-stream")) {
         e.preventDefault();
         document
           .querySelector<HTMLButtonElement>(
-            e.key === "ArrowRight"
+            direction === 1
               ? '.reading-dock [aria-label="Next page"]'
               : '.reading-dock [aria-label="Previous page"]',
           )
           ?.click();
         return;
       }
-      const url =
-        e.key === "ArrowRight"
-          ? next()
-          : e.key === "ArrowLeft"
-            ? previous()
-            : "";
+      const url = direction === 1 ? next() : previous();
       if (url) {
         e.preventDefault();
         go(url);

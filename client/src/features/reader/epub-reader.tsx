@@ -1,3 +1,6 @@
+import { useSearchParams } from "@solidjs/router";
+import { publishBookPagination } from "./book-pagination";
+import { pageTurnDirection } from "./page-turn-key";
 import { createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Title } from "@solidjs/meta";
 import { DialogHeading } from "../../shared/dialog-heading";
@@ -7,10 +10,27 @@ import "./epub-reader.css";
 
 type Mark = {id:string; label:string};
 
+function fitSpread(element: HTMLElement) {
+  const measure = () => {
+    const dock = document.querySelector(".reading-dock");
+    const bottom = dock?.getBoundingClientRect().top ?? innerHeight;
+    const top = element.getBoundingClientRect().top + scrollY;
+    element.style.setProperty("--epub-page-height", Math.max(160, bottom - top - 16) + "px");
+  };
+  onMount(() => {
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const node of [element.previousElementSibling, document.querySelector(".reading-dock"), document.querySelector(".site-header")])
+      if (node) observer.observe(node);
+    window.addEventListener("resize", measure);
+    onCleanup(() => { observer.disconnect(); window.removeEventListener("resize", measure); });
+  });
+}
+
 export function EpubReader(p: {alias:string}) {
   const [mounted, setMounted] = createSignal(false);
   const [columns, setColumns] = createSignal(2);
-  const [offset, setOffset] = createSignal(0);
+  const [params, setParams] = useSearchParams();
   const [marks, setMarks] = createSignal<Mark[]>([]);
   const [storageError, setStorageError] = createSignal("");
   const [panel, setPanel] = createSignal<"Contents"|"Bookmarks">("Contents");
@@ -31,6 +51,31 @@ export function EpubReader(p: {alias:string}) {
   });
   onCleanup(() => abort.abort());
   const [book, {refetch}] = createResource(mounted, () => openPublication(p.alias, abort.signal));
+  const total = () => book.error ? 0 : (book()?.pages.length || 0);
+  const offset = () => Math.max(0, Math.min(total()-1, Math.trunc(Number(params.page)) - 1 || 0));
+  function target(direction: number) {
+    const index = Math.max(0, offset() + direction * columns());
+    return index !== offset() && index < total() ? index : undefined;
+  }
+  const destination = (index: number | undefined) => index === undefined ? undefined :
+    "/epub/" + encodeURIComponent(p.alias) + "?page=" + (index + 1);
+  publishBookPagination(() => ({
+    previous: destination(target(-1)), next: destination(target(1)),
+    previousTitle: "Previous spread", nextTitle: "Next spread",
+    navigate: url => go(Number(new URL(url, location.origin).searchParams.get("page")) - 1),
+  }));
+  onMount(() => {
+    function turn(event: KeyboardEvent) {
+      const direction = pageTurnDirection(event);
+      if (!direction) return;
+      const index = target(direction);
+      if (index === undefined) return;
+      event.preventDefault();
+      go(index);
+    }
+    window.addEventListener("keydown", turn);
+    onCleanup(() => window.removeEventListener("keydown", turn));
+  });
   const [spread] = createResource(() => {
     const publication = book.error ? undefined : book();
     return publication && {publication, offset:offset(), width:columns()};
@@ -46,20 +91,20 @@ export function EpubReader(p: {alias:string}) {
     drawer.showModal();
   }
   function go(index: number) {
-    setOffset(index);
-    if (drawer.open) drawer.close();
+    setParams({page:index ? String(index + 1) : undefined}, {scroll:false});
+    if (drawer?.open) drawer.close();
   }
-  const total = () => book()?.pages.length || 0;
+
   return <main class="epub-reader">
     <Title>{book.error ? "EPUB reader" : (book()?.title || "EPUB reader")}</Title>
-    <Show when={!book.error && !spread.error} fallback={<p role="alert">Unable to open this EPUB. <button onClick={() => {setOffset(0); void refetch();}}>Retry</button></p>}>
+    <Show when={!book.error && !spread.error} fallback={<p role="alert">Unable to open this EPUB. <button onClick={() => {go(0); void refetch();}}>Retry</button></p>}>
       <Show when={book()} fallback={<p role="status">Opening EPUB…</p>}>{publication => <>
         <header class="epub-toolbar">
           <button onClick={() => showPanel("Contents")}><Icon name="list"/> Contents</button>
           <h1>{publication().title}</h1>
           <button onClick={() => showPanel("Bookmarks")}><Icon name="bookmark"/> Bookmarks</button>
         </header>
-        <div class="epub-spread" aria-label="Book pages" aria-busy={spread.loading}>
+        <div ref={fitSpread} class="epub-spread" aria-label="Book pages" aria-busy={spread.loading}>
           <For each={spread()}>{page => <section class="epub-sheet" aria-label={page.label} tabindex="0">
             <div class="epub-sheet-tools"><small>{page.chapter}</small>
               <button aria-label={"Bookmark " + page.label} aria-pressed={marks().some(m => m.id === page.id)}
@@ -70,11 +115,6 @@ export function EpubReader(p: {alias:string}) {
             <div class="epub-text" innerHTML={page.html}/>
           </section>}</For>
         </div>
-        <nav class="epub-pagination" aria-label="Reading navigation">
-          <button disabled={!offset()} onClick={() => go(Math.max(0, offset() - columns()))}>‹ Previous</button>
-          <span aria-live="polite">{offset()+1}{columns() === 2 && offset()+1 < total() ? "–" + (offset()+2) : ""} of {total()}</span>
-          <button disabled={offset()+columns() >= total()} onClick={() => go(offset()+columns())}>Next ›</button>
-        </nav>
         <dialog ref={drawer} class="epub-drawer" aria-labelledby="epub-drawer-title"
           onClick={e => {if (e.target === drawer && e.clientX > drawer.getBoundingClientRect().right) drawer.close();}}>
           <DialogHeading titleId="epub-drawer-title" closeLabel="Close drawer" onClose={() => drawer.close()}>{panel()}</DialogHeading>

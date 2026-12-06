@@ -8,6 +8,8 @@ import { HttpError, pool, settings } from "../../db.js";
 import { exportBook, exportEntries, sourceRevisions, type ExportBook } from "./bookExportData.js";
 import { writeBookEpub } from "./bookEpub.js";
 
+export const epubEdition = "reader5";
+
 type Format = "json" | "epub";
 type Manifest = {digest: string; revision: string; sources: number[]; sourceRevision: string};
 const cache = () => join(settings.publication.stateDir, "cache", "book-downloads", "v1");
@@ -26,7 +28,7 @@ async function current(conn: PoolConnection, book: ExportBook, saved?: Manifest)
     saved.sourceRevision === await sourceRevisions(conn, saved.sources);
 }
 function cachePath(dir: string, digest: string, format: Format) {
-  return join(dir, digest + (format === "epub" ? ".reader2.epub" : ".json"));
+  return join(dir, digest + (format === "epub" ? "." + epubEdition + ".epub" : ".json"));
 }
 
 async function writeJson(conn: PoolConnection, book: ExportBook, dir: string, temp: string) {
@@ -104,8 +106,8 @@ async function generate(alias: string, format: Format) {
       }
     }
     for (const name of await readdir(dir))
-      if (/^[a-f0-9]{64}\.(?:reader2\.)?(epub|json)$/.test(name) &&
-          (name === saved.digest + ".epub" || !name.startsWith(saved.digest + ".")))
+      if (/^[a-f0-9]{64}\.(?:reader\d+\.)?(epub|json)$/.test(name) &&
+          name !== saved.digest + ".json" && name !== saved.digest + "." + epubEdition + ".epub")
         await rm(join(dir, name), {force:true});
   } finally {
     try {

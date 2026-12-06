@@ -11,7 +11,7 @@ import { bookDownload } from "../server/features/library/bookDownloads.js";
 test("book files survive revalidation, share cold work and follow virtual source edits", async t => {
   const dir = await mkdtemp(join(tmpdir(), "islamdb-export-"));
   const owner = {id:17, alias:"test-book", type:"hadith", virtual:1, name_en:"Test", description:"Fixture description", revision:"1"};
-  const records = [{id:1, num:"1a", sourceBookId:2, body:"سلام", body_en:"One"}];
+  const records = [{id:1, num:"1a", sourceBookId:2, body:"سلام ﴿قُلْ *هُوَ* اللَّهُ أَحَدٌ﴾", body_en:"One[^7] and again[^7].", footnotes_en:"[^7]: English note.", footnote:"ملاحظة"}];
   let sourceRevision = 1, scans = 0;
   const conn = {
     execute: async () => [[owner]],
@@ -38,6 +38,15 @@ test("book files survive revalidation, share cold work and follow virtual source
   const zip = new AdmZip(epub.data);
   assert.equal(zip.readAsText("mimetype"), "application/epub+zip");
   assert.match(zip.readAsText("book/1.xhtml"), /سلام/);
+  const chapter = zip.readAsText("book/1.xhtml");
+  assert.match(chapter, /class="quran-ayah" lang="ar">﴿قُلْ/);
+  assert.match(chapter, /<em><span class="quran-ayah" lang="ar">هُوَ/);
+  assert.ok(zip.getEntry("book/fonts/kitab-base.woff2"));
+  assert.ok(zip.getEntry("book/fonts/DigitalKhattV1.otf"));
+  assert.match(chapter, /epub:type="noteref"[^>]*href="#entry-1-en-fn-1">7</);
+  assert.match(chapter, /epub:type="footnote"[^>]*id="entry-1-ar-fn-1"/);
+  assert.match(chapter, /role="doc-backlink"[^>]*href="#entry-1-en-fn-1-ref-2"/);
+  assert.doesNotMatch(chapter, /\[\^7\]/);
   assert.match(zip.readAsText("book/details.xhtml"), /Fixture description/);
   assert.match(zip.readAsText("book/details.xhtml"), /Hadith\/Quran Unlocked/);
   assert.match(zip.readAsText("book/nav.xhtml"), /data-items="entry-1"/);
