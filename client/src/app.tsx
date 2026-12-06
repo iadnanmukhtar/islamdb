@@ -2,6 +2,7 @@ import { AdminSaveNotices } from "./features/admin/save-notices";
 import { copyQuranSelection } from "./features/quran/quran-selection-copy";
 import { PageFlush } from "./features/admin/page-flush";
 import { PagePending } from "./shared/page-pending";
+import { useGoogleAnalytics } from "./shared/google-analytics";
 import { siteBrand } from "./shared/site-brand";
 import { Router, useLocation } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
@@ -52,6 +53,7 @@ import { Shell, Footer } from "./shell/unlocked-shell";
 function SiteHead() {
   const location = useLocation();
   const brand = () => siteBrand(location.pathname);
+  useGoogleAnalytics();
   return <>
     <Title>{brand().websiteName}</Title>
     <Link rel="icon" type="image/svg+xml" href={brand().logo} />
@@ -80,6 +82,7 @@ export default function App() {
               <Suspense fallback={<PagePending />}>
                 {p.children}
               </Suspense>
+              <div id="below-content-ad" />
             </div>
             <Footer />
           </QuranAudioProvider></BookPaginationProvider>

@@ -19,6 +19,14 @@ function remember(key: string, value: string) {
   try { sessionStorage.setItem(key, value); } catch { /* Storage is optional. */ }
 }
 
+const seenKey = "sunnah-seen-id";
+function seenReminder() {
+  try { return localStorage.getItem(seenKey); } catch { return stored(seenKey); }
+}
+function rememberReminder(id: string) {
+  try { localStorage.setItem(seenKey, id); } catch { remember(seenKey, id); }
+}
+
 function fitText(link: HTMLAnchorElement, text: string) {
   const row = link.parentElement!;
   const maxHeight = 3 * parseFloat(getComputedStyle(row).lineHeight) + 1;
@@ -45,6 +53,7 @@ export function createSunnahReminder() {
   let animation: Animation | undefined;
   let request: AbortController | undefined;
   let pendingDay: number | undefined;
+  let dailyReminder = false;
   let openAfterLoad = false;
   let disposed = false;
   const book = () => "/" + encodeURIComponent(item()!.alias);
@@ -83,6 +92,7 @@ export function createSunnahReminder() {
       return;
     }
     dialog.showModal();
+    if (dailyReminder) rememberReminder(item()!.id);
     fit();
     animate(true);
     schedule();
@@ -118,7 +128,16 @@ export function createSunnahReminder() {
       if (next && manual) remember("sunnah-manual", new URLSearchParams({id: next.id, day: String(next.day)}).toString());
       if (!next && dialog.open) dialog.close();
       fit();
-      if (openAfterLoad && next?.day === day) open();
+      if (next?.day === day) {
+        dailyReminder = !manual && params.get("id") !== next.id;
+        if (dialog.open) {
+          if (dailyReminder) rememberReminder(next.id);
+        } else if (openAfterLoad) open();
+        else if (dailyReminder) {
+          if (navigator.locks) await navigator.locks.request("sunnah-first-visit", firstVisit);
+          else firstVisit();
+        }
+      }
       openAfterLoad = false;
     } catch {
       if (controller.signal.aborted) return;
@@ -133,20 +152,23 @@ export function createSunnahReminder() {
     }
   }
   function firstVisit() {
-    if (disposed || !item() || document.querySelector("dialog[open]") ||
-        document.cookie.split("; ").includes("sunnah_session_seen=1") || stored("sunnah-seen")) return;
-    open();
-    if (dialog.open) {
-      document.cookie = "sunnah_session_seen=1; Path=/; SameSite=Lax";
-      remember("sunnah-seen", "1");
+    const current = item();
+    if (disposed || !current || document.querySelector("dialog[open]")) return;
+    const seen = seenReminder();
+    if (seen === current.id) return;
+    // Carry a pre-upgrade session's already-open reminder into persistent storage.
+    if (!seen && (stored("sunnah-seen") || document.cookie.split("; ").includes("sunnah_session_seen=1"))) {
+      rememberReminder(current.id);
+      return;
     }
+    open();
   }
   useBeforeLeave(() => {
     openAfterLoad = false;
     if (dialog.open) dialog.close();
   });
   onMount(() => {
-    void load().then(() => navigator.locks ? navigator.locks.request("sunnah-first-visit", firstVisit) : firstVisit());
+    void load();
     const resumed = (event: PageTransitionEvent) => {
       if (event.persisted) dialog.open ? refresh() : void load();
     };

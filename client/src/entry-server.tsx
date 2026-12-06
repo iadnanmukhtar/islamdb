@@ -1,3 +1,4 @@
+import { adSensePublisher } from "./shared/below-content-ad";
 import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
 import { eventHandler } from "vinxi/http";
@@ -12,8 +13,12 @@ const render = createHandler(
   () => (
     <StartServer
       document={(p) => (
-        <html lang="en">
+        <html lang="en"
+          data-site-analytics={process.env.GOOGLE_ANALYTICS_TAG_ID || undefined}
+          data-quran-analytics={process.env.QURAN_GOOGLE_ANALYTICS_TAG_ID || undefined}
+        >
           <head>
+            <meta name="google-adsense-account" content={adSensePublisher} />
             <meta charset="utf-8" />
             <meta
               name="viewport"

@@ -79,6 +79,39 @@ test("a manually selected daily reminder survives reload and Escape returns focu
   await expect(ref).toHaveAttribute("href", chosen!);
 });
 
+test("the browser auto-opens only a changed daily sunnah", async ({page, context, browser, baseURL}) => {
+  let id = "100";
+  const fixture = async (route: import("@playwright/test").Route) => {
+    const day = Math.floor((Date.now() - 5 * 3600000) / 86400000);
+    await route.fulfill({json:{day, id, alias:"adhkar", num:id, bookName:"al-Adhkar",
+      arabic:"ذكر", english:"A daily reminder.", more:false}});
+  };
+  await context.route("**/api/v1/sunnah?*", fixture);
+  await page.goto("/");
+  await expect(page.locator("#sunnah-dialog")).toBeVisible();
+  const tab = await context.newPage();
+  await tab.goto("/quran");
+  await expect(tab.locator(".sunnah-trigger")).toBeVisible();
+  await expect(tab.locator("#sunnah-dialog")).toBeHidden();
+
+  const restored = await browser.newContext({baseURL, storageState:await context.storageState()});
+  try {
+    await restored.route("**/api/v1/sunnah?*", fixture);
+    const visit = await restored.newPage();
+    await visit.goto("/");
+    await expect(visit.locator(".sunnah-trigger")).toBeVisible();
+    await expect(visit.locator("#sunnah-dialog")).toBeHidden();
+    id = "200";
+    await visit.reload();
+    await expect(visit.locator("#sunnah-dialog")).toBeVisible();
+    await visit.reload();
+    await expect(visit.locator(".sunnah-trigger")).toBeVisible();
+    await expect(visit.locator("#sunnah-dialog")).toBeHidden();
+  } finally {
+    await restored.close();
+  }
+});
+
 test("empty reminder and article regions retain independent navigation", async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
   await page.goto("/books?hadith");

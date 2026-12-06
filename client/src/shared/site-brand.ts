@@ -8,6 +8,9 @@ const quran = {
   touchIcon: "/static/img/quran-apple-touch-icon.png", image: "/static/img/pwa/quran-512.png",
   manifest: "/quran.webmanifest",
 };
+export function isQuranPath(path: string) {
+  return /^\/(?:quran(?:[:/]|$)|passage:)/.test(path);
+}
 export function siteBrand(path: string) {
-  return /^\/(?:quran(?:[:/]|$)|passage:)/.test(path) ? quran : hadith;
+  return isQuranPath(path) ? quran : hadith;
 }

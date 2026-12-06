@@ -1,3 +1,4 @@
+import { BelowContentAd } from "./below-content-ad";
 import { siteBrand } from "./site-brand";
 import { serializePage, type Entity } from "./structured-data";
 import { Link, Meta, Title, useHead } from "@solidjs/meta";
@@ -59,6 +60,9 @@ export function PageMetadata(p: {
   const description = createMemo(() => excerpt(p.description || p.title));
   return <>
     <Show when={!p.robots?.includes("noindex")}>
+      <Show when={loc.pathname !== "/quran/review" && canonical()} keyed>
+        {_url => <BelowContentAd />}
+      </Show>
       <StructuredData json={serializePage({ site: site(), url: canonical(), title: p.title, description: description(),
         image: image(), modified: p.modified, published: p.published, entity: p.entity, pageType: p.pageType })} />
     </Show>
