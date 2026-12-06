@@ -71,7 +71,7 @@ export function ReaderDiscussion(p: {
         <FeedbackMessage message={thread()?.rows?.length === 0 ? emptyDiscussion : undefined} />
         <For each={orderedReplies(thread()?.rows || [])}>
           {(r) => (
-            <DiscussionEntry author={r.user?.name} deleted={!!r.deleted} reply={!!r.parentId} rendered={r.html} text={r.text} prefix={`reader-${p.id}-${r.id}`}>
+            <DiscussionEntry author={r.user?.name} postedAt={r.ts} deleted={!!r.deleted} reply={!!r.parentId} rendered={r.html} text={r.text} prefix={`reader-${p.id}-${r.id}`}>
               <Show when={p.signed}>
                 <DiscussionActions>
                   <For each={["up", "down"]}>

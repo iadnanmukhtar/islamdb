@@ -1,3 +1,4 @@
+import { formatActivityTime } from "../../../../shared/activity-time.js";
 import { reflectionWidget } from "./reflectionWidget.js";
 import nodeCrypto from "node:crypto";
 
@@ -59,5 +60,5 @@ export default function contentActionMarkup(item: { id: number | string; source_
         </div>
       </div>
     </div>
-<script>(${reflectionWidget})(${JSON.stringify(widgetId)})</script></section></details>`;
+<script>(${reflectionWidget})(${JSON.stringify(widgetId)}, ${formatActivityTime})</script></section></details>`;
 };

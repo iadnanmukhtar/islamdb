@@ -1,3 +1,4 @@
+import { ActivityTime } from "../../shared/activity-time";
 import { FormattedBody } from "../../shared/formatted-body";
 import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { Show, type JSX } from "solid-js";
@@ -44,11 +45,12 @@ export function DiscussionDisclosure(p: {
 }
 
 export function DiscussionEntry(p: {
-  id?: string; author?: string; reply: boolean; deleted: boolean;
+  id?: string; author?: string; postedAt?: string | number; reply: boolean; deleted: boolean;
   rendered?: string; text?: string; prefix: string; children: JSX.Element;
 }) {
   return <article id={p.id} class="discussion-entry" classList={{ "discussion-reply": p.reply }}>
     <strong class="discussion-author">{p.author}</strong>
+    <ActivityTime timestamp={p.postedAt} class="discussion-time" />
     <Show when={!p.deleted} fallback={<p>This reflection was deleted.</p>}>
       <FormattedBody rendered={p.rendered} prefix={p.prefix}>{p.rendered == null ? p.text : ""}</FormattedBody>
       {p.children}

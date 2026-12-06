@@ -24,6 +24,8 @@
   overflow-wrap: anywhere;
 }
 .discussion-author { font-weight: var(--ux-heading-weight); }
+.discussion-time { color: var(--ux-muted); font-size: var(--ux-caption-size); white-space: nowrap; }
+.discussion-time::before { content: "·" / ""; margin-inline: .35em; }
 .discussion-reply { margin-inline-start: 1rem; border-inline-start: 2px solid var(--ux-border, var(--line)); }
 .discussion-composer {
   display: grid;

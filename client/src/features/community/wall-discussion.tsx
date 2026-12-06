@@ -102,7 +102,7 @@ export function WallDiscussion(p: { item: Row; signed: boolean; detailCount?: (c
     >
       <For each={thread()}>
         {(r) => (
-          <DiscussionEntry id={"comment-" + r.id} author={r.author?.name} deleted={!!r.deleted} reply={!!r.parentId}
+          <DiscussionEntry id={"comment-" + r.id} author={r.author?.name} postedAt={r.ts ?? r.createdAt ?? r.activityAt} deleted={!!r.deleted} reply={!!r.parentId}
             rendered={r.html} text={r.text} prefix={`thread-${p.item.id}-${r.id}`}>
               <Show when={editing()?.id === r.id}>
                 <DiscussionComposer value={editText()} busy={busy()} label="Edit reflection" placeholder="Edit reflection"

@@ -1,3 +1,4 @@
+import { ActivityTime } from "../../shared/activity-time";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { FormattedBody } from "../../shared/formatted-body";
 import { WallDiscussion } from "./wall-discussion";
@@ -47,22 +48,6 @@ export function WallEntry(p: {
   const [prompt, setPrompt] = createSignal(false),
     [comments, setComments] = createSignal(false),
     [share, setShare] = createSignal(false);
-  const date = new Date(
-    r.publicationDate ? r.publicationDate + "T12:00:00Z" : r.activityAt,
-  );
-  const age = Date.now() - date.getTime();
-  const dateLabel =
-    !r.publicationDate && age >= 0 && age < 86400000
-      ? age < 3600000
-        ? Math.max(1, Math.floor(age / 60000)) + "m ago"
-        : Math.floor(age / 3600000) + "h ago"
-      : Number.isFinite(date.getTime())
-        ? date.toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-            ...(r.publicationDate && { year: "numeric" }),
-          })
-        : "";
   async function change(action: string, payload: Row) {
     if (!auth()) return setPrompt(true);
     if (busy()) return;
@@ -154,11 +139,7 @@ export function WallEntry(p: {
       {r.author.name}
     </a>
   );
-  const time = () => (
-    <time datetime={r.activityAt} title={date.toLocaleString()}>
-      {dateLabel}
-    </time>
-  );
+  const time = () => <ActivityTime timestamp={r.activityAt} publicationDate={r.publicationDate} />;
   const media = wallMedia(r.coverUrl, r.mediaHtml);
   const excerpt = (text: string) => kind === "article"
     ? <p class="community-article-excerpt" dir="auto" innerHTML={arabicRunsHtml(text || "")} />

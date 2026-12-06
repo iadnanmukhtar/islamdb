@@ -1,3 +1,5 @@
+import type { formatActivityTime } from "../../../../shared/activity-time.js";
+
 interface WidgetUser {
   displayName?: string;
   email?: string;
@@ -30,7 +32,7 @@ declare global {
 }
 declare function onAuth(user: { username?: string }, options: { silent: boolean; reload: boolean }): Promise<void>;
 
-export function reflectionWidget(widgetId: string) {
+export function reflectionWidget(widgetId: string, formatTime: typeof formatActivityTime) {
         const container = document.getElementById(widgetId);
         if (!container) return;
         const disclosure = document.getElementById(widgetId + '-disclosure') as HTMLDetailsElement | null;
@@ -165,18 +167,6 @@ export function reflectionWidget(widgetId: string) {
 
         };
 
-        const formatDate = (ts: Reflection["ts"]) => {
-          const d = (typeof ts === 'string' || typeof ts === 'number') ? new Date(ts) : ts;
-          if (!(d instanceof Date) || Number.isNaN(d.getTime())) {
-            return { shortLabel: '', fullLabel: '' };
-          }
-          const shortLabel = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-          return {
-            shortLabel,
-            fullLabel: d.toLocaleString()
-          };
-        };
-
         const resetFormState = (clearText = false) => {
           document.getElementById(widgetId + '-reply-context')!.hidden = true;
           editingId = null;
@@ -217,7 +207,7 @@ export function reflectionWidget(widgetId: string) {
               const userVote = c.userVote || null;
               const userName = c.user && c.user.name ? c.user.name : 'Community Member';
               const userPhoto = c.user && c.user.photo ? c.user.photo : '';
-              const dateMeta = formatDate(c.ts);
+              const time = formatTime(c.ts);
               const voteControls = deleted ? '' : `
                 <button type="button" class="comment-action comment-vote${userVote === 'up' ? ' is-active' : ''}" data-id="${c.id}" data-direction="up" aria-pressed="${userVote === 'up' ? 'true' : 'false'}" aria-label="${userVote === 'up' ? 'Undo like' : 'Like'}" title="${userVote === 'up' ? 'Undo like' : 'Like'}">
                   <i class="bi ${userVote === 'up' ? 'bi-heart-fill' : 'bi-heart'}" aria-hidden="true"></i>${upVote ? ` <span>${upVote}</span>` : ''}
@@ -239,13 +229,13 @@ export function reflectionWidget(widgetId: string) {
                         <div class="comment-meta">
                           <div class="comment-author-wrap">
                             ${c.user?.handle ? `<a class="comment-author" dir="auto" href="/community/@${encodeURIComponent(c.user.handle)}">${escapeHtml(userName)}</a>` : `<span class="comment-author" dir="auto">${escapeHtml(userName)}</span>`}
+                            ${time ? `<small class="comment-time text-muted"><span aria-hidden="true">&middot; </span><time datetime="${escapeHtml(time.datetime)}" title="${escapeHtml(time.title)}">${escapeHtml(time.label)}</time></small>` : ''}
                           </div>
                         </div>
                         ${deleted ? '<p class="comment-deleted">This reflection was deleted.</p>' : '<div class="comment-text notebook-markdown" dir="auto"></div>'}
                       </div>
                     </div>
                     ${deleted ? '' : `<div class="comment-actions">
-                      <span class="comment-time" title="${escapeHtml(dateMeta.fullLabel)}">${escapeHtml(dateMeta.shortLabel)}</span>
                       ${voteControls}
                       ${replyControls}
                       ${noteControls}
