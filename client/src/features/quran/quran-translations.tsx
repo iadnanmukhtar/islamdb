@@ -16,7 +16,7 @@ import { ReadingActions } from "../reader/reading-actions";
 import { devicePreferences, readPreferences, savePreference } from "../settings/preferences";
 import { AyahDialog } from "./ayah-dialog";
 import { digits, QuranSurahHeading } from "./quran-surah-heading";
-import { ayahNumber, headingPath, loadStudy } from "./quran-study-data";
+import { headingPath, loadStudy } from "./quran-study-data";
 import { useQuranAudio } from "./quran-study-audio";
 import { shareRows } from "./share-rows";
 import { translationPreference, TranslationBody, TranslationEntry } from "./translation-entry";
@@ -136,7 +136,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
         <a href={"/quran:" + reference} title="Study selected ayah" aria-label="Study selected ayah"><Icon name="study"/></a>
       </>)}}
       renderPassage={toolbar => <>
-        <section class="quran-study-passage"><AyahHero verse={verse} words={study.words[ayahNumber(reference)]} studyHref={"/quran:" + reference}
+        <section class="quran-study-passage"><AyahHero verses={[verse]} words={study.words} studyHref={"/quran:" + reference}
           previousHref={study.previous && base + study.previous} nextHref={study.next && base + study.next}>
           <Show when={preview()} keyed>{entry => <div class="quran-study-hero-translation">
             <sup>{reference}</sup>{" "}<TranslationBody entry={entry} preview prefix="translation-preview"/>

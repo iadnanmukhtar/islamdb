@@ -116,8 +116,6 @@ function StudyPassage(p: {
     onFocusIn: () => setHover([first, last]),
     onFocusOut: () => setHover(undefined),
   });
-  const translation = (n: number) =>
-    d.translations.find((t) => t.ayahFrom <= n && t.ayahTo >= n);
   const chosen = () =>
     d.address.surah +
     ":" +
@@ -154,6 +152,14 @@ function StudyPassage(p: {
       ayahNumber(v.num) >= d.address.start &&
       ayahNumber(v.num) <= d.address.end!,
   );
+  const first = focusRows[0];
+  const last = focusRows.at(-1);
+  const range = focusRows.length > 1 ? verseRange(first.num, last!.num) : undefined;
+  const translationLabel = (from: number, to: number, firstEntry: boolean) =>
+    (firstEntry ? d.address.surah + ":" : "") + from + (to > from ? "–" + to : "");
+  const heroTranslations = first && last ? d.translations.filter(t =>
+    t.ayahFrom <= ayahNumber(last.num) && t.ayahTo >= ayahNumber(first.num)
+  ) : [];
   return (
     <section class="quran-study-passage" data-passage-url={d.path}>
       <Show when={p.showSurah}>
@@ -189,67 +195,38 @@ function StudyPassage(p: {
           )}
         </For>
       </nav>
-      <Show when={focusRows.length > 1}>
-        <QuranShare
-          reference={verseRange(focusRows[0].num, focusRows.at(-1)!.num)}
-          alias={p.alias}
-        />
+      <Show when={first}>
+        <AyahHero verses={focusRows} words={d.words} closeHref={sectionHref(d, d.parent)}
+          previousHref={!range && d.previous} nextHref={!range && d.next}>
+          <Show when={heroTranslations.length}>
+            <div class="quran-study-hero-translation" dir={language(heroTranslations[0]) === "en" ? "ltr" : "rtl"}>
+              <For each={heroTranslations}>{(t, index) => (
+                <span class="quran-study-translation-verse" lang={language(t)} dir={language(t) === "en" ? "ltr" : "rtl"}>
+                  <sup>{translationLabel(Math.max(t.ayahFrom, ayahNumber(first.num)),
+                    Math.min(t.ayahTo, ayahNumber(last!.num)), index() === 0)}</sup>{" "}
+                  <InlineText kind="commentary" id={t.id} field={language(t) === "ar" ? "text" : "text_" + language(t)}>
+                    <span class="quran-study-verse-text" innerHTML={passageFragments(
+                      (display(t) || "").replace(/\[\^[^\]]+\]/g, ""), "", "hero-" + t.id,
+                    ).body}/>
+                  </InlineText>
+                  <ContentEditor kind="commentary" id={t.id} label="translation"/>
+                </span>
+              )}</For>
+              <span class="quran-study-attribution"> — {d.book.shortName_en}</span>
+            </div>
+          </Show>
+          <ReadingActions book={{ alias: "quran", type: "quran" }} quranTranslation={p.alias}
+            item={first} ayahHero={{
+              range,
+              play: () => audio.start(first.num, last!.num),
+              study: () => <AyahDialog refNum={first.num} studyPage={d}
+                references={(range ? focusRows : d.source).map(row => row.num)} separateTriggers hero/>,
+            }}/>
+          <Show when={!range}>
+            <AyahStudy refNum={first.num} arabic={first.body_ar_alt || first.body} work={p.alias} versePrefix={d.prefix} related />
+          </Show>
+        </AyahHero>
       </Show>
-      <For each={focusRows}>
-        {(v) => (
-          <>
-            <AyahHero verse={v} words={d.words[ayahNumber(v.num)]} closeHref={sectionHref(d, d.parent)}
-              previousHref={focusRows.length === 1 ? d.previous : undefined} nextHref={focusRows.length === 1 ? d.next : undefined}>
-              <Show when={translation(ayahNumber(v.num))}>
-                {(t) => (
-                  <div
-                    class="quran-study-hero-translation"
-                    dir={language(t()) === "en" ? "ltr" : "rtl"}
-                    lang={language(t())}
-                  >
-                    <sup>{v.num}</sup>
-                    {" "}
-                    <InlineText block kind="commentary" id={t().id} field={language(t())==="ar"?"text":"text_"+language(t())}><div
-                      class="quran-study-verse-text"
-                      innerHTML={
-                        passageFragments(
-                          (display(t()) || "").replace(/\[\^[^\]]+\]/g, ""),
-                          "",
-                          "hero-" + v.id,
-                        ).body
-                      }
-                    /></InlineText>
-                    <span class="quran-study-attribution">
-                      {" "}
-                      — {d.book.shortName_en} <ContentEditor kind="commentary" id={t().id} label="translation"/>
-                    </span>
-                  </div>
-                )}
-              </Show>
-              <ReadingActions
-                book={{ alias: "quran", type: "quran" }}
-                quranTranslation={p.alias}
-                item={v}
-                ayahHero={{
-                  play: () => audio.start(v.num, v.num),
-                  study: () => (
-                    <AyahDialog
-                      refNum={v.num}
-                      studyPage={d}
-                      references={d.source.map((row) => row.num)}
-                      separateTriggers
-                      hero
-                    />
-                  ),
-                }}
-              />
-              <Show when={focusRows.length === 1}>
-                <AyahStudy refNum={v.num} arabic={v.body_ar_alt || v.body} work={p.alias} versePrefix={d.prefix} related />
-              </Show>
-            </AyahHero>
-          </>
-        )}
-      </For>
       <div class="quran-study-section-header">
         <ChapterHeading
           book={{ alias: "quran" }}
@@ -356,10 +333,7 @@ function StudyPassage(p: {
                                 }
                               }}
                             >
-                              <sup>
-                                {i() ? n : ref}
-                                {t.ayahTo > n ? "–" + t.ayahTo : ""}
-                              </sup>
+                              <sup>{translationLabel(n, t.ayahTo, i() === 0)}</sup>
                             </a>{" "}
                             <InlineText kind="commentary" id={t.id} field={language(t)==="ar"?"text":"text_"+language(t)}><span
                               class="quran-study-verse-text"
@@ -396,6 +370,7 @@ function StudyPassage(p: {
                         <>
                           <span
                             class="quran-study-arabic-verse"
+                            data-script={verseField(v)}
                             data-study-ayah={v.num}
                             classList={{
                               "quran-study-selected": !!active(

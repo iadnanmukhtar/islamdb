@@ -111,7 +111,12 @@ test("a selected Quran range keeps all ayahs and its explicit translation in a p
   await page.setViewportSize({ width: 390, height: 844 });
   const path = "/quran/en-khattab/quran:2:255-257";
   await page.goto(path);
-  await page.getByRole("button", { name: /Share selected ayah/ }).first().click();
+  const hero = page.locator(".quran-study-hero");
+  await expect(hero).toHaveCount(1);
+  await expect(hero.locator(".quran-study-ending")).toHaveCount(3);
+  await expect(hero.locator(".quran-study-attribution")).toHaveCount(1);
+  await page.waitForLoadState("networkidle");
+  await hero.getByRole("button", { name: "Share this passage" }).click();
   const dialog = chooser(page);
   await expect(dialog).toContainText(/2:255[-–]257/);
   const text = await copiedFrom(page, "Text");
@@ -131,6 +136,24 @@ test("a selected Quran range keeps all ayahs and its explicit translation in a p
   });
   expect(value).toMatch(/٢٥٥[\s\S]*٢٥٦[\s\S]*٢٥٧[\s\S]*— Khattab$/);
   expect(value).not.toMatch(/[\uE000-\uF8FF]/);
+});
+
+test("the Quran range hero exports every selected ayah in one image", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
+  await page.goto("/quran/en-khattab/quran:3:159-160", { waitUntil: "networkidle" });
+  const hero = page.locator(".quran-study-hero");
+  await hero.getByRole("button", { name: "Share this passage" }).click();
+  await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Share selected ayahs", exact: true });
+  await expect(editor.locator(".quran-study-ending")).toHaveText(["۝١٥٩", "۝١٦٠"]);
+  await expect(editor.locator('section[lang="en"] sup')).toHaveText(["3:159", "160"]);
+  const ready = page.waitForEvent("download");
+  await editor.getByRole("button", { name: "Share image", exact: true }).click();
+  const download = await ready;
+  expect(download.suggestedFilename()).toContain("3_159-160");
+  const png = await readFile((await download.path())!);
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);
 });
 
 test("clipboard denial and cancelled native sharing leave Print available", async ({ page }) => {
@@ -563,3 +586,32 @@ test("late translator options preserve Quran text already edited in either image
   await editor.getByRole("button", { name: "Copy text", exact: true }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Edited before translator choices arrived[\s\S]*— Khattab/);
 });
+
+for (const [field, font, ending] of [
+  ["body", "Hafs", "۝١٥٩"],
+  ["body_indopak", "QuranIndoPak", "۝١٥٩"],
+  ["body_warsh", "QuranWarsh", "١٥٩"],
+]) {
+  test(`Quran image shapes 3:159 once in ${font}`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(script => {
+      localStorage.setItem("unlocked-script", script);
+      Object.defineProperty(navigator, "canShare", { value: () => false });
+    }, field);
+    await page.goto("/quran/en-khattab/quran:3:159?preview=1");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
+    await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Share selected ayah" });
+    const arabic = editor.locator('.hadith-share-section[lang="ar"] .hadith-share-text');
+    const marker = arabic.locator(".quran-study-ending");
+    await expect(marker).toHaveText(ending);
+    expect((await arabic.textContent())?.match(/[٠-٩]+/gu)).toEqual(["١٥٩"]);
+    await expect(marker).toHaveCSS("font-family", new RegExp("^" + font));
+    await page.evaluate(() => document.fonts.ready);
+    await marker.screenshot({path: testInfo.outputPath("marker.png")});
+    const download = page.waitForEvent("download");
+    await editor.getByRole("button", { name: "Share image", exact: true }).click();
+    await (await download).saveAs(testInfo.outputPath("card.png"));
+  });
+}

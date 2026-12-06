@@ -1,3 +1,4 @@
+import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { siteBrand } from "../../shared/site-brand";
 import { arabicHadithNumber as digits } from "./hadith-number";
 import {
@@ -124,7 +125,7 @@ export function HadithShare(p: {
           .map(
             (v) =>
               v.body &&
-              v.body + " ۝" + digits(String(v.num).split(":")[1] || ""),
+              v.body + " " + v.ending,
           )
           .filter(Boolean)
           .join(" ")
@@ -446,9 +447,8 @@ export function HadithShare(p: {
       ? verses()
           .map(
             (v) =>
-              (v.portableArabic || v.body) +
-              " ۝" +
-              digits(String(v.num).split(":")[1]),
+              verseScriptBody(v.portableArabic || v.body) +
+              " " + verseScriptEnding(Number(v.num.split(":")[1])),
           )
           .join(" ")
       : arabicBody;
@@ -535,7 +535,7 @@ export function HadithShare(p: {
       class="ui-dialog hadith-share-dialog"
       aria-label={
         quran()
-          ? "Share selected ayah"
+          ? (num().includes("-") ? "Share selected ayahs" : "Share selected ayah")
           : p.book.type === "sirah"
             ? "Share passage"
             : "Share hadith"
@@ -759,7 +759,15 @@ export function HadithShare(p: {
                     {narrator(true) && "عن " + narrator(true) + " —"}
                   </div>
                 </Show>
-                <EditableBody source={arabic()} editing={editing()} />
+                <Show when={quran()} fallback={<EditableBody source={arabic()} editing={editing()} />}>
+                  <div class="hadith-share-text" contentEditable={editing()}>
+                    <For each={verses()}>{(verse, index) =>
+                      <span data-script={verse.scriptField}>{index() ? " " : ""}{verse.body}{" "}
+                        <span class="quran-study-ending" dir="rtl">{verse.ending}</span>
+                      </span>
+                    }</For>
+                  </div>
+                </Show>
               </section>
             </Show>
             <Show when={english()}>

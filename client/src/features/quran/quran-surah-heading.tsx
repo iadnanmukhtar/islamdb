@@ -5,8 +5,8 @@ import { portableBasmalah } from "./quran-selection-copy";
 import { shareVerseText } from "./share-rows";
 import { load, type Row } from "../../shared/data";
 import { ReadingActions } from "../reader/reading-actions";
-export const digits = (n: number) =>
-  String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]);
+import { digits } from "../../../../shared/verse-script";
+export { digits };
 function opensSurah(reference?: string) {
   const [surah, ayah] = (reference || "").split(":").map(Number);
   return ayah === 1 && surah > 1 && surah !== 9;

@@ -1,3 +1,4 @@
+import { verseScriptBody } from "../../../shared/verse-script.js";
 import { bodyOnly, bodyTag } from "../search/bodyEdit.js";
 import { emptyEditScope } from "../search/editScope.js";
 import adminAccess from "../account/services/AdminAccess.js";
@@ -223,6 +224,12 @@ contentEditing.patch(route, async (req, res) => {
     quranHeading = kind === "heading" && Number(record.ownerId) === 0;
     if (record.commentaryType === "tafsir" && changes.some(c => c.field.startsWith("footnotes")))
       throw new HttpError(400, "Put tafsir footnote definitions in the passage text.");
+    if (kind === "ayah") {
+      for (const change of changes) {
+        if (["body", "body_ar_alt", "body_indopak", "body_warsh"].includes(change.field))
+          change.value = verseScriptBody(change.value, change.field);
+      }
+    }
     const writes = changes.filter((c) => record[c.field] !== c.value);
     if (writes.some((c) => record[c.field] !== c.original))
       throw new HttpError(

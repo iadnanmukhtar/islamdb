@@ -1,3 +1,4 @@
+import { digits, verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { onSessionReady } from "../account/google-sign-in";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
@@ -39,8 +40,6 @@ import { ItemTranslation } from "../reader/item-translation";
 import { createTafsirTools } from "./tafsir-passage-tools";
 import "./tafsir-passage.css";
 
-const digits = (value: number) =>
-  String(value).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]);
 const workPath = (d: Row) => "/quran/tafsir/" + encodeURIComponent(d.book.slug);
 const at = (d: Row, ref: string) => workPath(d) + "/quran:" + ref;
 const range = (d: Row) =>
@@ -71,17 +70,12 @@ function closestSection(d: Row, verse: number) {
 
 function SourceAyah(p: { verse: Row; current: boolean }) {
   const edition = () => p.verse[script()] ? script() : "body";
-  const text = () => {
-    const body = p.verse[edition()] || "";
-    return edition() === "body_indopak"
-      ? body.replace(/\s+(?:۝\S*|\S*[\uE000-\uF8FF]\S*)\s*$/u, "")
-      : body;
-  };
+  const text = () => verseScriptBody(p.verse[edition()] || "", edition());
   return (
     <a href={"/quran:" + p.verse.num} title={"Read Quran " + p.verse.num}
       data-script={edition()} aria-current={p.current ? "location" : undefined}>
       <bdi dir="ltr">{p.verse.num}</bdi>{" "}<span data-quran-copy={portableAyah(p.verse)}>{text()}</span>{" "}
-      <span class="tafsir-ayah-ending" dir="rtl">{(edition() === "body_warsh" ? "" : "۝") + digits(Number(p.verse.numInChapter))}</span>
+      <span class="tafsir-ayah-ending" dir="rtl">{verseScriptEnding(Number(p.verse.numInChapter), edition())}</span>
     </a>
   );
 }

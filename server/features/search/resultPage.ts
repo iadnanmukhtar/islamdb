@@ -1,3 +1,4 @@
+import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
 import communityName from "../community/services/CommunityName.js";
 import quranMushaf from "../quran/services/QuranMushaf.js";
 import arabic from "../reader/services/Arabic.js";
@@ -215,7 +216,7 @@ async function hydrate(
               )
               .map((v) => ({
                 ref: Number(v.surah) + ":" + Number(v.ayah),
-                text: searchText(v.ar),
+                text: verseScriptBody(searchText(v.ar)),
                 id: v.id,
               }))
           : [];
@@ -231,8 +232,7 @@ async function hydrate(
             .map(
               (v) =>
                 v.text +
-                " ۝" +
-                arabic.toArabicDigits(v.ref.split(":")[1]),
+                " " + verseScriptEnding(Number(v.ref.split(":")[1])),
             )
             .join(" ");
           sourcePreviews.push(sourcePreview(passage, "ar", q, fragments));

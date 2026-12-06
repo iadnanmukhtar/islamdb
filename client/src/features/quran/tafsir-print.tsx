@@ -1,3 +1,4 @@
+import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { For } from "solid-js";
 import { load, type Row } from "../../shared/data";
 import { PassageText } from "../reader/passage-text";
@@ -84,11 +85,8 @@ export function TafsirPrintEntry(p: { entry: Row; ayahs: Row[] }) {
       >
         {(v) => (
           <h3 lang="ar" dir="rtl">
-            <bdi dir="ltr">{v.num}</bdi> {v.body}{" "}
-            <span class="tafsir-ayah-ending" dir="rtl">{"۝" + String(Number(v.numInChapter)).replace(
-              /\d/g,
-              (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)],
-            )}</span>
+            <bdi dir="ltr">{v.num}</bdi> {verseScriptBody(v.body)}{" "}
+            <span class="tafsir-ayah-ending" dir="rtl">{verseScriptEnding(Number(v.numInChapter))}</span>
           </h3>
         )}
       </For>

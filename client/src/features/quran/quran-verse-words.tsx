@@ -9,14 +9,11 @@ import {
 import type { Row } from "../../shared/data";
 import { script } from "../settings/reader-settings";
 import { portableAyah } from "./quran-selection-copy";
-import { digits } from "./quran-surah-heading";
+import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { ayahNumber } from "./quran-study-data";
 
 export function verseEnding(verse: Row) {
-  return (
-    (script() === "body_warsh" && verse.body_warsh ? "" : "۝") +
-    digits(ayahNumber(verse.num))
-  );
+  return verseScriptEnding(ayahNumber(verse.num), verseField(verse));
 }
 
 export const verseField = (verse:Row) => verse[script()] ? script() : "body";
@@ -28,9 +25,7 @@ export function ArabicVerse(p: {
 }) {
   const field = () => verseField(p.verse);
   const tokens = createMemo(() => {
-    let body: string = p.verse[field()] || "";
-    if (field() === "body_indopak")
-      body = body.replace(/\s+(?:۝\S*|\S*[\uE000-\uF8FF]\S*)\s*$/u, "");
+    const body = verseScriptBody(p.verse[field()] || "", field());
     const words = (p.words || []).flatMap((word) =>
       word.text
         .trim()

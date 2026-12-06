@@ -47,7 +47,7 @@ test("phone Quran results retain canonical order, edition links and inline verse
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/quran?q=test&b=translations&limit=6");
+  await page.goto("/quran?q=test&b=translations&limit=6", { waitUntil: "networkidle" });
   const rail = page.getByRole("complementary", { name: "Search filters" });
   await rail.getByRole("button", { name: "Search filters" }).click();
   await expect(

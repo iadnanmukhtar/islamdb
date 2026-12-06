@@ -1,3 +1,4 @@
+import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { onSessionReady } from "./google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
 import { FeedbackMessage } from "../../shared/feedback-message";
@@ -241,9 +242,9 @@ export function Bookmarks() {
                 </h3>
                 <Show when={item.arabic}><div lang="ar" dir="rtl">{item.arabic}</div></Show>
                 <Show when={item.reference && item.reference !== item.label}><small>{item.reference}</small></Show>
-                <Show when={item.bodyAr}><p dir="rtl" lang="ar" class="bookmarks-ayah">{item.bodyAr}{" "}
+                <Show when={item.bodyAr}><p dir="rtl" lang="ar" class="bookmarks-ayah">{item.verse ? verseScriptBody(item.bodyAr!) : item.bodyAr}{" "}
                   <Show when={item.verse}>{verse => <AyahMarker reference={verse()} verseId={Number(item.key)}
-                    ending={"۝" + Number(verse().split(":")[1]).toLocaleString("ar-EG")}
+                    ending={verseScriptEnding(Number(verse().split(":")[1]))}
                     href={item.url || "/quran:" + verse()} openDialog={(ref, view) => openAyah(ref, view)} />}</Show>
                 </p></Show>
                 <Show when={item.body}><p>{item.body}</p></Show>

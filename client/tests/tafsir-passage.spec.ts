@@ -228,7 +228,7 @@ for (const width of [390, 1440]) {
 }
 
 test("Tafsir script changes load the selected typeface and display one verse ending", async ({ page }) => {
-  await page.goto("/quran/tafsir/mokhtasar/quran:2:143");
+  await page.goto("/quran/tafsir/mokhtasar/quran:2:143", { waitUntil: "networkidle" });
   const ayah = page.locator(".tafsir-source-ayahs a").first();
   const selector = page.locator('select:has(option[value="body_indopak"])').first();
   for (const [script, font, marker] of [

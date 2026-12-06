@@ -1,3 +1,4 @@
+import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { load, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
@@ -85,9 +86,12 @@ export function QuranShare(p: {
                 );
               const duplicate = seen.has(match.id);
               seen.add(match.id);
+              const scriptField = row[field] ? field : "body";
               return {
+                scriptField,
+                ending: verseScriptEnding(number, scriptField),
                 num: row.num,
-                body: row[field] || row.body,
+                body: verseScriptBody(row[scriptField] || "", scriptField),
                 portableArabic: portableAyah(row) || row.body,
                 body_en: duplicate
                   ? ""

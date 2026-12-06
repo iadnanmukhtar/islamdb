@@ -1,20 +1,22 @@
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
-import { Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { verseField, ArabicVerse } from "./quran-verse-words";
 
+import { ayahNumber } from "./quran-study-data";
+
 export function AyahHero(p: {
-  verse: Row;
-  words?: Row[];
+  verses: Row[];
+  words: Record<number, Row[]>;
   closeHref?: string;
   previousHref?: string | false | null;
   nextHref?: string | false | null;
   studyHref?: string;
   children: JSX.Element;
 }) {
-  const text = () => <ArabicVerse verse={p.verse} words={p.words} marker />;
+  const text = (verse: Row) => <ArabicVerse verse={verse} words={p.words[ayahNumber(verse.num)]} marker />;
   return <article class="reader-passage quran-study-hero">
     <nav class="quran-study-hero-navigation" aria-label="Ayah navigation">
       <Show when={p.closeHref}>{href => <a href={href()} aria-label="Close ayah study"><Icon name="x-lg" /></a>}</Show>
@@ -22,11 +24,16 @@ export function AyahHero(p: {
       <Show when={p.nextHref}>{href => <a href={href()} aria-label="Next ayah"><Icon name="chevron-right" /></a>}</Show>
     </nav>
     <div class="arabic" lang="ar" dir="rtl">
-      <InlineText block kind="ayah" id={p.verse.id} field={verseField(p.verse)}><Show when={p.studyHref} fallback={text()}>{href =>
-        <a class="quran-translations-ayah-link" href={href()} title={"View Quran " + p.verse.num}>{text()}</a>
-      }</Show></InlineText>
+      <For each={p.verses}>{(verse, index) => <>
+        {index() > 0 && " "}
+        <InlineText block kind="ayah" id={verse.id} field={verseField(verse)}>
+          <Show when={p.studyHref} fallback={text(verse)}>{href =>
+            <a class="quran-translations-ayah-link" href={href()} title={"View Quran " + verse.num}>{text(verse)}</a>
+          }</Show>
+        </InlineText>
+      </>}</For>
     </div>
-    <ContentEditor kind="ayah" id={p.verse.id} label={"ayah " + p.verse.num}/>
+    <For each={p.verses}>{verse => <ContentEditor kind="ayah" id={verse.id} label={"ayah " + verse.num}/>}</For>
     {p.children}
   </article>;
 }

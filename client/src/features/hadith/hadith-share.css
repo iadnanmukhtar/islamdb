@@ -275,6 +275,13 @@
 .hadith-share-quran .hadith-share-section[lang="ar"] .hadith-share-text {
   font-family: Hafs, Kitab, serif;
 }
+.hadith-share-quran [data-script="body_indopak"] { font-family: QuranIndoPak, serif; }
+.hadith-share-quran [data-script="body_warsh"] { font-family: QuranWarsh, serif; }
+.hadith-share-quran .quran-study-ending {
+  display: inline-block;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
 .hadith-share-english-only .hadith-share-section .hadith-share-text {
   font-size: calc(24px * var(--share-scale) * var(--share-en));
 }

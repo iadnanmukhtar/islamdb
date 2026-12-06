@@ -1,3 +1,4 @@
+import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { siteBrand } from "../../shared/site-brand";
 import { Show, createSignal, createEffect, on, onCleanup } from "solid-js";
 import { marked } from "marked";
@@ -86,11 +87,8 @@ export function RecordShare(p: {
     (p.item.verses || [])
       .map(
         (v: Row) =>
-          plainShareText(portable ? v.portableArabic : v.body) +
-          " ۝" +
-          String(v.num)
-            .split(":")[1]
-            .replace(/\d/g, (d) => String.fromCharCode(1632 + Number(d))),
+          verseScriptBody(plainShareText(portable ? v.portableArabic : v.body), portable ? "body" : v.scriptField) +
+          " " + verseScriptEnding(Number(v.num.split(":")[1]), portable ? "body" : v.scriptField),
       )
       .join(" ");
   const caption = () =>

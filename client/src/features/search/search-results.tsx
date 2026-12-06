@@ -17,7 +17,7 @@ import {
 } from "solid-js";
 import { json, type Row } from "../../shared/data";
 import { html } from "../../shared/text";
-import { verseEnding } from "../quran/quran-verse-words";
+import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import {
   LanguageColumns,
   type ColumnLanguage,
@@ -97,7 +97,7 @@ function SearchResult(p: {
       <For each={r.ayahs}>
         {(v: Row) => (
           <>
-            {v.text}{"\u00a0"}{verseEnding({ num: v.ref })}{" "}
+            {verseScriptBody(v.text)}{"\u00a0"}<span class="quran-ayah-end-marker" dir="rtl">{verseScriptEnding(Number(v.ref.split(":")[1]))}</span>{" "}
           </>
         )}
       </For>

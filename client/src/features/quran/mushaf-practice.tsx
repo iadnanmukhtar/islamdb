@@ -1,3 +1,4 @@
+import { verseScriptEnding } from "../../../../shared/verse-script";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource } from "../admin/reader-refresh";
 import { ContentEditor } from "../admin/content-editor";
@@ -709,8 +710,7 @@ export function MushafPage(p: {
                   const marker = !!Number(w.is_ayah_marker);
                   const label = () =>
                     marker
-                      ? (edition() === "warsh" ? "" : "۝") +
-                        Number(w.ayah).toLocaleString("ar-EG")
+                      ? verseScriptEnding(Number(w.ayah), edition() === "warsh" ? "body_warsh" : "body")
                       : token(w);
                   return (
                     <>
