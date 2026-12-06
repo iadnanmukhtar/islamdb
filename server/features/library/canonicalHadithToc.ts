@@ -1,3 +1,4 @@
+import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { textFields, sourceBookFields } from "../reader/fields.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import { decorateHadiths } from "../hadith/hadithNavigation.js";
@@ -141,7 +142,7 @@ export async function canonicalReadingPage(alias: string, topic: string, page: P
   const back = peers[index-1], ahead = peers[index+1];
   const previous = page.offset ? pageUrl(heading,Math.max(0,page.offset-page.size))
     : back ? pageUrl(back,Math.floor((back.count-1)/page.size)*page.size) : null;
-  return {...result, heading, chapter: trail[0], trail, contentsHref: "/" + encodeURIComponent(alias)
+  return {...result, canonicalTocRevision, heading, chapter: trail[0], trail, contentsHref: "/" + encodeURIComponent(alias)
     + "?view=canonical&topic=" + topic, outlineBase: "/books/" + encodeURIComponent(alias) + "/canonical-toc/reader-outline",
     offset: page.offset, pageSize: page.size, previous,
     previousTitle: (page.offset ? heading : back)?.title_en,

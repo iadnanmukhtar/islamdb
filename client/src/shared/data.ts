@@ -1,3 +1,4 @@
+import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
 import { readerBodyTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
 import { logFailure } from "../../../server/logFailure";
@@ -188,7 +189,7 @@ async function readPage(path: string): Promise<Row> {
     cached?.data.book?.type === "hadith" || /^\/pages\/quran:\d/.test(path);
   const tafsirPassage = /^\/pages\/quran\/tafsir\/[^/]+\/(?:quran:|\d)/.test(path);
   const currentTafsir = !tafsirPassage || (cached?.data.tafsirReader && cached.data.verses?.every((v: Row) => "body_ar_alt" in v)) || cached?.data.canonicalHref && !cached?.data.items;
-  const currentShape = (!cached?.data.trail || cached.data.itemOrder === "canonical") &&
+  const currentShape = (!cached?.data.trail || cached.data.canonicalTocRevision === canonicalTocRevision) &&
     !missingVirtualSource(cached?.data) && (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
     (!/^\/pages\/quran\/page\/\d+/.test(path) || cached?.data.words?.[0]?.passageTone != null);
   const current = currentTafsir && currentShape && cached &&

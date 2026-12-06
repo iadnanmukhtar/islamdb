@@ -1,10 +1,12 @@
 # Canonical hadith table of contents
 
-[Read the hierarchy](outline.md). The alternative index covers the native TOCs of 19 collections. Each source heading has one primary destination. A destination can be a broad subject when the source heading itself is broad. The Arabic and English source labels, original coordinates, and source order are available in the crosswalk.
+[Read the hierarchy](outline.md). The alternative index covers the native TOCs of 22 collections. Each source heading has one primary destination. A destination can be a broad subject when the source heading itself is broad. The Arabic and English source labels, original coordinates, and source order are available in the crosswalk.
 
 Arabic source headings govern topic names and assignments. Read a heading with its parent when a short term has several meanings. English titles serve as a secondary aid. Shared subjects have concise editorial Arabic labels, and the surah names in the tafsir branch follow Bukhari’s Arabic TOC, including its use of opening words as titles.
 
 The editorial passes grouped the source books by subject, compared their chapter and subsection headings, and revisited large or mixed groups. A subsection can have a different canonical parent from its source parent. For example, the Quran chapters within Muslim’s book of travel prayer map to Quran topics. Generic headings such as Mishkat’s repeated section labels ordinarily inherit their enclosing subject. The index expresses what can be inferred from headings alone.
+
+Each of the six pillars of iman and each of the five pillars of Islam has its own H1. Headings about several pillars together retain a general destination. Occasional supplications can map to a specific rite, and the daily remembrance chapter groups recurring times and settings across collections.
 
 ## Reading the data
 
@@ -20,7 +22,7 @@ The library API exposes three read-only views.
 
 Lulu Marjan follows Muslim’s canonical assignments by Arabic heading. Shortened titles and repeated labels are resolved using their surrounding headings. Its unqualified باب under صفات المنافقين وأحكامهم inherits the topic of Muslim’s corresponding book.
 
-Riyad, Mishkat and Lulu Marjan have their own mapped TOCs and are marked virtual in IslamDB. A virtual reference uses its collection’s mapped heading first, then the linked physical hadith’s mapped heading. An entry without either link appears under `unmapped`. In the shadow reader, each exact canonical topic forms one group. A parent’s own reports come first, followed by its descendants in TOC order. Within each group, physical entries retain source order and virtual entries retain virtual-number order.
+Riyad, Mishkat, Lulu Marjan, al-Mujtaba min ʿAmal al-Yawm wa-l-Laylah, al-Nawawi’s Adhkar and al-Nasai’s ʿAmal al-Yawm wa-l-Laylah have their own mapped TOCs and are marked virtual in IslamDB. A virtual reference uses its collection’s mapped heading first, then the linked physical hadith’s mapped heading. An entry without either link appears under `unmapped`. In the shadow reader, each exact canonical topic forms one group. A parent’s own reports come first, followed by its descendants in TOC order. Within each group, physical entries retain source order and virtual entries retain virtual-number order.
 
 Edition-specific findings are stored in the collection’s `books.properties.tocEditionNotes`, keyed by native TOC ID. The headings API and crosswalk include the note and its two source links. Search indexes the note with its local heading. The source Arabic title stays empty when the cited edition has no separate heading.
 
@@ -46,4 +48,4 @@ npx tsx scripts/check-hadith-toc.ts
 npx tsx scripts/check-hadith-toc.ts source-crosswalk.csv
 ```
 
-Review new or changed source headings before updating their assignments and source digest. The audit detects missing and obsolete mappings, duplicate assignments, invalid paths and changes to the source headings.
+Update the shared TOC revision when changing assignments or the hierarchy so cached reader pages use the revised model. Review new or changed source headings before updating their assignments and source digest. The audit detects missing and obsolete mappings, duplicate assignments, invalid paths and changes to the source headings.

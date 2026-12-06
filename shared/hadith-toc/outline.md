@@ -6,26 +6,6 @@ Faith and the unseen
 
 Faith and its branches
 
-### التوحيد وأسماء الله وصفاته
-
-Oneness of Allah and His attributes
-
-### الإيمان بالملائكة
-
-Angels
-
-### الإيمان بالكتب
-
-Revealed books
-
-### الإيمان بالرسل
-
-Belief in the messengers
-
-### القدر
-
-Divine decree
-
 ### الكفر والنفاق
 
 Disbelief and hypocrisy
@@ -34,25 +14,297 @@ Disbelief and hypocrisy
 
 The beginning of creation
 
-## اليوم الآخر
+# الإيمان بالله وتوحيده
 
-The Last Day
+Belief in Allah and His oneness
 
-### الفتن وأشراط الساعة
+# الإيمان بالملائكة
+
+Belief in the angels
+
+# الإيمان بالكتب المنزلة
+
+Belief in the revealed books
+
+# الإيمان بالرسل
+
+Belief in the messengers
+
+# الإيمان باليوم الآخر
+
+Belief in the Last Day
+
+## الفتن وأشراط الساعة
 
 Tribulations and signs of the Hour
 
-### البعث والحشر والحساب
+## البعث والحشر والحساب
 
 Resurrection, gathering and judgment
 
-### الجنة
+## الجنة
 
 Paradise
 
-### النار
+## النار
 
 Hellfire
+
+# الإيمان بالقدر خيره وشره
+
+Belief in divine decree
+
+# أركان الإسلام
+
+The pillars of Islam
+
+# الشهادتان
+
+The two testimonies of faith
+
+# الطهارة
+
+Purification
+
+## المياه والنجاسات وإزالتها
+
+Water, impurities and personal cleanliness
+
+### المياه
+
+Water used for purification
+
+### قضاء الحاجة والاستنجاء
+
+Relieving oneself and cleansing
+
+### خصال الفطرة والسواك
+
+Grooming and natural practices
+
+## الوضوء
+
+Wudu (minor ablution)
+
+### غسل أعضاء الوضوء ومسحها
+
+Washing and wiping the limbs
+
+### المسح على الخفين والجوربين
+
+Wiping over footwear
+
+### نواقض الوضوء
+
+What invalidates wudu
+
+## الغسل والتيمم
+
+Ritual bathing and dry ablution
+
+### الغسل
+
+Ritual bathing
+
+### التيمم
+
+Dry ablution
+
+## الحيض والاستحاضة والنفاس
+
+Menstruation and postpartum bleeding
+
+# الصلاة والمساجد
+
+Prayer and mosques
+
+## الصلاة المفروضة
+
+Prescribed prayer
+
+### سترة المصلي والمرور بين يديه
+
+The prayer barrier and passing before a worshipper
+
+### مواقيت الصلاة
+
+Times of prayer
+
+### الأذان والإقامة
+
+Call to prayer and iqamah
+
+### المساجد ومواضع الصلاة
+
+Mosques and places of prayer
+
+### استقبال القبلة
+
+Facing the qiblah
+
+### الإمامة وصلاة الجماعة
+
+Congregation and leadership in prayer
+
+### السهو في الصلاة وسجوده
+
+Forgetfulness and correction in prayer
+
+### صلاة المسافر
+
+Prayer while travelling
+
+### صلاة الخوف
+
+Prayer in danger
+
+## صفة الصلاة
+
+Performing the prayer
+
+### تكبيرة الإحرام والقيام ووضع اليدين
+
+Opening takbir, standing and placement of the hands
+
+### القراءة في الصلاة
+
+Quran recitation in prayer
+
+### الركوع والرفع منه
+
+Bowing and rising from bowing
+
+### السجود والجلوس بين السجدتين
+
+Prostration and sitting between prostrations
+
+### القعود الأخير والتشهد والتسليم
+
+The final sitting, tashahhud and taslim
+
+### الذكر دبر الصلاة
+
+Remembrance after prayer
+
+### القنوت في الصلاة
+
+Qunut in prayer
+
+## الجمعة والعيدان والاستسقاء والكسوف
+
+Prayers for particular occasions
+
+### صلاة الجمعة
+
+Friday prayer
+
+### صلاة العيدين
+
+The two Eid prayers
+
+### الاستسقاء
+
+Prayer for rain
+
+### صلاة الكسوف
+
+Eclipse prayer
+
+## صلاة التطوع وسجود التلاوة
+
+Voluntary worship and prostration
+
+### قيام الليل والوتر
+
+Night prayer and witr
+
+### قيام رمضان
+
+Ramadan night prayer
+
+### سجود التلاوة
+
+Prostration during Quran recitation
+
+# الزكاة والصدقة
+
+Zakah and charity
+
+## الأموال التي تجب فيها الزكاة وأنصبتها
+
+Assessable wealth and rates of zakah
+
+## مصارف الزكاة وقسمتها
+
+Recipients and distribution of zakah
+
+## زكاة الفطر
+
+Zakat al-fitr
+
+## صدقة التطوع
+
+Voluntary giving
+
+# الصيام
+
+Fasting and Ramadan
+
+## رؤية الهلال ودخول الشهر
+
+Moon sighting and the start of the month
+
+## السحور والفطر
+
+Predawn meals and breaking the fast
+
+## صوم التطوع والأيام المنهي عن صيامها
+
+Voluntary and prohibited fasts
+
+## قضاء الصوم والرخص في الفطر
+
+Missed fasts and concessions
+
+## ليلة القدر
+
+Laylat al-Qadr
+
+## الاعتكاف
+
+Seclusion in the mosque
+
+# الحج والعمرة
+
+Hajj and Umrah
+
+## رمي الجمار وأيام النحر
+
+Stoning and the days of sacrifice
+
+## العمرة
+
+Umrah
+
+## الإحرام ومحظوراته
+
+Ihram and its restrictions
+
+## الطواف والسعي
+
+Tawaf and sa‘i
+
+## عرفة ومزدلفة ومنى
+
+Arafah, Muzdalifah and Mina
+
+## الإحصار والفدية
+
+Prevented pilgrimage and compensation
+
+## حرما مكة والمدينة
+
+The sacred precincts of Makkah and Madinah
 
 # الوحي والعلم
 
@@ -558,250 +810,6 @@ Authors’ introductions and methods
 
 Parables and teaching by example
 
-# الطهارة
-
-Purification
-
-## المياه والنجاسات وإزالتها
-
-Water, impurities and personal cleanliness
-
-### المياه
-
-Water used for purification
-
-### قضاء الحاجة والاستنجاء
-
-Relieving oneself and cleansing
-
-### خصال الفطرة والسواك
-
-Grooming and natural practices
-
-## الوضوء
-
-Wudu (minor ablution)
-
-### غسل أعضاء الوضوء ومسحها
-
-Washing and wiping the limbs
-
-### المسح على الخفين والجوربين
-
-Wiping over footwear
-
-### نواقض الوضوء
-
-What invalidates wudu
-
-## الغسل والتيمم
-
-Ritual bathing and dry ablution
-
-### الغسل
-
-Ritual bathing
-
-### التيمم
-
-Dry ablution
-
-## الحيض والاستحاضة والنفاس
-
-Menstruation and postpartum bleeding
-
-# الصلاة والمساجد
-
-Prayer and mosques
-
-## الصلاة المفروضة
-
-Prescribed prayer
-
-### سترة المصلي والمرور بين يديه
-
-The prayer barrier and passing before a worshipper
-
-### مواقيت الصلاة
-
-Times of prayer
-
-### الأذان والإقامة
-
-Call to prayer and iqamah
-
-### المساجد ومواضع الصلاة
-
-Mosques and places of prayer
-
-### استقبال القبلة
-
-Facing the qiblah
-
-### الإمامة وصلاة الجماعة
-
-Congregation and leadership in prayer
-
-### السهو في الصلاة وسجوده
-
-Forgetfulness and correction in prayer
-
-### صلاة المسافر
-
-Prayer while travelling
-
-### صلاة الخوف
-
-Prayer in danger
-
-## صفة الصلاة
-
-Performing the prayer
-
-### تكبيرة الإحرام والقيام ووضع اليدين
-
-Opening takbir, standing and placement of the hands
-
-### القراءة في الصلاة
-
-Quran recitation in prayer
-
-### الركوع والرفع منه
-
-Bowing and rising from bowing
-
-### السجود والجلوس بين السجدتين
-
-Prostration and sitting between prostrations
-
-### القعود الأخير والتشهد والتسليم
-
-The final sitting, tashahhud and taslim
-
-### الذكر دبر الصلاة
-
-Remembrance after prayer
-
-## الجمعة والعيدان والاستسقاء والكسوف
-
-Prayers for particular occasions
-
-### صلاة الجمعة
-
-Friday prayer
-
-### صلاة العيدين
-
-The two Eid prayers
-
-### الاستسقاء
-
-Prayer for rain
-
-### صلاة الكسوف
-
-Eclipse prayer
-
-## صلاة التطوع وسجود التلاوة
-
-Voluntary worship and prostration
-
-### قيام الليل والوتر
-
-Night prayer and witr
-
-### قيام رمضان
-
-Ramadan night prayer
-
-### سجود التلاوة
-
-Prostration during Quran recitation
-
-# الزكاة والصيام والمناسك
-
-Charity, fasting and pilgrimage
-
-## الزكاة والصدقة
-
-Zakah and voluntary charity
-
-### الأموال التي تجب فيها الزكاة وأنصبتها
-
-Assessable wealth and rates of zakah
-
-### مصارف الزكاة وقسمتها
-
-Recipients and distribution of zakah
-
-### زكاة الفطر
-
-Zakat al-fitr
-
-### صدقة التطوع
-
-Voluntary giving
-
-## الصيام
-
-Fasting and Ramadan
-
-### رؤية الهلال ودخول الشهر
-
-Moon sighting and the start of the month
-
-### السحور والفطر
-
-Predawn meals and breaking the fast
-
-### صوم التطوع والأيام المنهي عن صيامها
-
-Voluntary and prohibited fasts
-
-### قضاء الصوم والرخص في الفطر
-
-Missed fasts and concessions
-
-### ليلة القدر
-
-Laylat al-Qadr
-
-### الاعتكاف
-
-Seclusion in the mosque
-
-## الحج والعمرة
-
-Hajj and Umrah
-
-### رمي الجمار وأيام النحر
-
-Stoning and the days of sacrifice
-
-### العمرة
-
-Umrah
-
-### الإحرام ومحظوراته
-
-Ihram and its restrictions
-
-### الطواف والسعي
-
-Tawaf and sa‘i
-
-### عرفة ومزدلفة ومنى
-
-Arafah, Muzdalifah and Mina
-
-### الإحصار والفدية
-
-Prevented pilgrimage and compensation
-
-### حرما مكة والمدينة
-
-The sacred precincts of Makkah and Madinah
-
 # الأسرة وحقوق الأهل
 
 Family and household rights
@@ -1254,6 +1262,10 @@ Company and gatherings
 
 Kind treatment of animals
 
+### العطاس والتشميت والتثاؤب
+
+Sneezing, responding to a sneeze and yawning
+
 ## الكلام وآدابه
 
 Speech and expression
@@ -1274,6 +1286,26 @@ Names and forms of address
 
 Poetry and correspondence
 
+# أذكار اليوم والليلة
+
+Remembrance by day and night
+
+## أذكار الصباح والمساء
+
+Morning and evening remembrance
+
+## أذكار النوم والاستيقاظ
+
+Remembrance at bedtime and on waking
+
+## الذكر في البيت والطريق والسوق
+
+Remembrance at home, on the road and in the market
+
+## الذكر عند الرياح والمطر وآيات السماء
+
+Remembrance during wind, rain and signs in the sky
+
 # الذكر وأعمال القلوب
 
 Remembrance and the inner life
@@ -1293,6 +1325,18 @@ Invoking blessings on the Prophet ﷺ
 ### الحمد والشكر
 
 Praise and gratitude
+
+### دعاء الكرب والشدة
+
+Supplication in distress and hardship
+
+### دعاء الاستخارة
+
+Seeking guidance through istikharah
+
+### فضل الذكر والتسبيح والتهليل
+
+Merits of remembrance, tasbih and tahlil
 
 ## الرقاق وأعمال القلوب
 
