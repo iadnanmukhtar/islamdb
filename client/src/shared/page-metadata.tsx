@@ -9,11 +9,19 @@ import MarkdownIt from "markdown-it";
 import sanitize from "sanitize-html";
 
 const markdown = new MarkdownIt({ html: true });
+export function renderedText(markup: string, onImage?: (src: string) => void) {
+  return sanitize(markup.replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, " "), {
+    allowedTags: [], allowedAttributes: {},
+    ...(onImage && { transformTags: { img: (tagName, attribs) => {
+      if (attribs.src) onImage(attribs.src);
+      return { tagName, attribs };
+    } } }),
+  }).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+}
+
 export function excerpt(value: string, limit = 360) {
   const markup = markdown.render(value.replace(/^\[\^[^\]]+\]:.*(?:\n[ \t]+.*)*/gm, "").replace(/\[\^[^\]]+\]/g, ""));
-  const plain = sanitize(markup.replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, " "), {
-    allowedTags: [], allowedAttributes: {},
-  }).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const plain = renderedText(markup);
   const chars = Array.from(plain);
   return chars.length > limit ? chars.slice(0, limit).join("").replace(/\s+\S*$/, "") + "…" : plain;
 }

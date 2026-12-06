@@ -1,5 +1,5 @@
 import { OverflowMenu } from "../../shared/overflow-menu";
-import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
+import { PageMetadata, latestRevision, PageUpdated, renderedText } from "../../shared/page-metadata";
 import { FormattedBody } from "../../shared/formatted-body";
 import { DiscussionDisclosure } from "../discussion/discussion";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
@@ -180,12 +180,23 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
   const articleCover = r.coverUrl || "/static/img/pearls_of_the_deep.jpg";
   const previewImage = article ? articleCover : r.coverUrl || r.social?.cover;
   const title = r.title || r.shareTitle || "Community post";
+  const authorUrl = author.handle ? "/community/@" + encodeURIComponent(author.handle) : undefined;
+  const forumPost = !article && !r.blogCommentSlug;
+  const images = new Set<string>();
+  function addPostImage(src: string) {
+    const url = mediaUrl(src);
+    if (url && /^(?:https?:\/\/|\/(?!\/))/i.test(url)) images.add(url);
+  }
+  if (forumPost && r.coverUrl) addPostImage(r.coverUrl);
+  const postText = forumPost ? renderedText(r.html || "", addPostImage) : undefined;
   return (
     <WallReactionsProvider>
       <main class="community-wall-page community-reading-page">
-        <PageMetadata entity={{ "@type": r.blogCommentSlug ? "BlogPosting" : article ? "Article" : "SocialMediaPosting",
+        <PageMetadata entity={forumPost && !postText && !images.size ? undefined : { "@type": r.blogCommentSlug ? "BlogPosting" : article ? "Article" : "SocialMediaPosting",
+          ...(forumPost && { url: r.url, text: postText || undefined,
+            image: images.size ? Array.from(images, url => ({ "@type": "ImageObject", url })) : undefined }),
           headline: title, author: author.name ? { "@type": "Person", name: author.name,
-            "@id": author.handle ? "/community/@" + encodeURIComponent(author.handle) + "#person" : undefined } : undefined,
+            url: authorUrl, "@id": authorUrl && authorUrl + "#person" } : undefined,
           datePublished: latestRevision([r.publishedAt]), dateModified: latestRevision([r.publicUpdatedAt, r.publishedAt]) }}
           title={r.blogCommentSlug ? "Pearls | " + title + (author.name ? " — " + author.name : "") : r.social?.title_en || title}
           description={r.blogCommentSlug ? r.subtitle || r.excerpt || title : r.social?.description_en || r.subtitle || r.excerpt || title}
