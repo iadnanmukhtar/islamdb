@@ -71,3 +71,33 @@ test("finished responses and warm hits can return while eviction is blocked, eve
   }
   assert.equal(await cacheCorpus(directory, ["html", 3], async () => 4), 4);
 });
+
+test("a queued writer gets its lock-wait budget when it reaches SQLite", async t => {
+  const {openCorpus} = await import("../server/http/corpusStore.js");
+  const {default: sqlite3} = await import("sqlite3");
+  const dir = await mkdtemp(join(tmpdir(), "reader-lock-queue-"));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const store = await openCorpus(dir);
+  const peer = new sqlite3.Database(join(dir, "reader.sqlite"));
+  const exec = (sql: string) => new Promise<void>((resolve, reject) =>
+    peer.exec(sql, error => error ? reject(error) : resolve()));
+  await exec("BEGIN IMMEDIATE");
+  const clock = performance.now.bind(performance);
+  let elapsed = 0;
+  t.mock.method(performance, "now", () => clock() + elapsed);
+  try {
+    // Both writes queue in this turn. Simulate a long wait before either
+    // reaches the writer connection, followed by a short real peer lock.
+    const results = Promise.allSettled([
+      store.write("UPDATE reader_state SET generation=generation+1"),
+      store.transaction(write => write("UPDATE reader_state SET generation=generation+1")),
+    ]);
+    elapsed = 21_000;
+    await new Promise(resolve => setTimeout(resolve, 200));
+    await exec("COMMIT");
+    assert.deepEqual((await results).map(result => result.status), ["fulfilled", "fulfilled"]);
+    assert.equal((await store.read("SELECT generation FROM reader_state"))?.generation, 3);
+  } finally {
+    await new Promise<void>(resolve => peer.close(() => resolve()));
+  }
+});

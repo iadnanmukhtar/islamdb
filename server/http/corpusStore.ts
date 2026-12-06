@@ -17,7 +17,8 @@ type Entry = {
 type DB = sqlite3.Database;
 // WAL permits a single writer across API and reader processes. Back off outside
 // SQLite so a transient lock doesn't occupy a libuv thread for the whole wait.
-async function retryBusy<T>(operation: () => Promise<T>, deadline = performance.now() + 20_000): Promise<T> {
+async function retryBusy<T>(operation: () => Promise<T>): Promise<T> {
+  const deadline = performance.now() + 20_000;
   let backoff = 25;
   for (;;) {
     try {
@@ -30,15 +31,15 @@ async function retryBusy<T>(operation: () => Promise<T>, deadline = performance.
   }
 }
 
-function allRows<Row>(db: DB, sql: string, args: unknown[], deadline?: number) {
+function allRows<Row>(db: DB, sql: string, args: unknown[]) {
   return retryBusy(() => new Promise<Row[]>((resolve, reject) =>
     // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
     // cursor (and its write transaction) open until asynchronous finalization.
     db.all<Row>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows))),
-  ), deadline);
+  ));
 }
-async function statement<Row = Entry>(db: DB, sql: string, args: unknown[] = [], deadline?: number): Promise<Row | undefined> {
-  return (await allRows<Row>(db, sql, args, deadline))[0];
+async function statement<Row = Entry>(db: DB, sql: string, args: unknown[] = []): Promise<Row | undefined> {
+  return (await allRows<Row>(db, sql, args))[0];
 }
 async function open(directory: string) {
   await mkdir(directory, { recursive: true });
@@ -53,7 +54,9 @@ async function open(directory: string) {
   });
   db.serialize();
   try {
-    db.configure("busyTimeout", 0);
+    // Catch short peer transactions inside SQLite before backing off in JS.
+    // Only the head of this process's write queue can occupy a worker here.
+    db.configure("busyTimeout", 100);
     // Let SQLite reclaim oversized WAL files on its next normal reset without
     // forcing a checkpoint while readers are active.
     await statement(db, "PRAGMA journal_size_limit=67108864");
@@ -127,9 +130,8 @@ async function open(directory: string) {
     // All commands on this connection, including single writes, must queue
     // behind a transaction until it commits or rolls back.
     let lastWrite: Promise<void> = Promise.resolve();
-    function enqueue<T>(work: (deadline: number) => Promise<T>) {
-      const deadline = performance.now() + 20_000;
-      const result = lastWrite.then(() => work(deadline));
+    function enqueue<T>(work: () => Promise<T>) {
+      const result = lastWrite.then(work);
       lastWrite = result.then(() => {}, () => {});
       return result;
     }
@@ -137,9 +139,9 @@ async function open(directory: string) {
     return {
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
-      write: (sql: string, args: unknown[] = []) => enqueue(deadline => statement(db, sql, args, deadline)),
-      transaction: <T>(work: (execute: typeof write) => Promise<T>) => enqueue(async deadline => {
-        await statement(db, "BEGIN IMMEDIATE", [], deadline);
+      write: (sql: string, args: unknown[] = []) => enqueue(() => write(sql, args)),
+      transaction: <T>(work: (execute: typeof write) => Promise<T>) => enqueue(async () => {
+        await write("BEGIN IMMEDIATE");
         try {
           const result = await work(write);
           await write("COMMIT");
