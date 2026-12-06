@@ -24,7 +24,7 @@ const bookFields =
 const languageFields = "h.title,h.title_en,h.chain,h.chain_en,h.body,h.body_en";
 const fields: Record<string, string> = {
   record: `h.id,${languageFields},h.footnote,h.footnote_en,h.num,h.numInChapter,h.h1,h.h2,h.h3,${bookFields}`,
-  virtual: `h.id,${languageFields},v.note footnote,v.note_en footnote_en,v.num,v.numInChapter,v.h1,v.h2,v.h3,${bookFields}`,
+  virtual: `h.id,v.id virtualId,${languageFields},v.note footnote,v.note_en footnote_en,v.num,v.numInChapter,v.h1,v.h2,v.h3,${bookFields}`,
   commentary: `c.id,c.text,c.text_en,c.surah,c.ayahFrom,c.ayahTo,b.alias commentary_alias,
     b.type commentary_type,b.lang commentary_lang,b.name commentary_name,b.name_en commentary_name_en,
     b.author commentary_author,b.author_en commentary_author_en`,

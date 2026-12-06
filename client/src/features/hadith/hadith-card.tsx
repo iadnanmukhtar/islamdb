@@ -1,10 +1,10 @@
+import { CanonicalLocation, SourceLocation } from "./canonical-location";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor, editorEnabled } from "../admin/content-editor";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { type Row } from "../../shared/data";
-import { chapterNumber } from "../reader/book-heading-number";
 import { FormattedBody } from "../../shared/formatted-body";
 import { PassageField } from "../reader/passage-text";
 import { ReadingActions } from "../reader/reading-actions";
@@ -31,6 +31,7 @@ export function HadithCard(p: {
   grades?: Row[];
   also?: Row[];
   context?: Row[];
+  canonicalBook?: Row;
 }) {
   const [only, setOnly] = createSignal<ColumnLanguage>();
   const language = () => p.chapter ? p.sectionLanguage : only();
@@ -173,32 +174,11 @@ export function HadithCard(p: {
               </small>
             )}
           </For>
-          <Show when={p.context?.length}>
-            <div class="reminder-context">
-              §{" "}
-              <For each={p.context?.filter(h => p.reminder || p.full || h["title" + suffix]).slice().reverse()}>
-                {(heading, index) => {
-                  const title = () =>
-                    heading["title" + suffix] ||
-                    (heading.level === 1 ? "Chapter" : "Section");
-                  const short = () =>
-                    (p.reminder || p.full) && title().length > 30
-                      ? title()
-                          .slice(0, 29)
-                          .replace(/\s+\S*$/, "") + "..."
-                      : title();
-                  return (
-                    <>
-                      {index() > 0 && (arabic ? " في " : " in ")}
-                      <a href={heading.href || "/" + p.book.alias + "/" + chapterNumber(heading).join("/")} title={title()}>
-                        {short()}
-                      </a>
-                    </>
-                  );
-                }}
-              </For>
-            </div>
+          <Show when={p.context?.length && !(p.context[0].topic && r().canonicalPath?.length)}>
+            <SourceLocation class="reminder-context" book={p.book} arabic={arabic} shorten={p.reminder || p.full}
+              showBook={!historyBook()} headings={p.context!.filter(h => p.reminder || p.full || h["title" + suffix]).slice().reverse()} />
           </Show>
+          <CanonicalLocation path={r().canonicalPath} book={p.canonicalBook || p.book} arabic={arabic} />
           <Show when={!arabic && alsoIn().length}>
             <small>
               also in:{" "}
@@ -274,7 +254,7 @@ export function HadithCard(p: {
   );
   return (
     <article
-      id={p.chapter ? num().replace(/:/g, "-") : undefined}
+      id={p.chapter ? (p.canonicalBook ? ref() : num()).replace(/:/g, "-") : undefined}
       data-similar-pair={p.similarParentId ? p.similarParentId + "-" + r().id : undefined}
       data-reading-heading={p.chapter ? r().canonicalHeadingId : undefined}
       class="hadith-record"

@@ -30,9 +30,9 @@ export async function bookCatalog(collection: string) {
             ? tafsir.catalogOrder(await tafsir.visibleTafsirs())
             : await rows(
                 `SELECT b.id,b.alias,b.type,b.name,b.name_en,b.shortName_en,b.shortName,b.authorShortName_en,b.authorShortName,b.author_en,b.author,b.properties,b.title_en,b.title,b.lang,b.size,b.death,b.published_year,b.publisher,b.description,
-                CASE WHEN b.virtual=1 THEN EXISTS(SELECT 1 FROM v_hadiths_virtual_snapshot v WHERE v.book_id=b.id AND NULLIF(TRIM(v.body_en),'') IS NOT NULL)
+                CASE WHEN b.alias='index' THEN 1 WHEN b.virtual=1 THEN EXISTS(SELECT 1 FROM v_hadiths_virtual_snapshot v WHERE v.book_id=b.id AND NULLIF(TRIM(v.body_en),'') IS NOT NULL)
                   ELSE EXISTS(SELECT 1 FROM hadiths h WHERE h.bookId=b.id AND NULLIF(TRIM(h.body_en),'') IS NOT NULL) END hasEnglish,
-                CASE WHEN b.virtual=1 THEN EXISTS(SELECT 1 FROM v_hadiths_virtual_snapshot v WHERE v.book_id=b.id AND NULLIF(TRIM(v.body),'') IS NOT NULL)
+                CASE WHEN b.alias='index' THEN 1 WHEN b.virtual=1 THEN EXISTS(SELECT 1 FROM v_hadiths_virtual_snapshot v WHERE v.book_id=b.id AND NULLIF(TRIM(v.body),'') IS NOT NULL)
                   ELSE EXISTS(SELECT 1 FROM hadiths h WHERE h.bookId=b.id AND NULLIF(TRIM(h.body),'') IS NOT NULL) END hasArabic
                 FROM books b WHERE b.hidden=0 AND b.type=? AND b.alias<>'quran' ORDER BY b.ordinal,b.id`,
                 [type],

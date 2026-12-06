@@ -2,6 +2,7 @@ import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
+import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { bookIntro, readingHeading, sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { headingFields, sourceBookFields, textFields } from "./fields.js";
@@ -79,6 +80,21 @@ export async function contents(
       ),
     };
   }
+  if (owner.alias === "index") {
+    const canonicalHeadings = await canonicalReaderHeadings(alias);
+    if (parts.length) {
+      const code = parts.map(Number).join(".");
+      return {canonicalHref: required(canonicalHeadings.find(h => h.code === code)).href};
+    }
+    const chapters = selectCanonicalHeadings(canonicalHeadings);
+    const [details] = await rows("SELECT title,title_en,description,size FROM books WHERE id=?", [owner.id]);
+    const end = page.offset + page.size;
+    return {
+      book: {...owner, ...details, total: chapters.reduce((total, h) => total + h.count, 0)},
+      headings: {items: chapters.slice(page.offset, end), nextOffset: end < chapters.length ? end : null},
+      canonicalHeadings, introductions: [], introduction: null,
+    };
+  }
   const where = [
     "t.bookId=?",
     "t.quran_subdivision IS NULL",
@@ -109,7 +125,7 @@ export async function contents(
       [owner.id],
     );
     if (introductions[0] && ["hadith","sharh"].includes(owner.type)) renderPassageFields(introductions[0], ["intro"]);
-    const details = ["hadith", "sirah"].includes(owner.type)
+    const details: Record<string, unknown> = ["hadith", "sirah"].includes(owner.type)
       ? (
           await rows(
             `SELECT b.title,b.title_en,b.author,b.author_en,b.size,b.death,b.publisher,b.published_year,b.description,b.aqidah,(SELECT COUNT(*) FROM ${owner.virtual ? "hadiths_virtual" : "hadiths"} h WHERE h.bookId=b.id) total FROM books b WHERE b.id=?`,

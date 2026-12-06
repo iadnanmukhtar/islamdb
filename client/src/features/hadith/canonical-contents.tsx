@@ -6,7 +6,7 @@ import { normalizeContentFilter } from "../quran/quran-toc";
 import type { ColumnLanguage } from "./language-columns";
 import "./canonical-contents.css";
 
-export const topicHref = (alias: string, id: string) => "/" + encodeURIComponent(alias) + "/canonical/" + encodeURIComponent(id);
+import { topicHref } from "./canonical-location";
 export function canonicalMatches(topics: Row[], term: string) {
   if (!term) return topics;
   const matches = topics.filter(t => normalizeContentFilter([t.code,t.title,t.title_en].join(" ")).includes(term));

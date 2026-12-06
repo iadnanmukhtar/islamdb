@@ -107,7 +107,7 @@ export async function randomReading() {
     "SELECT MIN(id) AS firstId, MAX(id) AS lastId FROM hadiths",
   );
   if (bounds.firstId == null) return null;
-  const sql = `SELECT b.alias,b.shortName_en AS bookName,b.shortName,h.bookId,h.h1,h.h2,h.id,h.gradeId,h.title,h.books,h.remark,h.num,h.likes,h.commented,h.footnote_en,h.footnote,h.title_en,h.chain,h.chain_en,h.body,h.body_en,h.body_ar_alt
+  const sql = `SELECT b.alias,b.name,b.name_en,b.shortName_en AS bookName,b.shortName,h.bookId,h.h1,h.h2,h.id,h.gradeId,h.title,h.books,h.remark,h.num,h.likes,h.commented,h.footnote_en,h.footnote,h.title_en,h.chain,h.chain_en,h.body,h.body_en,h.body_ar_alt
     FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND (b.type='hadith' OR (b.alias='quran' AND h.remark=2)) AND TRIM(h.books)<>''
     AND h.num IS NOT NULL AND TRIM(h.body)<>'' AND TRIM(h.body_en)<>''`;
   // Sampling exact primary keys avoids scanning large gaps and favoring their successors.
@@ -145,7 +145,7 @@ export async function bookReminder(alias: string) {
   const members = owner.virtual ? "hadiths_virtual" : "hadiths";
   const identifier = owner.virtual ? "hadithId" : "id";
   const [item] = await rows(
-    `SELECT ${textFields},h.books,h.remark,b.alias,b.type,b.shortName,b.shortName_en
+    `SELECT ${textFields},h.books,h.remark,b.alias,b.type,b.name,b.name_en,b.shortName,b.shortName_en
      FROM (SELECT ${identifier} id FROM ${members} WHERE bookId=? AND num IS NOT NULL AND num<>'' ORDER BY RAND() LIMIT 1) chosen
      JOIN hadiths h ON h.id=chosen.id JOIN books b ON b.id=h.bookId AND b.hidden=0`,
     [owner.id],

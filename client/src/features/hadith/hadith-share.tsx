@@ -1,3 +1,4 @@
+import { CanonicalLocation, SourceLocation } from "./canonical-location";
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { siteBrand } from "../../shared/site-brand";
 import { arabicHadithNumber as digits } from "./hadith-number";
@@ -839,7 +840,11 @@ export function HadithShare(p: {
                       " (" + grade()?.shortName_en + ")"}
                   </div>
                 </Show>
-                <div class="hadith-share-location" contentEditable={editing()}>{sourceTitle()}</div>
+                <div class="hadith-share-location" contentEditable={editing()}><Show when={!quran() && p.book.type !== "sirah"} fallback={sourceTitle()}>
+                  <SourceLocation book={p.book} headings={headings().filter(h => !h.topic).slice().reverse()} arabic={false} shorten />
+                </Show></div>
+                <Show when={en()}><CanonicalLocation path={item().canonicalPath} book={p.book} arabic={false} /></Show>
+                <Show when={ar()}><CanonicalLocation path={item().canonicalPath} book={p.book} arabic /></Show>
               </div>
               <div class="hadith-share-brand">
                 <span class="hadith-share-site" contentEditable={editing()}>

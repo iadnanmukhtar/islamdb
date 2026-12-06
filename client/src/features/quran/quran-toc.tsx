@@ -1,3 +1,4 @@
+import { BookContentsTabs } from "../reader/book-contents-tabs";
 import { readerResource } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
@@ -166,22 +167,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
     },
     MobileSearch: () => <div class="d-lg-none" data-toc-mobile-tools>{search()}</div>,
     Contents: () => <>
-      <ul class="nav ux-view-selector mb-3" id="quran-toc-view-tabs" role="tablist"
-        onKeyDown={e => {
-          const index = keys.indexOf(mode());
-          const targets: Record<string, number> = { ArrowRight: (index + 1) % keys.length,
-            ArrowLeft: (index + keys.length - 1) % keys.length, Home: 0, End: keys.length - 1 };
-          if (!(e.key in targets)) return;
-          e.preventDefault();
-          const next = keys[targets[e.key]];
-          setMode(next);
-          document.getElementById("toc-tab-" + next)?.focus();
-        }} aria-label="Contents views">
-        <For each={keys}>{key => <li class="nav-item" role="presentation">
-          <button type="button" class="ux-view-option" classList={{active: mode() === key}} role="tab" id={"toc-tab-" + key} aria-controls={"toc-view-" + key} aria-selected={mode() === key} tabIndex={mode() === key ? 0 : -1}
-            onClick={() => { setMode(key); }}>{modes[key]}</button>
-        </li>}</For>
-      </ul>
+      <BookContentsTabs id="quran-toc-view-tabs" labels={modes} selected={mode()} onSelect={setMode} />
       <Show when={!commentary}><div class="d-lg-none" data-toc-mobile-tools>{search()}</div></Show>
       <section role="tabpanel" aria-labelledby={"toc-tab-" + mode()} id={"toc-view-" + mode()}>
         <h2 class="ux-section-title">{modes[mode()]}</h2>

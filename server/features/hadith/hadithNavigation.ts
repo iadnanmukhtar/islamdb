@@ -1,3 +1,4 @@
+import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import utils from "../reader/services/Utils.js";
 import hdithMetadata from "./services/HdithMetadata.js";
 import { gradeDocumentId, indexedGradeFields } from "./gradeIndex.js";
@@ -9,6 +10,27 @@ export function headingPath(alias: string, row: Record<string, any>) {
     .map((v) => utils.formatHadithHeadingNumber(v));
   return "/" + alias + "/" + parts.join("/");
 }
+export async function attachOriginalSections(items: Record<string, any>[], owner?: {alias: string; virtual?: number | boolean}) {
+  const table = owner?.virtual ? "hadiths_virtual" : "hadiths";
+  const byId = new Map(items.map(item => [String(item.virtualId ?? item.id), item]));
+  for (const item of items) item.originalSections = [];
+  if (!byId.size) return;
+  const headings = await rows(
+    `SELECT e.id entryId,t.level,t.h1,t.h2,t.h3,t.title,t.title_en
+       FROM ${table} e LEFT JOIN toc leaf ON leaf.id=e.tocId AND leaf.bookId=e.bookId
+       JOIN toc t ON t.bookId=e.bookId AND t.h1=COALESCE(leaf.h1,e.h1)
+        AND (leaf.id IS NULL OR t.level<leaf.level OR t.id=leaf.id)
+        AND (t.level=1 OR (t.h2=COALESCE(leaf.h2,e.h2) AND
+             (t.level=2 OR t.h3=COALESCE(leaf.h3,e.h3))))
+      WHERE e.id IN (${[...byId.keys()].map(() => "?").join(",")})
+      ORDER BY e.id,t.level,t.ordinal,t.id`, [...byId.keys()]);
+  for (const {entryId, ...heading} of headings) {
+    const item = byId.get(String(entryId))!;
+    const alias = owner?.alias ?? item.originBook?.alias ?? item.alias;
+    item.originalSections.push({...heading, href: headingPath(alias, heading)});
+  }
+}
+
 export async function hadithOutline(alias: string, chapter?: string) {
   const [book] = await rows(
     "SELECT b.id,b.type,b.virtual FROM books b WHERE alias=? AND type IN ('hadith','sirah') AND hidden=0",
@@ -152,6 +174,7 @@ export async function decorateHadiths(items: Record<string, any>[], known = new 
       `SELECT v.hadithId,v.num,b.alias,b.shortName_en FROM hadiths_virtual v JOIN books b ON b.id=v.bookId WHERE b.hidden=0 AND v.hadithId IN (${slots}) ORDER BY b.ordinal,v.ordinal`,
       ids,
     ),
+    attachCanonicalPaths(items),
   ]);
   for (const item of items) {
     const primary = grades.get(String(item.id));

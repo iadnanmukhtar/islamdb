@@ -1,3 +1,4 @@
+import { CanonicalLocation, SourceLocation } from "./canonical-location";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
@@ -331,8 +332,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                       >
                         <For each={["en", "ar"]}>
                           {(lang) => {
-                            const ar = lang === "ar",
-                              suffix = ar ? "" : "_en";
+                            const ar = lang === "ar";
                             return (
                               <div lang={lang} dir={ar ? "rtl" : "ltr"}>
                                 <a href={r.href || "/" + r.alias + ":" + r.num}>
@@ -344,21 +344,8 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                                       : r.alias + ":" + r.num}
                                   </strong>
                                 </a>
-                                <div>
-                                  <For each={r.context}>
-                                    {(h, i) => (
-                                      <>
-                                        {i() ? (ar ? " في " : " in ") : "§ "}
-                                        <a
-                                          href={h.href}
-                                          title={h["title" + suffix]}
-                                        >
-                                          {h["title" + suffix]}
-                                        </a>
-                                      </>
-                                    )}
-                                  </For>
-                                </div>
+                                <SourceLocation headings={r.context} book={r} arabic={ar} />
+                                <CanonicalLocation path={r.canonicalPath} book={r} arabic={ar} />
                               </div>
                             );
                           }}
@@ -378,7 +365,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                         </For>
                       </details>
                     ) : id === "similar" ? (
-                      <HadithCard similar similarParentId={d().item.id} book={r} item={r} />
+                      <HadithCard similar similarParentId={d().item.id} book={r} item={r} context={r.originalSections} />
                     ) : (
                       <Explanation
                         entry={r}

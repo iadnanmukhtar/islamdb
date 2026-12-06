@@ -1,3 +1,4 @@
+import { BookContentsTabs } from "../reader/book-contents-tabs";
 import { PassageField } from "../reader/passage-text";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource } from "../admin/reader-refresh";
@@ -23,7 +24,7 @@ import {
   onCleanup,
   createEffect,
 } from "solid-js";
-import { useBeforeLeave, useLocation } from "@solidjs/router";
+import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import { load, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { BookCollectionNav } from "../library/book-collection-nav";
@@ -32,7 +33,8 @@ import { normalizeContentFilter } from "../quran/quran-toc";
 import { publishBookPagination } from "../reader/book-pagination";
 import { BookDetails } from "./book-details";
 import { LanguageColumns, type ColumnLanguage } from "./language-columns";
-import { CanonicalOutline, canonicalMatches, topicHref } from "./canonical-contents";
+import { topicHref } from "./canonical-location";
+import { CanonicalOutline, canonicalMatches } from "./canonical-contents";
 
 const matches = (r: Row, term: string) =>
   normalizeContentFilter(
@@ -70,12 +72,17 @@ function BookContents(p: { data: Row }) {
   const book = p.data.book,
     collection = book.type === "sirah" ? "history" : "hadith";
   const base = "/reader/hadith/" + encodeURIComponent(book.alias) + "/outline";
-  const [roots, { refetch: reloadRoots }] = readerResource(() => base, readOutline,
+  const indexBook = book.alias === "index";
+  const [roots, { refetch: reloadRoots }] = readerResource(() => !indexBook && base, readOutline,
   );
   const loc = useLocation();
-  const [canonical] = readerResource(() => book.type === "hadith" && "/books/" + encodeURIComponent(book.alias) + "/canonical-toc/outline", load);
-  const topics = (): Row[] => canonical()?.topics || [];
-  const alternate = () => topics().length > 0 && new URLSearchParams(loc.search).get("view") === "canonical";
+  const navigate = useNavigate();
+  const [canonical] = readerResource(() => !indexBook && book.type === "hadith" && "/books/" + encodeURIComponent(book.alias) + "/canonical-toc/outline", load);
+  const topics = createMemo<Row[]>(() => indexBook
+    ? (p.data.canonicalHeadings || []).map((h: Row) => ({...h, id: h.topic}))
+    : canonical()?.topics || []);
+  const alternate = () => topics().length > 0 && (book.alias === "index" || new URLSearchParams(loc.search).get("view") === "canonical");
+  const view = () => alternate() ? "canonical" : "original";
   const chapters = (): Row[] => roots()?.items || [];
   const [filter, setFilter] = createSignal(""),
     [expanded, setExpanded] = createSignal<number[]>([]);
@@ -313,18 +320,21 @@ function BookContents(p: { data: Row }) {
             onExpandedChange={setDetails}
             start={alternate() ? topicHref(book.alias, topics()[0].id) : chapters().find((chapter) => chapter.start)?.href}
           />
-          <Show when={topics().length}><nav class="nav ux-view-selector mb-3" aria-label="Table of contents">
-            <For each={["Original","Canonical"]}>{label => <a class="ux-view-option" classList={{active: alternate() === (label === "Canonical")}}
-              aria-current={alternate() === (label === "Canonical") ? "page" : undefined}
-              href={"/" + book.alias + (label === "Canonical" ? "?view=canonical" : "")}>{label}</a>}</For>
-          </nav></Show>
+          <Show when={topics().length && book.alias !== "index"}>
+            <BookContentsTabs id="hadith-toc-view-tabs" labels={{original: "Original", canonical: "Canonical"}}
+              selected={view()} onSelect={key => {
+                if (key !== view()) navigate("/" + book.alias + (key === "canonical" ? "?view=canonical" : ""), {scroll: false});
+              }} />
+          </Show>
+          <div role={topics().length && book.alias !== "index" ? "tabpanel" : undefined} id={"toc-view-" + view()}
+            aria-labelledby={topics().length && book.alias !== "index" ? "toc-tab-" + view() : undefined}>
           <h2 class="ux-section-title">Chapters</h2>
           <Show when={alternate() || bilingualOutline()}>
             <LanguageColumns label="Chapter title languages" controls={alternate() ? "canonical-toc" : "toc"} only={outlineLanguage()} onChange={setOutlineLanguage} />
           </Show>
           <Show when={alternate()}><CanonicalOutline alias={book.alias} topics={filteredTopics()} term={term()} only={outlineLanguage()}
             overrides={canonicalBranches()} onChange={setCanonicalBranches}/></Show>
-          <div hidden={alternate()}>
+          <Show when={!indexBook}><div hidden={alternate()}>
           <table id="toc" class="hadith-contents-table ux-toc-table">
             <colgroup><col class="toc-start-column" /><col class="toc-number-column" /><col /><col /></colgroup>
             <tbody>
@@ -372,6 +382,7 @@ function BookContents(p: { data: Row }) {
               {term() ? "No matching entries." : "No chapters available."}
             </p>
           </Show>
+          </div></Show>
           </div>
         </section>
         <BookHeadingRail class="col-lg-3" label="Contents" listRef={el => rail = el}

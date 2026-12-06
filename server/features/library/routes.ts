@@ -10,7 +10,7 @@ import { sendPublic } from "../../http/sendPublic.js";
 import { bookCatalog } from "./bookCatalog.js";
 import { bookReminder, libraryHome, randomReading } from "./libraryHome.js";
 
-import { canonicalReaderHeadings, canonicalChapter, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
+import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
 
 export const libraryRoutes = Router();
 
@@ -18,7 +18,7 @@ libraryRoutes.get("/hadith-toc", (_req, res) => res.json({ topics: canonicalTopi
 libraryRoutes.get("/books/:alias/canonical-toc/reader-outline{/:chapter}", async (req,res) => {
   const {alias,chapter} = req.params;
   const headings = await canonicalReaderHeadings(alias);
-  res.json({items: headings.filter(h => chapter === undefined ? h.level === 1 : h.level > 1 && h.h1 === Number(chapter))});
+  res.json({items: selectCanonicalHeadings(headings, chapter)});
 });
 libraryRoutes.get("/books/:alias/canonical-toc/outline", async (req, res) =>
   res.json(await canonicalOutline(req.params.alias)));
@@ -71,8 +71,9 @@ libraryRoutes.get("/sunnah", async (req, res) => {
   const format = utils.heroReadingText;
   res.json(
     {
-      alias: reminder.alias, bookName: reminder.bookName, num: reminder.num,
+      alias: reminder.alias, bookName: reminder.bookName, name: reminder.name, name_en: reminder.name_en, num: reminder.num,
       day: reminder.day, id: reminder.id, more: reminder.more,
+      canonicalPath: reminder.canonicalPath,
       arabic: format(reminder.body),
       english: format(reminder.body_en),
     },

@@ -70,7 +70,7 @@ export function BookReminder(p: { book: Row }) {
             reminder
             contentsReminder
             book={{
-              alias: item.alias,
+              alias: item.alias, name: item.name, name_en: item.name_en,
               type: item.type || p.book.type,
               shortName: item.shortName,
               shortName_en: item.shortName_en,

@@ -275,10 +275,8 @@
   font-size: 13.125px;
   line-height: 1.58;
 }
-.hadith-parallel-reference [lang] > div,
-.hadith-parallel-reference [lang] > div a {
+.hadith-parallel-reference .hadith-source-location {
   color: var(--reminder-link);
-  text-decoration: none;
 }
 .hadith-details .passage-heading h2[lang="ar"] {
   font-size: max(18px, 1.033rem);

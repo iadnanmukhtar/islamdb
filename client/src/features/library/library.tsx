@@ -532,7 +532,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 </header>
                 <Show when={reading.remark === 2} fallback={
                   <>
-                    <HadithCard reminder book={{alias: reading.alias, shortName: reading.shortName, shortName_en: reading.bookName}} item={reading} context={reading.context} />
+                    <HadithCard reminder book={{alias: reading.alias, name: reading.name, name_en: reading.name_en, shortName: reading.shortName, shortName_en: reading.bookName}} item={reading} context={reading.context} />
                     <ReminderDetails item={reading} initiallyOpen={returnedDetails()} />
                   </>
                 }>

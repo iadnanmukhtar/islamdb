@@ -1,3 +1,4 @@
+import { CanonicalLocation, SourceLocation } from "../hadith/canonical-location";
 import { RecentSearches } from "./recent-searches";
 import { PageMetadata } from "../../shared/page-metadata";
 import { SelectedFilterPills } from "../../shared/selected-filter-pills";
@@ -63,6 +64,7 @@ function SearchResult(p: {
   only?: ColumnLanguage;
 }) {
   const r = p.row;
+  const book = { alias: r.alias, type: r.corpus, shortName_en: r.book, shortName: r.bookAr, name_en: r.name_en, name: r.name };
   const article = r.corpus === "community";
   const kind = article
     ? (r.isBlog ?? r.url.startsWith("/blog/"))
@@ -110,10 +112,14 @@ function SearchResult(p: {
       <div class="search-result-excerpt" innerHTML={html(f.html)} />
     </Show>
     <Show when={r.context?.[f.lang === "ar" ? "ar" : "en"]}>
-      <a class="passage-context" href={r.context.href}>
+      <Show when={r.corpus === "hadith"} fallback={<a class="passage-context" href={r.context.href}>
         § {f.lang === "ar" ? r.context.ar : r.context.en}
-      </a>
+      </a>}>
+        <SourceLocation class="passage-context" book={book} arabic={f.lang === "ar"}
+          headings={[{href:r.context.href, title:r.context.ar, title_en:r.context.en}]} />
+      </Show>
     </Show>
+    <CanonicalLocation path={r.canonicalPath} book={book} arabic={f.lang === "ar"} />
     <Show when={r.classification || r.grade}>
       <small class="search-result-grading">
         {[
@@ -214,12 +220,7 @@ function SearchResult(p: {
       <Show when={r.record}>
         <ReadingActions
           chapter
-          book={{
-            alias: r.alias,
-            type: r.corpus,
-            shortName_en: r.book,
-            shortName: r.bookAr,
-          }}
+          book={book}
           item={r.record}
           shareItem={async () =>
             (await load("/pages/" + r.alias + ":" + r.reference)).item

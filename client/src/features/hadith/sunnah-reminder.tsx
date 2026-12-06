@@ -1,12 +1,15 @@
+import { CanonicalLocation } from "./canonical-location";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useBeforeLeave } from "@solidjs/router";
 import { Icon } from "../../shared/icon";
 import "./sunnah-reminder.css";
 
+import type { Row } from "../../shared/data";
+
 type Reminder = {
-  day: number; id: string; alias: string; num: string; bookName: string;
-  arabic: string; english: string; more: boolean;
+  day: number; id: string; alias: string; num: string; bookName: string; name: string; name_en: string;
+  canonicalPath?: Row[]; arabic: string; english: string; more: boolean;
 };
 const dayLength = 86400000;
 const readingTime = () => Date.now() - 5 * 3600000;
@@ -200,9 +203,11 @@ export function createSunnahReminder() {
       </DialogHeading>
       <Show when={item()}>{current => <section class="sunnah-card">
         <div lang="ar" dir="rtl" class="sunnah-excerpt"><a ref={arabic} href={href()} /></div>
+        <div dir="rtl"><CanonicalLocation path={current().canonicalPath} book={current()} arabic /></div>
         <div lang="en" dir="ltr" class="sunnah-excerpt"><a ref={english} href={href()} />{" "}
           <span class="sunnah-reference">— <a href={href()}>{current().bookName} {current().num}</a></span>
         </div>
+        <CanonicalLocation path={current().canonicalPath} book={current()} arabic={false} />
         <aside class="sunnah-actions">
           <Show when={current().more}><button type="button" title="Another reminder" aria-label="Another reminder"
             onClick={() => void load(true)}><Icon name="arrow-clockwise" /></button></Show>

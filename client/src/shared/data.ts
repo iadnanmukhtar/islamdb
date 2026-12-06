@@ -8,7 +8,7 @@ import { queryOriginHeaders } from "./query-origin";
 import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
 const readerFreshMs = 5 * 60_000;
-const readerRevision = 9;
+const readerRevision = 11;
 type Cached = { etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
   pages!: Table<Cached, string>;
@@ -144,6 +144,7 @@ function missingVirtualSource(data?: Row) {
 function publicReaderPath(path: string) {
   const [name, search] = path.split("?", 2);
   if (!/^\/[a-zA-Z0-9_:,./-]+$/.test(name) || name.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(name) || new URLSearchParams(search).has("q")) return false;
+  if (/^\/(?:pages\/index|reader\/hadith\/index\/outline)(?:\/|$)/.test(name)) return false;
   if (name.startsWith("/pages/"))
     return !/^\/pages\/(community|blog|settings|bookmarks|notebook|quran\/(review|settings))(?:\/|$)/.test(name);
   return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
@@ -190,6 +191,7 @@ async function readPage(path: string): Promise<Row> {
   const tafsirPassage = /^\/pages\/quran\/tafsir\/[^/]+\/(?:quran:|\d)/.test(path);
   const currentTafsir = !tafsirPassage || (cached?.data.tafsirReader && cached.data.verses?.every((v: Row) => "body_ar_alt" in v)) || cached?.data.canonicalHref && !cached?.data.items;
   const currentShape = (!cached?.data.trail || cached.data.canonicalTocRevision === canonicalTocRevision) &&
+    !cached?.data.similar?.some((entry: Row) => !Array.isArray(entry.originalSections)) &&
     !missingVirtualSource(cached?.data) && (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
     (!/^\/pages\/quran\/page\/\d+/.test(path) || cached?.data.words?.[0]?.passageTone != null);
   const current = currentTafsir && currentShape && cached &&

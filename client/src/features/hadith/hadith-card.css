@@ -39,11 +39,11 @@
 :is(.chapter-stream, .hadith-reading-record) .hadith-card-footer small:is(.hadith-classification, .hadith-grade) {
   font-weight: 700;
 }
-.hadith-card-footer :is(.reminder-context, small) a {
+.hadith-card-footer small a {
   color: inherit;
   text-decoration: none;
 }
-.hadith-card-footer :is(.reminder-context, small) a:hover {
+.hadith-card-footer small a:hover {
   text-decoration: underline;
 }
 @media (max-width: 767px) {

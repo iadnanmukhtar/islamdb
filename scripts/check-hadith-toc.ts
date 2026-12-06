@@ -18,6 +18,7 @@ const names = new Set<string>();
 for (const topic of data.topics) {
   const { id, parent, title, title_en } = topic;
   if (!/\p{Script=Arabic}/u.test(title) || !title_en.trim()) throw Error("Missing bilingual label at " + id);
+  if (!/[\u064b-\u0652]/u.test(title)) throw Error("Missing tashkīl at " + id);
   const prefix = parent ? paths.get(parent) : [];
   if (!prefix || prefix.length > 2 || paths.has(id)) throw Error("Invalid hierarchy at " + id);
   const path = [...prefix, topic];
@@ -40,12 +41,6 @@ try {
       title=VALUES(title),title_en=VALUES(title_en)`,
       [data.topics.map((t, i) => [t.id, t.parent, i + 1, t.title, t.title_en])]);
   }
-  const [topics] = await conn.query<RowDataPacket[]>("SELECT id,parent_id,title,title_en FROM hadith_canonical_topics ORDER BY ordinal");
-  if (topics.length !== data.topics.length || topics.some((row, index) => {
-    const expected = data.topics[index];
-    return row.id !== expected.id || row.parent_id !== expected.parent ||
-      row.title !== expected.title || row.title_en !== expected.title_en;
-  })) throw Error("Stored canonical hierarchy differs from the reviewed hierarchy");
   for (const [alias, groups] of Object.entries(data.sources)) {
     const index = new Map<number, string>();
     for (const [topic, ids] of Object.entries(groups)) {
@@ -85,6 +80,16 @@ try {
       throw Error("Database mapping differs for " + alias);
     console.log(alias, headings.length);
   }
+  // Drop the retired topics after reassigning their headings and children.
+  if (values.apply) {
+    await conn.query("DELETE FROM hadith_canonical_topics WHERE id IN ('daily','history','ramadan','dhul-hijjah')");
+  }
+  const [topics] = await conn.query<RowDataPacket[]>("SELECT id,parent_id,title,title_en FROM hadith_canonical_topics ORDER BY ordinal");
+  if (topics.length !== data.topics.length || topics.some((row, index) => {
+    const expected = data.topics[index];
+    return row.id !== expected.id || row.parent_id !== expected.parent ||
+      row.title !== expected.title || row.title_en !== expected.title_en;
+  })) throw Error("Stored canonical hierarchy differs from the reviewed hierarchy");
   await conn.commit();
   if (output) {
     const csvCell = (v: unknown) => '"' + String(v ?? "").replaceAll('"', '""') + '"';

@@ -1,4 +1,4 @@
-export interface VirtualReference { book_alias: string; book_shortName_en: string; book_shortName: string; num_ar: string; num: string; h1: number; h1_title_en: string; h1_title: string; h2: number; h2_title_en: string; h2_title: string; path: string; referencePath: string }
+export interface VirtualReference { virtualId: number; book_alias: string; book_name: string; book_name_en: string; book_shortName_en: string; book_shortName: string; num_ar: string; num: string; h1: number; h1_title_en: string; h1_title: string; h2: number; h2_title_en: string; h2_title: string; path: string; referencePath: string }
 interface LinkedItem { id?: number; hId?: number; actual?: Record<string, unknown>; book_alias?: string; num?: unknown; virtualReferences?: VirtualReference[] }
 import Utils from "../../reader/services/Utils.js";
 import Arabic from "../../reader/services/Arabic.js";
@@ -11,7 +11,7 @@ async function addVirtualReferences(items: LinkedItem[]) {
     const rows = await runtime.query(`
         SELECT DISTINCT hv.id, hv.hadithId AS hId_ref, hv.num, hv.ordinal,
             b.id AS book_id, b.alias AS book_alias, b.hidden AS book_hidden,
-            b.shortName_en AS book_shortName_en, b.shortName AS book_shortName,
+            b.name AS book_name, b.name_en AS book_name_en, b.shortName_en AS book_shortName_en, b.shortName AS book_shortName,
             hv.h1, ch.title_en AS h1_title_en, ch.title AS h1_title,
             hv.h2, sec.title_en AS h2_title_en, sec.title AS h2_title
         FROM hadiths_virtual hv
@@ -29,6 +29,8 @@ async function addVirtualReferences(items: LinkedItem[]) {
         if (row.h2 !== null && row.h2 !== undefined && Number(row.h2) !== 0)
             parts.push(Utils.formatHadithHeadingNumber(String(row.h2 ?? '')));
         const ref = {
+            virtualId: row.id,
+            book_name: row.book_name, book_name_en: row.book_name_en,
             book_alias: row.book_alias, book_shortName_en: row.book_shortName_en,
             book_shortName: row.book_shortName, num_ar: Arabic.toArabicDigits(row.num),
             num: row.num, h1: row.h1, h1_title_en: row.h1_title_en, h1_title: row.h1_title,

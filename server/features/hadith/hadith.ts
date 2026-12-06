@@ -1,3 +1,4 @@
+import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import { renderHadith, renderPassageFields } from "../reader/renderedPassages.js";
 import type { VirtualReference } from "./services/HadithVirtualReferences.js";
 import hdithMetadata from "./services/HdithMetadata.js";
@@ -6,7 +7,7 @@ import utils from "../reader/services/Utils.js";
 import { primaryGrade, reportGradeData } from "./gradeIndex.js";
 import { initialize } from "../study/studyGateway.js";
 import { required, rows } from "../../db.js";
-import { decorateHadiths, headingPath } from "./hadithNavigation.js";
+import { attachOriginalSections, decorateHadiths, headingPath } from "./hadithNavigation.js";
 import { sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { sourceBookFields, textFields } from "../reader/fields.js";
@@ -19,7 +20,7 @@ export function relatedHadiths(item: { id: number; part?: string }) {
         UNION SELECT hadithId2,rating,1 FROM hadiths_sim_candidates WHERE hadithId1=? AND rating>=0.6
         UNION SELECT hadithId1,rating,1 FROM hadiths_sim_candidates WHERE hadithId2=? AND rating>=0.6
         UNION SELECT h.id,1,0 FROM hadiths h WHERE h.part=? AND NOT EXISTS (SELECT 1 FROM hadiths_sim_suppressed s WHERE (s.hadithId1=? AND s.hadithId2=h.id) OR (s.hadithId2=? AND s.hadithId1=h.id))
-       ) SELECT ${textFields},h.books,d.similarity,d.similarCandidate,b.alias,b.shortName,b.shortName_en,CONCAT(b.alias,':',h.num) internal_ref FROM (SELECT id,MAX(rating) similarity,MIN(candidate) similarCandidate FROM direct GROUP BY id) d JOIN hadiths h ON h.id=d.id JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id<>? ORDER BY b.ordinal,h.ordinal,h.id`,
+       ) SELECT ${textFields},h.books,d.similarity,d.similarCandidate,b.alias,b.name,b.name_en,b.shortName,b.shortName_en,CONCAT(b.alias,':',h.num) internal_ref FROM (SELECT id,MAX(rating) similarity,MIN(candidate) similarCandidate FROM direct GROUP BY id) d JOIN hadiths h ON h.id=d.id JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id<>? ORDER BY b.ordinal,h.ordinal,h.id`,
       [
         item.id,
         item.id,
@@ -52,6 +53,22 @@ export async function hadith(alias: string, num: string) {
       `${select} AND ${numberColumn} LIKE ? AND ${numberColumn} REGEXP ? ORDER BY ${order} LIMIT 1`,
       [owner.id, num + "%", "^" + num + "([a-zA-Z]+|-[0-9]+)$"],
     );
+  }
+  // Some virtual entries preserve their own Arabic text without a linked source report.
+  if (!match && owner.virtual) {
+    const [entry] = await rows(`SELECT id virtualId,num displayNumber,num,textActual body,note,note_en,h1,h2,h3
+      FROM hadiths_virtual WHERE bookId=? AND num=? AND hadithId IS NULL AND NULLIF(textActual,'') IS NOT NULL
+      ORDER BY ordinal,id LIMIT 1`, [owner.id,num]);
+    if (entry) {
+      const context = await rows(`SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=?
+        AND (level=1 OR (h2=? AND (level=2 OR h3=?))) ORDER BY level,ordinal`,
+        [owner.id,entry.h1,entry.h2,entry.h3]);
+      await attachCanonicalPaths([entry]);
+      renderHadith(entry);
+      return {book: owner, item:entry, grades:[], opinions:[], legacyGrades:[], narrators:[], sharh:[],
+        also:[], similar:[], explanations:[], definitions:[], previous:null, next:null,
+        context:context.map(h => ({...h, href: headingPath(alias,h)}))};
+    }
   }
   const item = required(match);
   const [gradeData, narrators, sharh] = await Promise.all([
@@ -122,7 +139,10 @@ export async function hadith(alias: string, num: string) {
       [owner.id, item.viewH1 ?? item.h1, item.viewH2 ?? item.h2],
     ),
   ]);
-  await decorateHadiths([item, ...similar], new Map([[String(item.id), primaryGrade(item.id, gradeData.legacy)]]));
+  await Promise.all([
+    decorateHadiths([item, ...similar], new Map([[String(item.id), primaryGrade(item.id, gradeData.legacy)]])),
+    attachOriginalSections(similar),
+  ]);
   const primary = legacyGrades[0] || {};
   const opinions = metadataOwner.withPrimaryGrade(metadata?.grades || grades, {
     ...item,
@@ -146,7 +166,9 @@ export async function hadith(alias: string, num: string) {
       title_en: ref.h1_title_en || "Chapter " + ref.h1,
     });
     return {
+      virtualId: ref.virtualId,
       alias: ref.book_alias,
+      name: ref.book_name, name_en: ref.book_name_en,
       shortName: ref.book_shortName,
       shortName_en: ref.book_shortName_en,
       num: ref.num,
@@ -154,6 +176,7 @@ export async function hadith(alias: string, num: string) {
       context,
     };
   });
+  await attachCanonicalPaths(also);
   const explanations = (metadata?.sharh || []).map(
     (entry: Record<string, any>) => {
       const source = entry.sharh_book;

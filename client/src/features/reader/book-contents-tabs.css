@@ -1,0 +1,3 @@
+.book-contents-tabs[role="tablist"] .ux-view-option[role="tab"]:enabled:hover {
+  text-decoration: none;
+}

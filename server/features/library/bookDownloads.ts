@@ -6,6 +6,7 @@ import { pipeline } from "node:stream/promises";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { HttpError, pool, settings } from "../../db.js";
 import { exportBook, exportEntries, sourceRevisions, type ExportBook } from "./bookExportData.js";
+import { canonicalTopics } from "./canonicalHadithLocation.js";
 import { writeBookEpub } from "./bookEpub.js";
 
 export const epubEdition = "reader5";
@@ -100,7 +101,8 @@ async function generate(alias: string, format: Format) {
         const parentBooks = book.type === "sharh" && saved.sources.length
           ? (await conn.query<RowDataPacket[]>("SELECT id,alias FROM books WHERE id IN (?)", [saved.sources]))[0] : [];
         await writeBookEpub(temp, cachePath(dir, saved.digest, "json"), Object.assign({}, book, metadata[0]),
-          new Map(headings.map(h => [String(h.h1), h.title_en || h.title])),
+          book.alias === "index" ? new Map(canonicalTopics.filter(t => !t.parent).map((t,i) => [String(i+1),t.title_en]))
+            : new Map(headings.map(h => [String(h.h1), h.title_en || h.title])),
           new Map(parentBooks.map(b => [Number(b.id), b.alias])));
         await rename(temp, epub);
       }

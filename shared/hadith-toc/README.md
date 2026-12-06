@@ -2,11 +2,15 @@
 
 [Read the hierarchy](outline.md). The alternative index covers the native TOCs of 22 collections. Each source heading has one primary destination. A destination can be a broad subject when the source heading itself is broad. The Arabic and English source labels, original coordinates, and source order are available in the crosswalk.
 
-Arabic source headings govern topic names and assignments. Read a heading with its parent when a short term has several meanings. English titles serve as a secondary aid. Shared subjects have concise editorial Arabic labels, and the surah names in the tafsir branch follow Bukhari’s Arabic TOC, including its use of opening words as titles.
+Canonical Arabic titles include tashkīl. Arabic source headings govern topic names and assignments. Read a heading with its parent when a short term has several meanings. English titles serve as a secondary aid. Shared subjects have concise editorial Arabic labels, and the surah names in the tafsir branch follow Bukhari’s Arabic TOC, including its use of opening words as titles.
 
 The editorial passes grouped the source books by subject, compared their chapter and subsection headings, and revisited large or mixed groups. A subsection can have a different canonical parent from its source parent. For example, the Quran chapters within Muslim’s book of travel prayer map to Quran topics. Generic headings such as Mishkat’s repeated section labels ordinarily inherit their enclosing subject. The index expresses what can be inferred from headings alone.
 
-Each of the six pillars of iman and each of the five pillars of Islam has its own H1. Headings about several pillars together retain a general destination. Occasional supplications can map to a specific rite, and the daily remembrance chapter groups recurring times and settings across collections.
+Each of the six pillars of iman and each of the five pillars of Islam has its own H1. Headings about several pillars together retain a general destination. Occasional supplications can map to a specific rite, and the remembrance and supplication chapter groups recurring times and settings across collections.
+
+The named subsections of Stories of the prophets follow an approximate traditional sequence. Contemporary prophets appear consecutively where possible. Broad headings and accounts of earlier peoples stay at the chapter level when the source TOC does not establish a specific prophet.
+
+The Hijri calendar chapter covers lunar months and weekdays attested in the source headings. Multi-day headings can map directly to Days of the week. Ramadan retains its existing chapter with fasting. Dhu al-Hijjah headings retain their prior subject assignments.
 
 ## Reading the data
 
@@ -49,3 +53,7 @@ npx tsx scripts/check-hadith-toc.ts source-crosswalk.csv
 ```
 
 Update the shared TOC revision when changing assignments or the hierarchy so cached reader pages use the revised model. Review new or changed source headings before updating their assignments and source digest. The audit detects missing and obsolete mappings, duplicate assignments, invalid paths and changes to the source headings.
+
+## The Hadith Index
+
+Register the virtual book with `server/sql/hadith-index.sql`. Its catalog alias is `index`. The catalog stores the title and description. The reader generates membership from live canonical mappings and lists each original hadith ID once. Its own heading determines its topic when mapped. Otherwise the first mapped reference in virtual book ordinal and reading order supplies the topic. Entries without a linked original are omitted. Within each heading, original book ordinal, alias and source reading order determine the sequence. Exports follow canonical topic order and use the same originals.

@@ -685,7 +685,7 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
     heading = () => p.data.heading,
     chapter = () => p.data.chapter || heading();
   const section = () => Number(heading().level) >= 2;
-  const breadcrumbs = () => <BookBreadcrumbs book={book()} href={p.data.contentsHref || "/" + book().alias} canonical={!!p.data.contentsHref}
+  const breadcrumbs = () => <BookBreadcrumbs book={book()} href={p.data.contentsHref || "/" + book().alias} canonical={!!p.data.contentsHref && book().alias !== "index"}
     headings={p.data.trail || (section() ? [chapter(), heading()] : [chapter()])}
     headingHref={h => h.locationKey ? h.href : "/" + book().alias + "/" + chapterNumber(h).join("/")} />;
   const sequence = createMemo(() => {
@@ -787,7 +787,7 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
               )}
             </For>
             <Show when={i() === 0 && !firstNote()}>{languageControls()}</Show>
-            <HadithCard book={book()} item={r} context={p.data.trail || (section() ? [chapter(), heading()] : [chapter(), ...(p.data.subheadings || []).filter((h:Row) => Number(h.level) === 2 && Number(h.h2) === Number(r.readingH2))])} chapter sectionLanguage={p.language} linkedPassage={p.focusNumber === String(r.num)} />
+            <HadithCard book={r.originBook || book()} canonicalBook={r.originBook && book()} item={r} context={p.data.trail ? r.originalSections : (section() ? [chapter(), heading()] : [chapter(), ...(p.data.subheadings || []).filter((h:Row) => Number(h.level) === 2 && Number(h.h2) === Number(r.readingH2))])} chapter sectionLanguage={p.language} linkedPassage={p.focusNumber === String(r.num)} />
           </>
         )}
       </For>

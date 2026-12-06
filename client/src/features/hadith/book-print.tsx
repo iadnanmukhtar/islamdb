@@ -1,3 +1,4 @@
+import { CanonicalLocation } from "./canonical-location";
 import { readingOutline } from "./reading-outline";
 import { onCleanup, createSignal, For, Show } from "solid-js";
 import { Portal } from "solid-js/web";
@@ -215,6 +216,7 @@ export function BookPrint(p: { book: Row; page: Row; tafsir?: boolean; triggerId
                                 <PassageField row={r} field={"body"+suffix} noteField={"footnote"+suffix}
                                   history={p.book.type === "sirah"} prefix={"print-" + r.id + lang} />
                                 <PassageField row={r} field={"note"+suffix} prefix={`print-${r.id}-note${suffix}`} />
+                                <CanonicalLocation path={r.canonicalPath} book={p.book} arabic={lang === "ar"} />
                               </div>
                             );
                           }}

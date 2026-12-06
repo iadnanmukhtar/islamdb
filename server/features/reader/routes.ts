@@ -14,6 +14,7 @@ import { canonicalBookPath, catalog } from "../library/books.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
+import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { reader } from "./reader.js";
 
 export const readerRoutes = Router();
@@ -25,7 +26,10 @@ readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) => {
 });
 readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) => {
   const { alias, chapter } = req.params;
-  sendPublic(res, await cachedReader(["hadith-outline", alias, chapter], () => hadithOutline(alias, chapter)), true);
+  const outline = async () => alias === "index"
+    ? {items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}
+    : hadithOutline(alias, chapter);
+  sendPublic(res, alias === "index" ? await outline() : await cachedReader(["hadith-outline", alias, chapter], outline), true);
 });
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
@@ -128,6 +132,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   if (context && parts[0] === "quran" && parts[1] === "tafsir") context.tafsirRead = true;
   const build = () => reader(parts, page, source);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
-  const responseVersion = parts[1] === "canonical" ? canonicalTocRevision : parts[0] === "quran" && parts[1] === "tafsir" ? "tafsir-portable-arabic" : "public-markdown";
-  sendPublic(res, sheet ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion), true);
+  const responseVersion = parts[0] !== "quran" ? (parts[0].includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
+    : parts[1] === "tafsir" ? "tafsir-portable-arabic" : "public-markdown";
+  sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion), true);
 });

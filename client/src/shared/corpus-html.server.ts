@@ -9,7 +9,7 @@ import { cacheCorpus, corpusKey } from "../../../server/http/corpusCache";
 const publicPath =
   /^\/(?:[a-z][\w-]*:\d+(?:[.:/-]\d+)*|[a-z][\w-]*\/\d+(?:[./]\d+)*|(?:bukhari|muslim|tirmidhi|abudawud|nasai|ibnmajah)|(?:sharh|quran\/tafsir)\/[\w-]+|sharh\/[\w-]+\/[\w-]+:[\d.]+|quran\/(?:page\/\d+|(?:tafsir\/[\w-]+|translations|[\w-]+)\/(?:quran:\d+:\d+(?:-\d+)?|\d+(?:\/\d+)*)))$/;
 const reserved =
-  /^\/(?:api|admin|blog|community|notebook|bookmarks|settings|mcp|quran\/(?:review|settings))(?:\/|$)/;
+  /^\/(?:index|api|admin|blog|community|notebook|bookmarks|settings|mcp|quran\/(?:review|settings))(?:\/|$)/;
 declare const __CORPUS_HTML_BUILD__: string;
 const htmlBuild = typeof __CORPUS_HTML_BUILD__ === "undefined" ? randomUUID() : __CORPUS_HTML_BUILD__;
 class SkipCache extends Error {}

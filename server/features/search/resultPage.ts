@@ -97,7 +97,7 @@ async function hydrate(
       if (!ids.length) return;
       const s = sources[type];
       const books =
-        type === "article" ? "" : ",b.shortName_en bookName,b.shortName bookAr";
+        type === "article" ? "" : ",b.shortName_en bookName,b.shortName bookAr,b.name,b.name_en";
       const isRecord = type === "virtual" || type === "record";
       const context = isRecord
         ? ",t.level,t.h1,t.h2,t.h3,t.title contextAr,t.title_en contextEn"
@@ -132,6 +132,8 @@ async function hydrate(
     .filter((hit) => hit.corpus === "hadith" && details.get(hit.id)?.recordId)
     .map((hit) => ({
       id: details.get(hit.id)!.recordId,
+      hitId: hit.id,
+      virtualId: hit.id.startsWith("virtual_") ? hit.sourceId : undefined,
       book_alias: hit.book,
     }));
   const grades = new Map<string, Record<string, any> | null>();
@@ -140,7 +142,7 @@ async function hydrate(
   }
   await decorateHadiths(reports, grades);
   const metadata = new Map<string, Record<string, any>>(
-    reports.map((row) => [String(row.id), row]),
+    reports.map((row) => [row.hitId, row]),
   );
   const passages = [...details.values()].filter(
     (row) => row.surah && row.ayahFrom,
@@ -197,7 +199,7 @@ async function hydrate(
             ar: row.headingAr || row.headingEn || row.sourceNameAr,
           };
         }
-        const meta = metadata.get(String(row.recordId));
+        const meta = metadata.get(hit.id);
         const context =
           row.level && (row.contextAr || row.contextEn)
             ? {
@@ -248,6 +250,7 @@ async function hydrate(
         }
         return {
           context,
+          canonicalPath: meta?.canonicalPath,
           sourceReference,
           narrator: meta?.hdithNarrator,
           classification: meta?.hdithClassification,
@@ -257,6 +260,7 @@ async function hydrate(
           url,
           book: row.bookName || hit.book,
           bookAr: row.bookAr,
+          name: row.name, name_en: row.name_en,
           alias: hit.book,
           record: row.recordId
             ? {

@@ -1,6 +1,9 @@
 import type { Connection, RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { HttpError } from "../../db.js";
+import { canonicalTopics } from "./canonicalHadithLocation.js";
+import { indexSourceRows, indexOrder } from "./hadithIndex.js";
+import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { sharhJoin } from "../search/sources.js";
 
 export interface ExportBook extends RowDataPacket {
@@ -13,6 +16,15 @@ export async function exportBook(conn: PoolConnection, alias: string) {
     COALESCE(CAST(content_lastmod AS CHAR),'') revision FROM books b
     WHERE alias=? AND ((hidden=0 AND type IN ('hadith','sirah','trans','tafsir')) OR type='sharh') LIMIT 1`, [alias]);
   if (!books.length) throw new HttpError(404, "Book not found");
+  if (alias === "index") {
+    // Mapping edits can change an export even when the book timestamp is unchanged.
+    const source = indexSourceRows();
+    const [sources] = await conn.query<RowDataPacket[]>(`SELECT s.alias,s.bookOrdinal,b.content_lastmod,
+      COUNT(*) entries,HEX(BIT_XOR(UNHEX(SHA2(JSON_ARRAY(s.entryId,s.topic,s.number,s.sourceOrdinal),256)))) membership
+      FROM (${source.sql}) s JOIN books b ON b.id=s.bookId
+      GROUP BY s.alias,s.bookOrdinal,b.content_lastmod ORDER BY s.bookOrdinal,s.alias`, source.args);
+    books[0].revision += canonicalTocRevision + JSON.stringify(sources);
+  }
   return books[0];
 }
 
@@ -26,7 +38,7 @@ export async function sourceRevisions(conn: PoolConnection, ids: number[]) {
 export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
   const texts = "h.title,h.title_en,h.part,h.part_en,h.chain,h.chain_en,h.body,h.body_en,h.footnote,h.footnote_en,h.gradeText";
   let sql: string;
-  let args = [book.id];
+  let args: (number|string)[] = [book.id];
   if (book.type === "tafsir" || book.type === "trans") {
     sql = `SELECT id,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
       FROM hadiths_commentary WHERE bookId=? ORDER BY surah,ayahFrom,passageNum,id`;
@@ -41,6 +53,28 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
     });
     sql = sources.join(" UNION ALL ") + " ORDER BY sourceBookId,h1,parentOrdinal,kind,ordinal,id";
     args = [book.id, book.id];
+  } else if (book.alias === "index") {
+    const source = indexSourceRows();
+    const counters = new Map<string | null, number>();
+    const coordinates = new Map<string, number[]>();
+    for (const t of canonicalTopics) {
+      const n = (counters.get(t.parent) ?? 0) + 1;
+      counters.set(t.parent, n);
+      coordinates.set(t.id, [...(coordinates.get(t.parent ?? "") ?? []), n]);
+    }
+    const raw = conn.connection as unknown as Connection;
+    const stream = raw.query(`SELECT s.alias collection,s.number collectionNumber,s.topic, h.id sourceId,
+      h.bookId sourceBookId,h.num sourceNumber,${texts}
+      FROM (${source.sql}) s JOIN hadith_canonical_topics t ON t.id=s.topic
+      JOIN hadiths h ON h.id=s.entryId
+      ORDER BY ${indexOrder}`, source.args).stream({highWaterMark:8});
+    let ordinal = 0;
+    for await (const entry of stream) {
+      const row = entry as Record<string, any>;
+      const [h1,h2,h3] = coordinates.get(row.topic)!;
+      yield {...row, ordinal: ++ordinal, num: String(ordinal), h1,h2,h3};
+    }
+    return;
   } else if (book.virtual) {
     sql = `SELECT v.id,v.num,v.ordinal,v.h1,v.h2,v.h3,h.id sourceId,h.bookId sourceBookId,h.num sourceNumber,
       v.note,v.note_en,${texts} FROM hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId
