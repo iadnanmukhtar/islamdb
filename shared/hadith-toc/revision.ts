@@ -1,2 +1,2 @@
-// Change when topic order, labels, or source assignments change.
-export const canonicalTocRevision = "hijri-calendar-v7";
+// Change when reading order, labels, or source assignments change.
+export const canonicalTocRevision = "canonical-reading-order-v8";

@@ -31,12 +31,11 @@ export async function indexCounts() {
   return rows(`SELECT topic,COUNT(*) count FROM (${source.sql}) s GROUP BY topic`, source.args);
 }
 
-const withinHeading = "s.bookOrdinal,s.alias,s.sourceOrdinal,s.entryId";
-export const indexOrder = "t.ordinal," + withinHeading;
+export const indexOrder = "t.ordinal,s.bookOrdinal,s.alias,s.sourceOrdinal,s.entryId";
 
 export async function indexOccurrences(topics?: string[], page?: Page) {
   const source = indexSourceRows(topics);
   const pagination = page ? " LIMIT " + (page.size + 1) + " OFFSET " + page.offset : "";
   return rows(`SELECT s.*,b.name,b.name_en,b.shortName,b.shortName_en FROM (${source.sql}) s JOIN hadith_canonical_topics t ON t.id=s.topic JOIN books b ON b.id=s.bookId
-    ORDER BY ${topics ? withinHeading : indexOrder}${pagination}`, source.args);
+    ORDER BY ${indexOrder}${pagination}`, source.args);
 }
