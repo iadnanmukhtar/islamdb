@@ -149,6 +149,7 @@ The API and reader read the following booleans from `settings.json` at startup. 
 | --- | --- | --- |
 | `logging.memory` | `true` | Both services emit `runtime_memory` on startup and every 30 seconds. Compare samples within a PID. RSS, heap usage, V8 heap limit, external memory, and buffer sizes are in bytes. `lastMajorGc.heapUsed` is sampled when Node delivers a major GC notification. |
 | `publication.readerImportsPublishEdits` | `false` | By default, API entries expire after 72 hours to pick up direct database imports. Enable only where every corpus writer publishes affected rows or a structural invalidation after commit. Newly built, dependency-tagged API data then stays eligible until an edit, explicit flush, version change, or capacity eviction. Local tafsir uses the commentary row ID for edit invalidation. HTML, untagged data and responses with independently changing inputs (such as verse activity counters) retain the 72-hour limit. |
+| `logging.readerCacheTimings` | `true` | Emit slow reader warnings, response completion timings and background HTML publication timings. Set to `false` and restart the reader to disable these records. |
 | `logging.cacheMisses` | `false` | Emit `cache_miss` for API rebuild attempts and eligible HTML renders. HTML redirects and error responses are excluded. |
 | `logging.mcpRequests` | `true` | Emit the MCP request completion line, including tool, search terms when available, duration, and outcome. |
 

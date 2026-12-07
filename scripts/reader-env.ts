@@ -2,6 +2,7 @@ import { host, readerPort, apiOrigin, settings } from "./config.ts";
 import { startMemoryLog } from "./runtime-memory.ts";
 startMemoryLog("reader");
 process.env.ISLAMDB_LOG_CACHE_MISSES = String(settings.logging.cacheMisses);
+process.env.ISLAMDB_LOG_READER_CACHE_TIMINGS = String(settings.logging.readerCacheTimings);
 process.env.HOST ||= host;
 process.env.PORT ||= String(readerPort);
 process.env.ISLAMDB_STATE_DIR ||= settings.publication.stateDir;

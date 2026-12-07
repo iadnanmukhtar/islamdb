@@ -28,6 +28,7 @@
     "logDirectory": ""
   },
   "logging": {
+    "readerCacheTimings": true,
     "slowQueryMs": 3000,
     "memory": true,
     "cacheMisses": false,

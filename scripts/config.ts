@@ -94,7 +94,7 @@ mysql.connectionLimit = positiveInteger(
 );
 
 const logging = (settings.logging ??= {});
-for (const [name, fallback] of Object.entries({ memory: true, cacheMisses: false, mcpRequests: true })) {
+for (const [name, fallback] of Object.entries({ memory: true, cacheMisses: false, readerCacheTimings: true, mcpRequests: true })) {
   logging[name] ??= fallback;
   if (typeof logging[name] !== "boolean") throw new Error(`Expected a boolean for logging.${name}`);
 }

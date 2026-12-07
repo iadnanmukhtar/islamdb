@@ -1,6 +1,12 @@
 # Reader release notes
 
-## Unreleased · Reader cache writer queue
+## Unreleased · Serve HTML during cache publication
+
+Anonymous cacheable HTML can return as soon as rendering finishes. Concurrent readers can share that render while the existing edit-fenced cache publication runs. Each process can detach up to 32 pages and 16 MiB of HTML at once. When either budget is exhausted the owner waits for publication.
+
+Set `logging.readerCacheTimings` in `settings.json` and restart the reader to enable or disable `slow_reader_request`, `reader_cache_complete`, and `reader_cache_publish_complete`. It defaults to true. Response completion measures the reader handler through HTML handoff. Background publication that finishes five seconds or more after request start logs its own completion with the same request ID.
+
+## 2026-12-07 · Reader cache writer queue
 
 Slow reader records include `writer.claim` and `writer.publish` when the request reaches those operations. Each reports the number of local writes ahead at enqueue (`ahead`), queue wait (`waitMs`), and elapsed time occupying the writer (`runMs`, including SQLite lock retries). `blockedByMs` breaks the wait down by the preceding operations that occupied this process’s writer, including claims, publication, and eviction (`trim`). The five-second warning includes work still in progress. For repeated claims, the writer details describe the latest attempt. The existing phase totals still cover every attempt.
 

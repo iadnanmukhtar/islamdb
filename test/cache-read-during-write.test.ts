@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import sqlite3 from "sqlite3";
-import { cacheCorpus } from "../server/http/corpusCache.js";
+import { cacheCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
+import { openCorpus } from "../server/http/corpusStore.js";
 
 test("warm reader pages load while a cold page waits for a SQLite writer", async t => {
   const dir = await mkdtemp(join(tmpdir(), "reader-warm-"));
@@ -55,4 +56,66 @@ test("warm reader pages load while a cold page waits for a SQLite writer", async
   const unexpected = async () => assert.fail("page rebuilt after temporary writer lock");
   assert.equal(await cacheCorpus(dir, ["publishing"], unexpected, undefined, () => ["page:1"]), "ready");
   assert.equal(await cacheCorpus(dir, ["cold"], unexpected), "generated");
+});
+
+test("HTML returns and coalesces during publication, and an intervening edit fences the result", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "reader-background-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const db = await openCorpus(dir);
+  const key = ["html", "/bukhari/1/1"];
+  const tags = () => ["page:1"];
+  let unlock!: () => void;
+  const held = new Promise<void>(resolve => { unlock = resolve; });
+  let saved!: () => void;
+  const publication = new Promise<void>(resolve => { saved = resolve; });
+  let edit!: Promise<void>;
+  const read = cacheCorpus(dir, key, async () => {
+    void db.transaction(async () => held);
+    edit = invalidateCorpusTags(dir, tags());
+    return "before edit";
+  }, undefined, tags, false, false, undefined, {bytes: Buffer.byteLength, published: saved});
+  try {
+    assert.equal(await Promise.race([read, delay(1000, "blocked")]), "before edit");
+    const shared = cacheCorpus(dir, key, async () => assert.fail("duplicate render"), undefined, tags);
+    assert.equal(await Promise.race([shared, delay(1000, "blocked")]), "before edit");
+  } finally {
+    unlock();
+    await read;
+    await Promise.all([edit, publication]);
+  }
+  assert.equal(await cacheCorpus(dir, key, async () => "after edit", undefined, tags), "after edit");
+});
+
+test("a full background HTML byte budget makes the next owner wait for publication", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "reader-background-budget-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const db = await openCorpus(dir);
+  let unlock!: () => void;
+  const held = new Promise<void>(resolve => { unlock = resolve; });
+  let ready!: () => void;
+  const secondClaimed = new Promise<void>(resolve => { ready = resolve; });
+  let finish!: () => void;
+  const finishSecond = new Promise<void>(resolve => { finish = resolve; });
+  const second = cacheCorpus(dir, ["html", "/two"], async () => {
+    ready();
+    await finishSecond;
+    return "second";
+  }, undefined, undefined, false, false, undefined, {bytes: Buffer.byteLength});
+  await secondClaimed;
+  let saved!: () => void;
+  const published = new Promise<void>(resolve => { saved = resolve; });
+  try {
+    const first = cacheCorpus(dir, ["html", "/one"], async () => {
+      void db.transaction(async () => held);
+      return "first";
+    }, undefined, undefined, false, false, undefined, {bytes: () => 16 * 1024 ** 2, published: saved});
+    assert.equal(await Promise.race([first, delay(1000, "blocked")]), "first");
+    finish();
+    assert.equal(await Promise.race([second, delay(50, "waiting")]), "waiting");
+  } finally {
+    finish();
+    unlock();
+    await published;
+  }
+  assert.equal(await second, "second");
 });

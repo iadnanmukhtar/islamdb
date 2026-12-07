@@ -24,6 +24,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     let trace: CacheClaimTrace | undefined;
     let requestId: string | undefined;
     let warned = false;
+    const logTimings = process.env.ISLAMDB_LOG_READER_CACHE_TIMINGS === "true";
     const started = performance.now();
     const connected = () => !res.destroyed && !req.aborted && !req.socket.destroyed;
     function logTiming(name: string) {
@@ -32,7 +33,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
         path: url.pathname, elapsedMs: Math.round(performance.now() - started),
         htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? cachePhase, ...trace?.snapshot() }));
     }
-    if (req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
+    if (logTimings && req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
       const timer = setTimeout(() => {
         warned = true;
         logTiming("slow_reader_request");
@@ -80,16 +81,16 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     let rendered = false;
     try {
       cachePhase = "pending";
-      trace = new CacheClaimTrace();
+      if (logTimings) trace = new CacheClaimTrace();
       const cached = await cacheCorpus(
         directory,
         htmlIdentity,
         async () => {
-          trace!.connectedAtBuild = connected();
-          trace!.enter("render");
+          if (trace) trace.connectedAtBuild = connected();
+          trace?.enter("render");
           event.context.readerBodyTags = new Set<string>();
           ownResult = await render(event);
-          trace!.enter("publish");
+          trace?.enter("publish");
           rendered = true;
           if (
             typeof ownResult !== "string" ||
@@ -120,7 +121,12 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
           res.setHeader("X-Reader-HTML-Cache", result);
         },
         () => [...event.context.readerBodyTags],
-        false, false, trace,
+        false, false, trace, {
+          bytes: page => Buffer.byteLength(page.html),
+          published: logTimings ? () => {
+            if (performance.now() - started >= 5000) logTiming("reader_cache_publish_complete");
+          } : undefined,
+        },
       );
       if (res.getHeader("X-Reader-HTML-Cache") === "miss" && process.env.ISLAMDB_LOG_CACHE_MISSES === "true")
         console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss",

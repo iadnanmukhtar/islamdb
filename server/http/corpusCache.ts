@@ -27,6 +27,11 @@ const capacity = 8 * 1024 ** 3;
 // lets a batch of ordinary fills use the free space between maintenance runs.
 const trimThreshold = capacity - 8 * 1024 ** 2;
 const trimTarget = capacity - 16 * 1024 ** 2;
+// Above either budget, the owner waits for publication, applying backpressure.
+const maxBackgroundPages = 32;
+const maxBackgroundBytes = 16 * 1024 ** 2;
+let backgroundPages = 0;
+let backgroundBytes = 0;
 const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
 export function corpusKey(identity: unknown[], tagged: boolean) {
   return createHash("sha256").update(JSON.stringify(tagged ? ["tagged", ...identity] : identity)).digest("hex");
@@ -54,6 +59,7 @@ export async function cacheCorpus<T>(
   reuseUntagged = false,
   editsControlExpiry = false,
   trace?: CacheClaimTrace,
+  backgroundHtml?: { bytes: (data: T) => number; published?: () => void },
 ): Promise<T> {
   function describe(data: T): Dependencies {
     const result = dependencies?.(data) ?? [];
@@ -175,8 +181,16 @@ export async function cacheCorpus<T>(
     return build();
   });
   builds.set(owner, { edit, data: pending });
-  try {
-    const data = await pending;
+  function releaseBuild() {
+    clearTimeout(renewal);
+    builds.delete(owner);
+  }
+  async function abandon() {
+    await db.write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner], "cleanup")
+      .catch(error => logFailure("Reader cache cleanup failed", error));
+  }
+
+  async function publish(data: T) {
     const body = await compress(JSON.stringify(data));
     const {tags, needsExpiry} = adoptedDependencies ?? describe(data);
     // Compress before taking the writer lock. Publish the dependencies and
@@ -232,20 +246,39 @@ export async function cacheCorpus<T>(
       return projected > trimThreshold ? trimTarget : undefined;
     }, "publish", trace);
     if (target !== undefined) scheduleTrim(db, layer, target);
-    return data;
-  } catch (error) {
-    await db.write("DELETE FROM corpus WHERE key=? AND owner=?", [
-      key,
-      owner,
-    ], "cleanup").catch((e) => logFailure("Reader cache cleanup failed", e));
-    // If only persistence failed, the generated response is still usable.
-    const data = await pending;
-    logFailure("Reader disk cache write failed", error);
-    return data;
-  } finally {
-    clearTimeout(renewal!);
-    builds.delete(owner);
   }
+  let data: T;
+  try {
+    data = await pending;
+  } catch (error) {
+    try { await abandon(); } finally { releaseBuild(); }
+    throw error;
+  }
+  const save = async () => {
+    try {
+      await publish(data);
+    } catch (error) {
+      await abandon();
+      logFailure("Reader disk cache write failed", error);
+    } finally {
+      releaseBuild();
+    }
+  };
+  if (layer === "html" && backgroundHtml && backgroundPages < maxBackgroundPages) {
+    const bytes = backgroundHtml.bytes(data);
+    if (bytes + backgroundBytes <= maxBackgroundBytes) {
+      backgroundPages++;
+      backgroundBytes += bytes;
+      void save().finally(() => {
+        backgroundPages--;
+        backgroundBytes -= bytes;
+        backgroundHtml.published?.();
+      }).catch(error => logFailure("Reader background publication failed", error));
+      return data;
+    }
+  }
+  await save();
+  return data;
 }
 
 type CacheLayer = "html" | "api";
