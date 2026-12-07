@@ -105,10 +105,12 @@ for (const [name, previous, fallback] of [
   logging[name] ??= logging[previous] ?? fallback;
   if (typeof logging[name] !== "boolean") throw new Error(`Expected a boolean for logging.${name}`);
 }
-logging.slowQueryThresholdMs = positiveInteger(
-  "logging.slowQueryThresholdMs",
-  logging.slowQueryThresholdMs ?? logging.slowQueryMs ?? 3000,
-);
+if (logging.emitSlowQuery === undefined) {
+  logging.emitSlowQuery = positiveInteger("logging.emitSlowQuery",
+    logging.slowQueryThresholdMs ?? logging.slowQueryMs ?? 3000);
+}
+if (logging.emitSlowQuery !== false && (!Number.isFinite(logging.emitSlowQuery) || logging.emitSlowQuery < 0))
+  throw new Error("Expected false or a nonnegative millisecond threshold for logging.emitSlowQuery");
 
 const search = (settings.search ??= {});
 // Production settings live outside the release and can be migrated after deployment.

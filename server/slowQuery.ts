@@ -7,8 +7,9 @@ type QueryRequest = { url: string | null; apiUrl?: string; freshReader?: boolean
 export const queryRequest = new AsyncLocalStorage<QueryRequest>();
 
 export function logSlowQuery(start: number, failed: boolean, describe: () => object, request: QueryRequest | null = queryRequest.getStore() ?? null) {
+  const thresholdMs = settings.logging.emitSlowQuery;
+  if (thresholdMs === false) return;
   const durationMs = performance.now() - start;
-  const thresholdMs = settings.logging.slowQueryThresholdMs;
   if (durationMs < thresholdMs) return;
   console.warn(JSON.stringify({
     timestamp: new Date().toISOString(), event: "slow_query",

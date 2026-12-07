@@ -2,7 +2,7 @@
 
 ## Unreleased · Logging setting names
 
-The four boolean settings under `logging` now use `emit` followed by the records they control. Rename `memory` to `emitRuntimeMemory`, `cacheMisses` to `emitCacheMisses`, `readerCacheTimings` to `emitReaderCacheTimings`, and `mcpRequests` to `emitMcpRequests`. Rename the numeric threshold from `slowQueryMs` to `slowQueryThresholdMs` (default 3,000 milliseconds). Existing settings files continue to work. When both names appear, the new name takes precedence.
+The four boolean settings under `logging` now use `emit` followed by the records they control. Rename `memory` to `emitRuntimeMemory`, `cacheMisses` to `emitCacheMisses`, `readerCacheTimings` to `emitReaderCacheTimings`, and `mcpRequests` to `emitMcpRequests`. Use `emitSlowQuery` to control slow-query warnings. Set it to `false` to disable them or a nonnegative millisecond threshold (default `3000`, with `0` logging every instrumented query). Both previous threshold names, `slowQueryMs` and `slowQueryThresholdMs`, are supported. Existing settings files continue to work. When both names appear, the new name takes precedence.
 
 ## 2026-12-07 · Serve HTML during cache publication
 
