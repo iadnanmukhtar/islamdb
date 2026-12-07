@@ -218,7 +218,7 @@ async function main() {
         unchanged = 0;
       let checked = 0,
         lastProgress = Date.now();
-      const size = values["canonical-toc"] ? 500 : Math.max(1, Math.min(500, settings.meilisearch.batchSize));
+      const size = values["canonical-toc"] ? 500 : Math.max(1, Math.min(500, settings.search.batchSize));
       for (;;) {
         const [ids] = await conn.execute<RowDataPacket[]>(
           `SELECT id FROM recent_search_ids WHERE id>CAST(? AS DECIMAL(20)) ORDER BY id LIMIT ${size}`,

@@ -432,7 +432,7 @@ async function remoteTafsirEntries(book: Work, surah: number, ayah: number) {
   }].filter(entry => entry.html);
 }
 
-async function adjacentPassage(book: Work, entries: Range[], direction: number, currentRef: Ayah) {
+async function adjacentPassage(book: Work, entries: Range[], direction: number, currentRef: Ayah, members?: Awaited<ReturnType<typeof commentaryChapter>>) {
   if ((!entries || entries.length < 1) && currentRef)
     entries = remoteFallbackEntriesFromQuran(currentRef);
   if (!entries || entries.length < 1)
@@ -441,7 +441,7 @@ async function adjacentPassage(book: Work, entries: Range[], direction: number, 
   if (!current)
     return null;
   if (book.source === 'local')
-    return localAdjacentPassage(book, current, direction);
+    return localAdjacentPassage(book, current, direction, members ?? await commentaryChapter(book.id, current.surah));
   return remoteAdjacentPassage(book, current, direction);
 }
 
@@ -541,10 +541,9 @@ async function sitemapPassages(book: Work) {
   });
 }
 
-async function localAdjacentPassage(book: Work, current: Range, direction: number) {
+async function localAdjacentPassage(book: Work, current: Range, direction: number, passages: Awaited<ReturnType<typeof commentaryChapter>>) {
   // A crawl through a chapter reuses the same small set of ranges in both
   // directions. Keep the database's distinct tie-breaks for overlapping ranges.
-  const passages = await commentaryChapter(book.id, current.surah);
   const wrap = direction < 0 && current.surah === 1 && current.startAyah === 0;
   if (!wrap) {
     let nearest: readonly [number, number] | undefined;

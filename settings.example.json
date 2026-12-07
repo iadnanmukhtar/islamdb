@@ -35,6 +35,9 @@
   },
   "mysql": {
     "connectionLimit": 6,
+    "queueLimit": 100,
+    "charset": "utf8mb4_unicode_ci",
+    "waitForConnections": true,
     "connection": {
       "host": "127.0.0.1",
       "database": "",
@@ -43,15 +46,16 @@
     }
   },
   "search": {
-    "itemsPerPage": 50
-  },
-  "meilisearch": {
-    "host": "",
-    "index": "islamdb_v1",
-    "searchKey": "",
-    "writeKey": "",
+    "itemsPerPage": 50,
+    "findSimilar": false,
     "batchSize": 200,
-    "timeoutMs": 30000
+    "timeoutMs": 30000,
+    "meilisearch": {
+      "host": "",
+      "index": "islamdb_v1",
+      "searchKey": "",
+      "writeKey": ""
+    }
   },
   "upstreams": {
     "tajwidUrl": "https://api.quran.com/api/v4/quran/verses/uthmani_tajweed",

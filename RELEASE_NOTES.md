@@ -1,5 +1,30 @@
 # Reader release notes
 
+## 2026-12-07 · Reader SQL load and settings consolidation · Unreleased
+
+### Fewer database reads on cold pages
+
+During the December 7 incident, public Hadith and Quran page requests returned HTTP 503 as the API’s MySQL queue and the tafsir read queue filled. This release reduces the database work required when a page must be built.
+
+Hadith detail pages reuse the narrator list from the metadata query, with a basic narrator lookup as a fallback. They skip a source-links query whose results are used by MCP and avoid constructing editor classification options for each displayed report. MCP continues to load the source links. Local-source tafsir pages reuse the chapter membership loaded for the current passage to find the first ayah and navigate to adjacent passages.
+
+### Settings migration
+
+| Location | Settings |
+| --- | --- |
+| `mysql` | `connectionLimit`, `queueLimit`, `charset`, `waitForConnections` |
+| `mysql.connection` | Database connection details, including host, port, database name and credentials |
+| `search` | `itemsPerPage`, `findSimilar`, `batchSize`, `timeoutMs` |
+| `search.meilisearch` | `host`, `index`, `searchKey`, `writeKey` |
+
+Deploy the updated API and indexing scripts before migrating the private production settings. They accept the previous top-level Meilisearch section, and the API still reads legacy nested MySQL queue and wait settings. Installations using `ISLAMDB_MYSQL_URL` for connection details should put all four MySQL pool and charset options in the `mysql` settings section. Existing Meilisearch environment overrides retain precedence. Restart the API after editing its settings.
+
+The example configuration keeps the MySQL pool at six connections. Testing a larger production pool is a separate operational change. The tafsir allowance continues to use half the configured pool, rounded down, with a minimum of one concurrent SQL read.
+
+### Verification
+
+Local forced-fresh reads eliminated two SQL queries for Bukhari 1 and respectively two and three commentary queries for Muyassar 1:1 and 2:4. The complete serialized responses matched the previous revision for all three pages, Ibn Rajab §1.1 and the sampled MCP metadata. The server build and all 48 tests passed. Configuration checks covered the previous and new layouts, environment overrides and the effective MySQL pool options. Production 503 rates and reader latency still need measurement after deployment.
+
 ## 2026-12-07 · Google Analytics, AdSense, and daily Sunnah reminders · `1d40efb`
 
 ### Separate Google Analytics streams
@@ -11,6 +36,10 @@ Quran pages send page views to the Quran measurement stream, and general site pa
 Eligible public Quran and Hadith pages share one responsive AdSense placement below the main content and before the footer. Both use the publisher record in `client/public/ads.txt`. With the existing cross-domain routing, `hadithunlocked.com/ads.txt` must serve that file as plain text with HTTP 200. The Quran parent domain, `islamunlocked.com`, can redirect its exact `/ads.txt` path directly to the Hadith URL.
 
 Local Chrome checks showed the test placement on a mobile Quran passage and a desktop hadith page, and confirmed its absence on Settings. On December 7, AdSense showed **Ready** for `hadithunlocked.com` and **Not found** for ads.txt. Chrome confirmed that nginx returned HTTP 404 at the Hadith URL. Production verification remains open for the file and the apex redirect.
+
+### AdSense site verification
+
+The shared reader publishes the AdSense account meta tag for site ownership verification. The responsive display unit requests ads below public reading content. Google checks seller authorization through a separate `/ads.txt` crawl. Confirmed the publisher meta tag in the live Hadith homepage HTML.
 
 ### Daily Sunnah reminder
 

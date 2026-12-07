@@ -71,12 +71,12 @@ export async function hadith(alias: string, num: string) {
     }
   }
   const item = required(match);
-  const [gradeData, narrators, sharh] = await Promise.all([
+  const basicNarrators = () => rows(
+    "SELECT n.id,n.name,n.fullname,n.reliability,n.death_text,n.generation_name,n.name_tashkil,n.source_url,hn.ordinal,hn.formula FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=? ORDER BY hn.ordinal",
+    [item.id],
+  );
+  const [gradeData, sharh] = await Promise.all([
     reportGradeData(item.id, owner.type === "hadith", item.virtualId),
-    rows(
-      "SELECT n.id,n.name,n.fullname,n.reliability,n.death_text,n.generation_name,n.name_tashkil,n.source_url,hn.ordinal,hn.formula FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=? ORDER BY hn.ordinal",
-      [item.id],
-    ),
     rows(
       `SELECT DISTINCT b.alias,b.shortName,b.shortName_en,b.authorShortName_en,CONCAT('/sharh/',b.alias,'/',parent.alias,':',h.num) href
        FROM hdith_hadith_sharh s ${sharhJoin} JOIN hadiths h ON h.id=s.hadith_id JOIN books parent ON parent.id=h.bookId WHERE s.hadith_id=?`,
@@ -115,7 +115,7 @@ export async function hadith(alias: string, num: string) {
       item,
       grades,
       legacyGrades,
-      narrators,
+      narrators: await basicNarrators(),
       sharh,
       previous,
       next,
@@ -129,7 +129,7 @@ export async function hadith(alias: string, num: string) {
     virtualReferences: [] as VirtualReference[],
   };
   const [metadata, , similar, context] = await Promise.all([
-    metadataOwner.forHadith(item.id, { opinions: gradeData.opinions }),
+    metadataOwner.forHadith(item.id, { opinions: gradeData.opinions, includeLinks: false }),
     hadithVirtualReferences.addVirtualReferences([
       virtualLookup,
     ]),
@@ -208,7 +208,7 @@ export async function hadith(alias: string, num: string) {
     grades,
     opinions,
     legacyGrades,
-    narrators: metadata?.narrators || narrators,
+    narrators: metadata?.narrators ?? await basicNarrators(),
     sharh,
     previous,
     next,

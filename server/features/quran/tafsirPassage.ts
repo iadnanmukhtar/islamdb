@@ -31,8 +31,8 @@ export async function tafsirPassage(
 
   const local = work.source === "local";
   let items: RecordData[];
-  if (local) {
-    const members = await commentaryChapter(work.id, surah);
+  const members = local ? await commentaryChapter(work.id, surah) : undefined;
+  if (members) {
     items = await indexedPassageRows("commentary", members.filter(row => row.first <= ayah && row.last >= ayah), () => rows(
       `SELECT id,lastmod,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
       FROM hadiths_commentary WHERE bookId=? AND surah=? AND ayahFrom<=? AND ayahTo>=?
@@ -97,22 +97,17 @@ export async function tafsirPassage(
         direction,
         introductionHref,
         work,
-      ) || (await tafsir.adjacentPassage(work, range, direction, ref));
+      ) || (await tafsir.adjacentPassage(work, range, direction, ref, members));
     return (
       target &&
       (("href" in target && target.href) ||
         tafsir.passageUrl(work, target.surah, target.ayah, target.endAyah))
     );
   }
-  const [prev, next, first, verses, nearby] = await Promise.all([
+  const first = members ? members[0]?.first ?? null : 1;
+  const [prev, next, verses, nearby] = await Promise.all([
     adjacent(-1),
     adjacent(1),
-    local
-      ? cachedReader(["tafsir-first-ayah", work.id, surah], () => rows(
-          "SELECT MIN(ayahFrom) first FROM hadiths_commentary WHERE bookId=? AND surah=?",
-          [work.id, surah],
-        ).then((r) => r[0].first))
-      : 1,
     verseChapter(surah).then(members => indexedPassageRows("record",
       members.filter(row => row.first >= start && row.first <= end), () => rows(
       `SELECT ${verseFields} FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?

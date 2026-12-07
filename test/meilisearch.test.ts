@@ -39,9 +39,9 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
     destroy() {},
   };
   t.mock.method(pool, "getConnection", async () => conn);
-  const previous = settings.meilisearch;
-  settings.meilisearch = {...previous, host: "http://meili.test", writeKey: "fixture"};
-  t.after(() => { settings.meilisearch = previous; });
+  const previous = settings.search.meilisearch;
+  settings.search.meilisearch = {...previous, host: "http://meili.test", writeKey: "fixture"};
+  t.after(() => { settings.search.meilisearch = previous; });
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
@@ -146,9 +146,9 @@ test("committed edits schedule indexing without waiting for an earlier job", asy
 
 test("Quran suggestions query only the scoped Meilisearch index", async t => {
   const { autocompleteSuggestions } = await import("../server/features/search/searchService.js");
-  const previous = settings.meilisearch;
-  settings.meilisearch = {...previous, host: "http://meili.test", searchKey: "fixture"};
-  t.after(() => { settings.meilisearch = previous; });
+  const previous = settings.search.meilisearch;
+  settings.search.meilisearch = {...previous, host: "http://meili.test", searchKey: "fixture"};
+  t.after(() => { settings.search.meilisearch = previous; });
   t.mock.method(pool, "execute", async () => [[{
     id: 0, type: "quran", alias: "quran", shortName: "القرآن", shortName_en: "Quran",
   }]]);
@@ -172,9 +172,9 @@ test("Quran suggestions query only the scoped Meilisearch index", async t => {
 
 test("an indexed report with no opinions skips SQL, and a pre-upgrade report uses SQL", async t => {
   const { reportGradeData } = await import("../server/features/hadith/gradeIndex.js");
-  const previous = settings.meilisearch;
-  settings.meilisearch = {...previous, host: "http://meili.test", writeKey: "fixture"};
-  t.after(() => { settings.meilisearch = previous; });
+  const previous = settings.search.meilisearch;
+  settings.search.meilisearch = {...previous, host: "http://meili.test", writeKey: "fixture"};
+  t.after(() => { settings.search.meilisearch = previous; });
 
   const directory = await mkdtemp(join(tmpdir(), "grade-edits-"));
   const originalDir = settings.publication.stateDir;
@@ -218,9 +218,9 @@ test("an indexed report with no opinions skips SQL, and a pre-upgrade report use
 test("indexed reader rows retain SQL order and fall back for an incomplete or stale batch", async t => {
   const { indexedPassageRows } = await import("../server/features/quran/indexedPassages.js");
   const { toDocument } = await import("../server/features/search/searchService.js");
-  const previous = settings.meilisearch;
-  settings.meilisearch = {...previous,host:"http://meili.test",writeKey:"fixture"};
-  t.after(() => { settings.meilisearch = previous; });
+  const previous = settings.search.meilisearch;
+  settings.search.meilisearch = {...previous,host:"http://meili.test",writeKey:"fixture"};
+  t.after(() => { settings.search.meilisearch = previous; });
   const members = ["17", "3"].map(id => ({id, first:1,last:1,stamp:"version_"+id}));
   const documents = members.map(({id,stamp}) => toDocument("commentary", {
     sourceId:id,corpus:"tafsir",book:"test",url:"/",readerStamp:stamp,reader_id:id,reader_text_ur:"متن",
