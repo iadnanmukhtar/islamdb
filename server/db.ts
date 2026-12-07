@@ -8,9 +8,10 @@ if (!connection)
 export const pool = mysql.createPool({
   ...connection,
   connectionLimit: settings.mysql.connectionLimit,
+  queueLimit: settings.mysql.queueLimit,
+  waitForConnections: settings.mysql.waitForConnections,
+  charset: settings.mysql.charset,
   timezone: "Z",
-  // Match corpus text columns when domain queries combine textual references and numeric IDs.
-  charset: "utf8mb4_unicode_ci",
   supportBigNumbers: true,
   bigNumberStrings: true,
   typeCast(field: { name: string }, next: () => unknown) {
