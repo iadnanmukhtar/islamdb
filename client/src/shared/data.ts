@@ -85,15 +85,26 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
   const endpoint = isServer ? apiOrigin() + "/api/v1" + path : readerApiPath(path);
-  const pending = fetch(endpoint, {
+  const send = () => fetch(endpoint, {
     cache: options?.cache ?? (!isServer && localStorage.getItem("hadithdb_edit_mode") === "1" ? "no-store" : undefined),
     method,
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!isServer) return pending;
+  if (!isServer) {
+    const result = await send();
+    // nginx checks this optional rate-limit hint before forwarding the request.
+    // If that check fails at the gateway, use the ordinary limit for one read.
+    if (method === "GET" && publicReaderPath(path) && headers.has("x-islamdb-admin") &&
+      result.status >= 500 && /^text\/html\b/i.test(result.headers.get("content-type") ?? "")) {
+      await result.body?.cancel();
+      headers.delete("x-islamdb-admin");
+      return send();
+    }
+    return result;
+  }
   try {
-    const result = await pending;
+    const result = await send();
     const event = getRequestEvent();
     if (event && !result.ok && result.status !== 304) event.nativeEvent.context.readerDataFailed = true;
     return result;
@@ -112,6 +123,7 @@ export async function request(path: string, method = "GET", body?: unknown, opti
   const data = await res.json().catch(error => {
     const event = isServer && getRequestEvent();
     if (event) event.nativeEvent.context.readerDataFailed = true;
+    if (!res.ok) throw Object.assign(Error(`Request failed (HTTP ${res.status})`), { status: res.status });
     throw error;
   });
   if (isServer && res.ok) {

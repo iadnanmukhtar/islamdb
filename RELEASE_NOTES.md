@@ -1,5 +1,13 @@
 # Reader release notes
 
+## Unreleased
+
+### Book catalog recovery after a failed admin check
+
+Opening `/books` could show `Unexpected token '<'` when nginx returned an HTML error page during its admin rate-limit check. If a public reader GET receives an HTML 5xx response with the admin rate-limit hint set, the browser now retries once under the ordinary limit and keeps the user's session. Writes, private endpoints, and permission denials are excluded from the retry. When an unsuccessful reader API response cannot be parsed as JSON, the reader reports the HTTP status.
+
+Verified locally with five Chromium checks covering recovery, a failed retry, a write, a private request, and a permission denial. The client TypeScript check passed.
+
 ## 2026-12-07 · Reader cache admission and reclamation · `9d578aa`
 
 Near the shared cache’s 8 GiB limit, the reader batches records of successful first visits. Those visits skip the SQLite body lease and compression. A repeat visit to the same cache key can qualify the response for storage. Concurrent requests in one process can share an in-flight render, including when the writer is busy. An intervening edit or generation change prevents a later request from joining the older render.
