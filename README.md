@@ -153,7 +153,7 @@ The API and reader read the following booleans from `settings.json` at startup. 
 | `logging.emitCacheMisses` | `false` | Emit `cache_miss` for API rebuild attempts and eligible HTML renders. HTML redirects and error responses are excluded. |
 | `logging.emitMcpRequests` | `true` | Emit the MCP request completion line, including tool, search terms when available, duration, and outcome. |
 
-SQL statements and Meilisearch searches taking at least `logging.slowQueryMs` in milliseconds (default 3,000 ms) emit a JSON `slow_query` warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
+SQL statements and Meilisearch searches taking at least `logging.slowQueryThresholdMs` in milliseconds (default 3,000 ms) emit a JSON `slow_query` warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
 
 From the repository root, install both sets of dependencies on first setup or after a lockfile changes.
 

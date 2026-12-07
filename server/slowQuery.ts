@@ -8,7 +8,7 @@ export const queryRequest = new AsyncLocalStorage<QueryRequest>();
 
 export function logSlowQuery(start: number, failed: boolean, describe: () => object, request: QueryRequest | null = queryRequest.getStore() ?? null) {
   const durationMs = performance.now() - start;
-  const thresholdMs = settings.logging.slowQueryMs;
+  const thresholdMs = settings.logging.slowQueryThresholdMs;
   if (durationMs < thresholdMs) return;
   console.warn(JSON.stringify({
     timestamp: new Date().toISOString(), event: "slow_query",

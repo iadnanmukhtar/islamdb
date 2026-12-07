@@ -105,9 +105,9 @@ for (const [name, previous, fallback] of [
   logging[name] ??= logging[previous] ?? fallback;
   if (typeof logging[name] !== "boolean") throw new Error(`Expected a boolean for logging.${name}`);
 }
-logging.slowQueryMs = positiveInteger(
-  "logging.slowQueryMs",
-  logging.slowQueryMs ?? 3000,
+logging.slowQueryThresholdMs = positiveInteger(
+  "logging.slowQueryThresholdMs",
+  logging.slowQueryThresholdMs ?? logging.slowQueryMs ?? 3000,
 );
 
 const search = (settings.search ??= {});

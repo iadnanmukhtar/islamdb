@@ -29,7 +29,7 @@
   },
   "logging": {
     "emitReaderCacheTimings": true,
-    "slowQueryMs": 3000,
+    "slowQueryThresholdMs": 3000,
     "emitRuntimeMemory": true,
     "emitCacheMisses": false,
     "emitMcpRequests": true
