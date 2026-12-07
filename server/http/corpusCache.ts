@@ -50,6 +50,8 @@ export async function invalidateCorpus(directory: string, tag?: string) {
   );
 }
 
+export class ReaderDisconnectedBeforeClaim extends Error {}
+
 export async function cacheCorpus<T>(
   directory: string,
   identity: unknown[],
@@ -59,8 +61,11 @@ export async function cacheCorpus<T>(
   reuseUntagged = false,
   editsControlExpiry = false,
   trace?: CacheClaimTrace,
-  backgroundHtml?: { bytes: (data: T) => number; published?: () => void },
+  backgroundHtml?: { bytes: (data: T) => number; published?: () => void; connected?: () => boolean },
 ): Promise<T> {
+  function checkConnection() {
+    if (backgroundHtml?.connected?.() === false) throw new ReaderDisconnectedBeforeClaim();
+  }
   function describe(data: T): Dependencies {
     const result = dependencies?.(data) ?? [];
     return Array.isArray(result) ? { tags: result, needsExpiry: true } : result;
@@ -73,6 +78,7 @@ export async function cacheCorpus<T>(
   try {
     db = await openCorpus(directory);
     for (;;) {
+      checkConnection();
       const now = Date.now();
       trace?.enter("sqliteRead");
       const entry = await db.read(
@@ -119,7 +125,7 @@ export async function cacheCorpus<T>(
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
         WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner,(SELECT COALESCE(MAX(seq),0) FROM corpus_edits) AS edit`,
         [key, owner, entry.generation, now],
-        "claim", trace,
+        "claim", trace, backgroundHtml?.connected && checkConnection,
       );
       if (claimed) {
         edit = claimed.edit;
@@ -127,6 +133,8 @@ export async function cacheCorpus<T>(
       }
     }
   } catch (error) {
+    if (error instanceof ReaderDisconnectedBeforeClaim) throw error;
+    checkConnection();
     logFailure("Reader disk cache unavailable", error);
     metric?.("unavailable");
     return build();

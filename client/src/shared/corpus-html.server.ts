@@ -3,7 +3,7 @@ import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { cacheCorpus, corpusKey } from "../../../server/http/corpusCache";
+import { cacheCorpus, corpusKey, ReaderDisconnectedBeforeClaim } from "../../../server/http/corpusCache";
 
 // Solid renders account and editor surfaces on other routes. Only anonymous
 // document GETs for explicit corpus addresses can enter this cache.
@@ -122,6 +122,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
         },
         () => [...event.context.readerBodyTags],
         false, false, trace, {
+          connected,
           bytes: page => Buffer.byteLength(page.html),
           published: logTimings ? () => {
             if (performance.now() - started >= 5000) logTiming("reader_cache_publish_complete");
@@ -135,6 +136,10 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
         res.setHeader(name, value);
       return cached.html;
     } catch (error) {
+      if (error instanceof ReaderDisconnectedBeforeClaim) {
+        cachePhase = "disconnected";
+        return;
+      }
       if (!(error instanceof SkipCache)) throw error;
       if (!res.headersSent) res.removeHeader("X-Reader-HTML-Cache");
       return rendered ? ownResult : render(event);

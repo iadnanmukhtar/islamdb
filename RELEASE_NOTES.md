@@ -1,5 +1,11 @@
 # Reader release notes
 
+## Unreleased · Skip abandoned HTML cache claims
+
+If the proxy disconnects while an HTML request waits for the local cache writer, the reader skips the claim when it reaches the front of the queue. This avoids starting a render and publication for that request. Builds that already own their cache entry can still finish for other readers. With reader cache timing logs enabled, a slow request skipped this way reports `htmlCache: "disconnected"`.
+
+Verified with a held SQLite writer, a disconnected queued request and a subsequent live request for the same page.
+
 ## Unreleased · Cross-domain reader navigation and request errors
 
 Opening a Hadith book such as Riyad from the Quran reader switches to the Hadith site and preserves the query and fragment. Quran and Hadith production pages use their own host’s API prefix during navigation. If the browser cannot obtain a response for a reader page request, the console records the method, endpoint, page path and browser online status. Query strings are omitted and private sharing tokens are redacted. When a reader page fetch fails and no cached copy is available, the page shows “The reader couldn’t load this page.” Its **Try again** link retries the current address.

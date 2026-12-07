@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { CacheClaimTrace } from "../server/http/cacheClaimTrace.js";
-import { cacheCorpus, corpusKey } from "../server/http/corpusCache.js";
+import { cacheCorpus, corpusKey, ReaderDisconnectedBeforeClaim } from "../server/http/corpusCache.js";
 import { openCorpus } from "../server/http/corpusStore.js";
 
 test("HTML claim tracing separates another owner, the local writer queue and cached reads", async t => {
@@ -61,4 +61,30 @@ test("HTML claim tracing separates another owner, the local writer queue and cac
   assert.equal(trace.snapshot().phase, "decode");
   assert.deepEqual(trace.snapshot().writer, {});
   assert.equal(builds, 2);
+});
+
+test("a disconnected queued HTML claim skips SQLite and leaves the next reader free to build", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "reader-abandoned-claim-"));
+  t.after(() => rm(directory, {recursive: true, force: true}));
+  const db = await openCorpus(directory);
+  const identity = ["html", "/riyad"];
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const writer = db.transaction(async () => hold);
+  let connected = true;
+  const trace = new CacheClaimTrace();
+  const abandoned = cacheCorpus(directory, identity, async (): Promise<string> => assert.fail("disconnected render"),
+    undefined, undefined, false, false, trace, {bytes: Buffer.byteLength, connected: () => connected});
+  try {
+    const deadline = performance.now() + 3000;
+    while (!trace.snapshot().writer.claim) {
+      assert.ok(performance.now() < deadline, "expected a queued claim");
+      await delay(2);
+    }
+    connected = false;
+  } finally { release(); }
+  await assert.rejects(abandoned, ReaderDisconnectedBeforeClaim);
+  await writer;
+  assert.equal(await db.read("SELECT owner FROM corpus WHERE key=?", [corpusKey(identity, false)]), undefined);
+  assert.equal(await cacheCorpus(directory, identity, async () => "ready"), "ready");
 });
