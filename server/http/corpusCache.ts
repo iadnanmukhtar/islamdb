@@ -99,13 +99,18 @@ export async function cacheCorpus<T>(
         await delay(100);
         continue;
       }
-      const claimed = await db.write(
+      const claim = layer === "html" ? db.tryHtmlLease : db.write;
+      const claimed = await claim(
         `INSERT INTO corpus(key,revision,owner,until)
         SELECT ?,generation,?,CAST(unixepoch('subsec')*1000 AS INTEGER)+60000 FROM reader_state WHERE id=1 AND generation=?
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
         WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner,(SELECT COALESCE(MAX(seq),0) FROM corpus_edits) AS edit`,
         [key, owner, entry.generation, now],
       );
+      if (claimed === "busy") {
+        metric?.("busy-bypass");
+        return build();
+      }
       if (claimed) {
         edit = claimed.edit;
         break;

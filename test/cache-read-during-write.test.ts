@@ -30,12 +30,21 @@ test("warm reader pages load while a cold page waits for a SQLite writer", async
   }, undefined, () => ["page:1"]);
   await claimedPage;
   await exec("BEGIN IMMEDIATE");
-  finish();
-  const cold = cacheCorpus(dir, ["cold"], async () => "generated");
+  let cold: Promise<string> | undefined;
   try {
+    const lockedMetrics: string[] = [];
+    const locked = cacheCorpus(dir, ["html", "peer-lock"], async () => "rendered", m => lockedMetrics.push(m));
+    assert.equal(await Promise.race([locked, delay(1500, "blocked", { ref: false })]), "rendered");
+    assert.deepEqual(lockedMetrics, ["busy-bypass"]);
+    finish();
+    cold = cacheCorpus(dir, ["cold"], async () => "generated");
     await delay(100);
     const warm = cacheCorpus(dir, ["warm"], async () => assert.fail("unexpected rebuild"));
     assert.equal(await Promise.race([warm, delay(1000, "blocked", { ref: false })]), "cached");
+    const metrics: string[] = [];
+    const document = cacheCorpus(dir, ["html", "blocked-writer"], async () => "rendered", m => metrics.push(m));
+    assert.equal(await Promise.race([document, delay(1500, "blocked", { ref: false })]), "rendered");
+    assert.deepEqual(metrics, ["busy-bypass"]);
     // Exceed the old SQLite busy timeout on both lease acquisition and publication.
     const moduleUrl = new URL("../server/http/corpusCache.ts", import.meta.url).href;
     const restartedReader = `
@@ -49,9 +58,12 @@ test("warm reader pages load while a cold page waits for a SQLite writer", async
     ]);
     assert.equal(probe.stdout.trim(), "cached");
   } finally {
+    finish();
     await exec("ROLLBACK");
   }
   await Promise.all([cold, publishing]);
+  assert.equal(await cacheCorpus(dir, ["html", "blocked-writer"], async () => "new render"), "new render");
+  assert.equal(await cacheCorpus(dir, ["html", "blocked-writer"], async () => assert.fail("lost fill")), "new render");
   const unexpected = async () => assert.fail("page rebuilt after temporary writer lock");
   assert.equal(await cacheCorpus(dir, ["publishing"], unexpected, undefined, () => ["page:1"]), "ready");
   assert.equal(await cacheCorpus(dir, ["cold"], unexpected), "generated");

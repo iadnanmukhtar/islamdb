@@ -30,12 +30,15 @@ async function retryBusy<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-function allRows<Row>(db: Database, sql: string, args: unknown[]) {
-  return retryBusy(() => new Promise<Row[]>((resolve, reject) =>
+function queryRows<Row>(db: Database, sql: string, args: unknown[]) {
+  return new Promise<Row[]>((resolve, reject) =>
     // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
     // cursor (and its write transaction) open until asynchronous finalization.
     db.all<Row>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows))),
-  ));
+  );
+}
+function allRows<Row>(db: Database, sql: string, args: unknown[]) {
+  return retryBusy(() => queryRows<Row>(db, sql, args));
 }
 async function statement<Row = Entry>(db: Database, sql: string, args: unknown[] = []): Promise<Row | undefined> {
   return (await allRows<Row>(db, sql, args))[0];
@@ -136,8 +139,28 @@ async function open(directory: string) {
       lastWrite = result.then(() => {}, () => {});
       return result;
     }
+    // A cold HTML page can render directly. Abandon its optional lease before
+    // execution if the writer queue stalls. Once started, SQLite must finish
+    // the statement so a successful lease always has an owner to publish it.
+    function tryHtmlLease(sql: string, args: unknown[]): Promise<Entry | undefined | "busy"> {
+      return new Promise((resolve, reject) => {
+        let expired = false;
+        const timer = setTimeout(() => { expired = true; resolve("busy"); }, 250);
+        enqueue(async () => {
+          clearTimeout(timer);
+          if (expired) return;
+          try {
+            resolve((await queryRows<Entry>(db, sql, args))[0]);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === "SQLITE_BUSY") resolve("busy");
+            else reject(error);
+          }
+        }).catch(reject);
+      });
+    }
     const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
     return {
+      tryHtmlLease,
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = []) => enqueue(() => write(sql, args)),
