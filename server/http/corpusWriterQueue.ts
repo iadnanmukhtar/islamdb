@@ -3,6 +3,9 @@ import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 export type WriterOperation = "claim" | "publish" | "trim" | "discard" | "invalidate" |
   "renew" | "cleanup" | "registerLegacy" | "publishEdit" | "forgetEdit" | "statement" | "transaction";
 
+export class HtmlClaimQueueFull extends Error {}
+const maxWriterDepthForHtmlClaims = 32;
+
 export type WriterTiming = {
   ahead: number;
   waitMs: number;
@@ -15,8 +18,28 @@ export type WriterTiming = {
 export class CorpusWriterQueue {
   private tail: Promise<void> = Promise.resolve();
   private depth = 0;
+  private htmlClaims = new Map<string, Promise<unknown>>();
   private occupied: Partial<Record<WriterOperation, number>> = {};
   private active?: { operation: WriterOperation; start: number };
+
+  async admitHtmlClaim<T>(key: string, submit: () => Promise<T>, trace?: CacheClaimTrace) {
+    const preceding = this.htmlClaims.get(key);
+    if (preceding) {
+      // Re-read the row after the claim, including ownership and edit fences.
+      // A disconnected or failed owner must not prevent this reader trying.
+      trace?.enter("sharedBuild");
+      await preceding.catch(() => {});
+      return undefined;
+    }
+    if (this.depth >= maxWriterDepthForHtmlClaims) throw new HtmlClaimQueueFull();
+    const claim = submit();
+    this.htmlClaims.set(key, claim);
+    try {
+      return await claim;
+    } finally {
+      this.htmlClaims.delete(key);
+    }
+  }
 
   private occupancy(now: number) {
     const totals = { ...this.occupied };

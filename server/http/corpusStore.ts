@@ -136,6 +136,7 @@ async function open(directory: string) {
     const queue = new CorpusWriterQueue();
     const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
     return {
+      admitHtmlClaim: queue.admitHtmlClaim.bind(queue),
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = [], operation: WriterOperation = "statement", trace?: CacheClaimTrace, beforeExecute?: () => void) =>

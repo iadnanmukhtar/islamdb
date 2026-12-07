@@ -1,3 +1,4 @@
+import { HtmlClaimQueueFull } from "../server/http/corpusWriterQueue.js";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -87,4 +88,37 @@ test("a disconnected queued HTML claim skips SQLite and leaves the next reader f
   await writer;
   assert.equal(await db.read("SELECT owner FROM corpus WHERE key=?", [corpusKey(identity, false)]), undefined);
   assert.equal(await cacheCorpus(directory, identity, async () => "ready"), "ready");
+});
+
+test("a full HTML writer queue serves hits and same-key waiters and rejects distinct cold claims", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "reader-claim-limit-"));
+  t.after(() => rm(directory, {recursive: true, force: true}));
+  const db = await openCorpus(directory);
+  const read = (name: string, build: () => Promise<string>, trace?: CacheClaimTrace) =>
+    cacheCorpus(directory, ["html", name], build, undefined, undefined, false, false, trace);
+  const unexpected = async (): Promise<string> => assert.fail("unexpected build");
+  await read("warm", async () => "cached");
+
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const writer = db.transaction(async () => hold);
+  const traces = Array.from({length: 31}, () => new CacheClaimTrace());
+  const pages = traces.map((trace, i) => read(String(i), async () => "page " + i, trace));
+  let duplicate: Promise<string> | undefined;
+  try {
+    const deadline = performance.now() + 3000;
+    while (traces.some(trace => !trace.snapshot().writer.claim)) {
+      assert.ok(performance.now() < deadline, "expected queued cold claims");
+      await delay(2);
+    }
+    duplicate = read("0", unexpected);
+    await assert.rejects(read("excess", unexpected), HtmlClaimQueueFull);
+    assert.equal(await read("warm", unexpected), "cached");
+  } finally {
+    release();
+    await writer;
+    await Promise.all(pages);
+  }
+  assert.equal(await duplicate, "page 0");
+  assert.equal(await read("excess", async () => "recovered"), "recovered");
 });

@@ -1,3 +1,4 @@
+import { HtmlClaimQueueFull } from "../../../server/http/corpusWriterQueue";
 import { CacheClaimTrace } from "../../../server/http/cacheClaimTrace";
 import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
 import { resolve } from "node:path";
@@ -136,6 +137,13 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
         res.setHeader(name, value);
       return cached.html;
     } catch (error) {
+      if (error instanceof HtmlClaimQueueFull) {
+        res.statusCode = 503;
+        res.setHeader("Retry-After", "5");
+        res.setHeader("Cache-Control", "no-store");
+        res.setHeader("X-Reader-HTML-Cache", "busy");
+        return "Service temporarily unavailable. Please try again shortly.";
+      }
       if (error instanceof ReaderDisconnectedBeforeClaim) {
         cachePhase = "disconnected";
         return;

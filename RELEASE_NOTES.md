@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Bound the wait for a cold HTML cache claim
+
+When the local cache writer already has 32 operations running or waiting, the reader returns HTTP 503 for additional distinct cold HTML claims with `Retry-After: 5`, `Cache-Control: no-store`, and `X-Reader-HTML-Cache: busy`. Warm pages remain available. Requests for an already queued page wait for its claim and recheck ownership and edits before sharing the result. API writes and publication continue through the existing queue.
+
+Verified with real SQLite contention and a local Nginx comparison against the previous build. Each run sent 360 requests at 60 requests per second with a three-second writer stall, a two-second client deadline, and a fixture API. Successful-response p95 fell from 1,779 ms to 77 ms and Nginx 499s fell from 65 to 38. The new reader returned 101 prompt 503s, reducing successful responses from 295 to 221 in that burst. All 60 warm requests succeeded in each run. A regression test covers same-page requests at capacity and recovery after the queue drains.
+
 ### AdSense preview on the Hadith homepage
 
 The reader includes the asynchronous AdSense publisher script in its initial HTML. The existing below-content unit still requests an ad only when it approaches the viewport. The homepage also starts with default reader preferences when an embedded browser denies access to local and session storage.

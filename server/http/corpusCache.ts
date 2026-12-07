@@ -1,3 +1,4 @@
+import { HtmlClaimQueueFull } from "./corpusWriterQueue.js";
 import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 // Shared by the API and the server-side HTML renderer. Both processes open the
 // same SQLite file, so editor invalidation fences in-flight renders as well.
@@ -119,7 +120,7 @@ export async function cacheCorpus<T>(
         continue;
       }
       trace?.enter("writerQueue");
-      const claimed = await db.write(
+      const submitClaim = () => db.write(
         `INSERT INTO corpus(key,revision,owner,until)
         SELECT ?,generation,?,CAST(unixepoch('subsec')*1000 AS INTEGER)+60000 FROM reader_state WHERE id=1 AND generation=?
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
@@ -127,13 +128,14 @@ export async function cacheCorpus<T>(
         [key, owner, entry.generation, now],
         "claim", trace, backgroundHtml?.connected && checkConnection,
       );
+      const claimed = layer === "html" ? await db.admitHtmlClaim(key, submitClaim, trace) : await submitClaim();
       if (claimed) {
         edit = claimed.edit;
         break;
       }
     }
   } catch (error) {
-    if (error instanceof ReaderDisconnectedBeforeClaim) throw error;
+    if (error instanceof ReaderDisconnectedBeforeClaim || error instanceof HtmlClaimQueueFull) throw error;
     checkConnection();
     logFailure("Reader disk cache unavailable", error);
     metric?.("unavailable");
