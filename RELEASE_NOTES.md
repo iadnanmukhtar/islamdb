@@ -1,0 +1,37 @@
+# Reader release notes
+
+## 2026-12-07 · Reader cache rollback baseline · `d40090b`
+
+**Rollback tag:** `reader-cache-baseline-2026-12-07`  
+**Verified production commit:** `d40090be4f17aa9e9ae3d9ee0e5f9aa5a78fcf68`
+
+Cold reader API requests can now generate a response when the shared SQLite cache writer is busy. Previously only HTML requests could do this, so a page could bypass the HTML cache and still stall on its underlying API request. Once the API data or HTML is ready, the request allows 250 ms for cache publication to finish. A slower write can complete in the background under the existing edit and generation checks.
+
+### Production performance
+
+Three-minute samples from December 7, US Central time. The baseline window ended at 6:58 a.m. These timings cover reader document requests observed by nginx.
+
+| Site | Earlier median, around 6:39 a.m. | Baseline requests | Baseline median | Baseline 95th percentile | Baseline requests ≥5 s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quran | 5.710 s | 722 | 0.682 s | 1.995 s | 0 |
+| Hadith | 5.578 s | 1,650 | 0.658 s | 1.533 s | 0 |
+
+### Comparison and rollback
+
+Run `git diff reader-cache-baseline-2026-12-07 -- server/http` to compare the current cache implementation, including local edits, against this release. For a code rollback, redeploy the verified commit above. The local tag identifies the source tree. Restoring it does not restore the SQLite cache file. If a later release changes the on-disk schema, check compatibility before redeploying this revision.
+
+## 2026-12-06 · HTML cache writer contention · `3f619b6`
+
+On a cold HTML request, the reader can skip acquiring a cache lease when its write has waited 250 ms in the local queue or SQLite reports a busy writer. The reader then renders the page directly and records `busy-bypass`. This was the first of the two writer-contention fixes.
+
+## 2026-12-06 · Continuous Mushaf scrolling · `0450e75`
+
+The Mushaf reader checks whether to load the next sheet after scrolling, resizing, or appending content. This fixes a stall when a short sheet leaves the end of the list visible after it loads.
+
+## 2026-12-06 · Quran API routing · `75156cc`
+
+Reader pages under `/quran` now use `/quran/api/v1` for versioned API requests. This keeps tafsir navigation and reader requests on the Quran origin under the two-domain redirect configuration. The release also updated Quran search routing and the service worker.
+
+## 2026-12-06 · Hadith reader cache keys · `a84e691`
+
+Ordinary Hadith reader pages use a separate cache-key revision from canonical table-of-contents pages. Changing the canonical reading order can now preserve warm API responses for ordinary reader pages.

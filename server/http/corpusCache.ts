@@ -18,6 +18,27 @@ function discardBody(db: CorpusStore, key: string, revision: number, until: numb
     [key, revision, until]);
 }
 
+// A contended writer or a first visit may skip the disk lease. Concurrent
+// requests in this process can still share the build from the same edit snapshot.
+const unleased = new WeakMap<CorpusStore, Map<string, Promise<unknown>>>();
+function buildWithoutLease<T>(db: CorpusStore, snapshot: string, metric: ((result: string) => void) | undefined,
+  reason: string, build: () => Promise<T>) {
+  let active = unleased.get(db);
+  if (!active) {
+    active = new Map();
+    unleased.set(db, active);
+  }
+  const previous = active.get(snapshot);
+  if (previous) {
+    metric?.("coalesced");
+    return previous as Promise<T>;
+  }
+  metric?.(reason);
+  const result = Promise.resolve().then(build).finally(() => active.delete(snapshot));
+  active.set(snapshot, result);
+  return result;
+}
+
 type Dependencies = { tags: string[]; needsExpiry: boolean };
 export const corpusLifetime = 72 * 60 * 60_000;
 const editDrivenPolicy = 2;
@@ -27,6 +48,38 @@ const capacity = 8 * 1024 ** 3;
 const trimThreshold = capacity - 8 * 1024 ** 2;
 const trimTarget = capacity - 16 * 1024 ** 2;
 const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
+// Start observing first visits before normal eviction consumes its headroom.
+const admissionThreshold = trimTarget - 16 * 1024 ** 2;
+const sweeping = new WeakMap<CorpusStore, { generation: number; cursor: number; running: boolean; retry: number }>();
+
+function reclaimInvalidEntries(db: CorpusStore, generation: number) {
+  let state = sweeping.get(db);
+  if (state?.running || (state?.generation === generation && state.retry > Date.now())) return;
+  if (!state || state.generation !== generation) {
+    state = {generation, cursor: 0, running: false, retry: 0};
+    sweeping.set(db, state);
+  }
+  const sweep = state;
+  sweep.running = true;
+  // Walk the existing rowid index in small slices. A new index on revision
+  // would require scanning the entire production database at startup.
+  void (async () => {
+    const rows = await db.readRows<{id:number; obsolete:number}>(`SELECT rowid AS id,
+      revision < ? OR (body IS NULL AND until<=?) AS obsolete FROM corpus
+      WHERE rowid>? ORDER BY rowid LIMIT 32`, [generation, Date.now(), sweep.cursor]);
+    const obsolete = rows.filter(row => row.obsolete).map(row => row.id);
+    if (obsolete.length) {
+      await db.write(`DELETE FROM corpus WHERE rowid IN (SELECT value FROM json_each(?))
+        AND (revision < ? OR (body IS NULL AND until<=?))`, [JSON.stringify(obsolete), generation, Date.now()]);
+    }
+    sweep.cursor = rows.at(-1)?.id ?? 0;
+    sweep.retry = Date.now() + (rows.length ? 100 : 60_000);
+  })().catch(error => {
+    sweep.retry = Date.now() + 60_000;
+    logFailure("Reader cache reclamation failed", error);
+  }).finally(() => { sweep.running = false; });
+}
+
 export function corpusKey(identity: unknown[], tagged: boolean) {
   return createHash("sha256").update(JSON.stringify(tagged ? ["tagged", ...identity] : identity)).digest("hex");
 }
@@ -60,6 +113,7 @@ export async function cacheCorpus<T>(
   const key = corpusKey(identity, !!dependencies);
   const layer = identity[0] === "html" ? "html" : "api";
   const readerRequest = layer === "html" || identity[0] === "reader-v3";
+  const slot = parseInt(key.slice(0, 4), 16);
   const owner = randomUUID();
   let db: CorpusStore;
   let edit = 0;
@@ -69,11 +123,14 @@ export async function cacheCorpus<T>(
       const now = Date.now();
       const entry = await db.read(
         `SELECT generation,revision,owner,until,
-        CASE WHEN owner IS NOT NULL THEN (SELECT COALESCE(MAX(seq),0) FROM corpus_edits) END AS edit,
+        CASE WHEN (corpus.key IS NULL OR revision<>generation OR until<=?) THEN
+          (SELECT bytes>=? FROM corpus_usage WHERE id=1) ELSE 0 END AS pressure,
+        CASE WHEN owner IS NOT NULL OR corpus.key IS NULL OR revision<>generation OR until<=?
+          THEN (SELECT COALESCE(MAX(seq),0) FROM corpus_edits) END AS edit,
         r.key AS retained, CASE WHEN revision=generation
           AND (until>? OR (? AND r.edit_driven=${editDrivenPolicy})) THEN body END AS body
         FROM reader_state LEFT JOIN corpus ON corpus.key=? LEFT JOIN corpus_retention r ON r.key=corpus.key WHERE reader_state.id=1`,
-        [now, editsControlExpiry, key],
+        [now, admissionThreshold, now, now, editsControlExpiry, key],
       );
       if (!entry) throw Error("Missing reader cache generation");
       if (entry.revision === entry.generation && (entry.body || entry.until > now)) {
@@ -100,7 +157,26 @@ export async function cacheCorpus<T>(
         await delay(100);
         continue;
       }
-      const claim = readerRequest ? db.tryReaderLease : db.write;
+      const snapshot = key + "/" + entry.generation + "/" + entry.edit;
+      if (readerRequest && entry.pressure) {
+        reclaimInvalidEntries(db, entry.generation);
+        const legacyKey = reuseUntagged && dependencies ? corpusKey(identity, false) : null;
+        const qualified = await db.read(`SELECT 1 WHERE
+          EXISTS (SELECT 1 FROM corpus_candidates WHERE slot=? AND key=?) OR
+          EXISTS (SELECT 1 FROM corpus WHERE key=? AND revision=? AND until>? AND body IS NOT NULL)`,
+          [slot, key, legacyKey, entry.generation, now]);
+        if (!qualified) {
+          // A scan never needs a body lease, compression, dependency records,
+          // or eviction. Record only successful renders for repeat admission.
+          const store = db;
+          return buildWithoutLease(db, snapshot, metric, "first-visit", async () => {
+            const data = await build();
+            await store.rememberCandidate(slot, key).catch(error => logFailure("Reader cache admission failed", error));
+            return data;
+          });
+        }
+      }
+      const claim = readerRequest ? db.tryReaderWrite : db.write;
       const claimed = await claim(
         `INSERT INTO corpus(key,revision,owner,until)
         SELECT ?,generation,?,CAST(unixepoch('subsec')*1000 AS INTEGER)+60000 FROM reader_state WHERE id=1 AND generation=?
@@ -109,8 +185,7 @@ export async function cacheCorpus<T>(
         [key, owner, entry.generation, now],
       );
       if (claimed === "busy") {
-        metric?.("busy-bypass");
-        return build();
+        return buildWithoutLease(db, snapshot, metric, "busy-bypass", build);
       }
       if (claimed) {
         edit = claimed.edit;
@@ -208,7 +283,6 @@ export async function cacheCorpus<T>(
           "SELECT length(body) AS bytes FROM corpus WHERE key=? AND until=? AND owner IS NULL",
           [previousKey, previousUntil]);
         const projected = current.bytes + body.length - (previous?.bytes ?? 0);
-        const slot = parseInt(key.slice(0, 4), 16);
         if (projected > trimThreshold && body.length <= capacity) {
           // The exact digest must have been seen on an earlier fill. A slot
           // collision can delay admission but can never qualify another key.

@@ -8,6 +8,7 @@ import { logFailure } from "../logFailure.js";
 type Entry = {
   generation: number;
   retained: string | null;
+  pressure: number;
   edit: number;
   revision: number;
   owner: string | null;
@@ -139,10 +140,10 @@ async function open(directory: string) {
       lastWrite = result.then(() => {}, () => {});
       return result;
     }
-    // A cold reader request can build directly. Abandon its optional lease before
+    // A cold reader request can build directly. Abandon an optional write before
     // execution if the writer queue stalls. Once started, SQLite must finish
     // the statement so a successful lease always has an owner to publish it.
-    function tryReaderLease(sql: string, args: unknown[]): Promise<Entry | undefined | "busy"> {
+    function tryReaderWrite(sql: string, args: unknown[]): Promise<Entry | undefined | "busy"> {
       return new Promise((resolve, reject) => {
         let expired = false;
         const timer = setTimeout(() => { expired = true; resolve("busy"); }, 250);
@@ -159,8 +160,25 @@ async function open(directory: string) {
       });
     }
     const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
+    // First visits under pressure only need a digest. Combine concurrent
+    // observations into one commit and use the same short optional-write budget.
+    let observations: { slots: Map<number, string>; done: Promise<void> } | undefined;
+    function rememberCandidate(slot: number, key: string) {
+      if (!observations) {
+        const slots = new Map<number, string>();
+        const done = new Promise<void>(resolve => setImmediate(resolve)).then(async () => {
+          observations = undefined;
+          await tryReaderWrite(`INSERT INTO corpus_candidates(slot,key)
+            SELECT value->>0,value->>1 FROM json_each(?) WHERE true
+            ON CONFLICT(slot) DO UPDATE SET key=excluded.key`, [JSON.stringify([...slots])]);
+        });
+        observations = {slots, done};
+      }
+      observations.slots.set(slot, key);
+      return observations.done;
+    }
     return {
-      tryReaderLease,
+      tryReaderWrite, rememberCandidate,
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = []) => enqueue(() => write(sql, args)),
