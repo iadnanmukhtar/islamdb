@@ -473,7 +473,8 @@ export function Reader() {
             if (!selected || +selected[1] !== data().surah || +selected[2] < data().start || +selected[2] > data().end)
               params.set("ayah", data().focus);
           }
-          return <Navigate href={dest() + (params.size ? "?" + params : "")} />;
+          const target = dest() + (params.size ? "?" + params : "");
+          return <Navigate href={target + loc.hash} />;
         }}
       </Show>
       <Show

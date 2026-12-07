@@ -47,3 +47,24 @@ for (const route of ["/quran", "/quran/tafsir/baghawi"]) {
     });
   }
 }
+
+test("legacy book and Tafsir shortcuts resolve to the intended reader", async ({ page, request }) => {
+  const base = "/quran/tafsir/baghawi";
+  for (const [shortcut, target] of [
+    ["/en-khattab?view=surahs", "/quran/en-khattab?view=surahs"],
+    ["/mukhtalif-ibnqutaybah", "/sharh/mukhtalif-ibnqutaybah"],
+    [base + "/2/1/1", base + "/2/1"],
+    [base + "/juz/2", base + "/quran:2:138-143?ayah=2%3A142"],
+    [base + "/2/1/1?view=surahs", base + "/2/1?view=surahs"],
+  ]) {
+    const response = await request.get(shortcut, {maxRedirects: 0});
+    expect(response.status()).toBe(302);
+    const location = new URL(response.headers().location, response.url());
+    expect(location.pathname + location.search).toBe(target);
+  }
+  expect((await request.get(base + "/2/1/9999", {maxRedirects: 0})).status()).toBe(404);
+  await page.goto(base);
+  await page.locator('#toc-juz a[href="' + base + '/juz/2"]').first().click();
+  await expect(page).toHaveURL(/\/baghawi\/quran:2:138-143\?ayah=2%3A142$/);
+  await expect(page.locator("h1")).toContainText("138");
+});

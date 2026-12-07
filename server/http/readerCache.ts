@@ -69,6 +69,7 @@ export function cachedReader<T>(
     data => readerBodyDependencies(data, identity),
     true,
     settings.publication.readerImportsPublishEdits === true,
+    request?.timings,
   );
 }
 export function cachedSharhSequence<T>(

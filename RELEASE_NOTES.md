@@ -2,9 +2,35 @@
 
 ## 2026-12-07 · Reader SQL load and settings consolidation · Unreleased
 
+### Reader redirect lookup and request timings
+
+The API publishes historical alias prefixes and visible translation aliases to `reader-book-redirects-v1.json` in the shared publication state directory during catalog initialization and refresh. The reader loads each file revision once and resolves document redirects locally. Atomic replacement lets a running reader pick up edits. When the file is unavailable, the reader uses the existing redirect API.
+
+Corpus documents expose `X-Reader-HTML-Cache` for eligible cache lookups and `X-Reader-Timing` for document handling, SQLite lookup, decoding, rendering, and server-side API and outline fetches as applicable. Host and book redirects expose their lookup duration in the latter header. Reader API responses and suggestions expose `Server-Timing` with API duration, MySQL acquisition and query time, and applicable cache measurements. Suggestions also report Meilisearch round-trip and engine time, and the reader proxy reports its own upstream duration. The numeric description on an aggregated metric is its call count. Durations can overlap. Requests reaching the existing five-second reader warning also report measurements at completion or disconnect.
+
+On an isolated compiled reader, a cold HTML request to `/ibnrajab50/1/1` made three data requests, including two heading outlines. The warm request made zero data or redirect requests and still served the passage after its API connection was removed. Translation chapter redirects retained HTTP 302 and the query string. Replacing the catalog activated a historical alias without restarting the reader and returned HTTP 301. A proxied search for “mercy” returned ten suggestions with separate engine, API, and proxy timings. Production latency and error rates remain to be measured after deployment.
+
+### Restart page served by IslamDB
+
+Both nginx hosts serve the restart page, stylesheet, logo, and fonts from IslamDB’s static deployment while the reader is offline. The page retries the current URL after 30 seconds or when the visitor selects **Try again now**.
+
+For rollout, run `sudo sh deploy/nginx/install-restart-page.sh` from the release checkout before enabling the updated `deploy/nginx/reader-host-routing.patch` and reloading nginx. An isolated nginx outage test verified HTTP 503, `Retry-After: 30`, `Cache-Control: no-store`, and successful static asset requests on both hosts.
+
+### Quran and Hadith reader host routing
+
+The nginx deployment patch delegates page-domain redirects to the reader. Both domains can serve their own build files and service worker. Cross-domain page redirects use HTTP 302 and preserve the path and query string. Plain HTTP upgrades to HTTPS on the requested host before page routing.
+
+Verified by applying the patch to a copy of the active nginx configuration and running the patched reader virtual hosts on an isolated loopback listener against the production reader upstream. Both redirect directions, the Quran root and privacy page, and direct HTTP 200 responses for a compiled bundle and service worker on both hosts passed. Production rollout is pending.
+
+### Legacy book and Tafsir shortcuts
+
+Bare Sharḥ and translation aliases now return temporary HTTP 302 redirects to their book contents pages. Valid Tafsir subsection shortcuts bypass the old cached page and return HTTP 302 to the parent passage URL, preserving the query string. Tafsir Juz links now open the commentary entry containing the first ayah of the Juz. For Baghawī, Juz 2 opens the entry for 2:138–143 with 2:142 selected.
+
+Verified on the local reader with HTTP redirect and invalid-subsection checks, and by following the Baghawī Juz 2 contents link in Chrome.
+
 ### Quran translation contents and surah links
 
-Opening a translation at `/quran/:alias` shows its searchable table of contents with Surahs selected and Book details collapsed. Surah links at `/quran/:alias/:surah` redirect to section 1 of the same translation in Quran Study. Direct requests receive HTTP 301 and retain their query string.
+Opening a translation at `/quran/:alias` shows its searchable table of contents with Surahs selected and Book details collapsed. Surah links at `/quran/:alias/:surah` redirect to section 1 of the same translation in Quran Study. Direct requests receive HTTP 302 and retain their query string.
 
 Verified locally in Chrome at 390px and 1280px, including the book details disclosure and all 114 surahs. A Playwright regression checks the HTTP redirect, contents links, and navigation from a Study breadcrumb with a non-default translation.
 

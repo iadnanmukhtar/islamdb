@@ -127,7 +127,7 @@ test("arrow keys navigate translations and stay within an open tafsir dialog", a
 test("translation contents and surah shortcuts keep the selected book in Study", async ({ page, request }) => {
   const book = "/quran/en-pickthall";
   const redirect = await request.get(book + "/2?ayah=2:3", { maxRedirects: 0 });
-  expect(redirect.status()).toBe(301);
+  expect(redirect.status()).toBe(302);
   const target = new URL(redirect.headers().location, redirect.url());
   expect(target.pathname + target.search).toBe(book + "/2/1?ayah=2:3");
 

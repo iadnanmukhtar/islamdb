@@ -1,6 +1,5 @@
 import { canonicalPathRevision, canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
-import { translationChapterRoute } from "../../../shared/quran-translation-routes.js";
-import tafsir from "../quran/services/Tafsir.js";
+import { resolveBookRedirect } from "../../../shared/book-redirects.js";
 import { queryRequest } from "../../slowQuery.js";
 import googleAuth from "../account/services/GoogleAuth.js";
 import blogFeed from "../community/services/BlogFeed.js";
@@ -12,7 +11,7 @@ import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { articles, importedArticleId } from "../community/articles.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
-import { canonicalBookPath, catalog } from "../library/books.js";
+import { bookRedirectCatalog, canonicalBookPath, catalog } from "../library/books.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
@@ -36,13 +35,7 @@ readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
   const path = String(req.query.path || "");
-  const renamed = canonicalBookPath(path);
-  const chapter = (renamed || path).match(translationChapterRoute);
-  if (chapter && Number(chapter[2]) >= 1 && Number(chapter[2]) <= 114 &&
-      tafsir.visibleTranslationsSync().some(book => book.alias === chapter[1])) {
-    return res.json({path: "/quran/" + chapter[1] + "/" + Number(chapter[2]) + "/1"});
-  }
-  res.json({path: renamed});
+  res.json({path: resolveBookRedirect(path, bookRedirectCatalog())});
 });
 readerRoutes.get("/pages{/*path}", async (req, res) => {
   const parts = req.params.path || [];
@@ -149,5 +142,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     const canonicalPage = parts.length === 3 && parts[1] === "canonical";
     responseVersion = prefix + (canonicalPage ? canonicalTocRevision : canonicalPathRevision);
   }
+  if ((parts.length === 1 && !parts[0].includes(":")) || (parts[1] === "tafsir" && (parts[3] === "juz" || parts.length === 6)))
+    responseVersion += "-book-shortcuts-v2";
   sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion), true);
 });

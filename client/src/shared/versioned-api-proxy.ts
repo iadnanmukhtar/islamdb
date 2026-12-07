@@ -32,6 +32,7 @@ export async function forwardApiRequest(request: Request, pathname: string) {
     const requestedWith = request.headers.get("x-requested-with");
     if (requestedWith) headers.set("x-requested-with", requestedWith);
   }
+  const started = performance.now();
   const res = await fetch(
     apiOrigin() + pathname + url.search,
     {
@@ -55,5 +56,7 @@ export async function forwardApiRequest(request: Request, pathname: string) {
     "x-content-type-options",
   ])
     if (res.headers.has(key)) out.set(key, res.headers.get(key)!);
+  if (pathname === "/api/v1/search/suggestions")
+    out.append("Server-Timing", "proxy-fetch;dur=" + (performance.now() - started).toFixed(1));
   return new Response(res.body, { headers: out, status: res.status });
 }

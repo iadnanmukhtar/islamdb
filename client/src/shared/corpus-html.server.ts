@@ -1,3 +1,4 @@
+import { addTiming, type RequestTimings } from "../../../shared/request-timings";
 import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -9,7 +10,7 @@ import { cacheCorpus, corpusKey } from "../../../server/http/corpusCache";
 const publicPath =
   /^\/(?:[a-z][\w-]*:\d+(?:[.:/-]\d+)*|[a-z][\w-]*\/\d+(?:[./]\d+)*|(?:bukhari|muslim|tirmidhi|abudawud|nasai|ibnmajah)|(?:sharh|quran\/tafsir)\/[\w-]+|sharh\/[\w-]+\/[\w-]+:[\d.]+|quran\/(?:page\/\d+|(?:tafsir\/[\w-]+|translations|[\w-]+)\/(?:quran:\d+:\d+(?:-\d+)?|\d+(?:\/\d+)*)))$/;
 const reserved =
-  /^\/(?:index|api|admin|blog|community|notebook|bookmarks|settings|mcp|quran\/(?:review|settings))(?:\/|$)/;
+  /^\/(?:index|api|admin|blog|community|notebook|bookmarks|settings|mcp|quran\/(?:review|settings|tafsir\/[\w-]+\/\d+\/\d+\/\d+))(?:\/|$)/;
 declare const __CORPUS_HTML_BUILD__: string;
 const htmlBuild = typeof __CORPUS_HTML_BUILD__ === "undefined" ? randomUUID() : __CORPUS_HTML_BUILD__;
 class SkipCache extends Error {}
@@ -22,26 +23,36 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     let cachePhase = "bypass";
     if (req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
       const started = performance.now();
+      const timings: RequestTimings = event.context.readerTimings = {};
       const timer = setTimeout(() => {
         console.warn(JSON.stringify({ timestamp: new Date().toISOString(), event: "slow_reader_request",
           path: url.pathname, elapsedMs: Math.round(performance.now() - started),
-          htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? cachePhase }));
+          timings, htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? cachePhase }));
       }, 5000);
       timer.unref();
       const done = () => {
         clearTimeout(timer);
+        const elapsedMs = Math.round(performance.now() - started);
+        if (elapsedMs >= 5000) console.warn(JSON.stringify({ timestamp: new Date().toISOString(),
+          event: "slow_reader_complete", path: url.pathname, elapsedMs, timings,
+          htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? cachePhase, completed: res.writableFinished }));
         res.off("finish", done);
         res.off("close", done);
       };
       res.once("finish", done);
       res.once("close", done);
     }
+    async function renderTimed() {
+      const start = performance.now();
+      try { return await render(event); }
+      finally { addTiming(event.context.readerTimings, "ssr", performance.now() - start); }
+    }
     if (req.method === "GET" && url.searchParams.has("flush") && !req.headers["x-server-function"]) {
       const tags = new Set<string>();
       event.context.readerBodyTags = tags;
       const paths = new Set<string>();
       event.context.flushPaths = paths;
-      const result = await render(event);
+      const result = await renderTimed();
       if (typeof result !== "string" || !result.includes("</body>")) return result;
       if (publicPath.test(url.pathname))
         tags.add("key:" + corpusKey(htmlIdentity, true));
@@ -60,7 +71,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
       url.search ||
       (req.headers.accept && !/text\/html|\*\/\*/.test(req.headers.accept))
     )
-      return render(event);
+      return renderTimed();
 
     const directory = resolve(
       process.env.ISLAMDB_STATE_DIR || resolve(homedir(), ".islamdb"),
@@ -75,7 +86,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
         htmlIdentity,
         async () => {
           event.context.readerBodyTags = new Set<string>();
-          ownResult = await render(event);
+          ownResult = await renderTimed();
           rendered = true;
           if (
             typeof ownResult !== "string" ||
@@ -106,6 +117,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
           res.setHeader("X-Reader-HTML-Cache", result);
         },
         () => [...event.context.readerBodyTags],
+        false, false, event.context.readerTimings,
       );
       if (res.getHeader("X-Reader-HTML-Cache") === "miss" && process.env.ISLAMDB_LOG_CACHE_MISSES === "true")
         console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss",
@@ -116,7 +128,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     } catch (error) {
       if (!(error instanceof SkipCache)) throw error;
       if (!res.headersSent) res.removeHeader("X-Reader-HTML-Cache");
-      return rendered ? ownResult : render(event);
+      return rendered ? ownResult : renderTimed();
     }
   });
 }

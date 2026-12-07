@@ -15,6 +15,10 @@ export async function contents(
   role?: string,
 ) {
   const owner = await book(alias, role);
+  if (!role && !parts.length && (owner.type === "trans" || owner.type === "sharh")) {
+    const prefix = owner.type === "trans" ? "/quran/" : "/sharh/";
+    return { canonicalHref: prefix + encodeURIComponent(owner.alias) };
+  }
   if (!role && !parts.length && owner.type === "tafsir")
     return { canonicalHref: "/quran/tafsir/" + encodeURIComponent(owner.alias.replace(/^((en|ar)-)?(tafsir-)?/, "")) };
   if (parts[0] === "introduction") {

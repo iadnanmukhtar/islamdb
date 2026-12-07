@@ -1,3 +1,4 @@
+import { addTiming, type RequestTimings } from "../../shared/request-timings.js";
 // Shared by the API and the server-side HTML renderer. Both processes open the
 // same SQLite file, so editor invalidation fences in-flight renders as well.
 import { createHash, randomUUID } from "node:crypto";
@@ -105,6 +106,7 @@ export async function cacheCorpus<T>(
   dependencies?: (data: T) => string[] | Dependencies,
   reuseUntagged = false,
   editsControlExpiry = false,
+  timings?: RequestTimings,
 ): Promise<T> {
   function describe(data: T): Dependencies {
     const result = dependencies?.(data) ?? [];
@@ -121,6 +123,7 @@ export async function cacheCorpus<T>(
     db = await openCorpus(directory);
     for (;;) {
       const now = Date.now();
+      const readStart = performance.now();
       const entry = await db.read(
         `SELECT generation,revision,owner,until,
         CASE WHEN (corpus.key IS NULL OR revision<>generation OR until<=?) THEN
@@ -132,12 +135,15 @@ export async function cacheCorpus<T>(
         FROM reader_state LEFT JOIN corpus ON corpus.key=? LEFT JOIN corpus_retention r ON r.key=corpus.key WHERE reader_state.id=1`,
         [now, admissionThreshold, now, now, editsControlExpiry, key],
       );
+      addTiming(timings, "cache-read", performance.now() - readStart);
       if (!entry) throw Error("Missing reader cache generation");
       if (entry.revision === entry.generation && (entry.body || entry.until > now)) {
         if (entry.body) {
           let value: T;
           try {
+            const decodeStart = performance.now();
             value = await decodeBody(entry.body);
+            addTiming(timings, "cache-decode", performance.now() - decodeStart);
           } catch {
             await discardBody(db, key, entry.revision, entry.until);
             continue;

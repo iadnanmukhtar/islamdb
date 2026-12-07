@@ -1,3 +1,4 @@
+import { addTiming } from "../../../shared/request-timings";
 import { readerApiPath } from "./reader-api-path";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
 import { readerBodyTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
@@ -9,7 +10,7 @@ import { queryOriginHeaders } from "./query-origin";
 import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
 const readerFreshMs = 5 * 60_000;
-const readerRevision = 11;
+const readerRevision = 12;
 type Cached = { etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
   pages!: Table<Cached, string>;
@@ -103,8 +104,14 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     }
     return result;
   }
+  const timings = getRequestEvent()?.nativeEvent.context.readerTimings;
+  const started = performance.now();
   try {
     const result = await send();
+    if (timings) {
+      for (const match of (result.headers.get("server-timing") || "").matchAll(/(?:^|,\s*)(mysql-acquire|mysql-query|cache-read|cache-decode);dur=([\d.]+);desc="(\d+)"/g))
+        addTiming(timings, "api-" + match[1], Number(match[2]), Number(match[3]));
+    }
     const event = getRequestEvent();
     if (event && !result.ok && result.status !== 304) event.nativeEvent.context.readerDataFailed = true;
     return result;
@@ -113,6 +120,10 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     if (event) event.nativeEvent.context.readerDataFailed = true;
     logFailure("Reader could not reach the API", error, { method });
     throw error;
+  } finally {
+    const elapsed = performance.now() - started;
+    addTiming(timings, "api-fetch", elapsed);
+    if (path.split("?")[0].includes("/outline")) addTiming(timings, "outline-fetch", elapsed);
   }
 }
 export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {

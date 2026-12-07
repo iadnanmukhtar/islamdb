@@ -1,3 +1,4 @@
+import { readerBookRedirect } from "./shared/book-redirects.server";
 import { translationChapterRoute } from "../../shared/quran-translation-routes";
 import { queryOriginHeaders } from "./shared/query-origin";
 import { legacyQuranApiPath } from "./shared/quran-legacy-routes";
@@ -15,9 +16,15 @@ export default createMiddleware({
     const { request } = event;
     const url = new URL(request.url);
     const path = url.pathname;
+    const started = performance.now();
+    function redirect(target: string, status: number) {
+      return new Response(null, { status, headers: {
+        Location: target, "X-Reader-Timing": "redirect;dur=" + (performance.now() - started).toFixed(1),
+      } });
+    }
     const readRequest = ["GET", "HEAD"].includes(request.method);
     const canonical = readRequest && readerHostRedirect(url);
-    if (canonical) return Response.redirect(canonical, 302);
+    if (canonical) return redirect(canonical, 302);
     const legacyApi = legacyQuranApiPath(path, readRequest);
     if (legacyApi) return forwardApiRequest(request, legacyApi);
     if (readRequest && (path === "/quran/progress" || path === "/quran/memorization-pages")) {
@@ -45,11 +52,10 @@ export default createMiddleware({
       if ((translationChapterRoute.test(path) || request.headers.get("accept")?.includes("text/html")) &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
           !/^\/(?:quran\/api|api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
-        const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
-        const target = response?.ok ? (await response.json()).path : "";
+        const target = await readerBookRedirect(path, originHeaders);
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
           url.pathname = target;
-          return Response.redirect(url.href, 301);
+          return redirect(url.href, translationChapterRoute.test(path) ? 302 : 301);
         }
       }
       return;

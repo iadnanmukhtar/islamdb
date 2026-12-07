@@ -1,3 +1,4 @@
+import { addTiming, timingHeader, type RequestTimings } from "../shared/request-timings.js";
 import paymentsRoutes from "./features/account/api/paymentsRoutes.js";
 import proxyRoutes from "./features/quran/api/proxyRoutes.js";
 import quranPublication from "./features/quran/services/QuranPublication.js";
@@ -36,7 +37,21 @@ app.use((req, res, next) => {
   const url = queryLogUrl(req.get(readerUrlHeader)) ?? apiUrl;
   const freshReader = !!req.headers.authorization && req.get("x-islamdb-reader-fresh") === "1";
   const flushKeys = req.get("x-reader-cache-trace") === "1" ? new Set<string>() : undefined;
-  queryRequest.run({ flushKeys, url, apiUrl: url === apiUrl ? undefined : apiUrl, freshReader }, next);
+  const timed = /^\/api\/v1\/(?:pages(?:\/|$)|reader\/|books\/[^/]+\/canonical-toc\/outline$|search\/suggestions$)/.test(req.path);
+  const timings: RequestTimings | undefined = timed ? {} : undefined;
+  if (timings) {
+    const start = performance.now();
+    const send = res.send;
+    res.send = function(body) {
+      res.send = send;
+      if (!res.headersSent) {
+        addTiming(timings, "api", performance.now() - start);
+        res.append("Server-Timing", timingHeader(timings));
+      }
+      return send.call(this, body);
+    };
+  }
+  queryRequest.run({ timings, flushKeys, url, apiUrl: url === apiUrl ? undefined : apiUrl, freshReader }, next);
 });
 app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
   res.set({

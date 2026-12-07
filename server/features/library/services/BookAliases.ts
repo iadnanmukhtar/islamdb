@@ -68,20 +68,19 @@ async function save(bookId: number | string, newAlias: string) {
 	} finally { connection.release(); }
 }
 
-function canonicalPath(requestPath: string, books: readonly AliasBook[]) {
+function redirectPairs(books: readonly AliasBook[]) {
+	const result: [string, string][] = [];
 	for (const book of books) {
 		if (book.type === 'sharh') continue;
 		for (const old of history(book)) {
-			let pairs;
+			let pairs: [string, string][];
 			if (book.type === 'tafsir') pairs = [[`/quran/tafsir/${slug(old)}`, `/quran/tafsir/${slug(book.alias)}`], [`/quran/tafsir/${old}`, `/quran/tafsir/${slug(book.alias)}`], [`/tafsir/${old}`, `/quran/tafsir/${slug(book.alias)}`], [`/${old}`, `/quran/tafsir/${slug(book.alias)}`]];
 			else if (book.type === 'trans') pairs = [[`/quran/${old}`, `/quran/${book.alias}`]];
 			else pairs = [[`/${old}`, `/${book.alias}`]];
-			for (const [from, to] of pairs) {
-				if (requestPath === from || requestPath.startsWith(from) && /^[:/.]/.test(requestPath.slice(from.length))) return to + requestPath.slice(from.length);
-			}
+			result.push(...pairs);
 		}
 	}
-	return '';
+	return result;
 }
 
 async function refresh(book: CatalogBook) {
@@ -110,4 +109,4 @@ async function list() {
 	return rows.map(({ properties: props, ...book }) => ({ ...book, refreshPending: !!Books.normalizeBookProperties(props).alias_refresh_pending }));
 }
 
-export default { save, refresh, list, validate, canonicalPath, history };
+export default { save, refresh, list, validate, redirectPairs, history };
