@@ -1,3 +1,4 @@
+import { isQuranPath } from "../shared/site-brand";
 import { SearchResults } from "../features/search/search-results";
 import { Settings } from "../features/settings/settings";
 import { Bookmarks } from "../features/account/bookmarks";
@@ -59,7 +60,7 @@ export default function Page() {
       )}
     >
       <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<Reader/>}>
-        <Navigate href={"/" + loc.search}/>
+        <Navigate href={(isQuranPath(path()) ? "/quran" : "/") + loc.search + loc.hash}/>
       </Show>}>
         <Match when={path().length > 1 && path() !== "/blog/" && path().endsWith("/") && !path().startsWith("//")}>
           {isServer ? <>

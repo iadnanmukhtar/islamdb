@@ -13,7 +13,7 @@ registerRoute(
   ({ request, url }) =>
     request.mode === "navigate" &&
     url.origin === self.location.origin &&
-    !url.pathname.startsWith("/api/"),
+    !/^\/(?:quran\/)?api\//.test(url.pathname),
   async ({ request }) => {
     try {
       return await fetch(request);

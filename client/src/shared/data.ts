@@ -1,3 +1,4 @@
+import { readerApiPath } from "./reader-api-path";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
 import { readerBodyTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
@@ -83,10 +84,8 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     headers.set("x-islamdb-reader-fresh", "1");
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
-  const origin = isServer
-    ? apiOrigin()
-    : "";
-  const pending = fetch(origin + "/api/v1" + path, {
+  const endpoint = isServer ? apiOrigin() + "/api/v1" + path : readerApiPath(path);
+  const pending = fetch(endpoint, {
     cache: options?.cache ?? (!isServer && localStorage.getItem("hadithdb_edit_mode") === "1" ? "no-store" : undefined),
     method,
     headers,

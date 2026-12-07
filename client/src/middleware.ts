@@ -1,4 +1,6 @@
 import { queryOriginHeaders } from "./shared/query-origin";
+import { legacyQuranApiPath } from "./shared/quran-legacy-routes";
+import { forwardApiRequest } from "./shared/versioned-api-proxy";
 import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
 import { readerHostRedirect } from "./shared/site-brand";
@@ -15,6 +17,12 @@ export default createMiddleware({
     const readRequest = ["GET", "HEAD"].includes(request.method);
     const canonical = readRequest && readerHostRedirect(url);
     if (canonical) return Response.redirect(canonical, 302);
+    const legacyApi = legacyQuranApiPath(path, readRequest);
+    if (legacyApi) return forwardApiRequest(request, legacyApi);
+    if (readRequest && (path === "/quran/progress" || path === "/quran/memorization-pages")) {
+      url.pathname = "/quran/review";
+      return Response.redirect(url, 301);
+    }
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!readRequest) return;
     if (["/quran/review", "/mudhakkir"].includes(path) && url.searchParams.has("help"))
@@ -35,7 +43,7 @@ export default createMiddleware({
     if (!match) {
       if (request.headers.get("accept")?.includes("text/html") &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
-          !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
+          !/^\/(?:quran\/api|api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
         const target = response?.ok ? (await response.json()).path : "";
         if (target && target !== path && /^\/(?!\/)/.test(target)) {

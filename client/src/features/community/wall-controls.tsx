@@ -1,3 +1,4 @@
+import { readerApiPath } from "../../shared/reader-api-path";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onMount, Show, type JSX } from "solid-js";
 import { Icon } from "../../shared/icon";
@@ -8,7 +9,7 @@ import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 export function mediaUrl(value?: string) {
   return value?.replace(
     /^\/community\/(media|profile-photo)\//,
-    "/api/v1/community/$1/",
+    readerApiPath("/community/$1/"),
   );
 }
 

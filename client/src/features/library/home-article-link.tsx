@@ -1,3 +1,4 @@
+import { readerApiPath } from "../../shared/reader-api-path";
 import { Show } from "solid-js";
 import type { Row } from "../../shared/data";
 
@@ -12,7 +13,7 @@ export function HomeArticleLink(p: { article: Row }) {
         loading="lazy"
         src={r.coverUrl?.replace(
           /^\/community\/media\//,
-          "/api/v1/community/media/",
+          readerApiPath("/community/media/"),
         )}
         alt=""
       />

@@ -1,3 +1,4 @@
+import { readerApiPath } from "../../shared/reader-api-path";
 import { agentPolicy } from "../../shared/agent-policy";
 import { Link, Meta } from "@solidjs/meta";
 import { getRequestEvent, isServer } from "solid-js/web";
@@ -24,7 +25,7 @@ export function BookDetails(p: {
 }) {
   const location = useLocation();
   const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : window.location.origin;
-  const download = (format: string) => origin + "/api/v1/books/" + encodeURIComponent(p.book.alias) + "/download." + format;
+  const download = (format: string) => origin + readerApiPath("/books/" + encodeURIComponent(p.book.alias) + "/download." + format);
   let disclosure!: HTMLDetailsElement;
   const [hydrated, setHydrated] = createSignal(false);
   onMount(() => {

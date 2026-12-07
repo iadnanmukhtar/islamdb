@@ -1,3 +1,4 @@
+import { readerApiPath } from "../../shared/reader-api-path";
 import { writePublishedContent } from "../admin/published-content-write";
 import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
 import { siteBrand } from "../../shared/site-brand";
@@ -103,7 +104,7 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
     setStatus("Posting…");
     try {
       if (draft.image && !uploaded) {
-        const response = await fetch("/api/v1/community/media", {
+        const response = await fetch(readerApiPath("/community/media"), {
           method: "POST",
           headers: {
             "Content-Type": "image/png",

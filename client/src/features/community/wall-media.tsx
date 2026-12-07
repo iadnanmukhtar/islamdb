@@ -150,7 +150,7 @@ export function CommunityImage(p: {
     <img
       src={
         blob() ||
-        (p.private && p.src?.startsWith("/api/v1/community/media/")
+        (p.private && /^\/(?:quran\/)?api\/v1\/community\/media\//.test(p.src || "")
           ? undefined
           : p.src)
       }

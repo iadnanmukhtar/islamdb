@@ -1,3 +1,4 @@
+import { readerApiPath } from "../../shared/reader-api-path";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useBeforeLeave } from "@solidjs/router";
@@ -119,7 +120,7 @@ export function createSunnahReminder() {
       params.set("another", "1");
     }
     try {
-      const res = await fetch("/api/v1/sunnah?" + params, {cache: "no-store", signal: controller.signal});
+      const res = await fetch(readerApiPath("/sunnah?" + params), {cache: "no-store", signal: controller.signal});
       if (!res.ok) throw new Error();
       const next: Reminder | null = res.status === 204 ? null : await res.json();
       if (controller.signal.aborted || day !== readingDay()) return;

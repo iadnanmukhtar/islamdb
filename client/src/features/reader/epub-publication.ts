@@ -1,8 +1,9 @@
+import { readerApiPath } from "../../shared/reader-api-path";
 import JSZip from "jszip";
 import sanitize from "sanitize-html";
 
 export async function openPublication(alias: string, signal: AbortSignal) {
-  const response = await fetch("/api/v1/books/" + encodeURIComponent(alias) + "/download.epub", {signal});
+  const response = await fetch(readerApiPath("/books/" + encodeURIComponent(alias) + "/download.epub"), {signal});
   if (!response.ok) throw Error("Unable to download this EPUB.");
   const archive = await JSZip.loadAsync(await response.arrayBuffer());
   const parser = new DOMParser();
