@@ -1,3 +1,4 @@
+import type { JSX } from "solid-js";
 import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { FormSwitch } from "../../shared/form-switch";
 import {
@@ -9,7 +10,7 @@ import {
   Show,
 } from "solid-js";
 import { json, type Row } from "../../shared/data";
-import { Avatar, mediaUrl, WallDialog } from "./wall-controls";
+import { Avatar, FollowButton, mediaUrl, WallDialog } from "./wall-controls";
 import { createPhotoEditor } from "./profile-photo";
 import photoFields from "./profile-photo-fields.html?raw";
 
@@ -162,7 +163,7 @@ function People(p: {
       await json(
         "/community/authors/" + encodeURIComponent(author.handle) + "/follow",
         "PUT",
-        { following, email: false },
+        { following },
       );
       await p.changed();
     } catch (e) {
@@ -217,12 +218,11 @@ function People(p: {
   );
 }
 
-export function WallProfile(p: { account: Row; changed: () => void }) {
-  const [panel, setPanel] = createSignal(""),
-    [status, setStatus] = createSignal("");
-  const a = () => p.account.author;
+function ProfileSummary(p: { author: Row; people?: (panel: string) => void; children?: JSX.Element }) {
+  const a = () => p.author;
+  const followers = () => a().followers + (Number(a().followers) === 1 ? " follower" : " followers");
   return (
-    <section class="community-profile-summary" aria-label="My profile">
+    <section class="community-profile-summary" aria-label={p.people ? "My profile" : "Member profile"}>
       <Avatar author={a()} />
       <div>
         <strong dir="auto">{a().name}</strong> <small>@{a().handle}</small>
@@ -243,18 +243,38 @@ export function WallProfile(p: { account: Row; changed: () => void }) {
               ),
             )}
         </p>
-        <small>
-          <button onClick={() => setPanel("Followers")}>
-            {a().followers}{" "}
-            {Number(a().followers) === 1 ? "follower" : "followers"}
-          </button>{" "}
-          ·{" "}
-          <button onClick={() => setPanel("Following")}>
-            {a().following} following
-          </button>{" "}
-          · {a().posts} posts · {a().comments} reflections
+        <small class="community-profile-counts">
+          <Show when={p.people} fallback={<>{followers()} · {a().following} following</>}>
+            {open => <><button onClick={() => open()("Followers")}>{followers()}</button> · <button onClick={() => open()("Following")}>{a().following} following</button></>}
+          </Show>
+          {" · "}{a().posts} posts · {a().comments} reflections
         </small>
       </div>
+      {p.children}
+    </section>
+  );
+}
+
+export function MemberSummary(p: { author: Row; account?: Row; changed: () => void }) {
+  return (
+    <ProfileSummary author={p.author}>
+      <Show when={p.account?.author && p.account.author.handle !== p.author.handle}>
+        <div class="community-profile-actions">
+          <FollowButton author={p.author}
+            following={p.account?.subscriptions?.some((author: Row) => author.handle === p.author.handle)}
+            changed={p.changed} />
+        </div>
+      </Show>
+    </ProfileSummary>
+  );
+}
+
+export function WallProfile(p: { account: Row; changed: () => void }) {
+  const [panel, setPanel] = createSignal(""),
+    [status, setStatus] = createSignal("");
+  const a = () => p.account.author;
+  return (
+    <ProfileSummary author={a()} people={setPanel}>
       <button
         class="btn btn-sm btn-outline-secondary"
         onClick={() => setPanel("Edit profile")}
@@ -283,6 +303,6 @@ export function WallProfile(p: { account: Row; changed: () => void }) {
       <Show when={status()}>
         <p role="status">{status()}</p>
       </Show>
-    </section>
+    </ProfileSummary>
   );
 }

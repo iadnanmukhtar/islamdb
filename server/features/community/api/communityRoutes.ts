@@ -73,7 +73,7 @@ api.get('/feed', async (req, res) => res.json(await Community.feed(req.query, re
 api.get('/authors/:handle', async (req, res) => res.json({author:await Community.profile(req.params.handle, signed(req))}));
 api.get('/authors/:handle/relationship', async (req, res) => res.json(await Community.relationship(signed(req), req.params.handle)));
 api.put('/authors/:handle/follow', async (req, res) => {
-  if (typeof req.body.following !== 'boolean' || typeof req.body.email !== 'boolean') return res.status(400).json({ error: 'Choose following and email preferences.' });
+  if (typeof req.body.following !== 'boolean' || (req.body.email !== undefined && typeof req.body.email !== 'boolean')) return res.status(400).json({ error: 'Choose following and email preferences.' });
   res.json(await Community.follow(signed(req), req.params.handle, req.body.following, req.body.email));
 });
 api.post('/preview', async (req, res) => res.json({...await Media.prepare(req.body.markdown, req.body.kind), title: Community.displayTitle('', Community.content(req.body.markdown).html, 'article')}));

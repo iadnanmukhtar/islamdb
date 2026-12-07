@@ -20,7 +20,7 @@ import { Icon } from "../../shared/icon";
 import { FilterSearch } from "../../shared/filter-search";
 import { SignInButton } from "../account/sign-in-button";
 import { Avatar, FollowButton, WallDialog } from "./wall-controls";
-import { WallProfile } from "./wall-profile";
+import { MemberSummary, WallProfile } from "./wall-profile";
 import { WallComposer } from "./wall-composer";
 import { WallEntry, microType, normalizeWallTag } from "./wall-entry";
 
@@ -416,7 +416,7 @@ function Feed(p: {
   );
 }
 
-export function CommunityWall() {
+export function CommunityWall(p: { memberHandle?: string }) {
   const loc = useLocation(),
     go = useNavigate();
   const blog = () => /^\/blog\/?$/.test(loc.pathname);
@@ -426,7 +426,7 @@ export function CommunityWall() {
   const mine = () => scope() === "mine",
     following = () => scope() === "following";
   const title = () =>
-    blog() ? "Pearls of the Deep" : mine() ? "My profile" : following() ? "Following" : "Community";
+    p.memberHandle ? "Member profile" : blog() ? "Pearls of the Deep" : mine() ? "My profile" : following() ? "Following" : "Community";
   const [uid, setUid] = createSignal(""),
     [revision, setRevision] = createSignal(0),
     [composer, setComposer] = createSignal<Row>(),
@@ -449,8 +449,19 @@ export function CommunityWall() {
       }
     },
   );
+  const [member, { refetch: reloadMember }] = createResource(
+    () => p.memberHandle && uid(),
+    async () => {
+      try {
+        return await json("/community/authors/" + encodeURIComponent(p.memberHandle!));
+      } catch (e) {
+        return { error: (e as Error).message };
+      }
+    },
+  );
+  const viewedAuthor = () => uid() && p.memberHandle && !member.loading && member()?.author;
   async function changed() {
-    if (uid()) await refetch();
+    if (uid()) await Promise.all([refetch(), p.memberHandle && reloadMember()]);
     setRevision((r) => r + 1);
   }
   async function edit(r: Row) {
@@ -513,14 +524,22 @@ export function CommunityWall() {
   const apiQuery = () => {
     if (blog()) return new URLSearchParams({offset: params().get("o") || "0"}).toString();
     const q = new URLSearchParams({
-      scope: scope(),
+      scope: p.memberHandle ? "everyone" : scope(),
       kind: kind(),
       ...(category() && { category: category() }),
     });
+    if (p.memberHandle) {
+      q.set("author", p.memberHandle);
+      for (const key of ["offset", "cursor"]) {
+        const value = params().get(key);
+        if (value) q.set(key, value);
+      }
+    }
     for (const tag of tags()) q.append("tag", tag);
     return q.toString();
   };
   const feedKey = () =>
+    (!p.memberHandle || !!viewedAuthor()) &&
     ((!mine() && !following()) || !!uid()) &&
     [apiQuery(), uid(), revision()].join("|");
   const [first, { refetch: reloadFeed }] = createResource(
@@ -554,7 +573,7 @@ export function CommunityWall() {
       .flatMap((r: Row) => [r.publicUpdatedAt, r.activityAt, r.publishedAt, r.createdAt]));
   });
   function tagHref(tag: string) {
-    if (blog()) return "/community?filter=article&tag=" + encodeURIComponent(tag);
+    if (blog() || p.memberHandle) return "/community?filter=article&tag=" + encodeURIComponent(tag);
     const q = params(), selected = tags();
     q.delete("offset");
     q.delete("cursor");
@@ -594,7 +613,7 @@ export function CommunityWall() {
   });
   createEffect(() => {
     const key = params().get("shareNote");
-    if (!key || !/^community-share-[a-z0-9-]+$/.test(key) || !uid()) return;
+    if (p.memberHandle || !key || !/^community-share-[a-z0-9-]+$/.test(key) || !uid()) return;
     const markdown = sessionStorage.getItem(key);
     if (markdown === null) {
       setStatus(
@@ -614,23 +633,34 @@ export function CommunityWall() {
   });
   return (
     <main class="community-wall-page">
-      <PageMetadata title={blog() ? archiveTitle() : scope() === "everyone" ? "Hadith Unlocked community" : title()} description={blog() ? archiveDescription() : feedDescription()}
+      <PageMetadata title={viewedAuthor()?.publicName || (blog() ? archiveTitle() : scope() === "everyone" ? "Hadith Unlocked community" : title())} description={viewedAuthor()?.bio || (blog() ? archiveDescription() : feedDescription())}
         path={blog() ? "/blog/" + (first()?.pageOffset ? "?o=" + first()?.pageOffset : "") : undefined}
         previous={blog() && first()?.previousOffset != null ? "/blog?o=" + first()?.previousOffset : undefined}
         next={blog() && first()?.hasMore ? "/blog?o=" + first()?.offset : undefined}
-        modified={updated()} robots={mine() || following() ? "noindex,follow" : undefined} />
+        modified={updated()} robots={p.memberHandle || mine() || following() ? "noindex,follow" : undefined} />
       <div class="community-wall-columns">
         <section class="community-wall-main">
           <header class="ux-page-heading">
             <h1 class="ux-page-title">{title()}</h1>
-            <p>
+            <Show when={!p.memberHandle}><p>
               {blog() ? "Read Pearls of the Deep articles exploring Islamic faith, spiritual growth, Quran, hadith, and lessons for everyday life." : mine()
                 ? "Your posts, articles, reflections, comments, and publication drafts."
                 : following()
                   ? "The latest writing and conversations from authors you follow."
                   : "Posts, articles, and discussions from the community."}
-            </p>
+            </p></Show>
           </header>
+          <Show when={p.memberHandle}>
+            <Show when={!uid()}>
+              <p class="community-wall-notice">Please <SignInButton>sign in</SignInButton> to view this member profile.</p>
+            </Show>
+            <Show when={uid() && member.loading}><p role="status">Loading profile…</p></Show>
+            <Show when={uid() && !member.loading && member()?.error}><p role="status">{member()?.error}</p></Show>
+            <Show when={viewedAuthor()}>{author => <>
+              <MemberSummary author={author()} account={me()} changed={changed} />
+              <div class="community-wall-toolbar"><h2>Activity</h2></div>
+            </>}</Show>
+          </Show>
           <Show when={!uid() && (mine() || following())}>
             <p class="community-wall-notice">
               Please <SignInButton>sign in</SignInButton> to open your personal
@@ -643,7 +673,7 @@ export function CommunityWall() {
           <Show when={mine() && me()?.author}>
             <WallProfile account={me()!} changed={changed} />
           </Show>
-          <Show when={!blog()}>
+          <Show when={!blog() && !p.memberHandle}>
           <button
             class="community-compose-link"
             onClick={() => setComposer({})}

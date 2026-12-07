@@ -464,17 +464,22 @@ async function searchAuthors(query: string) {
   await UserAvatar.decorateAuthors(authors);
   return { authors, hasMore: rows.length > 20 };
 }
-async function follow(user: Member, handle: string, enabled: boolean, email: boolean) {
+async function follow(user: Member, handle: string, enabled: boolean, email?: boolean) {
   handle = await canonicalHandle(handle);
   const me = await authorFor(user);
   const target = (await sql('SELECT uid FROM community_authors WHERE handle=?', [handle]))[0];
   if (!target) throw createError(404, 'Author not found.');
   if (me.uid === target.uid) throw createError(400, 'You cannot follow yourself.');
   if (enabled && email && !me.email) throw createError(400, 'An account email is required for email subscriptions.');
-  if (!enabled) await sql('DELETE FROM community_follows WHERE follower_uid=? AND author_uid=?', [user.uid, target.uid]);
-  else await sql(`INSERT INTO community_follows (follower_uid, author_uid, email_enabled, unsubscribe_token) VALUES (?, ?, ?, ?)
-    ON DUPLICATE KEY UPDATE email_enabled=VALUES(email_enabled)`, [user.uid, target.uid, email ? 1 : 0, crypto.randomBytes(32).toString('hex')]);
-  return { following: !!enabled, email: !!enabled && !!email };
+  if (!enabled) {
+    await sql('DELETE FROM community_follows WHERE follower_uid=? AND author_uid=?', [user.uid, target.uid]);
+    return { following: false, email: false };
+  }
+  // Only an explicit preference change may overwrite an existing author opt-out.
+  await sql(`INSERT INTO community_follows (follower_uid, author_uid, email_enabled, unsubscribe_token) VALUES (?, ?, ?, ?)
+    ON DUPLICATE KEY UPDATE email_enabled=COALESCE(?, email_enabled)`,
+    [user.uid, target.uid, email ?? true, crypto.randomBytes(32).toString('hex'), email ?? null]);
+  return relationship(user, handle);
 }
 async function relationship(user: Member, handle: string) {
   handle = await canonicalHandle(handle);

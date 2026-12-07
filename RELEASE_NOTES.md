@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Following a member subscribes to their new posts
+
+New follows enable email updates for the author’s published notes and articles. Readers can turn off emails for one author or all followed authors in Email preferences and still follow their activity. Existing subscription choices are preserved when Follow is retried.
+
+Verified new subscriptions, opt-outs, retries and resubscription using a temporary MySQL table. All eight Community wall and Email preferences browser tests passed, along with the server and reader TypeScript checks.
+
+### Shared Community member profiles use the My Profile layout
+
+Opening a member’s Community link shows their avatar, name, handle, bio, counts and published activity in the same layout as My Profile. Follower and activity counts appear on their own line even when the bio is empty. Signed-in visitors see the same Follow or Unfollow button as the contributor list, at the right of the profile on desktop and below the details on phones. Signed-out readers see a sign-in prompt, and private profiles retain their visibility settings.
+
+Verified in Chrome at 390px and 1440px using the reported URL and fixture accounts. Checked profiles with and without a bio, the position of the counts below the handle, member-scoped activity, button styling and placement, follow and unfollow actions, updated follower count, signed-out prompt and unavailable-profile state. The existing My Profile editing and publishing tests and reader TypeScript check passed.
+
 ### Bound the wait for a cold HTML cache claim
 
 When the local cache writer already has 32 operations running or waiting, the reader returns HTTP 503 for additional distinct cold HTML claims with `Retry-After: 5`, `Cache-Control: no-store`, and `X-Reader-HTML-Cache: busy`. Warm pages remain available. Requests for an already queued page wait for its claim and recheck ownership and edits before sharing the result. API writes and publication continue through the existing queue.

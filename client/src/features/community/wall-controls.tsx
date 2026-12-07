@@ -95,7 +95,7 @@ export function FollowButton(p: {
       await json(
         "/community/authors/" + encodeURIComponent(p.author.handle) + "/follow",
         "PUT",
-        { following: !p.following, email: false },
+        { following: !p.following },
       );
       await p.changed();
     } catch (e) {

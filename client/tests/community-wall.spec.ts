@@ -321,3 +321,83 @@ test("A wall appends cursor pages, groups activity, and keeps a reply attached t
   await expect(thread.getByText("My reply", { exact: true })).toBeVisible();
   expect(liked && replied).toBe(true);
 });
+
+for (const width of [390, 1440]) {
+  test("Shared member link opens the profile wall at " + width, async ({ page }, testInfo) => {
+    const handle = "author-d44af91bb24697ff";
+    const url = "/community/@" + handle;
+    await page.setViewportSize({ width, height: 880 });
+    await page.goto(url);
+    const wall = page.locator(".community-wall-main");
+    await expect(wall.getByRole("heading", { name: "Member profile" })).toBeVisible();
+    await expect(wall.getByRole("button", { name: "sign in" })).toBeVisible();
+    await expect(wall.locator(".community-profile-summary")).toHaveCount(0);
+
+    const author = { handle, name: "Samira Ali", bio: "Reading and reflecting on the Qur’an.", followers: 12, following: 4, posts: 6, comments: 3 };
+    await page.addInitScript(() => {
+      localStorage.setItem("islamdb-session", JSON.stringify({ uid: "visitor", token: "fixture" }));
+      sessionStorage.setItem("sunnah-seen", "1");
+    });
+    await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { uid: "visitor" } } }));
+    let following = false;
+    let available = true;
+    await page.route("**/api/v1/community/**", async route => {
+      const request = route.request();
+      const { pathname, searchParams } = new URL(request.url());
+      let data;
+      if (pathname.endsWith("/me")) data = { author: { handle: "visitor" }, subscriptions: following ? [author] : [] };
+      else if (pathname.endsWith("/contributors")) data = { contributors: [{ ...author, contributions: 6 }] };
+      else if (pathname.endsWith("/follow")) {
+        expect(request.postDataJSON()).toEqual({ following: !following });
+        following = request.postDataJSON().following;
+        data = { following };
+      } else if (pathname.endsWith("/authors/" + handle)) {
+        if (!available) return route.fulfill({ status: 404, json: { error: "This profile is unavailable." } });
+        data = { author: { ...author, followers: author.followers + Number(following) } };
+      } else if (pathname.endsWith("/feed")) {
+        expect(searchParams.get("author")).toBe(handle);
+        expect(searchParams.get("scope")).toBe("everyone");
+        data = { items: [{ author, id: 8, activity: "post", kind: "note", status: "published", excerpt: "Today’s reflection on gratitude.", url: "/community/p/8" }], hasMore: false };
+      } else data = { contributors: [] };
+      await route.fulfill({ json: data });
+    });
+    await page.reload();
+    await expect(wall.getByText("@" + handle)).toBeVisible();
+    await expect(wall.locator(".community-wall-entry")).toContainText("Today’s reflection on gratitude.");
+    const follow = wall.getByRole("button", { name: "Follow " + author.name, exact: true });
+    const railFollow = page.locator(".community-wall-rail").getByRole("button", { name: "Follow " + author.name, exact: true });
+    await expect(follow).toBeVisible();
+    await expect(railFollow).toBeVisible();
+    for (const property of ["background-color", "border-color", "color", "font-size"]) {
+      await expect(follow).toHaveCSS(property, await railFollow.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property));
+    }
+    const profile = wall.locator(".community-profile-summary");
+    const summaryBox = (await profile.boundingBox())!;
+    const actionBox = (await follow.boundingBox())!;
+    if (width >= 576) expect(Math.abs(actionBox.x + actionBox.width - summaryBox.x - summaryBox.width)).toBeLessThan(2);
+    else expect(actionBox.y).toBeGreaterThan((await profile.locator(".community-profile-counts").boundingBox())!.y);
+    await expect(wall.getByRole("button", { name: "Subscribe by email" })).toHaveCount(0);
+    await expect(wall.getByRole("button", { name: "Edit profile" })).toHaveCount(0);
+    expect(await wall.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await wall.screenshot({ path: testInfo.outputPath("member-profile.png") });
+    await follow.click();
+    await expect(wall.getByRole("button", { name: "Unfollow " + author.name, exact: true })).toBeVisible();
+    await expect(wall.getByText(/13 followers/)).toBeVisible();
+    author.bio = "";
+    await page.reload();
+    const handleText = wall.getByText("@" + handle, { exact: true });
+    const counts = wall.getByText(/13 followers/);
+    await expect(counts).toBeVisible();
+    const handleBox = await handleText.boundingBox();
+    const countBox = await counts.boundingBox();
+    expect(countBox!.y).toBeGreaterThanOrEqual(handleBox!.y + handleBox!.height);
+    await page.screenshot({ path: testInfo.outputPath("member-without-bio.png") });
+    await wall.getByRole("button", { name: "Unfollow " + author.name, exact: true }).click();
+    await expect(follow).toBeVisible();
+    await expect(wall.getByText(/12 followers/)).toBeVisible();
+    available = false;
+    await page.reload();
+    await expect(wall.getByText("This profile is unavailable.")).toBeVisible();
+    await expect(wall.locator(".community-wall-entry, .community-profile-summary")).toHaveCount(0);
+  });
+}

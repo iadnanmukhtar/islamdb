@@ -8,65 +8,32 @@ import { SignInButton } from "../account/sign-in-button";
 import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
 import { For, Show, createResource, createSignal } from "solid-js";
-import { Navigate, useLocation, useNavigate } from "@solidjs/router";
+import { Navigate, useLocation } from "@solidjs/router";
 
 import { HttpStatusCode } from "@solidjs/start";
-import { auth, json, load, type Row } from "../../shared/data";
+import { auth, load, type Row } from "../../shared/data";
 import { Writer } from "./community-writer";
-function ProfileActions(p: { handle: string }) {
-  const url = () => "/community/authors/" + encodeURIComponent(p.handle);
-  const [r, { refetch }] = createResource(
-    url,
-    async (u) => await json(u + "/relationship").catch(() => ({})),
-  );
-  const [msg, setMsg] = createSignal("");
-  async function update(following: boolean, email: boolean) {
-    try {
-      await json(url() + "/follow", "PUT", { following, email });
-      await refetch();
-    } catch (e: any) {
-      setMsg(e.message);
-    }
-  }
-  return (
-    <div class="reading-action-bar">
-      <button aria-pressed={!!r()?.following} onClick={() => update(!r()?.following, false)}>
-        <Icon name={r()?.following ? "person-check-fill" : "person-plus"} />
-        {r()?.following ? "Unfollow" : "Follow"}
-      </button>
-      <button aria-pressed={!!r()?.email} onClick={() => update(true, !r()?.email)}>
-        <Icon name={r()?.email ? "envelope-fill" : "envelope"} />
-        {r()?.email ? "Disable email updates" : "Subscribe by email"}
-      </button>
-      <span>{msg()}</span>
-    </div>
-  );
-}
 export default function Community() {
   const loc = useLocation();
-  return <Show when={["/community", "/community/mine", "/community/following", "/blog"].includes(loc.pathname.replace(/\/$/, ""))} fallback={<CommunityDetail />}>
-    <CommunityWall />
-  </Show>;
+  const memberHandle = () => loc.pathname.match(/^\/community\/@([^/]+)\/?$/)?.[1];
+  const wall = () => ["/community", "/community/mine", "/community/following", "/blog"].includes(loc.pathname.replace(/\/$/, ""));
+  return (
+    <Show when={memberHandle()} keyed fallback={<Show when={wall()} fallback={<CommunityDetail />}><CommunityWall /></Show>}>
+      {handle => <CommunityWall memberHandle={handle} />}
+    </Show>
+  );
 }
 
 function CommunityDetail() {
   const loc = useLocation(),
     [ready, setReady] = createSignal(false);
   onSessionReady(() => setReady(!!auth()));
-  const profile = () => /^\/community\/@[^/]+$/.test(loc.pathname),
-    write = () => loc.pathname === "/community/write";
+  const write = () => loc.pathname === "/community/write";
   const [res, { refetch }] = createResource(
     () => (write() ? false : loc.pathname + loc.search + "|" + ready()),
     async () => {
       try {
         const data = await load("/pages" + loc.pathname + loc.search);
-        if (profile())
-          data.feed = await json(
-            "/community/feed?author=" +
-              encodeURIComponent(data.handle) +
-              "&" +
-              loc.search.slice(1),
-          );
         return { data, status: 200, error: "" };
       } catch (e: any) {
         return { data: {} as Row, status: e.status || 503, error: e.message };
@@ -79,15 +46,7 @@ function CommunityDetail() {
       d().title ||
       d().publicName ||
       d().name ||
-      (loc.pathname === "/community/mine"
-        ? "My profile"
-        : loc.pathname === "/community/following"
-          ? "Following"
-          : profile()
-            ? "Profile"
-            : loc.pathname.startsWith("/blog")
-              ? "Articles"
-              : "Community");
+      (loc.pathname.startsWith("/blog") ? "Articles" : "Community");
   const [moderating, setModerating] = createSignal(false),
     [moderationMessage, setModerationMessage] = createSignal("");
   async function moderate(
@@ -178,20 +137,9 @@ function CommunityDetail() {
             <p role="status">{moderationMessage()}</p>
           </Show>
           <Show when={res()?.error}>
-            <HttpStatusCode
-              code={
-                res()!.status === 401 && !ready() && profile()
-                  ? 200
-                  : res()!.status
-              }
-            />
             <p>
-              {res()?.error} <SignInButton>Account</SignInButton>
+              <HttpStatusCode code={res()!.status} />{res()?.error} <SignInButton>Account</SignInButton>
             </p>
-          </Show>
-          <Show when={profile() && d().handle}>
-            <p>{d().bio}</p>
-            <ProfileActions handle={d().handle} />
           </Show>
           <For each={list()}>
             {(r) => (
