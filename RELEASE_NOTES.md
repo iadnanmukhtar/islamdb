@@ -1,5 +1,13 @@
 # Reader release notes
 
+## 2026-12-07 · Reader cache admission and reclamation · `9d578aa`
+
+Near the shared cache’s 8 GiB limit, the reader batches records of successful first visits. Those visits skip the SQLite body lease and compression. A repeat visit to the same cache key can qualify the response for storage. Concurrent requests in one process can share an in-flight render, including when the writer is busy. An intervening edit or generation change prevents a later request from joining the older render.
+
+Under capacity pressure, the reader incrementally removes entries from older generations and expired leases without response bodies. It rechecks each entry before deletion to protect concurrent refreshes. This release requires no manual cache flush or schema migration.
+
+In a local fixture with 300,000 cached bodies and simulated capacity pressure, 480 distinct first visits took 168 ms on the previous revision and 32 ms with this change. This measures cache overhead. Production page latency and disconnect rates require post-deployment measurement.
+
 ## 2026-12-07 · Reader cache rollback baseline · `d40090b`
 
 **Rollback tag:** `reader-cache-baseline-2026-12-07`  
