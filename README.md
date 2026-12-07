@@ -147,11 +147,11 @@ The API and reader read the following booleans from `settings.json` at startup. 
 
 | Setting | Default | Log output |
 | --- | --- | --- |
-| `logging.memory` | `true` | Both services emit `runtime_memory` on startup and every 30 seconds. Compare samples within a PID. RSS, heap usage, V8 heap limit, external memory, and buffer sizes are in bytes. `lastMajorGc.heapUsed` is sampled when Node delivers a major GC notification. |
+| `logging.emitRuntimeMemory` | `true` | Both services emit `runtime_memory` on startup and every 30 seconds. Compare samples within a PID. RSS, heap usage, V8 heap limit, external memory, and buffer sizes are in bytes. `lastMajorGc.heapUsed` is sampled when Node delivers a major GC notification. |
 | `publication.readerImportsPublishEdits` | `false` | By default, API entries expire after 72 hours to pick up direct database imports. Enable only where every corpus writer publishes affected rows or a structural invalidation after commit. Newly built, dependency-tagged API data then stays eligible until an edit, explicit flush, version change, or capacity eviction. Local tafsir uses the commentary row ID for edit invalidation. HTML, untagged data and responses with independently changing inputs (such as verse activity counters) retain the 72-hour limit. |
-| `logging.readerCacheTimings` | `true` | Emit slow reader warnings, response completion timings and background HTML publication timings. Set to `false` and restart the reader to disable these records. |
-| `logging.cacheMisses` | `false` | Emit `cache_miss` for API rebuild attempts and eligible HTML renders. HTML redirects and error responses are excluded. |
-| `logging.mcpRequests` | `true` | Emit the MCP request completion line, including tool, search terms when available, duration, and outcome. |
+| `logging.emitReaderCacheTimings` | `true` | Emit slow reader warnings, response completion timings and background HTML publication timings. Set to `false` and restart the reader to disable these records. |
+| `logging.emitCacheMisses` | `false` | Emit `cache_miss` for API rebuild attempts and eligible HTML renders. HTML redirects and error responses are excluded. |
+| `logging.emitMcpRequests` | `true` | Emit the MCP request completion line, including tool, search terms when available, duration, and outcome. |
 
 SQL statements and Meilisearch searches taking at least `logging.slowQueryMs` in milliseconds (default 3,000 ms) emit a JSON `slow_query` warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
 

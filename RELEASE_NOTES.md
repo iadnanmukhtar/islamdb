@@ -1,6 +1,10 @@
 # Reader release notes
 
-## Unreleased · Serve HTML during cache publication
+## Unreleased · Logging flag names
+
+The four boolean settings under `logging` now use `emit` followed by the records they control. Rename `memory` to `emitRuntimeMemory`, `cacheMisses` to `emitCacheMisses`, `readerCacheTimings` to `emitReaderCacheTimings`, and `mcpRequests` to `emitMcpRequests`. Existing settings files continue to work. When both names appear, the new name takes precedence.
+
+## 2026-12-07 · Serve HTML during cache publication
 
 Anonymous cacheable HTML can return as soon as rendering finishes. Concurrent readers can share that render while the existing edit-fenced cache publication runs. Each process can detach up to 32 pages and 16 MiB of HTML at once. When either budget is exhausted the owner waits for publication.
 

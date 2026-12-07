@@ -94,8 +94,15 @@ mysql.connectionLimit = positiveInteger(
 );
 
 const logging = (settings.logging ??= {});
-for (const [name, fallback] of Object.entries({ memory: true, cacheMisses: false, readerCacheTimings: true, mcpRequests: true })) {
-  logging[name] ??= fallback;
+// Production settings are maintained separately. Prefer the current spelling
+// when a deployment has both versions of a flag.
+for (const [name, previous, fallback] of [
+  ["emitRuntimeMemory", "memory", true],
+  ["emitCacheMisses", "cacheMisses", false],
+  ["emitReaderCacheTimings", "readerCacheTimings", true],
+  ["emitMcpRequests", "mcpRequests", true],
+] as const) {
+  logging[name] ??= logging[previous] ?? fallback;
   if (typeof logging[name] !== "boolean") throw new Error(`Expected a boolean for logging.${name}`);
 }
 logging.slowQueryMs = positiveInteger(

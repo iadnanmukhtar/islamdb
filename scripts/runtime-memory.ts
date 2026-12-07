@@ -6,7 +6,7 @@ import { settings } from "./config.ts";
 type PerformanceEntryWithGcKind = { detail: { kind: number } };
 
 export function startMemoryLog(service: "api" | "reader") {
-  if (!isMainThread || !settings.logging.memory || process.env.ISLAMDB_PREFLIGHT === "1") return;
+  if (!isMainThread || !settings.logging.emitRuntimeMemory || process.env.ISLAMDB_PREFLIGHT === "1") return;
 
   let majorGcCount = 0;
   let lastMajorGc: { uptimeSeconds: number; heapUsed: number } | null = null;

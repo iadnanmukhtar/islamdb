@@ -61,7 +61,7 @@ export function cachedReader<T>(
     address,
     request?.flushKeys ? () => queryRequest.run({...request, flushKeys: undefined}, build) : build,
     (result) => {
-      if (result === "miss" && settings.logging.cacheMisses)
+      if (result === "miss" && settings.logging.emitCacheMisses)
         console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss", service: "api",
           cache: identity[0], url: request?.url, apiUrl: request?.apiUrl }));
       if (request) (request.readerCache ??= []).push(result);

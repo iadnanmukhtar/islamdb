@@ -122,7 +122,7 @@ const mcpRequestLimiter = rateLimit({
 
 router.use(function identifyAndAuditMcpRequest(req, res, next) {
   res.setHeader('X-Request-ID', safeRequestId(req.get('x-request-id')));
-  if (!settings.logging.mcpRequests) return next();
+  if (!settings.logging.emitMcpRequests) return next();
   const startedAt = process.hrtime.bigint();
   res.on('finish', function () {
     const latencyMs = Number(process.hrtime.bigint() - startedAt) / 1e6;

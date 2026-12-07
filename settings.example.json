@@ -28,11 +28,11 @@
     "logDirectory": ""
   },
   "logging": {
-    "readerCacheTimings": true,
+    "emitReaderCacheTimings": true,
     "slowQueryMs": 3000,
-    "memory": true,
-    "cacheMisses": false,
-    "mcpRequests": true
+    "emitRuntimeMemory": true,
+    "emitCacheMisses": false,
+    "emitMcpRequests": true
   },
   "mysql": {
     "connectionLimit": 6,
