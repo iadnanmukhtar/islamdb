@@ -108,6 +108,7 @@ test("Scrolling updates the Mushaf URL and preserves passage ink on appended she
 
 test("Full-screen Mushaf page turns update the URL and reopen at that page", async ({ page }) => {
   await page.goto("/quran/page/21?script=uthmani");
+  await page.waitForFunction(() => document.cookie.split("; ").includes("quranMushafPage=21"));
   await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
   await page.getByRole("button", {name:"Next spread"}).click();
   await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
@@ -301,3 +302,13 @@ for (const fullScreen of [false, true]) {
     }
   });
 }
+
+test("Mushaf page one keeps filling the viewport after short sheets load", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1800 });
+  await page.goto("/quran/page/1");
+  const sheets = page.locator(".quran-mushaf-stream article[data-mushaf-page]");
+  await expect(sheets.nth(2)).toHaveAttribute("data-mushaf-page", "3");
+  await page.mouse.move(180, 450);
+  await page.mouse.wheel(0, 1400);
+  await expect(sheets.nth(3)).toHaveAttribute("data-mushaf-page", "4");
+});
