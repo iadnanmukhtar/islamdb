@@ -225,20 +225,11 @@ export function MushafReader(p: { initial: Row }) {
   }
   onMount(() => {
     rememberPage(currentPage());
-    // Short sheets can leave the end of the stream in view after an append.
-    // Recheck the distance when the stream grows as well as when the reader scrolls.
-    function loadAhead() {
-      if (!recall && !book() && !error() && sentinel.getBoundingClientRect().top <= innerHeight + 300)
-        void more();
-    }
-    let resizeFrame = 0;
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(resizeFrame);
-      resizeFrame = requestAnimationFrame(loadAhead);
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting) void more();
     });
-    if (!recall) observer.observe(root);
+    if (!recall) observer.observe(sentinel);
     function track() {
-      loadAhead();
       if (book() || recall || audio.playing()) return;
       const anchor = innerHeight * 0.4;
       const sheets = Array.from(
@@ -269,12 +260,9 @@ export function MushafReader(p: { initial: Row }) {
         setActive({ surah, ayah });
     }
     window.addEventListener("scroll", track, { passive: true });
-    window.addEventListener("resize", loadAhead);
     onCleanup(() => {
       observer.disconnect();
-      cancelAnimationFrame(resizeFrame);
       window.removeEventListener("scroll", track);
-      window.removeEventListener("resize", loadAhead);
     });
   });
   return (

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import express from "express";
-import { Database } from "@appthreat/sqlite3";
+import sqlite3 from "sqlite3";
 
 process.env.ISLAMDB_MYSQL_URL ||= "mysql://test@127.0.0.1/islamdb_test";
 const { pool, settings } = await import("../server/db.js");
@@ -22,7 +22,7 @@ test("like, repeat like and unlike refresh only changed reader entries and store
   const previous = settings.publication.stateDir;
   settings.publication.stateDir = dir;
   t.after(async () => { settings.publication.stateDir = previous; await rm(dir, { recursive:true, force:true }); });
-  const fixture = new Database(":memory:");
+  const fixture = new sqlite3.Database(":memory:");
   t.after(() => fixture.close());
   const query = (sql: string) => new Promise<any[]>((resolve, reject) => fixture.all(sql, (err, rows) =>
     err ? reject(err) : resolve(rows)));

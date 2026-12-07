@@ -224,7 +224,7 @@ export function WallProfile(p: { account: Row; changed: () => void }) {
   return (
     <section class="community-profile-summary" aria-label="My profile">
       <Avatar author={a()} />
-      <div class="community-profile-details">
+      <div>
         <strong dir="auto">{a().name}</strong> <small>@{a().handle}</small>
         <p dir="auto" class="community-bio">
           {(a().bio || "")
@@ -243,7 +243,7 @@ export function WallProfile(p: { account: Row; changed: () => void }) {
               ),
             )}
         </p>
-        <small class="community-profile-counts">
+        <small>
           <button onClick={() => setPanel("Followers")}>
             {a().followers}{" "}
             {Number(a().followers) === 1 ? "follower" : "followers"}

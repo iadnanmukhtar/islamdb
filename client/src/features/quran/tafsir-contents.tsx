@@ -14,18 +14,18 @@ import { BookDetails } from "../hadith/book-details";
 import { publishBookPagination } from "../reader/book-pagination";
 import { createQuranToc } from "./quran-toc";
 
-export function QuranBookContents(p: { translation?: boolean }) {
+export function TafsirContents() {
   const loc = useLocation();
-  const [data, { refetch }] = readerResource(() => p.translation ? loc.pathname.replace("/quran/", "/reader/quran/translation-contents/") : "/pages" + loc.pathname, async path => {
+  const [data, { refetch }] = readerResource(() => "/pages" + loc.pathname.replace(/\/$/, ""), async path => {
     try { return { work: await json(path) as Row }; }
     catch (error) {
       const status = (error as { status?: number }).status || 503;
-      return { status, message: status === 404 && p.translation ? "Translation not found." : status === 410 ? "Tafsir not found." : "Unable to load book contents." };
+      return { status, message: status === 410 ? "Tafsir not found." : "Unable to load Tafsir contents." };
     }
   });
   return <Show when={data()} keyed fallback={<PagePending />}>{d =>
     <Show when={d.work} keyed fallback={<section><HttpStatusCode code={d.status || 503}/>
-      <p role="alert">{d.message}</p><Show when={d.status !== 410 && d.status !== 404}><button onClick={() => refetch()}>Try again</button></Show></section>}>
+      <p role="alert">{d.message}</p><Show when={d.status !== 410}><button onClick={() => refetch()}>Try again</button></Show></section>}>
       {work => <Contents data={work}/>}
     </Show>}</Show>;
 }
@@ -33,8 +33,7 @@ export function QuranBookContents(p: { translation?: boolean }) {
 function Contents(p: {data: Row}) {
   const loc = useLocation();
   const query = new URLSearchParams(loc.search);
-  const translation = p.data.book.type === "trans";
-  const toc = createQuranToc(() => true, p.data, query.get("toc") || query.get("view") || query.get("tab") || (translation ? "surahs" : null));
+  const toc = createQuranToc(() => true, p.data, query.get("toc") || query.get("view") || query.get("tab"));
   const [details, setDetails] = createSignal(false);
   const book = p.data.book;
   const entry = loc.pathname + loc.search;
@@ -63,12 +62,12 @@ function Contents(p: {data: Row}) {
     next: p.data.next?.href, nextTitle: p.data.next?.title,
   }));
   return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} class="tafsir-contents">
-    <PageMetadata entity={bookEntity(book, toc.base)} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
+    <PageMetadata entity={bookEntity(book, "/quran/tafsir/" + encodeURIComponent(book.slug || book.alias))} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
       description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
-      path={toc.base} previous={p.data.previous?.href} next={p.data.next?.href} />
+      path={"/quran/tafsir/" + encodeURIComponent(book.slug || book.alias)} previous={p.data.previous?.href} next={p.data.next?.href} />
     <section class="col-lg">
       <BookContentsHeading title={book.name_en || book.shortName_en || book.alias} arabic={book.name || book.shortName}
-        indicator={<BookSizeIndicator size={book.size} unit={translation ? "translation" : "tafsir"} />} />
+        indicator={<BookSizeIndicator size={book.size} unit="tafsir" />} />
       <toc.MobileSearch/>
       <BookDetails book={book} expanded={details()} onExpandedChange={setDetails} start={toc.firstHref()}/>
       <toc.Contents/>

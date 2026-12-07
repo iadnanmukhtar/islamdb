@@ -1,12 +1,11 @@
-import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
-import { indexCounts, indexHasEntries, indexOccurrences } from "./hadithIndex.js";
+import { indexCounts, indexOccurrences } from "./hadithIndex.js";
 import { textFields, sourceBookFields } from "../reader/fields.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import { attachOriginalSections, decorateHadiths } from "../hadith/hadithNavigation.js";
 import { canonicalTopics, canonicalSources, ancestors, projection } from "./canonicalHadithLocation.js";
 export { canonicalTopics, canonicalSources };
-import { HttpError, list, required, rows, type Page } from "../../db.js";
+import { HttpError, list, rows, type Page } from "../../db.js";
 import { editionNote } from "../search/sources.js";
 import { book } from "./books.js";
 
@@ -25,39 +24,7 @@ const readerIds = new Map(canonicalTopics.map((t, i) => [t.id, -(i + 1)]));
 const supported = (owner: Awaited<ReturnType<typeof book>>) =>
   owner.type === "hadith" && (owner.virtual || canonicalSources.includes(owner.alias));
 
-// Number the complete taxonomy before filtering out topics without entries.
-const numberedTopics = (() => {
-  const counters = new Map<string | null, number>();
-  const codes = new Map<string, string>();
-  return canonicalTopics.map(topic => {
-    const n = (counters.get(topic.parent) ?? 0) + 1;
-    counters.set(topic.parent, n);
-    const code = topic.parent ? codes.get(topic.parent) + "." + n : String(n);
-    codes.set(topic.id, code);
-    return {topic, code};
-  });
-})();
-
-const subtreeIds = (topic: string) => canonicalTopics.filter(t => ancestors(t.id).includes(topic)).map(t => t.id);
-
-export async function indexHeadingHref(parts: string[]) {
-  const code = parts.map(Number).join(".");
-  const {topic} = required(numberedTopics.find(entry => entry.code === code));
-  if (!await indexHasEntries(subtreeIds(topic.id))) throw new HttpError(404, "Resource not found");
-  return "/index/canonical/" + topic.id;
-}
-
 type SourceBook = Awaited<ReturnType<typeof book>>;
-// Only the Canonical tab needs counts for every topic. The original TOC
-// needs to know whether it can offer that tab, including for virtual books.
-export async function hasCanonicalContents(owner: SourceBook) {
-  if (!canonicalHadithEnabled || !supported(owner)) return false;
-  const p = projection(!!owner.virtual);
-  const topics = canonicalTopics.map(topic => topic.id);
-  const match = await rows(`SELECT 1 FROM ${p.from} WHERE ${p.entry}.bookId=?
-    AND ${p.topic} IN (${topics.map(() => "?").join(",")}) LIMIT 1`, [owner.id, ...topics]);
-  return match.length > 0;
-}
 export async function canonicalOutline(alias: string) {
   return sourceOutline(await book(alias));
 }
@@ -68,7 +35,13 @@ async function sourceOutline(owner: SourceBook) {
   const counts = new Map<string, number>();
   for (const row of used) for (const id of ancestors(row.topic))
     counts.set(id, (counts.get(id) ?? 0) + Number(row.count));
-  return {topics: numberedTopics.flatMap(({topic: t, code}) => {
+  const counters = new Map<string | null, number>();
+  const codes = new Map<string,string>();
+  return {topics: canonicalTopics.flatMap(t => {
+    const n = (counters.get(t.parent) ?? 0) + 1;
+    counters.set(t.parent,n);
+    const code = t.parent ? codes.get(t.parent) + "." + n : String(n);
+    codes.set(t.id,code);
     return counts.has(t.id) ? [{...t,code,count: counts.get(t.id)!}] : [];
   })};
 }
@@ -79,7 +52,7 @@ export async function canonicalChapter(alias: string, topic: string, page: Page)
 async function topicEntries(owner: SourceBook, topic: string, page: Page) {
   const heading = canonicalTopics.find(t => t.id === topic);
   if (!heading || !supported(owner)) throw new HttpError(404, "Unknown canonical heading");
-  const ids = subtreeIds(topic);
+  const ids = canonicalTopics.filter(t => ancestors(t.id).includes(topic)).map(t => t.id);
   if (owner.alias === "index") {
     const occurrences = await indexOccurrences(ids, page);
     if (!occurrences.length) throw new HttpError(page.offset ? 416 : 404, "No entries at this heading");
@@ -138,7 +111,7 @@ export function selectCanonicalHeadings(headings: Awaited<ReturnType<typeof cano
   return headings.filter(h => chapter === undefined ? h.level === 1
     : h.level > 1 && (chapter === "children" || h.h1 === Number(chapter)));
 }
-export async function readerHeadings(owner: SourceBook) {
+async function readerHeadings(owner: SourceBook) {
   const {alias} = owner;
   const {topics} = await sourceOutline(owner);
   return topics.map(t => {
@@ -178,8 +151,7 @@ export async function canonicalReadingPage(alias: string, topic: string, page: P
   const back = peers[index-1], ahead = peers[index+1];
   const previous = page.offset ? pageUrl(heading,Math.max(0,page.offset-page.size))
     : back ? pageUrl(back,Math.floor((back.count-1)/page.size)*page.size) : null;
-  return {...result, canonicalTocRevision, rail: { chapters: selectCanonicalHeadings(outline),
-    sections: selectCanonicalHeadings(outline, String(heading.h1)) }, heading, chapter: trail[0], trail, contentsHref: "/" + encodeURIComponent(alias)
+  return {...result, canonicalTocRevision, heading, chapter: trail[0], trail, contentsHref: "/" + encodeURIComponent(alias)
     + "?view=canonical&topic=" + topic, outlineBase: "/books/" + encodeURIComponent(alias) + "/canonical-toc/reader-outline",
     offset: page.offset, pageSize: page.size, previous,
     previousTitle: (page.offset ? heading : back)?.title_en,

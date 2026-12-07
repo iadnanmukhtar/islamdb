@@ -70,15 +70,9 @@ for (const width of [390, 1440]) {
 test("the Tafsir stream appends authored ranges, updates the switcher, and prepends without losing the current passage", async ({
   page,
 }) => {
-  const apiRequests: URL[] = [];
-  page.on("request", request => {
-    const url = new URL(request.url());
-    if (url.pathname.includes("/api/v1/")) apiRequests.push(url);
-  });
   await page.goto("/quran/tafsir/mokhtasar/quran:1:2");
   const original = page.locator('[data-passage-url$="quran:1:2"]');
   await expect(original).toBeVisible();
-  await expect(page.locator('[style*="--tafsir-masthead-height"]').first()).toBeAttached();
   await page.mouse.wheel(0, -600);
   const previous = page.locator('[data-passage-url$="quran:1:1"]');
   await expect(previous).toBeAttached();
@@ -91,8 +85,6 @@ test("the Tafsir stream appends authored ranges, updates the switcher, and prepe
   );
   const next = page.locator('[data-passage-url$="quran:1:3"]');
   await expect(next).toBeAttached();
-  expect(apiRequests.map(url => url.pathname)).toContain("/quran/api/v1/pages/quran/tafsir/mokhtasar/quran:1:3");
-  expect(apiRequests.filter(url => url.origin !== new URL(page.url()).origin || !url.pathname.startsWith("/quran/api/v1/"))).toEqual([]);
   await next.evaluate((e) =>
     e.scrollIntoView({ block: "start", behavior: "instant" }),
   );

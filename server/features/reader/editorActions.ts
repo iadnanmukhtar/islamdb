@@ -1,4 +1,4 @@
-import { bodyTag, isBodyRevision } from "../search/bodyEdit.js";
+import { bodyTag } from "../search/bodyEdit.js";
 import { readerUpdate, type ReaderCommand } from "./services/applyEdit.js";
 import hadithAttributions from "../hadith/services/HadithAttributions.js";
 import hadithChainCategories from "../hadith/services/HadithChainCategories.js";
@@ -621,7 +621,7 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     if (positive(revision)) relatedReports.push(revision);
     if (args.reference) relatedReports.push(args.value);
   }
-  const scopedRevision = isBodyRevision(kind, op);
+  const scopedRevision = ["sharh", "headingSharh", "commentary"].includes(kind) && op.endsWith(".revise");
   const before = scopedRevision ? emptyEditScope() : await editScope(scopeKind, scopeId, true, relatedReports);
   const { withIndexIntent, scheduleEditIndex } =
     await import("../search/contentIndex.js");

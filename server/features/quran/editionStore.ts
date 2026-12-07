@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { access, mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { Database } from "@appthreat/sqlite3";
+import sqlite3 from "sqlite3";
 import { settings } from "../../../scripts/config.js";
 import runtime from "../../runtime.js";
 import { logFailure } from "../../logFailure.js";
@@ -12,12 +12,12 @@ import Books from "../library/services/Books.js";
 // Upgraded installations can already have immutable published files at this path.
 const previous = join(homedir(), ".hadithdb", "cache", "quran-reader-v1.sqlite");
 const filename = existsSync(previous) ? previous : join(settings.publication.stateDir, "cache", "quran-reader-v1.sqlite");
-let opening: Promise<Database> | undefined;
+let opening: Promise<sqlite3.Database> | undefined;
 
 async function open() {
   await mkdir(dirname(filename), { recursive: true });
-  const db = await new Promise<Database>((resolve, reject) => {
-    const connection = new Database(filename, error => error ? reject(error) : resolve(connection));
+  const db = await new Promise<sqlite3.Database>((resolve, reject) => {
+    const connection = new sqlite3.Database(filename, error => error ? reject(error) : resolve(connection));
   });
   db.configure("busyTimeout", 10000);
   try {

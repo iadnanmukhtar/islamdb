@@ -8,7 +8,7 @@ The public reader queries MySQL directly. The notebook, memorization and Communi
 
 ## Configure search
 
-Set `search.meilisearch.host` in the private `settings.json` to the endpoint reachable by the API. Supply a search key for queries and a scoped write key for Community publication and index maintenance. The corresponding environment overrides are `MEILI_HOST`, `MEILI_SEARCH_KEY`, and `MEILI_WRITE_KEY`. Keep the administrative master key with the search service.
+Set `meilisearch.host` in the private `settings.json` to the endpoint reachable by the API. Supply a search key for queries and a scoped write key for Community publication and index maintenance. The corresponding environment overrides are `MEILI_HOST`, `MEILI_SEARCH_KEY`, and `MEILI_WRITE_KEY`. Keep the administrative master key with the search service.
 
 ## Index the corpus
 

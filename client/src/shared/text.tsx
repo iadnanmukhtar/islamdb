@@ -1,4 +1,3 @@
-import { readerApiPath } from "./reader-api-path";
 import { hasInlineArabic, inlineArabicHtml } from "../../../shared/markdown-inline-arabic";
 import { mediaId } from "../../../shared/notebook-media";
 import { renderAyahMarkers } from "../../../shared/ayah-markers";
@@ -83,7 +82,7 @@ export function html(value: string, article = false, privateNote = false, underT
           return {tagName, attribs: {...attribs, loading: "lazy", "data-note-image": id}};
         }
         return {tagName, attribs: {...attrs, src: (attribs.src || "").replace(
-          /^\/community\/(media|profile-photo)\//, readerApiPath("/community/$1/"))}};
+          /^\/community\/(media|profile-photo)\//, "/api/v1/community/$1/")}};
       },
     },
     allowedAttributes: {

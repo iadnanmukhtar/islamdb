@@ -1,4 +1,3 @@
-import { canonicalHadithEnabled } from "../../shared/canonical-hadith";
 import { BookContentsTabs } from "../reader/book-contents-tabs";
 import { PassageField } from "../reader/passage-text";
 import { ActionMenu } from "../admin/action-menu";
@@ -78,14 +77,11 @@ function BookContents(p: { data: Row }) {
   );
   const loc = useLocation();
   const navigate = useNavigate();
-  const requestedCanonical = () => new URLSearchParams(loc.search).get("view") === "canonical";
-  const [canonical] = readerResource(() => canonicalHadithEnabled() && !indexBook && book.type === "hadith" &&
-    (requestedCanonical() || p.data.hasCanonicalContents === undefined) && "/books/" + encodeURIComponent(book.alias) + "/canonical-toc/outline", load);
+  const [canonical] = readerResource(() => !indexBook && book.type === "hadith" && "/books/" + encodeURIComponent(book.alias) + "/canonical-toc/outline", load);
   const topics = createMemo<Row[]>(() => indexBook
     ? (p.data.canonicalHeadings || []).map((h: Row) => ({...h, id: h.topic}))
     : canonical()?.topics || []);
-  const hasTabs = () => canonicalHadithEnabled() && !indexBook && (canonical()?.topics?.length > 0 || p.data.hasCanonicalContents === true);
-  const alternate = () => topics().length > 0 && (indexBook || requestedCanonical());
+  const alternate = () => topics().length > 0 && (book.alias === "index" || new URLSearchParams(loc.search).get("view") === "canonical");
   const view = () => alternate() ? "canonical" : "original";
   const chapters = (): Row[] => roots()?.items || [];
   const [filter, setFilter] = createSignal(""),
@@ -324,14 +320,14 @@ function BookContents(p: { data: Row }) {
             onExpandedChange={setDetails}
             start={alternate() ? topicHref(book.alias, topics()[0].id) : chapters().find((chapter) => chapter.start)?.href}
           />
-          <Show when={hasTabs()}>
+          <Show when={topics().length && book.alias !== "index"}>
             <BookContentsTabs id="hadith-toc-view-tabs" labels={{original: "Original", canonical: "Canonical"}}
               selected={view()} onSelect={key => {
                 if (key !== view()) navigate("/" + book.alias + (key === "canonical" ? "?view=canonical" : ""), {scroll: false});
               }} />
           </Show>
-          <div role={hasTabs() ? "tabpanel" : undefined} id={"toc-view-" + view()}
-            aria-labelledby={hasTabs() ? "toc-tab-" + view() : undefined}>
+          <div role={topics().length && book.alias !== "index" ? "tabpanel" : undefined} id={"toc-view-" + view()}
+            aria-labelledby={topics().length && book.alias !== "index" ? "toc-tab-" + view() : undefined}>
           <h2 class="ux-section-title">Chapters</h2>
           <Show when={alternate() || bilingualOutline()}>
             <LanguageColumns label="Chapter title languages" controls={alternate() ? "canonical-toc" : "toc"} only={outlineLanguage()} onChange={setOutlineLanguage} />

@@ -41,23 +41,3 @@ test("Arabic backticks use the Arabic text font across public Markdown and tafsi
     assert.ok($("p").text().includes("word قال <img>"));
   }
 });
-
-test("published Community markup is reused while edits, draft views and metadata stay current", async t => {
-  const {default: community} = await import("../server/features/community/services/Community.js");
-  const render = t.mock.method(markdown, "renderPublic");
-  const row = {
-    id: 1, kind: "article", public_title: "Published title", public_markdown: "Published **body**",
-    title: "Draft title", markdown: "Private draft", name: "First", custom_name: 1,
-  };
-  const first = community.postView(row);
-  const warm = community.postView({...row, name: "Second"});
-  assert.equal(render.mock.callCount(), 1);
-  assert.equal(warm.feedHtml, first.feedHtml);
-  assert.equal(warm.author.name, "Second");
-  assert.match(community.postView(row, true).html, /Private draft/);
-  assert.match(community.postView(row).html, /Published <strong>body/);
-  assert.equal(community.postView({...row, public_title:"Revised title"}).shareTitle, "Revised title");
-  assert.match(community.postView({...row, public_markdown:"Revised body"}).excerpt, /Revised body/);
-  community.postView({...row, kind:"note"});
-  assert.equal(render.mock.callCount(), 5);
-});

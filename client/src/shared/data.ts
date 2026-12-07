@@ -1,7 +1,3 @@
-import { canonicalHadithPath } from "../../../shared/canonical-hadith-routes";
-import { canonicalHadithEnabled } from "./canonical-hadith";
-import { addTiming } from "../../../shared/request-timings";
-import { readerApiPath } from "./reader-api-path";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
 import { readerBodyTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
@@ -12,8 +8,8 @@ import { queryOriginHeaders } from "./query-origin";
 import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
 const readerFreshMs = 5 * 60_000;
-const readerRevision = 12;
-type Cached = { canonicalHadith?: boolean; etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
+const readerRevision = 11;
+type Cached = { etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
   pages!: Table<Cached, string>;
   pageEpoch!: Table<{id: string; revision: number}, string>;
@@ -87,33 +83,18 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     headers.set("x-islamdb-reader-fresh", "1");
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
-  const endpoint = isServer ? apiOrigin() + "/api/v1" + path : readerApiPath(path);
-  const send = () => fetch(endpoint, {
+  const origin = isServer
+    ? apiOrigin()
+    : "";
+  const pending = fetch(origin + "/api/v1" + path, {
     cache: options?.cache ?? (!isServer && localStorage.getItem("hadithdb_edit_mode") === "1" ? "no-store" : undefined),
     method,
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!isServer) {
-    const result = await send();
-    // nginx checks this optional rate-limit hint before forwarding the request.
-    // If that check fails at the gateway, use the ordinary limit for one read.
-    if (method === "GET" && publicReaderPath(path) && headers.has("x-islamdb-admin") &&
-      result.status >= 500 && /^text\/html\b/i.test(result.headers.get("content-type") ?? "")) {
-      await result.body?.cancel();
-      headers.delete("x-islamdb-admin");
-      return send();
-    }
-    return result;
-  }
-  const timings = getRequestEvent()?.nativeEvent.context.readerTimings;
-  const started = performance.now();
+  if (!isServer) return pending;
   try {
-    const result = await send();
-    if (timings) {
-      for (const match of (result.headers.get("server-timing") || "").matchAll(/(?:^|,\s*)(mysql-acquire|mysql-query|cache-read|cache-decode);dur=([\d.]+);desc="(\d+)"/g))
-        addTiming(timings, "api-" + match[1], Number(match[2]), Number(match[3]));
-    }
+    const result = await pending;
     const event = getRequestEvent();
     if (event && !result.ok && result.status !== 304) event.nativeEvent.context.readerDataFailed = true;
     return result;
@@ -122,10 +103,6 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     if (event) event.nativeEvent.context.readerDataFailed = true;
     logFailure("Reader could not reach the API", error, { method });
     throw error;
-  } finally {
-    const elapsed = performance.now() - started;
-    addTiming(timings, "api-fetch", elapsed);
-    if (/(?:^|[/-])outline(?:\/|$)/.test(path.split("?")[0])) addTiming(timings, "outline-fetch", elapsed);
   }
 }
 export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
@@ -136,7 +113,6 @@ export async function request(path: string, method = "GET", body?: unknown, opti
   const data = await res.json().catch(error => {
     const event = isServer && getRequestEvent();
     if (event) event.nativeEvent.context.readerDataFailed = true;
-    if (!res.ok) throw Object.assign(Error(`Request failed (HTTP ${res.status})`), { status: res.status });
     throw error;
   });
   if (isServer && res.ok) {
@@ -165,13 +141,13 @@ function missingVirtualSource(data?: Row) {
   const missing = (item: Row) => item.virtualId != null && !item.sourceAlias;
   return (data.item && missing(data.item)) || data.items?.some(missing);
 }
-export function publicReaderPath(path: string) {
+function publicReaderPath(path: string) {
   const [name, search] = path.split("?", 2);
   if (!/^\/[a-zA-Z0-9_:,./-]+$/.test(name) || name.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(name) || new URLSearchParams(search).has("q")) return false;
   if (/^\/(?:pages\/index|reader\/hadith\/index\/outline)(?:\/|$)/.test(name)) return false;
   if (name.startsWith("/pages/"))
     return !/^\/pages\/(community|blog|settings|bookmarks|notebook|quran\/(review|settings))(?:\/|$)/.test(name);
-  return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|translation-contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
+  return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
 }
 
 const navigationData = query((path: string) => readPage(path), "public-reader");
@@ -180,8 +156,6 @@ export const readerQueryKey = navigationData.key;
 export const flushBrowserReads = new Set<string>();
 export function load(path: string): Promise<Row> {
   path = cleanFlushPath(path);
-  if (!canonicalHadithEnabled() && path.startsWith("/pages/") && canonicalHadithPath(path.slice(6)))
-    return Promise.reject(Object.assign(new Error("Page not found"), { status: 404 }));
   if (!isServer && new URLSearchParams(location.search).has("flush") && publicReaderPath(path))
     flushBrowserReads.add(path);
   if (!publicReaderPath(path)) return readPage(path);
@@ -220,9 +194,7 @@ async function readPage(path: string): Promise<Row> {
     !cached?.data.similar?.some((entry: Row) => !Array.isArray(entry.originalSections)) &&
     !missingVirtualSource(cached?.data) && (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
     (!/^\/pages\/quran\/page\/\d+/.test(path) || cached?.data.words?.[0]?.passageTone != null);
-  const featureSensitive = cached?.data.book?.type === "hadith" || /^\/(?:catalog\/hadith|pages\/books)(?:[/?]|$)/.test(path);
-  const sameFeatures = !featureSensitive || (cached?.canonicalHadith ?? true) === canonicalHadithEnabled();
-  const current = sameFeatures && currentTafsir && currentShape && cached &&
+  const current = currentTafsir && currentShape && cached &&
     (!(bookReader || tafsirPassage || path.startsWith("/pages/sharh/")) ||
       (cached.readerRevision ?? 0) >= (cached.data.book?.virtual ? 8 : 7));
   const reuse = async (validated = false) => {
@@ -262,7 +234,7 @@ async function readPage(path: string): Promise<Row> {
         const now = Date.now();
         await db.pages.put({
           key: path,
-          readerRevision, canonicalHadith: canonicalHadithEnabled(),
+          readerRevision,
           etag: response.etag,
           data: response.data,
           used: now,

@@ -81,11 +81,11 @@ test("finished responses and warm hits can return while eviction is blocked, eve
 
 test("a queued writer gets its lock-wait budget when it reaches SQLite", async t => {
   const {openCorpus} = await import("../server/http/corpusStore.js");
-  const { Database } = await import("@appthreat/sqlite3");
+  const {default: sqlite3} = await import("sqlite3");
   const dir = await mkdtemp(join(tmpdir(), "reader-lock-queue-"));
   t.after(() => rm(dir, {recursive:true, force:true}));
   const store = await openCorpus(dir);
-  const peer = new Database(join(dir, "reader.sqlite"));
+  const peer = new sqlite3.Database(join(dir, "reader.sqlite"));
   const exec = (sql: string) => new Promise<void>((resolve, reject) =>
     peer.exec(sql, error => error ? reject(error) : resolve()));
   await exec("BEGIN IMMEDIATE");
@@ -107,46 +107,4 @@ test("a queued writer gets its lock-wait budget when it reaches SQLite", async t
   } finally {
     await new Promise<void>(resolve => peer.close(() => resolve()));
   }
-});
-
-test("at capacity a first visit shares its build without a body lease and an edit fences later callers", async t => {
-  const {cacheCorpus, invalidateCorpusTags} = await import("../server/http/corpusCache.js");
-  const {openCorpus} = await import("../server/http/corpusStore.js");
-  const directory = await mkdtemp(join(tmpdir(), "reader-first-visit-"));
-  t.after(() => rm(directory, {recursive:true, force:true}));
-  const db = await openCorpus(directory);
-  await db.write("UPDATE corpus_usage SET bytes=?", [8 * 1024 ** 3 - 1]);
-  const events = new EventEmitter();
-  const read = (build: () => Promise<string>) => cacheCorpus(directory, ["html", "example"], build,
-    phase => events.emit(phase), () => ["item:17"]);
-  const started = once(events, "first-visit");
-  const first = read(async () => { await once(events, "finish"); return "original"; });
-  await started;
-  const shared = once(events, "coalesced");
-  const duplicate = read(async () => assert.fail("duplicate render"));
-  await shared;
-  assert.equal((await db.read("SELECT 1 FROM corpus LIMIT 1")), undefined);
-  await invalidateCorpusTags(directory, ["item:17"]);
-  assert.equal(await read(async () => "edited"), "edited");
-  events.emit("finish");
-  assert.deepEqual(await Promise.all([first, duplicate]), ["original", "original"]);
-  assert.equal(await db.read("SELECT 1 FROM corpus LIMIT 1"), undefined);
-});
-
-test("a pressured store reclaims earlier generations while retaining current bodies", async t => {
-  const {cacheCorpus, invalidateCorpus} = await import("../server/http/corpusCache.js");
-  const {openCorpus} = await import("../server/http/corpusStore.js");
-  const directory = await mkdtemp(join(tmpdir(), "reader-obsolete-"));
-  t.after(() => rm(directory, {recursive:true, force:true}));
-  const db = await openCorpus(directory);
-  await cacheCorpus(directory, ["obsolete"], async () => "old");
-  await invalidateCorpus(directory);
-  await cacheCorpus(directory, ["current"], async () => "current");
-  await db.write("UPDATE corpus_usage SET bytes=?", [8 * 1024 ** 3 - 1]);
-  await cacheCorpus(directory, ["reader-v3", "new"], async () => "new");
-  // Reclamation runs asynchronously beside the ordinary request.
-  for (let i=0; i<100 && await db.read("SELECT 1 FROM corpus WHERE revision=1"); i++)
-    await new Promise(resolve => setTimeout(resolve, 10));
-  assert.equal(await db.read("SELECT 1 FROM corpus WHERE revision=1"), undefined);
-  assert.equal(await cacheCorpus(directory, ["current"], async () => assert.fail("lost current body")), "current");
 });

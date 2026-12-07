@@ -180,5 +180,6 @@ export async function decorateHadiths(items: Record<string, any>[], known = new 
     const primary = grades.get(String(item.id));
     item.primaryGrades = primary ? [primary] : [];
     item.virtualReferences = also.filter((row) => row.hadithId == item.id);
+    delete item.hdithClassificationOptions;
   }
 }

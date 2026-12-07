@@ -1,4 +1,3 @@
-import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import bookGroups from "./services/BookGroups.js";
 import quranMushafBooks from "../quran/services/QuranMushafBooks.js";
@@ -35,7 +34,7 @@ export async function bookCatalog(collection: string) {
                   ELSE EXISTS(SELECT 1 FROM hadiths h WHERE h.bookId=b.id AND NULLIF(TRIM(h.body_en),'') IS NOT NULL) END hasEnglish,
                 CASE WHEN b.alias='index' THEN 1 WHEN b.virtual=1 THEN EXISTS(SELECT 1 FROM v_hadiths_virtual_snapshot v WHERE v.book_id=b.id AND NULLIF(TRIM(v.body),'') IS NOT NULL)
                   ELSE EXISTS(SELECT 1 FROM hadiths h WHERE h.bookId=b.id AND NULLIF(TRIM(h.body),'') IS NOT NULL) END hasArabic
-                FROM books b WHERE b.hidden=0 AND b.type=? AND b.alias<>'quran' ${canonicalHadithEnabled ? "" : "AND b.alias<>'index'"} ORDER BY b.ordinal,b.id`,
+                FROM books b WHERE b.hidden=0 AND b.type=? AND b.alias<>'quran' ORDER BY b.ordinal,b.id`,
                 [type],
               );
   const classifications: { id: string; label: string; aliases: string[] }[] =

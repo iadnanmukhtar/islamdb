@@ -1,14 +1,13 @@
-import { cachedReader } from "../../http/readerCache.js";
 import { required, rows } from "../../db.js";
 import { headingFields } from "../reader/fields.js";
 
 export function quranHeadings(surah: number) {
-  return cachedReader(["quran-headings", surah], () => rows(
+  return rows(
     `SELECT ${headingFields},t.surah_ayahs,t.surah_revelation revelation FROM toc t JOIN books b ON b.id=t.bookId
      WHERE b.alias='quran' AND t.h1=? AND t.quran_subdivision IS NULL AND t.level IN (1,2,3)
      ORDER BY t.h2,t.level,t.h3,t.ordinal,t.id`,
     [surah],
-  ));
+  );
 }
 
 export async function studyOutline(surah: number) {

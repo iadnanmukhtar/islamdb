@@ -123,27 +123,3 @@ test("arrow keys navigate translations and stay within an open tafsir dialog", a
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL(/translations\/quran:6:82$/);
 });
-
-test("translation contents and surah shortcuts keep the selected book in Study", async ({ page, request }) => {
-  const book = "/quran/en-pickthall";
-  const redirect = await request.get(book + "/2?ayah=2:3", { maxRedirects: 0 });
-  expect(redirect.status()).toBe(302);
-  const target = new URL(redirect.headers().location, redirect.url());
-  expect(target.pathname + target.search).toBe(book + "/2/1?ayah=2:3");
-
-  await page.goto(book);
-  const details = page.locator("#toc-details-toggle");
-  await expect(details).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("#toc-surahs tr[data-chapter]")).toHaveCount(114);
-  await details.click();
-  await expect(page.locator("#book-details")).toContainText("Muhammad Marmaduke Pickthall");
-  await page.getByRole("tab", {name:"Juz/Siparas"}).click();
-  await expect(page.locator("#toc-juz a").first()).toHaveAttribute("href", book + "/juz/1");
-  await page.getByRole("tab", {name:"Surahs"}).click();
-  await page.locator('#toc-surahs a[href="' + book + '/2/1"]').first().click();
-  await expect(page.locator('[data-reader-quran-book="en-pickthall"]').first()).toBeVisible();
-  await page.goto(book + "/2/2");
-  await page.getByLabel("Reading location").first().locator('a[href="' + book + '/2"]').first().click();
-  await expect(page).toHaveURL(/\/quran\/en-pickthall\/2\/1$/);
-  await expect(page.locator('[data-reader-quran-book="en-pickthall"]').first()).toBeVisible();
-});

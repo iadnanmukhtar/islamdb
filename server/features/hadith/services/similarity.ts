@@ -1,4 +1,5 @@
 import type { RowDataPacket } from "mysql2";
+import stringSimilarity from "string-similarity";
 import Arabic from "../../reader/services/Arabic.js";
 import Utils from "../../reader/services/Utils.js";
 import runtime from "../../../runtime.js";
@@ -11,23 +12,6 @@ const ARABIC_SIMILARITY_STOP_WORDS = new Set([
 ]);
 const MIN_ARABIC_CONTENT_TOKENS = 4;
 const ARABIC_SHINGLE_SIZE = 3;
-
-// Sørensen–Dice similarity over adjacent UTF-16 pairs, ignoring whitespace.
-function characterMatch(source: string, target: string) {
-    const left = source.replace(/\s+/g, "");
-    const right = target.replace(/\s+/g, "");
-    let rating = 0;
-    if (left === right) {
-        rating = 1;
-    } else if (left.length > 1 && right.length > 1) {
-        const pairs = (text: string) => Array.from(
-            { length: text.length - 1 }, (_, index) => text.slice(index, index + 2)
-        );
-        rating = 2 * multisetOverlap(pairs(left), pairs(right)) / (left.length + right.length - 2);
-    }
-    const bestMatch = { target, rating };
-    return { ratings: [bestMatch], bestMatch, bestMatchIndex: 0 };
-}
 
 function findBestMatch(hadith1: SimilarReport, hadith2: SimilarReport) {
         if (Utils.isFalsey(hadith1.body) || Utils.isFalsey(hadith2.body))
@@ -47,7 +31,7 @@ function findBestMatch(hadith1: SimilarReport, hadith2: SimilarReport) {
         var targetCnt = Utils.wordCount(target);
         const match = Arabic.isArabic(source) || Arabic.isArabic(target)
           ? findBestArabicMatch(arabicSimilarityProfile(sourceHadith, source), arabicSimilarityProfile(targetHadith, target))
-          : { ...characterMatch(source, target), isMatch: false };
+          : { ...stringSimilarity.findBestMatch(source, [target]), isMatch: false };
         match.isMatch = match.bestMatch.rating >= (sourceCnt > 5 && targetCnt / sourceCnt >= 2 ? 0.55 : 0.60);
         if (!match.isMatch || match.bestMatch.rating < 0.55) {
             if (Utils.isTruthy(hadith1.part) && hadith1.part === hadith2.part)
@@ -62,7 +46,7 @@ function findBestMatch(hadith1: SimilarReport, hadith2: SimilarReport) {
     }
 
 function findBestArabicMatch(sourceProfile: Profile, targetProfile: Profile) {
-        var charMatch = characterMatch(sourceProfile.text, targetProfile.text);
+        var charMatch = stringSimilarity.findBestMatch(sourceProfile.text, [targetProfile.text]);
         var tokenRating = tokenSimilarityRating(sourceProfile.tokens, targetProfile.tokens);
         var shingleRating = shingleSimilarityRating(sourceProfile.tokens, targetProfile.tokens, ARABIC_SHINGLE_SIZE);
         var containmentRating = normalizedContainmentRating(sourceProfile, targetProfile);

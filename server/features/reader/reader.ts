@@ -1,7 +1,6 @@
 import { tafsirPassage } from "../quran/tafsirPassage.js";
-import { commentaryContents } from "../quran/tafsirContents.js";
+import { tafsirContents } from "../quran/tafsirContents.js";
 import { required, rows, settings, type Page } from "../../db.js";
-import { quranHeadings } from "../quran/studyOutline.js";
 import { quranSubdivisions } from "../quran/quranSubdivisions.js";
 import { book, catalog } from "../library/books.js";
 import { mushaf, passage } from "../quran/passages.js";
@@ -58,8 +57,8 @@ export async function reader(
     const entry = required((await quranSubdivisions()).find(r=>r.kind===division && Number(r.number)===Number(divisionNumber)));
     const [surah, ayah] = String(entry.start).split(":");
     if(tafsir && division==="manzil")return {canonicalHref:"/quran/tafsir/"+encodeURIComponent(rest[0])+"/"+surah};
-    if (tafsir) return tafsirEntry(surah, ayah);
     const section=required((await rows(`SELECT h2 FROM toc WHERE bookId=(SELECT id FROM books WHERE alias='quran') AND level=2 AND quran_subdivision IS NULL AND h1=? AND CAST(SUBSTRING_INDEX(start,':',-1) AS UNSIGNED)<=? AND CAST(SUBSTRING_INDEX(end,':',-1) AS UNSIGNED)>=? ORDER BY ordinal LIMIT 1`,[surah,ayah,ayah]))[0]);
+    if(tafsir)return tafsirEntry(surah,String(Number(section.h2)));
     if(parts.length===4)await book(second,"trans");
     return {canonicalHref:"/quran/"+(parts.length===4?encodeURIComponent(second)+"/":"")+surah+"/"+Number(section.h2)};
   }
@@ -68,16 +67,9 @@ export async function reader(
     const first=required((await rows("SELECT ayahFrom FROM hadiths_commentary WHERE bookId=? AND surah=? ORDER BY ayahFrom,passageNum,id LIMIT 1",[owner.id,rest[1]]))[0]);
     return tafsirEntry(rest[1],String(first.ayahFrom));
   }
-  if (tafsir && rest.length === 4 && rest.slice(1).every(n => /^\d+$/.test(n))) {
-    const [alias, chapter, section, subsection] = rest;
-    await book(alias, "tafsir");
-    const headings = await quranHeadings(Number(chapter));
-    required(headings.find(h => h.level === 3 && Number(h.h2) === Number(section) && Number(h.h3) === Number(subsection)));
-    return { canonicalHref: "/quran/tafsir/" + encodeURIComponent(alias) + "/" + Number(chapter) + "/" + Number(section) };
-  }
   if (tafsir && rest.length === 3 && rest.slice(1).every(p => /^\d+$/.test(p)))
     return tafsirEntry(rest[1], rest[2]);
-  if (tafsir && rest.length === 1) return commentaryContents(rest[0], "tafsir");
+  if (tafsir && rest.length === 1) return tafsirContents(rest[0]);
   if (tafsir) return contents(rest[0], rest.slice(1), page, "tafsir");
   if (
     first === "quran" &&

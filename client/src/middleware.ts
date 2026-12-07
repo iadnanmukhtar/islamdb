@@ -1,12 +1,6 @@
-import { canonicalHadithPath } from "../../shared/canonical-hadith-routes";
-import { readerBookRedirect } from "./shared/book-redirects.server";
-import { translationChapterRoute } from "../../shared/quran-translation-routes";
 import { queryOriginHeaders } from "./shared/query-origin";
-import { legacyQuranApiPath } from "./shared/quran-legacy-routes";
-import { forwardApiRequest } from "./shared/versioned-api-proxy";
 import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
-import { readerHostRedirect } from "./shared/site-brand";
 import { createMiddleware } from "@solidjs/start/middleware";
 import rules from "./shared/crawler-rules.txt?raw";
 
@@ -17,25 +11,8 @@ export default createMiddleware({
     const { request } = event;
     const url = new URL(request.url);
     const path = url.pathname;
-    const started = performance.now();
-    function redirect(target: string, status: number) {
-      return new Response(null, { status, headers: {
-        Location: target, "X-Reader-Timing": "redirect;dur=" + (performance.now() - started).toFixed(1),
-      } });
-    }
-    const readRequest = ["GET", "HEAD"].includes(request.method);
-    const canonical = readRequest && readerHostRedirect(url);
-    if (canonical) return redirect(canonical, 302);
-    if (readRequest && process.env.ISLAMDB_CANONICAL_HADITH !== "true" && canonicalHadithPath(path))
-      return new Response("Page not found", { status: 404, headers: { "Cache-Control": "no-store" } });
-    const legacyApi = legacyQuranApiPath(path, readRequest);
-    if (legacyApi) return forwardApiRequest(request, legacyApi);
-    if (readRequest && (path === "/quran/progress" || path === "/quran/memorization-pages")) {
-      url.pathname = "/quran/review";
-      return Response.redirect(url, 301);
-    }
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
-    if (!readRequest) return;
+    if (!["GET", "HEAD"].includes(request.method)) return;
     if (["/quran/review", "/mudhakkir"].includes(path) && url.searchParams.has("help"))
       return Response.redirect(new URL("/help/mudhakkir", url), 301);
     const api = apiOrigin();
@@ -52,13 +29,14 @@ export default createMiddleware({
       });
     const match = /^(\/quran)?\/sitemap(?:-([\w-]+))?\.(xml|txt)$/.exec(path);
     if (!match) {
-      if ((translationChapterRoute.test(path) || request.headers.get("accept")?.includes("text/html")) &&
+      if (request.headers.get("accept")?.includes("text/html") &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
-          !/^\/(?:quran\/api|api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
-        const target = await readerBookRedirect(path, originHeaders);
+          !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
+        const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
+        const target = response?.ok ? (await response.json()).path : "";
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
           url.pathname = target;
-          return redirect(url.href, translationChapterRoute.test(path) ? 302 : 301);
+          return Response.redirect(url.href, 301);
         }
       }
       return;

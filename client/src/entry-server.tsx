@@ -1,4 +1,3 @@
-import { addTiming, timingHeader } from "../../shared/request-timings";
 import { adSensePublisher } from "./shared/below-content-ad";
 import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
@@ -14,7 +13,7 @@ const render = createHandler(
   () => (
     <StartServer
       document={(p) => (
-        <html lang="en" data-canonical-hadith={String(process.env.ISLAMDB_CANONICAL_HADITH === "true")}
+        <html lang="en"
           data-site-analytics={process.env.GOOGLE_ANALYTICS_TAG_ID || undefined}
           data-quran-analytics={process.env.QURAN_GOOGLE_ANALYTICS_TAG_ID || undefined}
         >
@@ -47,14 +46,7 @@ const render = createHandler(
 
 const servePage = cacheReaderHtml(render);
 export default eventHandler(async event => {
-  const start = performance.now();
   const html = await servePage(event);
-  const timings = event.context.readerTimings;
-  if (timings && !event.node.res.headersSent) {
-    addTiming(timings, "document", performance.now() - start);
-    // Nitro writes its own Server-Timing at response.end.
-    event.node.res.setHeader("X-Reader-Timing", timingHeader(timings));
-  }
   if (typeof html !== "string" || !html.startsWith("<!DOCTYPE html>") && !html.startsWith("<!doctype html>")) return html;
 
   // Generate timing in the current request, including when the HTML came from cache.

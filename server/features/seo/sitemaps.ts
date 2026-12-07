@@ -1,4 +1,3 @@
-import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import { helpGuides } from "../../../shared/help-guides.js";
 import communitySitemap from "../community/services/CommunitySitemap.js";
 import tafsirModule from "../quran/services/Tafsir.js";
@@ -21,7 +20,7 @@ type Source = keyof typeof sources;
 function corpusFrom(source: Source) {
   const filter = source === "sections" ? " AND r.level IN (1,2) AND r.count > 0" : "";
   return `FROM ${sources[source]} r JOIN books b ON b.id=r.bookId
-    WHERE b.hidden=0 AND b.type IN ('hadith','sirah','history')${filter}${canonicalHadithEnabled ? "" : " AND b.alias<>'index'"}`;
+    WHERE b.hidden=0 AND b.type IN ('hadith','sirah','history')${filter}`;
 }
 
 async function index(tafsirs: Work[], sharhs: Work[]) {
@@ -40,7 +39,7 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
     const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history') ORDER BY id");
     return ["/", "/about", "/help", ...Object.values(helpGuides).map(guide => guide.path), "/terms", "/html/privacy.html", "/community", "/blog/", "/mcp-server",
       ...["hadith","translation","tafsir","sharh","history","mushaf"].map(type => "/books?" + type),
-      ...books.filter(b => canonicalHadithEnabled || b.alias !== "index").map(b => "/" + encodeURIComponent(b.alias))];
+      ...books.map(b => "/" + encodeURIComponent(b.alias))];
   }
   if (key === "articles") return (await communitySitemap.entries()).map(entry => entry.path);
   const tafsir = tafsirModule;
@@ -89,7 +88,7 @@ sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   if (key === "updates") {
     const results = await Promise.all([false, true].map(recentEntries));
     const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history')");
-    const visible = new Set(books.filter(b => canonicalHadithEnabled || b.alias !== "index").map(book => book.alias));
+    const visible = new Set(books.map(book => book.alias));
     const entries = results.flat().filter((r: Work) => {
       const record = /^\/([^/:]+):/.exec(r.url);
       return !record || record[1] === "quran" || visible.has(record[1]);

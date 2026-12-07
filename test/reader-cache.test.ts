@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { Database } from "@appthreat/sqlite3";
+import sqlite3 from "sqlite3";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,7 +33,7 @@ test("reader cache shares builds, retries failures and fences builds spanning an
   const before = Date.now();
   assert.equal(await cachedReader(["large"], async () => large), large);
   assert.equal(await cachedReader(["large"], async () => "rebuilt"), large);
-  const disk = new Database(join(directory, "cache", "reader.sqlite"));
+  const disk = new sqlite3.Database(join(directory, "cache", "reader.sqlite"));
   const expiry = await new Promise<number>((resolve, reject) =>
     disk.get<{until:number}>("SELECT until FROM corpus WHERE length(body)>131072", (err, row) =>
       err ? reject(err) : resolve(row.until)));
@@ -188,41 +188,4 @@ test("a full legacy cache gives new HTML room across repeated API and HTML fills
   }
   for (let id = 0; id < 8; id++) await warm(["html", "current", id]);
   for (let id = 0; id < 96; id++) await warm(["reader-v3", id]);
-});
-
-test("page routes reuse warm API bodies across a canonical reading order change", async t => {
-  const { default: express } = await import("express");
-  const { readerRoutes } = await import("../server/features/reader/routes.js");
-  const { canonicalTocRevision } = await import("../shared/hadith-toc/revision.js");
-  const directory = await mkdtemp(join(tmpdir(), "reader-page-versions-"));
-  const previous = settings.publication.stateDir;
-  settings.publication.stateDir = directory;
-  t.after(async () => { settings.publication.stateDir = previous; await rm(directory, {recursive:true, force:true}); });
-  const app = express();
-  app.use(readerRoutes);
-  const server = app.listen(0, "127.0.0.1");
-  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
-  const { once } = await import("node:events");
-  await once(server, "listening");
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const examples = [
-    ["", "hadith-location-books-hijri-calendar-v7" + (settings.features.canonicalHadith ? "" : "-original-catalog")],
-    ["bukhari:1", "hadith-similar-sections-hijri-calendar-v7" + (settings.features.canonicalHadith ? "-canonical-enabled" : "")],
-    ["sharh/fath/bukhari:1", "hadith-location-books-hijri-calendar-v7"],
-    ["bukhari/canonical/prayer", "hadith-location-books-" + canonicalTocRevision + (settings.features.canonicalHadith ? "-canonical-enabled" : "")],
-    ["quran/tafsir/muyassar/quran:1:1", "tafsir-portable-arabic"],
-  ];
-  for (const [route, version] of examples) {
-    const parts = route ? route.split("/") : [];
-    const page = {size: parts[1] === "canonical" ? settings.search.itemsPerPage : 25, offset:0};
-    await cachedReader(["page", parts, page, undefined], async () => ({route}), version);
-    const response: Response = await fetch("http://127.0.0.1:" + address.port + "/pages/" + route);
-    if (!settings.features.canonicalHadith && route.includes("/canonical/")) {
-      assert.equal(response.status, 404);
-      continue;
-    }
-    assert.equal(response.status, 200, route);
-    assert.deepEqual(await response.json(), {route});
-  }
 });

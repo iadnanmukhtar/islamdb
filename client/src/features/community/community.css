@@ -76,8 +76,6 @@
 .community-wall-rail .home-community-explore { margin-block: 1rem; }
 .community-profile-summary { flex-wrap: wrap; margin-bottom: 1.4rem; border-bottom: 1px solid var(--community-line); padding: .7rem 0 1rem; }
 .community-profile-summary > .community-avatar { width: 4rem; height: 4rem; }
-.community-profile-details { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-.community-profile-counts { display: block; margin-top: .25rem; }
 .community-profile-summary > button { margin-inline-start: auto; }
 .community-profile-summary small button { background: none; border: none; padding: 0; text-decoration: underline; }
 .community-bio { white-space: pre-line; }

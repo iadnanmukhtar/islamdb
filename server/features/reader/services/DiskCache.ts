@@ -2,7 +2,7 @@ import fs from "fs/promises";
 import fsSync from "fs";
 import path from "path";
 import zlib from "zlib";
-import { Database } from "@appthreat/sqlite3";
+import sqlite3 from "sqlite3";
 import util from "util";
 import {trimToEmpty} from "./text.js";
 import {settings} from "../../../../scripts/config.js";
@@ -186,8 +186,8 @@ export default class DiskCache {
 	}
 
 	static async openCacheIndex(filename: string) {
-		const connection = await new Promise<Database>((resolve, reject) => {
-      const connection = new Database(filename, error => error ? reject(error) : resolve(connection));
+		const connection = await new Promise<sqlite3.Database>((resolve, reject) => {
+      const connection = new sqlite3.Database(filename, error => error ? reject(error) : resolve(connection));
     });
     const db: CacheIndex = {
       runAsync: (statement, params = []) => new Promise((resolve,reject) => connection.run(statement,params,error => error ? reject(error) : resolve())),

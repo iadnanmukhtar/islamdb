@@ -402,6 +402,10 @@ async function attachClassifications(items: CorpusRow[]) {
 			const row = rowsByHadithId.get(hadithId);
 			const classification = byHadithId.get(hadithId);
 			if (classification) item.hdithClassification = classification;
+			item.hdithClassificationOptions = {
+				attributionOptions: resolvedAttributionOptions(managedPairs),
+				chainCategoryOptions: resolvedChainCategoryOptions(managedPairs)
+			};
 			let narrator = row && row.narrator
 				? { name: row.narrator, name_en: row.narrator_en || null }
 				: localPrimaryNarrator(row?.chain);
@@ -439,7 +443,7 @@ function gradeFields() {
 				${graderFields()}`;
 }
 
-async function forHadith(hadithId: unknown, { opinions, includeLinks = true }: { opinions: CorpusRow[]; includeLinks?: boolean }) {
+async function forHadith(hadithId: unknown, { opinions }: { opinions: CorpusRow[] }) {
 	const id = Number(hadithId);
 	if (!Number.isSafeInteger(id) || id < 1) return null;
 	try {
@@ -450,7 +454,7 @@ async function forHadith(hadithId: unknown, { opinions, includeLinks = true }: {
 				FROM hadiths h LEFT JOIN hdith_hadith_metadata m ON m.hadith_id=h.id
 				LEFT JOIN attributions a ON a.id=h.attributionId WHERE h.id=${id} LIMIT 1`),
 			runtime.query(`SELECT n.id, hn.ordinal, hn.formula, hn.flags_json, n.source_slug, n.name, n.name_tashkil, n.name_ala_lc, n.fullname, n.reliability, n.generation_name, n.death_text, n.source_url FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=${id} ORDER BY hn.ordinal`),
-			includeLinks ? runtime.query(`SELECT link_type, source_book_id, source_book_title, source_entry_id, source_num, label, source_body_start, internal_ref, source_url FROM hdith_hadith_links WHERE hadith_id=${id} ORDER BY link_type, source_book_id, source_num, source_entry_id`) : [],
+			runtime.query(`SELECT link_type, source_book_id, source_book_title, source_entry_id, source_num, label, source_body_start, internal_ref, source_url FROM hdith_hadith_links WHERE hadith_id=${id} ORDER BY link_type, source_book_id, source_num, source_entry_id`),
 			runtime.query(`SELECT hs.id, hs.book_id AS sharh_book_id, hs.source_id, hs.title AS source_title, hs.ordinal, hs.chapter, hs.page_num, hs.text, hs.text_en, hs.source_url,
 				(SELECT CONCAT(b.alias, ':', h.num) FROM hadiths h JOIN books b ON b.id=h.bookId WHERE h.id=hs.hadith_id) AS hadith_ref,
 				COALESCE(NULLIF(hs.title, ''), ss.title) AS title,

@@ -1,12 +1,9 @@
-import { canonicalHadithEnabled } from "../../../scripts/config.js";
-import { canonicalHadithPath } from "../../../shared/canonical-hadith-routes.js";
-import { addTiming } from "../../../shared/request-timings.js";
 import { escapeHtml } from "./html.js";
 import * as searchModule from "./catalogSuggestions.js";
 import surahs from "../quran/services/Surahs.js";
 import contentIdentity from "../notebook/services/ContentIdentity.js";
 import runtime from "../../runtime.js";
-import { logSlowQuery, queryRequest } from "../../slowQuery.js";
+import { logSlowQuery } from "../../slowQuery.js";
 import type { SearchParams } from "meilisearch";
 import { createHash } from "node:crypto";
 import { indexName, searchClient } from "./client.js";
@@ -26,11 +23,9 @@ export function corpusSearch(operation: string) {
     let failed = true;
     try {
       const result = await index.search(query, options);
-      addTiming(queryRequest.getStore()?.timings, "meili-engine", result.processingTimeMs);
       failed = false;
       return result;
     } finally {
-      addTiming(queryRequest.getStore()?.timings, "meili-request", performance.now() - start);
       logSlowQuery(start, failed, () => ({ engine: "meilisearch", operation, index: indexName }));
     }
   };
@@ -130,7 +125,6 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
     commentaries.some(alias => catalog.get(alias)?.type === "trans");
   const matches = new Map<string, Suggestion>();
   for (const row of generated) {
-    if (!canonicalHadithEnabled && canonicalHadithPath(row.url)) continue;
     if (row.type === "Translation" && scopes.includes("quran") && !allowsTranslations) continue;
     matches.set(row.url, { ...row, fragment: snippet(row.label || "", term, true) });
   }
@@ -281,8 +275,6 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
     if (books.includes("blog") !== books.includes("community"))
       articleScope = books.includes("blog") ? "blog" : "community";
   }
-  if (!canonicalHadithEnabled && !(books.length === 1 && books[0] === "quran" && !commentaries.length))
-    filter.push('(book != "index" OR book NOT EXISTS)');
   return { filter, articleScope, books, commentaries };
 }
 

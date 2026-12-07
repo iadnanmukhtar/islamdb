@@ -1,6 +1,5 @@
 import communityName from "./CommunityName.js";
 import crypto from "crypto";
-import { LRUCache } from "lru-cache";
 import createError from "http-errors";
 import Frontmatter from "../../notebook/services/NotebookFrontmatter.js";
 import contentMarkdown from "../../notebook/services/ContentMarkdown.js";
@@ -220,33 +219,12 @@ function feedMarkup(html: string, limit: number) {
   return $.html();
 }
 const displayTitle = contentIdentity.postTitle;
-function renderPostBody(markdown: string, title: string, kind: string) {
-  const limit = kind === 'note' ? 2000 : 280;
-  const {html, excerpt} = content(markdown || ' ', limit, {linkPreviews: kind !== 'article'});
-  return {shareTitle: displayTitle(title, html, kind), html, feedHtml: feedMarkup(html, limit), excerpt};
-}
-
-// Cache only derived strings from the published snapshot. Visibility, metadata,
-// permissions and viewer interactions are resolved from the current request.
-const publishedBodies = new LRUCache<string, ReturnType<typeof renderPostBody>>({
-  max: 512,
-  maxSize: 8 * 1024 * 1024,
-  sizeCalculation: (body, key) =>
-    2 * (key.length + body.html.length + body.excerpt.length + body.shareTitle.length + body.feedHtml.length),
-});
-function publishedPostBody(markdown: string, title: string, kind: string) {
-  const key = JSON.stringify([markdown, title, kind]);
-  const cached = publishedBodies.get(key);
-  if (cached) return cached;
-  const body = renderPostBody(markdown, title, kind);
-  publishedBodies.set(key, body);
-  return body;
-}
 function postView(row: Row, owner = false) {
   const title = owner ? row.title : row.public_title;
   const markdown = owner ? row.markdown : row.public_markdown;
-  const rendered = owner ? renderPostBody(markdown, title, row.kind) : publishedPostBody(markdown, title, row.kind);
-  return { id: row.id, kind: row.kind, category: (owner ? row.category : row.public_category) || '', isBlog: !!row.is_blog, coverUrl: communityCover.url(owner ? row.cover_url : row.public_cover_url), subtitle: (owner ? row.subtitle : row.public_subtitle) || '', title: String(title || '').trim(), ...rendered, tags: ((owner ? row.tags : row.public_tags) || '').toLowerCase(), publishedAt: row.published_at, publicUpdatedAt: row.public_updated_at,
+  const rendered = content(markdown || ' ', row.kind === 'note' ? 2000 : 280, { linkPreviews: row.kind !== 'article' });
+  return { id: row.id, kind: row.kind, category: (owner ? row.category : row.public_category) || '', isBlog: !!row.is_blog, coverUrl: communityCover.url(owner ? row.cover_url : row.public_cover_url), subtitle: (owner ? row.subtitle : row.public_subtitle) || '', title: String(title || '').trim(), shareTitle: displayTitle(title, rendered.html, row.kind), html: rendered.html,
+    feedHtml: feedMarkup(rendered.html, row.kind === 'note' ? 2000 : 280), excerpt: rendered.excerpt, tags: ((owner ? row.tags : row.public_tags) || '').toLowerCase(), publishedAt: row.published_at, publicUpdatedAt: row.public_updated_at,
     author: { handle: row.handle, name: communityName(row.name, row.custom_name) }, guid: row.guid,
     url: communityPostIdentity.url(row), shareUrl: communityPostIdentity.url(row),
     ...(owner ? { draftTitle: row.title, markdown: markdown || '', status: row.status, version: row.version, notifyEmail: !!row.notify_email, updatedAt: row.updated_at } : {}) };
@@ -417,12 +395,9 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
     if (row.is_blog && row.kind === 'article' && row.status === 'published' && !summary.coverUrl) summary.coverUrl = blogCover;
     return { ...summary, status: row.status, canEdit: !!user && row.author_uid === user.uid && !row.is_hadith_activity, mediaHtml: (summary.coverUrl ? content('![Article cover]('+encodeURI(summary.coverUrl)+')').html : '') + communityMedia.extract(html), activity: 'post', commentCount: row.comment_count, activityAt: row.status === 'published' ? row.published_at || row.updated_at : row.updated_at };
   });
-  for (const c of comments) {
-    const {excerpt, html} = content(c.markdown);
-    items.push({ id: c.id, activity: 'comment', kind: 'comment', author: { handle: c.handle, name: communityName(c.name, c.custom_name) },
-      title: String(c.post_title || '').trim(), excerpt, html, activityAt: c.created_at,
-      url: `/community/@${c.post_handle}/${c.post_id}#comment-${c.id}` });
-  }
+  for (const c of comments) items.push({ id: c.id, activity: 'comment', kind: 'comment', author: { handle: c.handle, name: communityName(c.name, c.custom_name) },
+    title: String(c.post_title || '').trim(), excerpt: content(c.markdown).excerpt, html: content(c.markdown).html, activityAt: c.created_at,
+    url: `/community/@${c.post_handle}/${c.post_id}#comment-${c.id}` });
   if (kind === 'all' || kind === 'comment') items.push(...await communityReflections.feed(sql, { scope, user, author, limit, selection }));
   if (['all','like','hidden'].includes(kind)) items.push(...await communityLikes.feed(sql, { scope, user, author, limit, selection, hiddenOnly:kind==='hidden' }, content));
   if (kind === 'all' || kind === 'hidden') items.push(...await communityInteractions.feed(sql, {scope,user,author,limit,selection,hiddenOnly:kind==='hidden'},'all'));

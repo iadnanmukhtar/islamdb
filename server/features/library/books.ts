@@ -1,18 +1,13 @@
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { randomUUID } from "node:crypto";
-import { bookRedirectFile, renamedBookPath, type BookRedirects } from "../../../shared/book-redirects.js";
-import tafsir from "../quran/services/Tafsir.js";
 import type { RowDataPacket } from "mysql2";
 import bookAliases, { type AliasBook } from "./services/BookAliases.js";
 import booksModule from "./services/Books.js";
 import runtime from "../../runtime.js";
-import { list, pool, required, rows, settings, type Page } from "../../db.js";
+import { list, pool, required, rows, type Page } from "../../db.js";
 import { tafsirSlug } from "../search/sources.js";
 
 const bookFields =
   "b.id,b.alias,b.type,b.virtual,b.lang,b.shortName,b.shortName_en,b.name,b.name_en,b.authorShortName,b.authorShortName_en,b.properties,b.content_lastmod";
-const visible = "(b.hidden=0 OR b.type='sharh')" + (settings.features.canonicalHadith ? "" : " AND b.alias<>'index'");
+const visible = "(b.hidden=0 OR b.type='sharh')";
 export function catalog(page: Page, type?: string) {
   return list(
     `SELECT ${bookFields} FROM books b WHERE ${visible} ${type ? "AND b.type=?" : ""} ORDER BY b.ordinal,b.id`,
@@ -47,36 +42,18 @@ export async function book(alias: string, role?: string) {
   );
 }
 
-let redirects: BookRedirects = { aliases: [], translations: [] };
-export function bookRedirectCatalog() { return redirects; }
+let renamedBooks: AliasBook[] = [];
 export function canonicalBookPath(path: string): string {
-  return renamedBookPath(path, redirects.aliases);
+  return renamedBooks.length ? bookAliases.canonicalPath(path, renamedBooks) : "";
 }
-// A refresh requested during an edit must read again after earlier publications finish.
-let pendingRefresh = Promise.resolve();
-export function refreshBookCatalog() {
-  const refresh = pendingRefresh.then(loadBookCatalog);
-  pendingRefresh = refresh.catch(() => {});
-  return refresh;
-}
-async function loadBookCatalog() {
+export async function refreshBookCatalog() {
   const [books] = await pool.execute<(AliasBook & RowDataPacket)[]>("SELECT * FROM books ORDER BY ordinal,id");
+  renamedBooks = books.filter(b => bookAliases.history(b).length);
   runtime.books = books;
   runtime.commentaries = books.filter(
     (b) => b.type === "tafsir" || b.type === "trans",
   );
   runtime.booksByAlias = new Map(books.map((book) => [book.alias, book]));
   delete runtime.tafsirCarouselBooks;
-  const next = { aliases: bookAliases.redirectPairs(books), translations: tafsir.visibleTranslationsSync().map(book => String(book.alias)) };
   await booksModule.refreshUnifiedCatalog();
-  const file = join(settings.publication.stateDir, bookRedirectFile);
-  const temporary = file + "." + randomUUID();
-  await mkdir(settings.publication.stateDir, { recursive: true });
-  try {
-    await writeFile(temporary, JSON.stringify(next));
-    await rename(temporary, file);
-    redirects = next;
-  } finally {
-    await rm(temporary, { force: true });
-  }
 }

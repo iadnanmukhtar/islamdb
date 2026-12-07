@@ -1,4 +1,4 @@
-import type { Database, sqlite3 } from "@appthreat/sqlite3";
+import type sqlite3 from "sqlite3";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -8,13 +8,13 @@ import { logFailure } from "../logFailure.js";
 type Entry = {
   generation: number;
   retained: string | null;
-  pressure: number;
   edit: number;
   revision: number;
   owner: string | null;
   until: number;
   body: Buffer | null;
 };
+type DB = sqlite3.Database;
 // WAL permits a single writer across API and reader processes. Back off outside
 // SQLite so a transient lock doesn't occupy a libuv thread for the whole wait.
 async function retryBusy<T>(operation: () => Promise<T>): Promise<T> {
@@ -31,25 +31,22 @@ async function retryBusy<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-function queryRows<Row>(db: Database, sql: string, args: unknown[]) {
-  return new Promise<Row[]>((resolve, reject) =>
+function allRows<Row>(db: DB, sql: string, args: unknown[]) {
+  return retryBusy(() => new Promise<Row[]>((resolve, reject) =>
     // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
     // cursor (and its write transaction) open until asynchronous finalization.
     db.all<Row>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows))),
-  );
+  ));
 }
-function allRows<Row>(db: Database, sql: string, args: unknown[]) {
-  return retryBusy(() => queryRows<Row>(db, sql, args));
-}
-async function statement<Row = Entry>(db: Database, sql: string, args: unknown[] = []): Promise<Row | undefined> {
+async function statement<Row = Entry>(db: DB, sql: string, args: unknown[] = []): Promise<Row | undefined> {
   return (await allRows<Row>(db, sql, args))[0];
 }
 async function open(directory: string) {
   await mkdir(directory, { recursive: true });
-  const driver: sqlite3 = createRequire(
+  const driver: typeof sqlite3 = createRequire(
     join(process.cwd(), "package.json"),
-  )("@appthreat/sqlite3").default;
-  const db = await new Promise<Database>((resolve, reject) => {
+  )("sqlite3");
+  const db = await new Promise<DB>((resolve, reject) => {
     const connection = new driver.Database(
       join(directory, "reader.sqlite"),
       (err) => (err ? reject(err) : resolve(connection)),
@@ -128,7 +125,7 @@ async function open(directory: string) {
     ));
     // A WAL reader can serve committed entries even while a write waits on
     // the other process. Sharing SQLite's serialized writer queue stalls hits.
-    const reader = await new Promise<Database>((resolve, reject) => {
+    const reader = await new Promise<DB>((resolve, reject) => {
       const connection = new driver.Database(join(directory, "reader.sqlite"), driver.OPEN_READONLY,
         err => err ? reject(err) : resolve(connection));
     });
@@ -140,45 +137,8 @@ async function open(directory: string) {
       lastWrite = result.then(() => {}, () => {});
       return result;
     }
-    // A cold reader request can build directly. Abandon an optional write before
-    // execution if the writer queue stalls. Once started, SQLite must finish
-    // the statement so a successful lease always has an owner to publish it.
-    function tryReaderWrite(sql: string, args: unknown[]): Promise<Entry | undefined | "busy"> {
-      return new Promise((resolve, reject) => {
-        let expired = false;
-        const timer = setTimeout(() => { expired = true; resolve("busy"); }, 250);
-        enqueue(async () => {
-          clearTimeout(timer);
-          if (expired) return;
-          try {
-            resolve((await queryRows<Entry>(db, sql, args))[0]);
-          } catch (error) {
-            if ((error as NodeJS.ErrnoException).code === "SQLITE_BUSY") resolve("busy");
-            else reject(error);
-          }
-        }).catch(reject);
-      });
-    }
     const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
-    // First visits under pressure only need a digest. Combine concurrent
-    // observations into one commit and use the same short optional-write budget.
-    let observations: { slots: Map<number, string>; done: Promise<void> } | undefined;
-    function rememberCandidate(slot: number, key: string) {
-      if (!observations) {
-        const slots = new Map<number, string>();
-        const done = new Promise<void>(resolve => setImmediate(resolve)).then(async () => {
-          observations = undefined;
-          await tryReaderWrite(`INSERT INTO corpus_candidates(slot,key)
-            SELECT value->>0,value->>1 FROM json_each(?) WHERE true
-            ON CONFLICT(slot) DO UPDATE SET key=excluded.key`, [JSON.stringify([...slots])]);
-        });
-        observations = {slots, done};
-      }
-      observations.slots.set(slot, key);
-      return observations.done;
-    }
     return {
-      tryReaderWrite, rememberCandidate,
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = []) => enqueue(() => write(sql, args)),

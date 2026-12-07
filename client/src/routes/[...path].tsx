@@ -1,5 +1,3 @@
-import { translationChapterRoute } from "../../../shared/quran-translation-routes";
-import { isQuranPath } from "../shared/site-brand";
 import { SearchResults } from "../features/search/search-results";
 import { Settings } from "../features/settings/settings";
 import { Bookmarks } from "../features/account/bookmarks";
@@ -15,7 +13,7 @@ import Notebook from "../features/notebook/notebook";
 import Community from "../features/community/community";
 import Memorizer from "../features/memorization/memorizer";
 import { Library } from "../features/library/library";
-import { QuranBookContents } from "../features/quran/tafsir-contents";
+import { TafsirContents } from "../features/quran/tafsir-contents";
 import { SharhContents } from "../features/sharh/sharh-contents";
 import { QuranTranslations } from "../features/quran/quran-translations";
 import { QuranStudyPage } from "../features/quran/quran-study";
@@ -23,16 +21,6 @@ import { studyAddress } from "../features/quran/quran-study-data";
 import { Reader } from "../features/reader/reader";
 import { json } from "../shared/data";
 import { FormattedBody } from "../shared/formatted-body";
-function TranslationChapter() {
-  const loc = useLocation();
-  const [redirect] = createResource(() => loc.pathname, path => json("/reader/book-redirect?path=" + encodeURIComponent(path)));
-  return <Show when={redirect()} keyed>{result =>
-    <Show when={result.path} fallback={<Reader />}>
-      <Navigate href={result.path + loc.search + loc.hash} />
-    </Show>
-  }</Show>;
-}
-
 function resumeMushafPage() {
   const cookies = isServer ? getRequestEvent()?.request.headers.get("cookie") : document.cookie;
   const page = Number(cookies?.match(/(?:^|;\s*)quranMushafPage=(\d{1,3})(?:;|$)/)?.[1]);
@@ -71,7 +59,7 @@ export default function Page() {
       )}
     >
       <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<Reader/>}>
-        <Navigate href={(isQuranPath(path()) ? "/quran" : "/") + loc.search + loc.hash}/>
+        <Navigate href={"/" + loc.search}/>
       </Show>}>
         <Match when={path().length > 1 && path() !== "/blog/" && path().endsWith("/") && !path().startsWith("//")}>
           {isServer ? <>
@@ -136,7 +124,7 @@ export default function Page() {
           </> : <Navigate href="/books?tafsir" />}
         </Match>
         <Match when={/^\/quran\/tafsir\/[^/]+\/?$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>
-          <QuranBookContents />
+          <TafsirContents />
         </Match>
         <Match when={path() === "/books"}>
           <Library catalog />
@@ -164,10 +152,6 @@ export default function Page() {
         </Match>
         <Match when={["/account", "/signin", "/sign-in", "/signout", "/sign-out", "/logout"].includes(path().replace(/\/$/, ""))}>
           <Navigate href="/" />
-        </Match>
-        <Match when={translationChapterRoute.test(path())}><TranslationChapter /></Match>
-        <Match when={!new URLSearchParams(loc.search).has("q") && /^\/quran\/(?!(?:tafsir|introduction)$)[a-z][a-z0-9_-]*$/.test(path())}>
-          <QuranBookContents translation />
         </Match>
       </Switch>
     </ErrorBoundary>

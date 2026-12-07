@@ -1,4 +1,3 @@
-import { canonicalHadithEnabled } from "../../shared/canonical-hadith";
 import { For, Show } from "solid-js";
 import type { Row } from "../../shared/data";
 import { chapterNumber } from "../reader/book-heading-number";
@@ -30,7 +29,7 @@ export function SourceLocation(p: LocationProps & { headings: Row[]; class?: str
 }
 
 export function CanonicalLocation(p: LocationProps & { path?: Row[] }) {
-  return <Show when={canonicalHadithEnabled() && p.path?.length}>
+  return <Show when={p.path?.length}>
     <div class="hadith-canonical-location" lang={p.arabic ? "ar" : "en"} dir={p.arabic ? "rtl" : "ltr"}>
       §{" "}<For each={p.path}>{(topic, index) => <>
         {index() > 0 && " › "}<a href={topicHref(p.book.alias, topic.id)}>{p.arabic ? topic.title : topic.title_en}</a>

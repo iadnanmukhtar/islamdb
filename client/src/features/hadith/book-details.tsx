@@ -1,4 +1,3 @@
-import { readerApiPath } from "../../shared/reader-api-path";
 import { agentPolicy } from "../../shared/agent-policy";
 import { Link, Meta } from "@solidjs/meta";
 import { getRequestEvent, isServer } from "solid-js/web";
@@ -25,7 +24,7 @@ export function BookDetails(p: {
 }) {
   const location = useLocation();
   const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : window.location.origin;
-  const download = (format: string) => origin + readerApiPath("/books/" + encodeURIComponent(p.book.alias) + "/download." + format);
+  const download = (format: string) => origin + "/api/v1/books/" + encodeURIComponent(p.book.alias) + "/download." + format;
   let disclosure!: HTMLDetailsElement;
   const [hydrated, setHydrated] = createSignal(false);
   onMount(() => {
@@ -48,9 +47,8 @@ export function BookDetails(p: {
     async path => json(path) as Promise<Row[]>,
   );
   const death = () => String(p.book.death || "").trim();
-  const translation = () => p.book.type === "trans";
-  const era = () => /\b(?:CE|AH|H)\b|هـ/i.test(death()) ? death() : death() + (translation() ? " CE" : " AH");
-  const englishDeath = () => p.book.translationDeathLabel || (/^d\./i.test(era()) ? era() : "d. " + era());
+  const era = () => /\b(?:AH|H)\b|هـ/i.test(death()) ? death() : death() + " AH";
+  const englishDeath = () => /^d\./i.test(era()) ? era() : "d. " + era();
   const arabicDeath = () => death()
     .replace(/^d\.\s*/i, "")
     .replace(/\b(?:AH|H)\b|هـ/gi, "")
@@ -138,7 +136,7 @@ export function BookDetails(p: {
               <Show when={p.book.author || death()}>
                 <div lang="ar" dir="rtl">
                   <InlineText kind="book" id={p.book.id} field="author"><span innerHTML={html(p.book.author || "")}/></InlineText>
-                  {death() && !translation() && ` (ت. ${arabicDeath()} هـ)`}
+                  {death() && ` (ت. ${arabicDeath()} هـ)`}
                 </div>
               </Show>
               <Show when={publication()}>

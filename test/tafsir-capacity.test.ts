@@ -17,9 +17,9 @@ test("tafsir SQL capacity leaves indexed reads and unrelated queries available",
     if (sql === "failure") throw Error("upstream");
     return [[{id:"fallback"}]];
   });
-  const previous = settings.search.meilisearch;
-  settings.search.meilisearch = {...previous,host:"http://meili.test",writeKey:"fixture"};
-  t.after(() => { settings.search.meilisearch = previous; });
+  const previous = settings.meilisearch;
+  settings.meilisearch = {...previous,host:"http://meili.test",writeKey:"fixture"};
+  t.after(() => { settings.meilisearch = previous; });
   let fresh = true;
   t.mock.method(globalThis,"fetch",async () => Response.json({results:fresh ? [
     {id:"commentary_7",readerStamp:"r",readerPayload:'{"id":"7"}'},

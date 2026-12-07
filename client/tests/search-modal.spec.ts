@@ -247,10 +247,7 @@ test("Tafsir suggestions and submitted searches carry both selected works", asyn
   await filters.click();
   const suggestion = page.waitForRequest(r => new URL(r.url()).pathname.endsWith("/search/suggestions"));
   await dialog.locator('input[name="q"]').fill("patience");
-  const suggestionUrl = new URL((await suggestion).url());
-  expect(suggestionUrl.origin).toBe(new URL(page.url()).origin);
-  expect(suggestionUrl.pathname).toBe("/quran/api/v1/search/suggestions");
-  const query = suggestionUrl.searchParams;
+  const query = new URL((await suggestion).url()).searchParams;
   expect(query.getAll("tafsir").sort()).toEqual(["mokhtasar", "tabari"]);
   expect(query.getAll("b")).toEqual(["tafsir"]);
   await dialog.locator('input[name="q"]').press("Enter");
@@ -337,15 +334,4 @@ test("a general source keeps the selected Tafsir group's membership on reload", 
   const edition = await (await request.get("/api/v1/pages/quran?q=mercy&book=en-pickthall")).json();
   expect(edition.items.length).toBeGreaterThan(0);
   expect(Object.keys(edition.facets.book)).toEqual(["en-pickthall"]);
-});
-
-test("nested Quran searches and legacy autocomplete stay in the Quran reader", async ({ request }) => {
-  const nested = await request.get("/quran/tafsir/mokhtasar?q=mercy&tafsir=mokhtasar", { maxRedirects: 0 });
-  expect(new URL(nested.headers().location, nested.url()).pathname).toBe("/quran");
-  expect(new URL(nested.headers().location, nested.url()).searchParams.get("tafsir")).toBe("mokhtasar");
-  const response = await request.get("/quran/autocomplete?term=mercy&limit=1", { maxRedirects: 0 });
-  expect(response.ok()).toBeTruthy();
-  const items = await response.json();
-  expect(items).toHaveLength(1);
-  expect(items[0].url).toMatch(/^\/quran[:/]/);
 });

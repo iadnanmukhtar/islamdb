@@ -71,12 +71,12 @@ export async function hadith(alias: string, num: string) {
     }
   }
   const item = required(match);
-  const basicNarrators = () => rows(
-    "SELECT n.id,n.name,n.fullname,n.reliability,n.death_text,n.generation_name,n.name_tashkil,n.source_url,hn.ordinal,hn.formula FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=? ORDER BY hn.ordinal",
-    [item.id],
-  );
-  const [gradeData, sharh] = await Promise.all([
+  const [gradeData, narrators, sharh] = await Promise.all([
     reportGradeData(item.id, owner.type === "hadith", item.virtualId),
+    rows(
+      "SELECT n.id,n.name,n.fullname,n.reliability,n.death_text,n.generation_name,n.name_tashkil,n.source_url,hn.ordinal,hn.formula FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=? ORDER BY hn.ordinal",
+      [item.id],
+    ),
     rows(
       `SELECT DISTINCT b.alias,b.shortName,b.shortName_en,b.authorShortName_en,CONCAT('/sharh/',b.alias,'/',parent.alias,':',h.num) href
        FROM hdith_hadith_sharh s ${sharhJoin} JOIN hadiths h ON h.id=s.hadith_id JOIN books parent ON parent.id=h.bookId WHERE s.hadith_id=?`,
@@ -88,34 +88,34 @@ export async function hadith(alias: string, num: string) {
   const table = owner.virtual ? "hadiths_virtual" : "hadiths";
   const ordinal = item.displayOrdinal ?? item.ordinal;
   const id = item.virtualId ?? item.id;
-  const position = owner.virtual
-    ? [owner.id, item.viewNum0, ordinal, id]
-    : [owner.id, ordinal, ordinal, id];
-  function neighborNumber(forward: boolean) {
-    const op = forward ? ">" : "<";
-    const order = forward ? "ASC" : "DESC";
-    const boundary = owner.virtual
-      ? `(num0,ordinal,id) ${op} (?,?,?)`
-      : `(ordinal ${op} ? OR (ordinal=? AND id ${op} ?))`;
-    const sort = owner.virtual ? `num0 ${order},` : "";
-    return `(SELECT num FROM ${table} WHERE bookId=? AND ${boundary}
-      ORDER BY ${sort}ordinal ${order},id ${order} LIMIT 1)`;
+  async function neighbor(forward: boolean) {
+    const op = forward ? ">" : "<",
+      order = forward ? "ASC" : "DESC";
+    const [row] = owner.virtual
+      ? await rows(
+          `SELECT num FROM hadiths_virtual WHERE bookId=? AND (num0,ordinal,id) ${op} (?,?,?) ORDER BY num0 ${order},ordinal ${order},id ${order} LIMIT 1`,
+          [owner.id, item.viewNum0, ordinal, id],
+        )
+      : await rows(
+          `SELECT num FROM ${table} WHERE bookId=? AND (ordinal ${op} ? OR (ordinal=? AND id ${op} ?))
+       ORDER BY ordinal ${order},id ${order} LIMIT 1`,
+          [owner.id, ordinal, ordinal, id],
+        );
+    return row
+      ? "/" +
+          encodeURIComponent(owner.alias) +
+          ":" +
+          encodeURIComponent(row.num)
+      : null;
   }
-  const [neighbors] = await rows(
-    `SELECT ${neighborNumber(false)} previousNum, ${neighborNumber(true)} nextNum`,
-    [...position, ...position],
-  );
-  const neighborHref = (number: string | null) => number == null ? null
-    : "/" + encodeURIComponent(owner.alias) + ":" + encodeURIComponent(number);
-  const previous = neighborHref(neighbors.previousNum);
-  const next = neighborHref(neighbors.nextNum);
+  const [previous, next] = await Promise.all([neighbor(false), neighbor(true)]);
   if (owner.type !== "hadith")
     return {
       book: owner,
       item,
       grades,
       legacyGrades,
-      narrators: await basicNarrators(),
+      narrators,
       sharh,
       previous,
       next,
@@ -129,7 +129,7 @@ export async function hadith(alias: string, num: string) {
     virtualReferences: [] as VirtualReference[],
   };
   const [metadata, , similar, context] = await Promise.all([
-    metadataOwner.forHadith(item.id, { opinions: gradeData.opinions, includeLinks: false }),
+    metadataOwner.forHadith(item.id, { opinions: gradeData.opinions }),
     hadithVirtualReferences.addVirtualReferences([
       virtualLookup,
     ]),
@@ -208,7 +208,7 @@ export async function hadith(alias: string, num: string) {
     grades,
     opinions,
     legacyGrades,
-    narrators: metadata?.narrators ?? await basicNarrators(),
+    narrators: metadata?.narrators || narrators,
     sharh,
     previous,
     next,

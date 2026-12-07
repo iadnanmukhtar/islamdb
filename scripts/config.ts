@@ -66,38 +66,13 @@ export const apiOrigin =
   `http://${localHost}:${apiPort}`;
 
 const mysql = (settings.mysql ??= {});
-// Older installations kept driver options in the connection object. Keep them
-// readable until their private settings file is migrated.
-const legacyConnection = mysql.connection;
-mysql.queueLimit ??= legacyConnection?.queueLimit ?? 0;
-if (!Number.isSafeInteger(mysql.queueLimit) || mysql.queueLimit < 0)
-  throw new Error("Invalid nonnegative integer for mysql.queueLimit");
-mysql.waitForConnections ??= legacyConnection?.waitForConnections ?? true;
-if (typeof mysql.waitForConnections !== "boolean")
-  throw new Error("Expected a boolean for mysql.waitForConnections");
-mysql.charset ??= "utf8mb4_unicode_ci";
-if (typeof mysql.charset !== "string" || !mysql.charset.trim())
-  throw new Error("Expected a charset name for mysql.charset");
-function connectionFromUrl(uri: string): PoolOptions {
-  const url = new URL(uri);
-  // mysql2 merges URI options over explicitly supplied false and zero values.
-  for (const option of ["connectionLimit", "queueLimit", "charset", "waitForConnections"])
-    url.searchParams.delete(option);
-  return { uri: url.href };
-}
 export const connection: PoolOptions | undefined = env.ISLAMDB_MYSQL_URL
-  ? connectionFromUrl(env.ISLAMDB_MYSQL_URL)
+  ? { uri: env.ISLAMDB_MYSQL_URL }
   : mysql.connection;
 mysql.connectionLimit = positiveInteger(
   "mysql.connectionLimit",
   mysql.connectionLimit ?? 6,
 );
-
-const features = (settings.features ??= {});
-features.canonicalHadith ??= false;
-if (typeof features.canonicalHadith !== "boolean")
-  throw new Error("Expected a boolean for features.canonicalHadith");
-export const canonicalHadithEnabled: boolean = features.canonicalHadith;
 
 const logging = (settings.logging ??= {});
 for (const [name, fallback] of Object.entries({ memory: true, cacheMisses: false, mcpRequests: true })) {
@@ -109,24 +84,22 @@ logging.slowQueryMs = positiveInteger(
   logging.slowQueryMs ?? 3000,
 );
 
-const search = (settings.search ??= {});
-// Production settings live outside the release and can be migrated after deployment.
-const legacyMeili = settings.meilisearch;
-const meili = (search.meilisearch ??= {});
-meili.host = env.MEILI_HOST || (meili.host ?? legacyMeili?.host);
-meili.searchKey = env.MEILI_SEARCH_KEY || (meili.searchKey ?? legacyMeili?.searchKey);
-meili.writeKey = env.MEILI_WRITE_KEY || (meili.writeKey ?? legacyMeili?.writeKey);
-meili.index = env.ISLAMDB_SEARCH_INDEX || (meili.index ?? legacyMeili?.index) || "islamdb_v1";
-search.batchSize = positiveInteger(
-  "search.batchSize",
-  env.ISLAMDB_BATCH_SIZE || (search.batchSize ?? legacyMeili?.batchSize ?? 200),
+const meili = (settings.meilisearch ??= {});
+meili.host = env.MEILI_HOST || meili.host;
+meili.searchKey = env.MEILI_SEARCH_KEY || meili.searchKey;
+meili.writeKey = env.MEILI_WRITE_KEY || meili.writeKey;
+meili.index = env.ISLAMDB_SEARCH_INDEX || meili.index || "islamdb_v1";
+meili.batchSize = positiveInteger(
+  "meilisearch.batchSize",
+  env.ISLAMDB_BATCH_SIZE || (meili.batchSize ?? 200),
   1000,
 );
-search.timeoutMs = positiveInteger(
-  "search.timeoutMs",
-  search.timeoutMs ?? legacyMeili?.timeoutMs ?? 30000,
+meili.timeoutMs = positiveInteger(
+  "meilisearch.timeoutMs",
+  meili.timeoutMs ?? 30000,
 );
 
+const search = (settings.search ??= {});
 search.itemsPerPage = positiveInteger(
   "search.itemsPerPage",
   search.itemsPerPage ?? 50,

@@ -59,9 +59,6 @@
     },
     "readdir-glob": {
       "minimatch": "^11.0.9"
-    },
-    "vinxi": {
-      "dax-sh": "npm:dax@0.44.2"
     }
   }
 }
