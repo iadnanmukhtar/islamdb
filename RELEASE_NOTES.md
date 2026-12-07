@@ -1,5 +1,21 @@
 # Reader release notes
 
+## 2026-12-07 · Google Analytics, AdSense, and daily Sunnah reminders · `1d40efb`
+
+### Separate Google Analytics streams
+
+Quran pages send page views to the Quran measurement stream, and general site pages use the Hadith stream. Moving between streams loads a new document so each page has one active tag. Local Chrome checks intercepted the outgoing page views on the homepage, in the Quran reader, and after browser Back, and confirmed the expected measurement ID for each visit.
+
+### AdSense placement and ads.txt routing
+
+Eligible public Quran and Hadith pages share one responsive AdSense placement below the main content and before the footer. Both use the publisher record in `client/public/ads.txt`. With the existing cross-domain routing, `hadithunlocked.com/ads.txt` must serve that file as plain text with HTTP 200. The Quran parent domain, `islamunlocked.com`, can redirect its exact `/ads.txt` path directly to the Hadith URL.
+
+Local Chrome checks showed the test placement on a mobile Quran passage and a desktop hadith page, and confirmed its absence on Settings. On December 7, AdSense showed **Ready** for `hadithunlocked.com` and **Not found** for ads.txt. Chrome confirmed that nginx returned HTTP 404 at the Hadith URL. Production verification remains open for the file and the apex redirect.
+
+### Daily Sunnah reminder
+
+The browser remembers which daily reminder it has shown. Opening another tab or returning with saved browser data keeps the dialog closed until the reminder changes. The Playwright regression test in `hadith-home.spec.ts` covers a second tab, restored browser storage, a changed reminder, and a subsequent reload.
+
 ## 2026-12-07 · Book catalog recovery after a failed admin check · `de9315e`
 
 Opening `/books` could show `Unexpected token '<'` when nginx returned an HTML error page during its admin rate-limit check. If a public reader GET receives an HTML 5xx response with the admin rate-limit hint set, the browser now retries once under the ordinary limit and keeps the user's session. Writes, private endpoints, and permission denials are excluded from the retry. When an unsuccessful reader API response cannot be parsed as JSON, the reader reports the HTTP status.
