@@ -1,3 +1,4 @@
+import { browserStorage } from "../shared/browser-storage";
 import { QuranNavigationTrigger } from "../features/quran/quran-navigation-trigger";
 import { siteBrand } from "../shared/site-brand";
 import { Icon } from "../shared/icon";
@@ -96,10 +97,10 @@ export function Shell() {
   });
   onMount(() => {
     setModifier(/mac|iphone|ipad|ipod/i.test(navigator.platform) ? "⌘" : "Ctrl");
-    chooseScript(localStorage.getItem("unlocked-script") || "body");
-    const scale = Number(localStorage.getItem("hadithdb_content_font_size"));
+    chooseScript(browserStorage("localStorage")?.getItem("unlocked-script") || "body");
+    const scale = Number(browserStorage("localStorage")?.getItem("hadithdb_content_font_size"));
     if (scale >= .85 && scale <= 1.25) applyChapterPercent(Math.round(scale * 100));
-    const n = Number(localStorage.getItem("unlocked-text-size"));
+    const n = Number(browserStorage("localStorage")?.getItem("unlocked-text-size"));
     if (n >= 14 && n <= 24) resize(n);
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
@@ -120,7 +121,7 @@ export function Shell() {
     n = Math.min(24, Math.max(14, n));
     setSize(n);
     document.documentElement.style.fontSize = n + "px";
-    localStorage.setItem("unlocked-text-size", String(n));
+    browserStorage("localStorage")?.setItem("unlocked-text-size", String(n));
   }
   const audio = useQuranAudio();
   const pagination = useBookPagination();
@@ -140,8 +141,8 @@ export function Shell() {
     if (!chapterReader()) return resize(delta ? size() + delta : 18);
     const percent = delta ? Math.max(85, Math.min(125, chapterPercent() + delta * 5)) : 100;
     applyChapterPercent(percent);
-    if (percent === 100) localStorage.removeItem("hadithdb_content_font_size");
-    else localStorage.setItem("hadithdb_content_font_size", String(percent / 100));
+    if (percent === 100) browserStorage("localStorage")?.removeItem("hadithdb_content_font_size");
+    else browserStorage("localStorage")?.setItem("hadithdb_content_font_size", String(percent / 100));
   }
   function pageControl(direction: -1 | 1) {
     const prev = direction === -1;

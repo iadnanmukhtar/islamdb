@@ -1,3 +1,4 @@
+import { readerEditMode } from "../../shared/browser-storage";
 import { batch, createEffect, createSignal, on } from "solid-js";
 import { auth, json, request, sessionKey, type Row } from "../../shared/data";
 
@@ -129,7 +130,7 @@ export function promptGoogleSignIn() {
   setSignInRequested(true);
 }
 
-export const [accountEditMode, updateAccountEditMode] = createSignal(typeof window !== "undefined" && localStorage.getItem("hadithdb_edit_mode")==="1");
+export const [accountEditMode, updateAccountEditMode] = createSignal(typeof window !== "undefined" && readerEditMode());
 export function setAccountEditMode(enabled: boolean) {
   updateAccountEditMode(enabled);
   if (enabled) localStorage.setItem("hadithdb_edit_mode", "1");

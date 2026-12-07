@@ -9,14 +9,6 @@ export function BelowContentAd() {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       if (!unit.isConnected) return;
-      if (!document.getElementById("adsense-library")) {
-        const script = document.createElement("script");
-        script.id = "adsense-library";
-        script.async = true;
-        script.crossOrigin = "anonymous";
-        script.src = "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" + adSensePublisher;
-        document.head.append(script);
-      }
       const ads = window as Window & { adsbygoogle?: { push(request: object): unknown } };
       ads.adsbygoogle ??= [];
       ads.adsbygoogle.push({});

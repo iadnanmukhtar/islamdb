@@ -1,6 +1,14 @@
 # Reader release notes
 
-## Unreleased · Reuse verified deployment builds
+## Unreleased
+
+### AdSense preview on the Hadith homepage
+
+The reader includes the asynchronous AdSense publisher script in its initial HTML. The existing below-content unit still requests an ad only when it approaches the viewport. The homepage also starts with default reader preferences when an embedded browser denies access to local and session storage.
+
+Verified the initial HTML and tested the local homepage in cross-origin Chrome frames at mobile and desktop widths, including a mobile run with both storage APIs blocked. With a stub publisher script, each frame loaded the script once, rendered the library and queued one ad request after scrolling. The reader TypeScript check passed.
+
+### Reuse verified deployment builds
 
 The deployment helper keeps one successful `--check` candidate. A subsequent check or deployment with the same revision, settings file and Node/npm versions uses that build and repeats readiness checks. Running the helper directly still builds and verifies a release when no matching candidate exists.
 

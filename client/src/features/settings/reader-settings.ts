@@ -1,3 +1,4 @@
+import { browserStorage } from "../../shared/browser-storage";
 import { createSignal } from "solid-js";
 export const [script, setScript] = createSignal("body");
 export const scripts = [
@@ -8,6 +9,6 @@ export const scripts = [
 export function chooseScript(value: string) {
   if (scripts.some(([id]) => id === value)) {
     setScript(value);
-    localStorage.setItem("unlocked-script", value);
+    browserStorage("localStorage")?.setItem("unlocked-script", value);
   }
 }

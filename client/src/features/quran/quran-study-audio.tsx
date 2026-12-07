@@ -1,3 +1,4 @@
+import { browserStorage } from "../../shared/browser-storage";
 import { IconButton } from "../../shared/icon-button";
 import {
   createContext,
@@ -37,7 +38,7 @@ function createPlayback() {
     window.addEventListener("islamdb-audio-preferences", syncReciter);
     onCleanup(() => window.removeEventListener("islamdb-audio-preferences", syncReciter));
     const saved = Number(
-      sessionStorage.getItem("hadithdb.quranPassagePlaybackRate"),
+      browserStorage("sessionStorage")?.getItem("hadithdb.quranPassagePlaybackRate"),
     );
     if (speeds.includes(saved)) setSpeed(saved);
   });
@@ -159,7 +160,7 @@ function createPlayback() {
     const rate = speeds[(speeds.indexOf(speed()) + 1) % speeds.length];
     setSpeed(rate);
     if (media) media.playbackRate = rate;
-    sessionStorage.setItem("hadithdb.quranPassagePlaybackRate", String(rate));
+    browserStorage("sessionStorage")?.setItem("hadithdb.quranPassagePlaybackRate", String(rate));
   }
   function changeReciter(value: string) {
     setReciter(value);

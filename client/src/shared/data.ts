@@ -1,3 +1,4 @@
+import { browserStorage, readerEditMode } from "./browser-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
 import { readerApiPath } from "./api-path";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
@@ -49,11 +50,13 @@ export async function invalidateBrowserPages(tags?: readonly string[], paths: Re
 export const sessionKey = "islamdb-session";
 export function auth() {
   if (isServer) return null;
-  const saved = localStorage.getItem(sessionKey);
-  const legacy = sessionStorage.getItem(sessionKey);
-  if (legacy !== null) {
-    if (saved === null) localStorage.setItem(sessionKey, legacy);
-    sessionStorage.removeItem(sessionKey);
+  const persistent = browserStorage("localStorage");
+  const tab = browserStorage("sessionStorage");
+  const saved = persistent?.getItem(sessionKey);
+  const legacy = tab?.getItem(sessionKey);
+  if (legacy != null && persistent) {
+    if (saved === null) persistent.setItem(sessionKey, legacy);
+    tab?.removeItem(sessionKey);
   }
   return JSON.parse(saved ?? legacy ?? "null") as {
     uid: string;
@@ -87,13 +90,13 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (session && !headers.has("Authorization")) {
     for (const [name, value] of Object.entries(accountHeaders(session))) headers.set(name, value);
   }
-  if (session && method === "GET" && !headers.has("x-reader-cache-trace") && localStorage.getItem("hadithdb_edit_mode") === "1" && publicReaderPath(path))
+  if (session && method === "GET" && !headers.has("x-reader-cache-trace") && readerEditMode() && publicReaderPath(path))
     headers.set("x-islamdb-reader-fresh", "1");
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
   const url = isServer ? apiOrigin() + "/api/v1" + path : readerApiPath(path);
   const pending = fetch(url, {
-    cache: options?.cache ?? (!isServer && localStorage.getItem("hadithdb_edit_mode") === "1" ? "no-store" : undefined),
+    cache: options?.cache ?? (!isServer && readerEditMode() ? "no-store" : undefined),
     method,
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
@@ -188,7 +191,7 @@ export function load(path: string): Promise<Row> {
     reads.set(path, result);
     return result;
   }
-  if (localStorage.getItem("hadithdb_edit_mode") === "1") return readPage(path);
+  if (readerEditMode()) return readPage(path);
   return navigationData(path).catch(error => {
     query.delete(navigationData.keyFor(path));
     throw error;
@@ -197,7 +200,7 @@ export function load(path: string): Promise<Row> {
 
 async function readPage(path: string): Promise<Row> {
   const sharedRead = publicReaderPath(path);
-  const cacheable = !isServer && localStorage.getItem("hadithdb_edit_mode") !== "1" &&
+  const cacheable = !isServer && !readerEditMode() &&
     (sharedRead || path.startsWith("/reader/quran/tajwid/"));
   const revision = cacheable ? await pageRevision().catch(() => undefined) : undefined;
   const cached = revision !== undefined ? await db.pages.get(path).catch(() => undefined) : undefined;

@@ -20,6 +20,8 @@ const render = createHandler(
           <head>
             <meta name="google-adsense-account" content={adSensePublisher} />
             <meta charset="utf-8" />
+            <script async crossorigin="anonymous"
+              src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adSensePublisher}`} />
             <meta
               name="viewport"
               content="width=device-width, initial-scale=1"
