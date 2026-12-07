@@ -1,3 +1,4 @@
+import { readerApiPath } from "../../shared/api-path";
 import { agentPolicy } from "../../shared/agent-policy";
 import { Link, Meta } from "@solidjs/meta";
 import { getRequestEvent, isServer } from "solid-js/web";
@@ -24,7 +25,7 @@ export function BookDetails(p: {
 }) {
   const location = useLocation();
   const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : window.location.origin;
-  const download = (format: string) => origin + "/api/v1/books/" + encodeURIComponent(p.book.alias) + "/download." + format;
+  const download = (format: string) => origin + readerApiPath("/books/" + encodeURIComponent(p.book.alias) + "/download." + format);
   let disclosure!: HTMLDetailsElement;
   const [hydrated, setHydrated] = createSignal(false);
   onMount(() => {
@@ -46,12 +47,12 @@ export function BookDetails(p: {
     () => p.expanded && editorEnabled("book", p.book.id) && ["trans","tafsir","hadith"].includes(p.book.type) && "/admin/content/intro-drafts/" + p.book.id,
     async path => json(path) as Promise<Row[]>,
   );
-  const death = () => String(p.book.death || "").trim();
-  const era = () => /\b(?:AH|H)\b|هـ/i.test(death()) ? death() : death() + " AH";
+  const death = () => String(p.book.type === "trans" && p.book.properties?.quran?.translationBibliography?.deathLabel || p.book.death || "").trim();
+  const era = () => /\b(?:AH|H|CE)\b|هـ/i.test(death()) ? death() : death() + (p.book.type === "trans" ? " CE" : " AH");
   const englishDeath = () => /^d\./i.test(era()) ? era() : "d. " + era();
-  const arabicDeath = () => death()
+  const arabicDeath = () => era()
     .replace(/^d\.\s*/i, "")
-    .replace(/\b(?:AH|H)\b|هـ/gi, "")
+    .replace(/\b(?:AH|H)\b/gi, "هـ").replace(/\bCE\b/gi, "م")
     .trim();
   const author = () => p.book.author_en || p.book.author;
   const publication = () => [
@@ -136,7 +137,7 @@ export function BookDetails(p: {
               <Show when={p.book.author || death()}>
                 <div lang="ar" dir="rtl">
                   <InlineText kind="book" id={p.book.id} field="author"><span innerHTML={html(p.book.author || "")}/></InlineText>
-                  {death() && ` (ت. ${arabicDeath()} هـ)`}
+                  {death() && ` (ت. ${arabicDeath()})`}
                 </div>
               </Show>
               <Show when={publication()}>

@@ -55,9 +55,11 @@ function orderedChildren(surah: number, section: number, children: Row[]) {
   return selected.sort((a, b) => rank(a) - rank(b));
 }
 
-export function createQuranToc(enabled: () => boolean, commentary?: Row, initialMode?: string | null) {
+export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?: string | null) {
   const LocationBookmark = createLocationBookmarks(enabled);
-  const base = commentary ? "/quran/tafsir/" + encodeURIComponent(commentary.book.slug) : "/quran";
+  const commentary = work?.ranges ? work : undefined;
+  const base = commentary ? "/quran/tafsir/" + encodeURIComponent(commentary.book.slug)
+    : work ? "/quran/" + encodeURIComponent(work.book.alias) : "/quran";
   const available = (surah: number) => !commentary?.localSource || !!commentary.ranges[surah];
   function passageHref(surah: number, ayah: number, section: string | number) {
     if (!commentary) return base + "/" + surah + "/" + section;
@@ -91,7 +93,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
       const n = Number(division.num);
       const links: Row[] = Object.entries(division.quran_verse_mapping).filter(([chapter]) => available(Number(chapter))).map(([chapter, range]) => {
         const ayah = parseInt(String(range)) || 1;
-        const section = juz && d.sections[chapter]?.find((s: Row) => s.start <= ayah && ayah <= s.end);
+        const section = d.sections[chapter]?.find((s: Row) => s.start <= ayah && ayah <= s.end);
         return { ...surahs.find(s => Number(s.number) === Number(chapter)), href: passageHref(Number(chapter), ayah, section?.section || 1) };
       });
       return { n, division, label: (juz ? "Juz " : "Manzil ") + n, title: juz ? division.title : surahs.find(s => Number(s.number) === Number(division.startSurah))?.title,
@@ -102,9 +104,9 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
   const matchingPassages = (r: Row) => headingMatches(r) ? r.passages : r.passages.filter((s: Row) =>
     normalizeContentFilter([s.title_en, s.title, "P" + s.section + (s.subsection ? "." + s.subsection : ""), r.n + ":" + s.start + "-" + s.end].join(" ")).includes(needle()));
   const visible = createMemo<Row[]>(() => rows().filter((r: Row) => headingMatches(r) || matchingPassages(r).length));
-  const intros = () => mode() === "surahs" ? (commentary?.introductions || []).filter((r: Row) =>
+  const intros = () => mode() === "surahs" ? (work?.introductions || []).filter((r: Row) =>
     normalizeContentFilter(["Ci", r.title_en || "Introduction by the author", r.title || "مقدمة المؤلف"].join(" ")).includes(needle())) : [];
-  const introHref = (r: Row) => base + "/introduction" + (commentary!.introductions.length > 1 ? "#article-" + r.h2 : "");
+  const introHref = (r: Row) => base + "/introduction" + (work!.introductions.length > 1 ? "#article-" + r.h2 : "");
   const [current, setCurrent] = createSignal(1);
   createEffect(() => {
     if (!enabled() || !visible().length) return;
@@ -152,6 +154,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
     if (filtered) setCollapsedMatches(next); else setExpanded(next);
   }
   return {
+    base,
     ready: () => !!data(),
     isFiltered: () => !!needle(),
     view: (): TocView => ({ mode: mode(), filter: filter(), expanded: [...expanded()], collapsedMatches: [...collapsedMatches()] }),
@@ -168,10 +171,10 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
     MobileSearch: () => <div class="d-lg-none" data-toc-mobile-tools>{search()}</div>,
     Contents: () => <>
       <BookContentsTabs id="quran-toc-view-tabs" labels={modes} selected={mode()} onSelect={setMode} />
-      <Show when={!commentary}><div class="d-lg-none" data-toc-mobile-tools>{search()}</div></Show>
+      <Show when={!work}><div class="d-lg-none" data-toc-mobile-tools>{search()}</div></Show>
       <section role="tabpanel" aria-labelledby={"toc-tab-" + mode()} id={"toc-view-" + mode()}>
         <h2 class="ux-section-title">{modes[mode()]}</h2>
-        <Show when={!commentary}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
+        <Show when={!work}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
         <table class="table ux-toc-table" id={"toc-" + mode()}><tbody>
           <For each={intros()}>{(r: Row) => <tr class="chapter">
             <td>Ci</td><td><InlineText kind="heading" id={r.id} field="title_en"><a href={introHref(r)}>{r.title_en || "Introduction by the author"}</a></InlineText> <ContentEditor kind="heading" id={r.id} label="introduction"/></td>
@@ -188,7 +191,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
                   location={{id:Number(r.division.id), metadata:{
                     type:"quran-range", ref:(mode() === "juz" ? "juz:" : "manzil:") + r.n,
                     title:r.label, titleAr:r.division.title, startRef:"quran:" + r.division.start,
-                    url:"/quran:" + r.division.start,
+                    url:(work && !commentary ? base : "") + "/quran:" + r.division.start,
                   }}} /></Show>
                 <For each={r.links}>{(s: Row, i) => <>
                 {i() > 0 && <span class="text-body-secondary fw-normal"> · </span>}
@@ -211,11 +214,11 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
         <Show when={needle() && !visible().length && !intros().length}><p role="status">No matching entries.</p></Show>
       </section>
     </>,
-    Rail: () => <BookHeadingRail class={"quran-toc-rail col-lg-3" + (commentary ? "" : " book-rail d-none d-lg-block")} contents label="Book contents" listClass={commentary ? undefined : "ux-menu-list d-block"}
+    Rail: () => <BookHeadingRail class={"quran-toc-rail col-lg-3" + (work ? "" : " book-rail d-none d-lg-block")} contents label="Book contents" listClass={work ? undefined : "ux-menu-list d-block"}
       title="Book contents" header={search()}>
       <For each={intros()}>{(r: Row) => <a href={introHref(r)}>{r.title_en || r.title || "Introduction by the author"}</a>}</For>
       <For each={visible()}>{r =>
-        <a href={r.href} aria-current={current() === r.n ? "location" : undefined}>{commentary && mode() === "surahs" ? r.n : r.label}{mode() === "surahs" && " " + r.links[0].title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span></a>
+        <a href={r.href} aria-current={current() === r.n ? "location" : undefined}>{work && mode() === "surahs" ? r.n : r.label}{mode() === "surahs" && " " + r.links[0].title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span></a>
       }</For>
     </BookHeadingRail>
   };

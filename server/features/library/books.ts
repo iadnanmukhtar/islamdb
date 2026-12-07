@@ -1,3 +1,5 @@
+import { bookPath, tafsirSlug as shortTafsirAlias } from "../../../shared/book-path.js";
+import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import type { RowDataPacket } from "mysql2";
 import bookAliases, { type AliasBook } from "./services/BookAliases.js";
 import booksModule from "./services/Books.js";
@@ -43,8 +45,16 @@ export async function book(alias: string, role?: string) {
 }
 
 let renamedBooks: AliasBook[] = [];
+let shortBooks = new Map<string, string>();
 export function canonicalBookPath(path: string): string {
-  return renamedBooks.length ? bookAliases.canonicalPath(path, renamedBooks) : "";
+  const renamed = renamedBooks.length ? bookAliases.canonicalPath(path, renamedBooks) : "";
+  if (renamed) return renamed;
+  const match = /^\/([a-z][a-z0-9_-]*)(\/.*)?$/.exec(path);
+  if (!match) return "";
+  const target = shortBooks.get(match[1]);
+  const suffix = (match[2] || "").replace(/\/+$/, "");
+  if (!target || (suffix && target.includes("?"))) return "";
+  return target + suffix;
 }
 export async function refreshBookCatalog() {
   const [books] = await pool.execute<(AliasBook & RowDataPacket)[]>("SELECT * FROM books ORDER BY ordinal,id");
@@ -54,6 +64,14 @@ export async function refreshBookCatalog() {
     (b) => b.type === "tafsir" || b.type === "trans",
   );
   runtime.booksByAlias = new Map(books.map((book) => [book.alias, book]));
+  const paths = new Map(mushafBooks.catalog().map(b => [b.alias, b.href]));
+  for (const b of books) {
+    if (!["tafsir", "trans", "sharh"].includes(b.type) || (b.type !== "sharh" && Number(b.hidden))) continue;
+    const href = bookPath(b.type, b.alias);
+    paths.set(b.alias, href);
+    if (b.type === "tafsir" && !runtime.booksByAlias.has(shortTafsirAlias(b.alias))) paths.set(shortTafsirAlias(b.alias), href);
+  }
+  shortBooks = paths;
   delete runtime.tafsirCarouselBooks;
   await booksModule.refreshUnifiedCatalog();
 }

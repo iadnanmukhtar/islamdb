@@ -1,3 +1,4 @@
+import { readerApiPath } from "../../shared/api-path";
 import { hasInlineArabic } from "../../../../shared/markdown-inline-arabic";
 import { isNamedFootnote } from "../../../../shared/notebook-footnote-labels.js";
 import { createComponent } from "solid-js";
@@ -80,7 +81,7 @@ class FormattedToken extends WidgetType {
     if (token.type === "image" || (token.type === "link" && mediaId(token.href))) {
       if (token.type === "image" && /^\/community\/media\/[a-f0-9]{32}$/.test(token.href)) {
         mountedImages.set(el, mountComponent(() => createComponent(CommunityImage, {
-          src: "/api/v1" + token.href, alt: token.text, private: true,
+          src: readerApiPath(token.href), alt: token.text, private: true,
         }), el));
       } else el.append(attachmentNode(token.type === "image", token.text, token.href));
       el.addEventListener("load", () => view.requestMeasure(), true);

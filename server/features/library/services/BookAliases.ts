@@ -1,3 +1,4 @@
+import { bookPath, tafsirSlug as slug } from "../../../../shared/book-path.js";
 import createError from "http-errors";
 import Books from "./Books.js";
 import { pool } from "../../../db.js";
@@ -20,7 +21,6 @@ interface CatalogBook extends AliasBook {
 
 // These names already own application routes or search scopes.
 const RESERVED = new Set('quran hadith sharh entry heading toc tafsir tafsirs trans translations commentaries sirah books admin api static vendor blog about help terms settings login logout search recent highlights commented titled requests tag liked bookmarks notebook mcp mcp-server sitemap robots autocomplete sahihayn kutubarbaah sixbooks ninebooks juz manzil page pages study review memorization'.split(' '));
-const slug = (alias: string) => String(alias || '').replace(/^(?:(?:en|ar)-)?(?:tafsir-)?/, '');
 const key = (alias: string) => String(alias || '').toLowerCase().replace(/[-_]/g, '');
 const properties = (book: AliasBook): Record<string, unknown> => Books.normalizeBookProperties(book.properties);
 function history(book: AliasBook): string[] {
@@ -70,14 +70,16 @@ async function save(bookId: number | string, newAlias: string) {
 
 function canonicalPath(requestPath: string, books: readonly AliasBook[]) {
 	for (const book of books) {
-		if (book.type === 'sharh') continue;
 		for (const old of history(book)) {
-			let pairs;
-			if (book.type === 'tafsir') pairs = [[`/quran/tafsir/${slug(old)}`, `/quran/tafsir/${slug(book.alias)}`], [`/quran/tafsir/${old}`, `/quran/tafsir/${slug(book.alias)}`], [`/tafsir/${old}`, `/quran/tafsir/${slug(book.alias)}`], [`/${old}`, `/quran/tafsir/${slug(book.alias)}`]];
-			else if (book.type === 'trans') pairs = [[`/quran/${old}`, `/quran/${book.alias}`]];
-			else pairs = [[`/${old}`, `/${book.alias}`]];
-			for (const [from, to] of pairs) {
-				if (requestPath === from || requestPath.startsWith(from) && /^[:/.]/.test(requestPath.slice(from.length))) return to + requestPath.slice(from.length);
+			const destination = bookPath(book.type, book.alias);
+			const previous = new Set([bookPath(book.type, old), "/" + old]);
+			if (book.type === "tafsir") {
+				previous.add("/quran/tafsir/" + old);
+				previous.add("/tafsir/" + old);
+				previous.add("/" + slug(old));
+			}
+			for (const from of previous) {
+				if (requestPath === from || requestPath.startsWith(from) && /^[:/.]/.test(requestPath.slice(from.length))) return destination + requestPath.slice(from.length);
 			}
 		}
 	}

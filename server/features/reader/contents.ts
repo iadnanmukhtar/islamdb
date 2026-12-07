@@ -8,6 +8,8 @@ import { book } from "../library/books.js";
 import { headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
 
+const authoredIntroduction = `${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')`;
+
 export async function contents(
   alias: string,
   parts: string[],
@@ -15,12 +17,9 @@ export async function contents(
   role?: string,
 ) {
   const owner = await book(alias, role);
-  if (!role && !parts.length && owner.type === "tafsir")
-    return { canonicalHref: "/quran/tafsir/" + encodeURIComponent(owner.alias.replace(/^((en|ar)-)?(tafsir-)?/, "")) };
   if (parts[0] === "introduction") {
     const result = await list(
-      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${bookIntro}
-      AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'') ORDER BY t.h2,t.ordinal,t.id`,
+      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`,
       [owner.id],
       page,
     );
@@ -36,18 +35,12 @@ export async function contents(
     // The chapter/section numbers are Quran Study headings. A commentary
     // book may have authored introductions without having a parallel TOC.
     const quran = await book("quran");
-    const chapterIntro = parts.length
-      ? (
-          await rows(
-            `SELECT ${headingFields} FROM toc t
-      WHERE t.bookId=? AND t.level=1 AND t.h1=? ORDER BY t.ordinal,t.id LIMIT 1`,
-            [owner.id, parts[0]],
-          )
-        )[0]
-      : null;
-    if (!parts.length)
+    if (!parts.length) {
+      const [details] = await rows("SELECT title,title_en,author,author_en,size,death,publisher,published_year,description,aqidah,source FROM books WHERE id=?", [owner.id]);
+      const introductions = await rows(`SELECT t.id,t.h2,t.title,t.title_en FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`, [owner.id]);
       return {
-        book: owner,
+        book: { ...owner, ...details, type: role },
+        introductions,
         headings: await list(
           `SELECT ${headingFields} FROM toc t
       WHERE t.bookId=? AND t.level=1 AND t.quran_subdivision IS NULL ORDER BY t.ordinal,t.id`,
@@ -55,6 +48,9 @@ export async function contents(
           page,
         ),
       };
+    }
+    const [chapterIntro] = await rows(`SELECT ${headingFields} FROM toc t
+      WHERE t.bookId=? AND t.level=1 AND t.h1=? ORDER BY t.ordinal,t.id LIMIT 1`, [owner.id, parts[0]]);
     const selected = required(
       (
         await rows(
@@ -119,8 +115,7 @@ export async function contents(
   );
   if (!heading) {
     const introductions = await rows(
-      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${bookIntro}
-       AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')
+      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${authoredIntroduction}
        ORDER BY t.h2,t.ordinal,t.id`,
       [owner.id],
     );
@@ -251,7 +246,7 @@ export async function contents(
       (!previousHeading || !nextHeading) &&
       (
         await rows(
-          `SELECT 1 FROM toc t WHERE t.bookId=? AND ${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'') LIMIT 1`,
+          `SELECT 1 FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} LIMIT 1`,
           [owner.id],
         )
       ).length

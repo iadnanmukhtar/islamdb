@@ -121,7 +121,7 @@ export function CommunityImage(p: {
     if (
       !p.private ||
       !src ||
-      !/^\/api\/v1\/community\/media\/[a-f0-9]{32}$/.test(src)
+      !/^\/(?:quran\/)?api\/v1\/community\/media\/[a-f0-9]{32}$/.test(src)
     )
       return;
     const account = auth();
@@ -150,7 +150,7 @@ export function CommunityImage(p: {
     <img
       src={
         blob() ||
-        (p.private && p.src?.startsWith("/api/v1/community/media/")
+        (p.private && /^\/(?:quran\/)?api\/v1\/community\/media\//.test(p.src || "")
           ? undefined
           : p.src)
       }

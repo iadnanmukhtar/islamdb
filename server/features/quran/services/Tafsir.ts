@@ -1,3 +1,4 @@
+import { tafsirSlug } from "../../../../shared/book-path.js";
 import { commentaryChapter } from "../indexedPassages.js";
 import {escapeHtml as escapeText} from "../../search/html.js";
 import axios from "axios";
@@ -279,10 +280,6 @@ function localCommentaryLanguageMetadata(code: string) {
 function normalizeTranslationLanguageCode(code: string) {
   code = Utils.trimToEmpty(code).toLowerCase();
   return /^[a-z][a-z0-9]{1,15}$/.test(code) ? code : '';
-}
-
-function tafsirSlug(alias: string) {
-  return (alias || '').toString().replace(/^(?:(?:en|ar)-)?(?:tafsir-)?/, '');
 }
 
 async function resolveTafsir(ref: string, lang: string = "") {

@@ -1,3 +1,4 @@
+import { communityMediaUrl as mediaUrl } from "../../shared/api-path";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onMount, Show, type JSX } from "solid-js";
 import { Icon } from "../../shared/icon";
@@ -5,12 +6,7 @@ import { auth, json, type Row } from "../../shared/data";
 import { dismissShareBackdrop } from "../hadith/share-composer";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 
-export function mediaUrl(value?: string) {
-  return value?.replace(
-    /^\/community\/(media|profile-photo)\//,
-    "/api/v1/community/$1/",
-  );
-}
+export { mediaUrl };
 
 export function Avatar(p: { author?: Row }) {
   const [failed, setFailed] = createSignal(false);

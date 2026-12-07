@@ -1,3 +1,4 @@
+import { bookRedirectHref } from "./shared/book-redirect";
 import { queryOriginHeaders } from "./shared/query-origin";
 import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
@@ -11,6 +12,7 @@ export default createMiddleware({
     const { request } = event;
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path.startsWith("/quran/api/")) return;
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!["GET", "HEAD"].includes(request.method)) return;
     if (["/quran/review", "/mudhakkir"].includes(path) && url.searchParams.has("help"))
@@ -29,14 +31,14 @@ export default createMiddleware({
       });
     const match = /^(\/quran)?\/sitemap(?:-([\w-]+))?\.(xml|txt)$/.exec(path);
     if (!match) {
-      if (request.headers.get("accept")?.includes("text/html") &&
+      const destination = request.headers.get("sec-fetch-dest");
+      if ((!destination || ["document", "iframe", "empty"].includes(destination)) &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
           !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
         const target = response?.ok ? (await response.json()).path : "";
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
-          url.pathname = target;
-          return Response.redirect(url.href, 301);
+          return Response.redirect(new URL(bookRedirectHref(target, url.searchParams), url), 301);
         }
       }
       return;

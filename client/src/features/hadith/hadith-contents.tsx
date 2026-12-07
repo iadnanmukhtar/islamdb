@@ -422,29 +422,31 @@ export function BookIntroduction(p: { data: Row }) {
   const location = useLocation();
   const IntroductionBookmark = createLocationBookmarks(() => true);
   const book = () => p.data.book;
+  const base = () => location.pathname.replace(/\/introduction$/, "");
+  const quran = () => base().startsWith("/quran/");
   const [outline] = readerResource(
-    () => book().alias,
-    (alias) => load("/reader/hadith/" + encodeURIComponent(alias) + "/outline"),
+    () => quran() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
+    load,
   );
-  const next = () => outline()?.items?.[0];
+  const next = () => quran() && outline()?.chapter ? { ...outline()!.chapter, href: base() + "/1/1" } : outline()?.items?.[0];
   publishBookPagination(() => ({
     next: next()?.href,
     nextTitle: next()?.title_en || next()?.title,
   }));
   return (
-    <BookPage layout="detail" {...searchBookContext(book(), "b")} class="book-introduction">
-      <PageMetadata entity={{ "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book(), "/" + book().alias) }} title={book().name_en + " | Introduction"} description={"Read the introduction to " + book().name_en + "."} next={next()?.href} />
+    <BookPage layout="detail" {...searchBookContext(book(), quran() ? "tafsir" : "b")} class="book-introduction">
+      <PageMetadata entity={{ "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book(), base()) }} title={book().name_en + " | Introduction"} description={"Read the introduction to " + book().name_en + "."} next={next()?.href} />
       <section class="col-lg">
         <header class="passage-heading">
           <h1>
-            <a href={"/" + book().alias}>{book().name_en}</a>
+            <a href={base()}>{book().name_en}</a>
           </h1>
           <p lang="ar" dir="rtl">
-            <a href={"/" + book().alias}>{book().title || book().shortName}</a>
+            <a href={base()}>{book().title || book().shortName}</a>
           </p>
         </header>
         <nav aria-label="Breadcrumb">
-          <a href={"/" + book().alias}>{book().shortName_en}</a> <Icon name="chevron-right" /> Introduction
+          <a href={base()}>{book().shortName_en}</a> <Icon name="chevron-right" /> Introduction
         </nav>
         <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
         <For each={p.data.items}>
@@ -485,7 +487,7 @@ export function BookIntroduction(p: { data: Row }) {
           )}
         </Show>
       </section>
-      <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a class="book-heading-group" href={"/" + book().alias}>{book().shortName_en}</a>}>
+      <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a class="book-heading-group" href={base()}>{book().shortName_en}</a>}>
         <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
         <For each={p.data.items}>
           {(r) => (

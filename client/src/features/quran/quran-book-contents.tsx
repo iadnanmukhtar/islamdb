@@ -8,25 +8,25 @@ import { searchBookContext } from "../search/search-book-context";
 import { createSignal, onMount, onCleanup, Show } from "solid-js";
 import { HttpStatusCode } from "@solidjs/start";
 
-import { useBeforeLeave, useLocation } from "@solidjs/router";
+import { Navigate, useBeforeLeave, useLocation } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
 import { BookDetails } from "../hadith/book-details";
 import { publishBookPagination } from "../reader/book-pagination";
 import { createQuranToc } from "./quran-toc";
 
-export function TafsirContents() {
+export function QuranBookContents() {
   const loc = useLocation();
   const [data, { refetch }] = readerResource(() => "/pages" + loc.pathname.replace(/\/$/, ""), async path => {
     try { return { work: await json(path) as Row }; }
     catch (error) {
       const status = (error as { status?: number }).status || 503;
-      return { status, message: status === 410 ? "Tafsir not found." : "Unable to load Tafsir contents." };
+      return { status, message: [404,410].includes(status) ? "Book not found." : "Unable to load book contents." };
     }
   });
   return <Show when={data()} keyed fallback={<PagePending />}>{d =>
     <Show when={d.work} keyed fallback={<section><HttpStatusCode code={d.status || 503}/>
-      <p role="alert">{d.message}</p><Show when={d.status !== 410}><button onClick={() => refetch()}>Try again</button></Show></section>}>
-      {work => <Contents data={work}/>}
+      <p role="alert">{d.message}</p><Show when={(d.status || 503) >= 500}><button onClick={() => refetch()}>Try again</button></Show></section>}>
+      {work => work.canonicalHref ? <Navigate href={work.canonicalHref + loc.search + loc.hash}/> : <Contents data={work}/>}
     </Show>}</Show>;
 }
 
@@ -36,14 +36,16 @@ function Contents(p: {data: Row}) {
   const toc = createQuranToc(() => true, p.data, query.get("toc") || query.get("view") || query.get("tab"));
   const [details, setDetails] = createSignal(false);
   const book = p.data.book;
+  const { base } = toc;
+  const translation = !p.data.ranges;
   const entry = loc.pathname + loc.search;
   function save() {
     if (location.pathname + location.search !== entry) return;
-    history.replaceState({...history.state, tafsirContents: { entry, view: toc.view(), details: details(), scroll: window.scrollY }}, "");
+    history.replaceState({...history.state, quranBookContents: { entry, view: toc.view(), details: details(), scroll: window.scrollY }}, "");
   }
   useBeforeLeave(save);
   onMount(() => {
-    const saved = history.state?.tafsirContents;
+    const saved = history.state?.quranBookContents;
     let frame = 0;
     if (saved?.entry === entry) {
       toc.restore(saved.view);
@@ -58,16 +60,17 @@ function Contents(p: {data: Row}) {
     onCleanup(() => { cancelAnimationFrame(frame); window.removeEventListener("pagehide", save); });
   });
   publishBookPagination(() => ({
+    studyLocation: translation ? { url: base + "/1/1", reference: "1:1" } : undefined,
     previous: p.data.previous?.href, previousTitle: p.data.previous?.title,
     next: p.data.next?.href, nextTitle: p.data.next?.title,
   }));
-  return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} class="tafsir-contents">
-    <PageMetadata entity={bookEntity(book, "/quran/tafsir/" + encodeURIComponent(book.slug || book.alias))} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
+  return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} data-reader-quran-book={translation ? book.alias : undefined} class={translation ? "translation-contents" : "tafsir-contents"}>
+    <PageMetadata entity={bookEntity(book, base)} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
       description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
-      path={"/quran/tafsir/" + encodeURIComponent(book.slug || book.alias)} previous={p.data.previous?.href} next={p.data.next?.href} />
+      path={base} previous={p.data.previous?.href} next={p.data.next?.href} />
     <section class="col-lg">
       <BookContentsHeading title={book.name_en || book.shortName_en || book.alias} arabic={book.name || book.shortName}
-        indicator={<BookSizeIndicator size={book.size} unit="tafsir" />} />
+        indicator={<BookSizeIndicator size={book.size} unit={translation ? "translation" : "tafsir"} />} />
       <toc.MobileSearch/>
       <BookDetails book={book} expanded={details()} onExpandedChange={setDetails} start={toc.firstHref()}/>
       <toc.Contents/>

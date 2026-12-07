@@ -13,7 +13,7 @@ import Notebook from "../features/notebook/notebook";
 import Community from "../features/community/community";
 import Memorizer from "../features/memorization/memorizer";
 import { Library } from "../features/library/library";
-import { TafsirContents } from "../features/quran/tafsir-contents";
+import { QuranBookContents } from "../features/quran/quran-book-contents";
 import { SharhContents } from "../features/sharh/sharh-contents";
 import { QuranTranslations } from "../features/quran/quran-translations";
 import { QuranStudyPage } from "../features/quran/quran-study";
@@ -48,6 +48,7 @@ function jsonRead(path: string) {
 export default function Page() {
   const loc = useLocation(),
     path = () => loc.pathname;
+  const catalogHref = (type: string) => "/books?" + type + (loc.search ? "&" + loc.search.slice(1) : "");
   return (
     <ErrorBoundary
       fallback={(e, reset) => (
@@ -68,17 +69,17 @@ export default function Page() {
         </Match>
         <Match when={/^\/quran\/?$/.test(path()) && new URLSearchParams(loc.search).has("q")}><SearchResults/></Match>
         <Match when={path() === "/quran/translations" && !new URLSearchParams(loc.search).has("q")}>
-          <Navigate href={"/books?translation" + (loc.search ? "&" + loc.search.slice(1) : "")}/>
+          <Navigate href={catalogHref("translation")}/>
         </Match>
         <Match when={!new URLSearchParams(loc.search).has("q") && path().match(/^\/quran\/translations\/(?:quran:|passage:)?(\d+)[:/](\d+)\/?$/)}>
           {match => <QuranTranslations reference={match()[1] + ":" + match()[2]}/>}
         </Match>
-        <Match when={path().match(/^\/quran\/(\d+)$/)}>
+        <Match when={path().match(/^\/quran\/(?:(?!page\/|juz\/|manzil\/|tafsir\/|translations\/)([a-z][a-z0-9_-]*)\/)?(\d+)$/)}>
           {match => {
-            const chapter = Number(match()[1]);
+            const chapter = Number(match()[2]);
             if (chapter < 1 || chapter > 114)
               return <section><HttpStatusCode code={404} /><h1>Unknown Quran chapter</h1></section>;
-            const target = "/quran/" + chapter + "/1" + loc.search;
+            const target = "/quran/" + (match()[1] ? match()[1] + "/" : "") + chapter + "/1" + loc.search;
             return isServer ? <>
               <HttpStatusCode code={301} /><HttpHeader name="Location" value={target} />
             </> : <Navigate href={target + loc.hash} />;
@@ -112,19 +113,19 @@ export default function Page() {
           <PublicPage path={path()} />
         </Match>
         <Match when={path() === "/sharh" && !new URLSearchParams(loc.search).has("q")}>
-          <Navigate href={"/books?sharh" + (loc.search ? "&" + loc.search.slice(1) : "")} />
+          <Navigate href={catalogHref("sharh")} />
         </Match>
         <Match when={/^\/sharh\/[^/]+\/?$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>
           <SharhContents />
         </Match>
-        <Match when={/^\/quran\/tafsir\/?$/.test(path()) && !loc.search}>
+        <Match when={/^\/quran\/tafsir\/?$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>
           {isServer ? <>
             <HttpStatusCode code={301} />
-            <HttpHeader name="Location" value="/books?tafsir" />
-          </> : <Navigate href="/books?tafsir" />}
+            <HttpHeader name="Location" value={catalogHref("tafsir")} />
+          </> : <Navigate href={catalogHref("tafsir") + loc.hash} />}
         </Match>
         <Match when={/^\/quran\/tafsir\/[^/]+\/?$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>
-          <TafsirContents />
+          <QuranBookContents />
         </Match>
         <Match when={path() === "/books"}>
           <Library catalog />
@@ -146,6 +147,9 @@ export default function Page() {
         <Match when={path() === "/mudhakkir"}><Navigate href={"/quran/review" + loc.search + loc.hash} /></Match>
         <Match when={path() === "/quran/review"}>
           <Memorizer />
+        </Match>
+        <Match when={/^\/quran\/(?!introduction$)[a-z][a-z0-9_-]*$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>
+          <QuranBookContents />
         </Match>
         <Match when={/^\/(community|blog)(\/|$)/.test(path())}>
           <Community />

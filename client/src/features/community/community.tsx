@@ -1,3 +1,4 @@
+import { communityMediaUrl } from "../../shared/api-path";
 import { writePublishedContent } from "../admin/published-content-write";
 import { onSessionReady } from "../account/google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
@@ -202,10 +203,7 @@ function CommunityDetail() {
                   <a href={r.url}>
                     <img
                       class="community-feed-cover"
-                      src={r.coverUrl.replace(
-                        /^\/community\/media\//,
-                        "/api/v1/community/media/",
-                      )}
+                      src={communityMediaUrl(r.coverUrl)}
                       alt=""
                     />
                   </a>

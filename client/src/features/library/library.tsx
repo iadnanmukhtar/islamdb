@@ -1,3 +1,4 @@
+import { bookPath } from "../../../../shared/book-path";
 import { InlineText } from "../admin/inline-text";
 import { readerResource } from "../admin/reader-refresh";
 import { ContentEditor } from "../admin/content-editor";
@@ -42,17 +43,7 @@ function catalogRailName(book: Row): string {
   return book.railName || book.shortName_en || book.name_en || book.shortName || book.name || book.alias || "";
 }
 function href(b: Row) {
-  if (b.href) return b.href;
-  return (
-    (b.type === "tafsir"
-      ? "/quran/tafsir/"
-      : b.type === "trans"
-        ? "/quran/"
-        : "/") +
-    (b.type === "tafsir"
-      ? b.alias.replace(/^((en|ar)-)?(tafsir-)?/, "")
-      : b.alias)
-  );
+  return b.href || bookPath(b.type, b.alias);
 }
 function AyahReminder(p: { item: Row }) {
   const [audio, setAudio] = createSignal("");

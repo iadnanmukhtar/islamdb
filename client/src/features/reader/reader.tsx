@@ -1,3 +1,5 @@
+import { bookPath } from "../../../../shared/book-path";
+import { bookRedirectHref } from "../../shared/book-redirect";
 import { pageTurnDirection } from "./page-turn-key";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
@@ -48,16 +50,7 @@ const links = [
   ["Sirah", "/books?type=sirah"],
 ];
 function bookUrl(r: Row) {
-  const alias = encodeURIComponent(
-    r.type === "tafsir"
-      ? r.alias.replace(/^((en|ar)-)?(tafsir-)?/, "")
-      : r.alias,
-  );
-  return (
-    ({ tafsir: "/quran/tafsir/", trans: "/quran/", sharh: "/sharh/" }[
-      r.type as string
-    ] || "/") + alias
-  );
+  return bookPath(r.type, r.alias);
 }
 function name(r?: Row) {
   return (
@@ -473,12 +466,13 @@ export function Reader() {
             if (!selected || +selected[1] !== data().surah || +selected[2] < data().start || +selected[2] > data().end)
               params.set("ayah", data().focus);
           }
-          return <Navigate href={dest() + (params.size ? "?" + params : "")} />;
+          return <Navigate href={bookRedirectHref(dest(), params, loc.hash)} />;
         }}
       </Show>
       <Show
         when={
-          (book()?.type === "hadith" || book()?.type === "sirah") &&
+          (book()?.type === "hadith" || book()?.type === "sirah" ||
+            book() && result()?.pageUrl === path() + loc.search && /^\/quran\/[^/]+\/introduction$/.test(path())) &&
           !study() &&
           (selected() || data().heading || data().headings || path().endsWith("/introduction"))
         }

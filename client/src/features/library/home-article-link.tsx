@@ -1,3 +1,4 @@
+import { communityMediaUrl } from "../../shared/api-path";
 import { Show } from "solid-js";
 import type { Row } from "../../shared/data";
 
@@ -10,10 +11,7 @@ export function HomeArticleLink(p: { article: Row }) {
         width="52"
         height="52"
         loading="lazy"
-        src={r.coverUrl?.replace(
-          /^\/community\/media\//,
-          "/api/v1/community/media/",
-        )}
+        src={communityMediaUrl(r.coverUrl)}
         alt=""
       />
       <span class="home-article-copy">

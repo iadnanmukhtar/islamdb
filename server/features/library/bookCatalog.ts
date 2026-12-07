@@ -1,3 +1,4 @@
+import { bookPath } from "../../../shared/book-path.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import bookGroups from "./services/BookGroups.js";
 import quranMushafBooks from "../quran/services/QuranMushafBooks.js";
@@ -76,14 +77,7 @@ export async function bookCatalog(collection: string) {
           ? "en-ar"
           : "en"
         : "ar",
-    href:
-      type === "mushaf"
-        ? b.href
-        : type === "tafsir"
-          ? "/quran/tafsir/" + tafsir.tafsirSlug(b.alias)
-          : type === "trans"
-            ? "/quran/" + (b.quranBookSlug || b.alias)
-            : (type === "sharh" ? "/sharh/" : "/") + b.alias,
+    href: type === "mushaf" ? b.href : bookPath(type, type === "trans" ? b.quranBookSlug || b.alias : b.alias),
   }));
   if(type==="sharh"){
     const year=(b:typeof books[number])=>Number(String(b.death || "").match(/\d+/)?.[0]) || Infinity;

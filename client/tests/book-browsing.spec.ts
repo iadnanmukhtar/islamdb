@@ -477,3 +477,46 @@ test("a signed-in reader hydrates the server-rendered catalog without fetching i
   await expect(page.locator(".book-catalog-dialog")).toBeVisible();
   expect(catalogReads).toHaveLength(0);
 });
+
+for (const width of [390, 1280]) {
+  test("Quran translation contents keep the selected book at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    const base = "/quran/en-khattab";
+    await page.goto("/en-khattab");
+    await expect(page).toHaveURL(new RegExp(base + "$"));
+    await expect(page.getByRole("heading", { name: "The Clear Quran", exact: true })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Juz/Siparas" })).toHaveAttribute("aria-selected", "true");
+    const details = page.locator('#toc-details-toggle[aria-expanded="false"]');
+    await details.click();
+    await expect(page.locator("#book-details")).toContainText("Mustafa Khattab");
+    await expect(page.getByRole("link", { name: "Start reading" })).toHaveAttribute("href", base + "/1/1");
+    await page.locator('#toc-juz a[href="' + base + '/juz/2"]').first().click();
+    await expect(page).toHaveURL(new RegExp(base + "/2/10$"));
+    await expect(page.locator("main.quran-study-layout")).toBeVisible();
+    await page.goBack();
+    await expect(page.locator("#book-details")).toBeVisible();
+    await page.getByRole("tab", { name: "Manzils" }).click();
+    await page.locator('#toc-manzils a[href="' + base + '/manzil/2"]').first().click();
+    await expect(page).toHaveURL(new RegExp(base + "/5/1$"));
+    await page.locator('.chapter-breadcrumbs a[href="' + base + '"]').first().click();
+    await page.getByRole("tab", { name: "Surahs" }).click();
+    await page.getByRole("button", { name: "Show sections for Surah 2", exact: true }).click();
+    await page.locator('#toc-surahs .toc-subsection-row a[href="' + base + '/2/1/1"]').first().click();
+    await expect(page.locator("main.quran-study-layout")).toBeVisible();
+    await page.locator('.chapter-breadcrumbs a[href="' + base + '/2"]').first().click();
+    await expect(page).toHaveURL(new RegExp(base + "/2/1$"));
+  });
+}
+
+test("a translation's authored introduction links back to the book and onward to study", async ({ page }) => {
+  const base = "/quran/yusuf-ali";
+  await page.goto(base + "?toc=surahs");
+  await expect(page.locator("#toc-details-toggle")).toHaveAttribute("aria-expanded", "false");
+  await page.locator('#toc-surahs a[href="' + base + '/introduction"]').first().click();
+  const introduction = page.locator("main.book-introduction");
+  await expect(introduction.locator("article h2").first()).toHaveText("Preface");
+  await expect(introduction.getByLabel("Breadcrumb").getByRole("link")).toHaveAttribute("href", base);
+  await introduction.locator("[data-reader-next]").click();
+  await expect(page).toHaveURL(new RegExp(base + "/1/1$"));
+  await expect(page.locator("main.quran-study-layout")).toBeVisible();
+});

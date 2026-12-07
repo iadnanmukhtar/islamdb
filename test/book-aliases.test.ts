@@ -10,3 +10,17 @@ test("historical book aliases preserve the passage and match whole URL component
   assert.equal(aliases.canonicalPath("/old-name/1/2", books), "/new-name/1/2");
   assert.equal(aliases.canonicalPath("/old-name-extra:100", books), "");
 });
+
+test("historical short and scoped book links lead to the current catalog URL", () => {
+  for (const [type, alias, old, scoped, destination] of [
+    ["trans", "en-new", "en-old", "/quran/en-old", "/quran/en-new"],
+    ["tafsir", "en-tafsir-new", "en-tafsir-old", "/quran/tafsir/old", "/quran/tafsir/new"],
+    ["sharh", "new-sharh", "old-sharh", "/sharh/old-sharh", "/sharh/new-sharh"],
+    ["sirah", "new-history", "old-history", "/old-history", "/new-history"],
+  ]) {
+    const books = [{ type, alias, properties: { url_aliases: [old] } }];
+    for (const path of ["/" + old, scoped]) {
+      assert.equal(aliases.canonicalPath(path + "/1", books), destination + "/1");
+    }
+  }
+});
