@@ -1,30 +1,38 @@
 # Reader release notes
 
-## Unreleased · Short book URLs
+## Unreleased · Cross-domain reader navigation and request errors
+
+Opening a Hadith book such as Riyad from the Quran reader switches to the Hadith site and preserves the query and fragment. Quran and Hadith production pages use their own host’s API prefix during navigation. If the browser cannot obtain a response for a reader page request, the console records the method, endpoint, page path and browser online status. Query strings are omitted and private sharing tokens are redacted.
+
+Verified the production redirect and the same-origin Quran API response for Riyad. A local Chrome regression test exercised Quran-to-Riyad navigation, checked the resulting book and URL, and forced a page-data failure to verify its console diagnostic.
+
+## 2026-12-07 · Reader release (`31ac182`)
+
+### Short book URLs
 
 Root book aliases now return a permanent redirect to the book’s catalog URL. Translations open under `/quran/`, tafsir under `/quran/tafsir/`, and sharh under `/sharh/`. Short Mushaf links select the requested script. Hadith and history collections remain at their root URLs. Redirects carry through passage paths and reader options, including on links using former book aliases.
 
 Verified all 153 distinct aliases in the local catalogs with HTTP HEAD. All 113 scoped books redirected, and all 40 Hadith and history books returned 200 at the root. HTTP GET checks covered passage paths, query parameters and Mushaf script selection. Historical-alias tests and the phone and desktop translation browsing tests passed.
 
-## Unreleased · Sunnah of the Day
+### Sunnah of the Day
 
 Removed the Arabic and English canonical section breadcrumbs from the daily reminder. The excerpts appear together with a compact gap and the linked hadith reference.
 
 Verified the card in Chrome at 390px and 1100px. Both reminder behavior tests passed.
 
-## Unreleased · Quran translation contents
+### Quran translation contents
 
 Translation book links now open the standard Quran contents with Juz/Siparas selected and the chosen translation’s book details, downloads and EPUB reader. Surahs, sections, subsections, Juz and Manzil links lead into the study reader for that translation. Short book URLs resolve to the Quran book, and a surah URL opens its first section. The Surahs tab includes authored introductions where available, with links back to the translation and onward to study.
 
 Verified all 22 local translation catalog destinations. Chrome checks at 390 and 1280 pixels covered opening book details, following division and subsection links, returning to contents, and opening the first section from a surah breadcrumb. Also checked Yusuf Ali’s preface, an unknown book, an out-of-range surah, a missing introduction, and preservation of the query string on a surah redirect.
 
-## Unreleased · Quran API paths
+### Quran API paths
 
 Pages with paths beginning with `/quran`, including colon-form ayah links, now use `/quran/api/v1` for reader data, account actions, media and book downloads. Other pages continue to use `/api/v1`. Both prefixes use the same reader proxy and same-origin write checks.
 
 Verified local Chrome network traffic on the Quran home, an ayah, the Mushaf and the Hadith home. A signed-in Playwright fixture also verified that reading and posting a reflection stayed under `/quran/api/v1`. Direct HTTP checks covered both prefixes, all six supported methods, missing endpoints and cross-origin write rejection.
 
-## Unreleased · Logging setting names
+## 2026-12-07 · Logging setting names (`31900fe`)
 
 The four boolean settings under `logging` now use `emit` followed by the records they control. Rename `memory` to `emitRuntimeMemory`, `cacheMisses` to `emitCacheMisses`, `readerCacheTimings` to `emitReaderCacheTimings`, and `mcpRequests` to `emitMcpRequests`. Use `emitSlowQuery` to control slow-query warnings. Set it to `false` to disable them or a nonnegative millisecond threshold (default `3000`, with `0` logging every instrumented query). Both previous threshold names, `slowQueryMs` and `slowQueryThresholdMs`, are supported. Existing settings files continue to work. When both names appear, the new name takes precedence.
 

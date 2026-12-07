@@ -14,3 +14,17 @@ export function isQuranPath(path: string) {
 export function siteBrand(path: string) {
   return isQuranPath(path) ? quran : hadith;
 }
+
+export function readerApiPrefix({ hostname, pathname }: Pick<URL, "hostname" | "pathname">) {
+  if (hostname === quran.domain) return "/quran/api/v1";
+  if (hostname === hadith.domain || hostname === "www." + hadith.domain) return "/api/v1";
+  return pathname.startsWith("/quran") ? "/quran/api/v1" : "/api/v1";
+}
+
+// Client-side navigation can change the path without going through the edge redirect.
+export function readerPageHost(hostname: string, pathname: string) {
+  if (hostname === quran.domain && !pathname.startsWith("/quran") && pathname !== "/offline")
+    return hadith.domain;
+  if ((hostname === hadith.domain || hostname === "www." + hadith.domain) && /^\/quran(?:[:/]|$)/.test(pathname))
+    return quran.domain;
+}

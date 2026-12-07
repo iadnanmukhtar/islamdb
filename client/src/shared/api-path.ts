@@ -1,11 +1,12 @@
+import { readerApiPrefix } from "./site-brand";
 import { getRequestEvent, isServer } from "solid-js/web";
 
 // Resolve at use time so client navigation and concurrent SSR requests use their own page.
 export function readerApiPath(path: string) {
-  const pathname = isServer
-    ? new URL(getRequestEvent()?.request.url ?? "http://localhost/").pathname
-    : window.location.pathname;
-  return (pathname.startsWith("/quran") ? "/quran/api/v1" : "/api/v1") + path;
+  const location = isServer
+    ? new URL(getRequestEvent()?.request.url ?? "http://localhost/")
+    : window.location;
+  return readerApiPrefix(location) + path;
 }
 
 export function communityMediaUrl(value?: string) {

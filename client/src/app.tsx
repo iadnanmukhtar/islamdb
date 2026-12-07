@@ -4,14 +4,14 @@ import { copyQuranSelection } from "./features/quran/quran-selection-copy";
 import { PageFlush } from "./features/admin/page-flush";
 import { PagePending } from "./shared/page-pending";
 import { useGoogleAnalytics } from "./shared/google-analytics";
-import { siteBrand } from "./shared/site-brand";
+import { readerPageHost, siteBrand } from "./shared/site-brand";
 import { Router, useLocation } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
 import { PageHeadProvider } from "./shared/page-head-provider";
 import { Link, Meta, Title } from "@solidjs/meta";
 import { HttpHeader } from "@solidjs/start";
 import { installFootnotePreview } from "./shared/footnote-preview";
-import { Suspense, onCleanup, onMount } from "solid-js";
+import { Suspense, createEffect, onCleanup, onMount } from "solid-js";
 import "./shared/icons.css";
 import "./shared/base.css";
 import "./shared/interface.css";
@@ -54,6 +54,10 @@ import { Shell, Footer } from "./shell/unlocked-shell";
 function SiteHead() {
   const location = useLocation();
   const brand = () => siteBrand(location.pathname);
+  createEffect(() => {
+    const host = readerPageHost(window.location.hostname, location.pathname);
+    if (host) window.location.replace("https://" + host + location.pathname + location.search + location.hash);
+  });
   useGoogleAnalytics();
   return <>
     <Title>{brand().websiteName}</Title>

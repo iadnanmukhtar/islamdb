@@ -1,3 +1,4 @@
+import { queryLogUrl } from "../../../server/http/queryUrl";
 import { readerApiPath } from "./api-path";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
 import { readerBodyTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
@@ -91,7 +92,16 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!isServer) return pending;
+  if (!isServer) return pending.catch(error => {
+    if (path.startsWith("/pages/") && error instanceof TypeError) {
+      const endpoint = queryLogUrl(url.split("?")[0]);
+      console.error("Reader page request failed before an HTTP response was available to the browser.", {
+        method, endpoint: window.location.origin + endpoint, page: queryLogUrl(window.location.pathname),
+        online: navigator.onLine,
+      });
+    }
+    throw error;
+  });
   try {
     const result = await pending;
     const event = getRequestEvent();
