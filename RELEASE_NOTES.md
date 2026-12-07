@@ -2,9 +2,9 @@
 
 ## Unreleased · Cross-domain reader navigation and request errors
 
-Opening a Hadith book such as Riyad from the Quran reader switches to the Hadith site and preserves the query and fragment. Quran and Hadith production pages use their own host’s API prefix during navigation. If the browser cannot obtain a response for a reader page request, the console records the method, endpoint, page path and browser online status. Query strings are omitted and private sharing tokens are redacted.
+Opening a Hadith book such as Riyad from the Quran reader switches to the Hadith site and preserves the query and fragment. Quran and Hadith production pages use their own host’s API prefix during navigation. If the browser cannot obtain a response for a reader page request, the console records the method, endpoint, page path and browser online status. Query strings are omitted and private sharing tokens are redacted. When a reader page fetch fails and no cached copy is available, the page shows “The reader couldn’t load this page.” Its **Try again** link retries the current address.
 
-Verified the production redirect and the same-origin Quran API response for Riyad. A local Chrome regression test exercised Quran-to-Riyad navigation, checked the resulting book and URL, and forced a page-data failure to verify its console diagnostic.
+Verified the production redirect and the same-origin Quran API response for Riyad. A local Chrome regression test exercised Quran-to-Riyad navigation, checked the resulting book and URL, and forced a page-data failure to verify its console diagnostic, visible retry link, and recovery after the connection returned.
 
 ## 2026-12-07 · Reader release (`31ac182`)
 

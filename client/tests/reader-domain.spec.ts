@@ -34,4 +34,10 @@ test("Quran to Riyad navigation switches documents and page failures identify th
   await clickLocalLink("/bukhari");
   const message = await failure;
   expect(await message.args()[1].jsonValue()).toMatchObject({method:"GET", endpoint:hadith + "/api/v1/pages/bukhari", online:true});
+  const alert = page.getByRole("alert").filter({hasText:"The reader couldn’t load this page."});
+  await expect(alert.getByRole("link", {name:"Try again"})).toBeVisible();
+  blockPage = false;
+  await alert.getByRole("link", {name:"Try again"}).click();
+  await expect(alert).toHaveCount(0);
+  await expect(page.getByRole("button", {name:"Show sections for chapter 1", exact:true})).toBeVisible();
 });

@@ -40,7 +40,7 @@ import {
 import { HttpStatusCode } from "@solidjs/start";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";
 
-import { load, json, type Row } from "../../shared/data";
+import { load, json, ReaderPageNetworkError, type Row } from "../../shared/data";
 const links = [
   ["Quran", "/quran"],
   ["Tafsir", "/quran/tafsir"],
@@ -90,7 +90,7 @@ export function Reader() {
         : path();
   const api = () =>
     "/pages" + (path() === "/" ? "/books" : path()) + loc.search;
-  const [result] = readerResource(api, async (key) => {
+  const [result, { refetch }] = readerResource(api, async (key) => {
     try {
       const source =
         work() ? "/pages" + basePath() + loc.search : key;
@@ -100,7 +100,7 @@ export function Reader() {
           : (await Promise.all([load(key), load(source)]))[1];
       return { data, pageUrl: key.slice("/pages".length), status: 200, error: "" };
     } catch (e: any) {
-      return { data: {} as Row, status: e.status || 503, error: e.message };
+      return { data: {} as Row, status: e.status || 503, error: e.message, retryable: e instanceof ReaderPageNetworkError };
     }
   });
   const data = () => result()?.data || {},
@@ -622,7 +622,13 @@ export function Reader() {
                   <ContentEditor kind="book" id={book()?.id}/>
                   <Show when={result()?.error}>
                     <HttpStatusCode code={result()!.status} />
-                    <p role="alert">{result()?.error}</p>
+                    <p role="alert">{result()?.error}<Show when={result()?.retryable}>{" "}
+                      <a href={loc.pathname + loc.search + loc.hash} target="_self" onClick={event => {
+                        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                        event.preventDefault();
+                        void refetch();
+                      }}>Try again</a>
+                    </Show></p>
                   </Show>
                   <Show when={book() && !selected() && book()}>
                     {(b) => (

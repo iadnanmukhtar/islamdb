@@ -68,6 +68,12 @@ export function accountHeaders(session: NonNullable<ReturnType<typeof auth>>): R
   return headers;
 }
 
+export class ReaderPageNetworkError extends TypeError {
+  constructor(cause: TypeError) {
+    super("The reader couldn’t load this page.", { cause });
+  }
+}
+
 export async function fetchApi(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
@@ -99,6 +105,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
         method, endpoint: window.location.origin + endpoint, page: queryLogUrl(window.location.pathname),
         online: navigator.onLine,
       });
+      throw new ReaderPageNetworkError(error);
     }
     throw error;
   });
@@ -111,6 +118,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     const event = getRequestEvent();
     if (event) event.nativeEvent.context.readerDataFailed = true;
     logFailure("Reader could not reach the API", error, { method });
+    if (path.startsWith("/pages/") && error instanceof TypeError) throw new ReaderPageNetworkError(error);
     throw error;
   }
 }
