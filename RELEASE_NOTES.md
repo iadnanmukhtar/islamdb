@@ -1,18 +1,26 @@
 # Reader release notes
 
-## Unreleased · Reader-owned domain routing
+## Unreleased · Reuse verified deployment builds
+
+The deployment helper keeps one successful `--check` candidate. A subsequent check or deployment with the same revision, settings file and Node/npm versions uses that build and repeats readiness checks. Running the helper directly still builds and verifies a release when no matching candidate exists.
+
+Verified with an isolated Ubuntu deployment fixture. Two checks and activation used the same release directory and performed one set of installs and builds. Changing the settings or Git revision caused a fresh build.
+
+## 2026-12-07 · Reader release (`f1ab415`)
+
+### Reader-owned domain routing
 
 The reader issues temporary cross-domain redirects for Quran and Hadith pages and preserves query strings and browser fragments. Both domains serve their own `/api/v1/`, `/_build/assets/`, service worker and offline page. Previously issued Quran-prefixed API and build URLs remain available. The accompanying [NGINX patch](docs/nginx-reader-host-routing.patch) removes only the four path-based redirects. Requests for build assets appear in the normal access log of the host that served them.
 
 Verified the patch against a copy of the production sites-enabled file. Production-build browser and HTTP tests cover direct requests and in-app navigation, short book aliases, same-origin API reads and writes, lazy-loaded assets and offline recovery.
 
-## Unreleased · Skip abandoned HTML cache claims
+### Skip abandoned HTML cache claims
 
 If the proxy disconnects while an HTML request waits for the local cache writer, the reader skips the claim when it reaches the front of the queue. This avoids starting a render and publication for that request. Builds that already own their cache entry can still finish for other readers. With reader cache timing logs enabled, a slow request skipped this way reports `htmlCache: "disconnected"`.
 
 Verified with a held SQLite writer, a disconnected queued request and a subsequent live request for the same page.
 
-## Unreleased · Cross-domain reader navigation and request errors
+### Cross-domain reader navigation and request errors
 
 Opening a Hadith book such as Riyad from the Quran reader switches to the Hadith site and preserves the query and fragment. Quran and Hadith production pages make API requests on the active origin during navigation. If the browser cannot obtain a response for a reader page request, the console records the method, endpoint, page path and browser online status. Query strings are omitted and private sharing tokens are redacted. When a reader page fetch fails and no cached copy is available, the page shows “The reader couldn’t load this page.” Its **Try again** link retries the current address.
 
