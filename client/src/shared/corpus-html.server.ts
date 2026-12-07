@@ -1,3 +1,4 @@
+import { CacheClaimTrace } from "../../../server/http/cacheClaimTrace";
 import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -20,12 +21,21 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     const url = getRequestURL(event);
     const htmlIdentity = ["html", htmlBuild, url.origin, url.pathname];
     let cachePhase = "bypass";
+    let trace: CacheClaimTrace | undefined;
+    let requestId: string | undefined;
+    let warned = false;
+    const started = performance.now();
+    const connected = () => !res.destroyed && !req.aborted && !req.socket.destroyed;
+    function logTiming(name: string) {
+      requestId ??= randomUUID();
+      console.warn(JSON.stringify({ timestamp: new Date().toISOString(), event: name, requestId,
+        path: url.pathname, elapsedMs: Math.round(performance.now() - started),
+        htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? cachePhase, ...trace?.snapshot() }));
+    }
     if (req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
-      const started = performance.now();
       const timer = setTimeout(() => {
-        console.warn(JSON.stringify({ timestamp: new Date().toISOString(), event: "slow_reader_request",
-          path: url.pathname, elapsedMs: Math.round(performance.now() - started),
-          htmlCache: res.getHeader("X-Reader-HTML-Cache") ?? cachePhase }));
+        warned = true;
+        logTiming("slow_reader_request");
       }, 5000);
       timer.unref();
       const done = () => {
@@ -70,12 +80,16 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
     let rendered = false;
     try {
       cachePhase = "pending";
+      trace = new CacheClaimTrace();
       const cached = await cacheCorpus(
         directory,
         htmlIdentity,
         async () => {
+          trace!.connectedAtBuild = connected();
+          trace!.enter("render");
           event.context.readerBodyTags = new Set<string>();
           ownResult = await render(event);
+          trace!.enter("publish");
           rendered = true;
           if (
             typeof ownResult !== "string" ||
@@ -106,6 +120,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
           res.setHeader("X-Reader-HTML-Cache", result);
         },
         () => [...event.context.readerBodyTags],
+        false, false, trace,
       );
       if (res.getHeader("X-Reader-HTML-Cache") === "miss" && process.env.ISLAMDB_LOG_CACHE_MISSES === "true")
         console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss",
@@ -117,6 +132,9 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
       if (!(error instanceof SkipCache)) throw error;
       if (!res.headersSent) res.removeHeader("X-Reader-HTML-Cache");
       return rendered ? ownResult : render(event);
+    } finally {
+      if (trace && (warned || performance.now() - started >= 5000 || trace.connectedAtBuild === false))
+        logTiming("reader_cache_complete");
     }
   });
 }

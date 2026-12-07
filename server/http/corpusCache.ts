@@ -1,3 +1,4 @@
+import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 // Shared by the API and the server-side HTML renderer. Both processes open the
 // same SQLite file, so editor invalidation fences in-flight renders as well.
 import { createHash, randomUUID } from "node:crypto";
@@ -52,6 +53,7 @@ export async function cacheCorpus<T>(
   dependencies?: (data: T) => string[] | Dependencies,
   reuseUntagged = false,
   editsControlExpiry = false,
+  trace?: CacheClaimTrace,
 ): Promise<T> {
   function describe(data: T): Dependencies {
     const result = dependencies?.(data) ?? [];
@@ -66,6 +68,7 @@ export async function cacheCorpus<T>(
     db = await openCorpus(directory);
     for (;;) {
       const now = Date.now();
+      trace?.enter("sqliteRead");
       const entry = await db.read(
         `SELECT generation,revision,owner,until,
         CASE WHEN owner IS NOT NULL THEN (SELECT COALESCE(MAX(seq),0) FROM corpus_edits) END AS edit,
@@ -79,8 +82,10 @@ export async function cacheCorpus<T>(
         if (entry.body) {
           let value: T;
           try {
+            trace?.enter("decode");
             value = await decodeBody(entry.body);
           } catch {
+            trace?.enter("discard");
             await discardBody(db, key, entry.revision, entry.until);
             continue;
           }
@@ -93,18 +98,22 @@ export async function cacheCorpus<T>(
         }
         const pending = entry.owner && builds.get(entry.owner);
         if (pending && (!dependencies || pending.edit === entry.edit)) {
+          trace?.enter("sharedBuild");
           metric?.("coalesced");
           return pending.data as Promise<T>;
         }
+        trace?.enter("otherBuilder");
         await delay(100);
         continue;
       }
+      trace?.enter("writerQueue");
       const claimed = await db.write(
         `INSERT INTO corpus(key,revision,owner,until)
         SELECT ?,generation,?,CAST(unixepoch('subsec')*1000 AS INTEGER)+60000 FROM reader_state WHERE id=1 AND generation=?
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
         WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner,(SELECT COALESCE(MAX(seq),0) FROM corpus_edits) AS edit`,
         [key, owner, entry.generation, now],
+        trace && (() => trace.enter("sqliteClaim")),
       );
       if (claimed) {
         edit = claimed.edit;

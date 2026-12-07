@@ -1,5 +1,11 @@
 # Reader release notes
 
+## Unreleased · HTML cache wait timings
+
+For eligible HTML reads, the five-second reader warning reports the active cache phase and cumulative milliseconds by phase. Match its `requestId` to `reader_cache_complete` to see where the remaining time went. `writerQueue` measures time before the local writer starts the claim. `sqliteClaim` includes statement execution and SQLite busy retries. `otherBuilder` measures lease polling delays, while `sharedBuild` measures waiting for a build in this process.
+
+`connectedAtBuild` records whether the reader’s HTTP connection was still open when rendering began. A null value means this request had not started a render at the time of the log. Builds starting after disconnect also emit the completion record if they finish inside five seconds.
+
 ## 2026-12-07 · Snappy production snapshot
 
 The `snappy` tag marks commit `b336672`, verified on both the production API and reader. This release restores the December 6 afternoon code from `734063a`, including canonical Hadith browsing, and retains the consolidated production settings layout. MySQL pool options live under `mysql` and connection details under `mysql.connection`. Search batch size and timeout live under `search` and engine credentials under `search.meilisearch`.

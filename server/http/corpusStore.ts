@@ -141,7 +141,10 @@ async function open(directory: string) {
     return {
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
-      write: (sql: string, args: unknown[] = []) => enqueue(() => write(sql, args)),
+      write: (sql: string, args: unknown[] = [], onStart?: () => void) => enqueue(() => {
+        onStart?.();
+        return write(sql, args);
+      }),
       transaction: <T>(work: (execute: typeof write) => Promise<T>) => enqueue(async () => {
         await write("BEGIN IMMEDIATE");
         try {
