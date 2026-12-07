@@ -1,3 +1,4 @@
+import { canonicalHadithPath } from "../../shared/canonical-hadith-routes";
 import { readerBookRedirect } from "./shared/book-redirects.server";
 import { translationChapterRoute } from "../../shared/quran-translation-routes";
 import { queryOriginHeaders } from "./shared/query-origin";
@@ -25,6 +26,8 @@ export default createMiddleware({
     const readRequest = ["GET", "HEAD"].includes(request.method);
     const canonical = readRequest && readerHostRedirect(url);
     if (canonical) return redirect(canonical, 302);
+    if (readRequest && process.env.ISLAMDB_CANONICAL_HADITH !== "true" && canonicalHadithPath(path))
+      return new Response("Page not found", { status: 404, headers: { "Cache-Control": "no-store" } });
     const legacyApi = legacyQuranApiPath(path, readRequest);
     if (legacyApi) return forwardApiRequest(request, legacyApi);
     if (readRequest && (path === "/quran/progress" || path === "/quran/memorization-pages")) {

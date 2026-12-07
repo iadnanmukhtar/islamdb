@@ -2,7 +2,7 @@ import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
-import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
+import { readerHeadings, indexHeadingHref, hasCanonicalContents, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { bookIntro, readingHeading, sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { headingFields, sourceBookFields, textFields } from "./fields.js";
@@ -85,11 +85,8 @@ export async function contents(
     };
   }
   if (owner.alias === "index") {
-    const canonicalHeadings = await canonicalReaderHeadings(alias);
-    if (parts.length) {
-      const code = parts.map(Number).join(".");
-      return {canonicalHref: required(canonicalHeadings.find(h => h.code === code)).href};
-    }
+    if (parts.length) return { canonicalHref: await indexHeadingHref(parts) };
+    const canonicalHeadings = await readerHeadings(owner);
     const chapters = selectCanonicalHeadings(canonicalHeadings);
     const [details] = await rows("SELECT title,title_en,description,size FROM books WHERE id=?", [owner.id]);
     const end = page.offset + page.size;
@@ -139,6 +136,7 @@ export async function contents(
       : {};
     return {
       book: { ...owner, ...details },
+      hasCanonicalContents: await hasCanonicalContents(owner),
       headings,
       introduction: introductions[0] ?? null,
       introductions: introductions.map(({ id, h2, title, title_en }) => ({

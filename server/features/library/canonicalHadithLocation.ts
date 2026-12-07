@@ -1,3 +1,4 @@
+import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import { rows } from "../../db.js";
 import data from "../../../shared/hadith-toc/canonical.json" with { type: "json" };
 
@@ -27,6 +28,7 @@ export function ancestors(id: string) {
 }
 
 export async function attachCanonicalPaths(items: Record<string, any>[]) {
+  if (!canonicalHadithEnabled) return;
   await Promise.all([false, true].map(async virtual => {
     const group = items.filter(item => !!item.virtualId === virtual);
     if (!group.length) return;

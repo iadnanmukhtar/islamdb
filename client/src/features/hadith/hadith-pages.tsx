@@ -236,7 +236,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     disposed = false;
   async function loadRail(chapter?: number) {
     try {
-      const data = await readingOutline(p.initial, chapter);
+      const data = await readingOutline(active(), chapter);
       return { chapter, items: data.items as Row[], failed: false };
     } catch {
       return { chapter, items: [] as Row[], failed: true };

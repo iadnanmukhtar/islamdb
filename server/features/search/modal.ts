@@ -1,3 +1,4 @@
+import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import bookGroups from "../library/services/BookGroups.js";
 import runtime from "../../runtime.js";
@@ -7,7 +8,7 @@ import { initialize } from "../study/studyGateway.js";
 type Book = Record<string, any>;
 export async function modalCatalog() {
   await initialize();
-  const books = runtime.books;
+  const books = canonicalHadithEnabled ? runtime.books : runtime.books.filter(b => b.alias !== "index");
   const tafsir = tafsirModule;
   const groups = bookGroups;
   function commentaries(rows: Book[], kind: string) {

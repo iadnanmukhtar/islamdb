@@ -88,27 +88,27 @@ export async function hadith(alias: string, num: string) {
   const table = owner.virtual ? "hadiths_virtual" : "hadiths";
   const ordinal = item.displayOrdinal ?? item.ordinal;
   const id = item.virtualId ?? item.id;
-  async function neighbor(forward: boolean) {
-    const op = forward ? ">" : "<",
-      order = forward ? "ASC" : "DESC";
-    const [row] = owner.virtual
-      ? await rows(
-          `SELECT num FROM hadiths_virtual WHERE bookId=? AND (num0,ordinal,id) ${op} (?,?,?) ORDER BY num0 ${order},ordinal ${order},id ${order} LIMIT 1`,
-          [owner.id, item.viewNum0, ordinal, id],
-        )
-      : await rows(
-          `SELECT num FROM ${table} WHERE bookId=? AND (ordinal ${op} ? OR (ordinal=? AND id ${op} ?))
-       ORDER BY ordinal ${order},id ${order} LIMIT 1`,
-          [owner.id, ordinal, ordinal, id],
-        );
-    return row
-      ? "/" +
-          encodeURIComponent(owner.alias) +
-          ":" +
-          encodeURIComponent(row.num)
-      : null;
+  const position = owner.virtual
+    ? [owner.id, item.viewNum0, ordinal, id]
+    : [owner.id, ordinal, ordinal, id];
+  function neighborNumber(forward: boolean) {
+    const op = forward ? ">" : "<";
+    const order = forward ? "ASC" : "DESC";
+    const boundary = owner.virtual
+      ? `(num0,ordinal,id) ${op} (?,?,?)`
+      : `(ordinal ${op} ? OR (ordinal=? AND id ${op} ?))`;
+    const sort = owner.virtual ? `num0 ${order},` : "";
+    return `(SELECT num FROM ${table} WHERE bookId=? AND ${boundary}
+      ORDER BY ${sort}ordinal ${order},id ${order} LIMIT 1)`;
   }
-  const [previous, next] = await Promise.all([neighbor(false), neighbor(true)]);
+  const [neighbors] = await rows(
+    `SELECT ${neighborNumber(false)} previousNum, ${neighborNumber(true)} nextNum`,
+    [...position, ...position],
+  );
+  const neighborHref = (number: string | null) => number == null ? null
+    : "/" + encodeURIComponent(owner.alias) + ":" + encodeURIComponent(number);
+  const previous = neighborHref(neighbors.previousNum);
+  const next = neighborHref(neighbors.nextNum);
   if (owner.type !== "hadith")
     return {
       book: owner,

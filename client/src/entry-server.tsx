@@ -14,7 +14,7 @@ const render = createHandler(
   () => (
     <StartServer
       document={(p) => (
-        <html lang="en"
+        <html lang="en" data-canonical-hadith={String(process.env.ISLAMDB_CANONICAL_HADITH === "true")}
           data-site-analytics={process.env.GOOGLE_ANALYTICS_TAG_ID || undefined}
           data-quran-analytics={process.env.QURAN_GOOGLE_ANALYTICS_TAG_ID || undefined}
         >

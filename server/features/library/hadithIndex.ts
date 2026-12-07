@@ -7,11 +7,10 @@ export function indexSourceRows(topics?: string[]) {
   const original = "b.virtual=0 AND b.type='hadith' AND b.hidden=0 AND b.alias<>'index'";
   const filter = (field: string) => topics ? " AND " + field + " IN (" + topics.map(() => "?").join(",") + ")" : "";
   // Start at mapped headings so the planner does not cross-join the two book catalogs.
-  const sql = `SELECT STRAIGHT_JOIN ${fields},m.topic_id topic FROM hadith_toc_canonical m
+  const direct = `SELECT STRAIGHT_JOIN ${fields},m.topic_id topic FROM hadith_toc_canonical m
     JOIN toc t ON t.id=m.toc_id JOIN hadiths h ON h.tocId=t.id AND h.bookId=t.bookId
-    JOIN books b ON b.id=h.bookId WHERE ${original}${filter("m.topic_id")}
-    UNION ALL
-    SELECT bookId,bookOrdinal,alias,entryId,number,sourceOrdinal,topic FROM (
+    JOIN books b ON b.id=h.bookId WHERE ${original}${filter("m.topic_id")}`;
+  const virtual = `SELECT bookId,bookOrdinal,alias,entryId,number,sourceOrdinal,topic FROM (
       SELECT STRAIGHT_JOIN ${fields},vm.topic_id topic,ROW_NUMBER() OVER (
         PARTITION BY h.id ORDER BY vb.ordinal,vb.alias,v.num0,v.ordinal,v.id
       ) preference
@@ -23,7 +22,15 @@ export function indexSourceRows(topics?: string[]) {
       LEFT JOIN hadith_toc_canonical m ON m.toc_id=t.id
       WHERE ${original} AND m.toc_id IS NULL
     ) candidates WHERE preference=1${filter("topic")}`;
-  return {sql, args: topics ? [...topics, ...topics] : []};
+  return {sql: direct + " UNION ALL " + virtual, direct, virtual, args: topics ? [...topics, ...topics] : []};
+}
+
+export async function indexHasEntries(topics: string[]) {
+  const {direct, virtual} = indexSourceRows(topics);
+  // A single direct occurrence proves membership. Only consult the ranked
+  // virtual assignments when the original headings have no matching entry.
+  return (await rows(direct + " LIMIT 1", topics)).length > 0 ||
+    (await rows(virtual + " LIMIT 1", topics)).length > 0;
 }
 
 export async function indexCounts() {

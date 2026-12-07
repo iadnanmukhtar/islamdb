@@ -38,7 +38,7 @@ import {
 import { HttpStatusCode } from "@solidjs/start";
 import { Navigate, useLocation, useNavigate } from "@solidjs/router";
 
-import { load, json, type Row } from "../../shared/data";
+import { load, json, publicReaderPath, type Row } from "../../shared/data";
 const links = [
   ["Quran", "/quran"],
   ["Tafsir", "/quran/tafsir"],
@@ -285,9 +285,8 @@ export function Reader() {
     setAudio("");
     setMessage("");
     const prefetch = () => {
-      void load(key).catch(() => {});
-      for (const target of targets)
-        void load("/pages" + target).catch(() => {});
+      for (const path of [key, ...targets.map(target => "/pages" + target)])
+        if (publicReaderPath(path)) void load(path).catch(() => {});
     };
     if (window.requestIdleCallback) {
       const id = window.requestIdleCallback(prefetch, { timeout: 1500 });

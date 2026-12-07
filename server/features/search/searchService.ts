@@ -1,3 +1,5 @@
+import { canonicalHadithEnabled } from "../../../scripts/config.js";
+import { canonicalHadithPath } from "../../../shared/canonical-hadith-routes.js";
 import { addTiming } from "../../../shared/request-timings.js";
 import { escapeHtml } from "./html.js";
 import * as searchModule from "./catalogSuggestions.js";
@@ -128,6 +130,7 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
     commentaries.some(alias => catalog.get(alias)?.type === "trans");
   const matches = new Map<string, Suggestion>();
   for (const row of generated) {
+    if (!canonicalHadithEnabled && canonicalHadithPath(row.url)) continue;
     if (row.type === "Translation" && scopes.includes("quran") && !allowsTranslations) continue;
     matches.set(row.url, { ...row, fragment: snippet(row.label || "", term, true) });
   }
@@ -278,6 +281,8 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
     if (books.includes("blog") !== books.includes("community"))
       articleScope = books.includes("blog") ? "blog" : "community";
   }
+  if (!canonicalHadithEnabled && !(books.length === 1 && books[0] === "quran" && !commentaries.length))
+    filter.push('(book != "index" OR book NOT EXISTS)');
   return { filter, articleScope, books, commentaries };
 }
 

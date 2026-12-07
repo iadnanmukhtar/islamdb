@@ -1,3 +1,4 @@
+import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import { pipeline } from "node:stream/promises";
 import { bookDownload, epubEdition } from "./bookDownloads.js";
 import sunnahReminder from "./services/SunnahReminder.js";
@@ -14,6 +15,8 @@ import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, can
 
 export const libraryRoutes = Router();
 
+libraryRoutes.use(["/hadith-toc", "/books/:alias/canonical-toc"], (_req, _res, next) =>
+  next(canonicalHadithEnabled ? undefined : new HttpError(404, "Resource not found")));
 libraryRoutes.get("/hadith-toc", (_req, res) => res.json({ topics: canonicalTopics, sources: canonicalSources }));
 libraryRoutes.get("/books/:alias/canonical-toc/reader-outline{/:chapter}", async (req,res) => {
   const {alias,chapter} = req.params;
@@ -31,6 +34,7 @@ libraryRoutes.get("/books/:alias/canonical-toc", async (req, res) =>
 
 libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
   const { alias, format } = req.params;
+  if (!canonicalHadithEnabled && alias.toLowerCase() === "index") throw new HttpError(404, "Book not found");
   if (format !== "epub" && format !== "json") throw new HttpError(404, "Unknown book format");
   const { file, digest, name } = await bookDownload(alias, format);
   try {
@@ -46,7 +50,7 @@ libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
 libraryRoutes.get("/catalog/:collection", async (req, res) => {
   if (!["hadith", "history", "sharh", "tafsir", "translation", "mushaf"].includes(req.params.collection))
     throw new HttpError(404, "Unknown collection");
-  sendPublic(res, await cachedReader(["book-catalog", req.params.collection], () => bookCatalog(req.params.collection)), true);
+  sendPublic(res, await cachedReader(["book-catalog", req.params.collection, ...(req.params.collection === "hadith" && !canonicalHadithEnabled ? ["original-only"] : [])], () => bookCatalog(req.params.collection)), true);
 });
 libraryRoutes.get("/library/:area", async (req, res) => {
   if (!["hadith", "quran"].includes(req.params.area))

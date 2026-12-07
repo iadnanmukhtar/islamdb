@@ -93,6 +93,12 @@ mysql.connectionLimit = positiveInteger(
   mysql.connectionLimit ?? 6,
 );
 
+const features = (settings.features ??= {});
+features.canonicalHadith ??= false;
+if (typeof features.canonicalHadith !== "boolean")
+  throw new Error("Expected a boolean for features.canonicalHadith");
+export const canonicalHadithEnabled: boolean = features.canonicalHadith;
+
 const logging = (settings.logging ??= {});
 for (const [name, fallback] of Object.entries({ memory: true, cacheMisses: false, mcpRequests: true })) {
   logging[name] ??= fallback;

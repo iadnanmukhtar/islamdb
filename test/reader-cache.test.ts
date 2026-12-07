@@ -207,10 +207,10 @@ test("page routes reuse warm API bodies across a canonical reading order change"
   const address = server.address();
   assert.ok(address && typeof address === "object");
   const examples = [
-    ["", "hadith-location-books-hijri-calendar-v7"],
-    ["bukhari:1", "hadith-similar-sections-hijri-calendar-v7"],
+    ["", "hadith-location-books-hijri-calendar-v7" + (settings.features.canonicalHadith ? "" : "-original-catalog")],
+    ["bukhari:1", "hadith-similar-sections-hijri-calendar-v7" + (settings.features.canonicalHadith ? "-canonical-enabled" : "")],
     ["sharh/fath/bukhari:1", "hadith-location-books-hijri-calendar-v7"],
-    ["bukhari/canonical/prayer", "hadith-location-books-" + canonicalTocRevision],
+    ["bukhari/canonical/prayer", "hadith-location-books-" + canonicalTocRevision + (settings.features.canonicalHadith ? "-canonical-enabled" : "")],
     ["quran/tafsir/muyassar/quran:1:1", "tafsir-portable-arabic"],
   ];
   for (const [route, version] of examples) {
@@ -218,6 +218,10 @@ test("page routes reuse warm API bodies across a canonical reading order change"
     const page = {size: parts[1] === "canonical" ? settings.search.itemsPerPage : 25, offset:0};
     await cachedReader(["page", parts, page, undefined], async () => ({route}), version);
     const response: Response = await fetch("http://127.0.0.1:" + address.port + "/pages/" + route);
+    if (!settings.features.canonicalHadith && route.includes("/canonical/")) {
+      assert.equal(response.status, 404);
+      continue;
+    }
     assert.equal(response.status, 200, route);
     assert.deepEqual(await response.json(), {route});
   }

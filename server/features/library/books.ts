@@ -12,7 +12,7 @@ import { tafsirSlug } from "../search/sources.js";
 
 const bookFields =
   "b.id,b.alias,b.type,b.virtual,b.lang,b.shortName,b.shortName_en,b.name,b.name_en,b.authorShortName,b.authorShortName_en,b.properties,b.content_lastmod";
-const visible = "(b.hidden=0 OR b.type='sharh')";
+const visible = "(b.hidden=0 OR b.type='sharh')" + (settings.features.canonicalHadith ? "" : " AND b.alias<>'index'");
 export function catalog(page: Page, type?: string) {
   return list(
     `SELECT ${bookFields} FROM books b WHERE ${visible} ${type ? "AND b.type=?" : ""} ORDER BY b.ordinal,b.id`,

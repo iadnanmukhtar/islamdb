@@ -19,7 +19,7 @@ export async function tafsirPassage(
   const tafsir = tafsirModule;
   const work = await tafsir.resolveTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
-  const headings = await cachedReader(["quran-headings", surah], () => quranHeadings(surah));
+  const headings = await quranHeadings(surah);
   const chapter = headings.find((h) => h.level === 1);
   if (
     !chapter ||

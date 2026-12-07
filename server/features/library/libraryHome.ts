@@ -1,3 +1,4 @@
+import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import bookGroups from "./services/BookGroups.js";
 import tafsirModule from "../quran/services/Tafsir.js";
@@ -11,7 +12,7 @@ import { initialize } from "../study/studyGateway.js";
 
 export async function libraryHome(quran: boolean) {
   const books = await rows(
-    "SELECT id,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0 ORDER BY ordinal,id",
+    "SELECT id,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0" + (canonicalHadithEnabled ? "" : " AND alias<>'index'") + " ORDER BY ordinal,id",
   );
   const groups = bookGroups;
   const select = (aliases: string[]) =>

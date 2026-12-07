@@ -151,3 +151,26 @@ test("contents rails share their title scale, link weight and text inset", async
     expect(Math.abs(titleLeft - filterLeft)).toBeLessThan(1);
   }
 });
+
+test("canonical index shortcut keeps its active heading through sibling navigation and Back", async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const response = await page.goto("/index/1/1");
+  if (response?.status() === 404) {
+    await page.goto("/bukhari?view=canonical");
+    await expect(page.getByRole("navigation", {name: "Contents", exact: true})).toBeVisible();
+    await expect(page.getByRole("tab", {name: "Canonical"})).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-canonical-hadith", "false");
+    return;
+  }
+  const rail = page.getByRole("navigation", {name: "Chapter headings"});
+  const active = rail.locator('[aria-current="location"]');
+  await expect(active).toHaveAttribute("href", "/index/canonical/belief");
+  const sibling = rail.locator('a[href^="/index/canonical/"]:not([aria-current]):not([rel])').last();
+  const href = await sibling.getAttribute("href");
+  expect(href).toBeTruthy();
+  await sibling.click();
+  await expect(page).toHaveURL(url => url.pathname === href);
+  await expect(active).toHaveAttribute("href", href!);
+  await page.goBack();
+  await expect(active).toHaveAttribute("href", "/index/canonical/belief");
+});

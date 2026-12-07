@@ -1,3 +1,5 @@
+import { canonicalHadithPath } from "../../../shared/canonical-hadith-routes.js";
+import { canonicalHadithEnabled } from "../../../scripts/config.js";
 import { canonicalPathRevision, canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { resolveBookRedirect } from "../../../shared/book-redirects.js";
 import { queryRequest } from "../../slowQuery.js";
@@ -27,6 +29,7 @@ readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) => {
 });
 readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) => {
   const { alias, chapter } = req.params;
+  if (!canonicalHadithEnabled && alias.toLowerCase() === "index") throw new HttpError(404, "Book not found");
   const outline = async () => alias === "index"
     ? {items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}
     : hadithOutline(alias, chapter);
@@ -39,6 +42,7 @@ readerRoutes.get("/reader/book-redirect", async (req,res) => {
 });
 readerRoutes.get("/pages{/*path}", async (req, res) => {
   const parts = req.params.path || [];
+  if (!canonicalHadithEnabled && canonicalHadithPath("/" + parts.join("/"))) throw new HttpError(404, "Page not found");
   const canonical = canonicalBookPath("/" + parts.join("/"));
   if (canonical) return res.json({canonicalHref:canonical});
   const bookHeading =
@@ -85,7 +89,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
       )
     )
       throw new HttpError(400, "Unknown collection");
-    sendPublic(res, await cachedReader(["catalog", page, req.query.type], () => catalog(page, String(req.query.type))), true);
+    sendPublic(res, await cachedReader(["catalog", page, req.query.type, ...(!canonicalHadithEnabled && req.query.type === "hadith" ? ["original-only"] : [])], () => catalog(page, String(req.query.type))), true);
     return;
   }
   if (parts[0] === "blog" && parts.length <= 2) {
@@ -144,5 +148,11 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   }
   if ((parts.length === 1 && !parts[0].includes(":")) || (parts[1] === "tafsir" && (parts[3] === "juz" || parts.length === 6)))
     responseVersion += "-book-shortcuts-v2";
-  sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion), true);
+  // Off mode can still serve ordinary warm pages from before the flag existed.
+  // On mode has its own namespace for payloads that require the optional metadata.
+  if (canonicalHadithEnabled && parts[0] && !["quran", "sharh", "books"].includes(parts[0]) && !/^(?:quran|passage):/.test(parts[0]))
+    responseVersion += "-canonical-enabled";
+  if (!canonicalHadithEnabled && (!parts.length || parts[0] === "books")) responseVersion += "-original-catalog";
+  const data = (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion);
+  sendPublic(res, data, true);
 });

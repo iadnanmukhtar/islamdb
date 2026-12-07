@@ -1,3 +1,5 @@
+import { canonicalHadithPath } from "../../../shared/canonical-hadith-routes";
+import { canonicalHadithEnabled } from "./canonical-hadith";
 import { addTiming } from "../../../shared/request-timings";
 import { readerApiPath } from "./reader-api-path";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
@@ -11,7 +13,7 @@ import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
 const readerFreshMs = 5 * 60_000;
 const readerRevision = 12;
-type Cached = { etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
+type Cached = { canonicalHadith?: boolean; etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
   pages!: Table<Cached, string>;
   pageEpoch!: Table<{id: string; revision: number}, string>;
@@ -123,7 +125,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   } finally {
     const elapsed = performance.now() - started;
     addTiming(timings, "api-fetch", elapsed);
-    if (path.split("?")[0].includes("/outline")) addTiming(timings, "outline-fetch", elapsed);
+    if (/(?:^|[/-])outline(?:\/|$)/.test(path.split("?")[0])) addTiming(timings, "outline-fetch", elapsed);
   }
 }
 export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
@@ -163,7 +165,7 @@ function missingVirtualSource(data?: Row) {
   const missing = (item: Row) => item.virtualId != null && !item.sourceAlias;
   return (data.item && missing(data.item)) || data.items?.some(missing);
 }
-function publicReaderPath(path: string) {
+export function publicReaderPath(path: string) {
   const [name, search] = path.split("?", 2);
   if (!/^\/[a-zA-Z0-9_:,./-]+$/.test(name) || name.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(name) || new URLSearchParams(search).has("q")) return false;
   if (/^\/(?:pages\/index|reader\/hadith\/index\/outline)(?:\/|$)/.test(name)) return false;
@@ -178,6 +180,8 @@ export const readerQueryKey = navigationData.key;
 export const flushBrowserReads = new Set<string>();
 export function load(path: string): Promise<Row> {
   path = cleanFlushPath(path);
+  if (!canonicalHadithEnabled() && path.startsWith("/pages/") && canonicalHadithPath(path.slice(6)))
+    return Promise.reject(Object.assign(new Error("Page not found"), { status: 404 }));
   if (!isServer && new URLSearchParams(location.search).has("flush") && publicReaderPath(path))
     flushBrowserReads.add(path);
   if (!publicReaderPath(path)) return readPage(path);
@@ -216,7 +220,9 @@ async function readPage(path: string): Promise<Row> {
     !cached?.data.similar?.some((entry: Row) => !Array.isArray(entry.originalSections)) &&
     !missingVirtualSource(cached?.data) && (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
     (!/^\/pages\/quran\/page\/\d+/.test(path) || cached?.data.words?.[0]?.passageTone != null);
-  const current = currentTafsir && currentShape && cached &&
+  const featureSensitive = cached?.data.book?.type === "hadith" || /^\/(?:catalog\/hadith|pages\/books)(?:[/?]|$)/.test(path);
+  const sameFeatures = !featureSensitive || (cached?.canonicalHadith ?? true) === canonicalHadithEnabled();
+  const current = sameFeatures && currentTafsir && currentShape && cached &&
     (!(bookReader || tafsirPassage || path.startsWith("/pages/sharh/")) ||
       (cached.readerRevision ?? 0) >= (cached.data.book?.virtual ? 8 : 7));
   const reuse = async (validated = false) => {
@@ -256,7 +262,7 @@ async function readPage(path: string): Promise<Row> {
         const now = Date.now();
         await db.pages.put({
           key: path,
-          readerRevision,
+          readerRevision, canonicalHadith: canonicalHadithEnabled(),
           etag: response.etag,
           data: response.data,
           used: now,

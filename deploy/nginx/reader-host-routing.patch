@@ -1,5 +1,5 @@
---- a/sites-available/default
-+++ b/sites-available/default
+--- a/sites-enabled/default
++++ b/sites-enabled/default
 @@ -201,8 +201,4 @@
  #
  server {

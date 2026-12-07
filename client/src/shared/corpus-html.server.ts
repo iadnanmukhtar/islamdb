@@ -19,7 +19,7 @@ export function cacheReaderHtml(render: (event: H3Event) => Promise<any>) {
   return eventHandler(async (event) => {
     const { req, res } = event.node;
     const url = getRequestURL(event);
-    const htmlIdentity = ["html", htmlBuild, url.origin, url.pathname];
+    const htmlIdentity = ["html", htmlBuild, url.origin, url.pathname, process.env.ISLAMDB_CANONICAL_HADITH === "true"];
     let cachePhase = "bypass";
     if (req.method === "GET" && publicPath.test(url.pathname) && !reserved.test(url.pathname)) {
       const started = performance.now();

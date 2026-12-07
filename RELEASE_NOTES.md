@@ -1,5 +1,21 @@
 # Reader release notes
 
+## 2026-12-07 · Heading rails and contents browsing · Unreleased
+
+Canonical Hadith browsing is disabled by default. Set `features.canonicalHadith` in `settings.json` and restart the API and reader to change it. When disabled, the reader hides the Canonical tab and location links, skips canonical heading builds, and returns 404 for direct canonical routes. Original Hadith browsing stays available.
+
+When canonical browsing is enabled, the original Hadith TOC checks whether a Canonical tab is available and loads the full counted outline when that tab is opened. Existing cached pages use their previous outline lookup until refreshed. Canonical reading pages now carry their chapter list and current chapter’s sections from the outline already built for the page. Signed-in refreshes can still request current headings independently.
+
+Numeric Hadith Index shortcuts resolve the taxonomy code and check for a qualifying source entry. They preserve the original-before-virtual assignment rule and return 404 for empty topics. The browser skips idle prefetch for live index pages it cannot cache. Tafsir and Mushaf study outlines share the existing per-surah heading cache.
+
+Local Chrome checks covered Bukhari contents and section 1.1, the Hadith Index and its 1.1 shortcut, Mokhtasar at 33:11, and Mushaf page 2. The index retained all 390 populated headings in the same order with identical counts. The 1.1 shortcut resolved to the same destination in 0.57 seconds versus 3.24 seconds in one local API comparison. These measurements exclude the destination page load.
+
+## 2026-12-07 · Cold Hadith reads and outline timing · Unreleased
+
+A Hadith record now retrieves its previous and next links in one MySQL statement. Both lookups retain their indexed ordering and individual limit. Four forced-fresh local reads, covering regular and virtual books and both ends of Bukhari, each used one fewer pool acquisition. All four serialized responses matched the prior version byte for byte.
+
+The reader's outline timing now includes routes such as Quran study outlines and canonical reader outlines, in addition to ordinary Hadith outlines. These changes await production measurement.
+
 ## 2026-12-07 · Reader SQL load and settings consolidation · Unreleased
 
 ### Reader redirect lookup and request timings
@@ -15,12 +31,6 @@ On an isolated compiled reader, a cold HTML request to `/ibnrajab50/1/1` made th
 Both nginx hosts serve the restart page, stylesheet, logo, and fonts from IslamDB’s static deployment while the reader is offline. The page retries the current URL after 30 seconds or when the visitor selects **Try again now**.
 
 For rollout, run `sudo sh deploy/nginx/install-restart-page.sh` from the release checkout before enabling the updated `deploy/nginx/reader-host-routing.patch` and reloading nginx. An isolated nginx outage test verified HTTP 503, `Retry-After: 30`, `Cache-Control: no-store`, and successful static asset requests on both hosts.
-
-### Quran and Hadith reader host routing
-
-The nginx deployment patch delegates page-domain redirects to the reader. Both domains can serve their own build files and service worker. Cross-domain page redirects use HTTP 302 and preserve the path and query string. Plain HTTP upgrades to HTTPS on the requested host before page routing.
-
-Verified by applying the patch to a copy of the active nginx configuration and running the patched reader virtual hosts on an isolated loopback listener against the production reader upstream. Both redirect directions, the Quran root and privacy page, and direct HTTP 200 responses for a compiled bundle and service worker on both hosts passed. Production rollout is pending.
 
 ### Legacy book and Tafsir shortcuts
 
@@ -56,6 +66,10 @@ The example configuration keeps the MySQL pool at six connections. Testing a lar
 ### Verification
 
 Local forced-fresh reads eliminated two SQL queries for Bukhari 1 and respectively two and three commentary queries for Muyassar 1:1 and 2:4. The complete serialized responses matched the previous revision for all three pages, Ibn Rajab §1.1 and the sampled MCP metadata. The server build and all 48 tests passed. Configuration checks covered the previous and new layouts, environment overrides and the effective MySQL pool options. Production 503 rates and reader latency still need measurement after deployment.
+
+## 2026-12-07 · Quran and Hadith reader host routing · nginx config SHA-256 `4f908328d08e`
+
+Both hosts serve their own build files and service worker. Production checks directly against nginx returned HTTP 200 for `/sw.js` and `/_build/assets/client-Naxfna3C.css` on each host. The reader returned HTTP 302 for `/community?x=1` on the Quran host and `/quran/1/1?x=1` on the Hadith host, preserving the path and query string in both directions.
 
 ## 2026-12-07 · Google Analytics, AdSense, and daily Sunnah reminders · `1d40efb`
 
