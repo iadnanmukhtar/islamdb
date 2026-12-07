@@ -189,3 +189,36 @@ test("a full legacy cache gives new HTML room across repeated API and HTML fills
   for (let id = 0; id < 8; id++) await warm(["html", "current", id]);
   for (let id = 0; id < 96; id++) await warm(["reader-v3", id]);
 });
+
+test("page routes reuse warm API bodies across a canonical reading order change", async t => {
+  const { default: express } = await import("express");
+  const { readerRoutes } = await import("../server/features/reader/routes.js");
+  const { canonicalTocRevision } = await import("../shared/hadith-toc/revision.js");
+  const directory = await mkdtemp(join(tmpdir(), "reader-page-versions-"));
+  const previous = settings.publication.stateDir;
+  settings.publication.stateDir = directory;
+  t.after(async () => { settings.publication.stateDir = previous; await rm(directory, {recursive:true, force:true}); });
+  const app = express();
+  app.use(readerRoutes);
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())));
+  const { once } = await import("node:events");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const examples = [
+    ["", "hadith-location-books-hijri-calendar-v7"],
+    ["bukhari:1", "hadith-similar-sections-hijri-calendar-v7"],
+    ["sharh/fath/bukhari:1", "hadith-location-books-hijri-calendar-v7"],
+    ["bukhari/canonical/prayer", "hadith-location-books-" + canonicalTocRevision],
+    ["quran/tafsir/muyassar/quran:1:1", "tafsir-portable-arabic"],
+  ];
+  for (const [route, version] of examples) {
+    const parts = route ? route.split("/") : [];
+    const page = {size: parts[1] === "canonical" ? settings.search.itemsPerPage : 25, offset:0};
+    await cachedReader(["page", parts, page, undefined], async () => ({route}), version);
+    const response: Response = await fetch("http://127.0.0.1:" + address.port + "/pages/" + route);
+    assert.equal(response.status, 200, route);
+    assert.deepEqual(await response.json(), {route});
+  }
+});

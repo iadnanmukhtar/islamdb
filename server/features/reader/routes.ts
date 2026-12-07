@@ -1,4 +1,4 @@
-import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
+import { canonicalPathRevision, canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { queryRequest } from "../../slowQuery.js";
 import googleAuth from "../account/services/GoogleAuth.js";
 import blogFeed from "../community/services/BlogFeed.js";
@@ -132,7 +132,13 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   if (context && parts[0] === "quran" && parts[1] === "tafsir") context.tafsirRead = true;
   const build = () => reader(parts, page, source);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
-  const responseVersion = parts[0] !== "quran" ? (parts[0].includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
-    : parts[1] === "tafsir" ? "tafsir-portable-arabic" : "public-markdown";
+  let responseVersion = "public-markdown";
+  if (parts[0] === "quran") {
+    if (parts[1] === "tafsir") responseVersion = "tafsir-portable-arabic";
+  } else {
+    const prefix = parts[0]?.includes(":") ? "hadith-similar-sections-" : "hadith-location-books-";
+    const canonicalPage = parts.length === 3 && parts[1] === "canonical";
+    responseVersion = prefix + (canonicalPage ? canonicalTocRevision : canonicalPathRevision);
+  }
   sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion), true);
 });
