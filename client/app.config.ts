@@ -4,6 +4,7 @@ import { build, type Plugin, type Rollup } from "vite";
 import { copyFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { readerBuildId } from "./reader-build";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
 const resolvePackage = createRequire(import.meta.url);
@@ -24,6 +25,12 @@ const stylesheets = [
 const app = defineConfig({
   server: {
     preset: "node-server",
+    // Compatibility for previously served documents and installed workers.
+    publicAssets: [{
+      dir: fileURLToPath(new URL("./.vinxi/build/client/_build/assets/", import.meta.url)),
+      baseURL: "/quran/_build/assets",
+      maxAge: 31536000,
+    }],
     rollupConfig: {
       output: {
         banner: (chunk: Rollup.RenderedChunk) => chunk.isEntry && chunk.fileName === "index.mjs"
@@ -32,6 +39,8 @@ const app = defineConfig({
     },
   },
   vite: {
+    // Resolve lazy JS, CSS and font dependencies from the importing asset's namespace.
+    experimental: { renderBuiltUrl: (_file: string, { type }: { type: "asset" | "public" }) => type === "asset" ? { relative: true } : undefined },
     define: { __READER_STYLESHEETS__: JSON.stringify(stylesheets) },
     server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/settings.json", ...(process.env.ISLAMDB_SETTINGS ? [process.env.ISLAMDB_SETTINGS] : [])] } },
     plugins: [{

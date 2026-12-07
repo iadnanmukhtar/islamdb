@@ -15,16 +15,15 @@ export function siteBrand(path: string) {
   return isQuranPath(path) ? quran : hadith;
 }
 
-export function readerApiPrefix({ hostname, pathname }: Pick<URL, "hostname" | "pathname">) {
-  if (hostname === quran.domain) return "/quran/api/v1";
-  if (hostname === hadith.domain || hostname === "www." + hadith.domain) return "/api/v1";
-  return pathname.startsWith("/quran") ? "/quran/api/v1" : "/api/v1";
-}
+// Shared resources must resolve on either origin, including service-worker and offline loads.
+const servicePath = /^\/(?:api|quran\/(?:api|_build)|quran-library|mcp|static|assets|fonts|_build|_server|\.well-known|@vite|@fs|@id|node_modules)(?:\/|$)/;
+const serviceFile = /^\/(?:mcp-server\/schema\.json|offline|sw\.js|pwa-manifest\.js|(?:manifest|quran)\.webmanifest|icon(?:192|512)\.png|apple-touch-icon(?:-precomposed)?\.png|favicon\.ico|ads\.txt|robots\.txt|feed\.atom|sitemap(?:-[\w-]+)?\.(?:xml|txt))$/;
 
-// Client-side navigation can change the path without going through the edge redirect.
-export function readerPageHost(hostname: string, pathname: string) {
-  if (hostname === quran.domain && !pathname.startsWith("/quran") && pathname !== "/offline")
-    return hadith.domain;
-  if ((hostname === hadith.domain || hostname === "www." + hadith.domain) && /^\/quran(?:[:/]|$)/.test(pathname))
-    return quran.domain;
+export function readerHostRedirect(url: URL) {
+  const { hostname, pathname } = url;
+  if (hostname !== quran.domain && hostname !== hadith.domain && hostname !== "www." + hadith.domain) return;
+  if (servicePath.test(pathname) || serviceFile.test(pathname)) return;
+  const target = isQuranPath(pathname) ? quran.domain : hadith.domain;
+  if (hostname === target || hostname === "www." + target) return;
+  return "https://" + target + pathname + url.search + url.hash;
 }

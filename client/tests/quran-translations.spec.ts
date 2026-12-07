@@ -78,14 +78,14 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
   await page.route("**/api/v1/user-settings", route => route.fulfill({json:{settings:{}}}));
   await page.route("**/api/v1/likes/**", route => route.fulfill({json:{likes:0,liked:false}}));
   await page.route("**/api/v1/login/session", route => route.fulfill({json:{user:{uid:"fixture", name:"Reader"}}}));
-  const rootApiRequests: string[] = [];
+  const prefixedApiRequests: string[] = [];
   page.on("request", request => {
     const path = new URL(request.url()).pathname;
-    if (path.startsWith("/api/")) rootApiRequests.push(path);
+    if (path.startsWith("/quran/api/")) prefixedApiRequests.push(path);
   });
   let saved = "";
   await page.route("**/api/v1/comments/**", route => {
-    expect(new URL(route.request().url()).pathname).toBe("/quran/api/v1/comments/205282");
+    expect(new URL(route.request().url()).pathname).toBe("/api/v1/comments/205282");
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON();
       expect(body.type).toBe("hadith");
@@ -109,7 +109,7 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
   await expect(discussion.locator("article .community-reading-body strong")).toHaveText("Fixture reflection");
   expect(saved).toContain("**Fixture reflection**\n\nClosing line");
   expect(saved).toContain("[Quran 6:82](/quran:6:82)");
-  expect(rootApiRequests).toEqual([]);
+  expect(prefixedApiRequests).toEqual([]);
   await expect(page.locator(".discussion-disclosure")).toHaveCount(1);
 });
 

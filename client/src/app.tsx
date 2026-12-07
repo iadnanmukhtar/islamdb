@@ -4,8 +4,8 @@ import { copyQuranSelection } from "./features/quran/quran-selection-copy";
 import { PageFlush } from "./features/admin/page-flush";
 import { PagePending } from "./shared/page-pending";
 import { useGoogleAnalytics } from "./shared/google-analytics";
-import { readerPageHost, siteBrand } from "./shared/site-brand";
-import { Router, useLocation } from "@solidjs/router";
+import { readerHostRedirect, siteBrand } from "./shared/site-brand";
+import { Router, useBeforeLeave, useLocation } from "@solidjs/router";
 import { FileRoutes } from "@solidjs/start/router";
 import { PageHeadProvider } from "./shared/page-head-provider";
 import { Link, Meta, Title } from "@solidjs/meta";
@@ -54,9 +54,18 @@ import { Shell, Footer } from "./shell/unlocked-shell";
 function SiteHead() {
   const location = useLocation();
   const brand = () => siteBrand(location.pathname);
+  useBeforeLeave(event => {
+    if (event.defaultPrevented || typeof event.to !== "string") return;
+    const target = readerHostRedirect(new URL(event.to, window.location.href));
+    if (!target) return;
+    event.preventDefault();
+    if (event.options?.replace) window.location.replace(target);
+    else window.location.assign(target);
+  });
+  // Also handle browser history navigation, which can arrive as a numeric delta.
   createEffect(() => {
-    const host = readerPageHost(window.location.hostname, location.pathname);
-    if (host) window.location.replace("https://" + host + location.pathname + location.search + location.hash);
+    const target = readerHostRedirect(new URL(location.pathname + location.search + location.hash, window.location.origin));
+    if (target) window.location.replace(target);
   });
   useGoogleAnalytics();
   return <>

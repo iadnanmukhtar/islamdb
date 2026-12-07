@@ -8,7 +8,7 @@ test("Quran to Riyad navigation switches documents and page failures identify th
   await page.context().route("**/*", async route => {
     const url = new URL(route.request().url());
     if (![quran, hadith].includes(url.origin)) return route.abort();
-    if (url.origin === quran && url.pathname.startsWith("/api/v1/")) wrongApi.push(url.pathname);
+    if (url.origin === quran && url.pathname.startsWith("/quran/api/v1/")) wrongApi.push(url.pathname);
     if (blockPage && url.pathname === "/api/v1/pages/bukhari") return route.abort("failed");
     const response = await route.fetch({url: new URL(url.pathname + url.search, baseURL).href, maxRedirects: 0});
     await route.fulfill({response});
@@ -28,7 +28,7 @@ test("Quran to Riyad navigation switches documents and page failures identify th
   await expect(page.locator("h1").first()).toContainText(/Riy[aā]/i);
   expect(wrongApi).toEqual([]);
 
-  await page.waitForFunction(() => Boolean((window as any)._$HY?.completed));
+  await expect(page.locator("#toc-details-toggle")).toHaveAttribute("aria-expanded", "false");
   blockPage = true;
   const failure = page.waitForEvent("console", msg => msg.type() === "error" && msg.text().includes("Reader page request failed"));
   await clickLocalLink("/bukhari");
@@ -40,4 +40,39 @@ test("Quran to Riyad navigation switches documents and page failures identify th
   await alert.getByRole("link", {name:"Try again"}).click();
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole("button", {name:"Show sections for chapter 1", exact:true})).toBeVisible();
+});
+
+test("the reader redirects pages between production hosts and serves shared resources on both", async ({ request }) => {
+  const shell = await request.get("/offline");
+  test.skip(!(await shell.text()).includes("/_build/assets/"), "Production host headers require a built reader");
+  const quran = "quran.islamunlocked.com";
+  const hadith = "hadithunlocked.com";
+  for (const [host, path, target] of [
+    [hadith, "/quran/en-khattab?toc=surahs", "https://" + quran + "/quran/en-khattab?toc=surahs"],
+    ["www." + hadith, "/quran:2:255", "https://" + quran + "/quran:2:255"],
+    [hadith, "/passage:2:255", "https://" + quran + "/passage:2:255"],
+    [quran, "/muslim?book=1", "https://" + hadith + "/muslim?book=1"],
+    [quran, "/", "https://" + hadith + "/"],
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await request.fetch(path, { method, headers: { Host: host }, maxRedirects: 0 });
+      expect(response.status(), host + path).toBe(302);
+      expect(response.headers().location).toBe(target);
+    }
+  }
+  const short = await request.get("/en-khattab?toc=surahs", { headers: { Host: quran }, maxRedirects: 0 });
+  expect(short.status()).toBe(301);
+  expect(new URL(short.headers().location).hostname).toBe(quran);
+  expect(new URL(short.headers().location).pathname).toBe("/quran/en-khattab");
+  for (const host of [quran, hadith]) {
+    for (const path of ["/api/v1/health", "/quran/api/v1/health", "/offline", "/robots.txt", "/quran.webmanifest"]) {
+      const response = await request.get(path, { headers: { Host: host }, maxRedirects: 0 });
+      expect(response.status(), host + path).toBe(200);
+      expect(response.headers().location).toBeUndefined();
+    }
+    const rejected = await request.post("/api/v1/notebook/drive/connect", {
+      headers: { Host: host, Origin: "https://unrelated.example" }, maxRedirects: 0,
+    });
+    expect(rejected.status()).toBe(403);
+  }
 });

@@ -1,3 +1,4 @@
+import { readerHostRedirect } from "./shared/site-brand";
 import { bookRedirectHref } from "./shared/book-redirect";
 import { queryOriginHeaders } from "./shared/query-origin";
 import { forwardProtocol } from "./shared/protocol-proxy";
@@ -38,9 +39,13 @@ export default createMiddleware({
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
         const target = response?.ok ? (await response.json()).path : "";
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
-          return Response.redirect(new URL(bookRedirectHref(target, url.searchParams), url), 301);
+          const canonical = new URL(bookRedirectHref(target, url.searchParams), url);
+          const otherHost = readerHostRedirect(canonical);
+          return Response.redirect(otherHost || canonical, otherHost ? 302 : 301);
         }
       }
+      const otherHost = readerHostRedirect(url);
+      if (otherHost) return Response.redirect(otherHost, 302);
       return;
     }
     const [, prefix, name, ext] = match;

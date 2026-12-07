@@ -1,0 +1,46 @@
+--- a/default
++++ b/default
+@@ -200,10 +200,6 @@
+ # hadithunlocked.com
+ #
+ server {
+-    if ($request_uri ~ ^/quran) {
+-        return           302 https://quran.islamunlocked.com$request_uri;
+-    }
+-
+     # Reject the invalid book alias in public URLs and API page lookups.
+     if ($uri ~* ^/(api/(v1/(pages/)?)?)?hadith([/:]|$)) {
+         return           404;
+@@ -366,10 +362,6 @@
+     ssl_dhparam          /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+ }
+ server {
+-    if ($request_uri ~ ^/quran) {
+-        return           302 https://quran.islamunlocked.com$request_uri;
+-    }
+-
+     # Reject the invalid book alias in public URLs and API page lookups.
+     if ($uri ~* ^/(api/(v1/(pages/)?)?)?hadith([/:]|$)) {
+         return           404;
+@@ -432,10 +424,6 @@
+ # quran.islamunlocked.com
+ #
+ server {
+-    if ($request_uri !~ ^/quran) {
+-        return           302 https://hadithunlocked.com$request_uri;
+-    }
+-
+     server_name          quran.islamunlocked.com;
+     root                 /home/adnanmukhtar/hadithdb/public;
+     access_log           /var/log/nginx/quranunlocked-access.log upstream_timing;
+@@ -721,10 +709,6 @@
+ }
+ 
+ server {
+-    if ($request_uri !~ ^/quran) {
+-        return           302 https://hadithunlocked.com$request_uri;
+-    }
+-
+     if ($host = quran.islamunlocked.com) {
+         return           301 https://$host$request_uri;
+     }                    # managed by Certbot
