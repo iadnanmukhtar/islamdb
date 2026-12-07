@@ -1,6 +1,10 @@
 # Reader release notes
 
-## Unreleased · HTML cache wait timings
+## Unreleased · Reader cache writer queue
+
+Slow reader records include `writer.claim` and `writer.publish` when the request reaches those operations. Each reports the number of local writes ahead at enqueue (`ahead`), queue wait (`waitMs`), and elapsed time occupying the writer (`runMs`, including SQLite lock retries). `blockedByMs` breaks the wait down by the preceding operations that occupied this process’s writer, including claims, publication, and eviction (`trim`). The five-second warning includes work still in progress. For repeated claims, the writer details describe the latest attempt. The existing phase totals still cover every attempt.
+
+## 2026-12-07 · HTML cache wait timings
 
 For eligible HTML reads, the five-second reader warning reports the active cache phase and cumulative milliseconds by phase. Match its `requestId` to `reader_cache_complete` to see where the remaining time went. `writerQueue` measures time before the local writer starts the claim. `sqliteClaim` includes statement execution and SQLite busy retries. `otherBuilder` measures lease polling delays, while `sharedBuild` measures waiting for a build in this process.
 

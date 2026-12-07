@@ -16,7 +16,7 @@ async function decodeBody(body: Buffer) {
 
 function discardBody(db: CorpusStore, key: string, revision: number, until: number) {
   return db.write("DELETE FROM corpus WHERE key=? AND revision=? AND until=? AND owner IS NULL",
-    [key, revision, until]);
+    [key, revision, until], "discard");
 }
 
 type Dependencies = { tags: string[]; needsExpiry: boolean };
@@ -35,13 +35,13 @@ export function corpusKey(identity: unknown[], tagged: boolean) {
 export async function invalidateCorpusTags(directory: string, tags: string[]) {
   if (!tags.length) return;
   await (await openCorpus(directory)).write(
-    "INSERT OR REPLACE INTO corpus_edits(tag) SELECT DISTINCT value FROM json_each(?)", [JSON.stringify(tags)]);
+    "INSERT OR REPLACE INTO corpus_edits(tag) SELECT DISTINCT value FROM json_each(?)", [JSON.stringify(tags)], "invalidate");
 }
 
 export async function invalidateCorpus(directory: string, tag?: string) {
   if (tag) return invalidateCorpusTags(directory, [tag]);
   await (await openCorpus(directory)).write(
-    "UPDATE reader_state SET generation=generation+1 WHERE id=1",
+    "UPDATE reader_state SET generation=generation+1 WHERE id=1", [], "invalidate",
   );
 }
 
@@ -113,7 +113,7 @@ export async function cacheCorpus<T>(
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
         WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner,(SELECT COALESCE(MAX(seq),0) FROM corpus_edits) AS edit`,
         [key, owner, entry.generation, now],
-        trace && (() => trace.enter("sqliteClaim")),
+        "claim", trace,
       );
       if (claimed) {
         edit = claimed.edit;
@@ -132,7 +132,7 @@ export async function cacheCorpus<T>(
     renewal = setTimeout(async () => {
       try {
         await db.write(`UPDATE corpus SET until=CAST(unixepoch('subsec')*1000 AS INTEGER)+60000
-          WHERE key=? AND owner=?`, [key, owner]);
+          WHERE key=? AND owner=?`, [key, owner], "renew");
       } catch (error) {
         logFailure("Reader cache lease renewal failed", error);
       }
@@ -230,14 +230,14 @@ export async function cacheCorpus<T>(
         await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
       }
       return projected > trimThreshold ? trimTarget : undefined;
-    });
+    }, "publish", trace);
     if (target !== undefined) scheduleTrim(db, layer, target);
     return data;
   } catch (error) {
     await db.write("DELETE FROM corpus WHERE key=? AND owner=?", [
       key,
       owner,
-    ]).catch((e) => logFailure("Reader cache cleanup failed", e));
+    ], "cleanup").catch((e) => logFailure("Reader cache cleanup failed", e));
     // If only persistence failed, the generated response is still usable.
     const data = await pending;
     logFailure("Reader disk cache write failed", error);
@@ -291,7 +291,7 @@ function registerLegacy(db: CorpusStore, key: string, layer: CacheLayer, revisio
   return db.write(`INSERT OR IGNORE INTO corpus_retention(key,layer,saved,bytes)
     SELECT key,?,until-?,length(body) FROM corpus
     WHERE key=? AND revision=? AND until=? AND body IS NOT NULL`,
-    [layer, corpusLifetime, key, revision, until]);
+    [layer, corpusLifetime, key, revision, until], "registerLegacy");
 }
 
 const budgetUsage = `SELECT bytes-? AS excess,
@@ -350,7 +350,7 @@ export async function trimCorpusToCapacity(db: CorpusStore, limit: number, write
         FROM ranked WHERE priority<2
       ) DELETE FROM corpus WHERE key IN (SELECT key FROM victims WHERE preceding<?) RETURNING 1`,
         [Date.now(), layer, classifiedThrough, classifiedThrough, current.excess]);
-    });
+    }, "trim");
     emptyBatches = evicted ? 0 : emptyBatches + 1;
   }
 }

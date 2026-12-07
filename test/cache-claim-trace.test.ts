@@ -37,19 +37,28 @@ test("HTML claim tracing separates another owner, the local writer queue and cac
   const cold = ["html", "/bukhari/1/2"];
   let release!: () => void;
   const hold = new Promise<void>(resolve => { release = resolve; });
-  const transaction = db.transaction(async () => hold);
+  const transaction = db.transaction(async () => hold, "trim");
   const pending = read(cold);
   try {
     await waitFor("writerQueue");
     await delay(25);
-    assert.ok(trace.snapshot().phaseMs.writerQueue! >= 20);
+    const waiting = trace.snapshot();
+    assert.ok(waiting.phaseMs.writerQueue! >= 20);
+    assert.equal(waiting.writer.claim.ahead, 1);
+    assert.equal(waiting.writer.claim.runMs, 0);
+    assert.ok(waiting.writer.claim.blockedByMs.trim! >= 20);
   } finally { release(); }
   await transaction;
   assert.equal(await pending, "page");
-  const { phaseMs } = trace.snapshot();
+  const { phaseMs, writer } = trace.snapshot();
+  assert.ok(writer.claim.waitMs >= 20);
+  assert.ok(writer.claim.blockedByMs.trim! >= 20);
+  assert.equal(writer.publish.ahead, 0);
+  assert.deepEqual(writer.publish.blockedByMs, {});
   assert.ok(phaseMs.sqliteClaim !== undefined && phaseMs.sqliteRead !== undefined);
   trace = new CacheClaimTrace();
   assert.equal(await read(cold), "page");
   assert.equal(trace.snapshot().phase, "decode");
+  assert.deepEqual(trace.snapshot().writer, {});
   assert.equal(builds, 2);
 });

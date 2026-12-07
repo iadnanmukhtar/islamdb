@@ -1,3 +1,5 @@
+import { CorpusWriterQueue, type WriterOperation } from "./corpusWriterQueue.js";
+import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 import type sqlite3 from "sqlite3";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
@@ -131,21 +133,14 @@ async function open(directory: string) {
     });
     // All commands on this connection, including single writes, must queue
     // behind a transaction until it commits or rolls back.
-    let lastWrite: Promise<void> = Promise.resolve();
-    function enqueue<T>(work: () => Promise<T>) {
-      const result = lastWrite.then(work);
-      lastWrite = result.then(() => {}, () => {});
-      return result;
-    }
+    const queue = new CorpusWriterQueue();
     const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
     return {
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
-      write: (sql: string, args: unknown[] = [], onStart?: () => void) => enqueue(() => {
-        onStart?.();
-        return write(sql, args);
-      }),
-      transaction: <T>(work: (execute: typeof write) => Promise<T>) => enqueue(async () => {
+      write: (sql: string, args: unknown[] = [], operation: WriterOperation = "statement", trace?: CacheClaimTrace) =>
+        queue.enqueue(operation, () => write(sql, args), trace),
+      transaction: <T>(work: (execute: typeof write) => Promise<T>, operation: WriterOperation = "transaction", trace?: CacheClaimTrace) => queue.enqueue(operation, async () => {
         await write("BEGIN IMMEDIATE");
         try {
           const result = await work(write);
@@ -155,7 +150,7 @@ async function open(directory: string) {
           await write("ROLLBACK").catch(rollbackError => logFailure("Reader cache rollback failed", rollbackError));
           throw error;
         }
-      }),
+      }, trace),
     };
   } catch (err) {
     db.close();

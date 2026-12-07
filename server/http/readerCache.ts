@@ -23,14 +23,14 @@ export async function publishReaderEdit(job: string, tag?: string, gradeDocument
     }
     if (tag) await write("INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?)", [tag]);
     else await write("UPDATE reader_state SET generation=generation+1 WHERE id=1");
-  });
+  }, "publishEdit");
 }
 
 export async function forgetReaderEdit(job: string) {
   await (await openCorpus(directory())).transaction(async write => {
     await write("DELETE FROM reader_grade_jobs WHERE job=?", [job]);
     await write("DELETE FROM corpus_edits WHERE tag=?", ["published:" + job]);
-  });
+  }, "forgetEdit");
 }
 
 export async function pendingGradeDocuments(ids: string[]): Promise<Set<string>> {
