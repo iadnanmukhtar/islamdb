@@ -1,6 +1,7 @@
 import { queryOriginHeaders } from "./shared/query-origin";
 import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
+import { readerHostRedirect } from "./shared/site-brand";
 import { createMiddleware } from "@solidjs/start/middleware";
 import rules from "./shared/crawler-rules.txt?raw";
 
@@ -11,8 +12,11 @@ export default createMiddleware({
     const { request } = event;
     const url = new URL(request.url);
     const path = url.pathname;
+    const readRequest = ["GET", "HEAD"].includes(request.method);
+    const canonical = readRequest && readerHostRedirect(url);
+    if (canonical) return Response.redirect(canonical, 302);
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
-    if (!["GET", "HEAD"].includes(request.method)) return;
+    if (!readRequest) return;
     if (["/quran/review", "/mudhakkir"].includes(path) && url.searchParams.has("help"))
       return Response.redirect(new URL("/help/mudhakkir", url), 301);
     const api = apiOrigin();

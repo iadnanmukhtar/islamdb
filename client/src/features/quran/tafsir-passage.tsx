@@ -74,7 +74,7 @@ function SourceAyah(p: { verse: Row; current: boolean }) {
   return (
     <a href={"/quran:" + p.verse.num} title={"Read Quran " + p.verse.num}
       data-script={edition()} aria-current={p.current ? "location" : undefined}>
-      <bdi dir="ltr">{p.verse.num}</bdi>{" "}<span data-quran-copy={portableAyah(p.verse)}>{text()}</span>{" "}
+      <span data-quran-copy={portableAyah(p.verse)}>{text()}</span>{" "}
       <span class="tafsir-ayah-ending" dir="rtl">{verseScriptEnding(Number(p.verse.numInChapter), edition())}</span>
     </a>
   );

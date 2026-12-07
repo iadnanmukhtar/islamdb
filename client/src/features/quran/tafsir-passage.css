@@ -35,7 +35,7 @@
   margin-inline-start: .35em;
 }
 /* Paint the glyphs above all inline highlight fragments, including those on adjacent lines. */
-.tafsir-source-ayahs a > :is(bdi, span) {
+.tafsir-source-ayahs a > span {
   position: relative;
   z-index: 1;
 }
@@ -46,10 +46,6 @@
 }
 .tafsir-adjacent [rel="next"] {
   margin-inline-start: auto;
-}
-.tafsir-source-ayahs bdi {
-  font: var(--ux-body-weight) .58em/1 var(--ux-font-ui);
-  vertical-align: super;
 }
 .page-body:has(.tafsir-passage-layout) + .site-footer {
   display: none;

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { cacheCorpus, corpusKey, invalidateCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
 import { readerBodyTags } from "../shared/reader-body-tags.js";
-import { bodyIndexScope, bodyOnly } from "../server/features/search/bodyEdit.js";
+import { bodyIndexScope, bodyOnly, bodyTag, isBodyRevision } from "../server/features/search/bodyEdit.js";
 
 test("body edits fence affected HTML and API builds, preserving siblings and old warm entries", async t => {
   const dir = await mkdtemp(join(tmpdir(), "body-edit-"));
@@ -85,4 +85,19 @@ test("an explicit key flush fences a pending render without cooling its sibling"
   const unexpected = async () => assert.fail("unexpected rebuild");
   assert.equal(await read("page", unexpected), "new");
   assert.equal(await read("sibling", unexpected), "untouched");
+});
+
+test("revising one hadith evicts its API and rendered copies while an unrelated page stays warm", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "hadith-revision-"));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const id = "103033";
+  const read = (key: string, report: string, value: string) =>
+    cacheCorpus(dir, [key], async () => value, undefined, () => readerBodyTags({item:{id:report, body:value}}));
+  for (const key of ["page", "virtual-page", "html"]) await read(key, id, "original");
+  await read("other", "42", "warm");
+  const tag = isBodyRevision("item", "hadith.revise") ? bodyTag("item", id) : undefined;
+  await invalidateCorpus(dir, tag);
+  for (const key of ["page", "virtual-page", "html"]) assert.equal(await read(key, id, "revised"), "revised");
+  assert.equal(await read("other", "42", "rebuilt"), "warm");
+  assert.equal(isBodyRevision("item", "hadith.tocId"), false);
 });
