@@ -139,10 +139,10 @@ async function open(directory: string) {
       lastWrite = result.then(() => {}, () => {});
       return result;
     }
-    // A cold HTML page can render directly. Abandon its optional lease before
+    // A cold reader request can build directly. Abandon its optional lease before
     // execution if the writer queue stalls. Once started, SQLite must finish
     // the statement so a successful lease always has an owner to publish it.
-    function tryHtmlLease(sql: string, args: unknown[]): Promise<Entry | undefined | "busy"> {
+    function tryReaderLease(sql: string, args: unknown[]): Promise<Entry | undefined | "busy"> {
       return new Promise((resolve, reject) => {
         let expired = false;
         const timer = setTimeout(() => { expired = true; resolve("busy"); }, 250);
@@ -160,7 +160,7 @@ async function open(directory: string) {
     }
     const write = <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(db, sql, args);
     return {
-      tryHtmlLease,
+      tryReaderLease,
       readRows: <Row>(sql: string, args: unknown[]) => allRows<Row>(reader, sql, args),
       read: <Row = Entry>(sql: string, args: unknown[] = []) => statement<Row>(reader, sql, args),
       write: (sql: string, args: unknown[] = []) => enqueue(() => write(sql, args)),

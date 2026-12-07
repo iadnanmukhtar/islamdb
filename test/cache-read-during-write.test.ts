@@ -23,7 +23,7 @@ test("warm reader pages load while a cold page waits for a SQLite writer", async
   let finish!: () => void;
   const claimedPage = new Promise<void>(resolve => { claimed = resolve; });
   const finishPage = new Promise<void>(resolve => { finish = resolve; });
-  const publishing = cacheCorpus(dir, ["publishing"], async () => {
+  const publishing = cacheCorpus(dir, ["reader-v3", "publishing"], async () => {
     claimed();
     await finishPage;
     return "ready";
@@ -36,7 +36,12 @@ test("warm reader pages load while a cold page waits for a SQLite writer", async
     const locked = cacheCorpus(dir, ["html", "peer-lock"], async () => "rendered", m => lockedMetrics.push(m));
     assert.equal(await Promise.race([locked, delay(1500, "blocked", { ref: false })]), "rendered");
     assert.deepEqual(lockedMetrics, ["busy-bypass"]);
+    const apiMetrics: string[] = [];
+    const api = cacheCorpus(dir, ["reader-v3", "peer-lock"], async () => "api data", m => apiMetrics.push(m));
+    assert.equal(await Promise.race([api, delay(1500, "blocked", { ref: false })]), "api data");
+    assert.deepEqual(apiMetrics, ["busy-bypass"]);
     finish();
+    assert.equal(await Promise.race([publishing, delay(1500, "blocked", { ref: false })]), "ready");
     cold = cacheCorpus(dir, ["cold"], async () => "generated");
     await delay(100);
     const warm = cacheCorpus(dir, ["warm"], async () => assert.fail("unexpected rebuild"));
@@ -65,6 +70,6 @@ test("warm reader pages load while a cold page waits for a SQLite writer", async
   assert.equal(await cacheCorpus(dir, ["html", "blocked-writer"], async () => "new render"), "new render");
   assert.equal(await cacheCorpus(dir, ["html", "blocked-writer"], async () => assert.fail("lost fill")), "new render");
   const unexpected = async () => assert.fail("page rebuilt after temporary writer lock");
-  assert.equal(await cacheCorpus(dir, ["publishing"], unexpected, undefined, () => ["page:1"]), "ready");
+  assert.equal(await cacheCorpus(dir, ["reader-v3", "publishing"], unexpected, undefined, () => ["page:1"]), "ready");
   assert.equal(await cacheCorpus(dir, ["cold"], unexpected), "generated");
 });

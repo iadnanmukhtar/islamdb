@@ -59,6 +59,7 @@ export async function cacheCorpus<T>(
   }
   const key = corpusKey(identity, !!dependencies);
   const layer = identity[0] === "html" ? "html" : "api";
+  const readerRequest = layer === "html" || identity[0] === "reader-v3";
   const owner = randomUUID();
   let db: CorpusStore;
   let edit = 0;
@@ -99,7 +100,7 @@ export async function cacheCorpus<T>(
         await delay(100);
         continue;
       }
-      const claim = layer === "html" ? db.tryHtmlLease : db.write;
+      const claim = readerRequest ? db.tryReaderLease : db.write;
       const claimed = await claim(
         `INSERT INTO corpus(key,revision,owner,until)
         SELECT ?,generation,?,CAST(unixepoch('subsec')*1000 AS INTEGER)+60000 FROM reader_state WHERE id=1 AND generation=?
@@ -171,76 +172,94 @@ export async function cacheCorpus<T>(
     return build();
   });
   builds.set(owner, { edit, data: pending });
+  const publication = publish();
+  if (!readerRequest) return publication;
+  // Allow quick fills to become visible before the next request. A completed
+  // response can leave while its owner finishes a contended disk write.
+  let timer: NodeJS.Timeout | undefined;
   try {
-    const data = await pending;
-    const body = await compress(JSON.stringify(data));
-    const {tags, needsExpiry} = adoptedDependencies ?? describe(data);
-    // Compress before taking the writer lock. Publish the dependencies and
-    // bytes in one commit, conditional on still owning the current generation.
-    const target = await db.transaction(async write => {
-      const current = await write<{bytes:number}>(`SELECT (SELECT bytes FROM corpus_usage WHERE id=1) AS bytes FROM corpus WHERE key=? AND owner=?
-        AND revision=(SELECT generation FROM reader_state WHERE id=1)`, [key, owner]);
-      if (!current) {
-        await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
-        return;
-      }
-      // A legacy adoption replaces a prior body in this same transaction.
-      // Only its net increase counts against the shared budget.
-      const previous = previousUntil === undefined ? undefined : await write<{bytes:number}>(
-        "SELECT length(body) AS bytes FROM corpus WHERE key=? AND until=? AND owner IS NULL",
-        [previousKey, previousUntil]);
-      const projected = current.bytes + body.length - (previous?.bytes ?? 0);
-      const slot = parseInt(key.slice(0, 4), 16);
-      if (projected > trimThreshold && body.length <= capacity) {
-        // The exact digest must have been seen on an earlier fill. A slot
-        // collision can delay admission but can never qualify another key.
-        const first = await write(`INSERT INTO corpus_candidates(slot,key) VALUES(?,?)
-          ON CONFLICT(slot) DO UPDATE SET key=excluded.key
-          WHERE corpus_candidates.key<>excluded.key RETURNING slot`, [slot, key]);
-        if (first) {
-          await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
-          return;
-        }
-      }
-      if (projected > capacity) {
-        await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
-        return body.length > capacity ? undefined : Math.min(trimTarget, capacity - body.length + (previous?.bytes ?? 0));
-      }
-      if (tags.length) {
-        const list = JSON.stringify(tags);
-        const edited = await write(`SELECT 1 FROM json_each(?) t
-          JOIN corpus_edits e ON e.tag=t.value WHERE e.seq>? LIMIT 1`, [list, edit]);
-        if (edited) {
-          await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
-          return;
-        }
-        await write(`INSERT OR IGNORE INTO corpus_dependencies(key,tag)
-          SELECT ?,value FROM json_each(?)`, [key, list]);
-      }
-      await write("UPDATE corpus SET body=?,until=?,owner=NULL WHERE key=?",
-        [body, expires ?? Date.now() + corpusLifetime, key]);
-      await write("INSERT INTO corpus_retention(key,layer,saved,bytes,edit_driven) VALUES(?,?,?,?,?)",
-        [key, layer, Date.now(), body.length, editsControlExpiry && !needsExpiry && tags.length > 0 && expires === undefined ? editDrivenPolicy : 0]);
-      await write("DELETE FROM corpus_candidates WHERE slot=? AND key=?", [slot, key]);
-      if (previousUntil !== undefined) {
-        await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
-      }
-      return projected > trimThreshold ? trimTarget : undefined;
-    });
-    if (target !== undefined) scheduleTrim(db, layer, target);
-    return data;
-  } catch (error) {
-    await db.write("DELETE FROM corpus WHERE key=? AND owner=?", [
-      key,
-      owner,
-    ]).catch((e) => logFailure("Reader cache cleanup failed", e));
-    // If only persistence failed, the generated response is still usable.
-    const data = await pending;
-    logFailure("Reader disk cache write failed", error);
-    return data;
+    const ready = pending.then(
+      data => new Promise<T>(resolve => { timer = setTimeout(() => resolve(data), 250); }),
+      // Release a failed build's lease before callers retry the request.
+      () => publication,
+    );
+    return await Promise.race([publication, ready]);
   } finally {
-    clearTimeout(renewal!);
-    builds.delete(owner);
+    clearTimeout(timer);
+  }
+
+  async function publish() {
+    try {
+      const data = await pending;
+      const body = await compress(JSON.stringify(data));
+      const {tags, needsExpiry} = adoptedDependencies ?? describe(data);
+      // Compress before taking the writer lock. Publish the dependencies and
+      // bytes in one commit, conditional on still owning the current generation.
+      const target = await db.transaction(async write => {
+        const current = await write<{bytes:number}>(`SELECT (SELECT bytes FROM corpus_usage WHERE id=1) AS bytes FROM corpus WHERE key=? AND owner=?
+          AND revision=(SELECT generation FROM reader_state WHERE id=1)`, [key, owner]);
+        if (!current) {
+          await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+          return;
+        }
+        // A legacy adoption replaces a prior body in this same transaction.
+        // Only its net increase counts against the shared budget.
+        const previous = previousUntil === undefined ? undefined : await write<{bytes:number}>(
+          "SELECT length(body) AS bytes FROM corpus WHERE key=? AND until=? AND owner IS NULL",
+          [previousKey, previousUntil]);
+        const projected = current.bytes + body.length - (previous?.bytes ?? 0);
+        const slot = parseInt(key.slice(0, 4), 16);
+        if (projected > trimThreshold && body.length <= capacity) {
+          // The exact digest must have been seen on an earlier fill. A slot
+          // collision can delay admission but can never qualify another key.
+          const first = await write(`INSERT INTO corpus_candidates(slot,key) VALUES(?,?)
+            ON CONFLICT(slot) DO UPDATE SET key=excluded.key
+            WHERE corpus_candidates.key<>excluded.key RETURNING slot`, [slot, key]);
+          if (first) {
+            await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+            return;
+          }
+        }
+        if (projected > capacity) {
+          await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+          return body.length > capacity ? undefined : Math.min(trimTarget, capacity - body.length + (previous?.bytes ?? 0));
+        }
+        if (tags.length) {
+          const list = JSON.stringify(tags);
+          const edited = await write(`SELECT 1 FROM json_each(?) t
+            JOIN corpus_edits e ON e.tag=t.value WHERE e.seq>? LIMIT 1`, [list, edit]);
+          if (edited) {
+            await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+            return;
+          }
+          await write(`INSERT OR IGNORE INTO corpus_dependencies(key,tag)
+            SELECT ?,value FROM json_each(?)`, [key, list]);
+        }
+        await write("UPDATE corpus SET body=?,until=?,owner=NULL WHERE key=?",
+          [body, expires ?? Date.now() + corpusLifetime, key]);
+        await write("INSERT INTO corpus_retention(key,layer,saved,bytes,edit_driven) VALUES(?,?,?,?,?)",
+          [key, layer, Date.now(), body.length, editsControlExpiry && !needsExpiry && tags.length > 0 && expires === undefined ? editDrivenPolicy : 0]);
+        await write("DELETE FROM corpus_candidates WHERE slot=? AND key=?", [slot, key]);
+        if (previousUntil !== undefined) {
+          await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
+        }
+        return projected > trimThreshold ? trimTarget : undefined;
+      });
+      if (target !== undefined) scheduleTrim(db, layer, target);
+      return data;
+    } catch (error) {
+      await db.write("DELETE FROM corpus WHERE key=? AND owner=?", [
+        key,
+        owner,
+      ]).catch((e) => logFailure("Reader cache cleanup failed", e));
+      // If only persistence failed, the generated response is still usable.
+      const data = await pending;
+      logFailure("Reader disk cache write failed", error);
+      return data;
+    } finally {
+      clearTimeout(renewal!);
+      builds.delete(owner);
+    }
   }
 }
 
