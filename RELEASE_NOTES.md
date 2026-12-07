@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2026-12-07 · Stable reader release (`e8ed30e`, tag `stable-2026-12-07`)
+
 ### Following a member subscribes to their new posts
 
 New follows enable email updates for the author’s published notes and articles. Readers can turn off emails for one author or all followed authors in Email preferences and still follow their activity. Existing subscription choices are preserved when Follow is retried.
