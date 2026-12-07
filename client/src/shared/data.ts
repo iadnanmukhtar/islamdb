@@ -158,7 +158,7 @@ function publicReaderPath(path: string) {
   if (/^\/(?:pages\/index|reader\/hadith\/index\/outline)(?:\/|$)/.test(name)) return false;
   if (name.startsWith("/pages/"))
     return !/^\/pages\/(community|blog|settings|bookmarks|notebook|quran\/(review|settings))(?:\/|$)/.test(name);
-  return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
+  return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|translation-contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
 }
 
 const navigationData = query((path: string) => readPage(path), "public-reader");

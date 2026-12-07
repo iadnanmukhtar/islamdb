@@ -2,6 +2,12 @@
 
 ## 2026-12-07 · Reader SQL load and settings consolidation · Unreleased
 
+### Quran translation contents and surah links
+
+Opening a translation at `/quran/:alias` shows its searchable table of contents with Surahs selected and Book details collapsed. Surah links at `/quran/:alias/:surah` redirect to section 1 of the same translation in Quran Study. Direct requests receive HTTP 301 and retain their query string.
+
+Verified locally in Chrome at 390px and 1280px, including the book details disclosure and all 114 surahs. A Playwright regression checks the HTTP redirect, contents links, and navigation from a Study breadcrumb with a non-default translation.
+
 ### Fewer database reads on cold pages
 
 During the December 7 incident, public Hadith and Quran page requests returned HTTP 503 as the API’s MySQL queue and the tafsir read queue filled. This release reduces the database work required when a page must be built.

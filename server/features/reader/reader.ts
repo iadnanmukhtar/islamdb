@@ -1,5 +1,5 @@
 import { tafsirPassage } from "../quran/tafsirPassage.js";
-import { tafsirContents } from "../quran/tafsirContents.js";
+import { commentaryContents } from "../quran/tafsirContents.js";
 import { required, rows, settings, type Page } from "../../db.js";
 import { quranSubdivisions } from "../quran/quranSubdivisions.js";
 import { book, catalog } from "../library/books.js";
@@ -69,7 +69,7 @@ export async function reader(
   }
   if (tafsir && rest.length === 3 && rest.slice(1).every(p => /^\d+$/.test(p)))
     return tafsirEntry(rest[1], rest[2]);
-  if (tafsir && rest.length === 1) return tafsirContents(rest[0]);
+  if (tafsir && rest.length === 1) return commentaryContents(rest[0], "tafsir");
   if (tafsir) return contents(rest[0], rest.slice(1), page, "tafsir");
   if (
     first === "quran" &&

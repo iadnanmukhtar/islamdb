@@ -48,8 +48,9 @@ export function BookDetails(p: {
     async path => json(path) as Promise<Row[]>,
   );
   const death = () => String(p.book.death || "").trim();
-  const era = () => /\b(?:AH|H)\b|هـ/i.test(death()) ? death() : death() + " AH";
-  const englishDeath = () => /^d\./i.test(era()) ? era() : "d. " + era();
+  const translation = () => p.book.type === "trans";
+  const era = () => /\b(?:CE|AH|H)\b|هـ/i.test(death()) ? death() : death() + (translation() ? " CE" : " AH");
+  const englishDeath = () => p.book.translationDeathLabel || (/^d\./i.test(era()) ? era() : "d. " + era());
   const arabicDeath = () => death()
     .replace(/^d\.\s*/i, "")
     .replace(/\b(?:AH|H)\b|هـ/gi, "")
@@ -137,7 +138,7 @@ export function BookDetails(p: {
               <Show when={p.book.author || death()}>
                 <div lang="ar" dir="rtl">
                   <InlineText kind="book" id={p.book.id} field="author"><span innerHTML={html(p.book.author || "")}/></InlineText>
-                  {death() && ` (ت. ${arabicDeath()} هـ)`}
+                  {death() && !translation() && ` (ت. ${arabicDeath()} هـ)`}
                 </div>
               </Show>
               <Show when={publication()}>

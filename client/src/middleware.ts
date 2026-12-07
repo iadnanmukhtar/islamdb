@@ -1,3 +1,4 @@
+import { translationChapterRoute } from "../../shared/quran-translation-routes";
 import { queryOriginHeaders } from "./shared/query-origin";
 import { legacyQuranApiPath } from "./shared/quran-legacy-routes";
 import { forwardApiRequest } from "./shared/versioned-api-proxy";
@@ -41,7 +42,7 @@ export default createMiddleware({
       });
     const match = /^(\/quran)?\/sitemap(?:-([\w-]+))?\.(xml|txt)$/.exec(path);
     if (!match) {
-      if (request.headers.get("accept")?.includes("text/html") &&
+      if ((translationChapterRoute.test(path) || request.headers.get("accept")?.includes("text/html")) &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
           !/^\/(?:quran\/api|api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);

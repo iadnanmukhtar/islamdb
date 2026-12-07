@@ -1,3 +1,4 @@
+import { commentaryContents } from "./tafsirContents.js";
 import tafsirModule from "./services/Tafsir.js";
 import quranNavigationRail from "./services/QuranNavigationRail.js";
 import { cachedReader } from "../../http/readerCache.js";
@@ -9,6 +10,11 @@ import { mushaf, passage } from "./passages.js";
 import { quranResource } from "./quran.js";
 
 export const quranRoutes = Router();
+
+quranRoutes.get("/reader/quran/translation-contents/:alias", async (req, res) => {
+  const { alias } = req.params;
+  sendPublic(res, await cachedReader(["translation-contents", alias], () => commentaryContents(alias, "trans")), true);
+});
 
 quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (req, res) => {
   const tafsir = tafsirModule;

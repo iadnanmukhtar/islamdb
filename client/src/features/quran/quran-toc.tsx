@@ -57,10 +57,12 @@ function orderedChildren(surah: number, section: number, children: Row[]) {
 
 export function createQuranToc(enabled: () => boolean, commentary?: Row, initialMode?: string | null) {
   const LocationBookmark = createLocationBookmarks(enabled);
-  const base = commentary ? "/quran/tafsir/" + encodeURIComponent(commentary.book.slug) : "/quran";
+  const translation = commentary?.book.type === "trans";
+  const base = translation ? "/quran/" + encodeURIComponent(commentary!.book.alias)
+    : commentary ? "/quran/tafsir/" + encodeURIComponent(commentary.book.slug) : "/quran";
   const available = (surah: number) => !commentary?.localSource || !!commentary.ranges[surah];
   function passageHref(surah: number, ayah: number, section: string | number) {
-    if (!commentary) return base + "/" + surah + "/" + section;
+    if (!commentary || translation) return base + "/" + surah + "/" + section;
     const start = ayah || 1;
     const range = commentary.ranges[surah]?.find(([a, b]: number[]) => a <= start && b >= start);
     return base + "/quran:" + surah + ":" + (range ? range[0] + (range[1] > range[0] ? "-" + range[1] : "") : start);
@@ -152,6 +154,7 @@ export function createQuranToc(enabled: () => boolean, commentary?: Row, initial
     if (filtered) setCollapsedMatches(next); else setExpanded(next);
   }
   return {
+    base,
     ready: () => !!data(),
     isFiltered: () => !!needle(),
     view: (): TocView => ({ mode: mode(), filter: filter(), expanded: [...expanded()], collapsedMatches: [...collapsedMatches()] }),

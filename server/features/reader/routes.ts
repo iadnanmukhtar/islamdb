@@ -1,4 +1,6 @@
 import { canonicalPathRevision, canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
+import { translationChapterRoute } from "../../../shared/quran-translation-routes.js";
+import tafsir from "../quran/services/Tafsir.js";
 import { queryRequest } from "../../slowQuery.js";
 import googleAuth from "../account/services/GoogleAuth.js";
 import blogFeed from "../community/services/BlogFeed.js";
@@ -33,7 +35,14 @@ readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
 });
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
-  res.json({path:canonicalBookPath(String(req.query.path || ""))});
+  const path = String(req.query.path || "");
+  const renamed = canonicalBookPath(path);
+  const chapter = (renamed || path).match(translationChapterRoute);
+  if (chapter && Number(chapter[2]) >= 1 && Number(chapter[2]) <= 114 &&
+      tafsir.visibleTranslationsSync().some(book => book.alias === chapter[1])) {
+    return res.json({path: "/quran/" + chapter[1] + "/" + Number(chapter[2]) + "/1"});
+  }
+  res.json({path: renamed});
 });
 readerRoutes.get("/pages{/*path}", async (req, res) => {
   const parts = req.params.path || [];
