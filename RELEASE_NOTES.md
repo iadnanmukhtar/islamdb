@@ -1,8 +1,6 @@
 # Reader release notes
 
-## Unreleased
-
-### Book catalog recovery after a failed admin check
+## 2026-12-07 · Book catalog recovery after a failed admin check · `de9315e`
 
 Opening `/books` could show `Unexpected token '<'` when nginx returned an HTML error page during its admin rate-limit check. If a public reader GET receives an HTML 5xx response with the admin rate-limit hint set, the browser now retries once under the ordinary limit and keeps the user's session. Writes, private endpoints, and permission denials are excluded from the retry. When an unsuccessful reader API response cannot be parsed as JSON, the reader reports the HTTP status.
 
