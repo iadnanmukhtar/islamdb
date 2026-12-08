@@ -18,16 +18,21 @@ function compareDates(a: Book, b: Book) {
 	return sortYear(a) - sortYear(b) || 0;
 }
 
+function translationCentury(book: Book) {
+	return Math.ceil(Number(book.published_year) / 100);
+}
+
 function translationGroups(books: Book[]) {
 	return [20, 21].map(century => ({
 		id: `trans-${century}${century === 21 ? 'st' : 'th'}-century`, scope: 'trans', label: `${century}${century === 21 ? 'st' : 'th'} Century`, ordinal: century,
-		aliases: books.filter(book => Number(book.hidden) !== 1 && Math.ceil(Number(book.published_year) / 100) === century)
+		aliases: books.filter(book => Number(book.hidden) !== 1 && translationCentury(book) === century)
 			.slice().sort((a, b) => compareDates(a, b) || a.alias.localeCompare(b.alias)).map(book => book.alias)
 	})).filter(group => group.aliases.length);
 }
 
-function modernTranslationAliases(groups: {id: string; aliases: string[]}[]) {
-	return groups.find(group => group.id === 'trans-21st-century')?.aliases || [];
+function modernTranslationShelf<T extends Book>(visibleBooks: T[]) {
+	return visibleBooks.filter(book => translationCentury(book) === 21)
+		.sort((a, b) => a.ordinal - b.ordinal || a.id - b.id);
 }
 
 // Group metadata belongs to each books row in properties.searchGroups.
@@ -56,4 +61,4 @@ function expand(values: string[], scope: string, books?: Book[]) {
 	return Array.from(new Set((values || []).flatMap(value => groups.get(value) || [value])));
 }
 
-export default { list, expand, translationGroups, modernTranslationAliases, sortYear, compareDates };
+export default { list, expand, translationGroups, modernTranslationShelf, sortYear, compareDates };

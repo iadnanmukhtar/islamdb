@@ -91,7 +91,7 @@ export async function bookCatalog(collection: string) {
             .englishHighlights(entries)
             .map(b => b.alias)
         : type === "trans"
-          ? groups.modernTranslationAliases(classifications)
+          ? groups.modernTranslationShelf(entries).map(b => b.alias)
           : type === "sharh"
             ? [
                 "bukhari-ibnhajar",

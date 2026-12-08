@@ -28,7 +28,7 @@ export async function latestHomeArticles() {
 
 export async function libraryShelves(quran: boolean) {
   const books = await rows(
-    "SELECT id,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0 ORDER BY ordinal,id",
+    "SELECT id,ordinal,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0 ORDER BY ordinal,id",
   );
   const groups = bookGroups;
   const select = (aliases: string[]) =>
@@ -55,12 +55,7 @@ export async function libraryShelves(quran: boolean) {
       );
     return {
       shelves: [
-        shelf(
-          "Translations",
-          select(
-            groups.modernTranslationAliases(groups.translationGroups(trans)),
-          ),
-        ),
+        shelf("Translations", groups.modernTranslationShelf(trans)),
         shelf("English Tafsirs", tafsir.englishHighlights(tafsirs)),
         shelf(
           "Other",
