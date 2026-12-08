@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2026-12-07 · Stable reader release (`21fac12`, tag `stable-2026-12-07-2`)
+
 ### Filtered Community pages return to the SQL feed
 
 Community tag and category pages again load article previews from MySQL. The earlier concurrency limits, duplicate-request sharing and contributor caching still protect the wall during traffic spikes. Existing Meilisearch card data requires no cleanup for this rollback.
