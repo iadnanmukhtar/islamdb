@@ -414,8 +414,13 @@ async function flushUses(db: CorpusStore) {
   const batch = recentUses.get(db);
   if (!batch) return;
   recentUses.delete(db);
-  await db.write(`UPDATE corpus_retention AS r SET saved=max(saved,j.value)
-    FROM json_each(?) j WHERE r.key=j.key AND r.layer IN ('api','html')`, [JSON.stringify(Object.fromEntries(batch))]);
+  // Start from the touched keys. Starting from the layer index scans the entire
+  // LRU while holding SQLite's shared writer lock on every recency flush.
+  await db.write(`WITH touches AS MATERIALIZED (
+    SELECT r.key,max(r.saved,j.value) AS saved
+    FROM json_each(?) j CROSS JOIN corpus_retention r ON r.key=j.key
+    WHERE r.layer IN ('api','html')
+  ) UPDATE corpus_retention AS r SET saved=t.saved FROM touches t WHERE r.key=t.key`, [JSON.stringify(Object.fromEntries(batch))]);
 }
 
 const budgetUsage = `WITH bounded AS (SELECT bytes-(SELECT bytes FROM corpus_layer_usage WHERE layer='static') AS bytes FROM corpus_usage WHERE id=1)

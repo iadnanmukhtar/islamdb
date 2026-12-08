@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Keep reader cache bookkeeping proportional to recent visits
+
+The shared SQLite writer now updates LRU timestamps by looking up each recently read key directly. The previous query visited both full cache layers for each batch, delaying other cache writes under traffic. In a read-only check against the production database, selecting 32 touched entries completed in 0.36 ms. The previous plan exceeded a 350 ms cutoff. Both production builds and all 57 server and Quran review tests passed locally.
+
+## 2026-12-08 · Nginx restart page (10-second retry)
+
+Both reader domains now present a ten-second automatic retry after an upstream timeout or unavailable connection. The countdown and HTTP `Retry-After` header agree. Chrome verified that a second 503 starts another ten-second countdown and the manual retry still works. The [host patch](docs/nginx-reader-restart-retry.patch) was applied to the active Nginx configuration and error page. After Nginx reloaded, public requests to both homepages returned a 503 with the ten-second countdown and header.
+
+## 2026-12-08 · Reader cache policy release (`618c7af`)
+
 ### Configure reader cache retention in JSON
 
 Operators can edit [the reader cache policy](shared/reader-cache-policy.json) to assign content to LRU, static or daily retention and adjust cache limits, browser revalidation, warmup and offline shell assets. The shipped policy preserves the current assignments, including LRU for random homepage hadith cards and a daily pin for Sunnah of the Day and its linked page. Rebuild and restart the API and reader together after editing the file. Changing an assignment or the pinned translation clears server-side pins once and refills them on demand.

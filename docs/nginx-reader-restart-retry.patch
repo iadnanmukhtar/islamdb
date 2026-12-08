@@ -1,0 +1,36 @@
+--- a/var/www/islamdb-public/html/_app_restarting.html
++++ b/var/www/islamdb-public/html/_app_restarting.html
+@@ -109,7 +109,7 @@
+     <h1>We’ll be right back</h1>
+     <p>The site is restarting to apply an update. This usually takes only a few moments.</p>
+     <div class="retry" role="status" aria-live="polite">
+-      Retrying in <span id="retry-seconds">30</span> seconds…
++      Retrying in <span id="retry-seconds">10</span> seconds…
+     </div>
+     <button type="button" id="retry-now">Try again now</button>
+     <noscript><p>Please refresh this page in a few moments.</p></noscript>
+@@ -118,7 +118,7 @@
+   <script>
+     (function () {
+-      var remaining = 30;
+       var seconds = document.getElementById('retry-seconds');
++      var remaining = Number(seconds.textContent);
+       var button = document.getElementById('retry-now');
+       var retryStarted = false;
+       var timer;
+--- a/etc/nginx/sites-enabled/default
++++ b/etc/nginx/sites-enabled/default
+@@ -263,5 +263,5 @@
+         root /var/www/islamdb-public;
+         internal;
+-        add_header       Retry-After "30" always;
++        add_header       Retry-After "10" always;
+         add_header       Cache-Control "no-store" always;
+     }
+@@ -478,5 +478,5 @@
+         root /var/www/islamdb-public;
+         internal;
+-        add_header       Retry-After "30" always;
++        add_header       Retry-After "10" always;
+         add_header       Cache-Control "no-store" always;
+     }
