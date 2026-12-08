@@ -24,13 +24,13 @@
     "@appthreat/sqlite3": "8.0.2",
     "@hadithdb/quran-review-core": "file:packages/quran-review-core",
     "@open-spaced-repetition/binding": "0.5.0",
-    "adm-zip": "0.6.0",
-    "axios": "1.19.0",
+    "adm-zip": "0.6.1",
+    "axios": "1.22.0",
     "cheerio": "1.0.0-rc.12",
     "cookie-parser": "1.4.7",
     "cors": "^2.8.6",
     "debug": "4.3.5",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "dotenv": "16.4.5",
     "express": "^5.3.0",
     "express-rate-limit": "7.3.1",
@@ -38,9 +38,9 @@
     "google-auth-library": "9.15.1",
     "highlight.js": "11.12.0",
     "http-errors": "2.0.0",
-    "js-yaml": "3.15.1",
+    "js-yaml": "3.15.3",
     "jsdom": "27.4.0",
-    "markdown-it": "14.3.0",
+    "markdown-it": "14.3.3",
     "markdown-it-deflist": "4.0.0",
     "markdown-it-emoji": "3.1.0",
     "markdown-it-footnote": "4.0.0",
@@ -51,8 +51,8 @@
     "mysql": "2.18.1",
     "mysql2": "^3.24.6",
     "newrelic": "14.3.7",
-    "nodemailer": "9.0.5",
-    "sharp": "0.34.5",
+    "nodemailer": "10.6.4",
+    "sharp": "0.35.6",
     "stripe": "22.5.0",
     "ts-fsrs": "5.4.1",
     "yazl": "3.3.1"
@@ -69,7 +69,6 @@
     "@types/markdown-it": "^14.2.0",
     "@types/mysql": "^2.15.28",
     "@types/node": "^26.6.11",
-    "@types/nodemailer": "^8.0.2",
     "@types/yazl": "3.3.1",
     "playwright": "^1.65.1",
     "tsx": "^4.23.15",
@@ -80,7 +79,12 @@
     "#newrelic": "./scripts/newrelic.cjs"
   },
   "allowScripts": {
-    "@appthreat/sqlite3@8.0.2": true
+    "@appthreat/sqlite3@8.0.2": true,
+    "@newrelic/fn-inspect@5.1.0": true,
+    "@newrelic/native-metrics@13.1.0": true,
+    "esbuild@0.28.2": true,
+    "protobufjs": false,
+    "fsevents": false
   },
   "overrides": {
     "gaxios@6.7.1": {

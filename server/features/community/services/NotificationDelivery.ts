@@ -1,14 +1,13 @@
-import type { Transporter } from "nodemailer";
-import type Mail from "nodemailer/lib/mailer/index.js";
+import type { SendMailOptions, Transporter } from "nodemailer";
+import MimeNode from "nodemailer/lib/mime-node";
 import Preferences from "./NotificationPreferences.js";
-import addressparser from "nodemailer/lib/addressparser/index.js";
 import runtime from "../../../runtime.js";
 
-function recipients(to: Mail.Options["to"]) {
-  const values = Array.isArray(to) ? to : [to];
-  return [...new Set(values.flatMap(value => typeof value === 'object' && value?.address ? [value.address] : addressparser(String(value || ''), {flatten:true}).map(item => item.address)).filter(Boolean).map(email => email.trim().toLowerCase()))];
+function recipients(to: SendMailOptions["to"]) {
+  const envelope = new MimeNode().setHeader("To", to).getEnvelope();
+  return [...new Set(envelope.to.map(email => email.trim().toLowerCase()))];
 }
-async function send(transport: Transporter, message: Mail.Options & {notificationCategory: keyof typeof Preferences.categories; html: string; text: string}) {
+async function send(transport: Transporter, message: SendMailOptions & {notificationCategory: keyof typeof Preferences.categories; html: string; text: string}) {
   const {notificationCategory: category, ...mail} = message;
   if (!Object.hasOwn(Preferences.categories, category)) throw new Error('Missing email notification category');
   const results = [];
