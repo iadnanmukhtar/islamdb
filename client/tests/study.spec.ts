@@ -783,9 +783,10 @@ test("inline similar cards stay collapsed and can be reopened without a lookup",
   const toggle = section.locator(":scope > details > summary");
   const cards = section.locator(".hadith-similar-record");
   await expect(page).toHaveURL(/ahmad:14484$/);
+  await expect.poll(() => inlineResponses).toBeGreaterThan(0);
+  await expect(toggle).toHaveAttribute("aria-disabled", "false");
   await expect(section.locator(":scope > details")).toHaveJSProperty("open", false);
   await expect(cards).toHaveCount(0);
-  expect(inlineResponses).toBeGreaterThan(0);
   for (const count of [report.similar.length, 0, report.similar.length]) {
     await toggle.click();
     await expect(cards).toHaveCount(count);

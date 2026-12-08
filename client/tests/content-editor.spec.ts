@@ -504,7 +504,7 @@ for (const width of [390, 1440]) {
     await expect(record.locator('[title="Mark as similar"]')).toBeAttached();
     await choose("Remove association");
     await expect(section.locator(".hadith-similar-record")).toHaveCount(0);
-    await section.locator("h2 .admin-action-toggle").first().click();
+    await section.getByRole("button", {name:"Similar Hadiths actions", exact:true}).click();
     await section.getByRole("button",{name:"Add similar hadith"}).click();
     const picker = page.getByRole("dialog",{name:"Add similar hadith"});
     await picker.getByRole("searchbox").fill("matching text");
