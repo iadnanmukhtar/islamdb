@@ -1,4 +1,4 @@
-import policy from "../../shared/reader-cache-policy.json" with { type: "json" };
+import policy from "../../shared/cache-policy/reader-cache-policy.json" with { type: "json" };
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Parameters<typeof precacheAndRoute>[0] };
 import {
   precacheAndRoute,

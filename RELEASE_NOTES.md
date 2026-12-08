@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Build the API and reader from the relocated cache policy
+
+Both builds now read [the policy in its new directory](shared/cache-policy/reader-cache-policy.json), including when bundling the offline service worker. Verified both production builds, the API startup import, and the reader type check locally. The active cache settings match the original file.
+
 ### Keep reader cache bookkeeping proportional to recent visits
 
 The shared SQLite writer now updates LRU timestamps by looking up each recently read key directly. The previous query visited both full cache layers for each batch, delaying other cache writes under traffic. In a read-only check against the production database, selecting 32 touched entries completed in 0.36 ms. The previous plan exceeded a 350 ms cutoff. Both production builds and all 57 server and Quran review tests passed locally.
@@ -14,7 +18,7 @@ Both reader domains now present a ten-second automatic retry after an upstream t
 
 ### Configure reader cache retention in JSON
 
-Operators can edit [the reader cache policy](shared/reader-cache-policy.json) to assign content to LRU, static or daily retention and adjust cache limits, browser revalidation, warmup and offline shell assets. The shipped policy preserves the current assignments, including LRU for random homepage hadith cards and a daily pin for Sunnah of the Day and its linked page. Rebuild and restart the API and reader together after editing the file. Changing an assignment or the pinned translation clears server-side pins once and refills them on demand.
+Operators can edit [the reader cache policy](shared/cache-policy/reader-cache-policy.json) to assign content to LRU, static or daily retention and adjust cache limits, browser revalidation, warmup and offline shell assets. The shipped policy preserves the current assignments, including LRU for random homepage hadith cards and a daily pin for Sunnah of the Day and its linked page. Rebuild and restart the API and reader together after editing the file. Changing an assignment or the pinned translation clears server-side pins once and refills them on demand.
 
 Verified against the same isolated SQLite store across two starts. A book outline survived forced expiry under the shipped policy. Changing only the JSON moved the outline to LRU, removed its old pin, applied a two-hour lifetime and rebuilt the expired response.
 

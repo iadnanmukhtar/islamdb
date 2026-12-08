@@ -1,4 +1,4 @@
-import policy from "./reader-cache-policy.json" with { type: "json" };
+import policy from "./cache-policy/reader-cache-policy.json" with { type: "json" };
 
 export const readerCachePolicy = policy;
 type Content = keyof typeof policy.contentBuckets;
