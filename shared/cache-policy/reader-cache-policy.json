@@ -1,0 +1,129 @@
+{
+  "buckets": {
+    "lru": {
+      "capacityMiB": 8192,
+      "lifetimeHours": 72,
+      "browserMaxEntries": 5000
+    },
+    "static": {
+      "description": "Retain until source invalidation, explicit flush, or replacement by a new response version."
+    },
+    "daily": {
+      "description": "Pin the shared Sunnah of the Day and its linked hadith. A manual reminder choice is private to the reader."
+    }
+  },
+  "contentBuckets": {
+    "bookContentsAndOutlines": "static",
+    "bookListingsAndMetadata": "static",
+    "hadithHomepageShelves": "static",
+    "quranLandingPage": "static",
+    "quranNavigationAndDivisions": "static",
+    "mushafPages": "static",
+    "defaultMushafTranslationAyahs": "static",
+    "homepageRandomHadithCards": "lru",
+    "sunnahOfTheDayAndLinkedHadith": "daily"
+  },
+  "pinnedTranslationAlias": "en-khattab",
+  "browser": {
+    "revalidateAfterMinutes": 5,
+    "tajwidFreshHours": 24,
+    "warmPaths": [
+      "/reader/quran/drawer", "/reader/quran/contents", "/reader/quran/navigation",
+      "/library/shelves", "/library/quran"
+    ],
+    "warmCatalogs": ["mushaf", "tafsir", "translation", "hadith", "sharh", "history"],
+    "shell": {
+      "description": "The header, footer and hamburger menu ship in the versioned application assets.",
+      "offlinePage": "/offline",
+      "assetGlobs": [
+        "_build/**/*.{js,css,woff2}", "icon*.png", "static/css/*.css",
+        "static/vendor/bootstrap.min.css", "static/fonts/**/*.woff2", "static/img/*.svg",
+        "static/img/bookbinding-grain.webp", "static/img/quran/mudhakkir.svg", "*.webmanifest",
+        "static/img/pwa/quran-*.png", "static/img/*apple-touch-icon.png"
+      ]
+    }
+  },
+  "sitePolicy": {
+    "defaultProfile": "bypass",
+    "admission": {
+      "fillMethod": "GET",
+      "fillStatus": 200,
+      "bypass": ["personalized", "capabilityToken", "setsCookie", "editorFresh", "flush", "diagnosticTrace", "unrecognizedVariant"],
+      "documentBypassHeaders": ["Cookie", "Authorization", "X-Server-Function"]
+    },
+    "profiles": {
+      "immutableAsset": {
+        "browser": "http-immutable-1y",
+        "server": "none",
+        "categories": [
+          "fingerprintedBuildAssets"
+        ]
+      },
+      "immutableCorpus": {
+        "browser": "http-immutable-1y",
+        "server": "immutable",
+        "identity": "contentDigestInUrl",
+        "categories": [
+          "canonicalArabicAyahText", "publishedQuranEditionObjects"
+        ]
+      },
+      "mutableAsset": {
+        "browser": "http-revalidate",
+        "server": "none",
+        "categories": [
+          "stableUrlAssetsAndOfflineShell", "editionManifests", "publicServiceMetadata"
+        ]
+      },
+      "bookExport": {
+        "browser": "http-revalidate",
+        "server": "static-artifact",
+        "categories": [
+          "generatedBookJsonAndEpub"
+        ]
+      },
+      "referenceDocument": {
+        "browser": "http-private-revalidate",
+        "server": "static",
+        "categories": [
+          "anonymousHelpLegalAboutAndMcpDocumentation"
+        ]
+      },
+      "readerData": {
+        "browser": "reader-store",
+        "server": "lru",
+        "categories": [
+          "hadithHistoryAndSharhPassages", "quranPassageReaderData", "translationAndTafsirReaderData",
+          "mushafSheetsAndPageBatches", "readerCatalogsAndOutlines", "tajwidSegments"
+        ]
+      },
+      "readerDocument": {
+        "browser": "http-private-revalidate",
+        "server": "lru",
+        "categories": [
+          "hadithHistoryAndSharhHtml", "quranAndMushafHtml", "translationAndTafsirHtml",
+          "libraryCatalogHtml", "epubViewerHtml"
+        ]
+      },
+      "publicLookup": {
+        "browser": "http-revalidate",
+        "server": "lru",
+        "categories": [
+          "currentScriptPassagesAndEditionParts", "wordMorphologyAndStudyLookups", "translationComparisonsAndPrintRanges",
+          "similarPassagesAndRelationships", "publicAudioMetadata", "searchFilterCatalogAndTocTaxonomy"
+        ]
+      },
+      "bypass": {
+        "browser": "no-store",
+        "server": "none",
+        "categories": [
+          "randomSelectionAndLiveHomepage", "searchQueriesAndSuggestions", "communityAndBlog",
+          "accessControlledMedia", "accountAndPersonalStudy", "editorAndAdmin",
+          "paymentsAndWebhooks", "mcpProtocolAndHealth", "publicationFeedsAndSitemaps",
+          "announcementsAndExternalStreams", "redirectsAndRequestSpecificNavigation"
+        ]
+      }
+    },
+    "readerRetentionOverrides": "contentBuckets"
+  },
+  "fallback": "Other cacheable public reader data and HTML use LRU. The Hadith homepage draws a new reminder per visit and loads current articles. Private, editor-fresh and ineligible requests bypass shared caching."
+}
