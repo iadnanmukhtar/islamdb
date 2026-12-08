@@ -807,7 +807,7 @@ for (const width of [390, 1280]) {
     const section = page.locator("#similar");
     const button = section.locator(":scope > details > summary");
     const cards = section.locator(".hadith-similar-record");
-    await expect(button).toBeEnabled();
+    await expect(button).toHaveAttribute("aria-disabled", "false");
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     await button.scrollIntoViewIfNeeded();
     const buttonTop = () => button.evaluate(el => el.getBoundingClientRect().top);
@@ -835,7 +835,7 @@ test("similar hadiths load on selection, retry a failure and reuse the opened re
   await page.goto("/ahmad:14484");
   const section = page.locator("#similar");
   const button = section.locator(":scope > details > summary");
-  await expect(button).toBeEnabled();
+  await expect(button).toHaveAttribute("aria-disabled", "false");
   await expect(section.locator(":scope > details")).toHaveJSProperty("open", false);
   await expect(section.locator(".hadith-similar-record")).toHaveCount(0);
   expect(requests).toBe(0);
