@@ -45,7 +45,14 @@ async function page(q: (sql: string, values?: (string | number)[]) => Promise<Ro
     return null;
   }
   const {scope,kind,user,author,cursor,offset=0}=options;
-  const key=scopeKey(options),params: string[]=[],where=[visibility(scope)];
+  const key=scopeKey(options),params: string[]=[];
+  // Taxonomy filters select posts exclusively. Check publication status and
+  // taxonomy on the same row without planning unrelated activity sources.
+  const where = options.category || options.tag ? [
+    "a.source='post' AND EXISTS(SELECT 1 FROM community_posts p WHERE p.id=a.source_id AND " +
+    (scope === 'mine' ? "p.status<>'deleted'" : "p.status='published'") +
+    ' AND ' + communityFeedFilters.predicate(options, scope, params) + ')'
+  ] : [visibility(scope)];
   where.push(communityVisibility.predicate('a.source','a.source_id','a.actor_uid',user?.uid,params));
   if(scope==='mine'){where.push('a.actor_uid=?');params.push(user!.uid);}
   if(scope==='following'){where.push('EXISTS(SELECT 1 FROM community_follows f WHERE f.author_uid=a.actor_uid AND f.follower_uid=?)');params.push(user!.uid);}
@@ -54,7 +61,6 @@ async function page(q: (sql: string, values?: (string | number)[]) => Promise<Ro
   else if(kind==='hidden')where.push(scope==='mine'?"((a.source='post' AND EXISTS(SELECT 1 FROM community_posts p WHERE p.id=a.source_id AND p.status='private')) OR "+communityVisibility.hiddenPredicate('a.source','a.source_id')+")":'1=0');
   else if(kind!=='all'){where.push('a.kind=?');params.push(kind);}
   if(kind==='note')where.push("a.source='post' AND NOT EXISTS (SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=a.source_id)");
-  if(options.category || options.tag) where.push("a.source='post' AND EXISTS(SELECT 1 FROM community_posts p WHERE p.id=a.source_id AND " + communityFeedFilters.predicate(options, scope, params) + ')');
   if(cursor){const c=decode(cursor,key);where.push('(a.activity_at<? OR (a.activity_at=? AND a.id<?))');params.push(c.t,c.t,c.i);}
   // OFFSET is a bounded compatibility path for existing API clients; the UI uses cursors.
   const rows=await q(`SELECT a.id,a.source,a.source_id,a.activity_at,DATE_FORMAT(a.activity_at,'%Y-%m-%d %H:%i:%s.%f') AS raw_time FROM community_activity a

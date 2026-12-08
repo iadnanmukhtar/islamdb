@@ -17,6 +17,9 @@ Disallow: /quran/api$
 Disallow: /quran/api/
 Disallow: /quran/corpus
 Disallow: /quran-corpus
+# Tag links on a filtered wall can generate combinations of the same articles.
+Disallow: /community?*tag=
+Disallow: /community/?*tag=
 Disallow: /blog-comments/
 Disallow: /bookmarks
 Disallow: /quran/bookmarks

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Community tag traffic leaves capacity for other pages
+
+The reader admits up to four simultaneous tag- or category-filtered Community wall renders per process. Excess requests receive an immediate 503 with a five-second retry hint. At the API, equivalent anonymous filters share an in-progress feed read, and up to four distinct anonymous filtered wall reads run at once. The anonymous contributor ranking refreshes every 15 seconds on demand. Signed-in contributor and feed reads retain their own account state. Crawler rules now discourage traversal of wall tag combinations.
+
+Filtered activity queries check the article and its visibility directly. Public feed reads omit the private draft columns. MySQL reported two query blocks for a tag lookup, down from 19. Compared 20 indexed pages across Everyone, Following and Mine, including multiple tags, category filters and cursors. The populated sample feed and contributor list matched their previous JSON responses.
+
+Verified with 24 simultaneous distinct filtered URLs against an isolated reader and delayed API fixture. Four pages rendered and 20 received retry responses before requesting feed or contributor data. An unfiltered wall loaded during the burst, and filtered requests resumed afterward. Checked duplicate-read sharing, failure recovery, contributor expiry and account isolation. All five Community wall browser tests and both TypeScript checks passed.
+
 ## 2026-12-07 · Stable reader release (`e8ed30e`, tag `stable-2026-12-07`)
 
 ### Following a member subscribes to their new posts

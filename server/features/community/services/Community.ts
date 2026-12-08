@@ -1,3 +1,4 @@
+import { communityFilterConcurrency, communityFiltersBusy } from "../../../../shared/community-filter-capacity.js";
 import communityName from "./CommunityName.js";
 import crypto from "crypto";
 import createError from "http-errors";
@@ -346,8 +347,9 @@ async function deletePost(user: Member, postId: ActivityId, version: number) {
   await blogPageCache.invalidate();
   await postChanged(id(postId));
 }
+type FeedResult = Awaited<ReturnType<typeof loadFeed>>;
+const filteredReads = new Map<string, Promise<FeedResult>>();
 async function feed(options:FeedOptions = {}, user:Member|null|undefined = null) {
-  await ensure();
   const scope = ['everyone', 'following', 'mine'].includes(options.scope || '') ? options.scope! : 'everyone';
   const filters = communityFeedFilters.normalize(options);
   const kind = filters.category || filters.tag ? 'article' : ['all', 'article', 'note', 'comment', 'like', 'draft', 'hidden'].includes(options.kind || '') ? options.kind! : 'all';
@@ -356,6 +358,20 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
   const offset = Number(options.offset || 0);
   if (!Number.isSafeInteger(offset) || offset < 0 || (offset > 10000 && !options.cursor)) throw createError(400, 'Invalid page.');
   if (options.author && (typeof options.author !== 'string' || !/^[a-z0-9_.-]{3,40}$/.test(options.author))) throw createError(400, 'Invalid author handle.');
+  const load = () => loadFeed(options, user, scope, kind, offset, filters);
+  if (user || scope !== 'everyone' || options.author || !(filters.tag || filters.category)) return load();
+  const key = JSON.stringify([filters.category, filters.tag, offset, options.cursor]);
+  const pending = filteredReads.get(key);
+  if (pending) return pending;
+  if (filteredReads.size >= communityFilterConcurrency) throw createError(503, communityFiltersBusy);
+  const reading = load();
+  filteredReads.set(key, reading);
+  try { return await reading; }
+  finally { filteredReads.delete(key); }
+}
+async function loadFeed(options: FeedOptions, user: Member | null | undefined, scope: string,
+  kind: string, offset: number, filters: ReturnType<typeof communityFeedFilters.normalize>) {
+  await ensure();
   if (options.author) options = {...options, author:await canonicalHandle(options.author)};
   const author = options.author ? (await sql<AuthorRow>('SELECT uid, profile_visibility FROM community_authors WHERE handle=?', [options.author]))[0] : null;
   if (options.author) communityProfileVisibility.check(author, user);
@@ -373,7 +389,9 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
   if (filters.category || filters.tag) where += ' AND ' + communityFeedFilters.predicate(filters, scope, params);
   if (kind === 'note') where += ' AND NOT EXISTS (SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=p.id)';
   if (selection?.post?.length) { where += ' AND p.id IN (?)'; params.push(selection.post); }
-  const posts = ['comment','like'].includes(kind) || (selection && !selection.post?.length) ? [] : await sql(`SELECT p.*, a.handle, a.name, a.custom_name, EXISTS(SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=p.id) AS is_hadith_activity,
+  const postFields = scope === 'mine' ? 'p.*' : `p.id,p.guid,p.kind,p.status,p.author_uid,p.published_at,p.public_updated_at,p.updated_at,
+    p.public_category,p.public_cover_url,p.public_subtitle,p.public_title,p.public_markdown,p.public_tags`;
+  const posts = ['comment','like'].includes(kind) || (selection && !selection.post?.length) ? [] : await sql(`SELECT ${postFields}, a.handle, a.name, a.custom_name, EXISTS(SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=p.id) AS is_hadith_activity,
     EXISTS(SELECT 1 FROM community_blog_posts b WHERE b.post_id=p.id) AS is_blog,
     (SELECT COUNT(*) FROM community_comments c WHERE c.post_id=p.id AND c.deleted=0) AS comment_count
     FROM community_posts p JOIN community_authors a ON a.uid=p.author_uid WHERE ${where}
@@ -430,7 +448,23 @@ async function like(user: Member, source: string, targetId: ActivityId, enabled:
   await authorFor(user);
   return transaction(q => communityLikes.set(q, source, id(targetId), user, enabled));
 }
-async function contributors(user:Member|null|undefined = null) {
+let anonymousContributors: Promise<Awaited<ReturnType<typeof loadContributors>>> | undefined;
+let contributorsExpire = 0;
+function contributors(user:Member|null|undefined = null) {
+  if (user) return loadContributors(user);
+  if (!anonymousContributors || Date.now() >= contributorsExpire) {
+    contributorsExpire = Infinity;
+    anonymousContributors = loadContributors(null).then(rows => {
+      contributorsExpire = Date.now() + 15_000;
+      return rows;
+    }, error => {
+      anonymousContributors = undefined;
+      throw error;
+    });
+  }
+  return anonymousContributors;
+}
+async function loadContributors(user:Member|null) {
   await ensure();
   const rows = await sql<AuthorRow>(`SELECT a.handle,a.name, a.custom_name,SUM(activity.n) AS contributions,
     MAX(f.follower_uid IS NOT NULL) AS following,MAX(COALESCE(f.email_enabled,0)) AS email

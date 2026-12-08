@@ -1,7 +1,8 @@
+import { communityFilterConcurrency, communityFiltersBusy } from "../../shared/community-filter-capacity";
 import { adSensePublisher } from "./shared/below-content-ad";
 import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
-import { eventHandler } from "vinxi/http";
+import { eventHandler, getRequestURL } from "vinxi/http";
 
 declare const __READER_STYLESHEETS__: string[];
 
@@ -47,8 +48,21 @@ const render = createHandler(
 );
 
 const servePage = cacheReaderHtml(render);
+let filteredWallRenders = 0;
 export default eventHandler(async event => {
-  const html = await servePage(event);
+  const url = getRequestURL(event);
+  const filteredWall = /^\/community\/?$/.test(url.pathname) &&
+    (url.searchParams.has("tag") || url.searchParams.has("category"));
+  if (filteredWall && filteredWallRenders >= communityFilterConcurrency) {
+    event.node.res.statusCode = 503;
+    event.node.res.setHeader("Retry-After", "5");
+    event.node.res.setHeader("Cache-Control", "no-store");
+    return communityFiltersBusy;
+  }
+  if (filteredWall) filteredWallRenders++;
+  let html;
+  try { html = await servePage(event); }
+  finally { if (filteredWall) filteredWallRenders--; }
   if (typeof html !== "string" || !html.startsWith("<!DOCTYPE html>") && !html.startsWith("<!doctype html>")) return html;
 
   // Generate timing in the current request, including when the HTML came from cache.
