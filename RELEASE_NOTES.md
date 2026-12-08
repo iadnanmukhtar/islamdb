@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2026-12-08 · Stable reader release (`6619823`, tag `stable-2026-12-08`)
+
 ### Auto ads on Hadith Unlocked
 
 Hadith Unlocked now relies on Google Auto ads. The reader no longer requests a separate ad below the content on Hadith Unlocked pages.
