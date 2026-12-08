@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Meilisearch serves article previews on filtered Community pages
+
+Signed-out readers browsing Community tags and categories receive article cards prepared when the published article is indexed. MySQL verifies current visibility, publication content, page membership and cursor order. Reactions and profile photos remain live. An incomplete, stale or unavailable index falls back to the SQL feed.
+
+After deploying, run `npm run reindex:search -- --source article --book community` to enable the filter and sort fields and backfill existing Community documents. This command updates settings on the shared index and writes changed Community documents. Future publishes, edits and full search rebuilds include the card data automatically.
+
+Verified against an isolated Meilisearch instance with 125 articles and eight authored posts. A second backfill dry run found all 133 documents current. SQL and indexed feeds returned identical JSON for tags, categories, combined filters, empty results, offsets and cursor pagination. Checked recovery from missing and stale documents, an index-only article, and a stopped search service.
+
+In 20 warmed local requests per version for `/community?filter=article&tag=fiqh`, the 95th-percentile HTML response time fell from 1,003 ms to 544 ms. Across those requests, measured SQL reads dropped from 203 to 163 and serialized MySQL row data from 4,495,450 to 55,510 bytes. The indexed requests fetched no article bodies from MySQL. Twelve Community and search tests, the server build and the reader TypeScript check passed.
+
 ### Community tag traffic leaves capacity for other pages
 
 The reader admits up to four simultaneous tag- or category-filtered Community wall renders per process. Excess requests receive an immediate 503 with a five-second retry hint. At the API, equivalent anonymous filters share an in-progress feed read, and up to four distinct anonymous filtered wall reads run at once. The anonymous contributor ranking refreshes every 15 seconds on demand. Signed-in contributor and feed reads retain their own account state. Crawler rules now discourage traversal of wall tag combinations.
