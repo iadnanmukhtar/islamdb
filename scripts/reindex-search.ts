@@ -1,5 +1,3 @@
-import { wallFilterFields, wallSortFields } from "../server/features/community/articleCardFields.js";
-import { indexFields, toIndexDocument } from "../server/features/search/indexDocument.js";
 import { attachIndexGrades } from "../server/features/hadith/gradeIndex.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual, parseArgs } from "node:util";
@@ -9,6 +7,7 @@ import { acquirePublicationLock } from "../server/features/community/communityIn
 import {
   indexName,
   searchClient,
+  toDocument,
   type Document,
 } from "../server/features/search/searchService.js";
 import { sources } from "../server/features/search/sources.js";
@@ -128,19 +127,6 @@ async function main() {
     );
     if (Number(locked[0].ok) !== 1)
       throw Error("Another content index operation is running");
-    if (values.book === "community" && values.source === "article" && !values["dry-run"]) {
-      const current = await index.getSettings();
-      const filters = current.filterableAttributes ?? [], sort = current.sortableAttributes ?? [];
-      const missingFilters = wallFilterFields.filter(field => !filters.includes(field));
-      const missingSort = wallSortFields.filter(field => !sort.includes(field));
-      if (missingFilters.length || missingSort.length) {
-        const task = await index.updateSettings({
-          filterableAttributes: [...filters, ...missingFilters], sortableAttributes: [...sort, ...missingSort],
-        });
-        const result = await client.tasks.waitForTask(task, { timeout: 3600000 });
-        if (result.status !== "succeeded") throw Error(result.error?.message ?? result.status);
-      }
-    }
     await conn.execute("SET @until=COALESCE(FROM_UNIXTIME(?),NOW(3))", [
       values.until ? Date.parse(values.until) / 1000 : null,
     ]);
@@ -241,7 +227,7 @@ async function main() {
         if (!ids.length) break;
         const batch = ids.map((r) => String(r.id));
         const [data] = await conn.execute<RowDataPacket[]>(
-          `SELECT ${s.id} sourceId,${indexFields(name, s.fields)} FROM ${s.from} WHERE ${s.id} IN (${batch.map(() => "?").join(",")}) AND (${s.where})`,
+          `SELECT ${s.id} sourceId,${s.fields} FROM ${s.from} WHERE ${s.id} IN (${batch.map(() => "?").join(",")}) AND (${s.where})`,
           batch,
         );
         // A book's aggregate modification date advances on individual edits.
@@ -260,7 +246,7 @@ async function main() {
         await attachIndexGrades(data, async (sql, params = []) => (await conn.execute<RowDataPacket[]>(sql, params))[0]);
         const changedDocs = [];
         for (const row of data) {
-          const doc = toIndexDocument(name, row);
+          const doc = toDocument(name, row);
           const previous = existing.get(doc.id);
           existing.delete(doc.id);
           if (isDeepStrictEqual(doc, previous)) unchanged++;

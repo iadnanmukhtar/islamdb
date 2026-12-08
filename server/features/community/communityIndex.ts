@@ -1,6 +1,5 @@
-import { indexFields, toIndexDocument } from "../search/indexDocument.js";
 import { pool, rows } from "../../db.js";
-import { indexName, searchClient } from "../search/searchService.js";
+import { indexName, searchClient, toDocument } from "../search/searchService.js";
 import { authoredPost, sources } from "../search/sources.js";
 import { createHash } from "node:crypto";
 import { type PoolConnection, type RowDataPacket } from "mysql2/promise";
@@ -34,12 +33,12 @@ export async function syncPost(id: number | string) {
     ]);
     const s = sources.article;
     const [data] = await conn.execute<RowDataPacket[]>(
-      `SELECT p.id sourceId,${indexFields("article", s.fields)} FROM ${s.from} WHERE p.id=? AND ${s.where}`,
+      `SELECT p.id sourceId,${s.fields} FROM ${s.from} WHERE p.id=? AND ${s.where}`,
       [id],
     );
     const idx = meili.index(indexName);
     const task = data[0]
-      ? await idx.addDocuments([toIndexDocument("article", data[0])], {
+      ? await idx.addDocuments([toDocument("article", data[0])], {
           primaryKey: "id",
         })
       : await idx.deleteDocument("article_" + id);

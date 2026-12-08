@@ -1,5 +1,3 @@
-import { wallFilterFields, wallSortFields } from "../server/features/community/articleCardFields.js";
-import { indexFields, toIndexDocument } from "../server/features/search/indexDocument.js";
 import { attachIndexGrades } from "../server/features/hadith/gradeIndex.js";
 import { settings } from "./config.js";
 import { randomUUID, createHash } from "node:crypto";
@@ -7,6 +5,7 @@ import { pool, rows } from "../server/db.js";
 import {
   indexName,
   searchClient,
+  toDocument,
   type Document,
 } from "../server/features/search/searchService.js";
 import { acquirePublicationLock } from "../server/features/community/communityIndex.js";
@@ -46,8 +45,7 @@ async function main() {
     await done(
       index.updateSettings({
         searchableAttributes: ["title", "normalized_text"],
-        filterableAttributes: ["corpus", "book", "category", ...wallFilterFields],
-        sortableAttributes: wallSortFields,
+        filterableAttributes: ["corpus", "book", "category"],
         displayedAttributes: ["*"],
       }),
     );
@@ -83,7 +81,7 @@ async function main() {
         const limit = sample ? Math.min(12, batchSize) : batchSize;
         do {
           const batch = await rows(
-            `SELECT STRAIGHT_JOIN ${s.id} sourceId,${indexFields(name, s.fields)} FROM ${s.from}
+            `SELECT STRAIGHT_JOIN ${s.id} sourceId,${s.fields} FROM ${s.from}
           WHERE ${s.id}>? AND (${s.where}) AND (${predicate}) ORDER BY ${s.id} LIMIT ${limit}`,
             [cursor],
           );
@@ -92,7 +90,7 @@ async function main() {
           let docs: Document[] = [],
             bytes = 0;
           for (const row of batch) {
-            const doc = toIndexDocument(name, row),
+            const doc = toDocument(name, row),
               size = Buffer.byteLength(JSON.stringify(doc));
             if (bytes + size > 4 * 1024 * 1024 && docs.length) {
               await enqueue(docs);

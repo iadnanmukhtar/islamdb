@@ -1,4 +1,3 @@
-import { articleCardStamp } from "../articleCardFields.js";
 import type { RowDataPacket } from "mysql2";
 import { hasDatabaseCode } from "../../../dbErrors.js";
 import crypto from "crypto";
@@ -49,14 +48,11 @@ async function page(q: (sql: string, values?: (string | number)[]) => Promise<Ro
   const key=scopeKey(options),params: string[]=[];
   // Taxonomy filters select posts exclusively. Check publication status and
   // taxonomy on the same row without planning unrelated activity sources.
-  const publicCards = scope === 'everyone' && !user && !author && !!(options.category || options.tag);
-  const from = publicCards ? "community_activity a JOIN community_posts p ON a.source='post' AND p.id=a.source_id JOIN community_authors a_writer ON a_writer.uid=p.author_uid LEFT JOIN community_blog_imports l ON l.post_id=p.id" : "community_activity a";
-  const where: string[] = [];
-  if (options.category || options.tag) {
-    const post = (scope === 'mine' ? "p.status<>'deleted'" : "p.status='published'") +
-      ' AND ' + communityFeedFilters.predicate(options, scope, params);
-    where.push(publicCards ? post : "a.source='post' AND EXISTS(SELECT 1 FROM community_posts p WHERE p.id=a.source_id AND " + post + ')');
-  } else where.push(visibility(scope));
+  const where = options.category || options.tag ? [
+    "a.source='post' AND EXISTS(SELECT 1 FROM community_posts p WHERE p.id=a.source_id AND " +
+    (scope === 'mine' ? "p.status<>'deleted'" : "p.status='published'") +
+    ' AND ' + communityFeedFilters.predicate(options, scope, params) + ')'
+  ] : [visibility(scope)];
   where.push(communityVisibility.predicate('a.source','a.source_id','a.actor_uid',user?.uid,params));
   if(scope==='mine'){where.push('a.actor_uid=?');params.push(user!.uid);}
   if(scope==='following'){where.push('EXISTS(SELECT 1 FROM community_follows f WHERE f.author_uid=a.actor_uid AND f.follower_uid=?)');params.push(user!.uid);}
@@ -67,12 +63,11 @@ async function page(q: (sql: string, values?: (string | number)[]) => Promise<Ro
   if(kind==='note')where.push("a.source='post' AND NOT EXISTS (SELECT 1 FROM community_hadith_posts hp WHERE hp.post_id=a.source_id)");
   if(cursor){const c=decode(cursor,key);where.push('(a.activity_at<? OR (a.activity_at=? AND a.id<?))');params.push(c.t,c.t,c.i);}
   // OFFSET is a bounded compatibility path for existing API clients; the UI uses cursors.
-  const rows=await q(`SELECT a.id,a.source,a.source_id,a.activity_at,DATE_FORMAT(a.activity_at,'%Y-%m-%d %H:%i:%s.%f') AS raw_time
-    ${publicCards ? ", " + articleCardStamp("a_writer") + " AS wallStamp" : ""} FROM ${from}
+  const rows=await q(`SELECT a.id,a.source,a.source_id,a.activity_at,DATE_FORMAT(a.activity_at,'%Y-%m-%d %H:%i:%s.%f') AS raw_time FROM community_activity a
     WHERE ${where.join(' AND ')} ORDER BY a.activity_at DESC,a.id DESC LIMIT 21 OFFSET ?`,[...params,cursor?0:offset]);
   for(const row of rows)row.cursor_time=row.raw_time.slice(0,23);
   const visible=rows.slice(0,20),ids: Record<string, (string | number)[]>={};
   for(const row of visible)(ids[row.source] ||= []).push(row.source_id);
-  return {rows:visible,ids,publicCards,hasMore:rows.length>20,cursor:visible.length?encode(visible[visible.length-1],key):null};
+  return {rows:visible,ids,hasMore:rows.length>20,cursor:visible.length?encode(visible[visible.length-1],key):null};
 }
 export default { page };

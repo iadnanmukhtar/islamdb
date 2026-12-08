@@ -164,12 +164,6 @@ export interface Document {
   canonicalTitle?: string;
   canonicalTitleEn?: string;
   primaryGrade?: Record<string, any> | null;
-  postKind?: string;
-  wallTags?: string[];
-  wallPublished?: number;
-  wallPostId?: number;
-  wallStamp?: string;
-  wallCard?: string;
   readerStamp?: string;
   readerPayload?: string;
   reportGrades?: import("../hadith/gradeIndex.js").ReportGrades;
