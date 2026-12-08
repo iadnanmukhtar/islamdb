@@ -75,9 +75,11 @@ async function feed(q: CommunityQuery, {scope,user,author,limit,selection,hidden
   if (selection) { filter += ' AND l.id IN (?)'; params.push(selection.hadith_like); }
   const rows=await q(`SELECT l.id,l.hadithId,l.type,l.ref_num,l.createdAt,l.user_uid,l.user_name,a.handle,a.name, a.custom_name,${ActivitySource.fields('l')} FROM hadiths_likes l ${ActivitySource.joins('l')} LEFT JOIN community_authors a ON a.uid=CONVERT(l.user_uid USING utf8mb4) COLLATE utf8mb4_bin
     WHERE l.user_uid IS NOT NULL AND l.user_uid<>'' ${filter} ORDER BY l.createdAt DESC,l.id DESC LIMIT ?`,[...params,limit]);
+  const reports = await ActivitySource.reportSources(rows.filter(row => !row.type || row.type === "hadith").map(row => String(row.hadithId)));
+  const reportById = new Map(reports.map(report => [String(report.id),report]));
   for (const row of rows) {
     const writer=row.handle ? {handle:row.handle,name: communityName(row.name, row.custom_name)} : await Reflections.authorFor(q,{...row,id:row.id,user_uid:row.user_uid},'hadiths_likes');
-    const source = ActivitySource.fromRow({...row, type:row.type});
+    const source = ActivitySource.fromRow({...row, type:row.type, ...((!row.type || row.type === "hadith") && reportById.get(String(row.hadithId)))});
     result.push({id:row.id,activity:'hadith_like',kind:'like',author:writer,title:source.title,sourceRef:source.reference,excerpt:'',activityAt:row.createdAt || null,url:source.url || Reflections.sourceUrl(row,'hadiths_comments').split('#')[0]});
   }
   }

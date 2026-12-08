@@ -1,4 +1,4 @@
-import { CanonicalLocation, SourceLocation } from "./canonical-location";
+import { SourceLocation } from "./canonical-location";
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { siteBrand } from "../../shared/site-brand";
 import { arabicHadithNumber as digits } from "./hadith-number";
@@ -87,12 +87,7 @@ export function HadithShare(p: {
   const [message, setMessage] = createSignal(""),
     [busy, setBusy] = createSignal(false);
   const [composer, setComposer] = createSignal<Blob>();
-  const [hasMenu, setHasMenu] = createSignal(false),
-    [menuOpen, setMenuOpen] = createSignal(false);
-  const [translations, setTranslations] = createSignal<Row[]>([]),
-    [selected, setSelected] = createSignal(["en"]);
-  const [languageError, setLanguageError] = createSignal(""),
-    [editionBusy, setEditionBusy] = createSignal(false);
+  const [editionBusy, setEditionBusy] = createSignal(false);
   const [editions, setEditions] = createSignal<Row[]>([]);
   const item = () => p.item;
   const quran = () => p.book.alias === "quran";
@@ -232,33 +227,6 @@ export function HadithShare(p: {
     )
       renderTimer = window.setTimeout(() => void image().catch(() => {}), 250);
   }
-  async function fetchLanguages() {
-    setLanguageError("");
-    try {
-      const feature = await json("/content-translations/languages");
-      if (!feature.enabled) return;
-      setHasMenu(true);
-      const data =
-        item().contentTranslations ||
-        (
-          await json(
-            "/content-translations/available?type=hadith&id=" +
-              encodeURIComponent(item().id),
-          )
-        ).translations;
-      const choices: Row[] = Array.isArray(data) ? data : [];
-      setTranslations(choices);
-      const preferred = sessionStorage.getItem("hadithdb_content_language");
-      setSelected([
-        choices.find((t) => t.code === preferred)?.code ||
-          choices.find((t) => t.code === "en")?.code ||
-          choices[0]?.code ||
-          "en",
-      ]);
-    } catch {
-      setLanguageError("Unable to load available translations.");
-    }
-  }
   async function chooseEdition(alias: string, choices = editions()) {
     const request = ++editionRequest;
     setMessage("");
@@ -381,7 +349,7 @@ export function HadithShare(p: {
             void chooseEdition(alias, choices);
         })
         .catch(() => setMessage("Unable to load translator choices."));
-    } else void fetchLanguages();
+    }
     onCleanup(() => {
       mounted = false;
       editionRequest++;
@@ -468,7 +436,6 @@ export function HadithShare(p: {
           ? "/quran/" + edition().alias + "/" + reference()
           : p.path,
     });
-    setMenuOpen(false);
     setMessage("");
     p.close();
   }
@@ -543,19 +510,6 @@ export function HadithShare(p: {
       }
       onClick={(e) => {
         if (e.target === dialog) dismissShareBackdrop(e);
-        else if (!(e.target as Element).closest(".hadith-share-languages"))
-          setMenuOpen(false);
-      }}
-      onCancel={(e) => {
-        if (menuOpen()) {
-          e.preventDefault();
-          setMenuOpen(false);
-          dialog
-            .querySelector<HTMLButtonElement>(
-              ".hadith-share-languages > button",
-            )
-            ?.focus();
-        }
       }}
       onClose={(e) => {
         if (e.target === dialog) close();
@@ -609,58 +563,10 @@ export function HadithShare(p: {
               </select>
             </Show>
           </Show>
-          <Show when={!quran() && hasMenu()}>
-            <div class="hadith-share-languages">
-              <button
-                aria-expanded={menuOpen()}
-                title="Share languages"
-                onClick={() => setMenuOpen(!menuOpen())}
-              >
-                {translations().length && selected().length
-                  ? selected().length + " selected"
-                  : "Translations"}{" "}
-                <Icon name="chevron-down" />
-              </button>
-              <Show when={menuOpen()}>
-                <div
-                  class="hadith-share-language-menu"
-                  role="group"
-                  aria-label="Share languages"
-                >
-                  <Show when={languageError()}>
-                    <button onClick={fetchLanguages}>
-                      Retry loading translations
-                    </button>
-                  </Show>
-                  <Show when={!translations().length && !languageError()}>
-                    No translations available
-                  </Show>
-                  <For each={translations()}>
-                    {(t) => (
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={selected().includes(t.code)}
-                          onChange={(e) =>
-                            setSelected(
-                              e.currentTarget.checked
-                                ? [...selected(), t.code]
-                                : selected().filter((code) => code !== t.code),
-                            )
-                          }
-                        />
-                        {t.label || t.code}
-                      </label>
-                    )}
-                  </For>
-                </div>
-              </Show>
-            </div>
-          </Show>
           <div class="hadith-share-sliders">
             <Show when={quran()}>{sizeControl("English")}</Show>
             <Show when={arabic()}>{sizeControl("Arabic")}</Show>
-            <Show when={!quran() && (english() || translations().length)}>
+            <Show when={!quran() && english()}>
               {sizeControl("Translation")}
             </Show>
           </div>
@@ -776,12 +682,7 @@ export function HadithShare(p: {
                 lang={quran() ? edition().lang : "en"}
                 dir="auto"
                 class="hadith-share-section"
-                hidden={
-                  !en() ||
-                  (hasMenu() &&
-                    translations().length > 0 &&
-                    !selected().includes("en"))
-                }
+                hidden={!en()}
               >
                 <Show when={!quran()}>
                   <div class="hadith-share-ref" contentEditable={editing()}>
@@ -805,32 +706,6 @@ export function HadithShare(p: {
                 <Show when={quran()}><span class="hadith-share-attribution" contentEditable={false}>— {edition().name}</span></Show>
               </section>
             </Show>
-            <For
-              each={translations().filter((t) => t.code !== "en" && t.content)}
-            >
-              {(t) => (
-                <section
-                  lang={t.code}
-                  dir={t.dir || "auto"}
-                  class="hadith-share-section"
-                  hidden={!selected().includes(t.code) || !en()}
-                >
-                  <div class="hadith-share-ref" contentEditable={editing()}>
-                    {t.label || t.code}
-                  </div>
-                  <EditableBody
-                    source={[
-                      t.content.title,
-                      t.content.body || t.content.text,
-                      t.content.footnote || t.content.footnotes,
-                    ]
-                      .filter(Boolean)
-                      .join("\n\n")}
-                    editing={editing()}
-                  />
-                </section>
-              )}
-            </For>
             <footer class="hadith-share-footer">
               <div>
                 <Show when={report() && grade()?.grade_en}>
@@ -843,8 +718,6 @@ export function HadithShare(p: {
                 <div class="hadith-share-location" contentEditable={editing()}><Show when={!quran() && p.book.type !== "sirah"} fallback={sourceTitle()}>
                   <SourceLocation book={p.book} headings={headings().filter(h => !h.topic).slice().reverse()} arabic={false} shorten />
                 </Show></div>
-                <Show when={en()}><CanonicalLocation path={item().canonicalPath} book={p.book} arabic={false} /></Show>
-                <Show when={ar()}><CanonicalLocation path={item().canonicalPath} book={p.book} arabic /></Show>
               </div>
               <div class="hadith-share-brand">
                 <span class="hadith-share-site" contentEditable={editing()}>

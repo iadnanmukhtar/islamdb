@@ -120,39 +120,6 @@
   background-color: #276448;
   border-color: #276448;
 }
-.hadith-share-languages {
-  position: relative;
-}
-.hadith-share-languages > button {
-  width: auto;
-  gap: 0.3rem;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.85rem;
-}
-.hadith-share-language-menu {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: calc(100% + 0.3rem);
-  inset-inline-start: 0;
-  min-width: 10rem;
-  max-height: 45dvh;
-  overflow: auto;
-  padding: 0.65rem;
-  border: 1px solid #cbd5ce;
-  border-radius: 0.4rem;
-  background: white;
-  font-size: 0.9rem;
-}
-.hadith-share-language-menu label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem;
-}
-.hadith-share-language-menu button {
-  width: auto;
-  padding: 0.25rem;
-}
 .hadith-share-format-toggle[aria-pressed="false"] .bi-square {
   transform: scaleX(.8);
 }

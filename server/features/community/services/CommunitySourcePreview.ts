@@ -1,3 +1,4 @@
+import { indexedReaderPart } from "../../reader/detailIndex.js";
 import { pool } from "../../../db.js";
 import type { RowDataPacket } from "mysql2";
 import contentIdentity from "../../notebook/services/ContentIdentity.js";
@@ -36,7 +37,8 @@ async function enrich(value: string) {
     } else if (reference) {
       book = bookFor(reference[1]);
       const table = Number(book?.virtual) === 1 ? 'v_hadiths_virtual_snapshot' : 'v_hadiths';
-      [row] = await query(`SELECT title_en,title,body_en,body,h2_title_en FROM ${table} WHERE book_alias=? AND num=? LIMIT 1`, [reference[1], reference[2]]);
+      const load = async () => (await query(`SELECT title_en,title,body_en,body,h2_title_en FROM ${table} WHERE book_alias=? AND num=? LIMIT 1`, [reference[1], reference[2]]))[0];
+      row = book && ["hadith", "sirah", "history"].includes(book.type) && !Number(book.hidden) ? await indexedReaderPart("link-preview:" + book.alias, reference[2], "projection", load, Boolean) : await load();
     } else if (sharh) {
       const Sharh = sharhModule;
       const data = sharh[2] ? await Sharh.entryById(sharh[3], 'heading') : await Sharh.entryByReference(sharh[1], sharh[3]);

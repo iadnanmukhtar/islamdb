@@ -487,7 +487,7 @@ for (const width of [390, 1440]) {
     page.on("dialog", dialog => dialog.accept());
     await page.goto("/bukhari:100");
     const section = page.locator("#similar");
-    await section.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
+    await section.locator(":scope > details > summary").click();
     const record = section.locator(".hadith-similar-record").first();
     const menu = record.getByRole("button", {name:"Passage actions"});
     await menu.scrollIntoViewIfNeeded();

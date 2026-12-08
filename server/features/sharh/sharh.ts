@@ -1,3 +1,4 @@
+import { indexedReaderPart } from "../reader/detailIndex.js";
 import { renderPassageFields } from "../reader/renderedPassages.js";
 import sharhModule from "./services/Sharh.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
@@ -28,55 +29,33 @@ export async function sharh(
   page: Page,
   sourceBook?: string,
 ) {
-  const owner = await book(alias, "sharh");
-  if (!parts.length) {
-    await initialize();
-    const covered = (await sharhModule.coveredBooks(owner)) as {
-      id: number;
-      alias: string;
-    }[];
-    const source = sourceBook
-      ? required(covered.find((b) => b.alias === sourceBook))
-      : covered[0];
-    if (!source)
-      return { book: owner, coveredBooks: [], items: [], nextOffset: null };
-    const headings = await list(
-      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? ORDER BY t.ordinal,t.id`,
-      [source.id],
-      page,
-    );
-    const ids = headings.items.map((t) => t.id);
-    if (ids.length) {
-      const slots = ids.map(() => "?").join(",");
-      const links = await rows(
-        `SELECT s.toc_id tocId,CONCAT('/sharh/',b.alias,'/heading/',s.id) url,s.id,0 priority
-        FROM hdith_toc_sharh s ${sharhJoin} WHERE b.id=? AND s.toc_id IN (${slots})
-        UNION ALL SELECT COALESCE(v.tocId,h.tocId),CONCAT('/sharh/',b.alias,'/',hb.alias,':',h.num),s.id,1
-        FROM hdith_hadith_sharh s ${sharhJoin} JOIN hadiths h ON h.id=s.hadith_id JOIN books hb ON hb.id=h.bookId
-        LEFT JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id LEFT JOIN hadiths_virtual v ON v.id=vl.virtual_id
-        WHERE b.id=? AND COALESCE(v.bookId,h.bookId)=? AND COALESCE(v.tocId,h.tocId) IN (${slots})
-        ORDER BY priority,id`,
-        [owner.id, ...ids, owner.id, source.id, ...ids],
-      );
-      for (const t of headings.items)
-        t.href = links.find((link) => link.tocId === t.id)?.url ?? null;
-    }
-    return { book: owner, coveredBooks: covered, source, ...headings };
-  }
+  if (!parts.length) return sharhContents(alias, page, sourceBook);
   const heading = parts[0] === "heading";
-  const table = heading ? "hdith_toc_sharh" : "hdith_hadith_sharh";
   const ref = parts[0]?.match(/^([^:]+):(.+)$/);
   if (
-    parts.length &&
     !(heading && parts.length === 2 && /^\d+$/.test(parts[1])) &&
     !(ref && parts.length === 1)
   )
     throw new HttpError(404, "Unknown Sharh reference");
+  const reference = parts.join("/");
+  const detail = await indexedReaderPart(alias, reference, "sharh",
+    () => loadSharhPassage(alias, heading, heading ? [parts[1]] : [ref![1], ref![2]]),
+    data => {
+      const entry = data.items[0];
+      const canonical = heading ? "heading/" + entry.id : entry.parentBook + ":" + entry.parentNumber;
+      return data.book.alias === alias && canonical === reference;
+    });
+  const end = page.explicitLimit || page.offset ? page.offset + page.size : detail.items.length;
+  return { ...detail, items: detail.items.slice(page.offset, end),
+    nextOffset: end < detail.items.length ? end : null };
+}
+
+async function loadSharhPassage(alias: string, heading: boolean, params: string[]) {
+  const owner = await book(alias, "sharh", true);
+  const table = heading ? "hdith_toc_sharh" : "hdith_hadith_sharh";
   const condition = heading
     ? " AND s.id=?"
-    : ref
-      ? " AND hb.alias=? AND h.num=?"
-      : "";
+    : " AND hb.alias=? AND h.num=?";
   const items = await rows(
     `SELECT s.id,s.content_updated_at,s.ordinal,s.title,s.title_en,s.page_num,s.source_url,s.text,s.text_en,
     hb.alias parentBook,h.id parentId,${heading ? "h.id" : "COALESCE(v.tocId,h.tocId)"} tocId
@@ -84,7 +63,7 @@ export async function sharh(
     JOIN ${heading ? "toc" : "hadiths"} h ON h.id=s.${heading ? "toc" : "hadith"}_id JOIN books hb ON hb.id=h.bookId
     ${heading ? "" : "LEFT JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id LEFT JOIN hadiths_virtual v ON v.id=vl.virtual_id AND v.hadithId=h.id"}
     WHERE b.id=? ${condition} ORDER BY COALESCE(s.ordinal,65535),s.id`,
-    [owner.id, ...(heading ? [parts[1]] : [ref![1], ref![2]])],
+    [owner.id, ...params],
   );
   const entry = required(items[0]);
   await initialize();
@@ -99,13 +78,45 @@ export async function sharh(
     works.availableBooks({owner: parent, kind}),
     works.readerNavigation({book: owner, owner: parent, entry, kind}),
   ]);
-  const [metadata] = await rows("SELECT author,author_en,death,published_year,publisher FROM books WHERE id=?", [owner.id]);
-  const end = page.explicitLimit || page.offset ? page.offset + page.size : items.length;
-  const visible = items.slice(page.offset, end);
-  for (const row of visible) renderPassageFields(row, ["text"]);
+  for (const row of items) renderPassageFields(row, ["text"]);
   for (const row of context) renderPassageFields(row, ["intro"]);
-  return { book: {...owner,...metadata}, items: visible,
-    nextOffset: end < items.length ? end : null, kind, context, navigation,
+  return { book: owner, items, kind, context, navigation,
     choices: choices.map((b: Record<string, any>) => ({alias: b.alias, label: b.choiceLabel, href: b.url, author: b.author_en, authorAr: b.author, arabic: b.shortName})),
   };
+}
+
+async function sharhContents(alias: string, page: Page, sourceBook?: string) {
+  const owner = await book(alias, "sharh");
+  await initialize();
+  const covered = (await sharhModule.coveredBooks(owner)) as {
+    id: number;
+    alias: string;
+  }[];
+  const source = sourceBook
+    ? required(covered.find((b) => b.alias === sourceBook))
+    : covered[0];
+  if (!source)
+    return { book: owner, coveredBooks: [], items: [], nextOffset: null };
+  const headings = await list(
+    `SELECT ${headingFields} FROM toc t WHERE t.bookId=? ORDER BY t.ordinal,t.id`,
+    [source.id],
+    page,
+  );
+  const ids = headings.items.map((t) => t.id);
+  if (ids.length) {
+    const slots = ids.map(() => "?").join(",");
+    const links = await rows(
+      `SELECT s.toc_id tocId,CONCAT('/sharh/',b.alias,'/heading/',s.id) url,s.id,0 priority
+      FROM hdith_toc_sharh s ${sharhJoin} WHERE b.id=? AND s.toc_id IN (${slots})
+      UNION ALL SELECT COALESCE(v.tocId,h.tocId),CONCAT('/sharh/',b.alias,'/',hb.alias,':',h.num),s.id,1
+      FROM hdith_hadith_sharh s ${sharhJoin} JOIN hadiths h ON h.id=s.hadith_id JOIN books hb ON hb.id=h.bookId
+      LEFT JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id LEFT JOIN hadiths_virtual v ON v.id=vl.virtual_id
+      WHERE b.id=? AND COALESCE(v.bookId,h.bookId)=? AND COALESCE(v.tocId,h.tocId) IN (${slots})
+      ORDER BY priority,id`,
+      [owner.id, ...ids, owner.id, source.id, ...ids],
+    );
+    for (const t of headings.items)
+      t.href = links.find((link) => link.tocId === t.id)?.url ?? null;
+  }
+  return { book: owner, coveredBooks: covered, source, ...headings };
 }

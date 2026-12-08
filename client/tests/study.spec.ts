@@ -322,7 +322,7 @@ test("independent homepage reminder and single hadith language, grades and refer
   await expect(page.locator("#narrators")).toContainText("عمر");
   await expect(page.locator("#also .hadith-parallel-reference")).toHaveCount(4);
   await expect(page.locator("#explanations .reminder-explanation").first()).toBeVisible();
-  await page.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
+  await page.locator("#similar > details > summary").click();
   await expect(page.locator("#similar a").first()).toBeVisible();
 });
 
@@ -516,7 +516,7 @@ for (const width of [390, 1440]) {
     } else {
       await expect(rail).toBeHidden();
     }
-    await page.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
+    await page.locator("#similar > details > summary").click();
     const related = page.locator("#similar .hadith-record").first();
     await expect(related.locator(".reading-action-bar")).toHaveCount(0);
     const main = page.locator(".hadith-source-record");
@@ -749,6 +749,82 @@ test("each Sharḥ preview controls its own available languages", async ({page})
   await expect(first.locator(".hadith-explanation-columns > [lang=en]")).toBeVisible();
 });
 
+test("shared report URLs defer similar cards in the server-rendered page", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    for (const path of ["/ahmad%3A14484", "/ahmad:14484?similar=defer", "/ahmad:14484?similar=full&similar=defer"]) {
+      await page.goto(path);
+      const section = page.locator("#similar");
+      await expect(section.locator(":scope > details")).toHaveJSProperty("open", false);
+      await expect(section.locator(".hadith-similar-record")).toHaveCount(0);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
+test("inline similar cards stay collapsed and can be reopened without a lookup", async ({page, request}) => {
+  const report = await (await request.get("/api/v1/pages/ahmad:14484")).json();
+  expect(report.similar.length).toBeGreaterThan(0);
+  expect(report.similarPath).toBeUndefined();
+  let inlineResponses = 0, lookups = 0;
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.route("**/api/v1/pages/ahmad:14484?*", route => {
+    inlineResponses++;
+    return route.fulfill({json: report});
+  });
+  page.on("request", request => {
+    if (request.url().includes("/reader/hadith/ahmad/similar/14484")) lookups++;
+  });
+  await page.goto(report.previous);
+  await page.locator("a[data-reader-next]").click();
+  const section = page.locator("#similar");
+  const toggle = section.locator(":scope > details > summary");
+  const cards = section.locator(".hadith-similar-record");
+  await expect(page).toHaveURL(/ahmad:14484$/);
+  await expect(section.locator(":scope > details")).toHaveJSProperty("open", false);
+  await expect(cards).toHaveCount(0);
+  expect(inlineResponses).toBeGreaterThan(0);
+  for (const count of [report.similar.length, 0, report.similar.length]) {
+    await toggle.click();
+    await expect(cards).toHaveCount(count);
+  }
+  expect(lookups).toBe(0);
+});
+
+for (const width of [390, 1280]) {
+  test(`expanding Similar Hadiths stays in place at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:800});
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/reader/hadith/bukhari/similar/1", async route => {
+      await gate;
+      await route.continue();
+    });
+    await page.goto("/bukhari:1");
+    const section = page.locator("#similar");
+    const button = section.locator(":scope > details > summary");
+    const cards = section.locator(".hadith-similar-record");
+    await expect(button).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await button.scrollIntoViewIfNeeded();
+    const buttonTop = () => button.evaluate(el => el.getBoundingClientRect().top);
+    const start = await buttonTop();
+    try {
+      await button.click();
+      await expect(section.getByRole("status")).toContainText("Loading similar hadiths");
+      expect(Math.abs(await buttonTop() - start)).toBeLessThan(2);
+    } finally { release(); }
+    await expect(cards.first()).toBeVisible();
+    expect(Math.abs(await buttonTop() - start)).toBeLessThan(2);
+    await button.click();
+    await expect(cards).toHaveCount(0);
+    expect(Math.abs(await buttonTop() - start)).toBeLessThan(2);
+  });
+}
+
 test("similar hadiths load on selection, retry a failure and reuse the opened report", async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   let requests = 0;
@@ -758,9 +834,9 @@ test("similar hadiths load on selection, retry a failure and reuse the opened re
   });
   await page.goto("/ahmad:14484");
   const section = page.locator("#similar");
-  const button = section.getByRole("button", {name:"Similar Hadiths", exact:true});
+  const button = section.locator(":scope > details > summary");
   await expect(button).toBeEnabled();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(section.locator(":scope > details")).toHaveJSProperty("open", false);
   await expect(section.locator(".hadith-similar-record")).toHaveCount(0);
   expect(requests).toBe(0);
   await button.press("Enter");

@@ -1,8 +1,9 @@
+import { homeReminderCards, homeReminderIds } from "../server/features/library/libraryHome.js";
 // Prebuild the same structured documents used by the web reader. Reads one
 // report at a time; rerunning skips documents still valid for this corpus.
 import { pool, rows } from "../server/db.js";
 import { queryRequest } from "../server/slowQuery.js";
-import { prepareHadithIndex, publishHadithParts, readHadithIndex, startHadithSnapshot } from "../server/features/hadith/detailIndex.js";
+import { prepareReaderIndex, publishHomeCards, publishReaderParts, readReaderIndex, startReaderSnapshot } from "../server/features/reader/detailIndex.js";
 import { loadHadithDetail, loadSimilarHadithCards } from "../server/features/hadith/hadith.js";
 
 async function* references(args: string[]) {
@@ -29,26 +30,40 @@ async function* references(args: string[]) {
 
 let seen = 0, written = 0;
 try {
+  const args = process.argv.slice(2);
+  const homepageOnly = args.length === 1 && args[0] === "--homepage";
+  if (homepageOnly || args[0] === "--all") {
+    await prepareReaderIndex();
+    const stamp = await startReaderSnapshot();
+    const ids = await homeReminderIds();
+    for (let offset = 0; offset < ids.length; offset += 64) {
+      const cards = await homeReminderCards(ids.slice(offset, offset + 64));
+      await publishHomeCards(stamp, cards);
+      written += cards.length;
+    }
+    await publishReaderParts("home", "eligible", stamp, {membership:ids});
+    console.log({homepageCards:written});
+  }
   let prepared = false;
-  for await (const [alias, num] of references(process.argv.slice(2))) {
+  for await (const [alias, num] of homepageOnly ? [] : references(args)) {
     if (!prepared) {
-      await prepareHadithIndex();
+      await prepareReaderIndex();
       prepared = true;
     }
-    const stamp = await startHadithSnapshot();
-    const detail = await readHadithIndex<Awaited<ReturnType<typeof loadHadithDetail>>>(alias, num, "detail");
+    const stamp = await startReaderSnapshot();
+    const detail = await readReaderIndex<Awaited<ReturnType<typeof loadHadithDetail>>>(alias, num, "detail");
     const current = detail ?? await queryRequest.run({ url: null, freshReader: true }, () => loadHadithDetail(alias, num));
     if (current.book.type !== "hadith") throw Error("Expected a hadith reference: " + alias + ":" + num);
     const number = String(current.item.displayNumber);
-    const needsCards = current.similarPath && !await readHadithIndex(alias, number, "similar");
+    const needsCards = current.similarPath && !await readReaderIndex(alias, number, "similar");
     const similar = needsCards ? await queryRequest.run({url:null, freshReader:true}, () => loadSimilarHadithCards(alias, number)) : undefined;
     const parts = { ...(!detail && {detail:current}), ...(similar && num === number && {similar}) };
     if (Object.keys(parts).length) {
-      await publishHadithParts(alias, num, stamp, parts);
+      await publishReaderParts(alias, num, stamp, parts);
       written += Object.keys(parts).length;
     }
     if (similar && num !== number) {
-      await publishHadithParts(alias, number, stamp, {similar});
+      await publishReaderParts(alias, number, stamp, {similar});
       written++;
     }
     if (++seen % 100 === 0) console.log({ seen, written, reference: alias + ":" + num });

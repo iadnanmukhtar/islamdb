@@ -1,3 +1,6 @@
+import runtime from "../../runtime.js";
+import { initialize } from "../study/studyGateway.js";
+import { indexedReaderPart } from "./detailIndex.js";
 import { tafsirPassage } from "../quran/tafsirPassage.js";
 import { tafsirContents } from "../quran/tafsirContents.js";
 import { required, rows, settings, type Page } from "../../db.js";
@@ -81,39 +84,49 @@ export async function reader(
     return contents(second, rest, page, "trans");
   const record = first.match(/^([^:]+):(.+)$/);
   if (record && parts.length === 1) {
-    const result = await hadith(record[1], record[2], deferSimilar);
-    const { book: owner, item } = result;
-    if (owner.type !== "sirah") return result;
-
-    const chapter = String(Number(item.h1));
-    const section = item.h2 == null ? null : Number(item.h2);
-    const groups = await historySequence(owner.id, owner.alias, chapter);
-    const group = required(groups.find(g => g.section === section &&
-      item.ordinal >= g.firstOrdinal && item.ordinal <= g.lastOrdinal));
-    const withinGroup = section == null
-      ? "h2 IS NULL AND ordinal BETWEEN ? AND ? AND (ordinal,id) < (?,?)"
-      : "h2=? AND (COALESCE(numInChapter,-1),ordinal,id) < (?,?,?)";
-    const bounds = section == null
-      ? [group.firstOrdinal, group.lastOrdinal]
-      : [section, item.numInChapter ?? -1];
-    const [position] = await rows(
-      `SELECT COUNT(*) n FROM hadiths WHERE bookId=? AND h1=? AND ${withinGroup}`,
-      [owner.id, chapter, ...bounds, item.ordinal, item.id],
-    );
-    const size = page.explicitLimit ? page.size : settings.search.itemsPerPage;
-    const offset = Math.floor(Number(position.n) / size) * size;
-    const path = new URL(group.href, "http://localhost");
-    const readingPage = await contents(owner.alias, path.pathname.split("/").slice(2), {
-      size, offset, explicitLimit: page.explicitLimit, passage: path.searchParams.get("passage") || undefined,
-    });
-    if (offset) path.searchParams.set("o", String(offset));
-    if (page.explicitLimit) path.searchParams.set("limit", String(size));
-    const headings = await rows(
-      "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
-      [owner.id, item.h1, item.h2],
-    );
-    const context = headings.map(h => ({ ...h, href: section == null ? group.href : headingPath(owner.alias, h) }));
-    return { ...result, context, readingPage, readingPageUrl: path.pathname + path.search };
+    const [, alias, number] = record;
+    if (!runtime.booksByAlias.size) await initialize();
+    const load = () => readReference(alias, number, page, deferSimilar);
+    return runtime.booksByAlias.get(alias)?.type === "sirah"
+      ? indexedReaderPart("history-page:" + alias, JSON.stringify([number, page]), "projection", load,
+          data => data.book.alias === alias && String(data.item.displayNumber) === number)
+      : load();
   }
   return contents(first, parts.slice(1), page);
+}
+
+async function readReference(alias: string, number: string, page: Page, deferSimilar: boolean) {
+  const result = await hadith(alias, number, deferSimilar);
+  const { book: owner, item } = result;
+  if (owner.type !== "sirah") return result;
+
+  const chapter = String(Number(item.h1));
+  const section = item.h2 == null ? null : Number(item.h2);
+  const groups = await historySequence(owner.id, owner.alias, chapter);
+  const group = required(groups.find(g => g.section === section &&
+    item.ordinal >= g.firstOrdinal && item.ordinal <= g.lastOrdinal));
+  const withinGroup = section == null
+    ? "h2 IS NULL AND ordinal BETWEEN ? AND ? AND (ordinal,id) < (?,?)"
+    : "h2=? AND (COALESCE(numInChapter,-1),ordinal,id) < (?,?,?)";
+  const bounds = section == null
+    ? [group.firstOrdinal, group.lastOrdinal]
+    : [section, item.numInChapter ?? -1];
+  const [position] = await rows(
+    `SELECT COUNT(*) n FROM hadiths WHERE bookId=? AND h1=? AND ${withinGroup}`,
+    [owner.id, chapter, ...bounds, item.ordinal, item.id],
+  );
+  const size = page.explicitLimit ? page.size : settings.search.itemsPerPage;
+  const offset = Math.floor(Number(position.n) / size) * size;
+  const path = new URL(group.href, "http://localhost");
+  const readingPage = await contents(owner.alias, path.pathname.split("/").slice(2), {
+    size, offset, explicitLimit: page.explicitLimit, passage: path.searchParams.get("passage") || undefined,
+  });
+  if (offset) path.searchParams.set("o", String(offset));
+  if (page.explicitLimit) path.searchParams.set("limit", String(size));
+  const headings = await rows(
+    "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
+    [owner.id, item.h1, item.h2],
+  );
+  const context = headings.map(h => ({ ...h, href: section == null ? group.href : headingPath(owner.alias, h) }));
+  return { ...result, context, readingPage, readingPageUrl: path.pathname + path.search };
 }

@@ -1,3 +1,4 @@
+import { indexedReaderRows } from "../reader/detailIndex.js";
 import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
 import communityName from "../community/services/CommunityName.js";
 import quranMushaf from "../quran/services/QuranMushaf.js";
@@ -107,11 +108,33 @@ async function hydrate(
           (type === "virtual" ? "v" : "h") +
           ".tocId"
         : "";
-      const data = await rows(
-        `SELECT ${s.id} id,${select}${books}${context} FROM ${s.from}${toc}
-      WHERE (${s.where}) AND ${s.id} IN (${ids.map(() => "?")})`,
-        ids,
-      );
+      const load = async (ids: string[]) => {
+        const data = await rows(
+          `SELECT ${s.id} id,${select}${books}${context} FROM ${s.from}${toc}
+          WHERE (${s.where}) AND ${s.id} IN (${ids.map(() => "?")})`,
+          ids,
+        );
+        if (isRecord) {
+          const byId = new Map(hits.filter(hit => hit.corpus === "hadith" && hit.id.startsWith(type + "_")).map(hit => [String(hit.sourceId),hit]));
+          const reports = data.filter(row => byId.has(String(row.id))).map(row => {
+            const hit = byId.get(String(row.id))!;
+            return {id: row.recordId, hitId: hit.id, book_alias:hit.book,
+              virtualId:type === "virtual" ? hit.sourceId : undefined};
+          });
+          const grades = new Map<string, Record<string, any> | null>();
+          for (const row of data) {
+            const grade = byId.get(String(row.id))?.primaryGrade;
+            if (grade !== undefined) grades.set(String(row.recordId),grade);
+          }
+          await decorateHadiths(reports, grades);
+          const metadata = new Map(reports.map(report => [report.hitId,report]));
+          for (const row of data) row.report = metadata.get(type + "_" + row.id);
+        }
+        return data;
+      };
+      const data = isRecord || type === "sharh" || type === "commentary"
+        ? await indexedReaderRows("search:" + type, ids.map(String), load, row => String(row.id))
+        : await load(ids.map(String));
       for (const row of data) {
         const id = type + "_" + row.id;
         if (type === "article") {
@@ -127,22 +150,6 @@ async function hydrate(
         details.set(id, row);
       }
     }),
-  );
-  const reports = hits
-    .filter((hit) => hit.corpus === "hadith" && details.get(hit.id)?.recordId)
-    .map((hit) => ({
-      id: details.get(hit.id)!.recordId,
-      hitId: hit.id,
-      virtualId: hit.id.startsWith("virtual_") ? hit.sourceId : undefined,
-      book_alias: hit.book,
-    }));
-  const grades = new Map<string, Record<string, any> | null>();
-  for (const hit of hits) {
-    if (hit.primaryGrade !== undefined) grades.set(String(details.get(hit.id)?.recordId), hit.primaryGrade);
-  }
-  await decorateHadiths(reports, grades);
-  const metadata = new Map<string, Record<string, any>>(
-    reports.map((row) => [row.hitId, row]),
   );
   const passages = [...details.values()].filter(
     (row) => row.surah && row.ayahFrom,
@@ -199,7 +206,7 @@ async function hydrate(
             ar: row.headingAr || row.headingEn || row.sourceNameAr,
           };
         }
-        const meta = metadata.get(hit.id);
+        const meta = row.report;
         const context =
           row.level && (row.contextAr || row.contextEn)
             ? {

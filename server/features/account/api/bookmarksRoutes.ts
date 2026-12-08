@@ -1,3 +1,5 @@
+import translationRecords from "../../hadith/services/translationRecords.js";
+import { indexedReaderRows } from "../../reader/detailIndex.js";
 import { rows } from "../../../db.js";
 import { normalizeIdArray, normalizeTafsirBookmarkArray } from "../bookmarkKeys.js";
 type Bookmark = { type: string; ref: string; title: string; url: string; body?: string; bodyAr?: string; titleAr?: string; startRef?: string; range?: string };
@@ -41,9 +43,9 @@ export default router;
 // Report-only requests use the base tables and retain bilingual preview fields.
 async function reportPreviews(rawIds: unknown[]) {
   const ids = [...new Set<number>(rawIds.map(Number).filter((id: number) => Number.isSafeInteger(id) && id > 0))].slice(0, MAX_BOOKMARKS);
-  const reports = ids.length ? await rows(`SELECT h.id,h.num,h.title_en,h.title,h.body,h.body_en,b.alias,b.type
+  const reports = ids.length ? await indexedReaderRows("bookmark-preview", ids.map(String), ids => rows(`SELECT h.id,h.num,h.title_en,h.title,IF(b.alias='quran',h.body,NULL) body,IF(b.alias='quran',h.body_en,NULL) body_en,b.alias,b.type
     FROM hadiths h JOIN books b ON b.id=h.bookId
-    WHERE b.hidden=0 AND h.id IN (${ids.map(() => "?").join(",")})`, ids) : [];
+    WHERE b.hidden=0 AND h.id IN (${ids.map(() => "?").join(",")})`, ids), row => String(row.id)) : [];
   return Object.fromEntries(reports.map(row => {
     const ref = row.alias + ":" + row.num;
     const quran = row.alias === "quran";
@@ -61,11 +63,16 @@ function clean(value: unknown) {
 
 async function metadataForHadiths(ids: number[]) {
   if (!ids.length) return {};
-  const rows = await runtime.query(`
-    SELECT hId, book_alias, book_shortName_en, num, ref, title_en, title, body_en, body
-    FROM v_hadiths
-    WHERE hId IN (${ids.join(',')})
-  `);
+  const rows = await indexedReaderRows("bookmark-metadata", ids.map(String), async missing => {
+    const records = await translationRecords.byIds(missing);
+    return records.map(({hId, book_alias, num, ref, title_en, title, body, body_en}) => ({
+      hId, book_alias, num, ref, title_en, title,
+      ...(book_alias === 'quran' || clean(ref).startsWith('quran:') ? {body, body_en} : {}),
+    }));
+  }, row => String(row.hId), row => {
+    const book = runtime.booksByAlias.get(row.book_alias);
+    return !!book && !Number(book.hidden);
+  });
   return rows.reduce<Metadata>((acc, row) => {
     const isQuran = row.book_alias === 'quran' || clean(row.ref).startsWith('quran:');
     const ref = isQuran ? clean(row.ref || row.num) : `${row.book_alias}:${clean(row.num)}`;

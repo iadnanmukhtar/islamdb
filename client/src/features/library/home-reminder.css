@@ -19,39 +19,3 @@
 .home-reading-layout:has(.reminder-record) .discussion-disclosure {
   margin-top: 2.4rem;
 }
-.home-reading-layout .reminder-details > summary {
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-  gap: 0.65rem;
-  padding: 0.85rem 0;
-  list-style: none;
-  font: var(--ux-body-weight) 15px/1.58 var(--ux-font-ui);
-}
-.home-reading-layout
-  .reminder-details
-  > summary::-webkit-details-marker {
-  display: none;
-}
-.home-reading-layout:has(.reminder-record) .reminder-details {
-  margin: 1rem 0;
-  border-block: 1px solid var(--line);
-}
-.home-reading-layout:has(.reminder-record)
-  .reminder-details
-  summary
-  [lang="ar"] {
-  font:
-    400 1rem/1.58 Kitab,
-    serif;
-  color: var(--bs-secondary-color);
-}
-.home-reading-layout:has(.reminder-record) .reminder-details summary > i {
-  margin-inline-start: auto;
-}
-.home-reading-layout
-  .reminder-details[open]
-  > summary
-  > .bi-chevron-down {
-  transform: rotate(180deg);
-}

@@ -391,6 +391,20 @@ test("printing an Ibn Hisham chapter includes its opening and its section in ord
   await expect(output.locator("article").first().locator("h4[lang=en]")).toBeVisible();
 });
 
+test("numbered history items display Arabic and English without a translation request", async ({page}) => {
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (request.url().includes("/content-translations/")) requests.push(request.url());
+  });
+  await page.goto("/history:734");
+  const columns = page.locator(".hadith-record .passage-columns").first();
+  await expect(columns.locator("section[lang=en]")).toBeVisible();
+  await expect(columns.locator("section[lang=ar]")).toBeVisible();
+  await expect(columns.locator("section[lang]:not([lang=en]):not([lang=ar])")).toHaveCount(0);
+  await expect(page.getByText("Translate this passage")).toHaveCount(0);
+  expect(requests).toEqual([]);
+});
+
 test("printing the current page on a history permalink uses its chapter segment", async ({page}) => {
   await page.addInitScript(() => { window.print = () => {}; });
   await page.goto("/history:734");

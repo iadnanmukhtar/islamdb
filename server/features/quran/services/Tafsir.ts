@@ -1,3 +1,4 @@
+import { indexedReaderPart } from "../../reader/detailIndex.js";
 import { tafsirSlug } from "../../../../shared/book-path.js";
 import { commentaryChapter } from "../indexedPassages.js";
 import {escapeHtml as escapeText} from "../../search/html.js";
@@ -215,58 +216,6 @@ function commentaryRowHasBothLanguages(row: Row) {
   return commentaryRowHasLanguage(row, 'ar') && commentaryRowHasLanguage(row, 'en');
 }
 
-function commentaryRowGeneratedTranslationCodes(row: Row) {
-  const seen = new Set<string>();
-  Object.keys(row || {}).forEach(key => {
-    const match = key.match(/^(?:text|footnote)_([a-z][a-z0-9]{1,15})$/);
-    const code = normalizeTranslationLanguageCode(match?.[1] || "");
-    if (!code || code === 'ar' || code === 'en' || seen.has(code))
-      return;
-    if (Utils.trimToEmpty(row[`text_${code}`]) || Utils.trimToEmpty(row[`footnote_${code}`]))
-      seen.add(code);
-  });
-  return Array.from(seen).sort();
-}
-
-function localCommentaryAvailableTranslation(row: Row, preferredLang: string) {
-  const codes: string[] = [];
-  const seen = new Set();
-  const add = (code:string) => {
-    code = normalizeTranslationLanguageCode(code);
-    if (!code || code === 'ar' || seen.has(code))
-      return;
-    seen.add(code);
-    codes.push(code);
-  };
-  add(preferredLang);
-  add('en');
-  commentaryRowGeneratedTranslationCodes(row).forEach(add);
-  for (const code of codes) {
-    const fields = localCommentaryLanguageFields(row, code);
-    if (Utils.trimToEmpty(fields.text) || Utils.trimToEmpty(fields.footnotes))
-      return {
-        ...localCommentaryLanguageMetadata(code),
-        text: fields.text,
-        footnotes: fields.footnotes
-      };
-  }
-  return null;
-}
-
-function localCommentaryLanguageFields(row: Row, code: string) {
-  code = normalizeTranslationLanguageCode(code);
-  if (code === 'en') {
-    return {
-      text: row && row.text_en,
-      footnotes: row && row.footnotes_en
-    };
-  }
-  return {
-    text: row && row[`text_${code}`],
-    footnotes: row && row[`footnote_${code}`]
-  };
-}
-
 function localCommentaryLanguageMetadata(code: string) {
   code = normalizeTranslationLanguageCode(code);
   const language = PaymentConfig.languageMetadata(code);
@@ -303,8 +252,12 @@ function normalizeLanguage(lang: string) {
 }
 
 async function tafsirEntries(book: Work, surah: number, ayah: number, options: Options = {}) {
-  if (book.source === 'local')
-    return localTafsirEntries(book, surah, ayah, options);
+  if (book.source === 'local') {
+    const load = () => localTafsirEntries(book, surah, ayah, options);
+    if (options.editMode) return load();
+    return indexedReaderPart("tafsir-excerpt:" + book.alias, JSON.stringify([surah, ayah, book.lang, options]), "projection",
+      load, entries => entries.length > 0);
+  }
   return remoteTafsirEntries(book, surah, ayah);
 }
 
@@ -850,8 +803,8 @@ function renderLocalCommentaryResult(row: Row, editMode: boolean | undefined, la
       translationHtml: html
     };
   }
-  const translation = localCommentaryAvailableTranslation(row, lang === 'ar' ? 'en' : lang || 'en');
-  if (commentaryRowHasLanguage(row, 'ar') && translation) {
+  if (commentaryRowHasBothLanguages(row)) {
+    const translation = {...localCommentaryLanguageMetadata('en'), text:row.text_en, footnotes:row.footnotes_en};
     const arabicHtml = renderLocalCommentaryArabicContent(row, editMode, src);
     const translationHtml = renderLocalCommentaryTranslationContent(row, editMode, translation, src);
     if (arabicHtml && translationHtml) {

@@ -349,34 +349,21 @@ test("an image translator change affects the exported card while Post uses the r
   await expect(composer.getByRole("textbox").first()).toContainText("— Khattab");
 });
 
-test("available share languages retry independently of the preview and control copied text", async ({ page }) => {
-  let failures = 0;
-  await page.route("**/api/v1/content-translations/languages", route => route.fulfill({ json: { enabled: true } }));
-  await page.route("**/api/v1/content-translations/available?*", route => {
-    if (!failures++) return route.fulfill({ status: 503, json: { error: "Unavailable" } });
-    return route.fulfill({ json: { translations: [
-      { code: "en", label: "English" },
-      { code: "fr", label: "Français", content: { body: "Texte de vérification" } },
-    ] } });
-  });
+test("hadith cards and image shares only load Arabic and English", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", req => { if (req.url().includes("/content-translations/")) requests.push(req.url()); });
+  await page.addInitScript(() => sessionStorage.setItem("hadithdb_content_language", "fr"));
   await page.goto("/bukhari:1");
   await page.locator(".hadith-source-record").getByRole("button", { name: "Share", exact: true }).click();
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
   const image = page.getByRole("dialog", { name: "Share hadith" });
-  await image.getByTitle("Share languages").click();
-  await image.getByRole("button", { name: /Retry loading translations/ }).click();
-  const languages = image.getByTitle("Share languages");
-  await expect(languages).toContainText("1 selected");
-  if (await languages.getAttribute("aria-expanded") === "false") await languages.click();
-  await image.getByLabel("Français").check();
-  await image.getByLabel("English", { exact: true }).uncheck();
-  await page.keyboard.press("Escape");
   await expect(image).toBeVisible();
+  await expect(image.getByTitle("Share languages")).toHaveCount(0);
   await image.getByRole("button", { name: "Copy text", exact: true }).click();
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain("Texte de vérification");
   expect(text).toMatch(/إِنَّمَا/);
-  expect(text).not.toContain("I heard");
+  expect(text).toContain("I heard");
+  expect(requests).toEqual([]);
 });
 
 test("Tafsir Share prints the selected section with its ayat, commentary and footnotes", async ({page}) => {

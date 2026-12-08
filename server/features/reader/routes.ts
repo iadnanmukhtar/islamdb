@@ -140,6 +140,6 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const build = () => reader(parts, page, source, deferSimilar);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
   const responseVersion = parts[0] !== "quran" ? (parts[0].includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
-    : parts[1] === "tafsir" ? "tafsir-portable-arabic" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown";
+    : parts[1] === "tafsir" ? "tafsir-arabic-english-v2" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown";
   sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion), true);
 });

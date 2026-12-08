@@ -1,4 +1,4 @@
-import { indexedHadithPart } from "./detailIndex.js";
+import { indexedReaderPart } from "../reader/detailIndex.js";
 import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import { renderHadith, renderPassageFields } from "../reader/renderedPassages.js";
 import type { VirtualReference } from "./services/HadithVirtualReferences.js";
@@ -65,7 +65,7 @@ function similarCards(records: Awaited<ReturnType<typeof relatedHadiths>>) {
 }
 
 export async function similarHadithCards(alias: string, num: string) {
-  const { similar } = await indexedHadithPart(alias, num, "similar", () => loadSimilarHadithCards(alias, num),
+  const { similar } = await indexedReaderPart(alias, num, "similar", () => loadSimilarHadithCards(alias, num),
     data => data.reference === alias + ":" + num);
   return { similar };
 }
@@ -84,7 +84,7 @@ async function cardsForItem(item: Record<string, any>, alias: string) {
 }
 
 export async function hadith(alias: string, num: string, deferSimilar = false) {
-  const detail = await indexedHadithPart(alias, num, "detail", () => loadHadithDetail(alias, num),
+  const detail = await indexedReaderPart(alias, num, "detail", () => loadHadithDetail(alias, num),
     data => {
       const number = String(data.item.displayNumber);
       // MySQL also accepts case and whitespace variants. Only populate the
@@ -94,8 +94,7 @@ export async function hadith(alias: string, num: string, deferSimilar = false) {
     });
   if (deferSimilar || !("similarPath" in detail) || !detail.similarPath) return detail;
   const { similarPath, ...rest } = detail;
-  const cards = await indexedHadithPart(detail.book.alias, String(detail.item.displayNumber), "similar",
-    () => cardsForItem(detail.item, detail.book.alias));
+  const cards = await similarHadithCards(detail.book.alias, String(detail.item.displayNumber));
   return { ...rest, similar: cards.similar };
 }
 
@@ -177,7 +176,7 @@ export async function loadHadithDetail(alias: string, num: string) {
     virtualReferences: [] as VirtualReference[],
   };
   const [metadata, , context] = await Promise.all([
-    metadataOwner.forHadith(item.id, { opinions: gradeData.opinions }),
+    metadataOwner.forHadith(item.id, { opinions: gradeData.opinions, includeLinks: false }),
     hadithVirtualReferences.addVirtualReferences([
       virtualLookup,
     ]),

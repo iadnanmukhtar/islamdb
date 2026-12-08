@@ -9,11 +9,13 @@ import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
 import type { ColumnLanguage } from "./language-columns";
 import { ContentShare } from "./content-share";
 import {
+  type JSX,
   For,
   Show,
   Suspense,
   createResource,
   createMemo,
+  createEffect,
   createSignal,
   onMount,
   onCleanup,
@@ -149,21 +151,56 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
   const d = () => p.data;
   const [expanded, setExpanded] = createSignal(false);
   const [requested, setRequested] = createSignal(false);
-  const [ready, setReady] = createSignal(false);
   onMount(() => {
     if (!p.reminder && d().similarPath && history.state?.openSimilarReport === d().similarPath) {
       setRequested(true);
       setExpanded(true);
     }
-    setReady(true);
   });
-  function toggleSimilar() {
-    const open = !expanded();
+  // Content above the disclosure (including Sharḥ previews) can finish laying
+  // out during the fetch. Yield immediately if the reader moves elsewhere.
+  let releaseWhenStable: (() => void) | undefined;
+  let releaseAnchor: (() => void) | undefined;
+  onCleanup(() => releaseAnchor?.());
+  function anchorSimilar(event: MouseEvent & { currentTarget: HTMLElement }) {
+    releaseAnchor?.();
+    const button = event.currentTarget;
+    const top = button.getBoundingClientRect().top;
+    const restore = () => {
+      const delta = button.getBoundingClientRect().top - top;
+      if (button.isConnected && Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: "instant" });
+    };
+    const observer = new ResizeObserver(() => {
+      restore();
+      releaseWhenStable?.();
+    });
+    observer.observe(button.closest(".hadith-details")!);
+    const input = new AbortController();
+    let timer = 0;
+    releaseAnchor = () => {
+      observer.disconnect();
+      input.abort();
+      window.clearTimeout(timer);
+      releaseAnchor = undefined;
+      releaseWhenStable = undefined;
+    };
+    for (const type of ["wheel", "touchstart", "pointerdown", "keydown", "resize", "hashchange"])
+      window.addEventListener(type, releaseAnchor, { signal: input.signal, passive: true });
+    releaseWhenStable = () => {
+      window.clearTimeout(timer);
+      if (expanded() && related.loading) return;
+      timer = window.setTimeout(() => {
+        restore();
+        releaseAnchor?.();
+      }, 350);
+    };
+  }
+  function toggleSimilar(open: boolean) {
     setExpanded(open);
     if (open) setRequested(true);
     history.replaceState({ ...history.state, openSimilarReport: open ? d().similarPath : null }, "");
   }
-  const [related, { refetch }] = readerResource(
+  const [related, { refetch }] = readerResource<string, { items?: Row[]; error?: string }>(
     () => requested() && (d().similarPath as string),
     async (path: string) => {
       try {
@@ -172,7 +209,12 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
         return { error: "Similar hadiths could not load." };
       }
     },
+    // Keep the report mounted while the disclosure loads its first set of cards.
+    { initialValue: {} },
   );
+  createEffect(() => {
+    if (!expanded() || !related.loading) releaseWhenStable?.();
+  });
   const sections = createMemo(() => metadataSections(d()));
   return (
     <div class="hadith-details">
@@ -185,47 +227,11 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
           const section = () => sections().find(([key]) => key === id)!;
           const title = section()[1];
           const deferred = () => id === "similar" && !!d().similarPath;
-          const entries = () => deferred() ? (expanded() && related()?.items || []) : section()[2] || [];
+          const availableEntries = () => deferred() ? related.latest?.items : section()[2];
+          const entries = () => id === "similar" && !expanded() ? [] : availableEntries() || [];
           return (
-          <Show when={deferred() || entries().length || (["similar", "grades", "narrators", "explanations"].includes(id) && d().book?.type === "hadith" && editorEnabled("item", d().item.id))}>
+          <Show when={deferred() || availableEntries()?.length || (["similar", "grades", "narrators", "explanations"].includes(id) && d().book?.type === "hadith" && editorEnabled("item", d().item.id))}>
             <section id={id} class="hadith-metadata">
-              <div class="passage-heading">
-                <h2><Show when={deferred()} fallback={title}>
-                  <button type="button" class="ux-text-action hadith-similar-toggle"
-                    aria-expanded={expanded()} disabled={!ready()}
-                    onClick={toggleSimilar}>
-                    <Icon name={expanded() ? "dash" : "plus"} /> {title}
-                  </button>
-                </Show>
-                  <ActionMenu label={title + " actions"}>
-                  <Show when={id === "grades"}>
-                    <RecordAction kind="item" id={d().item.id} op="hdith_grade.add" icon="plus" label="Add scholarly grade"/>
-                    <Show when={entries().filter((g: Row) => g.id).length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_grade.reorder" icon="list-nested" actionLabel="Reorder scholarly grades"/></Show>
-                  </Show>
-                  <Show when={id === "narrators"}><ContentEditor kind="item" id={d().item.id} action="hdith_narrator.add" icon="plus" actionLabel="Add chain narrator"/></Show>
-                  <Show when={id === "explanations"}>
-                    <ContentEditor kind="item" id={d().item.id} action="hdith_sharh.add" icon="plus" actionLabel="Add explanation"/>
-                    <Show when={entries().length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_sharh.reorder" icon="list-nested" actionLabel="Reorder explanations"/></Show>
-                  </Show>
-                  <Show when={id === "similar"}>
-                  <ContentEditor kind="item" id={d().item.id} action="hadiths_sim.add" icon="plus" actionLabel="Add similar hadith"/>
-                  <Show when={entries().some((r: Row) => r.similarCandidate)}>
-                    <RecordAction kind="item" id={d().item.id} op="hadiths_sim.delall" icon="trash" label="Clear similar candidates"/>
-                  </Show>
-                </Show></ActionMenu></h2>
-                <h2 lang="ar" dir="rtl">
-                  {
-                    {
-                      grades: "أحكام المحدّثين",
-                      narrators: "الإسناد",
-                      also: "ورد أيضًا في",
-                      explanations: "الشروح",
-                      definitions: "غريب الحديث",
-                      similar: "أحاديث مشابهة",
-                    }[id]
-                  }
-                </h2>
-              </div>
               <span
                 id={
                   "hadith-metadata-" +
@@ -241,36 +247,76 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                   }[id]
                 }
               />
+              <Show when={id !== "similar"} fallback={
+                <HadithDisclosure title={title} arabic="أحاديث مشابهة" open={expanded()}
+                  onActivate={anchorSimilar} onToggle={toggleSimilar}>
+                  <ActionMenu label={title + " actions"}>
+                    <ContentEditor kind="item" id={d().item.id} action="hadiths_sim.add" icon="plus" actionLabel="Add similar hadith"/>
+                    <Show when={entries().some((r: Row) => r.similarCandidate)}>
+                      <RecordAction kind="item" id={d().item.id} op="hadiths_sim.delall" icon="trash" label="Clear similar candidates"/>
+                    </Show>
+                  </ActionMenu>
+                  <Show when={deferred() && expanded()}>
+                    <FeedbackMessage message={related.loading ? "Loading similar hadiths…" : related.latest?.items?.length === 0 ? "No similar hadiths found." : undefined} />
+                    <FeedbackMessage error message={related.latest?.error} retry={() => refetch()} />
+                  </Show>
+                  <Show when={entries().length}>
+                    <p class="hadith-reference-index">
+                      <For
+                        each={Object.entries(
+                          Object.groupBy(entries() as Row[], (r) => String(r.alias)),
+                        )}
+                      >
+                        {([alias, records], group) => (
+                          <>
+                            {group() > 0 && " · "}
+                            <span class="hadith-reference-book">{alias}</span>{" "}
+                            <For each={records}>
+                              {(r, i) => (
+                                <>
+                                  {i() > 0 && ", "}
+                                  <a href={"/" + r.internal_ref}>{r.num}</a>
+                                </>
+                              )}
+                            </For>
+                          </>
+                        )}
+                      </For>
+                    </p>
+                  </Show>
+                  <For each={entries()}>{r =>
+                    <HadithCard similar similarParentId={d().item.id} book={r} item={r} context={r.originalSections} />
+                  }</For>
+                </HadithDisclosure>
+              }>
+              <div class="passage-heading">
+                <h2>{title}
+                  <ActionMenu label={title + " actions"}>
+                  <Show when={id === "grades"}>
+                    <RecordAction kind="item" id={d().item.id} op="hdith_grade.add" icon="plus" label="Add scholarly grade"/>
+                    <Show when={entries().filter((g: Row) => g.id).length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_grade.reorder" icon="list-nested" actionLabel="Reorder scholarly grades"/></Show>
+                  </Show>
+                  <Show when={id === "narrators"}><ContentEditor kind="item" id={d().item.id} action="hdith_narrator.add" icon="plus" actionLabel="Add chain narrator"/></Show>
+                  <Show when={id === "explanations"}>
+                    <ContentEditor kind="item" id={d().item.id} action="hdith_sharh.add" icon="plus" actionLabel="Add explanation"/>
+                    <Show when={entries().length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_sharh.reorder" icon="list-nested" actionLabel="Reorder explanations"/></Show>
+                  </Show>
+                  </ActionMenu></h2>
+                <h2 lang="ar" dir="rtl">
+                  {
+                    {
+                      grades: "أحكام المحدّثين",
+                      narrators: "الإسناد",
+                      also: "ورد أيضًا في",
+                      explanations: "الشروح",
+                      definitions: "غريب الحديث",
+                      similar: "أحاديث مشابهة",
+                    }[id]
+                  }
+                </h2>
+              </div>
               <Show when={id === "narrators" && d().isnad}>
                 <p dir="rtl" lang="ar" innerHTML={html(d().isnad)} />
-              </Show>
-              <Show when={deferred() && expanded()}>
-                <FeedbackMessage message={related.loading ? "Loading similar hadiths…" : related()?.items?.length === 0 ? "No similar hadiths found." : undefined} />
-                <FeedbackMessage error message={related()?.error} retry={() => refetch()} />
-              </Show>
-              <Show when={id === "similar" && entries().length}>
-                <p class="hadith-reference-index">
-                  <For
-                    each={Object.entries(
-                      Object.groupBy(entries() as Row[], (r) => String(r.alias)),
-                    )}
-                  >
-                    {([alias, records], group) => (
-                      <>
-                        {group() > 0 && " · "}
-                        <span class="hadith-reference-book">{alias}</span>{" "}
-                        <For each={records}>
-                          {(r, i) => (
-                            <>
-                              {i() > 0 && ", "}
-                              <a href={"/" + r.internal_ref}>{r.num}</a>
-                            </>
-                          )}
-                        </For>
-                      </>
-                    )}
-                  </For>
-                </p>
               </Show>
               <For each={entries()}>
                 {(r, index) => (
@@ -402,8 +448,6 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                           )}
                         </For>
                       </details>
-                    ) : id === "similar" ? (
-                      <HadithCard similar similarParentId={d().item.id} book={r} item={r} context={r.originalSections} />
                     ) : (
                       <Explanation
                         entry={r}
@@ -416,11 +460,31 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                   </div>
                 )}
               </For>
+              </Show>
             </section>
           </Show>
         );}}
       </For>
     </div>
+  );
+}
+
+function HadithDisclosure(p: {
+  title: string; arabic: string; open?: boolean; children: JSX.Element;
+  onActivate?: JSX.EventHandler<HTMLElement, MouseEvent>;
+  onToggle: (open: boolean) => void;
+}) {
+  const [ready, setReady] = createSignal(false);
+  onMount(() => setReady(true));
+  return (
+    <details class="reminder-details" open={p.open} onToggle={e => p.onToggle(e.currentTarget.open)}>
+      <summary inert={!ready()} aria-disabled={!ready()} onClick={p.onActivate}>
+        <strong>{p.title}</strong>
+        <span lang="ar" dir="rtl">{p.arabic}</span>
+        <Icon name="chevron-down" />
+      </summary>
+      {p.children}
+    </details>
   );
 }
 
@@ -439,20 +503,8 @@ export function ReminderDetails(p: { item: Row; initiallyOpen?: boolean }) {
     },
   );
   return (
-    <details
-      class="reminder-details"
-      open={p.initiallyOpen}
-      onToggle={(e) => {
-        if (e.currentTarget.open) setOpened(true);
-      }}
-    >
-      <summary>
-        <strong>Hadith details</strong>
-        <span lang="ar" dir="rtl">
-          تفاصيل الحديث
-        </span>
-        <Icon name="chevron-down" />
-      </summary>
+    <HadithDisclosure title="Hadith details" arabic="تفاصيل الحديث" open={p.initiallyOpen}
+      onToggle={open => { if (open) setOpened(true); }}>
       <Show when={details.loading}>
         <p role="status">Loading…</p>
       </Show>
@@ -460,6 +512,6 @@ export function ReminderDetails(p: { item: Row; initiallyOpen?: boolean }) {
       <Show when={details()?.data}>
         {(data) => <HadithDetails data={data()} reminder />}
       </Show>
-    </details>
+    </HadithDisclosure>
   );
 }

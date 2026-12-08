@@ -8,7 +8,6 @@ import { type Row } from "../../shared/data";
 import { FormattedBody } from "../../shared/formatted-body";
 import { PassageField } from "../reader/passage-text";
 import { ReadingActions } from "../reader/reading-actions";
-import { ItemTranslation } from "../reader/item-translation";
 import { HadithDetailLink } from "./hadith-detail-link";
 import { LanguageColumns, type ColumnLanguage } from "./language-columns";
 import { arabicHadithNumber } from "./hadith-number";
@@ -266,9 +265,6 @@ export function HadithCard(p: {
       }}
     >
       <Show when={!hasEnglishTitle() && !hasArabicTitle()}>{adminActions(true)}</Show>
-      <Show when={p.full && !p.embedded}>
-        <ItemTranslation type="hadith" id={r().id} />
-      </Show>
       <Show when={!p.chapter && bilingual()}>
         <LanguageColumns label={historyBook() ? "Passage text languages" : "Hadith text languages"} only={only()} onChange={setOnly} />
       </Show>

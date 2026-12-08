@@ -92,7 +92,7 @@ export function Shell() {
   }
   useBeforeLeave(() => {
     document.querySelectorAll<HTMLButtonElement>(
-      '.offcanvas:is(.show,.showing) [data-bs-dismiss="offcanvas"]',
+      '.offcanvas:is(.show,.showing) .btn-close[data-bs-dismiss="offcanvas"]',
     ).forEach(button => button.click());
   });
   onMount(() => {

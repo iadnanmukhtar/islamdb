@@ -1,3 +1,4 @@
+import { indexedReaderPart } from "../reader/detailIndex.js";
 import utilsModule from "../reader/services/Utils.js";
 import hdithmetadataModule from "../hadith/services/HdithMetadata.js";
 import hadithJsonMetadata from "../hadith/services/HadithJsonMetadata.js";
@@ -22,6 +23,14 @@ async function scripture(alias: string, number: string) {
     !["hadith", "quran", "sirah", "history"].includes(owner.type)
   )
     return missing();
+  const load = () => scriptureItems(owner, alias, number);
+  const data = ["hadith", "sirah", "history"].includes(owner.type)
+    ? await indexedReaderPart("mcp:" + alias, number, "projection", load, value => value != null)
+    : await load();
+  return data == null ? missing() : Response.json(data);
+}
+
+async function scriptureItems(owner: NonNullable<ReturnType<typeof runtime.booksByAlias.get>>, alias: string, number: string) {
   const virtual = Number(owner.virtual) === 1;
   const source = virtual ? sources.virtual : sources.record;
   const entry = virtual ? "v" : "h";
@@ -33,7 +42,7 @@ async function scripture(alias: string, number: string) {
     FROM ${source.from} WHERE ${entry}.bookId=? AND ${entry}.num=? ORDER BY ${entry}.ordinal,${entry}.id`,
     [owner.id, number],
   );
-  if (!items.length) return missing();
+  if (!items.length) return null;
   const headings = await rows(
     `SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1 IN
     (${items.map(() => "?").join(",")}) AND quran_subdivision IS NULL`,
@@ -93,7 +102,7 @@ async function scripture(alias: string, number: string) {
       };
     }
   }
-  return Response.json(hadithJsonMetadata.publicJson(items));
+  return hadithJsonMetadata.publicJson(items);
 }
 
 function commentaryRows(bookId: number, surah: number, ayah: number) {
@@ -145,7 +154,9 @@ export async function corpusFetch(input: string, init?: RequestInit) {
     const work = await tafsir.resolveTafsir(src);
     if (!work || work.source !== "local") return missing();
     const ayah = Number(q.get("a"));
-    const passages = await commentaryRows(work.id, Number(q.get("s")), ayah);
+    const surah = Number(q.get("s"));
+    const passages = await indexedReaderPart("mcp-tafsir:" + work.alias, JSON.stringify([surah, ayah]), "projection",
+      () => commentaryRows(work.id, surah, ayah), rows => rows.length > 0);
     const entries = passages
       .map((row) => {
         row.format = work.format;

@@ -1,5 +1,5 @@
 import { BelowContentAd } from "./below-content-ad";
-import { siteBrand } from "./site-brand";
+import { isQuranPath, siteBrand } from "./site-brand";
 import { serializePage, type Entity } from "./structured-data";
 import { Link, Meta, Title, useHead } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
@@ -68,7 +68,7 @@ export function PageMetadata(p: {
   const description = createMemo(() => excerpt(p.description || p.title));
   return <>
     <Show when={!p.robots?.includes("noindex")}>
-      <Show when={loc.pathname !== "/quran/review" && canonical()} keyed>
+      <Show when={isQuranPath(loc.pathname) && loc.pathname !== "/quran/review" && canonical()} keyed>
         {_url => <BelowContentAd />}
       </Show>
       <StructuredData json={serializePage({ site: site(), url: canonical(), title: p.title, description: description(),

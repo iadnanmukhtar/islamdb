@@ -17,7 +17,6 @@ import { ContentShare } from "../hadith/content-share";
 import { Icon } from "../../shared/icon";
 import { HadithDetailLink } from "../hadith/hadith-detail-link";
 import { SharhPassage } from "../sharh/sharh-passage";
-import { ItemTranslation } from "./item-translation";
 import { AyahStudy, AyahDialog, ayahAudioUrl } from "../quran/ayah-study";
 import { devicePreferences } from "../settings/preferences";
 import { QuranShare } from "../quran/quran-share";
@@ -416,12 +415,12 @@ export function Reader() {
             </div>
           </Match>
         </Switch>
-        <PassageText
+        <Show when={book()?.type !== "tafsir" && book()?.type !== "sirah" && book()?.type !== "history"}><PassageText
           lang="ur"
           prefix={"source-" + r.id + "-ur"}
           body={translationFor(r)?.text_ur || r.text_ur}
           notes={translationFor(r)?.footnotes_ur || r.footnotes_ur}
-        />
+        /></Show>
         <PassageField row={r} field="note_en" />
         <PassageField row={r} field="note" />
         <Show
@@ -444,8 +443,7 @@ export function Reader() {
           </div>
         </Show>
         <Show when={book()?.type === "tafsir" && r.id}>
-          <div class="reading-action-bar"><ContentShare sourceKey={["tafsir",r.alias || book()?.alias,r.surah,r.ayahFrom].join(":")} body={[r.text_en,r.text,r.text_ur].filter(Boolean).join("\n\n")}/></div>
-          <ItemTranslation id={r.id} type="tafsir" />
+          <div class="reading-action-bar"><ContentShare sourceKey={["tafsir",r.alias || book()?.alias,r.surah,r.ayahFrom].join(":")} body={[r.text_en,r.text].filter(Boolean).join("\n\n")}/></div>
         </Show>
         <Show when={headingSharh() && r.id}>
           <div class="reading-action-bar"><ContentShare sourceKey={"heading-sharh:" + r.id} body={r.text_en || r.text}/></div>

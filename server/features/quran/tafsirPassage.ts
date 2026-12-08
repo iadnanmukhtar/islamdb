@@ -1,3 +1,4 @@
+import { indexedReaderPart } from "../reader/detailIndex.js";
 import { commentaryChapter, indexedPassageRows, verseChapter } from "./indexedPassages.js";
 import { cachedReader } from "../../http/readerCache.js";
 import tafsirModule from "./services/Tafsir.js";
@@ -16,9 +17,16 @@ export async function tafsirPassage(
   requestedEnd = ayah,
 ) {
   await initialize();
-  const tafsir = tafsirModule;
-  const work = await tafsir.resolveTafsir(alias);
+  const work = await tafsirModule.resolveTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
+  const load = () => loadPassage(work, surah, ayah, requestedEnd);
+  return work.source === "local"
+    ? indexedReaderPart("tafsir:" + work.alias, JSON.stringify([surah, ayah, requestedEnd]), "projection", load)
+    : load();
+}
+
+async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirModule.resolveTafsir>>>, surah: number, ayah: number, requestedEnd: number) {
+  const tafsir = tafsirModule;
   const headings = await cachedReader(["quran-headings", surah], () => quranHeadings(surah));
   const chapter = headings.find((h) => h.level === 1);
   if (
@@ -34,14 +42,16 @@ export async function tafsirPassage(
   if (local) {
     const members = await commentaryChapter(work.id, surah);
     items = await indexedPassageRows("commentary", members.filter(row => row.first <= ayah && row.last >= ayah), () => rows(
-      `SELECT id,lastmod,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
+      `SELECT id,lastmod,surah,ayahFrom,ayahTo,passageNum,text,text_en,footnotes,footnotes_en
       FROM hadiths_commentary WHERE bookId=? AND surah=? AND ayahFrom<=? AND ayahTo>=?
       ORDER BY ayahFrom,passageNum,id`,
       [work.id, surah, ayah, ayah],
     ));
     for (const entry of items) {
+      delete entry.text_ur;
+      delete entry.footnotes_ur;
       entry.alias = work.alias;
-      for (const lang of ["ar", "en", "ur"]) {
+      for (const lang of ["ar", "en"]) {
         const suffix = lang === "ar" ? "" : "_" + lang;
         if (entry["text" + suffix])
           entry["html_" + lang] = tafsir.renderCommentaryText(
@@ -69,7 +79,7 @@ export async function tafsirPassage(
         surah,
         ayahFrom: r.startAyah,
         ayahTo: r.endAyah,
-        ["html_" + work.lang]: r.html,
+        ...(["ar", "en"].includes(work.lang) && {["html_" + work.lang]: r.html}),
       }));
     } catch (cause) {
       throw new HttpError(503, "Unable to load this tafsir passage", { cause });

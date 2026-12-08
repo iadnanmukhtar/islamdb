@@ -21,7 +21,7 @@ export async function publishReaderEdit(job: string, tag?: string, gradeDocument
       await write("INSERT OR IGNORE INTO reader_grade_jobs(document,job) SELECT value,? FROM json_each(?)",
         [job, JSON.stringify(gradeDocuments)]);
     }
-    if (tag) await write("INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?)", [tag]);
+    if (tag) await write("INSERT OR REPLACE INTO corpus_edits(tag) VALUES(?),('reader:content-edit')", [tag]);
     else await write("UPDATE reader_state SET generation=generation+1 WHERE id=1");
   }, "publishEdit");
 }
@@ -40,7 +40,7 @@ export async function pendingGradeDocuments(ids: string[]): Promise<Set<string>>
 }
 
 export function flushReaderTags(tags: string[]) {
-  return invalidateCorpusTags(directory(), tags);
+  return invalidateCorpusTags(directory(), tags.length ? [...tags, "reader:content-edit"] : tags);
 }
 
 export function cachedReader<T>(
@@ -59,7 +59,7 @@ export function cachedReader<T>(
   return cacheCorpus(
     directory(),
     address,
-    request?.flushKeys ? () => queryRequest.run({...request, flushKeys: undefined, skipHadithIndex: true}, build) : build,
+    request?.flushKeys ? () => queryRequest.run({...request, flushKeys: undefined, skipReaderIndex: true}, build) : build,
     (result) => {
       if (result === "miss" && settings.logging.emitCacheMisses)
         console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss", service: "api",

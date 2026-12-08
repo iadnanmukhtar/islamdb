@@ -1,3 +1,4 @@
+import { indexedReaderPart } from "../../reader/detailIndex.js";
 import u from "../../reader/services/Utils.js";
 
 import Arabic from "../../reader/services/Arabic.js";
@@ -294,24 +295,31 @@ class Item extends CorpusRecord {
 	}
 
 	static async itemFromRef(ref: number | string) {
-			let id = ref;
-			if (typeof ref === 'string') {
-				const colon = ref.indexOf(':');
-				const book = runtime.books?.find(row => row.alias === ref.slice(0, colon));
-				if (colon < 1 || !book) throw new ReferenceError(`Not found: Item ${ref}`);
-				const number = ref.slice(colon + 1);
-				if (Number(book.virtual) === 1) {
-					const [row] = await virtualHadithReference.getReference(book, number);
-					if (!row || row.ref !== ref) throw new ReferenceError(`Not found: Item ${ref}`);
-					return new Item(row);
-				}
-				const [row] = await runtime.query(`SELECT id FROM hadiths WHERE bookId=${Number(book.id)}
-					AND num=${runtime.dbPool.escape(number)} ORDER BY ordinal,id LIMIT 1`);
-				id = row?.id;
-			}
-			const record = await translationRecords.byId(id);
+		if (typeof ref === 'number') {
+			const record = await translationRecords.byId(ref);
 			if (!record) throw new ReferenceError(`Not found: Item ${ref}`);
 			return new Item(record);
+		}
+		const colon = ref.indexOf(':');
+		const book = runtime.books?.find(row => row.alias === ref.slice(0, colon));
+		if (colon < 1 || !book) throw new ReferenceError(`Not found: Item ${ref}`);
+		const number = ref.slice(colon + 1);
+		const load = async () => {
+			if (Number(book.virtual) === 1) {
+				const [row] = await virtualHadithReference.getReference(book, number);
+				if (row?.ref === ref) return row;
+			} else {
+				const [row] = await runtime.query(`SELECT id FROM hadiths WHERE bookId=${Number(book.id)}
+					AND num=${runtime.dbPool.escape(number)} ORDER BY ordinal,id LIMIT 1`);
+				const record = row && await translationRecords.byId(row.id);
+				if (record) return record;
+			}
+			throw new ReferenceError(`Not found: Item ${ref}`);
+		};
+		const record = ["hadith", "sirah", "history"].includes(book.type) && !Number(book.hidden)
+			? await indexedReaderPart("item:" + book.alias, number, "projection", load)
+			: await load();
+		return new Item(record);
 	}
 
 }

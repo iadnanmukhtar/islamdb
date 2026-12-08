@@ -306,7 +306,6 @@
 .hadith-similar-record .hadith-detail-link { min-inline-size: 0; min-block-size: 0; }
 .hadith-similarity { color: green; }
 .hadith-similarity:is(.bi-reception-0,.bi-reception-1) { color: red; }
-.hadith-details #similar > div:has(.hadith-similar-record),
 .hadith-details #definitions > div:has(.hadith-definition) { padding: 0; }
 .hadith-details .reminder-explanation .passage-heading .hadith-explanation-title-ar,
 .hadith-details .reminder-explanation .passage-heading a[lang="ar"] {
@@ -345,19 +344,36 @@
   .hadith-definition, .hadith-details .hadith-reference-index { line-height:1.55; }
 }
 
-.hadith-details #similar > .passage-heading {
-  position: relative;
+.reminder-details > summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  gap: 0.65rem;
+  padding: 0.85rem 0;
+  list-style: none;
+  font: var(--ux-body-weight) 15px/1.58 var(--ux-font-ui);
 }
-.hadith-details .hadith-similar-toggle::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.reminder-details
+  > summary::-webkit-details-marker {
+  display: none;
 }
-.hadith-details #similar > .passage-heading .admin-action-menu {
-  position: relative;
-  z-index: 1;
+.reminder-details {
+  margin: 1rem 0;
+  border-block: 1px solid var(--line);
 }
-.hadith-details .hadith-similar-toggle {
-  font: inherit;
-  color: inherit;
+.reminder-details
+  > summary
+  [lang="ar"] {
+  font:
+    400 1rem/1.58 Kitab,
+    serif;
+  color: var(--bs-secondary-color);
+}
+.reminder-details > summary > i {
+  margin-inline-start: auto;
+}
+.reminder-details[open]
+  > summary
+  > .bi-chevron-down {
+  transform: rotate(180deg);
 }

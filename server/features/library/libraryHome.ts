@@ -1,3 +1,6 @@
+import { searchClient } from "../search/client.js";
+import { indexedReaderPart, publishReaderParts, readReaderIndex, startReaderSnapshot } from "../reader/detailIndex.js";
+import { queryRequest } from "../../slowQuery.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import bookGroups from "./services/BookGroups.js";
 import tafsirModule from "../quran/services/Tafsir.js";
@@ -102,40 +105,76 @@ export async function libraryHome(quran: boolean) {
   };
 }
 
-export async function randomReading() {
-  const [bounds] = await rows(
-    "SELECT MIN(id) AS firstId, MAX(id) AS lastId FROM hadiths",
-  );
-  if (bounds.firstId == null) return null;
-  const sql = `SELECT b.alias,b.name,b.name_en,b.shortName_en AS bookName,b.shortName,h.bookId,h.h1,h.h2,h.id,h.gradeId,h.title,h.books,h.remark,h.num,h.likes,h.commented,h.footnote_en,h.footnote,h.title_en,h.chain,h.chain_en,h.body,h.body_en,h.body_ar_alt
-    FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND (b.type='hadith' OR (b.alias='quran' AND h.remark=2)) AND TRIM(h.books)<>''
-    AND h.num IS NOT NULL AND TRIM(h.body)<>'' AND TRIM(h.body_en)<>''`;
-  // Sampling exact primary keys avoids scanning large gaps and favoring their successors.
-  const ids = Array.from(
-    { length: 512 },
-    () =>
-      Number(bounds.firstId) +
-      Math.floor(
-        Math.random() * (Number(bounds.lastId) - Number(bounds.firstId) + 1),
-      ),
-  );
-  const matches = await rows(
-    sql + " AND h.id IN (" + ids.map(() => "?").join(",") + ")",
-    ids,
-  );
-  const byId = new Map(matches.map((r) => [Number(r.id), r]));
-  const reminder =
-    ids.map((id) => byId.get(id)).find(Boolean) ||
-    (await rows(sql + " ORDER BY RAND() LIMIT 1"))[0];
-  if (reminder && reminder.remark !== 2) {
-    const [context] = await Promise.all([
-      rows("SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level", [reminder.bookId, reminder.h1, reminder.h2]),
-      decorateHadiths([reminder]),
+const reminderSource = `FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0
+  AND (b.type='hadith' OR (b.alias='quran' AND h.remark=2)) AND TRIM(h.books)<>''
+  AND h.num IS NOT NULL AND TRIM(h.body)<>'' AND TRIM(h.body_en)<>''`;
+const reminderFields = `b.alias,b.name,b.name_en,b.shortName_en AS bookName,b.shortName,h.bookId,h.h1,h.h2,h.id,h.gradeId,h.title,h.books,h.remark,h.num,h.likes,h.commented,h.footnote_en,h.footnote,h.title_en,h.chain,h.chain_en,h.body,h.body_en,h.body_ar_alt`;
+
+export async function homeReminderIds() {
+  return (await rows("SELECT h.id " + reminderSource + " ORDER BY h.id")).map(row => String(row.id));
+}
+
+export async function homeReminderCards(ids: string[]) {
+  const cards = await rows(`SELECT ${reminderFields} ${reminderSource} AND h.id IN (${ids.map(() => "?")})`, ids);
+  const reports = cards.filter(card => card.remark !== 2);
+  if (reports.length) {
+    const [headings] = await Promise.all([
+      rows(`SELECT bookId,level,h1,h2,h3,title,title_en FROM toc WHERE level IN (1,2) AND (
+        ${reports.map(() => "(bookId=? AND h1=? AND (level=1 OR h2=?))").join(" OR ")}) ORDER BY level`,
+        reports.flatMap(r => [r.bookId,r.h1,r.h2])),
+      decorateHadiths(reports),
     ]);
-    renderHadith(reminder);
-    reminder.context = context.map(row => ({ ...row, href: headingPath(reminder.alias, row) }));
+    for (const report of reports) {
+      renderHadith(report);
+      report.context = headings.filter(h => h.bookId == report.bookId && h.h1 == report.h1 &&
+        (h.level === 1 || h.h2 == report.h2)).map(({bookId, ...h}) => ({...h, href: headingPath(report.alias,h)}));
+    }
   }
-  return reminder || null;
+  return cards;
+}
+
+async function sampleHomeId() {
+  const [bounds] = await rows("SELECT MIN(id) AS firstId, MAX(id) AS lastId FROM hadiths");
+  if (bounds.firstId == null) return;
+  const ids = Array.from({length:512}, () => Number(bounds.firstId) +
+    Math.floor(Math.random() * (Number(bounds.lastId) - Number(bounds.firstId) + 1)));
+  const matches = await rows(`SELECT h.id ${reminderSource} AND h.id IN (${ids.map(() => "?")})`, ids);
+  const found = new Set(matches.map(row => Number(row.id)));
+  return ids.find(id => found.has(id)) ?? (await rows("SELECT h.id " + reminderSource + " ORDER BY RAND() LIMIT 1"))[0]?.id;
+}
+
+// Keep cold homepage requests on the bounded sampler while one worker rebuilds the eligibility list.
+let refreshAfter = 0;
+let refreshing = false;
+function refreshHomeSelection() {
+  if (refreshing || Date.now() < refreshAfter) return;
+  refreshing = true;
+  void (async () => {
+    try {
+      await searchClient("write", 500).health();
+      const stamp = await startReaderSnapshot();
+      const ids = await homeReminderIds();
+      await publishReaderParts("home", "eligible", stamp, {membership: ids});
+    } catch (error) {
+      logFailure("Refreshing eligible homepage reminders failed", error);
+    } finally {
+      refreshAfter = Date.now() + 15 * 60000;
+      refreshing = false;
+    }
+  })();
+}
+
+export async function randomReading() {
+  const request = queryRequest.getStore();
+  const bypass = request?.freshReader || request?.flushKeys || request?.skipReaderIndex;
+  const ids = bypass ? undefined :
+    await readReaderIndex<string[]>("home", "eligible", "membership");
+  if (!ids && !bypass) refreshHomeSelection();
+  const selected = ids ? ids[Math.floor(Math.random()*ids.length)] : await sampleHomeId();
+  if (selected == null) return null;
+  const id = String(selected);
+  return indexedReaderPart("home-card", id, "homeCard",
+    async () => (await homeReminderCards([id]))[0] ?? null, Boolean);
 }
 
 export async function bookReminder(alias: string) {
@@ -144,24 +183,30 @@ export async function bookReminder(alias: string) {
   // Virtual collections sample their members, while the reminder cites the original report.
   const members = owner.virtual ? "hadiths_virtual" : "hadiths";
   const identifier = owner.virtual ? "hadithId" : "id";
+  const candidates = await indexedReaderPart("book-reminder:" + owner.alias, "eligible", "membership", async () =>
+    (await rows(`SELECT ${identifier} id FROM ${members} WHERE bookId=? AND num IS NOT NULL AND num<>''`, [owner.id]))
+      .map(row => row.id));
+  const id = candidates[Math.floor(Math.random()*candidates.length)];
+  if (id == null) return {};
+  return indexedReaderPart("book-reminder:" + owner.type, String(id), "projection", () => loadBookReminder(id, owner.type));
+}
+
+async function loadBookReminder(id: string, type: string) {
   const [item] = await rows(
     `SELECT ${textFields},h.books,h.remark,b.alias,b.type,b.name,b.name_en,b.shortName,b.shortName_en
-     FROM (SELECT ${identifier} id FROM ${members} WHERE bookId=? AND num IS NOT NULL AND num<>'' ORDER BY RAND() LIMIT 1) chosen
-     JOIN hadiths h ON h.id=chosen.id JOIN books b ON b.id=h.bookId AND b.hidden=0`,
-    [owner.id],
-  );
+     FROM hadiths h JOIN books b ON b.id=h.bookId AND b.hidden=0 WHERE h.id=?`, [id]);
   if (!item) return {};
   const [context] = await Promise.all([
     rows(
       "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=(SELECT id FROM books WHERE alias=?) AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
       [item.alias, item.h1, item.h2],
     ),
-    owner.type === "hadith" && decorateHadiths([item]),
+    type === "hadith" && decorateHadiths([item]),
   ]);
   item.context = context.map((h) => ({
     ...h,
     href: headingPath(item.alias, h),
   }));
-  if (owner.type === "hadith") renderHadith(item);
+  if (type === "hadith") renderHadith(item);
   return { item };
 }

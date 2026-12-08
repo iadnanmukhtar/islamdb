@@ -1,3 +1,4 @@
+import { bookPath } from "../../shared/book-path";
 import { expect, test } from "@playwright/test";
 
 for (const width of [390, 1440]) {
@@ -11,6 +12,7 @@ for (const width of [390, 1440]) {
     await expect(home).toBeVisible();
     await expect(page.locator(".offcanvas-backdrop")).toHaveCount(0);
     await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
+    await expect(page.getByRole("dialog", { name: "Sign in with Google" })).toHaveCount(0);
     const shelf = home.locator(".library-shelf");
     const field = shelf.getByRole("searchbox");
     const covers = shelf.locator(".library-volume");
@@ -29,11 +31,11 @@ for (const width of [390, 1440]) {
     await center.click();
     await expect(page).toHaveURL(new RegExp(destination + "$"));
     await expect(home).toHaveCount(0);
-    await page.goBack();
+    await page.goBack({ waitUntil: "domcontentloaded" });
     await expect(status).toHaveText("13 / 14");
-    await page.goForward();
+    await page.goForward({ waitUntil: "domcontentloaded" });
     await expect(page).toHaveURL(new RegExp(destination + "$"));
-    await page.goBack();
+    await page.goBack({ waitUntil: "domcontentloaded" });
     await expect(status).toHaveText("13 / 14");
     const fieldWidth = (await field.locator("..").boundingBox())!.width;
     await field.fill("nawawi");
@@ -44,7 +46,7 @@ for (const width of [390, 1440]) {
     await covers.click();
     await expect(page).toHaveURL(/\/ibnrajab50$/);
     await expect(home).toHaveCount(0);
-    await page.goBack();
+    await page.goBack({ waitUntil: "domcontentloaded" });
     await expect(field).toHaveValue("ibnrajab50");
     await field.fill("zzzzz");
     await expect(covers).toHaveCount(0);
@@ -54,7 +56,14 @@ for (const width of [390, 1440]) {
     await expect(status).toHaveText("13 / 14");
     await expect(center).toHaveAttribute("data-position","center");
     await shelf.getByRole("button",{name:"Other",exact:true}).click();
-    await expect(covers).toHaveCount(17);
+    const library = await page.request.get("/api/v1/library/hadith");
+    expect(library.ok()).toBe(true);
+    type ShelfBook = { type: string; alias: string; href?: string };
+    const shelves: { label: string; books: ShelfBook[] }[] = (await library.json()).shelves;
+    const other = shelves.find(shelf => shelf.label === "Other")!;
+    expect(other.books.length).toBeGreaterThan(0);
+    const expectedLinks = other.books.map(book => book.href || bookPath(book.type, book.alias));
+    await expect.poll(() => covers.evaluateAll(links => links.map(link => link.getAttribute("href")))).toEqual(expectedLinks);
     await expect(status).toHaveCount(0);
     await expect(home.getByRole("link",{name:"Explore the community"})).toHaveAttribute("href","/community");
   });
@@ -267,7 +276,8 @@ for (const width of [390, 1440]) {
     await expect(english.locator(".prose p").first()).toHaveCSS("font-size","15px");
     await expect(english.locator(".reminder-context a").first()).toHaveCSS("color","rgb(44, 155, 229)");
     await expect(english.locator(".reminder-context a").first()).toHaveAttribute("href","/muslim/2/9");
-    await expect(english.locator(".reminder-context a").last()).toHaveAttribute("href","/muslim/2");
+    await expect(english.locator('.reminder-context a[href="/muslim/2"]')).toBeVisible();
+    await expect(english.locator(".reminder-context a").last()).toHaveAttribute("href","/muslim");
     await expect(english.getByText("mishkat",{exact:true})).toHaveAttribute("href","/mishkat");
     await expect(card.getByLabel("View reflections")).toHaveAttribute("href","/muslim:241a#comments");
     const info = card.getByRole("link",{name:"View hadith details"});
@@ -358,7 +368,7 @@ test("only Scholarly Grades underlines grader names on the detail page and remin
     ...record.item, alias: record.book.alias, shortName: record.book.shortName, context: record.context,
   }}));
   await page.goto(path);
-  await page.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
+  await page.locator("#similar > details > summary").click();
   for (const context of ["detail", "reminder"]) {
     if (context === "reminder") {
       await page.locator(".unlocked-brand").click();
@@ -423,4 +433,21 @@ test("an empty Sunnah response leaves the daily trigger hidden", async ({page}) 
   await loaded;
   await expect(page.locator(".sunnah-trigger")).toBeHidden();
   await expect(page.locator("#sunnah-dialog")).toBeHidden();
+});
+
+test("AdSense srcdoc preview keeps the rendered Hadith library", async ({ page }) => {
+  await page.route("**/adsbygoogle.js*", route =>
+    route.fulfill({ contentType: "text/javascript", body: "" }));
+  const response = await page.goto("/");
+  const html = await response!.text();
+  await page.evaluate(markup => new Promise<void>(resolve => {
+    const preview = document.createElement("iframe");
+    preview.title = "AdSense preview";
+    preview.onload = () => resolve();
+    preview.srcdoc = markup;
+    document.body.append(preview);
+  }), html);
+  const preview = page.frameLocator('iframe[title="AdSense preview"]');
+  await expect(preview.getByRole("heading", { name: "Hadith library" })).toBeVisible();
+  await expect(preview.locator("head script[src*='adsbygoogle.js']")).toHaveCount(1);
 });

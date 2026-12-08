@@ -51,7 +51,8 @@ export async function indexedPassageRows(
   fallback: () => Promise<Data[]>,
 ): Promise<Data[]> {
   if (!members.length) return [];
-  if (queryRequest.getStore()?.freshReader || Date.now() < retryAfter)
+  const request = queryRequest.getStore();
+  if (request?.freshReader || request?.skipReaderIndex || request?.flushKeys || Date.now() < retryAfter)
     return fallback();
   const start = performance.now();
   let failed = false;

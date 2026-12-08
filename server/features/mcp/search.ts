@@ -1,3 +1,4 @@
+import { indexedReaderRows } from "../reader/detailIndex.js";
 import hadithMcpResearch from "./services/HadithMcpResearch.js";
 import bookGroups from "../library/services/BookGroups.js";
 import { rows } from "../../db.js";
@@ -136,30 +137,32 @@ export async function mcpSearch(
     Object.keys(fields).map(async (type) => {
       const group = page.filter((hit) => hit.id.startsWith(type + "_"));
       if (!group.length) return;
-      const items = await records(
-        type,
-        group.map((hit) => hit.sourceId),
-      );
-      if (type === "virtual" || type === "record") {
-        const reports = items.filter((row) => row.book_alias !== "quran");
-        const hitsById = new Map(group.map(hit => [hit.sourceId, hit]));
-        const grades = new Map<string, Record<string, any> | null>();
-        for (const row of reports) {
-          const grade = hitsById.get(String(row.sourceId))?.primaryGrade;
-          if (grade !== undefined) grades.set(String(row.id), grade);
+      const load = async (ids: string[]) => {
+        const items = await records(type, ids);
+        if (type === "virtual" || type === "record") {
+          const reports = items.filter((row) => row.book_alias !== "quran");
+          const hitsById = new Map(group.map(hit => [hit.sourceId, hit]));
+          const grades = new Map<string, Record<string, any> | null>();
+          for (const row of reports) {
+            const grade = hitsById.get(String(row.sourceId))?.primaryGrade;
+            if (grade !== undefined) grades.set(String(row.id), grade);
+          }
+          await decorateHadiths(reports, grades);
+          for (const row of reports) {
+            const grade = row.primaryGrades[0];
+            if (grade)
+              Object.assign(row, {
+                grade_grade: grade.grade,
+                grade_grade_en: grade.grade_en,
+                grader_shortName: grade.shortName,
+                grader_shortName_en: grade.shortName_en,
+              });
+          }
         }
-        await decorateHadiths(reports, grades);
-        for (const row of reports) {
-          const grade = row.primaryGrades[0];
-          if (grade)
-            Object.assign(row, {
-              grade_grade: grade.grade,
-              grade_grade_en: grade.grade_en,
-              grader_shortName: grade.shortName,
-              grader_shortName_en: grade.shortName_en,
-            });
-        }
-      }
+        return items;
+      };
+      const ids = group.map(hit => String(hit.sourceId));
+      const items = type === "record" || type === "virtual" || type === "commentary" ? await indexedReaderRows("mcp-search:" + type, ids, load, row => String(row.sourceId)) : await load(ids);
       for (const row of items) data.set(type + "_" + row.sourceId, row);
     }),
   );

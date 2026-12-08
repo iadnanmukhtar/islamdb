@@ -2,6 +2,66 @@
 
 ## Unreleased
 
+### Auto ads on Hadith Unlocked
+
+Hadith Unlocked now relies on Google Auto ads. The reader no longer requests a separate ad below the content on Hadith Unlocked pages.
+
+Verified in local Chrome with a stub publisher script. The homepage and Bukhari 1 each loaded the publisher script once and queued zero manual ad requests after scrolling to the footer. Quran 1:1 retained its existing manual slot. The reader TypeScript check passed.
+
+### Shared hadith links load Similar Hadiths on expansion
+
+Similar Hadiths uses the same full-width bilingual disclosure as Hadith details on the home page. Selecting the row or pressing Enter expands it in place. Opening a report from a link with an encoded colon or an existing similarity parameter now keeps Similar Hadiths collapsed. The reader skips the unused related-reference SQL query while loading the primary report. The complete-record API continues to include related cards. When the reader receives those cards inline from an older API or cache, it also starts collapsed and uses the same expand/collapse control.
+
+Verified in Chrome on Ahmad 14484. The initial HTML contained zero similar cards. Expanding fetched 13 cards in one request, collapsing hid them, and reopening reused them. Browser tests covered server rendering with JavaScript disabled, retry after failure, and the homepage Hadith details disclosure. On the local Bukhari 1 page, Chrome verified zero cards initially, 31 after one request, zero on collapse, and 31 on reopening. On Bukhari 1, the reader now keeps the report visible and the Similar Hadiths heading in place while results load. Browser tests at 390 px and 1280 px checked the heading position during a delayed request, after the cards appeared, and after collapse. A separate test supplied the complete inline response and verified both toggles without a further request.
+
+### Tafsir and History/Sirah passages use the bilingual reader
+
+Tafsir items and their share text use Arabic and English, including when another translation is stored. History/Sirah keeps its existing Arabic and English columns. Local tafsir pages, source previews and lookup results, and History/Sirah permalinks, chapter pages and references can now load from Meilisearch. A missing or invalidated document rebuilds from the source. Remote tafsir continues to use its provider.
+
+On a local comparison with matching responses, Ibn Kathir 1:1 fell from nine MySQL queries to zero, History 734 from 16 to zero, and History chapter 1 section 1 from nine to one. Targeted invalidation rebuilt all three. Checked bilingual display, navigation and print in Chrome.
+
+### Hadith share image footer
+
+The share image omits the English and Arabic canonical topic breadcrumbs. The footer retains the hadith grade and original chapter and book reference. Verified on Bukhari 1 in Chrome at 390px and 1440px. The reader TypeScript check passed.
+
+### Bookshelf navigation from the main menu
+
+Selecting Hadith in the main menu closes the drawer without opening the Google sign-in dialog over the bookshelf. Route changes now activate only the open drawer’s close button.
+
+Verified in Chrome at 390px and 1440px. Both tests switched shelves, used keyboard navigation, searched across shelves and restored the selected book and search through browser history. They also checked every link on the Other shelf against the current library response, which contains 18 books in the local corpus. The AdSense preview regression and reader TypeScript check passed.
+
+### Hadith lookups across the reader and homepage
+
+The library homepage selects a fresh random report from an indexed eligibility list. It retrieves just the selected bilingual card. On a miss it can sample IDs through MySQL and rebuild the list in the background. Operators can prebuild the list and its cards with `npm run index:hadith-reader -- --homepage`, which is also included in `--all`. Per-book reminders and Sunnah of the Day retain their own selection rules.
+
+Hadith chapter and canonical-topic pages, public web and MCP search results, MCP exact references, the report picker, Notebook references, bookmarks, and Community source previews now check Meilisearch for report data. Batch lookups reuse individual public records across different selections and fetch missing IDs together. Admin edits invalidate older snapshots. Account and feed membership continue to use their own visibility checks.
+
+Locally, 24 distinct indexed homepage selections from 10,479 eligible IDs returned matching cards in 2–11 ms with zero MySQL queries. Six selections on the previous implementation took 344–1,864 ms. A Bukhari chapter fell from 13 queries to one, a canonical topic from five to one, and an MCP exact reference from 20 to zero. Physical and virtual search results also matched the SQL reader, with zero MySQL queries on the warm web search, MCP search and picker checks. Mixed bookmarks use bounded ID lookups on a cold read. Tests covered partial batch misses, order, admin edits and activity invalidation.
+
+### Hadith cards and sharing show Arabic and English
+
+Hadith items retain the existing two-column reader. Opening a card or its share image no longer requests additional translation languages. Verified in Chrome with a saved French preference, bilingual clipboard output, mobile and desktop reader checks, and visual inspection of Bukhari 1 and its share image.
+
+### AdSense preview of hadithunlocked.com
+
+The reader preserves the server-rendered page when AdSense displays it as an embedded HTML copy. Previously the client router tried to build a URL from the preview document’s missing origin and replaced the library with “Error | Uncaught Client Exception.”
+
+Reproduced the error in Google’s signed-in mobile preview and traced the invalid URL to the live reader bundle using a Chrome srcdoc frame. A local browser regression test verifies the library heading and publisher script survive loading in that frame. The reader TypeScript check passed.
+
+### Standalone Sharḥ passages use the reader index
+
+Numbered commentaries and heading explanations can now serve their formatted text, source headings, navigation and alternative works from Meilisearch. A missing passage loads from MySQL and can populate the index in the background. All pagination windows share the same passage document. The fallback also loads publication details alongside the book, saving one query.
+
+In local checks, Fatḥ al-Bārī on Bukhari 1 and Mukhtar heading 3271 each went from five MySQL queries to zero on an indexed read with warm navigation. Full responses and pagination windows matched the previous reader. Invalidating the Fatḥ al-Bārī text rejected its standalone document and the Bukhari detail containing that explanation, while the unrelated heading stayed indexed. All 19 commentary browsing and switcher browser tests passed.
+
+### Concurrent hadith reader misses share one database load
+
+When several requests reach the same API process for the same missing hadith detail or similar-card list, they share the database work. A request arriving after an admin edit starts a new read. The complete-record API also resolves the parent while rebuilding its similar cards so a concurrent change to the parent cannot populate the index using an earlier relationship.
+
+Verified with 24 simultaneous requests for Ahmad 14484 on an empty reader index. All returned the same 13 cards and together issued seven MySQL queries, equal to one cold request. The next indexed request used zero. The server build and all 52 tests passed, including a concurrent edit and recovery from a failed database read.
+
+## 2026-12-07 · Stable reader release (`1123e67`, tag `stable-2026-12-07-3`)
+
 ### Hadith detail pages load similar reports on demand
 
 The bilingual Similar Hadiths heading now opens on selection. The initial web page skips the related-report query, card metadata and passage formatting. Opening the section retrieves the cards, and reopening it reuses the result. Empty results and failed requests have distinct messages, with a retry action after failure. Existing API clients can still request the complete report.

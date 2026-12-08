@@ -36,7 +36,6 @@ import { BookPrint } from "../hadith/book-print";
 import { ExplanationActions } from "../hadith/explanation-actions";
 import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
-import { ItemTranslation } from "../reader/item-translation";
 import { createTafsirTools } from "./tafsir-passage-tools";
 import "./tafsir-passage.css";
 
@@ -264,9 +263,6 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
                     print={() => document.getElementById(printId)?.click()}
                   />
                 </Suspense>
-              </Show>
-              <Show when={entry.id}>
-                <ItemTranslation type="tafsir" id={entry.id} />
               </Show>
             </article>
           );

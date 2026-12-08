@@ -176,8 +176,15 @@ export const readerQueryKey = navigationData.key;
 export const flushBrowserReads = new Set<string>();
 export function load(path: string): Promise<Row> {
   path = cleanFlushPath(path);
-  if (/^\/pages\/(?!quran:|passage:)[^/:?]+:[^/:?]+(?:\?|$)/.test(path))
-    path += (path.includes("?") ? "&" : "?") + "similar=defer";
+  // The router can preserve an encoded colon and query parameters from a shared link.
+  const queryStart = path.indexOf("?");
+  const pathname = queryStart < 0 ? path : path.slice(0, queryStart);
+  const reference = pathname.replace(/%3a/gi, ":").replace(/\/$/, "");
+  if (/^\/pages\/(?!quran:|passage:)[^/:]+:[^/:]+$/.test(reference)) {
+    const query = new URLSearchParams(queryStart < 0 ? "" : path.slice(queryStart + 1));
+    query.set("similar", "defer");
+    path = reference + "?" + query;
+  }
   if (!isServer && new URLSearchParams(location.search).has("flush") && publicReaderPath(path))
     flushBrowserReads.add(path);
   if (!publicReaderPath(path)) return readPage(path);

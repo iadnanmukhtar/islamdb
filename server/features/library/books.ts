@@ -17,7 +17,7 @@ export function catalog(page: Page, type?: string) {
     page,
   );
 }
-export async function book(alias: string, role?: string) {
+export async function book(alias: string, role?: string, withPublicationDetails = false) {
   const predicates = [visible],
     args: string[] = [];
   if (role === "tafsir") {
@@ -37,7 +37,7 @@ export async function book(alias: string, role?: string) {
   return required(
     (
       await rows(
-        `SELECT ${bookFields},b.title breadcrumbTitle,b.surah_dir FROM books b WHERE ${predicates.join(" AND ")} ORDER BY (b.alias=?) DESC,b.ordinal,b.id LIMIT 1`,
+        `SELECT ${bookFields},b.title breadcrumbTitle,b.surah_dir ${withPublicationDetails ? ",b.author,b.author_en,b.death,b.published_year,b.publisher" : ""} FROM books b WHERE ${predicates.join(" AND ")} ORDER BY (b.alias=?) DESC,b.ordinal,b.id LIMIT 1`,
         [...args, alias],
       )
     )[0],

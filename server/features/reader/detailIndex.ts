@@ -1,0 +1,174 @@
+import { createHash } from "node:crypto";
+import { join } from "node:path";
+import { settings } from "../../db.js";
+import { openCorpus } from "../../http/corpusStore.js";
+import { corpusLifetime } from "../../http/corpusCache.js";
+import { queryRequest } from "../../slowQuery.js";
+import { readerBodyTags } from "../../../shared/reader-body-tags.js";
+import { indexName, searchClient } from "../search/client.js";
+
+type Part = "detail" | "similar" | "sharh" | "projection" | "membership" | "homeCard";
+type Revision = { token: string; generation: number; edit: number };
+type Entry = { id: string; revision: Revision; saved: number; tags: string[]; payload: string };
+const collection = indexName + "_hadith_reader_v1";
+const idFor = (token: string, alias: string, num: string, part: Part) =>
+  createHash("sha256").update(JSON.stringify([token, alias, num, part])).digest("hex");
+
+async function revision(tags: string[] = []) {
+  const db = await openCorpus(join(settings.publication.stateDir, "cache"));
+  return (await db.read<Revision & { changed: number }>(`SELECT token,generation,
+    COALESCE((SELECT seq FROM sqlite_sequence WHERE name='corpus_edits'),0) edit,
+    COALESCE((SELECT MAX(e.seq) FROM json_each(?) t JOIN corpus_edits e ON e.tag=t.value),0) changed
+    FROM reader_state JOIN reader_index_identity USING(id) WHERE id=1`, [JSON.stringify(tags)]))!;
+}
+
+// A snapshot is valid only in the store that observed its build. A concurrent
+// edit can make an older write arrive last, but cannot make it valid again.
+export async function readReaderIndex<T>(alias: string, num: string, part: Part, stamp?: Revision): Promise<T | undefined> {
+  try {
+    const index = searchClient("write", 500).index<Entry>(collection);
+    const before = stamp ?? await revision();
+    const doc = await index.getDocument(idFor(before.token, alias, num, part));
+    if (!(doc.saved > Date.now() - corpusLifetime)) return;
+    const now = await revision(doc.tags);
+    if (now.token === doc.revision.token && now.generation === doc.revision.generation &&
+        (part === "projection" ? now.edit : now.changed) <= doc.revision.edit) {
+      const payload = JSON.parse(doc.payload) as T;
+      const request = queryRequest.getStore();
+      if (request) request.indexedUntil = Math.min(request.indexedUntil ?? Infinity, doc.saved + corpusLifetime);
+      return payload;
+    }
+  } catch {
+    // A missing, incompatible or unavailable document uses the ordinary reader.
+  }
+}
+
+export const startReaderSnapshot = () => revision();
+
+export async function publishReaderParts(alias: string, num: string, stamp: Revision,
+  parts: Partial<Record<Part, unknown>>) {
+  return writeDocuments(partDocuments(alias, num, stamp, parts));
+}
+
+function partDocuments(alias: string, num: string, stamp: Revision, parts: Partial<Record<Part, unknown>>) {
+  return (Object.entries(parts) as [Part, unknown][]).map(([part, data]) => {
+    const tags = part === "projection" ? [] : part === "membership" ? ["reader:content-edit"] : readerBodyTags(data);
+    if (part === "homeCard") tags.push("item:" + num);
+    if (part === "similar") tags.push("item:" + (data as {parentId: number}).parentId);
+    return { id: idFor(stamp.token, alias, num, part), revision: stamp, saved: Date.now(),
+      tags, payload: JSON.stringify(data) };
+  });
+}
+
+export function publishHomeCards(stamp: Revision, cards: ReadonlyArray<Record<string, unknown>>) {
+  return writeDocuments(cards.flatMap(card => partDocuments("home-card", String(card.id), stamp, {homeCard:card})));
+}
+
+function rowDocuments<T>(view: string, stamp: Revision, rows: T[], rowId: (row: T) => string) {
+  return rows.map(row => ({id:idFor(stamp.token,view,rowId(row),"projection"), saved:Date.now(),
+    revision:stamp, tags:[], payload:JSON.stringify(row)}));
+}
+
+async function writeDocuments(docs: Entry[]) {
+  const client = searchClient("write");
+  const task = await client.index(collection).addDocuments(docs, {primaryKey:"id"});
+  const done = await client.tasks.waitForTask(task, {timeout:30000, interval:100});
+  if (done.status !== "succeeded") throw Error(done.error?.message || done.status);
+}
+
+export async function prepareReaderIndex() {
+  const client = searchClient("write");
+  const task = await client.index(collection).updateSettings({
+    searchableAttributes: ["id"], displayedAttributes: ["*"],
+  });
+  const done = await client.tasks.waitForTask(task, {timeout:60000, interval:100});
+  if (done.status !== "succeeded") throw Error(done.error?.message || done.status);
+}
+
+// Index writes stay off the response path. At most one background write per
+// process can be outstanding, even if a crawler requests entirely cold URLs.
+let writing = false;
+let retryWriteAfter = 0;
+let prepared = false;
+const builds = new Map<string, Promise<unknown>>();
+export async function indexedReaderPart<T>(alias: string, num: string, part: Part,
+  load: () => Promise<T>, eligible: (data: T) => boolean = () => true) {
+  const request = queryRequest.getStore();
+  if (request?.freshReader || request?.flushKeys || request?.skipReaderIndex) return load();
+  const stamp = await revision().catch(() => undefined);
+  if (!stamp) return load();
+  const hit = await readReaderIndex<T>(alias, num, part, stamp);
+  if (hit !== undefined) return hit;
+
+  // Requests that start after an edit must never join a pre-edit build.
+  const key = JSON.stringify([stamp.token, stamp.generation, stamp.edit, alias, num, part]);
+  const pending = builds.get(key);
+  if (pending) return pending as Promise<T>;
+  const build = load();
+  builds.set(key, build);
+  let data: T;
+  try {
+    data = await build;
+  } finally {
+    builds.delete(key);
+  }
+  if (eligible(data)) {
+    const docs = partDocuments(alias, num, stamp, { [part]: data });
+    enqueue(() => writeDocuments(docs));
+  }
+  return data;
+}
+
+const pendingWrites: (() => Promise<void>)[] = [];
+function enqueue(write: () => Promise<void>) {
+  if (Date.now() < retryWriteAfter || pendingWrites.length >= 16) return;
+  pendingWrites.push(write);
+  if (writing) return;
+  writing = true;
+  void (async () => {
+    try {
+      if (!prepared) {
+        await prepareReaderIndex();
+        prepared = true;
+      }
+      while (pendingWrites.length) await pendingWrites.shift()!();
+    } catch (error) {
+      pendingWrites.length = 0;
+      retryWriteAfter = Date.now() + 60000;
+      console.warn("Reader index write deferred", error instanceof Error ? error.name : "Error");
+    } finally { writing = false; }
+  })();
+}
+
+// Shared public rows only. Keep the caller's selection, ordering and account data outside Meili.
+export async function indexedReaderRows<T>(view: string, ids: string[], load: (ids: string[]) => Promise<T[]>,
+  rowId: (row: T) => string, publishable: (row: T) => boolean = () => true) {
+  const request = queryRequest.getStore();
+  if (!ids.length) return [];
+  if (request?.freshReader || request?.flushKeys || request?.skipReaderIndex) return load(ids);
+  const stamp = await revision().catch(() => undefined);
+  if (!stamp) return load(ids);
+  const keys = new Map([...new Set(ids)].map(id => [idFor(stamp.token, view, id, "projection"), id]));
+  const found = new Map<string,T>();
+  try {
+    const index = searchClient("write", 500).index<Entry>(collection);
+    const {results} = await index.getDocuments({ids: [...keys.keys()], filter: [], limit: keys.size});
+    const now = await revision();
+    for (const doc of results) {
+      const id = keys.get(doc.id);
+      if (!id || !(doc.saved > Date.now() - corpusLifetime) || now.token !== doc.revision.token ||
+          now.generation !== doc.revision.generation || now.edit !== doc.revision.edit) continue;
+      found.set(id, JSON.parse(doc.payload));
+      if (request) request.indexedUntil = Math.min(request.indexedUntil ?? Infinity, doc.saved + corpusLifetime);
+    }
+  } catch { /* Hydrate missing rows in one SQL query. */ }
+  const missing = [...keys.values()].filter(id => !found.has(id));
+  if (missing.length) {
+    const rows = await load(missing);
+    // Serialize before returning. Callers can decorate or redact the returned rows.
+    for (const row of rows) found.set(rowId(row),row);
+    const docs = rowDocuments(view, stamp, rows.filter(publishable), rowId);
+    if (docs.length) enqueue(() => writeDocuments(docs));
+  }
+  return [...keys.values()].flatMap(id => found.has(id) ? [found.get(id)!] : []);
+}

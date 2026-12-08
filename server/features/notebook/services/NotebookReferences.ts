@@ -1,3 +1,4 @@
+import { indexedReaderPart } from "../../reader/detailIndex.js";
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script.js";
 interface Edit { start: number; end: number; text: string }
 import createError from "http-errors";
@@ -134,7 +135,13 @@ async function sourceItem(ref: string) {
   return item;
 }
 async function snapshot(value: unknown) {
-  let ref = reference(value);
+  const ref = reference(value);
+  const owner = runtime.booksByAlias.get(ref.split(":")[0]);
+  return owner && ["hadith", "sirah", "history"].includes(owner.type) && !Number(owner.hidden)
+    ? indexedReaderPart("notebook-quotation", ref, "projection", () => loadSnapshot(ref))
+    : loadSnapshot(ref);
+}
+async function loadSnapshot(ref: string) {
   if (/^quran:[a-z]/.test(ref)) {
     const parts = ref.split(':');
     ref = reference(`quran:${surahs.find(parts[1])!.num}:${parts[2]}`);
