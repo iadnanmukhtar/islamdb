@@ -2,9 +2,71 @@
 
 ## Unreleased
 
+## 2026-12-08 · Stable reader release (`7a3e6cd`, tag `stable-2026-12-08-2`)
+
+### Enforce current API permissions and protect comment author details
+
+Hadith reflections and Blog comments now require the original account ID for editing and deletion. A historical comment without an owner ID cannot be claimed by email. Public comment responses include the display name and avatar and omit the account email, sign-in provider and account ID. Email-shaped display names use the existing Community member fallback. Older sign-in tokens establish identity while Community admin actions check current membership. Editor requests that bypass the reader cache require current administrator access.
+
+Verified locally with synthetic accounts that guests receive HTTP 401 for protected operations, other accounts receive HTTP 403 for comment deletion, and a revoked role loses Community admin access. Checked public comment fields and avatars, owner permissions, ordinary public reads and administrator access to editor reads. All 62 tests and the server TypeScript check passed.
+
+### Return consistent access errors for protected API operations
+
+Guest requests for Community post editing and moderation data return HTTP 401. Public Community reads accept both GET and HEAD. Billing and translation requests that require an account check sign-in before feature availability. Admin-only translations verify current membership and return HTTP 403 for signed-in readers without access. Notebook, content-item bookmarks, likes and comment writes share an account check that distinguishes rejected credentials from session-store failures.
+
+Verified public reader data and personal endpoints through the local HTTP API, and confirmed in Chrome that the moderation page still offers its sign-in button. All 59 tests and the server and reader TypeScript checks passed, including regression coverage for guest writes, private reads and signed-in role denial.
+
+### Show friendly access pages and require sign-in for filtered Community links
+
+Logged-out readers opening a Community wall URL with any tag, category, or activity-type filter receive HTTP 401. The unfiltered wall and its pagination remain public, including an explicit “all” activity type. Readers with an existing session receive a secure, HTTP-only Community navigation cookie when their account session refreshes. The reader verifies it against a current session and logout revokes it. The 401 and 403 document pages show the reader logo, a short explanation and a button to open the reader. Neither page reloads or offers a retry.
+
+The [Nginx host patch](docs/nginx-community-filter-load.patch) serves anonymous filtered wall requests at the edge on both reader domains and preserves API error bodies and the existing 503 retry page. Deploy the API and reader together before applying the host patch. Copy the three files from [access-errors](client/public/access-errors) to the matching directory under the Nginx public root. Existing signed-in browsers visiting a filtered bookmark as their first request after rollout can open the reader to refresh their session.
+
+Verified guest GET and HEAD, authenticated navigation, single-tag and activity-only access checks, public browsing, cookie clearing and revoked-session rejection. Checked the 401 and 403 pages in Chrome and tested Nginx status codes, cache headers and API response bodies on a private listener on the production host.
+
+### Require sign-in for Blog archive filter requests
+
+Logged-out readers can browse the Blog and page through articles. Existing links with tag or category parameters show the full archive. The Blog archive API now uses the Community feed’s sign-in check and returns HTTP 401 for guest tag, category and activity filter requests. Verified both activity parameter names, repeated tags, category, and two pages of five distinct articles through the local API. Updated the Community regression test to verify the current guest and signed-in behavior.
+
+### Resolve dependency advisories and install-script warnings in release builds
+
+The API audit dropped from eight high-severity packages to one after updating ZIP handling, HTTP requests, HTML sanitization, YAML, Markdown, email and image processing. The reader's critical `cross-spawn` and low-severity `minimatch` findings are resolved. Both installs still report `tar@7.5.24` through native build tooling. The patched 8.x release cannot accept the extraction streams those tools use.
+
+Both packages now record install-script decisions, with approvals pinned to the reviewed versions. Clean installs passed with `--strict-allow-scripts`. Both production builds and staged health checks passed. Verified the reader type check, email recipient normalization and message generation, and a Sharp PNG round trip. Of 58 automated tests, 57 passed. The Community filter capacity test also fails with the original dependencies because it expects HTTP 503 from a signed-out request that returns HTTP 401.
+
 ### Build the API and reader from the relocated cache policy
 
 Both builds now read [the policy in its new directory](shared/cache-policy/reader-cache-policy.json), including when bundling the offline service worker. Verified both production builds, the API startup import, and the reader type check locally. The active cache settings match the original file.
+
+### Keep the reader on the same passage while sharing
+
+Arrow keys stay within Share and Share Image. In Chrome, all four arrows kept the same hadith open in both dialogs. The image size slider and text cursor responded to arrow keys, and reader navigation resumed after closing the dialog.
+
+### Reserve Community feed filtering for signed-in readers
+
+Logged-out visitors see the full public feed at `/community`. The feed hides its filter controls and shows article tags as text. Signed-in visitors can use the controls and follow tags. Direct filtered feed API requests require sign-in and return HTTP 401 before any database work.
+
+Verified in Chrome at 390 px and 1440 px that a logged-out feed loaded a public article cover and author avatar. A signed-in test session opened the same URL with the requested category and tag applied. Checked public pagination and signed-in filter predicates in the API regression test.
+
+### Show Khattab first on the Quran translation shelf
+
+The Quran home and translation catalog shelves follow database ordinal order. Khattab has ordinal 1, followed on the shelf by Bridges and Taqi Usmani. Both shelf responses use a new cache revision. Verified all 11 shelf entries against the database on both API routes and checked the Quran home shelf in Chrome at desktop and phone widths.
+
+### Serve warm reader data while cache maintenance waits
+
+The public reader API now returns an existing body and its ETag immediately when the cached body predates validator storage. Each process can backfill one validator at a time and only saves it if the same body and revision still own the cache key. LRU access times accumulate together while the previous update waits for SQLite. Browser warmup waits for the page load and an idle opportunity, and checks the configured navigation and catalog keys in one IndexedDB query.
+
+Verified locally with 24 concurrent warm API cache reads and a 500 ms writer hold. The deployed implementation took 507 ms to finish the batch and the revised implementation took 2 ms. All 58 server and Quran review tests, the browser static-cache test, the reader type check and both production builds passed.
+
+## 2026-12-08 · Homepage availability release (`ddd1d39`)
+
+### Keep homepage content available during cache pressure
+
+The Hadith homepage serves its shelves and articles before the browser requests the rotating reminder. The reminder still uses its existing LRU and retry control. The Quran homepage and other pinned reader data and HTML now have reserved writer capacity for cache fills and publication. A full ordinary writer queue can still admit a cold static homepage and retain it for subsequent visits. Static and ordinary work take turns on the same SQLite connection. If static work itself saturates admission, the Quran homepage can render directly from its public data.
+
+Verified with the local production build. The Hadith homepage returned its shelves with the reminder service unavailable. With a SQLite writer lock and 36 competing document requests, the cold Quran homepage was admitted, returned HTTP 200 after the lock was released, persisted in a static slot and served a subsequent HTML cache hit. All 58 server and Quran review tests, the reader type check, both production builds and three homepage browser tests passed.
+
+## 2026-12-08 · Reader cache performance release (`0827ed4`)
 
 ### Keep reader cache bookkeeping proportional to recent visits
 
