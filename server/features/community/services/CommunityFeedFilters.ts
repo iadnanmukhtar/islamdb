@@ -2,6 +2,15 @@ import type {FeedParameters} from "./activityFeed.js";
 import createError from "http-errors";
 import communityTaxonomy from "./CommunityTaxonomy.js";
 
+export function requireFeedFilterSignIn(
+  user: { uid?: string } | null | undefined,
+  options: { tag?: unknown; category?: unknown; kind?: unknown; filter?: unknown },
+) {
+  if (!user?.uid && (options.tag || options.category ||
+      (options.kind && options.kind !== 'all') || (options.filter && options.filter !== 'all')))
+    throw createError(401, 'Please sign in to filter community activity.');
+}
+
 function normalize(options: { category?: unknown; tag?: unknown } = {}) {
   const category = communityTaxonomy.category(options.category) || '';
   const values = Array.isArray(options.tag) ? options.tag : [options.tag === undefined ? '' : options.tag];

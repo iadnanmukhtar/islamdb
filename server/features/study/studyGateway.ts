@@ -23,6 +23,7 @@ import { accountSessions } from "./accountSessions.js";
 import { refreshBookCatalog } from "../library/books.js";
 import { contentEditing } from "../reader/contentEditing.js";
 import { memorizationRoutes } from "./memorizationRoutes.js";
+import { requireFeedFilterSignIn } from "../community/services/CommunityFeedFilters.js";
 import { blogArchive } from "../community/blogArchive.js";
 import { emailUnsubscribe } from "../community/emailUnsubscribe.js";
 import express, { type RequestHandler } from "express";
@@ -64,6 +65,7 @@ study.use(studyTools, emailUnsubscribe);
 study.get("/blog/archive", async (req, res) => {
   const user = await googleAuth.verifyRequest(req);
   res.set("Cache-Control", "private, no-store");
+  requireFeedFilterSignIn(user, req.query);
   res.json(await blogArchive(pageOf({ offset: req.query.offset }).offset, user));
 });
 study.use("/bookmarks", bookmarksRoutes);

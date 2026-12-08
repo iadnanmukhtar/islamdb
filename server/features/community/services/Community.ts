@@ -39,7 +39,7 @@ import contentIdentity from "../../notebook/services/ContentIdentity.js";
 import { decorateImportedArticles } from "./importedArticles.js";
 import communityLikes from "./CommunityLikes.js";
 import communityInteractions from "./CommunityInteractions.js";
-import communityFeedFilters from "./CommunityFeedFilters.js";
+import communityFeedFilters, { requireFeedFilterSignIn } from "./CommunityFeedFilters.js";
 import communityActivityIndex from "./CommunityActivityIndex.js";
 import blogCover from "./BlogCover.js";
 import communityReflections from "./CommunityReflections.js";
@@ -348,8 +348,7 @@ async function deletePost(user: Member, postId: ActivityId, version: number) {
 }
 async function feed(options:FeedOptions = {}, user:Member|null|undefined = null) {
   const scope = ['everyone', 'following', 'mine'].includes(options.scope || '') ? options.scope! : 'everyone';
-  if (!user?.uid && (options.tag || options.category || (options.kind && options.kind !== 'all')))
-    throw createError(401, 'Please sign in to filter community activity.');
+  requireFeedFilterSignIn(user, options);
   const filters = communityFeedFilters.normalize(options);
   const kind = filters.category || filters.tag ? 'article' : ['all', 'article', 'note', 'comment', 'like', 'draft', 'hidden'].includes(options.kind || '') ? options.kind! : 'all';
   if (scope !== 'everyone' && !user) throw createError(401, 'Please sign in to see your wall.');
