@@ -1,3 +1,5 @@
+import { contentBucket, readerCachePolicy } from "../../shared/reader-cache-policy.js";
+import { sunnahDay } from "../../shared/sunnah-day.js";
 import { HtmlClaimQueueFull } from "./corpusWriterQueue.js";
 import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 // Shared by the API and the server-side HTML renderer. Both processes open the
@@ -6,7 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { gzip, gunzip } from "node:zlib";
-import { openCorpus, type CorpusStore } from "./corpusStore.js";
+import { openCorpus, retentionSignature, type CorpusStore } from "./corpusStore.js";
 import { logFailure } from "../logFailure.js";
 
 const compress = promisify(gzip),
@@ -21,13 +23,13 @@ function discardBody(db: CorpusStore, key: string, revision: number, until: numb
 }
 
 type Dependencies = { tags: string[]; needsExpiry: boolean; validUntil?: number };
-export const corpusLifetime = 72 * 60 * 60_000;
+export const corpusLifetime = readerCachePolicy.buckets.lru.lifetimeHours * 3600_000;
 const editDrivenPolicy = 2;
-const capacity = 8 * 1024 ** 3;
+const capacity = readerCachePolicy.buckets.lru.capacityMiB * 1024 ** 2;
 // Begin reclaiming before admission can reach the hard limit. Hysteresis
 // lets a batch of ordinary fills use the free space between maintenance runs.
-const trimThreshold = capacity - 8 * 1024 ** 2;
-const trimTarget = capacity - 16 * 1024 ** 2;
+const trimThreshold = capacity - Math.min(capacity / 8, 8 * 1024 ** 2);
+const trimTarget = capacity - Math.min(capacity / 4, 16 * 1024 ** 2);
 // Above either budget, the owner waits for publication, applying backpressure.
 const maxBackgroundPages = 32;
 const maxBackgroundBytes = 16 * 1024 ** 2;
@@ -36,6 +38,22 @@ let backgroundBytes = 0;
 const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
 export function corpusKey(identity: unknown[], tagged: boolean) {
   return createHash("sha256").update(JSON.stringify(tagged ? ["tagged", ...identity] : identity)).digest("hex");
+}
+
+export function jsonETag(json: string) {
+  return '"' + createHash("sha256").update(json).digest("base64url") + '"';
+}
+
+// Both reads must agree on whether an edit-driven entry is still current.
+const currentBody = `revision=generation AND (until>? OR r.layer='static' OR (? AND r.edit_driven=${editDrivenPolicy}))`;
+export async function currentCorpusETag(directory: string, key: string, editsControlExpiry: boolean) {
+  const db = await openCorpus(directory);
+  const row = await db.read<{etag: string;layer:string}>(`SELECT v.etag,r.layer FROM corpus_validators v
+    JOIN corpus c ON c.key=v.key JOIN reader_state ON reader_state.id=1
+    LEFT JOIN corpus_retention r ON r.key=c.key
+    WHERE v.key=? AND owner IS NULL AND ${currentBody}`, [key, Date.now(), editsControlExpiry]);
+  if (row && row.layer !== "static") recordUse(db, key);
+  return row?.etag;
 }
 
 export async function invalidateCorpusTags(directory: string, tags: string[]) {
@@ -51,6 +69,13 @@ export async function invalidateCorpus(directory: string, tag?: string) {
   );
 }
 
+const currentDailyPage = "SELECT 1 FROM corpus_daily WHERE id=1 AND day=? AND path=? AND EXISTS (SELECT 1 FROM corpus_static_slots WHERE slot='sunnah-day')";
+export async function dailyPagePinned(directory: string, path: string) {
+  if (contentBucket("sunnahOfTheDayAndLinkedHadith") !== "daily") return false;
+  const db = await openCorpus(directory);
+  return !!await db.read(currentDailyPage, [sunnahDay(), path]);
+}
+
 export class ReaderDisconnectedBeforeClaim extends Error {}
 
 export async function cacheCorpus<T>(
@@ -63,7 +88,9 @@ export async function cacheCorpus<T>(
   editsControlExpiry = false,
   trace?: CacheClaimTrace,
   backgroundHtml?: { bytes: (data: T) => number; published?: () => void; connected?: () => boolean },
+  options?: { validator?: { etag?: string }; staticSlot?: string; dailyPath?: string; dailySelection?: (data: T) => {day:number; path:string} },
 ): Promise<T> {
+  const { validator, staticSlot } = options ?? {};
   function checkConnection() {
     if (backgroundHtml?.connected?.() === false) throw new ReaderDisconnectedBeforeClaim();
   }
@@ -85,8 +112,8 @@ export async function cacheCorpus<T>(
       const entry = await db.read(
         `SELECT generation,revision,owner,until,
         CASE WHEN owner IS NOT NULL THEN (SELECT COALESCE(MAX(seq),0) FROM corpus_edits) END AS edit,
-        r.key AS retained, CASE WHEN revision=generation
-          AND (until>? OR (? AND r.edit_driven=${editDrivenPolicy})) THEN body END AS body
+        r.key AS retained, ${validator ? "(SELECT etag FROM corpus_validators WHERE key=corpus.key) AS etag," : ""}
+        CASE WHEN ${currentBody} THEN body END AS body
         FROM reader_state LEFT JOIN corpus ON corpus.key=? LEFT JOIN corpus_retention r ON r.key=corpus.key WHERE reader_state.id=1`,
         [now, editsControlExpiry, key],
       );
@@ -102,10 +129,20 @@ export async function cacheCorpus<T>(
             await discardBody(db, key, entry.revision, entry.until);
             continue;
           }
+          if (validator) {
+            validator.etag = entry.etag ?? jsonETag(JSON.stringify(value));
+            if (!entry.etag) {
+              // Attach a validator to a pre-upgrade body only while those exact bytes still own the key.
+              await db.write(`INSERT OR IGNORE INTO corpus_validators(key,etag)
+                SELECT key,? FROM corpus WHERE key=? AND owner IS NULL AND revision=? AND body=?`,
+                [validator.etag, key, entry.revision, entry.body]).catch(error => logFailure("Reader validator backfill failed", error));
+            }
+          }
           if (!entry.retained) {
             void registerLegacy(db, key, layer, entry.revision, entry.until)
               .catch(error => logFailure("Reader cache retention update failed", error));
           }
+          if (!staticSlot) recordUse(db, key);
           metric?.("hit");
           return value;
         }
@@ -201,14 +238,18 @@ export async function cacheCorpus<T>(
   }
 
   async function publish(data: T) {
-    const body = await compress(JSON.stringify(data));
+    const json = JSON.stringify(data);
+    if (validator) validator.etag = jsonETag(json);
+    const body = await compress(json);
     const {tags, needsExpiry, validUntil} = adoptedDependencies ?? describe(data);
     if (validUntil !== undefined) expires = Math.min(expires ?? Infinity, validUntil);
     // Compress before taking the writer lock. Publish the dependencies and
     // bytes in one commit, conditional on still owning the current generation.
     const target = await db.transaction(async write => {
-      const current = await write<{bytes:number}>(`SELECT (SELECT bytes FROM corpus_usage WHERE id=1) AS bytes FROM corpus WHERE key=? AND owner=?
-        AND revision=(SELECT generation FROM reader_state WHERE id=1)`, [key, owner]);
+      const current = await write<{bytes:number}>(`SELECT (SELECT bytes-(SELECT bytes FROM corpus_layer_usage WHERE layer='static') FROM corpus_usage WHERE id=1) AS bytes FROM corpus WHERE key=? AND owner=?
+        AND revision=(SELECT generation FROM reader_state WHERE id=1)
+        AND (? IS NULL OR ?=(SELECT signature FROM corpus_policy WHERE id=1))`,
+        [key, owner, staticSlot ?? null, retentionSignature]);
       if (!current) {
         await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
         return;
@@ -220,7 +261,7 @@ export async function cacheCorpus<T>(
         [previousKey, previousUntil]);
       const projected = current.bytes + body.length - (previous?.bytes ?? 0);
       const slot = parseInt(key.slice(0, 4), 16);
-      if (projected > trimThreshold && body.length <= capacity) {
+      if (!staticSlot && projected > trimThreshold && body.length <= capacity) {
         // The exact digest must have been seen on an earlier fill. A slot
         // collision can delay admission but can never qualify another key.
         const first = await write(`INSERT INTO corpus_candidates(slot,key) VALUES(?,?)
@@ -231,7 +272,7 @@ export async function cacheCorpus<T>(
           return;
         }
       }
-      if (projected > capacity) {
+      if (!staticSlot && projected > capacity) {
         await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
         return body.length > capacity ? undefined : Math.min(trimTarget, capacity - body.length + (previous?.bytes ?? 0));
       }
@@ -246,15 +287,35 @@ export async function cacheCorpus<T>(
         await write(`INSERT OR IGNORE INTO corpus_dependencies(key,tag)
           SELECT ?,value FROM json_each(?)`, [key, list]);
       }
+      if (options?.dailySelection) {
+        const selected = options.dailySelection(data);
+        if (selected.day !== sunnahDay()) {
+          await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+          return;
+        }
+        const prior = await write<{path:string}>("SELECT path FROM corpus_daily WHERE id=1");
+        if (prior && prior.path !== selected.path)
+          await write("DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_static_slots WHERE slot LIKE 'sunnah-page:%')");
+        await write("INSERT OR REPLACE INTO corpus_daily(id,day,path) VALUES(1,?,?)", [selected.day, selected.path]);
+      }
+      if (options?.dailyPath && !await write(currentDailyPage, [sunnahDay(), options.dailyPath])) {
+        await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
+        return;
+      }
+      if (staticSlot) {
+        await write("DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_static_slots WHERE slot=? AND key<>?)", [staticSlot, key]);
+        await write("INSERT OR REPLACE INTO corpus_static_slots(slot,key) VALUES(?,?)", [staticSlot, key]);
+      }
       await write("UPDATE corpus SET body=?,until=?,owner=NULL WHERE key=?",
         [body, expires ?? Date.now() + corpusLifetime, key]);
+      if (validator) await write("INSERT INTO corpus_validators(key,etag) VALUES(?,?)", [key, validator.etag]);
       await write("INSERT INTO corpus_retention(key,layer,saved,bytes,edit_driven) VALUES(?,?,?,?,?)",
-        [key, layer, Date.now(), body.length, editsControlExpiry && !needsExpiry && tags.length > 0 && expires === undefined ? editDrivenPolicy : 0]);
+        [key, staticSlot ? "static" : layer, Date.now(), body.length, editsControlExpiry && !needsExpiry && tags.length > 0 && expires === undefined ? editDrivenPolicy : 0]);
       await write("DELETE FROM corpus_candidates WHERE slot=? AND key=?", [slot, key]);
       if (previousUntil !== undefined) {
         await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
       }
-      return projected > trimThreshold ? trimTarget : undefined;
+      return !staticSlot && projected > trimThreshold ? trimTarget : undefined;
     }, "publish", trace);
     if (target !== undefined) scheduleTrim(db, layer, target);
   }
@@ -338,13 +399,34 @@ function registerLegacy(db: CorpusStore, key: string, layer: CacheLayer, revisio
     [layer, corpusLifetime, key, revision, until], "registerLegacy");
 }
 
-const budgetUsage = `SELECT bytes-? AS excess,
+// Coalesce access timestamps so repeated warm reads do not each take SQLite's writer lock.
+const recentUses = new WeakMap<CorpusStore, Map<string, number>>();
+function recordUse(db: CorpusStore, key: string) {
+  let batch = recentUses.get(db);
+  if (!batch) {
+    batch = new Map();
+    recentUses.set(db, batch);
+    setTimeout(() => flushUses(db).catch(error => logFailure("Reader cache recency update failed", error)), 1000).unref();
+  }
+  batch.set(key, Date.now());
+}
+async function flushUses(db: CorpusStore) {
+  const batch = recentUses.get(db);
+  if (!batch) return;
+  recentUses.delete(db);
+  await db.write(`UPDATE corpus_retention AS r SET saved=max(saved,j.value)
+    FROM json_each(?) j WHERE r.key=j.key AND r.layer IN ('api','html')`, [JSON.stringify(Object.fromEntries(batch))]);
+}
+
+const budgetUsage = `WITH bounded AS (SELECT bytes-(SELECT bytes FROM corpus_layer_usage WHERE layer='static') AS bytes FROM corpus_usage WHERE id=1)
+  SELECT bytes-? AS excess,
   (SELECT bytes FROM corpus_layer_usage WHERE layer='api') AS api,
   (SELECT bytes FROM corpus_layer_usage WHERE layer='html') AS html
-  FROM corpus_usage WHERE id=1 AND bytes>?`;
+  FROM bounded WHERE bytes>?`;
 type Usage = {api:number; html:number; excess:number};
 
 export async function trimCorpusToCapacity(db: CorpusStore, limit: number, writer: CacheLayer) {
+  await flushUses(db);
   let emptyBatches = 0;
   for (;;) {
     const usage = await db.read<Usage>(budgetUsage, [limit, limit]);

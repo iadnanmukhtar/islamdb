@@ -1,3 +1,4 @@
+import policy from "../../shared/reader-cache-policy.json" with { type: "json" };
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Parameters<typeof precacheAndRoute>[0] };
 import {
   precacheAndRoute,
@@ -18,7 +19,7 @@ registerRoute(
     try {
       return await fetch(request);
     } catch {
-      return (await matchPrecache("/offline")) || Response.error();
+      return (await matchPrecache(policy.browser.shell.offlinePage)) || Response.error();
     }
   },
 );

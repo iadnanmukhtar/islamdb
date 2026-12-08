@@ -8,10 +8,13 @@ import { verseFields } from "../reader/fields.js";
 
 const passageFields =
   "c.id,c.surah,c.ayahFrom,c.ayahTo,c.passageNum,c.text,c.text_en,c.text_ur,c.footnotes,c.footnotes_en,c.footnotes_ur";
-export async function mushaf(number: string) {
+export function mushafCacheEntry(number: string): [unknown[], () => ReturnType<typeof buildMushaf>] {
   if (!/^\d+$/.test(number) || +number < 1 || +number > 604)
     throw new HttpError(416, "Mushaf page outside 1–604");
-  return cachedReader(["mushaf", Number(number)], () => buildMushaf(number));
+  return [["mushaf", Number(number)], () => buildMushaf(number)];
+}
+export async function mushaf(number: string) {
+  return cachedReader(...mushafCacheEntry(number));
 }
 async function buildMushaf(number: string) {
   const lines = await rows(

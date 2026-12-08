@@ -1,3 +1,5 @@
+import { sunnahDay as readingDay } from "../../../../shared/sunnah-day";
+import { load as loadReader } from "../../shared/data";
 import { readerApiPath } from "../../shared/api-path";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onCleanup, onMount, Show } from "solid-js";
@@ -11,7 +13,6 @@ type Reminder = {
 };
 const dayLength = 86400000;
 const readingTime = () => Date.now() - 5 * 3600000;
-const readingDay = () => Math.floor(readingTime() / dayLength);
 
 function stored(key: string) {
   try { return sessionStorage.getItem(key); } catch { return null; }
@@ -120,9 +121,13 @@ export function createSunnahReminder() {
       params.set("another", "1");
     }
     try {
-      const res = await fetch(readerApiPath("/sunnah?" + params), {cache: "no-store", signal: controller.signal});
-      if (!res.ok) throw new Error();
-      const next: Reminder | null = res.status === 204 ? null : await res.json();
+      let next: Reminder | null;
+      if (!params.size) next = await loadReader("/sunnah") as Reminder | null;
+      else {
+        const res = await fetch(readerApiPath("/sunnah?" + params), {cache: "no-store", signal: controller.signal});
+        if (!res.ok) throw new Error();
+        next = res.status === 204 ? null : await res.json();
+      }
       if (controller.signal.aborted || day !== readingDay()) return;
       setItem(next || undefined);
       setStatus(manual && next ? next.bookName + " " + next.num : "");

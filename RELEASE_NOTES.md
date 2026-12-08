@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Configure reader cache retention in JSON
+
+Operators can edit [the reader cache policy](shared/reader-cache-policy.json) to assign content to LRU, static or daily retention and adjust cache limits, browser revalidation, warmup and offline shell assets. The shipped policy preserves the current assignments, including LRU for random homepage hadith cards and a daily pin for Sunnah of the Day and its linked page. Rebuild and restart the API and reader together after editing the file. Changing an assignment or the pinned translation clears server-side pins once and refills them on demand.
+
+Verified against the same isolated SQLite store across two starts. A book outline survived forced expiry under the shipped policy. Changing only the JSON moved the outline to LRU, removed its old pin, applied a two-hour lifetime and rebuilt the expired response.
+
+### Keep public reader reference data in a static cache
+
+The server fills static entries on first use. They survive the ordinary 72-hour expiry and sit outside the 8 GiB LRU budget. Static retention covers book listings and metadata, book contents and outlines, Mushaf pages, individual ayahs in the default Khattab translation, Quran navigation and division metadata, and the Quran landing page. The Hadith homepage reuses static shelves, loads current articles, and draws its random reminder per visit. Individual random reminder cards use the LRU cache, which now records recent reads in batches.
+
+Sunnah of the Day and its linked hadith page receive static retention for the current selection. A new selection releases the previous page, and choosing another reminder manually leaves the shared selection in place. Source edits, structural updates, canonical TOC imports and explicit flushes refresh affected content. A new version of a static response replaces the prior version in its slot.
+
+The browser keeps visited static data in IndexedDB outside the 5,000-entry ordinary page limit and checks for updates with ETags. During idle time it stores the Quran navigation drawer, Surah, Juz and Manzil metadata, library shelves and all six book catalogs. Visited book and reading pages also retain their public data after server rendering. The existing service worker keeps the versioned header, footer, hamburger menu, fonts and icons in the browser. Account and reading controls continue to use the active session.
+
+Verified locally with forced expiry, LRU pressure, source invalidation, version replacement, Sunnah rotation and a late fill for a previous selection. Three homepage visits produced different random cards. Repeat anonymous requests hit the HTML cache for the Quran landing page, Mushaf, book listings and the daily hadith. Chrome retained Quran metadata and the drawer under pressure from 5,001 ordinary entries and reopened a visited catalog offline with its header, footer and working hamburger menu. The production build populated all six catalogs in browser storage. All 57 server and Quran review tests, six targeted browser tests, both TypeScript checks and both production builds passed.
+
+### Reuse public reader HTML for more collection and hadith links
+
+Anonymous visits to letter-suffixed hadith references, the book catalog, Riyad, and Ahmad now reuse rendered HTML. For other collection roots, the reader learns the exact alias when the public pages API identifies a Hadith or Sirah book. The next eligible visit fills its HTML cache.
+
+Verified locally that repeated visits to Muslim 8a, Riyad, Ahmad and the book catalog returned HTML cache hits. Nawawi 40 and Adab each progressed from discovery to a cache fill and a hit. Settings, account redirects, search links, and requests carrying cookies or authorization bypassed the HTML cache.
+
+### Revalidate cached reader JSON without opening the response body
+
+The reader API stores the ETag alongside complete cached page, outline, catalog and supported Quran responses. When a client sends a matching validator for a current entry, the API returns HTTP 304 using metadata alone. Older warm entries acquire their validator on first use. Scoped edits, generation changes and expiry still govern reuse. Operators can identify the fast path through `Server-Timing: reader-validated`.
+
+Verified Bukhari 1 through the local API and reader proxy. Its 1,530,231-byte JSON response revalidated with an empty 304. Also checked a Hadith outline, the catalog and both single-page Mushaf API addresses. The regression test covers pre-upgrade entries, weak validators, editor-fresh reads, edits, generation changes and expiry. All 55 server and Quran review tests passed, along with the server and client TypeScript checks.
+
 ## 2026-12-08 · Stable reader release (`6619823`, tag `stable-2026-12-08`)
 
 ### Auto ads on Hadith Unlocked

@@ -45,6 +45,7 @@ export async function forwardReaderApi({ request }: APIEvent) {
     "cache-control",
     "etag",
     "server-timing",
+    "x-reader-retention",
     "x-reader-cache-keys",
     "vary",
     "referrer-policy",

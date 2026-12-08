@@ -4,7 +4,7 @@ import googleAuth from "../account/services/GoogleAuth.js";
 import blogFeed from "../community/services/BlogFeed.js";
 import userSettings from "../account/services/UserSettings.js";
 import quranAyahMemorization from "../quran/services/QuranAyahMemorization.js";
-import { cachedReader } from "../../http/readerCache.js";
+import { sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { sendPublic } from "../../http/sendPublic.js";
@@ -16,6 +16,7 @@ import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
+import { mushafCacheEntry } from "../quran/passages.js";
 import { reader } from "./reader.js";
 
 export const readerRoutes = Router();
@@ -23,14 +24,14 @@ export const readerRoutes = Router();
 readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) => {
   const { alias } = req.params;
   const book = typeof req.query.book === "string" ? req.query.book : undefined;
-  sendPublic(res, await cachedReader(["sharh-outline", alias, book], () => sharhOutline(alias, book)), true);
+  await sendCachedReader(res, ["sharh-outline", alias, book], () => sharhOutline(alias, book));
 });
 readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) => {
   const { alias, chapter } = req.params;
   const outline = async () => alias === "index"
     ? {items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}
     : hadithOutline(alias, chapter);
-  sendPublic(res, alias === "index" ? await outline() : await cachedReader(["hadith-outline", alias, chapter], outline), true);
+  await sendCachedReader(res, ["hadith-outline", alias, chapter], outline, alias === "index" ? canonicalTocRevision : undefined);
 });
 readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
   await initialize();
@@ -89,7 +90,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
       )
     )
       throw new HttpError(400, "Unknown collection");
-    sendPublic(res, await cachedReader(["catalog", page, req.query.type], () => catalog(page, String(req.query.type))), true);
+    await sendCachedReader(res, ["catalog", page, req.query.type], () => catalog(page, String(req.query.type)));
     return;
   }
   if (parts[0] === "blog" && parts.length <= 2) {
@@ -139,7 +140,9 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const deferSimilar = parts.length === 1 && parts[0].includes(":") && req.query.similar === "defer";
   const build = () => reader(parts, page, source, deferSimilar);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
-  const responseVersion = parts[0] !== "quran" ? (parts[0].includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
+  const responseVersion = parts[0] !== "quran" ? (parts[0]?.includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
     : parts[1] === "tafsir" ? "tafsir-arabic-english-v2" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown";
-  sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion), true);
+  if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));
+  else if (parts[0] === "index" && parts.length > 1) sendPublic(res, await build(), true);
+  else await sendCachedReader(res, ["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion);
 });

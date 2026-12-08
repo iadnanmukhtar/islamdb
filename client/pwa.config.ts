@@ -1,3 +1,4 @@
+import { readerCachePolicy } from "../shared/reader-cache-policy";
 import { readerBuildId } from "./reader-build";
 import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -19,19 +20,7 @@ export default defineConfig({
       manifest: false,
       injectRegister: false,
       injectManifest: {
-        globPatterns: [
-          "_build/**/*.{js,css,woff2}",
-          "icon*.png",
-          "static/css/*.css",
-          "static/vendor/bootstrap.min.css",
-          "static/fonts/**/*.woff2",
-          "static/img/*.svg",
-          "static/img/bookbinding-grain.webp",
-          "static/img/quran/mudhakkir.svg",
-          "*.webmanifest",
-          "static/img/pwa/quran-*.png",
-          "static/img/*apple-touch-icon.png",
-        ],
+        globPatterns: readerCachePolicy.browser.shell.assetGlobs,
         manifestTransforms: [
           async entries => ({
             manifest: entries.map(entry => {
@@ -42,7 +31,7 @@ export default defineConfig({
           }),
         ],
         additionalManifestEntries: [
-          { url: "/offline", revision: readerBuildId(process.cwd()) },
+          { url: readerCachePolicy.browser.shell.offlinePage, revision: readerBuildId(process.cwd()) },
         ],
       },
     }),

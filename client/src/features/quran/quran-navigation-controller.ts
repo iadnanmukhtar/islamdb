@@ -205,9 +205,9 @@ export function attachQuranNavigation(rail: HTMLElement) {
       }
     }
     lookupCurrentPage();
-    if (data) return render();
+    if (data) render();
     if (loading) return;
-    status.textContent = 'Loading Quran navigation…';
+    if (!data) status.textContent = 'Loading Quran navigation…';
     loading = loadDrawerNavigation()
       .then(result => { data = result; status.textContent = ''; render(); })
       .catch(() => {

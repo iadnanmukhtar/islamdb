@@ -1,11 +1,11 @@
 import tafsirModule from "./services/Tafsir.js";
 import quranNavigationRail from "./services/QuranNavigationRail.js";
-import { cachedReader } from "../../http/readerCache.js";
+import { sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, integer, pageOf, rows } from "../../db.js";
 import { initializeDomain } from "../study/studyGateway.js";
 import { sendPublic } from "../../http/sendPublic.js";
-import { mushaf, passage } from "./passages.js";
+import { mushaf, mushafCacheEntry, passage } from "./passages.js";
 import { quranResource } from "./quran.js";
 
 export const quranRoutes = Router();
@@ -15,15 +15,17 @@ quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (r
   const collection = req.params.collection;
   if (collection !== "translations" && collection !== "tafsirs")
     throw new HttpError(404, "Unknown Settings collection");
-  const books = collection === "translations" ? await tafsir.visibleTranslations() : await tafsir.visibleTafsirs();
-  const fields = ["alias", "slug", "lang", "languages", "shortName_en", "name_en", "name", "author_en", "author", "death", "published_year", "publisher", "ordinal", "size"];
-  sendPublic(res, books.map((book: Record<string, unknown>) =>
-    Object.fromEntries(fields.map(field => [field, book[field]]))));
+  await sendCachedReader(res, ["book-settings-list", collection], async () => {
+    const books = collection === "translations" ? await tafsir.visibleTranslations() : await tafsir.visibleTafsirs();
+    const fields = ["alias", "slug", "lang", "languages", "shortName_en", "name_en", "name", "author_en", "author", "death", "published_year", "publisher", "ordinal", "size"];
+    return books.map((book: Record<string, unknown>) =>
+      Object.fromEntries(fields.map(field => [field, book[field]])));
+  });
 });
-quranRoutes.get("/reader/quran/drawer", initializeDomain, quranNavigationRail.data);
+quranRoutes.get("/reader/quran/drawer", initializeDomain, (_req,res) => sendCachedReader(res, ["quran", "/drawer"], quranNavigationRail.data));
 quranRoutes.get("/reader/quran/navigate", initializeDomain, quranNavigationRail.navigate);
 quranRoutes.get("/reader/quran/page-data/:page", async (req, res) => {
-  sendPublic(res, await mushaf(req.params.page), true);
+  await sendCachedReader(res, ...mushafCacheEntry(req.params.page));
 });
 quranRoutes.get("/reader/quran/page-batch/:pages", async (req, res) => {
   const pages = req.params.pages.split(",");
@@ -58,7 +60,7 @@ quranRoutes.use("/reader/quran", async (req, res) => {
   if (/^\/(study-outline|study-words|page-outlines|page-for-ref|contents|navigation)(?:\/|$)/.test(req.path)) {
     // These resources consume only path arguments, but pageOf also validates pagination.
     pageOf(req.query);
-    sendPublic(res, await cachedReader(["quran", req.path], () => quranResource(req)), true);
+    await sendCachedReader(res, ["quran", req.path], () => quranResource(req));
   } else {
     const editable = /^\/(ayah-study|introductions|relationships|study-index)(?:\/|$)/.test(req.path);
     sendPublic(res, await quranResource(req), editable);

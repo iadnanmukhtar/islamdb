@@ -30,6 +30,13 @@ export function readerBodyDependencies(data: unknown, identity: unknown[] = []) 
         add(headingSharh || "toc_id" in row ? "headingSharh" : "sharh", row.id);
     }
     add("commentary", row.commentaryId);
+    add("item", row.verseId);
+    if ("sourceHadithId" in row) {
+      add("item", row.sourceHadithId);
+      add("virtual", row.virtualId);
+    }
+    if (Array.isArray(row.introductions)) tags.add("reader:introductions");
+    if ("level" in row && "h2" in row && ("title" in row || "title_en" in row)) add("heading", row.id);
     for (const [key, child] of Object.entries(row))
       if (typeof child === "object") visit(child, row.kind === "heading" && key === "items");
   }
@@ -51,7 +58,7 @@ export function flushContentTags(path: string, data: any): string[] {
     explanations: data.explanations, passage: data.passage,
     intro: data.intro, introduction: data.introduction,
     heading: data.heading, chapterIntroduction: data.chapterIntroduction,
-  });
+  }).filter(tag => !tag.startsWith("reader:"));
 }
 
 export function cleanFlushPath(path: string) {

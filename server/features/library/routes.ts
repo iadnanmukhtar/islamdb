@@ -1,14 +1,15 @@
+import { contentBucket } from "../../../shared/reader-cache-policy.js";
+import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
+import { sendPublic } from "../../http/sendPublic.js";
 import { pipeline } from "node:stream/promises";
 import { bookDownload, epubEdition } from "./bookDownloads.js";
 import sunnahReminder from "./services/SunnahReminder.js";
-import utils from "../reader/services/Utils.js";
-import { cachedReader } from "../../http/readerCache.js";
+import { cachedReader, sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, pageOf } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
-import { sendPublic } from "../../http/sendPublic.js";
 import { bookCatalog } from "./bookCatalog.js";
-import { bookReminder, libraryHome, randomReading } from "./libraryHome.js";
+import { bookReminder, libraryShelves, latestHomeArticles, randomReading } from "./libraryHome.js";
 
 import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
 
@@ -17,17 +18,16 @@ export const libraryRoutes = Router();
 libraryRoutes.get("/hadith-toc", (_req, res) => res.json({ topics: canonicalTopics, sources: canonicalSources }));
 libraryRoutes.get("/books/:alias/canonical-toc/reader-outline{/:chapter}", async (req,res) => {
   const {alias,chapter} = req.params;
-  const headings = await canonicalReaderHeadings(alias);
-  res.json({items: selectCanonicalHeadings(headings, chapter)});
+  await sendCachedReader(res, ["canonical-reader-outline", alias, chapter], async () => ({items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}), canonicalTocRevision);
 });
 libraryRoutes.get("/books/:alias/canonical-toc/outline", async (req, res) =>
-  res.json(await canonicalOutline(req.params.alias)));
+  sendCachedReader(res, ["canonical-outline", req.params.alias], () => canonicalOutline(req.params.alias), canonicalTocRevision));
 libraryRoutes.get("/books/:alias/canonical-toc/topic/:topic", async (req, res) =>
   res.json(await canonicalChapter(req.params.alias,req.params.topic,pageOf(req.query))));
 libraryRoutes.get("/books/:alias/canonical-toc/headings", async (req, res) =>
-  res.json(await canonicalHeadings(req.params.alias)));
+  sendCachedReader(res, ["canonical-headings", req.params.alias], () => canonicalHeadings(req.params.alias), canonicalTocRevision));
 libraryRoutes.get("/books/:alias/canonical-toc", async (req, res) =>
-  res.json(await canonicalEntries(req.params.alias)));
+  sendCachedReader(res, ["canonical-entries", req.params.alias], () => canonicalEntries(req.params.alias), canonicalTocRevision));
 
 libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
   const { alias, format } = req.params;
@@ -46,12 +46,19 @@ libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
 libraryRoutes.get("/catalog/:collection", async (req, res) => {
   if (!["hadith", "history", "sharh", "tafsir", "translation", "mushaf"].includes(req.params.collection))
     throw new HttpError(404, "Unknown collection");
-  sendPublic(res, await cachedReader(["book-catalog", req.params.collection], () => bookCatalog(req.params.collection)), true);
+  await sendCachedReader(res, ["book-catalog", req.params.collection], () => bookCatalog(req.params.collection));
 });
+libraryRoutes.get("/library/shelves", (_req, res) =>
+  sendCachedReader(res, ["library-home", "hadith"], () => libraryShelves(false)));
+libraryRoutes.get("/library/articles", async (_req, res) => res.json(await latestHomeArticles()));
 libraryRoutes.get("/library/:area", async (req, res) => {
-  if (!["hadith", "quran"].includes(req.params.area))
-    throw new HttpError(404, "Unknown library");
-  res.json(await libraryHome(req.params.area === "quran"));
+  if (req.params.area === "quran")
+    return sendCachedReader(res, ["library-home", "quran"], () => libraryShelves(true));
+  if (req.params.area !== "hadith") throw new HttpError(404, "Unknown library");
+  const [shelves, articles] = await Promise.all([
+    cachedReader(["library-home", "hadith"], () => libraryShelves(false)), latestHomeArticles(),
+  ]);
+  res.json({ ...shelves, ...articles });
 });
 libraryRoutes.get("/library-reminder/:alias", async (req,res) =>
   res.set("Cache-Control","no-store").json(await bookReminder(req.params.alias)),
@@ -68,14 +75,9 @@ libraryRoutes.get("/sunnah", async (req, res) => {
   });
   res.set("Cache-Control", "no-store");
   if (!reminder) return res.sendStatus(204);
-  const format = utils.heroReadingText;
-  res.json(
-    {
-      alias: reminder.alias, bookName: reminder.bookName, name: reminder.name, name_en: reminder.name_en, num: reminder.num,
-      day: reminder.day, id: reminder.id, more: reminder.more,
-      canonicalPath: reminder.canonicalPath,
-      arabic: format(reminder.body),
-      english: format(reminder.body_en),
-    },
-  );
+  if (req.query.another === "1" || req.query.id) res.json(reminder.payload);
+  else {
+    res.set("X-Reader-Retention", contentBucket("sunnahOfTheDayAndLinkedHadith"));
+    sendPublic(res, reminder.payload, true);
+  }
 });

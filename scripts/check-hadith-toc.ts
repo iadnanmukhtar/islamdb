@@ -1,3 +1,4 @@
+import { invalidateReaderCache } from "../server/http/readerCache.js";
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import type { RowDataPacket } from "mysql2";
@@ -91,6 +92,7 @@ try {
       row.title !== expected.title || row.title_en !== expected.title_en;
   })) throw Error("Stored canonical hierarchy differs from the reviewed hierarchy");
   await conn.commit();
+  if (values.apply) await invalidateReaderCache();
   if (output) {
     const csvCell = (v: unknown) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
     await writeFile(output, "\uFEFF" + table.map(row => row.map(csvCell).join(",")).join("\r\n") + "\r\n");

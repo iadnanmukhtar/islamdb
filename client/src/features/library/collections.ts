@@ -6,6 +6,9 @@ export const collections = [
   ["sharh", "Sharḥ", "Hadith explanations", "Find a sharh by the hadith collection it explains."],
   ["history", "History & Sirah", "History books", "Read about Islamic history and the life of the Prophet ﷺ."],
 ] as const;
+export function catalogPath(collection: string) {
+  return "/catalog/" + collection + (collection === "mushaf" ? "?v=4" : "?v=2");
+}
 export function activeCollection(query: string) {
   const params = new URLSearchParams(query);
   const type = params.get("tab") || params.get("type");

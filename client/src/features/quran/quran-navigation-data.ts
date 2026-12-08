@@ -1,4 +1,3 @@
-import { isServer } from "solid-js/web";
 import { json } from "../../shared/data";
 
 type Division = { num: number; title: string; ref: string; startPage?: number };
@@ -9,11 +8,6 @@ type Navigation = {
   pages: number;
 };
 
-let pending: Promise<Navigation> | undefined;
 export function loadDrawerNavigation() {
-  if (isServer) return json("/reader/quran/drawer") as Promise<Navigation>;
-  return pending ??= json("/reader/quran/drawer").catch(error => {
-    pending = undefined;
-    throw error;
-  }) as Promise<Navigation>;
+  return json("/reader/quran/drawer") as Promise<Navigation>;
 }

@@ -1,3 +1,4 @@
+import { cachedReader } from "../../http/readerCache.js";
 import { searchClient } from "../search/client.js";
 import { indexedReaderPart, publishReaderParts, readReaderIndex, startReaderSnapshot } from "../reader/detailIndex.js";
 import { queryRequest } from "../../slowQuery.js";
@@ -12,7 +13,20 @@ import { textFields } from "../reader/fields.js";
 import { rows } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 
-export async function libraryHome(quran: boolean) {
+export async function latestHomeArticles() {
+  await initialize();
+  let articles: Record<string, unknown>[] = [];
+  let articlesUnavailable = false;
+  try {
+    articles = await homeArticles.latest();
+  } catch (error) {
+    logFailure("Loading homepage articles failed", error);
+    articlesUnavailable = true;
+  }
+  return { articles, articlesUnavailable };
+}
+
+export async function libraryShelves(quran: boolean) {
   const books = await rows(
     "SELECT id,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0 ORDER BY ordinal,id",
   );
@@ -75,15 +89,6 @@ export async function libraryHome(quran: boolean) {
       "daraqutni",
       "mishkat",
     ];
-  await initialize();
-  let articles: Record<string, unknown>[] = [];
-  let articlesUnavailable = false;
-  try {
-    articles = await homeArticles.latest();
-  } catch (error) {
-    logFailure("Loading homepage articles failed", error);
-    articlesUnavailable = true;
-  }
   return {
     groups: group.map(
       (g: { id: string; label: string; aliases: string[] }) => ({
@@ -101,7 +106,6 @@ export async function libraryHome(quran: boolean) {
           .sort((a, b) => a.name_en.localeCompare(b.name_en)),
       ),
     ],
-    articles, articlesUnavailable,
   };
 }
 
@@ -173,8 +177,8 @@ export async function randomReading() {
   const selected = ids ? ids[Math.floor(Math.random()*ids.length)] : await sampleHomeId();
   if (selected == null) return null;
   const id = String(selected);
-  return indexedReaderPart("home-card", id, "homeCard",
-    async () => (await homeReminderCards([id]))[0] ?? null, Boolean);
+  return cachedReader(["home-card", id], () => indexedReaderPart("home-card", id, "homeCard",
+    async () => (await homeReminderCards([id]))[0] ?? null, Boolean));
 }
 
 export async function bookReminder(alias: string) {

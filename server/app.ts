@@ -38,7 +38,7 @@ app.use((req, res, next) => {
   const flushKeys = req.get("x-reader-cache-trace") === "1" ? new Set<string>() : undefined;
   queryRequest.run({ flushKeys, url, apiUrl: url === apiUrl ? undefined : apiUrl, freshReader }, next);
 });
-app.use("/api/v1", cors({ exposedHeaders: ["ETag"] }), (req, res, next) => {
+app.use("/api/v1", cors({ exposedHeaders: ["ETag", "X-Reader-Retention"] }), (req, res, next) => {
   res.set({
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",

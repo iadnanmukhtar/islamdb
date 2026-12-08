@@ -12,7 +12,7 @@ import { HomeArticleLink } from "./home-article-link";
 import { BookBookmark } from "../account/location-bookmark";
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import { BookHeadingRail } from "../reader/book-heading-rail";
-import { activeCollection } from "./collections";
+import { activeCollection, catalogPath } from "./collections";
 import { ReadingActions } from "../reader/reading-actions";
 import { AyahDialog, ayahAudioUrl } from "../quran/ayah-study";
 import { HadithCard } from "../hadith/hadith-card";
@@ -35,7 +35,12 @@ import { Markdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { LibrarySupport } from "./library-support";
 import { createQuranToc, normalizeContentFilter, type TocView } from "../quran/quran-toc";
-function jsonGet(path: string) {
+async function jsonGet(path: string) {
+  if (path === "/library/hadith") {
+    const [shelves, articles] = await Promise.all([json("/library/shelves"),
+      json("/library/articles").catch(() => ({articles: [], articlesUnavailable: true}))]);
+    return { ...shelves, ...articles };
+  }
   return json(path);
 }
 const volumeIcons: Record<string, string> = { sharh: "book", mushaf: "book", trans: "translate", tafsir: "tafsir", hadith: "book", history: "clock-history", sirah: "clock-history" };
@@ -74,7 +79,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   const [data] = readerResource(
     () =>
       p.catalog
-        ? "/catalog/" + collection()[0] + (collection()[0] === "mushaf" ? "?v=4" : "?v=2")
+        ? catalogPath(collection()[0])
         : "/library/" + (p.quran ? "quran" : "hadith"),
     jsonGet,
   );

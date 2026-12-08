@@ -34,6 +34,11 @@ function startReader() {
     if (event.storageArea === localStorage && (event.key === "islamdb-session" || event.key === null)) location.reload();
   });
   mount(() => <StartClient />, document.getElementById("app")!);
+  const paths = document.getElementById("reader-static-paths");
+  const warm = () => void import("./shared/data").then(({warmStaticReader}) =>
+    warmStaticReader(JSON.parse(paths?.textContent || "[]")));
+  if ("requestIdleCallback" in window) window.requestIdleCallback(warm, {timeout: 1500});
+  else setTimeout(warm, 0);
   if (import.meta.env.PROD && "serviceWorker" in navigator)
     navigator.serviceWorker.register("/sw.js").catch(() => {});
 }

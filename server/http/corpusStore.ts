@@ -1,15 +1,22 @@
 import { CorpusWriterQueue, type WriterOperation } from "./corpusWriterQueue.js";
 import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 import type { Database, sqlite3 } from "@appthreat/sqlite3";
+import { readerCachePolicy } from "../../shared/reader-cache-policy.js";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { logFailure } from "../logFailure.js";
 
+export const retentionSignature = createHash("sha256").update(JSON.stringify([
+  Object.entries(readerCachePolicy.contentBuckets).sort(), readerCachePolicy.pinnedTranslationAlias,
+])).digest("hex");
+
 type Entry = {
   generation: number;
   retained: string | null;
+  etag?: string;
   edit: number;
   revision: number;
   owner: string | null;
@@ -63,7 +70,7 @@ async function open(directory: string) {
     await statement(db, "PRAGMA journal_size_limit=67108864");
     // After initial setup a restarted worker can open a warm cache without
     // acquiring a writer lock for the schema or its seed rows.
-    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 5");
+    const initialized = await statement(db, "SELECT 1 FROM pragma_user_version WHERE user_version >= 8");
     if (!initialized) await retryBusy(() => new Promise<void>((resolve, reject) =>
       db.exec(
         `
@@ -122,10 +129,36 @@ async function open(directory: string) {
       CREATE TABLE IF NOT EXISTS corpus_candidates(slot INTEGER PRIMARY KEY, key TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS reader_index_identity(id INTEGER PRIMARY KEY, token TEXT NOT NULL);
       INSERT OR IGNORE INTO reader_index_identity VALUES(1,hex(randomblob(16)));
-      PRAGMA user_version=5;`,
+      CREATE TABLE IF NOT EXISTS corpus_validators(key TEXT PRIMARY KEY,etag TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TRIGGER IF NOT EXISTS corpus_validator_forget AFTER DELETE ON corpus BEGIN
+        DELETE FROM corpus_validators WHERE key=OLD.key;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_validator_reclaim AFTER UPDATE OF owner ON corpus WHEN NEW.owner IS NOT NULL BEGIN
+        DELETE FROM corpus_validators WHERE key=NEW.key;
+      END;
+      INSERT OR IGNORE INTO corpus_layer_usage VALUES('static',0);
+      CREATE TABLE IF NOT EXISTS corpus_static_slots(slot TEXT PRIMARY KEY,key TEXT UNIQUE NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS corpus_daily(id INTEGER PRIMARY KEY,day INTEGER NOT NULL,path TEXT NOT NULL);
+      CREATE TRIGGER IF NOT EXISTS corpus_static_forget AFTER DELETE ON corpus BEGIN
+        DELETE FROM corpus_static_slots WHERE key=OLD.key;
+      END;
+      CREATE TRIGGER IF NOT EXISTS corpus_static_generation AFTER UPDATE OF generation ON reader_state BEGIN
+        DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_static_slots);
+      END;
+      CREATE TABLE IF NOT EXISTS corpus_policy(id INTEGER PRIMARY KEY,signature TEXT NOT NULL);
+      -- The fixed signature represents the retention assignments used by schema 7.
+      INSERT OR IGNORE INTO corpus_policy VALUES(1,'99b646c6f0c1b311f1741dd2a08f78f1a98c133af10fba183f5d735bf2cc456f');
+      CREATE TRIGGER IF NOT EXISTS corpus_policy_change AFTER UPDATE OF signature ON corpus_policy BEGIN
+        DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_static_slots);
+        DELETE FROM corpus_daily;
+      END;
+      PRAGMA user_version=8;`,
         (err) => (err ? reject(err) : resolve()),
       ),
     ));
+    const policy = await statement<{ signature: string }>(db, "SELECT signature FROM corpus_policy WHERE id=1");
+    if (policy?.signature !== retentionSignature)
+      await statement(db, "UPDATE corpus_policy SET signature=? WHERE id=1 AND signature<>?", [retentionSignature, retentionSignature]);
     // A WAL reader can serve committed entries even while a write waits on
     // the other process. Sharing SQLite's serialized writer queue stalls hits.
     const reader = await new Promise<Database>((resolve, reject) => {

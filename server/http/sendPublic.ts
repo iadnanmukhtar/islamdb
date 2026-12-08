@@ -1,9 +1,8 @@
 import { queryRequest } from "../slowQuery.js";
 import type { Response } from "express";
-import { createHash } from "node:crypto";
+import { jsonETag } from "./corpusCache.js";
 
-export function sendPublic(res: Response, data: unknown, revalidate = false) {
-  const body = JSON.stringify(data);
+export function publicHeaders(res: Response, etag: string, revalidate: boolean) {
   const context = queryRequest.getStore();
   const keys = context?.flushKeys;
   if (keys?.size) res.set("X-Reader-Cache-Keys", [...keys].join(","));
@@ -12,8 +11,13 @@ export function sendPublic(res: Response, data: unknown, revalidate = false) {
   const metrics = context?.readerCache;
   if (metrics?.length) res.set("Server-Timing", metrics.map(result => "reader-" + result).join(", "));
   res.set({
-    ETag: '"' + createHash("sha256").update(body).digest("base64url") + '"',
+    ETag: etag,
     "Cache-Control": context?.freshReader ? "private, no-store" : revalidate ? "public, no-cache" : "public, max-age=86400, stale-while-revalidate=604800",
   });
+}
+
+export function sendPublic(res: Response, data: unknown, revalidate = false, etag?: string) {
+  const body = JSON.stringify(data);
+  publicHeaders(res, etag ?? jsonETag(body), revalidate);
   res.type("application/json").send(body);
 }

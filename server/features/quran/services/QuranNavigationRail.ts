@@ -5,24 +5,22 @@ import { sectionForAyah } from "../studyOutline.js";
 import type { RequestHandler } from "express";
 import runtime from "../../../runtime.js";
 
-const data: RequestHandler = async (_req, res, next) => {
-  try {
-    const [juz, manzil, info] = await Promise.all([QuranTocSubdivisions.juzRows(), QuranTocSubdivisions.manzilRows(), QuranMushaf.info()]);
-    res.json({
-      surahs: (runtime.surahs || []).map(s => ({ num: Number(s.num), name: s.name_en, arabic: s.name_ar, aliases: s.aliases || [s.alias].filter(Boolean), ayahs: Number(s.ayahs) })),
-      manzil: manzil.map((m: { num: number; startSurah?: number; start: string }) => {
-        // Match the Quran TOC: each Manzil is named by its opening Surah.
-        const startSurah = Number(m.startSurah) || Number(String(m.start || '').split(':')[0]);
-        const surah = (runtime.surahs || []).find(s => Number(s.num) === startSurah);
-        return { num: Number(m.num), title: surah && surah.name_ar || '', ref: m.start };
-      }),
-      juz: await Promise.all(juz.map(async (j: { num: number; start: string; title: string }) => {
-        const [surah, ayah] = j.start.split(':');
-        return { num: Number(j.num), title: j.title, ref: j.start, startPage: await QuranMushaf.pageForRef(surah, ayah) };
-      })),
-      pages: Number(info && info.number_of_pages) || 604
-    });
-  } catch (err) { next(err); }
+async function data() {
+  const [juz, manzil, info] = await Promise.all([QuranTocSubdivisions.juzRows(), QuranTocSubdivisions.manzilRows(), QuranMushaf.info()]);
+  return {
+    surahs: (runtime.surahs || []).map(s => ({ num: Number(s.num), name: s.name_en, arabic: s.name_ar, aliases: s.aliases || [s.alias].filter(Boolean), ayahs: Number(s.ayahs) })),
+    manzil: manzil.map((m: { num: number; startSurah?: number; start: string }) => {
+      // Match the Quran TOC: each Manzil is named by its opening Surah.
+      const startSurah = Number(m.startSurah) || Number(String(m.start || '').split(':')[0]);
+      const surah = (runtime.surahs || []).find(s => Number(s.num) === startSurah);
+      return { num: Number(m.num), title: surah && surah.name_ar || '', ref: m.start };
+    }),
+    juz: await Promise.all(juz.map(async (j: { num: number; start: string; title: string }) => {
+      const [surah, ayah] = j.start.split(':');
+      return { num: Number(j.num), title: j.title, ref: j.start, startPage: await QuranMushaf.pageForRef(surah, ayah) };
+    })),
+    pages: Number(info && info.number_of_pages) || 604
+  };
 }
 
 const navigate: RequestHandler = async (req, res, next) => {

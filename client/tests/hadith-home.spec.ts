@@ -95,7 +95,7 @@ test("the browser auto-opens only a changed daily sunnah", async ({page, context
     await route.fulfill({json:{day, id, alias:"adhkar", num:id, bookName:"al-Adhkar",
       arabic:"ذكر", english:"A daily reminder.", more:false}});
   };
-  await context.route("**/api/v1/sunnah?*", fixture);
+  await context.route("**/api/v1/sunnah*", fixture);
   await page.goto("/");
   await expect(page.locator("#sunnah-dialog")).toBeVisible();
   const tab = await context.newPage();
@@ -105,7 +105,7 @@ test("the browser auto-opens only a changed daily sunnah", async ({page, context
 
   const restored = await browser.newContext({baseURL, storageState:await context.storageState()});
   try {
-    await restored.route("**/api/v1/sunnah?*", fixture);
+    await restored.route("**/api/v1/sunnah*", fixture);
     const visit = await restored.newPage();
     await visit.goto("/");
     await expect(visit.locator(".sunnah-trigger")).toBeVisible();
@@ -123,13 +123,13 @@ test("the browser auto-opens only a changed daily sunnah", async ({page, context
 
 test("empty reminder and article regions retain independent navigation", async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
-  await page.goto("/books?hadith");
   await page.route("**/api/v1/library-reminder", route => route.fulfill({body:"null",contentType:"application/json"}));
-  await page.route("**/api/v1/library/hadith", async route => {
+  await page.route("**/api/v1/library/articles", async route => {
     const response = await route.fetch();
     const data = await response.json();
     await route.fulfill({json:{...data,articles:[]}});
   });
+  await page.goto("/books?hadith");
   await page.locator(".unlocked-brand").click();
   await expect(page.locator(".library-volume")).toHaveCount(8);
   await expect(page.getByRole("heading",{name:"Hadith Reminder"})).toHaveCount(0);
@@ -168,13 +168,14 @@ for (const width of [390, 1440]) {
 
 test("sparse shelves, partial article metadata and reminder retry", async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
-  await page.goto("/books?hadith");
-  await page.route("**/api/v1/library/hadith", route => route.fulfill({ json: {
+  await page.route("**/api/v1/library/shelves", route => route.fulfill({ json: {
     shelves: [
       {label:"Beginner Books", books:[]},
       {label:"Twelve Books", books:[{alias:"muslim", name:"صحيح مسلم", type:"hadith"}]},
       {label:"Other", books:[]}
-    ],
+    ]
+  }}));
+  await page.route("**/api/v1/library/articles", route => route.fulfill({json:{
     articles:[{title:"Article",url:"/community"}]
   }}));
   let first = true;
@@ -185,6 +186,7 @@ test("sparse shelves, partial article metadata and reminder retry", async ({page
     }
     return route.fulfill({json:{remark:2,alias:"quran",num:"1:2",body:"ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ",body_en:"All praise is for Allah, Lord of all worlds."}});
   });
+  await page.goto("/books?hadith");
   await page.locator(".unlocked-brand").click();
   await expect(page.getByRole("button",{name:"Beginner Books"})).toHaveCount(0);
   await expect(page.locator(".library-deck-controls")).toContainText("1 / 1");
@@ -198,7 +200,7 @@ test("sparse shelves, partial article metadata and reminder retry", async ({page
   await expect(page.getByRole("link",{name:"Quran 1:2"})).toHaveAttribute("href","/quran:1:2");
   await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("button", {name:"View translations"}).click();
-  const study = page.getByRole("dialog",{name:"Study Quran 1:2"});
+  const study = page.getByRole("dialog",{name:/^(Translations|Tafsir) of Quran 1:2$/});
   await expect(study.getByRole("button",{name:"Translations",exact:true})).toHaveAttribute("aria-pressed","true");
   await study.getByLabel("Close").click();
   await page.getByRole("button", {name:"View tafsir"}).click();
@@ -399,7 +401,7 @@ test("Sunnah refreshes at midnight EST and keeps long references inside the phon
   await page.setViewportSize({width:390, height:844});
   await page.clock.install({time: new Date("2026-12-02T04:59:00Z")});
   await page.emulateMedia({reducedMotion:"reduce"});
-  await page.route("**/api/v1/sunnah?*", async route => {
+  await page.route("**/api/v1/sunnah*", async route => {
     const day = await page.evaluate(() => Math.floor((Date.now() - 5 * 3600000) / 86400000));
     await route.fulfill({json: {day, id:String(day), alias:"yawm-laylah", num:String(day),
       bookName:"ʿAmal al-Yawm wa-l-Laylah", arabic:"سُبْحَانَ اللهِ ".repeat(60),
@@ -427,8 +429,8 @@ test("Sunnah refreshes at midnight EST and keeps long references inside the phon
 });
 
 test("an empty Sunnah response leaves the daily trigger hidden", async ({page}) => {
-  await page.route("**/api/v1/sunnah?*", route => route.fulfill({status:204}));
-  const loaded = page.waitForResponse(res => res.url().includes("/api/v1/sunnah?"));
+  await page.route("**/api/v1/sunnah*", route => route.fulfill({status:204}));
+  const loaded = page.waitForResponse(res => res.url().includes("/api/v1/sunnah"));
   await page.goto("/");
   await loaded;
   await expect(page.locator(".sunnah-trigger")).toBeHidden();

@@ -1,3 +1,6 @@
+import { readerCachePolicy } from "../../../shared/reader-cache-policy";
+import { catalogPath } from "../features/library/collections";
+import { sunnahDay } from "../../../shared/sunnah-day";
 import { browserStorage, readerEditMode } from "./browser-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
 import { readerApiPath } from "./api-path";
@@ -10,9 +13,10 @@ import Dexie, { type Table } from "dexie";
 import { queryOriginHeaders } from "./query-origin";
 import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
-const readerFreshMs = 5 * 60_000;
+const readerFreshMs = readerCachePolicy.browser.revalidateAfterMinutes * 60_000;
 const readerRevision = 12;
-type Cached = { etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
+type Retention = "lru" | "static" | "daily";
+type Cached = { retention?: Retention; day?: number; etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
   pages!: Table<Cached, string>;
   pageEpoch!: Table<{id: string; revision: number}, string>;
@@ -28,6 +32,8 @@ class Library extends Dexie {
     });
     this.version(2).stores({ notebookStarts: "owner" });
     this.version(3).stores({ pageEpoch: "id" });
+    this.version(4).stores({ pages: "key,used,[retention+used],retention" }).upgrade(tx =>
+      tx.table("pages").toCollection().modify({retention: "lru"}));
   }
 }
 export const db = new Library();
@@ -39,6 +45,7 @@ async function pageRevision() {
 
 export async function invalidateBrowserPages(tags?: readonly string[], paths: ReadonlySet<string> = new Set()) {
   const affected = new Set(tags);
+  if (tags?.some(tag => tag.startsWith("heading:"))) affected.add("reader:introductions");
   await db.transaction("rw", db.pages, db.pageEpoch, async () => {
     await db.pageEpoch.put({id: "pages", revision: await pageRevision() + 1});
     if (tags === undefined) await db.pages.clear();
@@ -128,17 +135,27 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
 export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   const res = await fetchApi(path, method, body, options);
   const cache = res.headers.get("cache-control") || "";
+  const policy = res.headers.get("x-reader-retention");
+  const retention: Retention = policy === "static" || policy === "daily" ? policy : "lru";
   const etag = res.headers.get("etag") ?? undefined;
-  if (res.status === 304) return { data: undefined, cache, etag, notModified: true };
+  if (res.status === 304) return { data: undefined, cache, retention, etag, notModified: true };
+  if (res.status === 204) return { data: null, cache, retention, etag, notModified: false };
   const data = await res.json().catch(error => {
     const event = isServer && getRequestEvent();
     if (event) event.nativeEvent.context.readerDataFailed = true;
     throw error;
   });
   if (isServer && res.ok) {
-    const tags = getRequestEvent()?.nativeEvent.context.readerBodyTags as Set<string> | undefined;
+    const context = getRequestEvent()?.nativeEvent.context;
+    if (context && cache.includes("public") && data?.book) {
+      const prefix = data.book.type === "trans" ? "/quran/" : ["hadith", "sirah"].includes(data.book.type) ? "/" : undefined;
+      if (prefix && path === "/pages" + prefix + data.book.alias) context.publicBookRoot = prefix + data.book.alias;
+    }
+    if (context && (retention === "static" || retention === "daily") && publicReaderPath(path))
+      (context.staticReaderPaths ??= new Set<string>()).add(path);
+    const tags = context?.readerBodyTags as Set<string> | undefined;
     if (tags && cache.includes("public")) {
-      const paths = getRequestEvent()?.nativeEvent.context.flushPaths as Set<string> | undefined;
+      const paths = context?.flushPaths as Set<string> | undefined;
       for (const tag of paths ? flushContentTags(path, data) : readerBodyTags(data)) tags.add(tag);
       if (paths) {
         paths.add(cleanFlushPath(path));
@@ -150,7 +167,7 @@ export async function request(path: string, method = "GET", body?: unknown, opti
     throw Object.assign(Error(data.error || data.message || "Request failed"), {
       status: res.status,
     });
-  return { data, cache, etag, notModified: false };
+  return { data, cache, retention, etag, notModified: false };
 }
 export async function json(path: string, method = "GET", body?: unknown) {
   if (method === "GET" && body === undefined && publicReaderPath(path)) return load(path);
@@ -164,10 +181,11 @@ function missingVirtualSource(data?: Row) {
 function publicReaderPath(path: string) {
   const [name, search] = path.split("?", 2);
   if (!/^\/[a-zA-Z0-9_:,./-]+$/.test(name) || name.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(name) || new URLSearchParams(search).has("q")) return false;
-  if (/^\/(?:pages\/index|reader\/hadith\/index\/outline)(?:\/|$)/.test(name)) return false;
+  if (name.startsWith("/pages/index/")) return false;
+  if (path === "/sunnah" || name === "/library/shelves" || name === "/library/quran" || /^\/books\/[\w-]+\/canonical-toc(?:\/(?:outline|headings|reader-outline)(?:\/[\w-]+)?)?$/.test(name)) return true;
   if (name.startsWith("/pages/"))
     return !/^\/pages\/(community|blog|settings|bookmarks|notebook|quran\/(review|settings))(?:\/|$)/.test(name);
-  return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
+  return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:drawer|settings\/(?:translations|tafsirs)|study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
 }
 
 const navigationData = query((path: string) => readPage(path), "public-reader");
@@ -200,7 +218,7 @@ export function load(path: string): Promise<Row> {
     reads.set(path, result);
     return result;
   }
-  if (readerEditMode()) return readPage(path);
+  if (readerEditMode() || path === "/sunnah") return readPage(path);
   return navigationData(path).catch(error => {
     query.delete(navigationData.keyFor(path));
     throw error;
@@ -226,19 +244,26 @@ async function readPage(path: string): Promise<Row> {
   const current = currentTafsir && currentShape && cached &&
     (!(bookReader || tafsirPassage || path.startsWith("/pages/sharh/")) ||
       (cached.readerRevision ?? 0) >= (cached.data.book?.virtual ? 8 : 7));
-  const reuse = async (validated = false) => {
+  async function forgetCachedResponse() {
+    if (!cached) return;
+    await db.transaction("rw", db.pages, db.pageEpoch, async () => {
+      if (await pageRevision() === revision && (await db.pages.get(path))?.etag === cached.etag)
+        await db.pages.delete(path);
+    }).catch(() => {});
+  }
+  const reuse = async (validated = false, retention = cached?.retention) => {
     const now = Date.now();
     if (!validated && now - cached!.used < readerFreshMs) return cached!.data;
     await db.transaction("rw", db.pages, db.pageEpoch, async () => {
       if (await pageRevision() !== revision) return;
       if (validated && (await db.pages.get(path))?.etag !== cached?.etag) return;
       await db.pages.update(path, validated
-        ? { used: now, expires: now + readerFreshMs, readerRevision }
+        ? { used: now, expires: now + readerFreshMs, readerRevision, retention, day: path === "/sunnah" || retention === "daily" ? sunnahDay() : undefined }
         : { used: now });
     }).catch(() => {});
     return cached!.data;
   };
-  if (current && (!sharedRead || cached.readerRevision === readerRevision) && cached.expires > Date.now()) return reuse();
+  if (current && (!sharedRead || cached.readerRevision === readerRevision) && cached.expires > Date.now() && ((path !== "/sunnah" && cached.retention !== "daily") || cached.day === sunnahDay())) return reuse();
   let response;
   try {
     // IndexedDB supplies the offline copy. Validate it without storing a second
@@ -248,30 +273,55 @@ async function readPage(path: string): Promise<Row> {
         ? { "If-None-Match": cached.etag, "Cache-Control": "max-age=0" } : undefined }
       : undefined;
     response = await request(path, "GET", undefined, options);
-    if (response.notModified && current) return reuse(true);
+    if (response.notModified && current) return reuse(true, response.retention);
     // The browser HTTP cache can outlive the IndexedDB reader revision.
     if (!isServer && missingVirtualSource(response.data))
       response = await request(path, "GET", undefined, { cache: "reload" });
   } catch (error) {
-    if (current && error instanceof TypeError && !(cached.data.book?.type === "sirah" && cached.data.item && !cached.data.readingPage)) return cached.data;
+    if (error && typeof error === "object" && "status" in error && (error.status === 404 || error.status === 410))
+      await forgetCachedResponse();
+    if (current && (path !== "/sunnah" || cached.day === sunnahDay()) && error instanceof TypeError && !(cached.data.book?.type === "sirah" && cached.data.item && !cached.data.readingPage)) return cached.data;
     throw error;
   }
-  if (revision !== undefined && response.cache.includes("public"))
+  if (response.data == null) await forgetCachedResponse();
+  if (revision !== undefined && response.data != null && response.cache.includes("public"))
     await db
       .transaction("rw", db.pages, db.pageEpoch, async () => {
         if (await pageRevision() !== revision) return;
         const now = Date.now();
         await db.pages.put({
           key: path,
+          retention: response.retention,
+          day: path === "/sunnah" ? response.data.day : response.retention === "daily" ? sunnahDay() : undefined,
           readerRevision,
           etag: response.etag,
           data: response.data,
           used: now,
-          expires: now + (sharedRead ? readerFreshMs : 86400000),
+          expires: now + (sharedRead ? readerFreshMs : readerCachePolicy.browser.tajwidFreshHours * 3600_000),
         });
-        const extra = (await db.pages.count()) - 5000;
-        if (extra > 0) await db.pages.orderBy("used").limit(extra).delete();
+        const selectedPath = path === "/sunnah" ? "/pages/" + response.data.alias + ":" + response.data.num : undefined;
+        await db.pages.where("retention").equals("daily").filter(row =>
+          row.day !== sunnahDay() || !!selectedPath && row.key !== "/sunnah" && row.key.split("?")[0] !== selectedPath
+        ).modify({ retention: "lru" });
+        const bounded = db.pages.where("[retention+used]").between(["lru", 0], ["lru", Infinity]);
+        const extra = await bounded.count() - readerCachePolicy.buckets.lru.browserMaxEntries;
+        if (extra > 0) await bounded.limit(extra).delete();
       })
       .catch(() => {});
   return response.data;
+}
+
+// Install the small navigation and catalog datasets even before their first menu opens.
+// Pages and full book outlines are added as readers visit them.
+export async function warmStaticReader(paths: string[]) {
+  if (readerEditMode()) return;
+  for (const path of paths) {
+    if (publicReaderPath(path)) await load(path).catch(() => {});
+  }
+  for (const path of [...readerCachePolicy.browser.warmPaths, ...readerCachePolicy.browser.warmCatalogs.map(catalogPath)]) {
+    if (!navigator.onLine) break;
+    if (!publicReaderPath(path)) continue;
+    const present = await db.pages.where("key").equals(path).count().catch(() => undefined);
+    if (present === 0) await load(path).catch(() => {});
+  }
 }

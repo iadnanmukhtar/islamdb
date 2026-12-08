@@ -189,3 +189,111 @@ test("a full legacy cache gives new HTML room across repeated API and HTML fills
   for (let id = 0; id < 8; id++) await warm(["html", "current", id]);
   for (let id = 0; id < 96; id++) await warm(["reader-v3", id]);
 });
+
+test("conditional public responses reuse validators only for a current complete representation", async t => {
+  const { sendCachedReader } = await import("../server/http/readerCache.js");
+  const { queryRequest } = await import("../server/slowQuery.js");
+  const { openCorpus } = await import("../server/http/corpusStore.js");
+  const { default: express } = await import("express");
+  const { once } = await import("node:events");
+  const dir = await mkdtemp(join(tmpdir(), "reader-validator-"));
+  const previous = settings.publication.stateDir;
+  settings.publication.stateDir = dir;
+  t.after(async () => { settings.publication.stateDir = previous; await rm(dir, {recursive:true, force:true}); });
+
+  let body = "original";
+  const build = async () => ({id:17, body});
+  // This row predates validator storage and must stay warm on upgrade.
+  await cachedReader(["example"], build);
+  const app = express();
+  app.get("/", (req,res) => queryRequest.run({url:"/", freshReader:req.get("x-fresh") === "1"},
+    () => sendCachedReader(res, ["example"], build)));
+  const listener = app.listen(0, "127.0.0.1");
+  await once(listener, "listening");
+  t.after(() => { listener.closeAllConnections(); listener.close(); });
+  const address = listener.address();
+  assert.ok(address && typeof address !== "string");
+  const get = (etag?: string, extra: Record<string,string> = {}) => fetch("http://127.0.0.1:" + address.port, {
+    headers: { ...(etag && {"if-none-match":etag}), "cache-control":"max-age=0", ...extra },
+  });
+  const first = await get();
+  assert.equal(first.headers.get("server-timing"), "reader-hit");
+  const etag = first.headers.get("etag")!;
+  const same = await get('"other", W/' + etag);
+  assert.equal(same.status, 304);
+  assert.equal(same.headers.get("etag"), etag);
+  assert.equal(same.headers.get("server-timing"), "reader-validated");
+  assert.equal(await same.text(), "");
+  body = "edited";
+  assert.equal((await (await get(etag, {"x-fresh":"1"})).json()).body, body);
+  await invalidateReaderCache("item:17");
+  const edited = await get(etag);
+  assert.equal(edited.status, 200);
+  assert.equal((await edited.json()).body, body);
+  const editedTag = edited.headers.get("etag")!;
+  assert.notEqual(editedTag, etag);
+  assert.equal((await get(editedTag)).status, 304);
+  await invalidateReaderCache();
+  body = "new generation";
+  const next = await get(editedTag);
+  assert.equal((await next.json()).body, body);
+  const db = await openCorpus(join(dir, "cache"));
+  await db.write("UPDATE corpus SET until=0");
+  body = "expired";
+  const {readerImportsPublishEdits} = settings.publication;
+  settings.publication.readerImportsPublishEdits = false;
+  t.after(() => { settings.publication.readerImportsPublishEdits = readerImportsPublishEdits; });
+  assert.equal((await (await get(next.headers.get("etag")!)).json()).body, body);
+});
+
+test("static slots survive expiry and LRU pressure, replace old versions and follow edit fences and daily rotation", async t => {
+  const {cacheCorpus, corpusKey, invalidateCorpusTags, trimCorpusToCapacity, dailyPagePinned} = await import("../server/http/corpusCache.js");
+  const {openCorpus} = await import("../server/http/corpusStore.js");
+  const {sunnahDay} = await import("../shared/sunnah-day.js");
+  const directory = await mkdtemp(join(tmpdir(), "reader-static-"));
+  t.after(() => rm(directory, {recursive:true, force:true}));
+  const db = await openCorpus(directory);
+  const build = () => Promise.resolve("published");
+  const fail = () => Promise.reject(Error("unexpected build"));
+  const read = (key:string, slot:string, fn=build) => cacheCorpus(directory, [key], fn, undefined,
+    () => ["item:17"], false, false, undefined, undefined, {staticSlot:slot});
+  await read("toc-v1", "contents");
+  await db.write("UPDATE corpus SET until=0");
+  await cacheCorpus(directory, ["bounded"], build);
+  await trimCorpusToCapacity(db, 0, "api");
+  assert.equal(await read("toc-v1", "contents", fail), "published");
+  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["bounded"], false)]), undefined);
+  await read("toc-v2", "contents");
+  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["toc-v1"], true)]), undefined);
+  await invalidateCorpusTags(directory, ["item:17"]);
+  assert.equal(await read("toc-v2", "contents", async () => "edited"), "edited");
+  const day = sunnahDay();
+  const select = (ref:string) => cacheCorpus(directory, ["daily",ref], build, undefined, undefined, false, false,
+    undefined, undefined, {staticSlot:"sunnah-day", dailySelection:() => ({day,path:ref})});
+  await select("/adhkar:1");
+  const page = () => cacheCorpus(directory, ["selected-page"], build, undefined, undefined, false, false,
+    undefined, undefined, {staticSlot:"sunnah-page:api:detail", dailyPath:"/adhkar:1"});
+  await page();
+  assert.ok(await dailyPagePinned(directory, "/adhkar:1"));
+  await select("/adhkar:2");
+  assert.equal(await dailyPagePinned(directory, "/adhkar:1"), false);
+  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["selected-page"], false)]), undefined);
+  await page();
+  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["selected-page"], false)]), undefined);
+});
+
+test("bounded cache evicts the least recently read entry ahead of a reused older entry", async t => {
+  const {cacheCorpus, corpusKey, trimCorpusToCapacity} = await import("../server/http/corpusCache.js");
+  const {openCorpus} = await import("../server/http/corpusStore.js");
+  const dir = await mkdtemp(join(tmpdir(), "reader-recency-"));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const db = await openCorpus(dir);
+  for (const name of ["first","second"]) await cacheCorpus(dir, [name], async () => name);
+  await db.write("UPDATE corpus_retention SET saved=1 WHERE key=?", [corpusKey(["first"], false)]);
+  await db.write("UPDATE corpus_retention SET saved=2 WHERE key=?", [corpusKey(["second"], false)]);
+  assert.equal(await cacheCorpus(dir, ["first"], async () => "unexpected"), "first");
+  const usage = await db.read<{bytes:number}>("SELECT bytes FROM corpus_usage WHERE id=1");
+  await trimCorpusToCapacity(db, usage!.bytes - 1, "api");
+  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["second"], false)]), undefined);
+  assert.equal(await cacheCorpus(dir, ["first"], async () => "unexpected"), "first");
+});
