@@ -1,0 +1,32 @@
+--- a/etc/nginx/sites-enabled/default
++++ b/etc/nginx/sites-enabled/default
+@@ -9,6 +9,13 @@
+     default 0;
+     200 1;
+ }
++# Multi-tag Community links share one budget across client addresses and readers.
++map "$islamdb_verified_admin:$request_method:$uri:$args" $islamdb_multi_tag_key {
++    default "";
++    ~^0:(?:GET|HEAD):/community/?:(?:(?!tag=)[^&]*&)*tag=[^&]*&(?:(?!tag=)[^&]*&)*tag= wall;
++}
++limit_req_zone $islamdb_multi_tag_key zone=islamdb_multi_tag:1m rate=2r/s;
++
+ map "$http_authorization:$cookie_hadith_admin_session" $admin_abuse_candidate {
+     default 1;
+     ":" 0;
+@@ -349,6 +356,7 @@
+     location / {
+         limit_req zone=bounded_crawlers burst=5 nodelay;
+         limit_req        zone=global_app_bot burst=40 nodelay;
++        limit_req zone=islamdb_multi_tag burst=4 nodelay;
+         add_header       "Access-Control-Allow-Origin" "*" always;
+         add_header       "Access-Control-Allow-Methods" "GET, POST, HEAD" always;
+         add_header       "Access-Control-Allow-Headers" "Authorization, Origin, X-Requested-With, Content-Type, Accept";
+@@ -546,6 +554,7 @@
+     location / {
+         limit_req zone=bounded_crawlers burst=5 nodelay;
+         limit_req        zone=global_app_bot burst=40 nodelay;
++        limit_req zone=islamdb_multi_tag burst=4 nodelay;
+         add_header       "Access-Control-Allow-Origin" "*" always;
+         add_header       "Access-Control-Allow-Methods" "GET, POST, HEAD" always;
+         add_header       "Access-Control-Allow-Headers" "Authorization, Origin, X-Requested-With, Content-Type, Accept";
