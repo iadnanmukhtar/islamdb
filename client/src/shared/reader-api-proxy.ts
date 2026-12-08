@@ -1,3 +1,4 @@
+import { communityAccessCookie } from "../../../shared/community-access";
 import { queryOriginHeaders } from "./query-origin";
 import { apiOrigin } from "./api-origin";
 import type { APIEvent } from "@solidjs/start/server";
@@ -53,5 +54,9 @@ export async function forwardReaderApi({ request }: APIEvent) {
     "x-content-type-options",
   ])
     if (res.headers.has(key)) out.set(key, res.headers.get(key)!);
+  if (pathname.startsWith("/api/v1/login/")) {
+    for (const cookie of res.headers.getSetCookie())
+      if (cookie.startsWith(communityAccessCookie + "=")) out.append("Set-Cookie", cookie);
+  }
   return new Response(res.body, { headers: out, status: res.status });
 }

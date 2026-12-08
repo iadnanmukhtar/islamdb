@@ -1,32 +1,98 @@
 --- a/etc/nginx/sites-enabled/default
 +++ b/etc/nginx/sites-enabled/default
-@@ -9,6 +9,13 @@
+@@ -9,6 +9,17 @@
      default 0;
      200 1;
  }
-+# Multi-tag Community links share one budget across client addresses and readers.
-+map "$islamdb_verified_admin:$request_method:$uri:$args" $islamdb_multi_tag_key {
-+    default "";
-+    ~^0:(?:GET|HEAD):/community/?:(?:(?!tag=)[^&]*&)*tag=[^&]*&(?:(?!tag=)[^&]*&)*tag= wall;
++# Handle anonymous multi-tag document requests without reaching the reader.
++# Credentials are validated by the reader before rendering.
++map "$request_method:$uri:$args" $islamdb_multi_tag {
++    default 0;
++    ~^(?:GET|HEAD):/community/?:(?:(?!tag=)[^&]*&)*tag=[^&]*&(?:(?!tag=)[^&]*&)*tag= 1;
 +}
-+limit_req_zone $islamdb_multi_tag_key zone=islamdb_multi_tag:1m rate=2r/s;
++map "$islamdb_multi_tag:$cookie_islamdb_community_access:$http_authorization" $islamdb_guest_multi_tag {
++    default 0;
++    "1::" 1;
++}
 +
  map "$http_authorization:$cookie_hadith_admin_session" $admin_abuse_candidate {
      default 1;
      ":" 0;
-@@ -349,6 +356,7 @@
-     location / {
-         limit_req zone=bounded_crawlers burst=5 nodelay;
-         limit_req        zone=global_app_bot burst=40 nodelay;
-+        limit_req zone=islamdb_multi_tag burst=4 nodelay;
+@@ -254,6 +265,22 @@
+         return           429;
+     }
+
++    location ^~ /access-errors/ {
++        root /var/www/islamdb-public;
++        add_header Cache-Control "no-store" always;
++    }
++    location = /access-errors/401.html {
++        internal;
++        root /var/www/islamdb-public;
++        add_header Cache-Control "private, no-store" always;
++        add_header WWW-Authenticate 'Bearer realm="Reader"' always;
++    }
++    location = /access-errors/403.html {
++        internal;
++        root /var/www/islamdb-public;
++        add_header Cache-Control "private, no-store" always;
++    }
++
+     location ^~ /_restart-assets/ {
+         root /var/www/islamdb-public;
+         try_files $uri =404;
+@@ -340,6 +367,9 @@
+
+     # The community editor must remain reachable even when the client address is blocked.
+     location ^~ /community/write {
++        error_page 401 /access-errors/401.html;
++        error_page 403 /access-errors/403.html;
++        error_page 502 504 =503 /html/_app_restarting.html;
          add_header       "Access-Control-Allow-Origin" "*" always;
          add_header       "Access-Control-Allow-Methods" "GET, POST, HEAD" always;
          add_header       "Access-Control-Allow-Headers" "Authorization, Origin, X-Requested-With, Content-Type, Accept";
-@@ -546,6 +554,7 @@
+@@ -347,6 +377,10 @@
+     }
+
      location / {
++        error_page 401 /access-errors/401.html;
++        error_page 403 /access-errors/403.html;
++        error_page 502 504 =503 /html/_app_restarting.html;
++        if ($islamdb_guest_multi_tag) { return 401; }
          limit_req zone=bounded_crawlers burst=5 nodelay;
          limit_req        zone=global_app_bot burst=40 nodelay;
-+        limit_req zone=islamdb_multi_tag burst=4 nodelay;
          add_header       "Access-Control-Allow-Origin" "*" always;
-         add_header       "Access-Control-Allow-Methods" "GET, POST, HEAD" always;
-         add_header       "Access-Control-Allow-Headers" "Authorization, Origin, X-Requested-With, Content-Type, Accept";
+@@ -469,6 +503,22 @@
+         return           429;
+     }
+
++    location ^~ /access-errors/ {
++        root /var/www/islamdb-public;
++        add_header Cache-Control "no-store" always;
++    }
++    location = /access-errors/401.html {
++        internal;
++        root /var/www/islamdb-public;
++        add_header Cache-Control "private, no-store" always;
++        add_header WWW-Authenticate 'Bearer realm="Reader"' always;
++    }
++    location = /access-errors/403.html {
++        internal;
++        root /var/www/islamdb-public;
++        add_header Cache-Control "private, no-store" always;
++    }
++
+     location ^~ /_restart-assets/ {
+         root /var/www/islamdb-public;
+         try_files $uri =404;
+@@ -544,6 +594,10 @@
+     }
+
+     location / {
++        error_page 401 /access-errors/401.html;
++        error_page 403 /access-errors/403.html;
++        error_page 502 504 =503 /html/_app_restarting.html;
++        if ($islamdb_guest_multi_tag) { return 401; }
+         limit_req zone=bounded_crawlers burst=5 nodelay;
+         limit_req        zone=global_app_bot burst=40 nodelay;
+         add_header       "Access-Control-Allow-Origin" "*" always;

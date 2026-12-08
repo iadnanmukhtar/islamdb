@@ -1,4 +1,8 @@
 import { communityFilterConcurrency, communityFiltersBusy } from "../../shared/community-filter-capacity";
+import unauthorizedPage from "../public/access-errors/401.html?raw";
+import forbiddenPage from "../public/access-errors/403.html?raw";
+import { apiOrigin } from "./shared/api-origin";
+import { communityAccessCookie, isMultiTagCommunityWall } from "../../shared/community-access";
 import { adSensePublisher } from "./shared/below-content-ad";
 import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
@@ -53,6 +57,26 @@ export default eventHandler(async event => {
   const url = getRequestURL(event);
   const filteredWall = /^\/community\/?$/.test(url.pathname) &&
     (url.searchParams.has("tag") || url.searchParams.has("category"));
+  const { req, res } = event.node;
+  function accessPage(status: 401 | 403) {
+    res.statusCode = status;
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "private, no-store");
+    if (status === 401) res.setHeader("WWW-Authenticate", 'Bearer realm="Community"');
+    return req.method === "HEAD" ? "" : status === 401 ? unauthorizedPage : forbiddenPage;
+  }
+  if ((req.method === "GET" || req.method === "HEAD") && isMultiTagCommunityWall(url)) {
+    const proof = req.headers.cookie?.split(";").map(cookie => cookie.trim())
+      .find(cookie => cookie.startsWith(communityAccessCookie + "="));
+    const headers = new Headers();
+    if (proof) headers.set("Cookie", proof);
+    if (req.headers.authorization) headers.set("Authorization", req.headers.authorization);
+    if (!proof && !req.headers.authorization) return accessPage(401);
+    const check = await fetch(apiOrigin() + "/api/v1/login/community-access", { headers, redirect: "error" });
+    if (check.status === 401 || check.status === 403) return accessPage(check.status);
+    if (check.status !== 204) throw new Error("Community session check unavailable");
+    res.setHeader("Cache-Control", "private, no-store");
+  }
   if (filteredWall && filteredWallRenders >= communityFilterConcurrency) {
     event.node.res.statusCode = 503;
     event.node.res.setHeader("Retry-After", "5");
@@ -63,6 +87,7 @@ export default eventHandler(async event => {
   let html;
   try { html = await servePage(event); }
   finally { if (filteredWall) filteredWallRenders--; }
+  if (res.statusCode === 401 || res.statusCode === 403) return accessPage(res.statusCode);
   if (typeof html !== "string" || !html.startsWith("<!DOCTYPE html>") && !html.startsWith("<!doctype html>")) return html;
 
   // Generate timing in the current request, including when the HTML came from cache.
