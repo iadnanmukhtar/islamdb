@@ -1,3 +1,4 @@
+import adminAccess from "./features/account/services/AdminAccess.js";
 import paymentsRoutes from "./features/account/api/paymentsRoutes.js";
 import proxyRoutes from "./features/quran/api/proxyRoutes.js";
 import quranPublication from "./features/quran/services/QuranPublication.js";
@@ -34,16 +35,20 @@ app.use((req, res, next) => {
   });
   const apiUrl = queryLogUrl(req.originalUrl) ?? "/";
   const url = queryLogUrl(req.get(readerUrlHeader)) ?? apiUrl;
-  const freshReader = !!req.headers.authorization && req.get("x-islamdb-reader-fresh") === "1";
   const flushKeys = req.get("x-reader-cache-trace") === "1" ? new Set<string>() : undefined;
-  queryRequest.run({ flushKeys, url, apiUrl: url === apiUrl ? undefined : apiUrl, freshReader }, next);
+  queryRequest.run({ flushKeys, url, apiUrl: url === apiUrl ? undefined : apiUrl }, next);
 });
 app.use("/api/v1", cors({ exposedHeaders: ["ETag", "X-Reader-Retention"] }), (req, res, next) => {
   res.set({
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
   });
-  next();
+  if (req.get("x-islamdb-reader-fresh") !== "1") return next();
+  return adminAccess.authorize(req, res, () => {
+    const context = queryRequest.getStore();
+    if (context) context.freshReader = true;
+    next();
+  });
 });
 app.use("/mcp", mcpRoutes);
 const paymentRoutes=paymentsRoutes;

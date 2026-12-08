@@ -6,9 +6,11 @@ import runtime from "../../../runtime.js";
 
 export type Logger = ReturnType<typeof createLogger>;
 interface Actor {uid?: string | null; email?: string | null; provider?: string | null; name?: string}
-export function ownsActivity(row: {user_uid?:string; user_email?:string; user_provider?:string}, actor?: Actor | null) {
-  if (!actor) return false;
-  return row.user_uid === actor.uid || Boolean(row.user_email && row.user_email === actor.email && row.user_provider === actor.provider);
+export function ownsActivity(row: {user_uid?:string}, actor?: Actor | null) {
+  return Boolean(actor?.uid && row.user_uid === actor.uid);
+}
+export function sameRecipient(row: {user_uid?:string; user_email?:string; user_provider?:string}, actor?: Actor | null) {
+  return ownsActivity(row, actor) || Boolean(actor && row.user_email && row.user_email === actor.email && row.user_provider === actor.provider);
 }
 export function activityAccess(debug: Logger) {
   const verifyGoogle = requireAccount("Authentication required.");

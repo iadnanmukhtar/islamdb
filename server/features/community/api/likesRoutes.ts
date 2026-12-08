@@ -1,7 +1,7 @@
 import { invalidateReaderCache } from "../../../http/readerCache.js";
 import { ensureInteractionType, interactionType, positiveId } from "../interactionTarget.js";
 import express from "express";
-import {activityAccess, ownsActivity} from "./activityNotifications.js";
+import {activityAccess, sameRecipient} from "./activityNotifications.js";
 import type {AccountProfile} from "../../account/services/LocalAuth.js";
 interface LikeEmail {hadithId:number; type:string; ref:string; action:string; user: AccountProfile}
 import Utils from "../../reader/services/Utils.js";
@@ -99,7 +99,7 @@ async function getLikeRecipients(payload: LikeEmail) {
   rows.forEach(row => {
     const email = Utils.trimToEmpty(row.user_email);
     const normalized = email.toLowerCase();
-    if (!email || normalized === 'null' || seen.has(normalized) || ownsActivity({user_uid: row.user_uid,user_email: row.user_email,user_provider: row.user_provider}, payload.user)) return;
+    if (!email || normalized === 'null' || seen.has(normalized) || sameRecipient({user_uid: row.user_uid,user_email: row.user_email,user_provider: row.user_provider}, payload.user)) return;
     seen.add(normalized);
     recipients.push({ email });
   });

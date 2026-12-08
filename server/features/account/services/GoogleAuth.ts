@@ -43,8 +43,12 @@ async function verifyRequest(req: Request, _options?: { allowSession?: boolean }
   const token = getBearerToken(req);
   if (token) {
     if (token.startsWith(prefix)) return sessionUser(token);
-    if (LocalAuth.isLocalToken(token))
-      return LocalAuth.verifyToken(token);
+    if (LocalAuth.isLocalToken(token)) {
+      const user: AccountProfile | null = LocalAuth.verifyToken(token);
+      // Legacy tokens establish identity. Privileged operations resolve current membership.
+      if (user) delete user.admin;
+      return user;
+    }
     return verifyToken(token);
   }
   return null;

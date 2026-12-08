@@ -3,7 +3,7 @@ import debugFactory from "../../reader/services/Debug.js";
 import { gravatar } from "../../account/avatarUrl.js";
 import Utils from "../../reader/services/Utils.js";
 import GoogleAuth from "../../account/services/GoogleAuth.js";
-import {activityAccess, ownsActivity, type Logger} from "./activityNotifications.js";
+import {activityAccess, ownsActivity, sameRecipient, type Logger} from "./activityNotifications.js";
 import type {ResultSetHeader, RowDataPacket} from "mysql2";
 import {pool} from "../../../db.js";
 import type {AccountProfile} from "../../account/services/LocalAuth.js";
@@ -22,12 +22,13 @@ interface Config {
   afterCreate?(target:Target):Promise<void>; afterEdit?(row:Reflection):Promise<void>; afterDelete?(row:Reflection):Promise<void>;
   registerExtraRoutes?(router:express.Router, debug:Logger):void;
 }
-type Email = SourceFields & {user: ReturnType<typeof buildCommentUser>; text:string};
+type Email = SourceFields & {user: Pick<AccountProfile, "uid" | "name" | "email" | "provider">; text:string};
 type VoteEmail = SourceFields & {voter:AccountProfile; direction:"up"|"down"; text:string;row:Reflection;commentId:Id};
 import contentMarkdown from "../../notebook/services/ContentMarkdown.js";
 
 import notificationEmail from "../services/NotificationEmail.js";
 import userAvatar from "../../account/services/UserAvatar.js";
+import communityName from "../services/CommunityName.js";
 import community from "../services/Community.js";
 import runtime from "../../../runtime.js";
 
@@ -156,7 +157,7 @@ function createReflectionRouter(config: Config) {
     threadRows.forEach(row => {
       const email = Utils.trimToEmpty(row.user_email);
       const normalized = email.toLowerCase();
-      if (!email || normalized === 'null' || seen.has(normalized) || ownsActivity(row, replier)) return;
+      if (!email || normalized === 'null' || seen.has(normalized) || sameRecipient(row, replier)) return;
       seen.add(normalized);
       recipients.push({ email, name: row.user_name || 'Community Member' });
     });
@@ -257,7 +258,7 @@ function createReflectionRouter(config: Config) {
       if (config.afterCreate) await config.afterCreate(target);
       const rows = await getRowsById(insertRes.insertId);
       const row = rows[0];
-      const comment = notificationPayload(row, user.photo);
+      const comment = notificationPayload(row);
       res.status(201).json(formatSavedComment(row, user.photo));
       sendCommentEmail(comment).catch(err => debug.error(`Reflection notification failed: ${err.message}`));
       if (parentRows[0]) {
@@ -423,11 +424,11 @@ function createReflectionRouter(config: Config) {
     return runtime.query<Reflection>(`SELECT ${selectFields} FROM ${config.table} WHERE id=${commentId} LIMIT 1`);
   }
 
-  function notificationPayload(row:Reflection, fallbackPhoto:string|null) {
+  function notificationPayload(row:Reflection) {
     return {
       ...config.notificationFields(row),
       text: row.text,
-      user: buildCommentUser(row, fallbackPhoto)
+      user: { uid: row.user_uid, name: row.user_name, email: row.user_email, provider: row.user_provider }
     };
   }
 
@@ -483,10 +484,7 @@ function photoSql(photo:string|null, fallbackSql = 'NULL') {
 
 function buildCommentUser(row:Reflection, fallbackPhoto:string|null = null) {
   return {
-    uid: row.user_uid || null,
-    provider: row.user_provider,
-    name: row.user_name,
-    email: row.user_email,
+    name: communityName(row.user_name, true),
     photo: row.avatarPhoto || row.user_photo || fallbackPhoto || getGravatarUrl(row.user_email),
     avatarFallback: row.avatarFallback || getGravatarUrl(row.user_email)
   };
