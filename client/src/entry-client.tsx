@@ -37,8 +37,12 @@ function startReader() {
   const paths = document.getElementById("reader-static-paths");
   const warm = () => void import("./shared/data").then(({warmStaticReader}) =>
     warmStaticReader(JSON.parse(paths?.textContent || "[]")));
-  if ("requestIdleCallback" in window) window.requestIdleCallback(warm, {timeout: 1500});
-  else setTimeout(warm, 0);
+  const warmAfterLoad = () => {
+    if ("requestIdleCallback" in window) window.requestIdleCallback(warm);
+    else setTimeout(warm, 0);
+  };
+  if (document.readyState === "complete") warmAfterLoad();
+  else window.addEventListener("load", warmAfterLoad, {once: true});
   if (import.meta.env.PROD && "serviceWorker" in navigator)
     navigator.serviceWorker.register("/sw.js").catch(() => {});
 }

@@ -318,10 +318,15 @@ export async function warmStaticReader(paths: string[]) {
   for (const path of paths) {
     if (publicReaderPath(path)) await load(path).catch(() => {});
   }
-  for (const path of [...readerCachePolicy.browser.warmPaths, ...readerCachePolicy.browser.warmCatalogs.map(catalogPath)]) {
+  if (!navigator.onLine) return;
+  const references = [...readerCachePolicy.browser.warmPaths, ...readerCachePolicy.browser.warmCatalogs.map(catalogPath)]
+    .filter(publicReaderPath);
+  // Check just the primary keys in one transaction, without reading the cached bodies.
+  const stored = await db.pages.where("key").anyOf(references).primaryKeys().catch(() => undefined);
+  if (!stored) return;
+  const present = new Set(stored);
+  for (const path of references) {
     if (!navigator.onLine) break;
-    if (!publicReaderPath(path)) continue;
-    const present = await db.pages.where("key").equals(path).count().catch(() => undefined);
-    if (present === 0) await load(path).catch(() => {});
+    if (!present.has(path)) await load(path).catch(() => {});
   }
 }

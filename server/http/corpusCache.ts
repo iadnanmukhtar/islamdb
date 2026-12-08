@@ -56,6 +56,19 @@ export async function currentCorpusETag(directory: string, key: string, editsCon
   return row?.etag;
 }
 
+// Old bodies already have everything needed for this response. Install their
+// validators opportunistically without making readers queue behind a write.
+const validatorBackfills = new WeakSet<CorpusStore>();
+function backfillValidator(db: CorpusStore, key: string, revision: number, body: Buffer, etag: string) {
+  if (validatorBackfills.has(db)) return;
+  validatorBackfills.add(db);
+  void db.write(`INSERT OR IGNORE INTO corpus_validators(key,etag)
+    SELECT key,? FROM corpus WHERE key=? AND owner IS NULL AND revision=? AND body=?`,
+    [etag, key, revision, body])
+    .catch(error => logFailure("Reader validator backfill failed", error))
+    .finally(() => validatorBackfills.delete(db));
+}
+
 export async function invalidateCorpusTags(directory: string, tags: string[]) {
   if (!tags.length) return;
   await (await openCorpus(directory)).write(
@@ -131,12 +144,7 @@ export async function cacheCorpus<T>(
           }
           if (validator) {
             validator.etag = entry.etag ?? jsonETag(JSON.stringify(value));
-            if (!entry.etag) {
-              // Attach a validator to a pre-upgrade body only while those exact bytes still own the key.
-              await db.write(`INSERT OR IGNORE INTO corpus_validators(key,etag)
-                SELECT key,? FROM corpus WHERE key=? AND owner IS NULL AND revision=? AND body=?`,
-                [validator.etag, key, entry.revision, entry.body]).catch(error => logFailure("Reader validator backfill failed", error));
-            }
+            if (!entry.etag) backfillValidator(db, key, entry.revision, entry.body, validator.etag);
           }
           if (!entry.retained) {
             void registerLegacy(db, key, layer, entry.revision, entry.until)
@@ -401,12 +409,25 @@ function registerLegacy(db: CorpusStore, key: string, layer: CacheLayer, revisio
 
 // Coalesce access timestamps so repeated warm reads do not each take SQLite's writer lock.
 const recentUses = new WeakMap<CorpusStore, Map<string, number>>();
+const scheduledUses = new WeakSet<CorpusStore>();
+function scheduleUses(db: CorpusStore) {
+  if (scheduledUses.has(db)) return;
+  scheduledUses.add(db);
+  setTimeout(async () => {
+    try { await flushUses(db); }
+    catch (error) { logFailure("Reader cache recency update failed", error); }
+    finally {
+      scheduledUses.delete(db);
+      if (recentUses.has(db)) scheduleUses(db);
+    }
+  }, 1000).unref();
+}
 function recordUse(db: CorpusStore, key: string) {
   let batch = recentUses.get(db);
   if (!batch) {
     batch = new Map();
     recentUses.set(db, batch);
-    setTimeout(() => flushUses(db).catch(error => logFailure("Reader cache recency update failed", error)), 1000).unref();
+    scheduleUses(db);
   }
   batch.set(key, Date.now());
 }

@@ -213,10 +213,17 @@ test("conditional public responses reuse validators only for a current complete 
   t.after(() => { listener.closeAllConnections(); listener.close(); });
   const address = listener.address();
   assert.ok(address && typeof address !== "string");
-  const get = (etag?: string, extra: Record<string,string> = {}) => fetch("http://127.0.0.1:" + address.port, {
-    headers: { ...(etag && {"if-none-match":etag}), "cache-control":"max-age=0", ...extra },
+  const get = (etag?: string, extra: Record<string,string> = {}, signal?: AbortSignal) => fetch("http://127.0.0.1:" + address.port, {
+    signal, headers: { ...(etag && {"if-none-match":etag}), "cache-control":"max-age=0", ...extra },
   });
-  const first = await get();
+  const db = await openCorpus(join(dir, "cache"));
+  let releaseWriter!: () => void;
+  const hold = new Promise<void>(resolve => { releaseWriter = resolve; });
+  const writer = db.transaction(async () => hold);
+  // An older warm response must arrive before the writer can backfill its validator.
+  const first = await get(undefined, {}, AbortSignal.timeout(2000)).finally(releaseWriter);
+  await writer;
+  await db.write("SELECT 1");
   assert.equal(first.headers.get("server-timing"), "reader-hit");
   const etag = first.headers.get("etag")!;
   const same = await get('"other", W/' + etag);
@@ -237,7 +244,6 @@ test("conditional public responses reuse validators only for a current complete 
   body = "new generation";
   const next = await get(editedTag);
   assert.equal((await next.json()).body, body);
-  const db = await openCorpus(join(dir, "cache"));
   await db.write("UPDATE corpus SET until=0");
   body = "expired";
   const {readerImportsPublishEdits} = settings.publication;
