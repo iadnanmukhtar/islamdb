@@ -1,6 +1,5 @@
-import type {RequestHandler} from "express";
 import nodemailer from "nodemailer";
-import GoogleAuth from "../../account/services/GoogleAuth.js";
+import { requireAccount } from "../../account/api/requireAccount.js";
 import Delivery from "../services/NotificationDelivery.js";
 import type createLogger from "../../reader/services/Debug.js";
 import runtime from "../../../runtime.js";
@@ -12,16 +11,7 @@ export function ownsActivity(row: {user_uid?:string; user_email?:string; user_pr
   return row.user_uid === actor.uid || Boolean(row.user_email && row.user_email === actor.email && row.user_provider === actor.provider);
 }
 export function activityAccess(debug: Logger) {
-  const verifyGoogle: RequestHandler = async (req,res,next) => {
-    try {
-      req.user = await GoogleAuth.verifyRequest(req);
-      if (!req.user) { res.status(401).json({error:"Authentication required."}); return; }
-      next();
-    } catch (error) {
-      debug.error("Auth error:",error);
-      res.status(401).json({error:"Invalid authentication token."});
-    }
-  };
+  const verifyGoogle = requireAccount("Authentication required.");
   async function sendMail(message: Parameters<typeof Delivery.send>[1], failureLabel: string) {
     try {
       const {host,port,secure,auth} = runtime.settings.smtp;

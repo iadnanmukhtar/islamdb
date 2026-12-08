@@ -27,7 +27,7 @@ import { requireFeedFilterSignIn } from "../community/services/CommunityFeedFilt
 import { blogArchive } from "../community/blogArchive.js";
 import { emailUnsubscribe } from "../community/emailUnsubscribe.js";
 import express, { type RequestHandler } from "express";
-import { pageOf, pool } from "../../db.js";
+import { HttpError, pageOf, pool } from "../../db.js";
 
 import {studyTools} from "./studyTools.js";
 
@@ -109,8 +109,8 @@ export async function communityPage(parts: string[], req: express.Request) {
     auth = googleAuth;
   const user = await auth.verifyRequest(req).catch(() => null);
   if (parts.length === 2 && parts[1] === "moderation") {
-    if(!domain.moderationEnabled())return {redirect:"/community/mine"};
-    if(!user)return {signedOut:true};
+    if (!user) throw new HttpError(401, "Please sign in to open moderation.");
+    if (!domain.moderationEnabled()) return {redirect:"/community/mine"};
     return domain.moderation(user);
   }
   if (parts.length === 3 && (parts[1] === "p" || parts[1]?.startsWith("@"))) {

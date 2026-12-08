@@ -41,7 +41,7 @@ function requireTranslationAccess(req: express.Request, res: express.Response, n
   next();
 }
 
-router.get('/estimate', requirePaymentsEnabled, requireUser, requireTranslationAccess, async function (req, res) {
+router.get('/estimate', ...requireUser, requirePaymentsEnabled, requireTranslationAccess, async function (req, res) {
   const payload = requestPayload(req);
   const estimate = await ContentTranslations.estimate(req.user, payload.itemType, payload.itemId, payload.targetLanguage, payload.mode);
   res.setHeader('Cache-Control', 'no-store');
@@ -54,7 +54,7 @@ router.get('/available', requirePaymentsEnabled, async function (req, res) {
   res.json(result);
 });
 
-router.post('/', requirePaymentsEnabled, requireUser, requireTranslationAccess, async function (req, res, next) {
+router.post('/', ...requireUser, requirePaymentsEnabled, requireTranslationAccess, async function (req, res, next) {
   const payload = requestPayload(req);
   try {
     const result = await ContentTranslations.translate(req.user!, payload.itemType, payload.itemId, payload.targetLanguage, payload.mode, {

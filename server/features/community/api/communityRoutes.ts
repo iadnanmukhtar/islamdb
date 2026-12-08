@@ -19,18 +19,19 @@ const api = express.Router();
 const writeLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: 'draft-7', legacyHeaders: false,
   keyGenerator: req => req.user!.uid, message: { error: 'Too many changes. Please try again shortly.' } });
 api.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); res.set('X-Robots-Tag', 'noindex'); next(); });
+function isRead(req: express.Request) { return req.method === 'GET' || req.method === 'HEAD'; }
 api.use(async (req, res, next) => {
   try {
     req.user = await GoogleAuth.verifyRequest(req);
-    if (req.method !== 'GET' && !req.user) return res.status(401).json({ error: 'Please sign in to participate.' });
+    if (!isRead(req) && !req.user) return res.status(401).json({ error: 'Please sign in to participate.' });
     next();
   } catch (_) {
     // An expired session must not block public reading; private GET handlers still enforce ownership.
-    if (req.method === 'GET') { req.user = null; return next(); }
+    if (isRead(req)) { req.user = null; return next(); }
     res.status(401).json({ error: 'Please sign in again.' });
   }
 });
-api.use((req, res, next) => req.method === 'GET' ? next() : writeLimit(req, res, next));
+api.use((req, res, next) => isRead(req) ? next() : writeLimit(req, res, next));
 function signed(req: express.Request) { if (!req.user) throw httpErrors(401, 'Please sign in.'); return req.user; }
 api.get('/me', async (req, res) => {
   const author = await Community.authorFor(signed(req));
@@ -88,7 +89,10 @@ api.get('/notebook-copy', async (req, res) => {
 });
 api.put('/posts/:id/blog',async(req,res)=>res.json(await Community.markBlog(signed(req),req.params.id,req.body.enabled)));
 api.post('/posts', async (req, res) => res.status(201).json({ post: await Community.savePost(signed(req), req.body) }));
-api.get('/posts/:id', async (req, res) => res.json({ post: await Community.post(req.params.id, req.user, req.query.edit === '1') }));
+api.get('/posts/:id', async (req, res) => {
+  const editing = req.query.edit === '1';
+  res.json({ post: await Community.post(req.params.id, editing ? signed(req) : req.user, editing) });
+});
 api.delete('/posts/:id', async(req,res)=>{await Community.deletePost(signed(req),req.params.id,req.body.version);res.json({deleted:true});});
 api.put('/posts/:id', async (req, res) => res.json({ post: await Community.savePost(signed(req), req.body, req.params.id) }));
 api.get('/posts/:id/comments', async (req, res) => res.json({ comments: await Community.comments(req.params.id, req.user) }));

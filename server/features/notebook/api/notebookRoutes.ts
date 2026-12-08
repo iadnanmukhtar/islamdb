@@ -1,6 +1,6 @@
 import { mediaLimit } from "../../../../shared/notebook-media.js";
 import express from "express";
-import GoogleAuth from "../../account/services/GoogleAuth.js";
+import { requireAccount } from "../../account/api/requireAccount.js";
 import Notebook from "../services/NotebookDrive.js";
 import Shares from "../services/NotebookShare.js";
 import userSettings from "../../account/services/UserSettings.js";
@@ -19,12 +19,7 @@ router.use((req, res, next) => {
   res.set('X-Robots-Tag', 'noindex, nofollow');
   next();
 });
-router.use(async (req, res, next) => {
-  try { req.user = await GoogleAuth.verifyRequest(req); }
-  catch (_) { return res.status(401).json({ error: 'Please sign in to use your notebook.' }); }
-  if (!req.user) return res.status(401).json({ error: 'Please sign in to use your notebook.' });
-  next();
-});
+router.use(requireAccount("Please sign in to use your notebook."));
 router.post('/media', express.raw({type: 'application/octet-stream', limit: mediaLimit}), async (req, res, next) => {
   try {
     const {name, type} = req.query;

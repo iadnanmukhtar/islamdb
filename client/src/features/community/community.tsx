@@ -28,6 +28,7 @@ function CommunityDetail() {
   const loc = useLocation(),
     [ready, setReady] = createSignal(false);
   onSessionReady(() => setReady(!!auth()));
+  const moderation = () => loc.pathname.replace(/\/$/, "") === "/community/moderation";
   const write = () => loc.pathname === "/community/write";
   const [res, { refetch }] = createResource(
     () => (write() ? false : loc.pathname + loc.search + "|" + ready()),
@@ -36,6 +37,8 @@ function CommunityDetail() {
         const data = await load("/pages" + loc.pathname + loc.search);
         return { data, status: 200, error: "" };
       } catch (e: any) {
+        if (moderation() && e.status === 401)
+          return { data: { signedOut: true } as Row, status: 200, error: "" };
         return { data: {} as Row, status: e.status || 503, error: e.message };
       }
     },
@@ -89,12 +92,12 @@ function CommunityDetail() {
             robots="noindex,follow" /></Show>
           <Show when={d().redirect}>{(url) => <Navigate href={url() + loc.search + loc.hash} />}</Show>
           <h1>
-            {loc.pathname === "/community/moderation"
+            {moderation()
               ? "Community moderation"
               : title()}
           </h1>
           <Show
-            when={loc.pathname === "/community/moderation" && !d().redirect}
+            when={moderation() && !d().redirect}
           >
             <Show when={d().signedOut}>
               <SignInButton>Sign in to open moderation.</SignInButton>

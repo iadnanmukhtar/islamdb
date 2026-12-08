@@ -24,7 +24,7 @@ router.get('/config', function (req, res) {
   res.json(Payments.publicConfig({}));
 });
 
-router.get('/summary', requirePaymentsEnabled, requireUser, async function (req, res) {
+router.get('/summary', ...requireUser, requirePaymentsEnabled, async function (req, res) {
   const [balance, profile, ledger] = await Promise.all([
     UserPoints.balance(req.user),
     UserPoints.profile(req.user),
@@ -39,7 +39,7 @@ router.get('/summary', requirePaymentsEnabled, requireUser, async function (req,
   });
 });
 
-router.post('/checkout', requirePaymentsEnabled, requireUser, async function (req, res) {
+router.post('/checkout', ...requireUser, requirePaymentsEnabled, async function (req, res) {
   const session = await Payments.createCheckoutSession(req.user!, req, {
     packageId: req.body && req.body.packageId,
     autoRecharge: req.body && req.body.autoRecharge === true,
@@ -50,7 +50,7 @@ router.post('/checkout', requirePaymentsEnabled, requireUser, async function (re
   res.json(session);
 });
 
-router.post('/content-translation-checkout', requirePaymentsEnabled, requireUser, async function (req, res) {
+router.post('/content-translation-checkout', ...requireUser, requirePaymentsEnabled, async function (req, res) {
   const session = await Payments.createContentTranslationCheckoutSession(req.user!, req, {
     packageId: req.body && req.body.packageId,
     autoRecharge: req.body && req.body.autoRecharge === true,
@@ -65,25 +65,25 @@ router.post('/content-translation-checkout', requirePaymentsEnabled, requireUser
   res.json(session);
 });
 
-router.delete('/content-translation-checkout/:sessionId', requirePaymentsEnabled, requireUser, async function (req, res) {
+router.delete('/content-translation-checkout/:sessionId', ...requireUser, requirePaymentsEnabled, async function (req, res) {
   const result = await Payments.cancelContentTranslationCheckout(req.user!, String(req.params.sessionId), req.body || {});
   res.setHeader('Cache-Control', 'no-store');
   res.json(result);
 });
 
-router.post('/portal', requirePaymentsEnabled, requireUser, async function (req, res) {
+router.post('/portal', ...requireUser, requirePaymentsEnabled, async function (req, res) {
   const session = await Payments.createBillingPortalSession(req.user!, req);
   res.setHeader('Cache-Control', 'no-store');
   res.json(session);
 });
 
-router.post('/checkout-session/:sessionId', requirePaymentsEnabled, requireUser, async function (req, res) {
+router.post('/checkout-session/:sessionId', ...requireUser, requirePaymentsEnabled, async function (req, res) {
   const result = await Payments.reconcileCheckoutSessionForUser(req.user!, String(req.params.sessionId));
   res.setHeader('Cache-Control', 'no-store');
   res.json(result);
 });
 
-router.put('/auto-recharge', requirePaymentsEnabled, requireUser, async function (req, res) {
+router.put('/auto-recharge', ...requireUser, requirePaymentsEnabled, async function (req, res) {
   const result = await Payments.updateAutoRecharge(req.user!, req.body || {});
   res.setHeader('Cache-Control', 'no-store');
   res.json(result);
