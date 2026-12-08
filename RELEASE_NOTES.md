@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Hadith detail pages load similar reports on demand
+
+The bilingual Similar Hadiths heading now opens on selection. The initial web page skips the related-report query, card metadata and passage formatting. Opening the section retrieves the cards, and reopening it reuses the result. Empty results and failed requests have distinct messages, with a retry action after failure. Existing API clients can still request the complete report.
+
+Structured Meilisearch documents now hold the primary detail and related cards separately, including their reader metadata, formatted passages and navigation. Indexed data is scoped to the reader’s cache store. Missing, expired and invalidated documents fall back to the database. The API populates requested documents in the background, with one indexing write in flight per process. Editor fresh reads bypass the index. Operators can prebuild selected references with `npm run index:hadith-reader -- ahmad:14484`, one collection with `--book ALIAS`, or the corpus with `--all`. Run the command with the API’s settings and state directory. Rerunning skips valid documents.
+
+Verified that the initial response plus on-demand cards matched the full response on physical, virtual and numbered-variant references. With the existing grade index populated, Ahmad 14484 went from 15 MySQL calls to zero for the initial detail and seven to zero for its 13 cards. The complete API response also used zero MySQL calls on a reader disk-cache miss. Earlier production-data tests of deferring the cards reduced the initial median from 107.1 ms to 29.7 ms. All 51 server and Quran review tests and seven targeted browser tests passed. A separate check edited a dependency in the local cache, verified that only the affected cards had to be rebuilt, and confirmed that the subsequent card request again used zero MySQL queries.
+
 ### API installs clear four dependency deprecation warnings
 
 Clean API installs no longer pull in `string-similarity@4`, `whatwg-encoding@3`, `prebuild-install@7`, or `uuid@9`. Hadith matching now computes the same character-pair score locally. The Notebook HTML parser and SQLite driver were updated, and the Google authentication HTTP client uses a compatible UUID release.

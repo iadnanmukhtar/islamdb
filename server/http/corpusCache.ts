@@ -20,7 +20,7 @@ function discardBody(db: CorpusStore, key: string, revision: number, until: numb
     [key, revision, until], "discard");
 }
 
-type Dependencies = { tags: string[]; needsExpiry: boolean };
+type Dependencies = { tags: string[]; needsExpiry: boolean; validUntil?: number };
 export const corpusLifetime = 72 * 60 * 60_000;
 const editDrivenPolicy = 2;
 const capacity = 8 * 1024 ** 3;
@@ -202,7 +202,8 @@ export async function cacheCorpus<T>(
 
   async function publish(data: T) {
     const body = await compress(JSON.stringify(data));
-    const {tags, needsExpiry} = adoptedDependencies ?? describe(data);
+    const {tags, needsExpiry, validUntil} = adoptedDependencies ?? describe(data);
+    if (validUntil !== undefined) expires = Math.min(expires ?? Infinity, validUntil);
     // Compress before taking the writer lock. Publish the dependencies and
     // bytes in one commit, conditional on still owning the current generation.
     const target = await db.transaction(async write => {

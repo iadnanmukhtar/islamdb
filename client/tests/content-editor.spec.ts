@@ -461,10 +461,10 @@ for (const width of [390, 1440]) {
     await page.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"editor",admin:true}}}));
     await page.route("**/api/v1/account/admin-link", r => r.fulfill({json:{href:"/admin"}}));
     const original = await (await page.request.get("/api/v1/pages/bukhari:100")).json();
-    let parent = String(original.item.id), reference = original.similar.find((row: {similarCandidate:boolean}) => row.similarCandidate).internal_ref, state = "candidate";
-    await page.route("**/api/v1/pages/bukhari:100*", async r => {
+    const parent = String(original.item.id);
+    let reference = original.similar.find((row: {similarCandidate:boolean}) => row.similarCandidate).internal_ref, state = "candidate";
+    await page.route("**/api/v1/reader/hadith/bukhari/similar/100", async r => {
       const response = await r.fetch(), data = await response.json();
-      parent = String(data.item.id);
       const match = data.similar[0];
       reference = match.internal_ref;
       if (state === "removed") data.similar = [];
@@ -487,7 +487,7 @@ for (const width of [390, 1440]) {
     page.on("dialog", dialog => dialog.accept());
     await page.goto("/bukhari:100");
     const section = page.locator("#similar");
-    // The server-rendered initial page uses the real candidates. Reader refreshes use the fixture.
+    await section.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
     const record = section.locator(".hadith-similar-record").first();
     const menu = record.getByRole("button", {name:"Passage actions"});
     await menu.scrollIntoViewIfNeeded();
@@ -499,7 +499,7 @@ for (const width of [390, 1440]) {
     }
     await choose("Mark as similar");
     await expect(record.locator('[title="Mark as candidate"]')).toBeAttached();
-    expect(Math.abs((await menu.boundingBox())!.y - top)).toBeLessThan(5);
+    await expect.poll(async () => Math.abs((await menu.boundingBox())!.y - top)).toBeLessThan(5);
     await choose("Mark as candidate");
     await expect(record.locator('[title="Mark as similar"]')).toBeAttached();
     await choose("Remove association");

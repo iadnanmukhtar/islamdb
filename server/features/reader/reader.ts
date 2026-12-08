@@ -15,6 +15,7 @@ export async function reader(
   parts: string[],
   page: Page,
   sourceBook?: string,
+  deferSimilar = false,
 ): Promise<unknown> {
   const [first, second, ...rest] = parts;
   if (second === "canonical" && rest.length === 1) return canonicalReadingPage(first,rest[0],page);
@@ -80,7 +81,7 @@ export async function reader(
     return contents(second, rest, page, "trans");
   const record = first.match(/^([^:]+):(.+)$/);
   if (record && parts.length === 1) {
-    const result = await hadith(record[1], record[2]);
+    const result = await hadith(record[1], record[2], deferSimilar);
     const { book: owner, item } = result;
     if (owner.type !== "sirah") return result;
 

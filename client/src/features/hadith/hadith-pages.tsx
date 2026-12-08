@@ -43,6 +43,7 @@ export function HadithDetail(p: { data: Row }) {
     g = () => d().opinions || [...(d().legacyGrades || []), ...(d().grades || [])],
     sections = () => metadataSections(d());
   const editableSection = (id: string) => ["grades","narrators","explanations","similar"].includes(id) && b().type === "hadith" && editorEnabled("item", d().item.id);
+  const showSection = (id: string, entries?: readonly Row[]) => entries?.length || (id === "similar" && d().similarPath) || editableSection(id);
   const number = () => d().item.displayNumber || d().item.num;
   const reference = () => b().shortName_en + " " + number();
   const modified = () => latestRevision([d().item.lastfixed]);
@@ -119,7 +120,7 @@ export function HadithDetail(p: { data: Row }) {
           ["Hadith", "#reading"],
           ["Reflection", "#comments"],
           ...sections()
-            .filter((s) => s[2]?.length || editableSection(s[0]))
+            .filter(([id, , entries]) => showSection(id, entries))
             .map((s) => [s[1], "#" + s[0]]),
         ]}
       />
@@ -136,7 +137,7 @@ export function HadithDetail(p: { data: Row }) {
             context={d().context}
             also={d().also}
           />
-          <HadithDetails data={d()} />
+          <Show when={d()} keyed>{report => <HadithDetails data={report} />}</Show>
           <div class="ui-toolbar d-flex flex-wrap align-items-center">
             <Show when={d().previous}>
               <a data-reader-prev href={d().previous}>
@@ -165,9 +166,9 @@ export function HadithDetail(p: { data: Row }) {
           <a aria-current={active() === "comments" ? "location" : undefined} href="#comments">Reflection <CountPill>{d().item.commented || 0}</CountPill></a>
           <For each={sections()}>
             {([id, title, entries]) => (
-              <Show when={entries?.length || editableSection(id)}>
+              <Show when={showSection(id, entries)}>
                 <a aria-current={active() === id ? "location" : undefined} href={"#" + id}>
-                  {title} <CountPill>{entries?.length || 0}</CountPill>
+                  {title} <Show when={id !== "similar" || !d().similarPath}><CountPill>{entries?.length || 0}</CountPill></Show>
                 </a>
               </Show>
             )}

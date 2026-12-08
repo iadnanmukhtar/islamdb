@@ -90,7 +90,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (session && !headers.has("Authorization")) {
     for (const [name, value] of Object.entries(accountHeaders(session))) headers.set(name, value);
   }
-  if (session && method === "GET" && !headers.has("x-reader-cache-trace") && readerEditMode() && publicReaderPath(path))
+  if (session && method === "GET" && !headers.has("x-reader-cache-trace") && readerEditMode() && (publicReaderPath(path) || /^\/reader\/hadith\/[^/]+\/similar\//.test(path)))
     headers.set("x-islamdb-reader-fresh", "1");
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
@@ -176,6 +176,8 @@ export const readerQueryKey = navigationData.key;
 export const flushBrowserReads = new Set<string>();
 export function load(path: string): Promise<Row> {
   path = cleanFlushPath(path);
+  if (/^\/pages\/(?!quran:|passage:)[^/:?]+:[^/:?]+(?:\?|$)/.test(path))
+    path += (path.includes("?") ? "&" : "?") + "similar=defer";
   if (!isServer && new URLSearchParams(location.search).has("flush") && publicReaderPath(path))
     flushBrowserReads.add(path);
   if (!publicReaderPath(path)) return readPage(path);

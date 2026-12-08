@@ -1,3 +1,4 @@
+import { readerResource } from "../admin/reader-refresh";
 import { CanonicalLocation, SourceLocation } from "./canonical-location";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
@@ -146,6 +147,32 @@ export function Explanation(p: { entry: Row; href?: string; heading?: boolean; p
 
 export function HadithDetails(p: { data: Row; reminder?: boolean }) {
   const d = () => p.data;
+  const [expanded, setExpanded] = createSignal(false);
+  const [requested, setRequested] = createSignal(false);
+  const [ready, setReady] = createSignal(false);
+  onMount(() => {
+    if (!p.reminder && d().similarPath && history.state?.openSimilarReport === d().similarPath) {
+      setRequested(true);
+      setExpanded(true);
+    }
+    setReady(true);
+  });
+  function toggleSimilar() {
+    const open = !expanded();
+    setExpanded(open);
+    if (open) setRequested(true);
+    history.replaceState({ ...history.state, openSimilarReport: open ? d().similarPath : null }, "");
+  }
+  const [related, { refetch }] = readerResource(
+    () => requested() && (d().similarPath as string),
+    async (path: string) => {
+      try {
+        return { items: (await load(path)).similar as Row[] };
+      } catch {
+        return { error: "Similar hadiths could not load." };
+      }
+    },
+  );
   const sections = createMemo(() => metadataSections(d()));
   return (
     <div class="hadith-details">
@@ -157,12 +184,19 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
         {(id) => {
           const section = () => sections().find(([key]) => key === id)!;
           const title = section()[1];
-          const entries = () => section()[2] || [];
+          const deferred = () => id === "similar" && !!d().similarPath;
+          const entries = () => deferred() ? (expanded() && related()?.items || []) : section()[2] || [];
           return (
-          <Show when={entries().length || (["similar", "grades", "narrators", "explanations"].includes(id) && d().book?.type === "hadith" && editorEnabled("item", d().item.id))}>
+          <Show when={deferred() || entries().length || (["similar", "grades", "narrators", "explanations"].includes(id) && d().book?.type === "hadith" && editorEnabled("item", d().item.id))}>
             <section id={id} class="hadith-metadata">
               <div class="passage-heading">
-                <h2>{title}
+                <h2><Show when={deferred()} fallback={title}>
+                  <button type="button" class="ux-text-action hadith-similar-toggle"
+                    aria-expanded={expanded()} disabled={!ready()}
+                    onClick={toggleSimilar}>
+                    <Icon name={expanded() ? "dash" : "plus"} /> {title}
+                  </button>
+                </Show>
                   <ActionMenu label={title + " actions"}>
                   <Show when={id === "grades"}>
                     <RecordAction kind="item" id={d().item.id} op="hdith_grade.add" icon="plus" label="Add scholarly grade"/>
@@ -210,7 +244,11 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
               <Show when={id === "narrators" && d().isnad}>
                 <p dir="rtl" lang="ar" innerHTML={html(d().isnad)} />
               </Show>
-              <Show when={id === "similar"}>
+              <Show when={deferred() && expanded()}>
+                <FeedbackMessage message={related.loading ? "Loading similar hadiths…" : related()?.items?.length === 0 ? "No similar hadiths found." : undefined} />
+                <FeedbackMessage error message={related()?.error} retry={() => refetch()} />
+              </Show>
+              <Show when={id === "similar" && entries().length}>
                 <p class="hadith-reference-index">
                   <For
                     each={Object.entries(

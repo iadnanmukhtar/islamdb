@@ -322,6 +322,7 @@ test("independent homepage reminder and single hadith language, grades and refer
   await expect(page.locator("#narrators")).toContainText("عمر");
   await expect(page.locator("#also .hadith-parallel-reference")).toHaveCount(4);
   await expect(page.locator("#explanations .reminder-explanation").first()).toBeVisible();
+  await page.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
   await expect(page.locator("#similar a").first()).toBeVisible();
 });
 
@@ -509,13 +510,13 @@ for (const width of [390, 1440]) {
       await expect(rail.locator(".book-heading-kicker")).toHaveCSS("text-transform","uppercase");
       await expect(rail.getByRole("link",{name:/Īmān/})).toHaveCSS("font-weight","600");
       const link = rail.getByRole("link",{name:/Similar Hadiths/});
-      await expect(link.locator(".badge")).toHaveCSS("font-size","10.5px");
-      await expect(link.locator(".badge")).toHaveCSS("border-radius","6.75px");
+      await expect(link.locator(".badge")).toHaveCount(0);
       await link.click();
       await expect(link).toHaveAttribute("aria-current","location");
     } else {
       await expect(rail).toBeHidden();
     }
+    await page.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
     const related = page.locator("#similar .hadith-record").first();
     await expect(related.locator(".reading-action-bar")).toHaveCount(0);
     const main = page.locator(".hadith-source-record");
@@ -746,4 +747,28 @@ test("each Sharḥ preview controls its own available languages", async ({page})
   await expect(page.locator("#note-sharh-85891 .language-column-toggle")).toHaveCount(0);
   await first.getByRole("button", {name:"Show English"}).press("Enter");
   await expect(first.locator(".hadith-explanation-columns > [lang=en]")).toBeVisible();
+});
+
+test("similar hadiths load on selection, retry a failure and reuse the opened report", async ({page}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  let requests = 0;
+  await page.route("**/reader/hadith/ahmad/similar/14484", route => {
+    requests++;
+    return requests === 1 ? route.fulfill({status:503, json:{error:"Unavailable"}}) : route.continue();
+  });
+  await page.goto("/ahmad:14484");
+  const section = page.locator("#similar");
+  const button = section.getByRole("button", {name:"Similar Hadiths", exact:true});
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(section.locator(".hadith-similar-record")).toHaveCount(0);
+  expect(requests).toBe(0);
+  await button.press("Enter");
+  await section.getByRole("button", {name:"Retry"}).click();
+  await expect(section.locator(".hadith-similar-record").first()).toBeVisible();
+  await button.click();
+  await expect(section.locator(".hadith-similar-record")).toHaveCount(0);
+  await button.click();
+  await expect(section.locator(".hadith-similar-record").first()).toBeVisible();
+  expect(requests).toBe(2);
 });

@@ -344,3 +344,20 @@
   .detail > #reading > :is(.hadith-source-record, .hadith-details) { margin-inline:.5rem; }
   .hadith-definition, .hadith-details .hadith-reference-index { line-height:1.55; }
 }
+
+.hadith-details #similar > .passage-heading {
+  position: relative;
+}
+.hadith-details .hadith-similar-toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.hadith-details #similar > .passage-heading .admin-action-menu {
+  position: relative;
+  z-index: 1;
+}
+.hadith-details .hadith-similar-toggle {
+  font: inherit;
+  color: inherit;
+}

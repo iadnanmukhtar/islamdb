@@ -1,3 +1,4 @@
+import { indexedHadithPart } from "./detailIndex.js";
 import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import { renderHadith, renderPassageFields } from "../reader/renderedPassages.js";
 import type { VirtualReference } from "./services/HadithVirtualReferences.js";
@@ -36,8 +37,7 @@ export function relatedHadiths(item: { id: number; part?: string }) {
     );
 }
 
-export async function hadith(alias: string, num: string) {
-  const owner = await book(alias);
+async function findReport(owner: Awaited<ReturnType<typeof book>>, num: string) {
   const numberColumn = owner.virtual ? "v.num" : "h.num";
   const select = owner.virtual
     ? `SELECT ${textFields},h.books,h.remark,${sourceBookFields},v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
@@ -54,6 +54,54 @@ export async function hadith(alias: string, num: string) {
       [owner.id, num + "%", "^" + num + "([a-zA-Z]+|-[0-9]+)$"],
     );
   }
+  return match;
+}
+
+function similarCards(records: Awaited<ReturnType<typeof relatedHadiths>>) {
+  return records.map(record => {
+    renderHadith(record);
+    return { ...record, similarCandidate: Number(record.similarCandidate) === 1 };
+  });
+}
+
+export async function similarHadithCards(alias: string, num: string) {
+  const { similar } = await indexedHadithPart(alias, num, "similar", () => loadSimilarHadithCards(alias, num),
+    data => data.reference === alias + ":" + num);
+  return { similar };
+}
+
+export async function loadSimilarHadithCards(alias: string, num: string) {
+  const owner = await book(alias);
+  required(owner.type === "hadith" ? owner : null);
+  const item = required(await findReport(owner, num));
+  return cardsForItem(item, owner.alias);
+}
+
+async function cardsForItem(item: Record<string, any>, alias: string) {
+  const records = await relatedHadiths({ id: item.id, part: item.part });
+  await Promise.all([decorateHadiths(records), attachOriginalSections(records)]);
+  return { reference: alias + ":" + item.displayNumber, parentId: item.id, similar: similarCards(records) };
+}
+
+export async function hadith(alias: string, num: string, deferSimilar = false) {
+  const detail = await indexedHadithPart(alias, num, "detail", () => loadHadithDetail(alias, num),
+    data => {
+      const number = String(data.item.displayNumber);
+      // MySQL also accepts case and whitespace variants. Only populate the
+      // canonical reference and the supported unsuffixed numeric alias.
+      return data.book.type === "hadith" && data.book.alias === alias &&
+        (number === num || number.match(/^(\d+)(?:[a-zA-Z]+|-\d+)$/)?.[1] === num);
+    });
+  if (deferSimilar || !("similarPath" in detail) || !detail.similarPath) return detail;
+  const { similarPath, ...rest } = detail;
+  const cards = await indexedHadithPart(detail.book.alias, String(detail.item.displayNumber), "similar",
+    () => cardsForItem(detail.item, detail.book.alias));
+  return { ...rest, similar: cards.similar };
+}
+
+export async function loadHadithDetail(alias: string, num: string) {
+  const owner = await book(alias);
+  const match = await findReport(owner, num);
   // Some virtual entries preserve their own Arabic text without a linked source report.
   if (!match && owner.virtual) {
     const [entry] = await rows(`SELECT id virtualId,num displayNumber,num,textActual body,note,note_en,h1,h2,h3
@@ -128,21 +176,17 @@ export async function hadith(alias: string, num: string) {
     book_alias: alias,
     virtualReferences: [] as VirtualReference[],
   };
-  const [metadata, , similar, context] = await Promise.all([
+  const [metadata, , context] = await Promise.all([
     metadataOwner.forHadith(item.id, { opinions: gradeData.opinions }),
     hadithVirtualReferences.addVirtualReferences([
       virtualLookup,
     ]),
-    relatedHadiths({id:item.id, part:item.part}),
     rows(
       "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
       [owner.id, item.viewH1 ?? item.h1, item.viewH2 ?? item.h2],
     ),
   ]);
-  await Promise.all([
-    decorateHadiths([item, ...similar], new Map([[String(item.id), primaryGrade(item.id, gradeData.legacy)]])),
-    attachOriginalSections(similar),
-  ]);
+  await decorateHadiths([item], new Map([[String(item.id), primaryGrade(item.id, gradeData.legacy)]]));
   const primary = legacyGrades[0] || {};
   const opinions = metadataOwner.withPrimaryGrade(metadata?.grades || grades, {
     ...item,
@@ -200,7 +244,7 @@ export async function hadith(alias: string, num: string) {
       };
     },
   );
-  for (const record of [item, ...similar]) renderHadith(record);
+  renderHadith(item);
   for (const entry of explanations) renderPassageFields(entry, ["text"]);
   return {
     book: owner,
@@ -213,7 +257,8 @@ export async function hadith(alias: string, num: string) {
     previous,
     next,
     also,
-    similar: similar.map(r => ({ ...r, similarCandidate: Number(r.similarCandidate) === 1 })),
+    similar: [],
+    similarPath: "/reader/hadith/" + encodeURIComponent(alias) + "/similar/" + encodeURIComponent(String(item.displayNumber)),
     context: context.map((h) => ({ ...h, href: headingPath(alias, h) })),
     explanations,
     definitions: metadata?.gharib || [],

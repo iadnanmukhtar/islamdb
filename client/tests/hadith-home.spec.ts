@@ -358,6 +358,7 @@ test("only Scholarly Grades underlines grader names on the detail page and remin
     ...record.item, alias: record.book.alias, shortName: record.book.shortName, context: record.context,
   }}));
   await page.goto(path);
+  await page.getByRole("button", {name:"Similar Hadiths", exact:true}).click();
   for (const context of ["detail", "reminder"]) {
     if (context === "reminder") {
       await page.locator(".unlocked-brand").click();

@@ -59,14 +59,14 @@ export function cachedReader<T>(
   return cacheCorpus(
     directory(),
     address,
-    request?.flushKeys ? () => queryRequest.run({...request, flushKeys: undefined}, build) : build,
+    request?.flushKeys ? () => queryRequest.run({...request, flushKeys: undefined, skipHadithIndex: true}, build) : build,
     (result) => {
       if (result === "miss" && settings.logging.emitCacheMisses)
         console.info(JSON.stringify({ timestamp: new Date().toISOString(), event: "cache_miss", service: "api",
           cache: identity[0], url: request?.url, apiUrl: request?.apiUrl }));
       if (request) (request.readerCache ??= []).push(result);
     },
-    data => readerBodyDependencies(data, identity),
+    data => ({ ...readerBodyDependencies(data, identity), validUntil: request?.indexedUntil }),
     true,
     settings.publication.readerImportsPublishEdits === true,
   );

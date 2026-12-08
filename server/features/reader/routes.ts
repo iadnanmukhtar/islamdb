@@ -9,6 +9,7 @@ import { Router } from "express";
 import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { sendPublic } from "../../http/sendPublic.js";
 import { articles, importedArticleId } from "../community/articles.js";
+import { similarHadithCards } from "../hadith/hadith.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
 import { canonicalBookPath, catalog } from "../library/books.js";
 import { search } from "../search/searchService.js";
@@ -30,6 +31,10 @@ readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
     ? {items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}
     : hadithOutline(alias, chapter);
   sendPublic(res, alias === "index" ? await outline() : await cachedReader(["hadith-outline", alias, chapter], outline), true);
+});
+readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
+  await initialize();
+  res.set("Cache-Control", "no-store").json(await similarHadithCards(req.params.alias, req.params.num));
 });
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
@@ -131,9 +136,10 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const source = typeof req.query.book === "string" ? req.query.book : undefined;
   const context = queryRequest.getStore();
   if (context && parts[0] === "quran" && parts[1] === "tafsir") context.tafsirRead = true;
-  const build = () => reader(parts, page, source);
+  const deferSimilar = parts.length === 1 && parts[0].includes(":") && req.query.similar === "defer";
+  const build = () => reader(parts, page, source, deferSimilar);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
   const responseVersion = parts[0] !== "quran" ? (parts[0].includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
     : parts[1] === "tafsir" ? "tafsir-portable-arabic" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown";
-  sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source], build, responseVersion), true);
+  sendPublic(res, (sheet || parts[0] === "index") ? await build() : await cachedReader(["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion), true);
 });
