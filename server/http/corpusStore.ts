@@ -1,6 +1,6 @@
 import { CorpusWriterQueue, type WriterOperation } from "./corpusWriterQueue.js";
 import type { CacheClaimTrace } from "./cacheClaimTrace.js";
-import type sqlite3 from "sqlite3";
+import type { Database, sqlite3 } from "@appthreat/sqlite3";
 import { createRequire } from "node:module";
 import { mkdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -16,7 +16,6 @@ type Entry = {
   until: number;
   body: Buffer | null;
 };
-type DB = sqlite3.Database;
 // WAL permits a single writer across API and reader processes. Back off outside
 // SQLite so a transient lock doesn't occupy a libuv thread for the whole wait.
 async function retryBusy<T>(operation: () => Promise<T>): Promise<T> {
@@ -33,22 +32,22 @@ async function retryBusy<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-function allRows<Row>(db: DB, sql: string, args: unknown[]) {
+function allRows<Row>(db: Database, sql: string, args: unknown[]) {
   return retryBusy(() => new Promise<Row[]>((resolve, reject) =>
     // Step through SQLITE_DONE before resolving. get() leaves a RETURNING
     // cursor (and its write transaction) open until asynchronous finalization.
     db.all<Row>(sql, args, (err, rows) => (err ? reject(err) : resolve(rows))),
   ));
 }
-async function statement<Row = Entry>(db: DB, sql: string, args: unknown[] = []): Promise<Row | undefined> {
+async function statement<Row = Entry>(db: Database, sql: string, args: unknown[] = []): Promise<Row | undefined> {
   return (await allRows<Row>(db, sql, args))[0];
 }
 async function open(directory: string) {
   await mkdir(directory, { recursive: true });
-  const driver: typeof sqlite3 = createRequire(
+  const driver: sqlite3 = createRequire(
     join(process.cwd(), "package.json"),
-  )("sqlite3");
-  const db = await new Promise<DB>((resolve, reject) => {
+  )("@appthreat/sqlite3").default;
+  const db = await new Promise<Database>((resolve, reject) => {
     const connection = new driver.Database(
       join(directory, "reader.sqlite"),
       (err) => (err ? reject(err) : resolve(connection)),
@@ -127,7 +126,7 @@ async function open(directory: string) {
     ));
     // A WAL reader can serve committed entries even while a write waits on
     // the other process. Sharing SQLite's serialized writer queue stalls hits.
-    const reader = await new Promise<DB>((resolve, reject) => {
+    const reader = await new Promise<Database>((resolve, reject) => {
       const connection = new driver.Database(join(directory, "reader.sqlite"), driver.OPEN_READONLY,
         err => err ? reject(err) : resolve(connection));
     });

@@ -6,14 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import sqlite3 from "sqlite3";
+import { Database } from "@appthreat/sqlite3";
 import { cacheCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
 import { openCorpus } from "../server/http/corpusStore.js";
 
 test("warm reader pages load while a cold page waits for a SQLite writer", async t => {
   const dir = await mkdtemp(join(tmpdir(), "reader-warm-"));
   await cacheCorpus(dir, ["warm"], async () => "cached");
-  const lock = new sqlite3.Database(join(dir, "reader.sqlite"));
+  const lock = new Database(join(dir, "reader.sqlite"));
   t.after(async () => {
     await new Promise<void>((resolve, reject) => lock.close(err => err ? reject(err) : resolve()));
     await rm(dir, { recursive: true, force: true });

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### API installs clear four dependency deprecation warnings
+
+Clean API installs no longer pull in `string-similarity@4`, `whatwg-encoding@3`, `prebuild-install@7`, or `uuid@9`. Hadith matching now computes the same character-pair score locally. The Notebook HTML parser and SQLite driver were updated, and the Google authentication HTTP client uses a compatible UUID release.
+
+Verified with a clean `npm ci`, the server build and production startup import, and all 50 server and Quran review tests. Hadith match results agreed with the previous implementation on 225 sample pairs. Additional checks covered Notebook HTML sanitization and multipart request formatting.
+
 ## 2026-12-07 · Stable reader release (`21fac12`, tag `stable-2026-12-07-2`)
 
 ### Filtered Community pages return to the SQL feed

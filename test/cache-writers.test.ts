@@ -81,11 +81,11 @@ test("finished responses and warm hits can return while eviction is blocked, eve
 
 test("a queued writer gets its lock-wait budget when it reaches SQLite", async t => {
   const {openCorpus} = await import("../server/http/corpusStore.js");
-  const {default: sqlite3} = await import("sqlite3");
+  const {Database} = await import("@appthreat/sqlite3");
   const dir = await mkdtemp(join(tmpdir(), "reader-lock-queue-"));
   t.after(() => rm(dir, {recursive:true, force:true}));
   const store = await openCorpus(dir);
-  const peer = new sqlite3.Database(join(dir, "reader.sqlite"));
+  const peer = new Database(join(dir, "reader.sqlite"));
   const exec = (sql: string) => new Promise<void>((resolve, reject) =>
     peer.exec(sql, error => error ? reject(error) : resolve()));
   await exec("BEGIN IMMEDIATE");

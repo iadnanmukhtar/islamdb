@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import sqlite3 from "sqlite3";
+import { Database } from "@appthreat/sqlite3";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,7 +33,7 @@ test("reader cache shares builds, retries failures and fences builds spanning an
   const before = Date.now();
   assert.equal(await cachedReader(["large"], async () => large), large);
   assert.equal(await cachedReader(["large"], async () => "rebuilt"), large);
-  const disk = new sqlite3.Database(join(directory, "cache", "reader.sqlite"));
+  const disk = new Database(join(directory, "cache", "reader.sqlite"));
   const expiry = await new Promise<number>((resolve, reject) =>
     disk.get<{until:number}>("SELECT until FROM corpus WHERE length(body)>131072", (err, row) =>
       err ? reject(err) : resolve(row.until)));
