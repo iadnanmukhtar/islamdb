@@ -2,7 +2,7 @@ import { communityFilterConcurrency, communityFiltersBusy } from "../../shared/c
 import unauthorizedPage from "../public/access-errors/401.html?raw";
 import forbiddenPage from "../public/access-errors/403.html?raw";
 import { apiOrigin } from "./shared/api-origin";
-import { communityAccessCookie, isMultiTagCommunityWall } from "../../shared/community-access";
+import { communityAccessCookie, isFilteredCommunityWall } from "../../shared/community-access";
 import { adSensePublisher } from "./shared/below-content-ad";
 import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
@@ -65,7 +65,7 @@ export default eventHandler(async event => {
     if (status === 401) res.setHeader("WWW-Authenticate", 'Bearer realm="Community"');
     return req.method === "HEAD" ? "" : status === 401 ? unauthorizedPage : forbiddenPage;
   }
-  if ((req.method === "GET" || req.method === "HEAD") && isMultiTagCommunityWall(url)) {
+  if ((req.method === "GET" || req.method === "HEAD") && isFilteredCommunityWall(url)) {
     const proof = req.headers.cookie?.split(";").map(cookie => cookie.trim())
       .find(cookie => cookie.startsWith(communityAccessCookie + "="));
     const headers = new Headers();

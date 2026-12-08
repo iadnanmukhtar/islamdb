@@ -1,4 +1,4 @@
-import { isMultiTagCommunityWall } from "../../shared/community-access";
+import { isFilteredCommunityWall } from "../../shared/community-access";
 import { auth } from "./shared/data";
 import { agentPolicy } from "./shared/agent-policy";
 import { AdminSaveNotices } from "./features/admin/save-notices";
@@ -60,7 +60,7 @@ function SiteHead() {
     if (event.defaultPrevented || typeof event.to !== "string") return;
     const url = new URL(event.to, window.location.href);
     const target = readerHostRedirect(url) ||
-      (url.origin === window.location.origin && isMultiTagCommunityWall(url) && !auth()?.uid ? url.href : undefined);
+      (url.origin === window.location.origin && isFilteredCommunityWall(url) && !auth()?.uid ? url.href : undefined);
     if (!target) return;
     event.preventDefault();
     if (event.options?.replace) window.location.replace(target);
