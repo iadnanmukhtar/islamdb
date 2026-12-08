@@ -84,8 +84,12 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
     jsonGet,
   );
   const toc = createQuranToc(() => !!p.quran);
+  // The HTML renderer waits for server resources. Load the rotating card once
+  // the shelves are mounted so a cold card cannot hold the whole document.
+  const [mounted, setMounted] = createSignal(false);
+  onMount(() => setMounted(true));
   const [reminderResult, { refetch }] = createResource(
-    () => !p.quran && !p.catalog,
+    () => mounted() && !p.quran && !p.catalog,
     async () => {
       try { return { item: await json("/library-reminder") }; }
       catch { return { error: "The reminder could not load." }; }

@@ -167,6 +167,11 @@ export function cacheReaderHtml(renderPage: (event: H3Event) => Promise<any>) {
       return cached.html;
     } catch (error) {
       if (error instanceof HtmlClaimQueueFull) {
+        // The landing page can render from its already cached public datasets.
+        if (url.pathname === "/quran") {
+          res.setHeader("X-Reader-HTML-Cache", "bypass-busy");
+          return render(event);
+        }
         res.statusCode = 503;
         res.setHeader("Retry-After", "5");
         res.setHeader("Cache-Control", "no-store");

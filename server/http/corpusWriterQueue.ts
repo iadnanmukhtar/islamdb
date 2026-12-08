@@ -1,6 +1,6 @@
 import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 
-export type WriterOperation = "claim" | "publish" | "trim" | "discard" | "invalidate" |
+export type WriterOperation = "claim" | "publish" | "staticClaim" | "staticPublish" | "trim" | "discard" | "invalidate" |
   "renew" | "cleanup" | "registerLegacy" | "publishEdit" | "forgetEdit" | "statement" | "transaction";
 
 export class HtmlClaimQueueFull extends Error {}
@@ -13,16 +13,19 @@ export type WriterTiming = {
   blockedByMs: Partial<Record<WriterOperation, number>>;
 };
 
-// One FIFO per writable connection. Cumulative occupancy lets a request measure
+// One active writer, with separate FIFO lanes for static fills and ordinary work.
+// Cumulative occupancy lets a request measure
 // only the portion of preceding work that overlaps its own wait.
 export class CorpusWriterQueue {
-  private tail: Promise<void> = Promise.resolve();
+  private ordinary = new Set<() => void>();
+  private pinned = new Set<() => void>();
+  private pinnedDepth = 0;
   private depth = 0;
   private htmlClaims = new Map<string, Promise<unknown>>();
   private occupied: Partial<Record<WriterOperation, number>> = {};
   private active?: { operation: WriterOperation; start: number };
 
-  async admitHtmlClaim<T>(key: string, submit: () => Promise<T>, trace?: CacheClaimTrace) {
+  async admitHtmlClaim<T>(key: string, submit: () => Promise<T>, trace?: CacheClaimTrace, pinned = false) {
     const preceding = this.htmlClaims.get(key);
     if (preceding) {
       // Re-read the row after the claim, including ownership and edit fences.
@@ -31,7 +34,7 @@ export class CorpusWriterQueue {
       await preceding.catch(() => {});
       return undefined;
     }
-    if (this.depth >= maxWriterDepthForHtmlClaims) throw new HtmlClaimQueueFull();
+    if ((pinned ? this.pinnedDepth : this.depth) >= maxWriterDepthForHtmlClaims) throw new HtmlClaimQueueFull();
     const claim = submit();
     this.htmlClaims.set(key, claim);
     try {
@@ -51,7 +54,9 @@ export class CorpusWriterQueue {
   }
 
   enqueue<T>(operation: WriterOperation, work: () => Promise<T>, trace?: CacheClaimTrace) {
+    const pinned = operation === "staticClaim" || operation === "staticPublish";
     const ahead = this.depth++;
+    if (pinned) this.pinnedDepth++;
     const queued = performance.now();
     const before = trace && ahead ? this.occupancy(queued) : {};
     let start: number | undefined;
@@ -68,21 +73,32 @@ export class CorpusWriterQueue {
       return { ahead, waitMs: Math.round((start ?? now) - queued),
         runMs: start === undefined ? 0 : Math.round(now - start), blockedByMs };
     });
-    const result = this.tail.then(async () => {
+    const turn = new Promise<void>(resume => {
+      if (!ahead) resume();
+      else (pinned ? this.pinned : this.ordinary).add(resume);
+    });
+    return turn.then(async () => {
       start = performance.now();
       if (trace && ahead) atStart = this.occupancy(start);
       this.active = { operation, start };
       try {
-        if (trace && operation === "claim") trace.enter("sqliteClaim");
+        if (trace && (operation === "claim" || operation === "staticClaim")) trace.enter("sqliteClaim");
         return await work();
       } finally {
         finish = performance.now();
         this.occupied[operation] = (this.occupied[operation] ?? 0) + (finish - start);
         this.active = undefined;
         this.depth--;
+        if (pinned) this.pinnedDepth--;
+        // Give static work the next turn after ordinary work. Alternate when
+        // both lanes remain busy, including after a rejected transaction.
+        const next = this.ordinary.size && (pinned || !this.pinned.size) ? this.ordinary : this.pinned;
+        const resume = next.values().next().value;
+        if (resume) {
+          next.delete(resume);
+          resume();
+        }
       }
     });
-    this.tail = result.then(() => {}, () => {});
-    return result;
   }
 }

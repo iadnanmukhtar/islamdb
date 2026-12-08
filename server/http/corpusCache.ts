@@ -163,9 +163,9 @@ export async function cacheCorpus<T>(
         ON CONFLICT(key) DO UPDATE SET revision=excluded.revision,owner=excluded.owner,until=excluded.until,body=NULL
         WHERE corpus.until<=? OR corpus.revision<>excluded.revision RETURNING owner,(SELECT COALESCE(MAX(seq),0) FROM corpus_edits) AS edit`,
         [key, owner, entry.generation, now],
-        "claim", trace, backgroundHtml?.connected && checkConnection,
+        staticSlot ? "staticClaim" : "claim", trace, backgroundHtml?.connected && checkConnection,
       );
-      const claimed = layer === "html" ? await db.admitHtmlClaim(key, submitClaim, trace) : await submitClaim();
+      const claimed = layer === "html" ? await db.admitHtmlClaim(key, submitClaim, trace, !!staticSlot) : await submitClaim();
       if (claimed) {
         edit = claimed.edit;
         break;
@@ -316,7 +316,7 @@ export async function cacheCorpus<T>(
         await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
       }
       return !staticSlot && projected > trimThreshold ? trimTarget : undefined;
-    }, "publish", trace);
+    }, staticSlot ? "staticPublish" : "publish", trace);
     if (target !== undefined) scheduleTrim(db, layer, target);
   }
   let data: T;

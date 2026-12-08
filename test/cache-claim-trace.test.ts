@@ -1,4 +1,4 @@
-import { HtmlClaimQueueFull } from "../server/http/corpusWriterQueue.js";
+import { CorpusWriterQueue, HtmlClaimQueueFull } from "../server/http/corpusWriterQueue.js";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -105,10 +105,18 @@ test("a full HTML writer queue serves hits and same-key waiters and rejects dist
   const traces = Array.from({length: 31}, () => new CacheClaimTrace());
   const pages = traces.map((trace, i) => read(String(i), async () => "page " + i, trace));
   let duplicate: Promise<string> | undefined;
+  let landing: Promise<string> | undefined;
+  const landingTrace = new CacheClaimTrace();
   try {
     const deadline = performance.now() + 3000;
     while (traces.some(trace => !trace.snapshot().writer.claim)) {
       assert.ok(performance.now() < deadline, "expected queued cold claims");
+      await delay(2);
+    }
+    landing = cacheCorpus(directory, ["html", "/quran"], async () => "Quran", undefined, undefined,
+      false, false, landingTrace, undefined, {staticSlot: "html:/quran"});
+    while (!landingTrace.snapshot().writer.staticClaim) {
+      assert.ok(performance.now() < deadline, "static claim should enter its reserved lane");
       await delay(2);
     }
     duplicate = read("0", unexpected);
@@ -119,6 +127,24 @@ test("a full HTML writer queue serves hits and same-key waiters and rejects dist
     await writer;
     await Promise.all(pages);
   }
+  assert.equal(await landing, "Quran");
+  assert.ok(landingTrace.snapshot().writer.staticPublish);
+  assert.equal(await db.read<{layer:string}>("SELECT layer FROM corpus_retention WHERE key=?",
+    [corpusKey(["html", "/quran"], false)]).then(row => row?.layer), "static");
   assert.equal(await duplicate, "page 0");
   assert.equal(await read("excess", async () => "recovered"), "recovered");
+});
+
+
+test("static claims and publications take turns with the ordinary backlog", async () => {
+  const queue = new CorpusWriterQueue();
+  let release!: () => void;
+  const blocker = queue.enqueue("trim", () => new Promise<void>(resolve => { release = resolve; }));
+  await Promise.resolve();
+  const order: string[] = [];
+  const jobs = (["claim", "publish", "staticClaim", "staticPublish"] as const).map(operation =>
+    queue.enqueue(operation, async () => { order.push(operation); }));
+  release();
+  await Promise.all([blocker, ...jobs]);
+  assert.deepEqual(order, ["staticClaim", "claim", "staticPublish", "publish"]);
 });
