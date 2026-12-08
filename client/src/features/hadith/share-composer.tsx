@@ -23,6 +23,11 @@ export type ShareDraft = {
   description?: string;
 };
 
+export function containShareArrowKey(event: KeyboardEvent) {
+  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key))
+    event.stopPropagation();
+}
+
 export function dismissShareBackdrop(
   event: MouseEvent & { currentTarget: HTMLDialogElement },
 ) {

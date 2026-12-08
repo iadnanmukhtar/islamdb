@@ -502,9 +502,9 @@ export function CommunityWall(p: { memberHandle?: string }) {
     }
   }
   const params = () => new URLSearchParams(loc.search),
-    category = () =>
-      categories.find((c) => c === params().get("category")) || "",
-    tags = () => [...new Set(params().getAll("tag").map(normalizeWallTag).filter(Boolean))];
+    filterParams = createMemo(() => new URLSearchParams(uid() ? loc.search : "")),
+    category = () => categories.find(c => c === filterParams().get("category")) || "",
+    tags = () => [...new Set(filterParams().getAll("tag").map(normalizeWallTag).filter(Boolean))];
   const activityFilters = () => [
     ["all", "All activity"],
     ...(mine()
@@ -519,7 +519,7 @@ export function CommunityWall(p: { memberHandle?: string }) {
     category() || tags().length
       ? "article"
       : activityFilters().find(
-          ([key]) => key === (params().get("filter") || params().get("kind")),
+          ([key]) => key === (filterParams().get("filter") || filterParams().get("kind")),
         )?.[0] || "all";
   const apiQuery = () => {
     if (blog()) return new URLSearchParams({offset: params().get("o") || "0"}).toString();
@@ -691,37 +691,39 @@ export function CommunityWall(p: { memberHandle?: string }) {
                   ? "From authors you follow"
                   : "In the community"}
             </h2>
-            <div>
-              <select
-                class="form-select form-select-sm"
-                aria-label="Filter activity"
-                onChange={(e) => filter("filter", e.currentTarget.value)}
-              >
-                <For each={activityFilters()}>
-                  {([v, label]) => (
-                    <option value={v} selected={kind() === v}>
-                      {label}
-                    </option>
-                  )}
-                </For>
-              </select>
-              <select
-                class="form-select form-select-sm"
-                aria-label="Filter article category"
-                onChange={(e) => filter("category", e.currentTarget.value)}
-              >
-                <option value="" selected={!category()}>
-                  All categories
-                </option>
-                <For each={categories}>
-                  {(c) => <option selected={category() === c}>{c}</option>}
-                </For>
-              </select>
-              <Show when={tags().length}>
-                <SelectedFilterPills items={tags()} label={tag => tag}
-                  remove={tag => go(tagHref(tag), {scroll:false})} clear={() => filter("filter", "all")} />
-              </Show>
-            </div>
+            <Show when={uid()}>
+              <div>
+                <select
+                  class="form-select form-select-sm"
+                  aria-label="Filter activity"
+                  onChange={(e) => filter("filter", e.currentTarget.value)}
+                >
+                  <For each={activityFilters()}>
+                    {([v, label]) => (
+                      <option value={v} selected={kind() === v}>
+                        {label}
+                      </option>
+                    )}
+                  </For>
+                </select>
+                <select
+                  class="form-select form-select-sm"
+                  aria-label="Filter article category"
+                  onChange={(e) => filter("category", e.currentTarget.value)}
+                >
+                  <option value="" selected={!category()}>
+                    All categories
+                  </option>
+                  <For each={categories}>
+                    {(c) => <option selected={category() === c}>{c}</option>}
+                  </For>
+                </select>
+                <Show when={tags().length}>
+                  <SelectedFilterPills items={tags()} label={tag => tag}
+                    remove={tag => go(tagHref(tag), {scroll:false})} clear={() => filter("filter", "all")} />
+                </Show>
+              </div>
+            </Show>
           </div>
           </Show>
           <Show when={feedKey()} keyed>

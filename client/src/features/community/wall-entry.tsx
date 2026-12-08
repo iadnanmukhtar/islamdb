@@ -271,7 +271,9 @@ export function WallEntry(p: {
           <For
             each={[...new Set<string>(String(r.tags || "").split(",").map(normalizeWallTag).filter(Boolean))].slice(0, 5)}
           >
-            {tag => <a class="ux-pill" href={p.tagHref(tag)}>{tag}</a>}
+            {tag => <Show when={p.signed} fallback={<span class="ux-pill">{tag}</span>}>
+              <a class="ux-pill" href={p.tagHref(tag)}>{tag}</a>
+            </Show>}
           </For>
         </div>
         <div class="reading-action-bar community-entry-actions">

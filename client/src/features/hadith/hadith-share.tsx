@@ -16,7 +16,7 @@ import { html, sourceMarkdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 import { shareRows, shareVerseText } from "../quran/share-rows";
 import { devicePreferences } from "../settings/preferences";
-import { dismissShareBackdrop, ShareComposer } from "./share-composer";
+import { containShareArrowKey, dismissShareBackdrop, ShareComposer } from "./share-composer";
 
 function EditableBody(p: { source: string; editing: boolean }) {
   let node!: HTMLDivElement;
@@ -501,6 +501,7 @@ export function HadithShare(p: {
     <dialog
       ref={dialog}
       class="ui-dialog hadith-share-dialog"
+      on:keydown={containShareArrowKey}
       aria-label={
         quran()
           ? (num().includes("-") ? "Share selected ayahs" : "Share selected ayah")

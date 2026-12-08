@@ -3,6 +3,7 @@ import { For, Show, createSignal, onMount } from "solid-js";
 import { Icon } from "../../shared/icon";
 import {
   ShareComposer,
+  containShareArrowKey,
   dismissShareBackdrop,
   type ShareDraft,
 } from "./share-composer";
@@ -99,6 +100,7 @@ export function ShareOptions(p: {
       <dialog
         ref={dialog}
         class="ui-dialog hadith-share-options"
+        on:keydown={containShareArrowKey}
         aria-label="Share"
         onClick={dismissShareBackdrop}
         onClose={() => {

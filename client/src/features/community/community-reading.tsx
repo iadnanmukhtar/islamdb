@@ -297,7 +297,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
               <For each={tags}>
                 {(tag) => (
                   <Show
-                    when={article}
+                    when={article && p.signed}
                     fallback={<span class="ux-pill">{tag}</span>}
                   >
                     <a

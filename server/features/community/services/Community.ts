@@ -1,4 +1,3 @@
-import { communityFilterConcurrency, communityFiltersBusy } from "../../../../shared/community-filter-capacity.js";
 import communityName from "./CommunityName.js";
 import crypto from "crypto";
 import createError from "http-errors";
@@ -12,7 +11,7 @@ import {scopeWhere, type ActivityId, type Member, type VoteTarget, type FeedPara
 import type {RowDataPacket, QueryValues} from "mysql2";
 type Row = Omit<RowDataPacket,"constructor">;
 interface AuthorRow extends RowDataPacket {uid:string;handle:string;profile_visibility?:string}
-interface FeedOptions {scope?:string; kind?:string; author?:string; offset?:string|number; cursor?:string;category?:string;tag?:string}
+interface FeedOptions {scope?:string; kind?:string; author?:string; offset?:string|number; cursor?:string;category?:string;tag?:string|string[]}
 interface PostInput {kind?:string; title?:string; markdown?:string; subtitle?:string; category?:string; tags?:string; action?:string; notifyEmail?:boolean; version?:number; convertToArticle?:boolean;convertToNote?:boolean;relatedArticleUrl?:string;coverUrl?:string;parentId?:ActivityId|null;commentId?:ActivityId; reason?:string; bio?:string; name?:string;handle?:string;visibility?:string;photo?:string}
 interface FeedItem extends VoteTarget {id:ActivityId;activity:string;kind:string;title:string;url:string; html?:string; excerpt?:string;activityAt:string|number|Date; author:{handle:string;name?:string}; status?:string;publishedAt?:string;publicUpdatedAt?:string}
 
@@ -347,10 +346,10 @@ async function deletePost(user: Member, postId: ActivityId, version: number) {
   await blogPageCache.invalidate();
   await postChanged(id(postId));
 }
-type FeedResult = Awaited<ReturnType<typeof loadFeed>>;
-const filteredReads = new Map<string, Promise<FeedResult>>();
 async function feed(options:FeedOptions = {}, user:Member|null|undefined = null) {
   const scope = ['everyone', 'following', 'mine'].includes(options.scope || '') ? options.scope! : 'everyone';
+  if (!user?.uid && (options.tag || options.category || (options.kind && options.kind !== 'all')))
+    throw createError(401, 'Please sign in to filter community activity.');
   const filters = communityFeedFilters.normalize(options);
   const kind = filters.category || filters.tag ? 'article' : ['all', 'article', 'note', 'comment', 'like', 'draft', 'hidden'].includes(options.kind || '') ? options.kind! : 'all';
   if (scope !== 'everyone' && !user) throw createError(401, 'Please sign in to see your wall.');
@@ -358,19 +357,6 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
   const offset = Number(options.offset || 0);
   if (!Number.isSafeInteger(offset) || offset < 0 || (offset > 10000 && !options.cursor)) throw createError(400, 'Invalid page.');
   if (options.author && (typeof options.author !== 'string' || !/^[a-z0-9_.-]{3,40}$/.test(options.author))) throw createError(400, 'Invalid author handle.');
-  const load = () => loadFeed(options, user, scope, kind, offset, filters);
-  if (user || scope !== 'everyone' || options.author || !(filters.tag || filters.category)) return load();
-  const key = JSON.stringify([filters.category, filters.tag, offset, options.cursor]);
-  const pending = filteredReads.get(key);
-  if (pending) return pending;
-  if (filteredReads.size >= communityFilterConcurrency) throw createError(503, communityFiltersBusy);
-  const reading = load();
-  filteredReads.set(key, reading);
-  try { return await reading; }
-  finally { filteredReads.delete(key); }
-}
-async function loadFeed(options: FeedOptions, user: Member | null | undefined, scope: string,
-  kind: string, offset: number, filters: ReturnType<typeof communityFeedFilters.normalize>) {
   await ensure();
   if (options.author) options = {...options, author:await canonicalHandle(options.author)};
   const author = options.author ? (await sql<AuthorRow>('SELECT uid, profile_visibility FROM community_authors WHERE handle=?', [options.author]))[0] : null;

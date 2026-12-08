@@ -57,6 +57,46 @@ test("a virtual report keeps its own link, social destinations and bilingual pos
   await expect(trigger).toBeFocused();
 });
 
+test("sharing contains reader arrows and preserves native image editing keys", async ({ page }) => {
+  await page.goto("/bukhari:2");
+  await page.locator(".hadith-source-record").getByRole("button", { name: "Share", exact: true }).click();
+  const share = chooser(page);
+  await expect(share).toBeVisible();
+  await page.evaluate(() => {
+    window.addEventListener("keydown", event => {
+      if (event.key.startsWith("Arrow")) document.body.dataset.readerArrow = event.key;
+    });
+  });
+  async function checkDialogArrows() {
+    for (const key of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"])
+      await page.keyboard.press(key);
+    await expect(page).toHaveURL(/\/bukhari:2$/);
+    await expect(page.locator("body")).not.toHaveAttribute("data-reader-arrow");
+  }
+  await share.getByRole("button", { name: "Image", exact: true }).focus();
+  await checkDialogArrows();
+  await share.getByRole("button", { name: "Image", exact: true }).click();
+  const image = page.getByRole("dialog", { name: "Share hadith" });
+  const edit = image.getByRole("button", { name: "Edit text", exact: true });
+  await edit.focus();
+  await checkDialogArrows();
+  const slider = image.getByRole("slider", { name: "Translation text size" });
+  await slider.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(slider).toHaveValue("95");
+  await edit.click();
+  const title = image.locator("h2[contenteditable=true]");
+  await title.fill("Test");
+  await title.press("End");
+  await title.press("ArrowLeft");
+  await page.keyboard.insertText("X");
+  await expect(title).toHaveText("TesXt");
+  await expect(page.locator("body")).not.toHaveAttribute("data-reader-arrow");
+  await image.getByRole("button", { name: "Close", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/\/bukhari:3$/);
+});
+
 test("an edited image retains its preview on reopen and omits a hidden language from text", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/bukhari:1");
