@@ -90,7 +90,7 @@ Google sign-in connects your study and writing to your account. In Settings, you
 
 ## Reading offline and saving your work
 
-The browser keeps reserved public reader data for offline reading, including the Quran, book catalogs and tables of contents. Other cacheable public passages use the browser HTTP cache for one hour and the server LRU for three hours. Personal study data uses its own account storage.
+When you lose your connection, the offline reader can reopen Quran passages, catalogs and tables of contents already saved on this device.
 
 If you use the app as a guest, your notes and reviews stay on that device. Once signed in, you save notes to your account. If you previously moved your notebook to Google Drive, your notes continue to be saved there. If two edits conflict, you can keep both versions. Retrying a saved practice result or review after a connection problem avoids counting it twice.
 
@@ -109,7 +109,7 @@ IslamDB runs two Node.js services. On a direct visit to a passage, the SolidStar
 | Reader | TypeScript, SolidJS, SolidStart, and Bootstrap. File-based routes select the page, and feature components implement reading, playback, editing, and study interactions. |
 | API | TypeScript and Express 5. The API resolves reading references, assembles passages and commentary, and handles account, notebook, Community, and review operations. The browser and API share Quran review scheduling code from `packages/quran-review-core`. |
 | Database | MySQL is the source of record for the corpus and application data, including accounts, bookmarks, reviews, and Community posts. The API queries it through a connection pool. |
-| Search | Meilisearch indexes searchable corpus text and published Community content from MySQL. Selected Quran, translation, and tafsir readers can also serve complete indexed records after checking them against chapter membership and checksums. They fall back to MySQL when a record is missing or stale. |
+| Search | Meilisearch indexes corpus text and published Community content. The API also uses the index to assemble public reader pages. |
 
 ### External interfaces
 
@@ -123,19 +123,19 @@ IslamDB runs two Node.js services. On a direct visit to a passage, the SolidStar
 
 ### Caching strategy
 
-Edit the [reader cache policy](shared/cache-policy/reader-cache-policy.json) to assign retention by content. The API and reader import these JSON assignments directly. Rebuild and restart both services after a policy change. The [operational settings](shared/cache-policy/reader-cache-settings.json) set the server capacity, default translation, browser validation interval and offline shell assets.
+The browser and server share a content-based policy. The server stores public API responses and eligible anonymous HTML in SQLite at `publication.stateDir/cache/reader.sqlite`.
 
-| Layer | What is cached and when it changes |
+| Content | How the reader reuses it |
 | --- | --- |
-| Browser reader data | IndexedDB retains reserved and daily JSON. Reserved data revalidates with an ETag after five minutes. Article lists revalidate on use. The shared Sunnah rotates daily. Temporary public JSON and eligible anonymous HTML use the browser HTTP cache for one hour. The server retains them for up to three hours, with earlier eviction under LRU pressure. On upgrade, the reader clears its old page cache and preserves personal study stores. |
-| Browser application assets | The browser requests online assets using their CDN cache headers. A Workbox service worker keeps application assets and the offline page available on network failure. If the network is unavailable, the offline page can reopen locally stored reading data. |
-| Server reader data and HTML | The API and reader share a default 8 GiB LRU payload budget alongside the static cache in `publication.stateDir/cache/reader.sqlite`. HTML fills replace the oldest HTML first. API fills can reclaim HTML above 4 GiB. When a fill would leave less than 8 MiB free, its first request returns the response and records only its key. A repeat fill for that key can trigger background eviction, which normally restores 16 MiB of headroom. The API and reader share up to 65,536 candidate slots on disk across restarts. A slot collision restarts the two-request count for that slot. If a newly generated response cannot fit, the request still returns it and a later request can cache it. Existing entries acquire a layer on first read or under eviction pressure. |
-| API freshness | API keys survive reader builds. A committed body edit invalidates responses containing that source row. Structural changes also invalidate lists and navigation through the shared generation. Version a changed API payload through the endpoint's `cachedReader` response version, including any parent responses that embed it. |
-| HTML eligibility | The reader caches successful document GETs for an explicit set of public corpus routes, keyed by reader build, origin, and path. Cookies, authorization headers, private routes and query parameters outside supported catalog tabs bypass it. Redirects and responses that set cookies also stay out of the cache. |
+| Reserved public JSON | IndexedDB and SQLite retain the reader shell data, shelves, catalogs, tables of contents, Quran text, default translation and audio metadata. Reserved entries sit outside the server’s 8 GiB least-recently-used (LRU) budget. The browser normally checks freshness with an ETag after five minutes. The latest Community and Blog lists hold ten articles each and revalidate on use. |
+| Daily Sunnah | The browser and server reuse the shared selection until it rotates. |
+| Other cacheable public JSON and eligible anonymous HTML | The browser HTTP cache can serve repeat visits for one hour. SQLite retains responses for up to three hours and can evict them sooner under pressure. HTML reuse is limited to successful public reader routes and supported URL variants. Requests with cookies or authorization bypass the HTML cache. |
+| Personal data and editor reads | These bypass the shared cache. Account controls and Blog interactions use the current session. |
+| Application assets | CDN headers govern online reuse of scripts, styles, fonts and images. The service worker keeps the offline page and its assets available when the network fails. |
 
-Local tafsir readers also reuse passage ranges by book and surah, reducing SQL work when readers open different verses from the same commentary.
+On a SQLite miss, supported readers can assemble pages from validated Meilisearch records, including hadith details, Quran verses, translations, local tafsir and Sharh passages. Missing or stale records fall back to MySQL. Source edits invalidate dependent reader data and HTML. A matching ETag lets the API confirm a cached response with an empty HTTP 304.
 
-To inspect a request, check `X-Reader-HTML-Cache` on an eligible HTML response and `Server-Timing` on a public API response that used the reader cache. The browser and server policies are implemented in [reader data access](client/src/shared/data.ts), the [service worker](client/pwa/sw.ts), the [shared SQLite cache](server/http/corpusCache.ts), and the [HTML cache handler](client/src/shared/corpus-html.server.ts).
+To change retention, edit the [content assignments](shared/cache-policy/reader-cache-policy.json). The [operational settings](shared/cache-policy/reader-cache-settings.json) control capacity, default translation, browser validation, warmup and offline assets. Rebuild and restart both services after changing the policy. To inspect a request, check `X-Reader-HTML-Cache` on eligible HTML or `Server-Timing` on cached API routes.
 
 ## Run locally
 
@@ -181,7 +181,7 @@ For local development, open the reader on port 3006. The frontend proxies API ca
 
 ### Reindexing Meilisearch content
 
-Public Quran verse, selected translation, and local tafsir readers use complete Meilisearch records on a disk-cache miss. A chapter membership list on disk verifies row order, coverage, and content checksums. Chapter lists can also be reused from Meilisearch before falling back to SQL. Missing or stale index documents fall back to MySQL. Existing indexes acquire reader records through a full search sync or targeted backfills. For example, after deploying the reader, run `npm run reindex:search -- --source record --book quran` and `npm run reindex:search -- --source commentary --book mokhtasar` to populate those two works.
+Populate reader records through a full search sync or a targeted backfill. For example, run `npm run reindex:search -- --source record --book quran` for Quran records or `npm run reindex:search -- --source commentary --book mokhtasar` for Mokhtasar commentary.
 
 Local tafsir and Sharh passages populate the reader index on demand. To warm a work ahead of traffic, use `npm run index:commentary-reader -- tafsir --book mokhtasar` or `npm run index:commentary-reader -- sharh --book mukhtar`. Each command also accepts individual passage paths or `--all` for all eligible works of that type. Run it with the same publication state directory and Meilisearch settings as the API. Reruns reuse valid documents and process one passage at a time.
 

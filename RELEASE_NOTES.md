@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2026-12-09 · Production release (`stable-2026-12-09`)
+
+The README now groups cache behavior by content and explains how the reader uses Meilisearch on a SQLite miss. Verified the documented retention periods, limits and request behavior against the shared policy and the browser and server handlers.
+
 ## 2026-12-08 · Commentary reader cache optimizations (`c347cf3`)
 
 Verified the production API and reader running this revision. Mokhtasar 2:255 and Ibn Hajar on Bukhari 1 both returned HTTP 200 with commentary in HTML and JSON. Public HTML time to first byte measured 1.00 s and 2.03 s on initial cache misses, then 428 ms and 456 ms on confirmed hits, respectively.
