@@ -1,5 +1,4 @@
-import { staticReaderPath } from "../../../shared/static-reader";
-import { sunnahBookPath } from "../../../shared/sunnah-day";
+import { temporaryBrowserHeader } from "../../../shared/reader-cache-policy";
 import { collections } from "../features/library/collections";
 import { HtmlClaimQueueFull } from "../../../server/http/corpusWriterQueue";
 import { CacheClaimTrace } from "../../../server/http/cacheClaimTrace";
@@ -7,7 +6,7 @@ import { eventHandler, getRequestURL, type H3Event } from "vinxi/http";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { cacheCorpus, corpusKey, dailyPagePinned, ReaderDisconnectedBeforeClaim } from "../../../server/http/corpusCache";
+import { cacheCorpus, corpusKey, ReaderDisconnectedBeforeClaim } from "../../../server/http/corpusCache";
 
 // Solid renders account and editor surfaces on other routes. Only anonymous
 // document GETs for explicit corpus addresses can enter this cache.
@@ -40,11 +39,10 @@ export function cacheReaderHtml(renderPage: (event: H3Event) => Promise<any>) {
     const catalogTab = url.pathname === "/books" && search.size === 1 &&
       (collections.some(([tab]) => search.get(tab) === "" || catalogType === tab) || ["sirah", "trans", "quran"].includes(catalogType ?? ""));
     const address = url.pathname + (catalogTab ? "?" + search.toString() : "");
-    const publicReader = publicPath.test(url.pathname) || observedBookRoots.has(url.pathname);
+    const publicDocument = /^\/(?:about|terms|html\/(?:terms|privacy)\.html|help(?:\/[\w-]+)*|mcp-server|epub\/[\w-]+)$/.test(url.pathname);
+    const publicReader = publicDocument || publicPath.test(url.pathname) || observedBookRoots.has(url.pathname);
     const directory = resolve(process.env.ISLAMDB_STATE_DIR || resolve(homedir(), ".islamdb"), "cache");
-    const daily = sunnahBookPath.test(url.pathname) && await dailyPagePinned(directory, url.pathname).catch(() => false);
-    const pinned = publicReader && (daily || staticReaderPath(url.pathname));
-    const htmlIdentity = ["html", htmlBuild, url.origin, address, ...(pinned ? [daily ? "sunnah-page" : "static"] : [])];
+    const htmlIdentity = ["html", htmlBuild, url.origin, address];
     let cachePhase = "bypass";
     let trace: CacheClaimTrace | undefined;
     let requestId: string | undefined;
@@ -77,12 +75,14 @@ export function cacheReaderHtml(renderPage: (event: H3Event) => Promise<any>) {
       event.context.readerBodyTags = tags;
       const paths = new Set<string>();
       event.context.flushPaths = paths;
+      const temporaryPaths = new Set<string>();
+      event.context.temporaryFlushPaths = temporaryPaths;
       const result = await render(event);
       if (typeof result !== "string" || !result.includes("</body>")) return result;
       if (publicReader || event.context.publicBookRoot === url.pathname)
-        tags.add("key:" + corpusKey(!publicReader ? [...htmlIdentity, "static"] : htmlIdentity, true));
+        tags.add("key:" + corpusKey(htmlIdentity, true));
       res.setHeader("Cache-Control", "private, no-store");
-      const manifest = JSON.stringify({tags:[...tags], paths:[...paths]}).replace(/</g, "\\u003c");
+      const manifest = JSON.stringify({tags:[...tags], paths:[...paths], temporaryPaths:[...temporaryPaths]}).replace(/</g, "\\u003c");
       return result.replace("</body>", () => '<script type="application/json" id="reader-flush-data">' + manifest + '</script></body>');
     }
     if (
@@ -148,15 +148,12 @@ export function cacheReaderHtml(renderPage: (event: H3Event) => Promise<any>) {
           res.setHeader("X-Reader-HTML-Cache", result);
         },
         () => [...event.context.readerBodyTags],
-        false, false, trace, {
+        false, trace, {
           connected,
           bytes: page => Buffer.byteLength(page.html),
           published: logTimings ? () => {
             if (performance.now() - started >= 5000) logTiming("reader_cache_publish_complete");
           } : undefined,
-        }, {
-          staticSlot: pinned ? (daily ? "sunnah-page:html:" : "html:") + url.origin + address : undefined,
-          dailyPath: daily ? url.pathname : undefined,
         },
       );
       if (res.getHeader("X-Reader-HTML-Cache") === "miss" && process.env.ISLAMDB_LOG_CACHE_MISSES === "true")
@@ -164,6 +161,8 @@ export function cacheReaderHtml(renderPage: (event: H3Event) => Promise<any>) {
           service: "reader", cache: "html", path: url.pathname, origin: url.origin }));
       for (const [name, value] of Object.entries(cached.headers))
         res.setHeader(name, value);
+      res.setHeader("Cache-Control", temporaryBrowserHeader("else"));
+      res.appendHeader("Vary", "Cookie, Authorization, X-Server-Function, Accept, Range");
       return cached.html;
     } catch (error) {
       if (error instanceof HtmlClaimQueueFull) {

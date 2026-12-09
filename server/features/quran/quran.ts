@@ -1,6 +1,6 @@
 import * as search from "../search/catalogSuggestions.js";
 import * as cheerioModule from "cheerio";
-import { editionPart, scriptPassage, scriptRefs, scriptSlug } from "./scriptText.js";
+import { editionPart } from "./scriptText.js";
 import quranMushaf from "./services/QuranMushaf.js";
 import quranHeadingOutlines from "./services/QuranHeadingOutlines.js";
 import quranTocSubdivisions from "./services/QuranTocSubdivisions.js";
@@ -61,19 +61,6 @@ export async function quranResource(req: Request) {
         script,
         integer(part, 0, 28),
       );
-    }
-    case "script": {
-      await initialize();
-      const script = scriptSlug(parts[0] || "");
-      if (!script || parts.length !== 1) break;
-      const refs = scriptRefs(req.query.refs);
-      const surah =
-        req.query.surah === undefined
-          ? undefined
-          : integer(req.query.surah, 1, 114);
-      if (!refs.length && !surah)
-        throw new HttpError(400, "Supply a surah or ayah references");
-      return scriptPassage(script, refs, surah);
     }
     case "study-words": {
       if (parts.length !== 3) break;

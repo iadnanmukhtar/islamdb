@@ -2,7 +2,7 @@ import { browserStorage } from "../../shared/browser-storage";
 import { IconButton } from "../../shared/icon-button";
 import {
   createContext,
-  createResource,
+  createMemo,
   createSignal,
   For,
   onCleanup,
@@ -14,7 +14,7 @@ import {
 import { json } from "../../shared/data";
 import { loadDrawerNavigation } from "./quran-navigation-data";
 import { devicePreferences } from "../settings/preferences";
-import { Icon } from "../../shared/icon";
+import { QuranIconPicker } from "./quran-icon-picker";
 
 type Clip = { verseKey: string; url: string; startMs: number; endMs: number };
 const speeds = [1, 1.25, 1.5, 2, 2.5, 3];
@@ -26,6 +26,21 @@ function createPlayback() {
     [speed, setSpeed] = createSignal(1);
   const [index, setIndex] = createSignal(0),
     [reciter, setReciter] = createSignal("juhani");
+  const [reciters, setReciters] = createSignal<{ slug: string; reciter_name: string }[]>([]);
+  const [disabledReciters, setDisabledReciters] = createSignal<string[]>([]);
+  const enabledReciters = createMemo(() => reciters().filter(row => !disabledReciters().includes(row.slug)));
+  let fetchingReciters = false;
+  async function loadReciters() {
+    if (fetchingReciters || reciters().length) return;
+    fetchingReciters = true;
+    try {
+      setReciters(await json("/reader/quran/reciters"));
+    } catch {
+      // Retry when the reader next uses the picker.
+    } finally {
+      fetchingReciters = false;
+    }
+  }
   const [error, setError] = createSignal("");
   const [currentRef,setCurrentRef]=createSignal("");
   let finished: (()=>void) | undefined;
@@ -33,7 +48,11 @@ function createPlayback() {
     playlist: Clip[] = [],
     revision = 0;
   onMount(() => {
-    const syncReciter = () => changeReciter(devicePreferences().audio?.preferredReciter || "juhani");
+    const syncReciter = () => {
+      const preferences = devicePreferences().audio;
+      setDisabledReciters(preferences?.disabledReciters || []);
+      changeReciter(preferences?.preferredReciter || "juhani");
+    };
     syncReciter();
     window.addEventListener("islamdb-audio-preferences", syncReciter);
     onCleanup(() => window.removeEventListener("islamdb-audio-preferences", syncReciter));
@@ -112,9 +131,7 @@ function createPlayback() {
           to:s===Number(lastSurah) ? last : String(chapters.find(c=>c.num===s)!.ayahs),reciter:reciter()});
       });
       const tracks = await Promise.all(ranges.map(async params=>{
-        const response=await fetch("/quran/api/proxy/quran-audio/passage?"+params);
-        if(!response.ok) throw Error();
-        return (await response.json()).audio as Clip[];
+        return (await json("/proxy/quran-audio/passage?" + params)).audio as Clip[];
       }));
       if (own !== revision) return;
       playlist = tracks.flat();
@@ -182,6 +199,8 @@ function createPlayback() {
     toggle,
     cycleSpeed,
     changeReciter,
+    enabledReciters,
+    loadReciters,
     step: (delta: number) => cue(index() + delta),
     toggleRepeat: () => setRepeat(!repeat()),
   };
@@ -249,10 +268,7 @@ export function QuranAudioControls(p: {
   containsAyah?: (ref: string) => boolean;
 }) {
   const a = useQuranAudio();
-  const [open, setOpen] = createSignal(false);
-  const [choices] = createResource(open, () =>
-    json("/reader/quran/reciters").then(rows => rows.filter((row: {slug:string}) => !devicePreferences().audio?.disabledReciters?.includes(row.slug))).catch(() => []),
-  );
+  onMount(a.loadReciters);
   const active = () => p.containsAyah
     ? p.containsAyah(a.currentRef() || a.scope().split("-")[0])
     : a.scope() === p.from + "-" + p.to;
@@ -265,56 +281,14 @@ export function QuranAudioControls(p: {
     else if (p.containsAyah) void playMushaf(p.from);
     else void a.start(p.from, p.to);
   }
-  let root!: HTMLDivElement;
-  onMount(() => {
-    const dismiss = (e: Event) => {
-      if (!root.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", dismiss);
-    document.addEventListener("focusin", dismiss);
-    onCleanup(() => {
-      document.removeEventListener("pointerdown", dismiss);
-      document.removeEventListener("focusin", dismiss);
-    });
-  });
   return (
-    <div
-      class={"quran-passage-audio quran-passage-audio-" + p.placement}
-      ref={root}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          setOpen(false);
-          root.querySelector("button")?.focus();
-        }
-      }}
-    >
-      <button
-        type="button"
-        aria-expanded={open()}
-        aria-label={"Choose reciter. Current reciter: " + a.reciter()}
-        title={"Reciter: " + a.reciter()}
-        onClick={() => setOpen(!open())}
-      >
-        <Icon name="headphones" />
-      </button>
-      <Show when={open()}>
-        <div class="quran-reciter-menu" aria-label="Reciters">
-          <For each={choices()}>
-            {(r) => (
-              <button
-                aria-pressed={r.slug === a.reciter()}
-                onClick={() => {
-                  a.changeReciter(r.slug);
-                  setOpen(false);
-                  root.querySelector("button")?.focus();
-                }}
-              >
-                {r.reciter_name}
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
+    <div class={"quran-passage-audio quran-passage-audio-" + p.placement}>
+      <QuranIconPicker icon="headphones" label="Choose reciter" value={a.reciter()}
+        load={a.loadReciters} onChange={a.changeReciter}>
+        <For each={a.enabledReciters()} fallback={<option disabled value={a.reciter()}>{a.reciter()}</option>}>
+          {row => <option value={row.slug} selected={row.slug === a.reciter()}>{row.reciter_name}</option>}
+        </For>
+      </QuranIconPicker>
       <div class="btn-group" role="group" aria-label={"Quran "+(p.label || "subsection")+" audio"}>
         <IconButton
           label={

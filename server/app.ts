@@ -1,3 +1,4 @@
+import { cachedReader, sendCachedReader } from "./http/readerCache.js";
 import adminAccess from "./features/account/services/AdminAccess.js";
 import paymentsRoutes from "./features/account/api/paymentsRoutes.js";
 import proxyRoutes from "./features/quran/api/proxyRoutes.js";
@@ -38,7 +39,7 @@ app.use((req, res, next) => {
   const flushKeys = req.get("x-reader-cache-trace") === "1" ? new Set<string>() : undefined;
   queryRequest.run({ flushKeys, url, apiUrl: url === apiUrl ? undefined : apiUrl }, next);
 });
-app.use("/api/v1", cors({ exposedHeaders: ["ETag", "X-Reader-Retention"] }), (req, res, next) => {
+app.use("/api/v1", cors({ exposedHeaders: ["ETag", "X-Reader-Retention", "X-Reader-Content"] }), (req, res, next) => {
   res.set({
     "Cache-Control": "private, no-store",
     "X-Content-Type-Options": "nosniff",
@@ -75,9 +76,11 @@ app.get(["/quran/api/proxy/quran-audio/:resource","/api/v1/proxy/quran-audio/:re
 const api = express.Router();
 app.use("/api/v1", api);
 api.get("/announcements/masjidalhusna",async (_req,res)=>{
-  const upstream=await fetch(appSettings.upstreams.announcementsUrl,{signal:AbortSignal.timeout(8000)});
-  if(!upstream.ok) throw new HttpError(503,"Announcements unavailable", { cause: new Error("Upstream HTTP " + upstream.status) });
-  res.set("Cache-Control","public, max-age=300").json(await upstream.json());
+  await sendCachedReader(res, ["announcements", "masjidalhusna"], async () => {
+    const upstream = await fetch(appSettings.upstreams.announcementsUrl, {signal:AbortSignal.timeout(8000)});
+    if (!upstream.ok) throw new HttpError(503, "Announcements unavailable", {cause: new Error("Upstream HTTP " + upstream.status)});
+    return upstream.json();
+  });
 });
 api.use("/quran-library",quranPublication.router);
 api.get("/mcp-schema", (_req,res)=>{
@@ -94,7 +97,8 @@ api.get("/health", (_req, res) => {
   res.json({ service: "IslamDB", apiVersion: 1 });
 });
 api.get("/publications/feed", async (req, res) => {
-  res.type("application/atom+xml").send(await publicationFeed(req.query.origin));
+  const origin = appSettings.publication.publicOrigin || req.query.origin;
+  res.type("application/atom+xml").send(await cachedReader(["publication-feed", origin, appSettings.publication.websubHub], () => publicationFeed(origin)));
 });
 api.use(sitemapRoutes, libraryRoutes, searchRoutes, quranRoutes, readerRoutes);
 api.use(study);

@@ -1,0 +1,193 @@
+{
+  "masthead": {
+    "brands": {
+      "hadith": {
+        "name": "Ḥadīth Unlocked",
+        "websiteName": "IslamDB",
+        "domain": "hadithunlocked.com",
+        "home": "/",
+        "logo": "/static/img/logo2.svg",
+        "touchIcon": "/static/img/apple-touch-icon.png",
+        "image": "/static/img/pwa/hadith-512.png",
+        "manifest": "/manifest.webmanifest"
+      },
+      "quran": {
+        "name": "Quran Unlocked",
+        "websiteName": "Quran Unlocked",
+        "domain": "quran.islamunlocked.com",
+        "home": "/quran",
+        "logo": "/static/img/quran-logo2.svg",
+        "touchIcon": "/static/img/quran-apple-touch-icon.png",
+        "image": "/static/img/pwa/quran-512.png",
+        "manifest": "/quran.webmanifest"
+      }
+    },
+    "primary": [
+      [
+        "Quran",
+        "/quran"
+      ],
+      [
+        "Hadith",
+        "/"
+      ],
+      [
+        "Books",
+        "/books"
+      ],
+      [
+        "Community",
+        "/community"
+      ]
+    ],
+    "articleTitle": "Pearls of the Deep"
+  },
+  "menu": [
+    {
+      "group": "Read & study",
+      "items": [
+        [
+          "Quran",
+          "/quran",
+          "quran-icon.svg"
+        ],
+        [
+          "Study by ayah",
+          "/quran/1",
+          "study"
+        ],
+        [
+          "Mushaf",
+          "/quran/page",
+          "book"
+        ],
+        [
+          "Translations",
+          "/books?translation",
+          "translate"
+        ],
+        [
+          "Tafsir",
+          "/books?tafsir",
+          "tafsir"
+        ],
+        [
+          "Hadith",
+          "/",
+          "hadith"
+        ],
+        [
+          "Sirah",
+          "/ibnhisham",
+          "madani.svg"
+        ]
+      ]
+    },
+    {
+      "group": "Memorize",
+      "items": [
+        [
+          "Practice",
+          "/quran/page?memorize",
+          "eye-slash"
+        ],
+        [
+          "Mudhakkir review",
+          "/quran/review",
+          "arrow-repeat"
+        ]
+      ]
+    },
+    {
+      "group": "Community",
+      "items": [
+        [
+          "Community feed",
+          "/community",
+          "people"
+        ],
+        [
+          "Blog",
+          "/blog",
+          "newspaper"
+        ]
+      ]
+    },
+    {
+      "group": "Personal",
+      "items": [
+        [
+          "Profile",
+          "/community/mine",
+          "person"
+        ],
+        [
+          "My Notebook",
+          "/notebook",
+          "sticky"
+        ],
+        [
+          "My Bookmarks",
+          "/bookmarks",
+          "bookmark"
+        ],
+        [
+          "Settings",
+          "/settings",
+          "gear"
+        ]
+      ]
+    }
+  ],
+  "search_control": {
+    "label": "Search the library"
+  },
+  "dock": {
+    "back": "Back",
+    "refresh": "Refresh",
+    "community": "Community",
+    "smaller": "Decrease text size",
+    "reset": "Reset text size",
+    "larger": "Increase text size"
+  },
+  "footer": {
+    "explore": [
+      [
+        "Quran",
+        "/quran"
+      ],
+      [
+        "Books",
+        "/books"
+      ],
+      [
+        "Community",
+        "/community"
+      ]
+    ],
+    "about": [
+      [
+        "About",
+        "/about"
+      ],
+      [
+        "Help",
+        "/help"
+      ],
+      [
+        "@i.adnan.mukhtar",
+        "https://linktr.ee/i.adnan.mukhtar"
+      ]
+    ],
+    "legal": [
+      [
+        "Privacy Policy",
+        "/html/privacy.html"
+      ],
+      [
+        "Terms of Service",
+        "/terms"
+      ]
+    ]
+  }
+}

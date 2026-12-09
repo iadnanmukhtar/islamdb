@@ -70,7 +70,7 @@ for (const action of ["blur", "preview", "save", "close"]) {
       page.evaluate(
         (title) =>
           new Promise<string | undefined>((resolve, reject) => {
-            const request = indexedDB.open("islamdb-study");
+            const request = indexedDB.open("islamdb");
             request.onsuccess = () => {
               const db = request.result;
               const read = db

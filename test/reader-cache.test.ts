@@ -37,7 +37,7 @@ test("reader cache shares builds, retries failures and fences builds spanning an
   const expiry = await new Promise<number>((resolve, reject) =>
     disk.get<{until:number}>("SELECT until FROM corpus WHERE length(body)>131072", (err, row) =>
       err ? reject(err) : resolve(row.until)));
-  assert.ok(expiry >= before + 72 * 3600_000 && expiry <= Date.now() + 72 * 3600_000);
+  assert.ok(expiry >= before + 3 * 3600_000 && expiry <= Date.now() + 3 * 3600_000);
   await new Promise<void>((resolve, reject) =>
     disk.run("UPDATE corpus SET until=0 WHERE length(body)>131072", err => err ? reject(err) : resolve()));
   assert.equal(await cachedReader(["large"], async () => "expired"), "expired");
@@ -104,7 +104,7 @@ test("a changed HTML build at capacity preserves warm API pages across processes
   assert.deepEqual(await page(2), sibling);
 });
 
-test("edit-published imports allow tagged API entries to survive expiry while untracked inputs expire", async t => {
+test("temporary API entries expire even when imports publish source edits", async t => {
   const { openCorpus } = await import("../server/http/corpusStore.js");
   const directory = await mkdtemp(join(tmpdir(), "reader-imports-"));
   const {stateDir, readerImportsPublishEdits} = settings.publication;
@@ -129,11 +129,11 @@ test("edit-published imports allow tagged API entries to survive expiry while un
   await page("first");
   await outline("first");
   await db.write("UPDATE corpus SET until=0 WHERE owner IS NULL");
-  assert.equal((await page("rebuilt")).body, "first");
+  assert.equal((await page("rebuilt")).body, "rebuilt");
   assert.equal(await outline("rebuilt"), "rebuilt");
   assert.equal((await mixed("remote", "after")).items[0].text_en, "after");
   assert.equal((await mixed("activity", "after")).items[0].text_en, "after");
-  assert.equal((await mixed("local", "after")).items[0].text_en, "before");
+  assert.equal((await mixed("local", "after")).items[0].text_en, "after");
   await invalidateReaderCache("item:1");
   assert.equal((await page("edited")).body, "edited");
   await mixed("local", "after verse edit");
@@ -225,6 +225,7 @@ test("conditional public responses reuse validators only for a current complete 
   await writer;
   await db.write("SELECT 1");
   assert.equal(first.headers.get("server-timing"), "reader-hit");
+  assert.equal(first.headers.get("cache-control"), "private, max-age=3600, must-revalidate");
   const etag = first.headers.get("etag")!;
   const same = await get('"other", W/' + etag);
   assert.equal(same.status, 304);
@@ -246,14 +247,11 @@ test("conditional public responses reuse validators only for a current complete 
   assert.equal((await next.json()).body, body);
   await db.write("UPDATE corpus SET until=0");
   body = "expired";
-  const {readerImportsPublishEdits} = settings.publication;
-  settings.publication.readerImportsPublishEdits = false;
-  t.after(() => { settings.publication.readerImportsPublishEdits = readerImportsPublishEdits; });
   assert.equal((await (await get(next.headers.get("etag")!)).json()).body, body);
 });
 
 test("static slots survive expiry and LRU pressure, replace old versions and follow edit fences and daily rotation", async t => {
-  const {cacheCorpus, corpusKey, invalidateCorpusTags, trimCorpusToCapacity, dailyPagePinned} = await import("../server/http/corpusCache.js");
+  const {cacheCorpus, corpusKey, invalidateCorpusTags, trimCorpusToCapacity} = await import("../server/http/corpusCache.js");
   const {openCorpus} = await import("../server/http/corpusStore.js");
   const {sunnahDay} = await import("../shared/sunnah-day.js");
   const directory = await mkdtemp(join(tmpdir(), "reader-static-"));
@@ -262,7 +260,7 @@ test("static slots survive expiry and LRU pressure, replace old versions and fol
   const build = () => Promise.resolve("published");
   const fail = () => Promise.reject(Error("unexpected build"));
   const read = (key:string, slot:string, fn=build) => cacheCorpus(directory, [key], fn, undefined,
-    () => ["item:17"], false, false, undefined, undefined, {staticSlot:slot});
+    () => ["item:17"], false, undefined, undefined, {staticSlot:slot});
   await read("toc-v1", "contents");
   await db.write("UPDATE corpus SET until=0");
   await cacheCorpus(directory, ["bounded"], build);
@@ -274,18 +272,12 @@ test("static slots survive expiry and LRU pressure, replace old versions and fol
   await invalidateCorpusTags(directory, ["item:17"]);
   assert.equal(await read("toc-v2", "contents", async () => "edited"), "edited");
   const day = sunnahDay();
-  const select = (ref:string) => cacheCorpus(directory, ["daily",ref], build, undefined, undefined, false, false,
-    undefined, undefined, {staticSlot:"sunnah-day", dailySelection:() => ({day,path:ref})});
-  await select("/adhkar:1");
-  const page = () => cacheCorpus(directory, ["selected-page"], build, undefined, undefined, false, false,
-    undefined, undefined, {staticSlot:"sunnah-page:api:detail", dailyPath:"/adhkar:1"});
-  await page();
-  assert.ok(await dailyPagePinned(directory, "/adhkar:1"));
-  await select("/adhkar:2");
-  assert.equal(await dailyPagePinned(directory, "/adhkar:1"), false);
-  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["selected-page"], false)]), undefined);
-  await page();
-  assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["selected-page"], false)]), undefined);
+  const select = (day: number) => cacheCorpus(directory, ["daily", day], build, undefined, undefined,
+    false, undefined, undefined, {staticSlot:"sunnah-day", scheduledDay:day});
+  await select(day);
+  await select(day - 1);
+  const slot = await db.read<{key:string}>("SELECT key FROM corpus_static_slots WHERE slot='sunnah-day'");
+  assert.equal(slot?.key, corpusKey(["daily", day], false));
 });
 
 test("bounded cache evicts the least recently read entry ahead of a reused older entry", async t => {
@@ -302,4 +294,37 @@ test("bounded cache evicts the least recently read entry ahead of a reused older
   await trimCorpusToCapacity(db, usage!.bytes - 1, "api");
   assert.equal(await db.read("SELECT 1 FROM corpus WHERE key=?", [corpusKey(["second"], false)]), undefined);
   assert.equal(await cacheCorpus(dir, ["first"], async () => "unexpected"), "first");
+});
+
+
+test("JSON assigns Study and share pagination, shell data, article lists and temporary content", async () => {
+  const {readerContent} = await import("../shared/reader-content.js");
+  const {contentBucket, readerCachePolicy, serverLifetime} = await import("../shared/reader-cache-policy.js");
+  const page = (path: string, size = 25, offset = 0) => readerContent(["page", path.split("/"), {size,offset}]);
+  assert.equal(page("quran:2:1", 100), "quran.ayah");
+  assert.equal(page("quran:2:1-286", 100, 200), "quran.passage");
+  assert.equal(page("quran/en-khattab/quran:2:1-5", 100), "quran.ayah_translation");
+  assert.equal(page("quran/another-work/quran:2:1"), "else");
+  assert.equal(page("bukhari:1"), "else");
+  assert.equal(readerContent(["blog-archive", 10]), "else");
+  assert.equal(readerCachePolicy.assignments["community.blog"].count, 10);
+  assert.equal(readerCachePolicy.assignments["community.articles_latest"].count, 10);
+  assert.equal(contentBucket(readerContent(["shell", "menu"])), "static");
+  assert.equal(contentBucket("account_control"), "dynamic");
+  assert.equal(contentBucket(readerContent(["sunnah-day", 1])), "daily");
+  assert.equal(serverLifetime("else"), 3 * 3600_000);
+});
+
+
+test("source edits invalidate derived reader responses and unconstrained heading variants stay temporary", async () => {
+  const {readerContent} = await import("../shared/reader-content.js");
+  const {readerResponseTags} = await import("../shared/reader-body-tags.js");
+  assert.equal(readerContent(["hadith-outline", "bukhari", "children"]), "table_of_contents");
+  assert.equal(readerContent(["canonical-reader-outline", "bukhari", "unrecognized"]), "else");
+  assert.ok(readerResponseTags("/reader/quran/script/warsh?refs=1:1", {}).includes("reader:content-edit"));
+  assert.deepEqual(readerResponseTags("/sunnah", {id:"42"}), ["virtual:42", "reader:content-edit"]);
+  assert.deepEqual(readerResponseTags("/library/articles", {articles: []}), ["community:articles"]);
+  assert.deepEqual(readerResponseTags("/blog/archive/cards?offset=0", {items: []}), ["community:articles"]);
+  assert.deepEqual(readerResponseTags("/pages/books?type=hadith", {items: []}), ["reader:content-edit"]);
+  assert.deepEqual(readerResponseTags("/reader/shell/menu", []), []);
 });

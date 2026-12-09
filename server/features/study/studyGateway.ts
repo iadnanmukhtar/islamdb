@@ -1,3 +1,5 @@
+import { cachedReader, sendCachedReader } from "../../http/readerCache.js";
+import blogFeed from "../community/services/BlogFeed.js";
 import utilsModule from "../reader/services/Utils.js";
 import surahs from "../quran/services/Surahs.js";
 import cookieParser from "cookie-parser";
@@ -62,11 +64,19 @@ study.get("/account/admin-link", adminAccess.privateResponse, adminAccess.author
 });
 study.use("/admin/content", contentEditing);
 study.use(studyTools, emailUnsubscribe);
+study.get("/blog/archive/cards", async (req, res) => {
+  const { offset } = pageOf({ offset: req.query.offset });
+  await sendCachedReader(res, ["blog-archive", offset], () => blogArchive(offset));
+});
 study.get("/blog/archive", async (req, res) => {
   const user = await googleAuth.verifyRequest(req);
   res.set("Cache-Control", "private, no-store");
   requireFeedFilterSignIn(user, req.query);
-  res.json(await blogArchive(pageOf({ offset: req.query.offset }).offset, user));
+  const { offset } = pageOf({ offset: req.query.offset });
+  const page = await cachedReader(["blog-archive", offset], () => blogArchive(offset));
+  const states = page.items.length ? await blogFeed.states(page.items.map(item => item.id), user) : [];
+  const byId = new Map(states.map(state => [String(state.id), state]));
+  res.json({...page, items: page.items.filter(item => byId.has(String(item.id))).map(item => ({...item, ...byId.get(String(item.id))}))});
 });
 study.use("/bookmarks", bookmarksRoutes);
 study.get("/notebook/shared/:token", async (req, res) => {

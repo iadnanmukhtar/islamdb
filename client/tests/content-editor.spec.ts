@@ -1,4 +1,20 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
+
+// These editor fixtures simulate the write and transform a public reader payload.
+// Fetch that payload independently of the simulated editor session.
+async function publicFixture(page: Page, route: Route) {
+  const response = await page.request.get(route.request().url());
+  expect(response.ok()).toBe(true);
+  return response;
+}
+
+async function mockHadithPage(page: Page) {
+  const response = await page.request.get("/api/v1/pages/bukhari:100?similar=defer");
+  expect(response.ok()).toBe(true);
+  const body = await response.body();
+  await page.route("**/api/v1/pages/bukhari:100*", route =>
+    route.fulfill({body, contentType: "application/json"}));
+}
 
 for (const width of [390, 1440]) {
   test(`hadith editor submits one bilingual draft and preserves it on conflict at ${width}px`, async ({
@@ -75,16 +91,13 @@ for (const width of [390, 1440]) {
 }
 
 test("hadith footer edits its own source and arrow keys stay in the editor", async ({ page }) => {
-  // Seed a v1 library as it would exist before the reader cache upgrade.
-  await page.goto("/robots.txt");
+  await page.goto("/about");
+  await expect.poll(() => page.evaluate(async () =>
+    (await indexedDB.databases()).some(db => db.name === "islamdb" && db.version! >= 50)
+  )).toBe(true);
+  // Seed the current store so the save exercises scoped eviction after migration.
   await page.evaluate(async () => {
-    const open = indexedDB.open("islamdb-study", 10);
-    open.onupgradeneeded = () => {
-      const db = open.result;
-      db.createObjectStore("pages", {keyPath: "key"}).createIndex("used", "used");
-      db.createObjectStore("notes", {keyPath: ["owner", "source_key"]}).createIndex("owner", "owner");
-      db.createObjectStore("reviews", {keyPath: "attempt_token"}).createIndex("owner", "owner");
-    };
+    const open = indexedDB.open("islamdb");
     await new Promise<void>((resolve, reject) => {
       open.onsuccess = () => {
         const tx = open.result.transaction("pages", "readwrite");
@@ -103,6 +116,8 @@ test("hadith footer edits its own source and arrow keys stay in the editor", asy
   });
   await page.route("**/api/v1/login/session", r =>
     r.fulfill({ json: { user: { uid: "editor", admin: true } } }));
+  await page.route("**/api/v1/account/admin-link", r => r.fulfill({json: {href: "/admin"}}));
+  await mockHadithPage(page);
   let change;
   await page.route("**/api/v1/admin/content/item/*", async r => {
     if (r.request().method() === "GET")
@@ -112,6 +127,7 @@ test("hadith footer edits its own source and arrow keys stay in the editor", asy
   });
   await page.goto("/bukhari:100");
   const article = page.locator("#reading .hadith-record").first();
+  await expect(article.getByRole("button", {name: "Edit Arabic footnote", exact: true})).toBeVisible();
   await article.locator('footer.footnote[lang="ar"] p').first().click();
   await expect(article.getByRole("textbox", { name: "Edit Arabic footnote" })).toHaveText("حاشية");
   await article.locator(".inline-source-editing").getByRole("button", { name: "Cancel" }).click();
@@ -128,7 +144,7 @@ test("hadith footer edits its own source and arrow keys stay in the editor", asy
   await article.locator(".inline-source-editing").getByRole("button", { name: "Save" }).click();
   await expect(editor).toHaveCount(0);
   const remaining = await page.evaluate(() => new Promise<IDBValidKey[]>((resolve, reject) => {
-    const open = indexedDB.open("islamdb-study");
+    const open = indexedDB.open("islamdb");
     open.onsuccess = () => {
       const keys = open.result.transaction("pages").objectStore("pages").getAllKeys(IDBKeyRange.bound("/fixture/", "/fixture/~"));
       keys.onsuccess = () => { open.result.close(); resolve(keys.result); };
@@ -206,7 +222,7 @@ for (const width of [390, 1440]) {
     let completeRefresh!: () => void;
     const refreshPending = new Promise<void>(resolve => { completeRefresh = resolve; });
     await page.route("**/api/v1/pages/bukhari:100*", async (route) => {
-      const response = await route.fetch();
+      const response = await publicFixture(page, route);
       const data = await response.json();
       if (revised) await refreshPending;
       else if (saves) await saveRefresh.promise;
@@ -353,7 +369,7 @@ test("editing a TOC title keeps its chapter expanded and its link in place", asy
     return r.fulfill({ json: { saved: true } });
   });
   await page.route("**/api/v1/reader/hadith/bukhari/outline", async (r) => {
-    const response = await r.fetch(),
+    const response = await publicFixture(page, r),
       data = await response.json();
     if (saved) data.items[0].title_en = "Updated chapter";
     return r.fulfill({ response, json: data });
@@ -419,7 +435,7 @@ test("replacing a virtual source refreshes the mounted collection entry", async 
     return r.fulfill({ json: { code: 200 } });
   });
   await page.route("**/api/v1/pages/riyad/1/1*", async (r) => {
-    const response = await r.fetch(),
+    const response = await publicFixture(page, r),
       data = await response.json();
     const changed = data.items.find(
       (item: { virtualId: number }) => String(item.virtualId) === replaced,
@@ -464,7 +480,7 @@ for (const width of [390, 1440]) {
     const parent = String(original.item.id);
     let reference = original.similar.find((row: {similarCandidate:boolean}) => row.similarCandidate).internal_ref, state = "candidate";
     await page.route("**/api/v1/reader/hadith/bukhari/similar/100", async r => {
-      const response = await r.fetch(), data = await response.json();
+      const response = await publicFixture(page, r), data = await response.json();
       const match = data.similar[0];
       reference = match.internal_ref;
       if (state === "removed") data.similar = [];
@@ -560,6 +576,7 @@ test("inline tafsir Markdown renders without outlines around its widgets", async
   });
   await page.route("**/api/v1/login/session", route =>
     route.fulfill({json: {user: {uid: "editor", admin: true}}}));
+  await page.route("**/api/v1/account/admin-link", r => r.fulfill({json: {href: "/admin"}}));
   const save = Promise.withResolvers<void>();
   await page.route("**/api/v1/admin/content/commentary/*", async route => {
     if (route.request().method() === "PATCH") {
@@ -596,6 +613,8 @@ test("a background save can fail while another field stays editable", async ({ p
   });
   await page.route("**/api/v1/login/session", route =>
     route.fulfill({ json: { user: { uid: "editor", admin: true } } }));
+  await page.route("**/api/v1/account/admin-link", r => r.fulfill({json: {href: "/admin"}}));
+  await mockHadithPage(page);
   const release = Promise.withResolvers<void>();
   const messages: string[] = [];
   page.on("console", message => messages.push(message.text()));

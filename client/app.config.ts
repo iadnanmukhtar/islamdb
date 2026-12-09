@@ -1,3 +1,5 @@
+import { readerPolicyRevision } from "../shared/reader-policy-revision";
+import { readerCachePolicy } from "../shared/reader-cache-policy";
 import type { Nitro } from "nitropack";
 import { defineConfig } from "@solidjs/start/config";
 import { build, type Plugin, type Rollup } from "vite";
@@ -22,9 +24,17 @@ const stylesheets = [
   return path + "?v=" + createHash("md5").update(bytes).digest("hex");
 });
 
+const stableAssetHeaders = {"Cache-Control": "public, max-age=0, s-maxage=300, must-revalidate"};
 const app = defineConfig({
   server: {
     preset: "node-server",
+    routeRules: readerCachePolicy.assignments.assets.policy === "cdn" ? {
+      "/_build/assets/**": {headers: {"Cache-Control": "public, max-age=31536000, immutable"}},
+      "/quran/_build/assets/**": {headers: {"Cache-Control": "public, max-age=31536000, immutable"}},
+      "/static/**": {headers: stableAssetHeaders},
+      ...Object.fromEntries(["/icon192.png", "/icon512.png", "/favicon.ico", "/manifest.webmanifest", "/quran.webmanifest"]
+        .map(path => [path, {headers: stableAssetHeaders}])),
+    } : {},
     // Compatibility for previously served documents and installed workers.
     publicAssets: [{
       dir: fileURLToPath(new URL("./.vinxi/build/client/_build/assets/", import.meta.url)),
@@ -41,7 +51,7 @@ const app = defineConfig({
   vite: {
     // Resolve lazy JS, CSS and font dependencies from the importing asset's namespace.
     experimental: { renderBuiltUrl: (_file: string, { type }: { type: "asset" | "public" }) => type === "asset" ? { relative: true } : undefined },
-    define: { __READER_STYLESHEETS__: JSON.stringify(stylesheets) },
+    define: { __READER_POLICY_REVISION__: JSON.stringify(readerPolicyRevision), __READER_STYLESHEETS__: JSON.stringify(stylesheets) },
     server: { fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/settings.json", ...(process.env.ISLAMDB_SETTINGS ? [process.env.ISLAMDB_SETTINGS] : [])] } },
     plugins: [{
       name: "vinxi-public-asset-warnings",

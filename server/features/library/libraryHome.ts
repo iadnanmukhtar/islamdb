@@ -15,15 +15,7 @@ import { initialize } from "../study/studyGateway.js";
 
 export async function latestHomeArticles() {
   await initialize();
-  let articles: Record<string, unknown>[] = [];
-  let articlesUnavailable = false;
-  try {
-    articles = await homeArticles.latest();
-  } catch (error) {
-    logFailure("Loading homepage articles failed", error);
-    articlesUnavailable = true;
-  }
-  return { articles, articlesUnavailable };
+  return { articles: await homeArticles.latest(), articlesUnavailable: false };
 }
 
 export async function libraryShelves(quran: boolean) {

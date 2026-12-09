@@ -55,6 +55,22 @@ test("Quran service worker precaches shared assets and serves the offline docume
   });
   expect(cached.length).toBeGreaterThan(0);
   expect([...cached, ...builds].every(path => path.startsWith("/_build/assets/"))).toBe(true);
+  await expect.poll(() => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const open = indexedDB.open("islamdb");
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      const tx = db.transaction("pages");
+      const keys = tx.objectStore("pages").getAllKeys();
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+      return keys.result.some(key => String(key).split("?")[0] === "/pages/quran/en-khattab");
+    } finally { db.close(); }
+  })).toBe(true);
   await context.setOffline(true);
   const fallback = await page.goto("/quran/en-khattab/2/1", { waitUntil: "domcontentloaded" });
   expect(fallback?.fromServiceWorker()).toBe(true);
@@ -62,6 +78,24 @@ test("Quran service worker precaches shared assets and serves the offline docume
   expect(html).toContain('id="offline-entry"');
   expect(html).toMatch(/<script type="module"[^>]*src="\/_build\/assets\//);
   expect(builds.filter(path => path.startsWith("/quran/_build/"))).toEqual([]);
+  await page.goto("/quran/en-khattab");
+  await expect(page.getByRole("heading", {name: "The Clear Quran", exact: true})).toBeVisible();
   const hadith = await request.get("/muslim");
   expect(await hadith.text()).toMatch(/<script type="module"[^>]*src="\/_build\/assets\//);
+});
+
+test("versioned and stable assets send their respective CDN cache headers", async ({request}) => {
+  const html = await (await request.get("/offline")).text();
+  const asset = html.match(/src="(\/_build\/assets\/[^"]+\.js)"/)?.[1];
+  expect(asset).toBeTruthy();
+  for (const path of [asset!, "/quran" + asset]) {
+    const response = await request.head(path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toMatch(/max-age=31536000.*immutable/);
+  }
+  for (const path of ["/static/img/logo2.svg", "/icon192.png", "/manifest.webmanifest"]) {
+    const response = await request.head(path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toMatch(/max-age=0, s-maxage=300, must-revalidate/);
+  }
 });

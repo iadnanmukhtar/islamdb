@@ -477,19 +477,28 @@ test("desktop rail keeps the current section selected at its chapter opening", a
   }
 });
 
-test("a signed-in reader hydrates the server-rendered catalog without fetching it again", async ({ page }) => {
+test("a signed-in reader can use the hydrated catalog before the offline copy finishes loading", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("islamdb-session", JSON.stringify({ uid: "reader", token: "fixture" })));
   await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { uid: "reader" } } }));
-  const catalogReads: string[] = [];
-  page.on("request", request => {
-    if (new URL(request.url()).pathname === "/api/v1/catalog/hadith") catalogReads.push(request.url());
-  });
 
-  await Promise.all([page.waitForResponse("**/api/v1/login/session"), page.goto("/books")]);
-  const details = page.locator(".book-catalog-entry .book-catalog-info").first();
-  await details.click();
-  await expect(page.locator(".book-catalog-dialog")).toBeVisible();
-  expect(catalogReads).toHaveLength(0);
+  const warm = Promise.withResolvers<void>();
+  const catalog = /\/api\/v1\/catalog\/hadith(?:\?|$)/;
+  let reads = 0;
+  await page.route(catalog, async route => {
+    reads++;
+    await warm.promise;
+    await route.continue();
+  });
+  const response = page.waitForResponse(catalog);
+  try {
+    await Promise.all([page.waitForResponse("**/api/v1/login/session"), page.goto("/books")]);
+    await page.locator(".book-catalog-entry .book-catalog-info").first().click();
+    await expect(page.locator(".book-catalog-dialog")).toBeVisible();
+  } finally {
+    warm.resolve();
+    await response;
+  }
+  expect(reads).toBe(1);
 });
 
 for (const width of [390, 1280]) {

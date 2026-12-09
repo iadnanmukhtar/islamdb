@@ -1,3 +1,4 @@
+import { sendCachedReader } from "../../http/readerCache.js";
 import { helpGuides } from "../../../shared/help-guides.js";
 import communitySitemap from "../community/services/CommunitySitemap.js";
 import tafsirModule from "../quran/services/Tafsir.js";
@@ -85,6 +86,10 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
 export const sitemapRoutes = Router();
 sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
+  await sendCachedReader(res, ["sitemap", key], () => sitemap(key));
+});
+
+async function sitemap(key: string) {
   if (key === "updates") {
     const results = await Promise.all([false, true].map(recentEntries));
     const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history')");
@@ -95,11 +100,10 @@ sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
     }).map((r: Work) => ({
       path: r.url.replace(/^\/quran:/, "/quran/en-khattab/quran:"), modified: r.modified,
     }));
-    res.json({entries});
-    return;
+    return {entries};
   }
   const tafsirs = tafsirModule.visibleTafsirsSync();
   const sharhs = await sharhModule.catalog();
   const urls = key === "index" ? await index(tafsirs, sharhs) : await paths(key, tafsirs, sharhs);
-  res.json({ paths: [...new Set(urls)] });
-});
+  return { paths: [...new Set(urls)] };
+}

@@ -1,6 +1,6 @@
 import * as searchModule from "./catalogSuggestions.js";
 import { modalCatalog } from "./modal.js";
-import { sendPublic } from "../../http/sendPublic.js";
+import { sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { pageOf, settings } from "../../db.js";
 import { resultPage } from "./resultPage.js";
@@ -18,17 +18,17 @@ searchRoutes.get("/search", async (req, res) => {
       limit: filters.limit ?? String(settings.search.itemsPerPage),
       offset: filters.offset ?? filters.o,
     });
-    res.json(await resultPage(req.query.q, filters, page));
+    await sendCachedReader(res, ["search-results", filters, page], () => resultPage(req.query.q, filters, page));
     return;
   }
-  res.json(await search(req.query.q, req.query, pageOf(req.query)));
+  await sendCachedReader(res, ["search", req.query], () => search(req.query.q, req.query, pageOf(req.query)));
 });
 searchRoutes.get("/reader/autocomplete", async (req, res) => {
-  res.json(await search(req.query.q, req.query, { size: 8, offset: 0 }));
+  await sendCachedReader(res, ["autocomplete", req.query], () => search(req.query.q, req.query, { size: 8, offset: 0 }));
 });
 
 searchRoutes.get("/search/filters", async (_req, res) =>
-  sendPublic(res, await modalCatalog()),
+  sendCachedReader(res, ["search-control"], modalCatalog),
 );
 searchRoutes.get("/search/suggestions", async (req, res) => {
   const source = searchModule;
@@ -37,10 +37,8 @@ searchRoutes.get("/search/suggestions", async (req, res) => {
   if (quran && !filters.b && !filters.tafsir && !filters.corpus && !filters.book)
     filters.b = ["quran", "translations", "tafsir"];
   const term = source.truncateQuery(String(req.query.q || ""));
-  const matches = await autocompleteSuggestions(term, filters, quran);
-  res.json({
-    items: quran && req.query.mode === "mushaf"
-      ? await source.withQuranMushafPages(matches)
-      : matches,
+  await sendCachedReader(res, ["suggestions", term, filters], async () => {
+    const matches = await autocompleteSuggestions(term, filters, quran);
+    return {items: quran && req.query.mode === "mushaf" ? await source.withQuranMushafPages(matches) : matches};
   });
 });

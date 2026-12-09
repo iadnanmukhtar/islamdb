@@ -4,11 +4,12 @@ import { isServer } from "solid-js/web";
 import { flushContentTags } from "../../../../shared/reader-body-tags";
 import { invalidateBrowserPages, fetchApi, flushBrowserReads, json } from "../../shared/data";
 
-type Manifest = {tags: string[]; paths: string[]};
+type Manifest = {tags: string[]; paths: string[]; temporaryPaths?: string[]};
 
 async function flushPage(manifest: Manifest) {
   const tags = new Set(manifest.tags);
   const paths = new Set(manifest.paths);
+  const temporaryPaths = new Set(manifest.temporaryPaths);
   // Some resources are loaded by the browser only. Include their actual cache
   // keys even when hydration initially reused an IndexedDB response.
   for (const path of flushBrowserReads) {
@@ -18,13 +19,21 @@ async function flushPage(manifest: Manifest) {
       cache:"no-store", headers:{"x-reader-cache-trace":"1"},
     });
     if (!response.ok) throw Error("Could not read the page content to flush.");
-    if (!response.headers.get("cache-control")?.includes("public")) continue;
+    const retention = response.headers.get("x-reader-retention");
+    if (!retention) continue;
+    if (retention === "lru") temporaryPaths.add(path);
     for (const tag of flushContentTags(path, await response.json())) tags.add(tag);
     for (const key of (response.headers.get("x-reader-cache-keys") || "").split(",").filter(Boolean))
       tags.add("key:" + key);
   }
   await json("/admin/content/flush", "POST", {tags:[...tags]});
   await invalidateBrowserPages([...tags], paths);
+  await Promise.all([...temporaryPaths].map(async path => {
+    const response = await fetchApi(path, "GET", undefined, {cache: "reload"});
+    // Consume the body before navigation can cancel the HTTP cache replacement.
+    await response.arrayBuffer();
+    if (!response.ok) throw Error("Could not refresh the page data after flushing.");
+  }));
 }
 
 export function PageFlush() {
@@ -49,7 +58,8 @@ export function PageFlush() {
       if (!active) return;
       const url = new URL(window.location.href);
       url.searchParams.delete("flush");
-      window.location.replace(url.href);
+      window.history.replaceState(window.history.state, "", url);
+      window.location.reload();
     };
     // Hydration can begin before the closing body and its manifest have arrived.
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, {once:true});

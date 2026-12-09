@@ -1,10 +1,11 @@
+import { scriptPassage, scriptRefs, scriptSlug } from "./scriptText.js";
 import tafsirModule from "./services/Tafsir.js";
 import quranNavigationRail from "./services/QuranNavigationRail.js";
-import { sendCachedReader } from "../../http/readerCache.js";
+import { cachedReader, sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, integer, pageOf, rows } from "../../db.js";
-import { initializeDomain } from "../study/studyGateway.js";
-import { sendPublic } from "../../http/sendPublic.js";
+import { initialize, initializeDomain } from "../study/studyGateway.js";
+import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import { mushaf, mushafCacheEntry, passage } from "./passages.js";
 import { quranResource } from "./quran.js";
 
@@ -31,14 +32,14 @@ quranRoutes.get("/reader/quran/page-batch/:pages", async (req, res) => {
   const pages = req.params.pages.split(",");
   if (pages.length > 5)
     throw new HttpError(400, "Request at most five pages at once");
-  sendPublic(res, await Promise.all(pages.map(mushaf)), true);
+  const sheets = await Promise.all(pages.map(mushaf));
+  setReaderPolicy(res, "quran.page");
+  sendPublic(res, sheets);
 });
 quranRoutes.get("/reader/quran/audio/:surah/:ayah", async (req, res) => {
   const s = integer(req.params.surah, 1, 114),
     a = integer(req.params.ayah, 0, 286);
-  sendPublic(
-    res,
-    await rows(
+  await sendCachedReader(res, ["quran-audio", s, a], () => rows(
       `SELECT r.slug,r.reciter_name,t.audio_url,g.start_ms,g.end_ms FROM quran_recitation_segments g
     JOIN quran_recitations r ON r.id=g.recitation_id AND r.enabled=1 JOIN quran_recitation_tracks t ON t.recitation_id=r.id
     AND t.surah=g.surah WHERE g.surah=? AND g.ayah=? ORDER BY r.ordinal,r.id`,
@@ -51,18 +52,42 @@ quranRoutes.get("/reader/quran/audio/:surah/:ayah", async (req, res) => {
 quranRoutes.get("/reader/quran/tafsir/:alias/print/:surah/:from/:to", async (req, res) => {
   const { alias, surah, from, to } = req.params;
   if (![surah, from, to].every(value => /^\d+$/.test(value))) throw new HttpError(400, "Invalid Quran range");
-  sendPublic(res, await passage(surah, from, to, pageOf(req.query), alias, "tafsir"), true);
+  const page = pageOf(req.query);
+  await sendCachedReader(res, ["tafsir-print", alias, surah, from, to, page], () => passage(surah, from, to, page, alias, "tafsir"));
 });
 
 quranRoutes.use("/reader/quran", async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD")
     throw new HttpError(405, "Read-only resource");
+  pageOf(req.query);
   if (/^\/(study-outline|study-words|page-outlines|page-for-ref|contents|navigation)(?:\/|$)/.test(req.path)) {
-    // These resources consume only path arguments, but pageOf also validates pagination.
-    pageOf(req.query);
     await sendCachedReader(res, ["quran", req.path], () => quranResource(req));
   } else {
-    const editable = /^\/(ayah-study|introductions|relationships|study-index)(?:\/|$)/.test(req.path);
-    sendPublic(res, await quranResource(req), editable);
+    const [kind, name, part] = req.path.slice(1).split("/");
+    const build = () => quranResource(req);
+    if (kind === "mushaf-search") return sendCachedReader(res, ["suggestions", "mushaf", req.query.q], build);
+    if (kind === "text" && /^\/text\/(uthmani|indo-pak|warsh)\/(0|[1-9]|1\d|2[0-8])$/.test(req.path))
+      return sendCachedReader(res, ["edition-text", name, Number(part)], build);
+    if (kind === "reciters" && req.path === "/reciters")
+      return sendCachedReader(res, ["quran-audio", "reciters"], build);
+    const script = kind === "script" && scriptSlug(name || "");
+    if (script && req.path === "/script/" + name) {
+      const surah = req.query.surah === undefined ? undefined : integer(req.query.surah, 1, 114);
+      const refs = scriptRefs(req.query.refs);
+      await initialize();
+      if (surah) return sendCachedReader(res, ["script-surah", script, surah], () => scriptPassage(script, surah));
+      if (!refs.length) throw new HttpError(400, "Supply a surah or ayah references");
+      // Each edition has 114 reusable surahs. A custom selection need not create another permanent server slot.
+      const chapters = [...new Set(refs.map(ref => Number(ref.split(":")[0])))];
+      const data = await Promise.all(chapters.map(chapter =>
+        cachedReader(["script-surah", script, chapter], () => scriptPassage(script, chapter))));
+      const wanted = new Set(refs);
+      const select = <T>(entries: Record<string, T>[]) => Object.fromEntries(entries.flatMap(entry =>
+        Object.entries(entry).filter(([ref]) => wanted.has(ref))));
+      setReaderPolicy(res, "quran.ayah_scripts");
+      return sendPublic(res, {script: data[0].script, ayahsByRef: select(data.map(row => row.ayahsByRef)),
+        wordsByAyah: select(data.map(row => row.wordsByAyah))});
+    }
+    await sendCachedReader(res, ["quran-lookup", req.path, req.query], build);
   }
 });

@@ -1,7 +1,8 @@
-import policy from "../../shared/cache-policy/reader-cache-policy.json" with { type: "json" };
-declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Parameters<typeof precacheAndRoute>[0] };
+import policy from "../../shared/cache-policy/reader-cache-settings.json" with { type: "json" };
+declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Parameters<typeof precache>[0] };
 import {
-  precacheAndRoute,
+  precache,
+  getCacheKeyForURL,
   matchPrecache,
   cleanupOutdatedCaches,
 } from "workbox-precaching";
@@ -9,17 +10,18 @@ import { registerRoute } from "workbox-routing";
 import { clientsClaim } from "workbox-core";
 clientsClaim();
 cleanupOutdatedCaches();
-precacheAndRoute(self.__WB_MANIFEST);
+precache(self.__WB_MANIFEST);
+// Use normal HTTP freshness online and the installed offline shell on network failure.
 registerRoute(
-  ({ request, url }) =>
-    request.mode === "navigate" &&
-    url.origin === self.location.origin &&
-    !/^\/(?:quran\/)?api\//.test(url.pathname),
+  ({ request, url }) => url.origin === self.location.origin && (
+    request.mode === "navigate" ? !/^\/(?:quran\/)?api\//.test(url.pathname) : !!getCacheKeyForURL(url.href)
+  ),
   async ({ request }) => {
     try {
       return await fetch(request);
     } catch {
-      return (await matchPrecache(policy.browser.shell.offlinePage)) || Response.error();
+      const fallback = request.mode === "navigate" ? policy.browser.shell.offlinePage : request.url;
+      return (await matchPrecache(fallback)) || Response.error();
     }
   },
 );

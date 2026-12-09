@@ -263,28 +263,6 @@
   line-height: 1.1;
   padding: 0.15rem 0.35rem;
 }
-.quran-reciter-menu {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  min-width: 10rem;
-  background: var(--bs-body-bg);
-  border: 1px solid var(--ux-border);
-  border-radius: 0.4rem;
-  padding: 0.25rem;
-  z-index: 5;
-}
-.quran-reciter-menu button {
-  display: block;
-  text-align: start;
-  width: 100%;
-  border: 0;
-  background: transparent;
-  padding: 0.4rem 0.6rem;
-}
-.quran-reciter-menu button[aria-pressed="true"] {
-  background: var(--ux-secondary-fill);
-}
 .quran-passage-audio-phone {
   display: none;
 }

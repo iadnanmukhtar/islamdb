@@ -1,0 +1,34 @@
+.quran-icon-picker {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  font: 0.8rem/1.4 var(--ux-font-ui);
+}
+.quran-icon-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.quran-icon-picker,
+.quran-mushaf-tools button:not(.bookmarks-location-button, :where(.quran-practice-tools button)) {
+  padding: 0.15rem 0.28rem;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.25rem;
+  background: var(--bs-tertiary-bg);
+}
+.quran-icon-picker:has(select:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .quran-icon-picker,
+  .quran-mushaf-tools button:not(.bookmarks-location-button, :where(.quran-practice-tools button)) {
+    font-size: 0.68rem;
+    min-width: 1.28rem;
+    min-height: 1.28rem;
+  }
+}

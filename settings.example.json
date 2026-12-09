@@ -15,12 +15,10 @@
     "quranUrlLocal": "http://localhost:3006/quran"
   },
   "blog": {
-    "url": "https://reader.example/blog",
-    "itemsPerPage": 5
+    "url": "https://reader.example/blog"
   },
   "publication": {
-    "websubHub": "",
-    "readerImportsPublishEdits": false
+    "websubHub": ""
   },
   "newRelic": {
     "appName": "IslamDB",

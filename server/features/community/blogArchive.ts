@@ -4,11 +4,12 @@ import { blogUrl } from "./articles.js";
 import community from "./services/Community.js";
 import communityName from "./services/CommunityName.js";
 import userAvatar from "../account/services/UserAvatar.js";
-import { HttpError, list, settings } from "../../db.js";
+import { readerCachePolicy } from "../../../shared/reader-cache-policy.js";
+import { HttpError, list } from "../../db.js";
 import { publicPosts, published } from "../search/sources.js";
 
-export async function blogArchive(requestedOffset: number, user: {uid:string}|null) {
-  const size = settings.blog.itemsPerPage;
+export async function blogArchive(requestedOffset: number) {
+  const size = readerCachePolicy.assignments["community.blog"].count;
   const offset = Math.floor(requestedOffset / size) * size;
   const { items: records, nextOffset } = await list(
     `SELECT p.id,p.guid,p.public_title,p.public_subtitle,p.public_category,p.public_tags,
@@ -35,11 +36,7 @@ export async function blogArchive(requestedOffset: number, user: {uid:string}|nu
       authorName: communityName(row.name, row.custom_name),
     });
   });
-  if (items.length) {
-    const states = await feed.states(items.map(item => item.id), user);
-    await userAvatar.decorateAuthors(items.map(item => item.author));
-    for (const item of items) Object.assign(item, states.find((s: {id: unknown}) => String(s.id) === String(item.id)));
-  }
+  if (items.length) await userAvatar.decorateAuthors(items.map(item => item.author));
   return { items, pageNumber: offset / size + 1, pageOffset: offset, offset: nextOffset ?? offset + items.length, hasMore: nextOffset !== null,
     previousOffset: offset ? Math.max(0, offset - size) : null };
 }

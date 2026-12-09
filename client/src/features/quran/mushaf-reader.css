@@ -411,27 +411,6 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
 .quran-mushaf-sheet .surah-header {
   grid-template-columns: 100%;
 }
-.quran-mushaf-translation-picker {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-}
-.quran-mushaf-translation-picker select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-.quran-mushaf-tools .quran-mushaf-translation-picker,
-.quran-mushaf-tools button:not(.bookmarks-location-button, :where(.quran-practice-tools button)) {
-  padding: 0.15rem 0.28rem;
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-  border: 1px solid var(--bs-border-color);
-  border-radius: 0.25rem;
-  background: var(--bs-tertiary-bg);
-}
 .quran-mushaf-tools .bookmarks-location-button {
   min-width: 1.25rem;
   width: auto;
@@ -447,12 +426,6 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
   }
   .quran-mushaf-layout.book-reader-layout {
     margin-top: 2rem;
-  }
-  .quran-mushaf-tools .quran-mushaf-translation-picker,
-  .quran-mushaf-tools button:not(.bookmarks-location-button, :where(.quran-practice-tools button)) {
-    font-size: 0.68rem;
-    min-width: 1.28rem;
-    min-height: 1.28rem;
   }
 }
 .quran-mushaf-sheet .surah-header {

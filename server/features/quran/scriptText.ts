@@ -43,13 +43,12 @@ function ayahsByRef(rows: Verse[]): Record<string, string> {
   return Object.fromEntries(rows.filter(row => row.body).map(row => [row.ref, row.body]));
 }
 
-export async function scriptPassage(script: Script, refs: string[], surah?: number) {
-  const values = surah === undefined ? [refs] : [surah];
+export async function scriptPassage(script: Script, surah: number) {
   const [[verses], [words]] = await Promise.all([
     pool.query<Verse[]>(`SELECT h.num AS ref,h.${columns[script]} AS body FROM hadiths h JOIN toc t ON h.tocId=t.id
-      WHERE t.bookId=0 AND ${surah === undefined ? "h.num IN (?)" : "h.h1=?"} ORDER BY h.ordinal`, values),
+      WHERE t.bookId=0 AND h.h1=? ORDER BY h.ordinal`, [surah]),
     pool.query<Word[]>(`SELECT surah,ayah,word,text FROM quran_corpus_script_words WHERE script_slug=?
-      AND ${surah === undefined ? "CONCAT(surah,':',ayah) IN (?)" : "surah=?"} ORDER BY surah,ayah,word`, [script, ...values]),
+      AND surah=? ORDER BY surah,ayah,word`, [script, surah]),
   ]);
   return { script: scripts[script], ayahsByRef: ayahsByRef(verses), wordsByAyah: wordsByAyah(words) };
 }

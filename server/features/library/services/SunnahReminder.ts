@@ -20,9 +20,7 @@ function choose(rows: RowDataPacket[], options: Options, day: number) {
 function get(options: Options) {
   const day = sunnahDay();
   if (options.another || options.day === String(day) && options.id) return selectReminder(options, day);
-  return cachedReader(["sunnah-day", day], () => selectReminder({}, day), "formatted-v1", {
-    dailySelection: row => ({day, path: row ? "/" + row.payload.alias + ":" + row.payload.num : ""}),
-  });
+  return cachedReader(["sunnah-day", day], () => selectReminder({}, day), "formatted-v1");
 }
 
 async function selectReminder(options: Options, day: number) {

@@ -1,129 +1,143 @@
 {
-  "buckets": {
-    "lru": {
-      "capacityMiB": 8192,
-      "lifetimeHours": 72,
-      "browserMaxEntries": 5000
+  "version": 1,
+  "assignments": {
+    "masthead": {
+      "content": "Host-specific branding, page title and header links.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
     },
-    "static": {
-      "description": "Retain until source invalidation, explicit flush, or replacement by a new response version."
+    "menu": {
+      "content": "Hamburger menu structure and site navigation.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
     },
-    "daily": {
-      "description": "Pin the shared Sunnah of the Day and its linked hadith. A manual reminder choice is private to the reader."
+    "search_control": {
+      "content": "Search dialog UI; suggestions and results have their own routes.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "account_control": {
+      "content": "Sign-in state, profile menu and permission-dependent controls.",
+      "policy": "dynamic"
+    },
+    "dock": {
+      "content": "Reader navigation controls and device-specific reading state.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "footer": {
+      "content": "Site links, support control and branding.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "assets": {
+      "content": "JavaScript, CSS, fonts, icons and images. Asset URL types are listed under HTTP routes.",
+      "type": "reserved",
+      "payload": "any",
+      "policy": "cdn"
+    },
+    "library": {
+      "content": "Collection lists and book metadata used by shelves and catalog tabs.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "book": {
+      "content": "Book identity, author, edition details and source alias.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "bookshelf": {
+      "content": "Book identity, author, edition details and source alias.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "table_of_contents": {
+      "content": "Book or chapter table of contents, headings and breadcrumb context.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.metadata": {
+      "content": "Quran metadata including surah, juz, manzil, page information and relevatnt details.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.ayah": {
+      "content": "Arabic ayah text keyed by edition, script and reference.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.ayah_scripts": {
+      "content": "Arabic ayah text keyed by edition, script and reference.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.ayah_translation": {
+      "content": "Default ayah translation keyed by edition, reference.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.passage": {
+      "content": "Arabic passage text keyed by edition, script and reference.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.page": {
+      "content": "Arabic page text keyed by script, edition, and reference.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.surah": {
+      "content": "Surah metadata including surah number, name, revelation type and other relevant details.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "quran.surah_audio": {
+      "content": "Surah audio files, urls, and rangeskeyed by edition and reference.",
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "hadith.sunnah_of_the_day": {
+      "content": "Daily sunnah hadith with its source reference.",
+      "type": "scheduled",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "community.articles_latest": {
+      "content": "Latest community articles, posts, with their metadata, cover images, and any preview links.",
+      "count": 10,
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "community.blog": {
+      "content": "Latest community articles, posts, with their metadata, cover images, and any preview links.",
+      "count": 10,
+      "type": "reserved",
+      "payload": "json",
+      "policy": "browser, server"
+    },
+    "else": {
+      "content": "Fallback for any content not explicitly defined above.",
+      "type": "temporary",
+      "payload": "any",
+      "policy": "browser 1h, server 3h"
     }
-  },
-  "contentBuckets": {
-    "bookContentsAndOutlines": "static",
-    "bookListingsAndMetadata": "static",
-    "hadithHomepageShelves": "static",
-    "quranLandingPage": "static",
-    "quranNavigationAndDivisions": "static",
-    "mushafPages": "static",
-    "defaultMushafTranslationAyahs": "static",
-    "homepageRandomHadithCards": "lru",
-    "sunnahOfTheDayAndLinkedHadith": "daily"
-  },
-  "pinnedTranslationAlias": "en-khattab",
-  "browser": {
-    "revalidateAfterMinutes": 5,
-    "tajwidFreshHours": 24,
-    "warmPaths": [
-      "/reader/quran/drawer", "/reader/quran/contents", "/reader/quran/navigation",
-      "/library/shelves", "/library/quran"
-    ],
-    "warmCatalogs": ["mushaf", "tafsir", "translation", "hadith", "sharh", "history"],
-    "shell": {
-      "description": "The header, footer and hamburger menu ship in the versioned application assets.",
-      "offlinePage": "/offline",
-      "assetGlobs": [
-        "_build/**/*.{js,css,woff2}", "icon*.png", "static/css/*.css",
-        "static/vendor/bootstrap.min.css", "static/fonts/**/*.woff2", "static/img/*.svg",
-        "static/img/bookbinding-grain.webp", "static/img/quran/mudhakkir.svg", "*.webmanifest",
-        "static/img/pwa/quran-*.png", "static/img/*apple-touch-icon.png"
-      ]
-    }
-  },
-  "sitePolicy": {
-    "defaultProfile": "bypass",
-    "admission": {
-      "fillMethod": "GET",
-      "fillStatus": 200,
-      "bypass": ["personalized", "capabilityToken", "setsCookie", "editorFresh", "flush", "diagnosticTrace", "unrecognizedVariant"],
-      "documentBypassHeaders": ["Cookie", "Authorization", "X-Server-Function"]
-    },
-    "profiles": {
-      "immutableAsset": {
-        "browser": "http-immutable-1y",
-        "server": "none",
-        "categories": [
-          "fingerprintedBuildAssets"
-        ]
-      },
-      "immutableCorpus": {
-        "browser": "http-immutable-1y",
-        "server": "immutable",
-        "identity": "contentDigestInUrl",
-        "categories": [
-          "canonicalArabicAyahText", "publishedQuranEditionObjects"
-        ]
-      },
-      "mutableAsset": {
-        "browser": "http-revalidate",
-        "server": "none",
-        "categories": [
-          "stableUrlAssetsAndOfflineShell", "editionManifests", "publicServiceMetadata"
-        ]
-      },
-      "bookExport": {
-        "browser": "http-revalidate",
-        "server": "static-artifact",
-        "categories": [
-          "generatedBookJsonAndEpub"
-        ]
-      },
-      "referenceDocument": {
-        "browser": "http-private-revalidate",
-        "server": "static",
-        "categories": [
-          "anonymousHelpLegalAboutAndMcpDocumentation"
-        ]
-      },
-      "readerData": {
-        "browser": "reader-store",
-        "server": "lru",
-        "categories": [
-          "hadithHistoryAndSharhPassages", "quranPassageReaderData", "translationAndTafsirReaderData",
-          "mushafSheetsAndPageBatches", "readerCatalogsAndOutlines", "tajwidSegments"
-        ]
-      },
-      "readerDocument": {
-        "browser": "http-private-revalidate",
-        "server": "lru",
-        "categories": [
-          "hadithHistoryAndSharhHtml", "quranAndMushafHtml", "translationAndTafsirHtml",
-          "libraryCatalogHtml", "epubViewerHtml"
-        ]
-      },
-      "publicLookup": {
-        "browser": "http-revalidate",
-        "server": "lru",
-        "categories": [
-          "currentScriptPassagesAndEditionParts", "wordMorphologyAndStudyLookups", "translationComparisonsAndPrintRanges",
-          "similarPassagesAndRelationships", "publicAudioMetadata", "searchFilterCatalogAndTocTaxonomy"
-        ]
-      },
-      "bypass": {
-        "browser": "no-store",
-        "server": "none",
-        "categories": [
-          "randomSelectionAndLiveHomepage", "searchQueriesAndSuggestions", "communityAndBlog",
-          "accessControlledMedia", "accountAndPersonalStudy", "editorAndAdmin",
-          "paymentsAndWebhooks", "mcpProtocolAndHealth", "publicationFeedsAndSitemaps",
-          "announcementsAndExternalStreams", "redirectsAndRequestSpecificNavigation"
-        ]
-      }
-    },
-    "readerRetentionOverrides": "contentBuckets"
-  },
-  "fallback": "Other cacheable public reader data and HTML use LRU. The Hadith homepage draws a new reminder per visit and loads current articles. Private, editor-fresh and ineligible requests bypass shared caching."
+  }
 }

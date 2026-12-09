@@ -1,3 +1,4 @@
+import { readerCachePolicy } from "../../../../shared/reader-cache-policy.js";
 import { pool } from "../../../db.js";
 import type { RowDataPacket } from "mysql2";
 import { blogUrl } from "../articles.js";
@@ -18,7 +19,7 @@ async function latest(exclude: (string | number)[] = []) {
   await Community.ensure();
   const ids=exclude.filter(id=>Number.isSafeInteger(Number(id)) && Number(id)>0).map(Number);
   const [rows]=await pool.query<RowDataPacket[]>(`${select} WHERE p.status='published' AND p.kind='article'
-    ${ids.length ? 'AND p.id NOT IN (?)' : ''} ORDER BY p.published_at DESC,p.id DESC LIMIT 6`,ids.length?[ids]:[]);
+    ${ids.length ? 'AND p.id NOT IN (?)' : ''} ORDER BY p.published_at DESC,p.id DESC LIMIT ${readerCachePolicy.assignments["community.articles_latest"].count}`,ids.length?[ids]:[]);
   return rows.map(item);
 }
 const tags = (value: unknown) => [...new Set(String(value || '').split(',').map(tag=>tag.trim().toLowerCase()).filter(Boolean))];

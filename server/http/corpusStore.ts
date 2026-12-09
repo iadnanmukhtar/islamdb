@@ -1,3 +1,4 @@
+import { retentionAssignments } from "../../shared/reader-policy-revision.js";
 import { CorpusWriterQueue, type WriterOperation } from "./corpusWriterQueue.js";
 import type { CacheClaimTrace } from "./cacheClaimTrace.js";
 import type { Database, sqlite3 } from "@appthreat/sqlite3";
@@ -10,7 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { logFailure } from "../logFailure.js";
 
 export const retentionSignature = createHash("sha256").update(JSON.stringify([
-  Object.entries(readerCachePolicy.contentBuckets).sort(), readerCachePolicy.pinnedTranslationAlias,
+  "catalog-and-audio-source-slots-v2", Object.entries(retentionAssignments).sort(), readerCachePolicy.pinnedTranslationAlias,
 ])).digest("hex");
 
 type Entry = {

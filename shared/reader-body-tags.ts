@@ -1,15 +1,18 @@
 // Identify the source rows whose editable text is embedded in a public reader payload.
 // Link-only outlines and navigation entries do not depend on the destination's body.
-export function readerBodyDependencies(data: unknown, identity: unknown[] = []) {
-  let needsExpiry = false;
+export function readerBodyTags(data: unknown, identity: unknown[] = []): string[] {
   const tags = new Set<string>();
+  const kind = String(identity[0]);
+  const searches = ["search", "search-results", "autocomplete", "suggestions", "search-control"];
+  if (["latest-articles", "article-list", "blog-archive", "publication-feed", "sitemap", ...searches].includes(kind)) tags.add("community:articles");
+  if (["sitemap", "book", "catalog-rows", "publication-feed", "similar-hadith", ...searches].includes(kind)) tags.add("reader:content-edit");
+  if (["script-surah", "edition-text"].includes(String(identity[0]))) tags.add("reader:content-edit");
   const add = (kind: string, id: unknown) => {
     if (id != null && /^\d+$/.test(String(id))) tags.add(kind + ":" + id);
   };
   if ((identity[0] === "verse-members" || identity[0] === "tafsir-members") && Array.isArray(data)) {
     for (const row of data) add(identity[0] === "verse-members" ? "item" : "commentary", row.id);
-    // Verse checksums include activity counters that change independently of admin edits.
-    return { tags: [...tags], needsExpiry: identity[0] === "verse-members" };
+    return [...tags];
   }
   function visit(value: unknown, headingSharh = false) {
     if (!value || typeof value !== "object") return;
@@ -18,9 +21,6 @@ export function readerBodyDependencies(data: unknown, identity: unknown[] = []) 
       return;
     }
     const row = value as Record<string, unknown>;
-    if ("likes" in row || "commented" in row ||
-        (row.type === "tafsir" && typeof row.source === "string" && row.source !== "local"))
-      needsExpiry = true;
     if ("body" in row || "body_en" in row) add("item", row.id);
     if ("note" in row || "note_en" in row) add("virtual", row.virtualId);
     if ("intro" in row || "intro_en" in row) add("heading", row.id);
@@ -41,11 +41,19 @@ export function readerBodyDependencies(data: unknown, identity: unknown[] = []) 
       if (typeof child === "object") visit(child, row.kind === "heading" && key === "items");
   }
   visit(data);
-  return { tags: [...tags], needsExpiry };
+  return [...tags];
 }
 
-export function readerBodyTags(data: unknown, identity: unknown[] = []): string[] {
-  return readerBodyDependencies(data, identity).tags;
+// Composite HTTP responses omit internal row IDs or wrap several cached sources.
+export function readerResponseTags(path: string, data: unknown) {
+  const name = path.split("?")[0];
+  if (name === "/library/articles") return readerBodyTags(data, ["latest-articles"]);
+  if (name === "/blog/archive/cards") return readerBodyTags(data, ["blog-archive"]);
+  if (name === "/pages/books") return readerBodyTags(data, ["catalog-rows"]);
+  if (/^\/reader\/quran\/(?:script|text)\//.test(name)) return readerBodyTags(data, ["edition-text"]);
+  if (name === "/sunnah" && data && typeof data === "object" && "id" in data && /^\d+$/.test(String(data.id)))
+    return ["virtual:" + data.id, "reader:content-edit"];
+  return readerBodyTags(data);
 }
 
 // A helper such as a surah outline can contain every heading in the book.

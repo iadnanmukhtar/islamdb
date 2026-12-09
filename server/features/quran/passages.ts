@@ -65,7 +65,7 @@ export async function passage(
     ))[0]).n));
   if (+end > lastAyah) throw new HttpError(416, "Ayah outside surah");
   if (alias || role === "compare") {
-    const selected = alias ? await cachedReader(["passage-book", alias, role], () => book(alias, role)) : null;
+    const selected = alias ? await book(alias, role) : null;
     if (selected) {
       const members = (await commentaryChapter(selected.id, +s)).filter(row => row.first <= +end && row.last >= +start);
       const slice = members.slice(page.offset, page.offset + page.size);

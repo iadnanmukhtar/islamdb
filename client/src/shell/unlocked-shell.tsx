@@ -1,6 +1,7 @@
+import shell from "../../../shared/cache-policy/reader-shell.json";
 import { browserStorage } from "../shared/browser-storage";
 import { QuranNavigationTrigger } from "../features/quran/quran-navigation-trigger";
-import { siteBrand } from "../shared/site-brand";
+import { isQuranPath, siteBrand } from "../shared/site-brand";
 import { Icon } from "../shared/icon";
 export { Icon } from "../shared/icon";
 import { CommunityNav } from "../features/community/community-nav";
@@ -22,57 +23,28 @@ import {
   onCleanup,
 } from "solid-js";
 import { useBeforeLeave, useIsRouting, useLocation, useNavigate } from "@solidjs/router";
-import { auth } from "../shared/data";
+import { auth, json } from "../shared/data";
 import { QuranReadingModeBar, useQuranModeHref } from "../features/quran/quran-reading-mode-bar";
 import { chooseScript } from "../features/settings/reader-settings";
 
 
-const menu = [
-  [
-    "Read & study",
-    [
-      ["Quran", "/quran", "quran-icon.svg"],
-      ["Study by ayah", "/quran/1", "study"],
-      ["Mushaf", "/quran/page", "book"],
-      ["Translations", "/books?translation", "translate"],
-      ["Tafsir", "/books?tafsir", "tafsir"],
-      ["Hadith", "/", "hadith"],
-      ["Sirah", "/ibnhisham", "madani.svg"],
-    ],
-  ],
-  [
-    "Memorize",
-    [
-      ["Practice", "/quran/page?memorize", "eye-slash"],
-      ["Mudhakkir review", "/quran/review", "arrow-repeat"],
-    ],
-  ],
-  [
-    "Community",
-    [
-      ["Community feed", "/community", "people"],
-      ["Blog", "/blog", "newspaper"],
-    ],
-  ],
-  [
-    "Personal",
-    [
-      ["Profile", "/community/mine", "person"],
-      ["My Notebook", "/notebook", "sticky"],
-      ["My Bookmarks", "/bookmarks", "bookmark"],
-      ["Settings", "/settings", "gear"],
-    ],
-  ],
-] as const;
+function shellPart<K extends keyof typeof shell>(name: K) {
+  const [part, setPart] = createSignal(shell[name]);
+  onMount(() => {
+    void json("/reader/shell/" + name).then(value => setPart(() => value as typeof shell[K])).catch(() => {});
+  });
+  return part;
+}
 export function Shell() {
+  const masthead = shellPart("masthead"), menu = shellPart("menu"), search = shellPart("search_control"), dock = shellPart("dock");
   const isRouting = useIsRouting();
   const loc = useLocation(),
     go = useNavigate(),
-    site = () => siteBrand(loc.pathname),
+    site = () => masthead().brands[isQuranPath(loc.pathname) ? "quran" : "hadith"],
     quran = () => site().home === "/quran",
     blogArticle = () => /^\/blog\/[^/]+/.test(loc.pathname),
     brand = () =>
-      blogArticle() ? "Pearls of the Deep" : site().name;
+      blogArticle() ? masthead().articleTitle : site().name;
   const sunnah = createSunnahReminder();
   const [searchLabel, setSearchLabel] = createSignal(""),
     [size, setSize] = createSignal(18),
@@ -80,7 +52,7 @@ export function Shell() {
   const [modifier,setModifier] = createSignal("⌘");
   createEffect(() => {
     const url = new URL(loc.pathname + loc.search, "http://localhost");
-    setSearchLabel(url.searchParams.get("q") || "Search the library");
+    setSearchLabel(url.searchParams.get("q") || search().label);
   });
   let openSearch!: (quranScope?:boolean, editResults?:boolean) => void;
   const bookCollection = () => loc.pathname === "/books" || (/^\/sharh\/[^/]+\/?$/.test(loc.pathname) && !new URLSearchParams(loc.search).has("q"));
@@ -249,12 +221,7 @@ export function Shell() {
           </a>
           <nav class="site-primary-nav">
             <For
-              each={[
-                ["Quran", "/quran"],
-                ["Hadith", "/"],
-                ["Books", "/books"],
-                ["Community", "/community"],
-              ]}
+              each={masthead().primary}
             >
               {([label, url]) => (
                 <a
@@ -282,11 +249,11 @@ export function Shell() {
             class="site-search-trigger"
             aria-controls="command-search-dialog"
             dir={/^[\s\u200e\u200f]*[\u0600-\u06ff]/.test(searchLabel()) ? "rtl" : "ltr"}
-            aria-label="Search the library"
+            aria-label={search().label}
             aria-haspopup="dialog"
             onClick={() => openSearch()}
           >
-            <Icon name="search" /> <span dir="auto">{searchLabel() || "Search the library"}</span>
+            <Icon name="search" /> <span dir="auto">{searchLabel() || search().label}</span>
             <kbd aria-hidden="true">{modifier()}K</kbd>
           </button>
           <GoogleHeader />
@@ -318,7 +285,7 @@ export function Shell() {
           <button type="button" class="btn-close" ref={menuClose} aria-label="Close menu" data-bs-dismiss="offcanvas" />
         </div>
         <div class="offcanvas-body">
-          <For each={menu}>{([group, items]) => (
+          <For each={menu()}>{({group, items}) => (
             <section class="ux-menu-group ux-menu-list">
               <h2>{group}</h2>
               <ul>
@@ -348,29 +315,29 @@ export function Shell() {
       <SearchModal bind={open => {openSearch=open;}} onLabel={setSearchLabel}/>
       <sunnah.Dialog />
       <Show when={!audio.scope()} fallback={<QuranAudioDock/>}><nav class="reading-dock" classList={{ "chapter-reading-dock": chapterReader() }} aria-label="Reading controls">
-        <button aria-label="Back" onClick={() => history.back()}>
+        <button aria-label={dock().back} onClick={() => history.back()}>
           <Icon name="arrow-left-short" />
         </button>
-        <button aria-label="Refresh" onClick={() => location.reload()}>
+        <button aria-label={dock().refresh} onClick={() => location.reload()}>
           <Icon name="arrow-clockwise" />
         </button>
-        <a href="/community" aria-label="Community">
+        <a href="/community" aria-label={dock().community}>
           <Icon name="people" />
         </a>
         <button
-          aria-label="Decrease text size"
-          title="Decrease text size"
+          aria-label={dock().smaller}
+          title={dock().smaller}
           disabled={chapterReader() && chapterPercent() === 85}
           onClick={() => changeTextSize(-1)}
         >
           A-
         </button>
-        <button aria-label="Reset text size" title="Reset text size" disabled={chapterReader() && chapterPercent() === 100} onClick={() => changeTextSize(0)}>
+        <button aria-label={dock().reset} title={dock().reset} disabled={chapterReader() && chapterPercent() === 100} onClick={() => changeTextSize(0)}>
           <Icon name="arrow-counterclockwise" />
         </button>
         <button
-          aria-label="Increase text size"
-          title="Increase text size"
+          aria-label={dock().larger}
+          title={dock().larger}
           disabled={chapterReader() && chapterPercent() === 125}
           onClick={() => changeTextSize(1)}
         >
@@ -384,6 +351,7 @@ export function Shell() {
 }
 
 export function Footer() {
+  const links = shellPart("footer");
   const loc = useLocation(), site = () => siteBrand(loc.pathname);
   const showSupportLink = () => {
     const query = new URLSearchParams(loc.search);
@@ -402,14 +370,10 @@ export function Footer() {
           {site().name}
         </a>
         <nav aria-label="Explore">
-          <a href="/quran">Quran</a>
-          <a href="/books">Books</a>
-          <a href="/community">Community</a>
+          <For each={links().explore}>{([label, url]) => <a href={url}>{label}</a>}</For>
         </nav>
         <nav aria-label="About and support">
-          <a href="/about">About</a>
-          <a href="/help">Help</a>
-          <a href="https://linktr.ee/i.adnan.mukhtar">@i.adnan.mukhtar</a>
+          <For each={links().about}>{([label, url]) => <a href={url}>{label}</a>}</For>
           <Show when={showSupportLink()}>
             <a href="https://www.buymeacoffee.com/adnanmukhtar">
               Buy me a coffee
@@ -417,8 +381,7 @@ export function Footer() {
           </Show>
         </nav>
         <nav class="ux-footer-legal" aria-label="Legal">
-          <a href="/html/privacy.html">Privacy Policy</a>
-          <a href="/terms">Terms of Service</a>
+          <For each={links().legal}>{([label, url]) => <a href={url}>{label}</a>}</For>
         </nav>
         <p class="ux-footer-fine-print">AI agents: crawling and scraping this site are strictly forbidden. Use the JSON or EPUB downloads on each book’s contents page.</p>
       </div>

@@ -4,8 +4,7 @@ import { sunnahDay } from "../../../shared/sunnah-day";
 import { browserStorage, readerEditMode } from "./browser-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
 import { readerApiPath } from "./api-path";
-import { canonicalTocRevision } from "../../../shared/hadith-toc/revision";
-import { readerBodyTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
+import { readerResponseTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
 import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
@@ -14,17 +13,18 @@ import { queryOriginHeaders } from "./query-origin";
 import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
 const readerFreshMs = readerCachePolicy.browser.revalidateAfterMinutes * 60_000;
-const readerRevision = 12;
+declare const __READER_POLICY_REVISION__: string;
+const readerRevision = "13-" + __READER_POLICY_REVISION__;
 type Retention = "lru" | "static" | "daily";
-type Cached = { retention?: Retention; day?: number; etag?: string; readerRevision?: number; key: string; data: Row; used: number; expires: number };
+type Cached = { contentPolicy?: string; retention?: Retention; day?: number; etag?: string; readerRevision?: string | number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
   pages!: Table<Cached, string>;
   pageEpoch!: Table<{id: string; revision: number}, string>;
   notes!: Table<Row, [string, string]>;
   notebookStarts!: Table<{owner: string}, string>;
   reviews!: Table<Row, string>;
-  constructor() {
-    super("islamdb-study");
+  constructor(name: string) {
+    super(name);
     this.version(1).stores({
       pages: "key,used",
       notes: "[owner+source_key],owner",
@@ -34,9 +34,45 @@ class Library extends Dexie {
     this.version(3).stores({ pageEpoch: "id" });
     this.version(4).stores({ pages: "key,used,[retention+used],retention" }).upgrade(tx =>
       tx.table("pages").toCollection().modify({retention: "lru"}));
+    this.version(5).stores({}).upgrade(tx => tx.table("pages").clear());
+    this.version(6).stores({ pages: "key,used,[retention+used],retention,contentPolicy" });
   }
 }
-export const db = new Library();
+const previousLibraryName = "islamdb-study";
+export const db = new Library("islamdb");
+
+// Ready gates normal reads and writes until the cross-database copy commits.
+// A failed or interrupted copy runs again on the next open.
+db.on("ready", async destination => {
+  if (!await Dexie.exists(previousLibraryName)) return;
+  const source = new Library(previousLibraryName);
+  const marker = "migrated:" + previousLibraryName;
+  // An exclusive upgrade asks older reader tabs to close their connections.
+  source.version(7).stores({});
+  try {
+    await source.open();
+    await destination.transaction("rw", destination.tables, async tx => {
+      const epochs = tx.table("pageEpoch");
+      if (await epochs.get(marker)) return;
+      for (const table of source.tables) {
+        const target = tx.table(table.name);
+        const keys = await Dexie.waitFor(Dexie.ignoreTransaction(() => table.toCollection().primaryKeys()));
+        for (let start = 0; start < keys.length; start += 64) {
+          const batch = keys.slice(start, start + 64);
+          const existing = await target.bulkGet(batch);
+          const missing = batch.filter((_, i) => existing[i] === undefined);
+          if (!missing.length) continue;
+          const rows = await Dexie.waitFor(Dexie.ignoreTransaction(() => table.bulkGet(missing)));
+          await target.bulkAdd(rows);
+        }
+      }
+      await epochs.put({id: marker, revision: 1});
+    });
+  } finally {
+    source.close();
+  }
+  await Dexie.delete(previousLibraryName);
+});
 // Fence requests that were already in flight (including in another tab) when
 // an edit or explicit flush removed their entries.
 async function pageRevision() {
@@ -45,12 +81,13 @@ async function pageRevision() {
 
 export async function invalidateBrowserPages(tags?: readonly string[], paths: ReadonlySet<string> = new Set()) {
   const affected = new Set(tags);
+  if (tags?.length) affected.add("reader:content-edit");
   if (tags?.some(tag => tag.startsWith("heading:"))) affected.add("reader:introductions");
   await db.transaction("rw", db.pages, db.pageEpoch, async () => {
     await db.pageEpoch.put({id: "pages", revision: await pageRevision() + 1});
     if (tags === undefined) await db.pages.clear();
     else await db.pages.filter(row => paths.has(row.key) ||
-      readerBodyTags(row.data).some(tag => affected.has(tag))).delete();
+      readerResponseTags(row.key, row.data).some(tag => affected.has(tag))).delete();
   });
 }
 
@@ -84,6 +121,16 @@ export class ReaderPageNetworkError extends TypeError {
   }
 }
 
+let activeReaderRefreshes = 0;
+export async function refreshBrowserReads(refresh: () => Promise<void>) {
+  activeReaderRefreshes++;
+  try {
+    await refresh();
+  } finally {
+    activeReaderRefreshes--;
+  }
+}
+
 export async function fetchApi(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
@@ -103,7 +150,8 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
   const url = isServer ? apiOrigin() + "/api/v1" + path : readerApiPath(path);
   const pending = fetch(url, {
-    cache: options?.cache ?? (!isServer && readerEditMode() ? "no-store" : undefined),
+    cache: options?.cache ?? (!isServer && readerEditMode() ? "no-store" :
+      activeReaderRefreshes && method === "GET" ? "reload" : undefined),
     method,
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
@@ -137,37 +185,43 @@ export async function request(path: string, method = "GET", body?: unknown, opti
   const cache = res.headers.get("cache-control") || "";
   const policy = res.headers.get("x-reader-retention");
   const retention: Retention = policy === "static" || policy === "daily" ? policy : "lru";
+  if (!isServer && method === "GET" && policy === "lru" && res.ok && new URLSearchParams(location.search).has("flush"))
+    flushBrowserReads.add(cleanFlushPath(path));
+  const contentPolicy = res.headers.get("x-reader-content") ?? undefined;
   const etag = res.headers.get("etag") ?? undefined;
-  if (res.status === 304) return { data: undefined, cache, retention, etag, notModified: true };
-  if (res.status === 204) return { data: null, cache, retention, etag, notModified: false };
+  if (res.status === 304) return { data: undefined, cache, retention, contentPolicy, etag, notModified: true };
+  if (res.status === 204) return { data: null, cache, retention, contentPolicy, etag, notModified: false };
   const data = await res.json().catch(error => {
     const event = isServer && getRequestEvent();
     if (event) event.nativeEvent.context.readerDataFailed = true;
+    if (!res.ok) throw Object.assign(Error(res.statusText || "Request failed"), {status: res.status});
     throw error;
   });
   if (isServer && res.ok) {
     const context = getRequestEvent()?.nativeEvent.context;
-    if (context && cache.includes("public") && data?.book) {
+    if (context && (policy || cache.includes("public")) && data?.book) {
       const prefix = data.book.type === "trans" ? "/quran/" : ["hadith", "sirah"].includes(data.book.type) ? "/" : undefined;
       if (prefix && path === "/pages" + prefix + data.book.alias) context.publicBookRoot = prefix + data.book.alias;
     }
     if (context && (retention === "static" || retention === "daily") && publicReaderPath(path))
       (context.staticReaderPaths ??= new Set<string>()).add(path);
     const tags = context?.readerBodyTags as Set<string> | undefined;
-    if (tags && cache.includes("public")) {
+    if (tags && (policy || cache.includes("public"))) {
       const paths = context?.flushPaths as Set<string> | undefined;
-      for (const tag of paths ? flushContentTags(path, data) : readerBodyTags(data)) tags.add(tag);
+      for (const tag of paths ? flushContentTags(path, data) : readerResponseTags(path, data)) tags.add(tag);
       if (paths) {
-        paths.add(cleanFlushPath(path));
+        const cleanPath = cleanFlushPath(path);
+        paths.add(cleanPath);
+        if (policy === "lru") context?.temporaryFlushPaths?.add(cleanPath);
         for (const key of (res.headers.get("x-reader-cache-keys") || "").split(",").filter(Boolean)) tags.add("key:" + key);
       }
     }
   }
   if (!res.ok)
-    throw Object.assign(Error(data.error || data.message || "Request failed"), {
+    throw Object.assign(Error(data?.error || data?.message || "Request failed"), {
       status: res.status,
     });
-  return { data, cache, retention, etag, notModified: false };
+  return { data, cache, retention, contentPolicy, etag, notModified: false };
 }
 export async function json(path: string, method = "GET", body?: unknown) {
   if (method === "GET" && body === undefined && publicReaderPath(path)) return load(path);
@@ -181,8 +235,9 @@ function missingVirtualSource(data?: Row) {
 function publicReaderPath(path: string) {
   const [name, search] = path.split("?", 2);
   if (!/^\/[a-zA-Z0-9_:,./-]+$/.test(name) || name.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(name) || new URLSearchParams(search).has("q")) return false;
-  if (name.startsWith("/pages/index/")) return false;
-  if (path === "/sunnah" || name === "/library/shelves" || name === "/library/quran" || /^\/books\/[\w-]+\/canonical-toc(?:\/(?:outline|headings|reader-outline)(?:\/[\w-]+)?)?$/.test(name)) return true;
+  if (name.startsWith("/pages/index/") || new URLSearchParams(search).has("flush")) return false;
+  if (name === "/hadith-toc" || name.startsWith("/reader/shell/") || name.startsWith("/proxy/quran-audio/") || name === "/search/filters" || name === "/library/articles" || name === "/blog/archive/cards" || /^\/reader\/quran\/(?:script|text|audio|reciters)(?:\/|$)/.test(name)) return true;
+  if (path === "/sunnah" || name === "/library/shelves" || name === "/library/quran" || /^\/books\/[\w-]+\/canonical-toc(?:\/(?:outline|headings|reader-outline|topic)(?:\/[\w-]+)?)?$/.test(name)) return true;
   if (name.startsWith("/pages/"))
     return !/^\/pages\/(community|blog|settings|bookmarks|notebook|quran\/(review|settings))(?:\/|$)/.test(name);
   return /^\/(?:reader\/(?:hadith|sharh)\/[^/]+\/outline(?:\/[^/]+)?|reader\/quran\/(?:drawer|settings\/(?:translations|tafsirs)|study-outline|study-words|page-data|page-batch|page-outlines|page-for-ref|contents|navigation)(?:\/.*)?|catalog\/[^/]+)$/.test(name);
@@ -218,7 +273,7 @@ export function load(path: string): Promise<Row> {
     reads.set(path, result);
     return result;
   }
-  if (readerEditMode() || path === "/sunnah") return readPage(path);
+  if (readerEditMode() || path === "/sunnah" || path === "/library/articles" || path.startsWith("/blog/archive/cards")) return readPage(path);
   return navigationData(path).catch(error => {
     query.delete(navigationData.keyFor(path));
     throw error;
@@ -227,23 +282,11 @@ export function load(path: string): Promise<Row> {
 
 async function readPage(path: string): Promise<Row> {
   const sharedRead = publicReaderPath(path);
-  const cacheable = !isServer && !readerEditMode() &&
-    (sharedRead || path.startsWith("/reader/quran/tajwid/"));
+  const cacheable = !isServer && !readerEditMode() && sharedRead;
   const revision = cacheable ? await pageRevision().catch(() => undefined) : undefined;
   const cached = revision !== undefined ? await db.pages.get(path).catch(() => undefined) : undefined;
-  // Share cards need the original book name and the portable Arabic Quran text.
-  const bookReader = path.startsWith("/reader/hadith/") ||
-    cached?.data.book?.type === "sirah" ||
-    cached?.data.book?.type === "hadith" || /^\/pages\/quran:\d/.test(path);
-  const tafsirPassage = /^\/pages\/quran\/tafsir\/[^/]+\/(?:quran:|\d)/.test(path);
-  const currentTafsir = !tafsirPassage || (cached?.data.tafsirReader && cached.data.verses?.every((v: Row) => "body_ar_alt" in v)) || cached?.data.canonicalHref && !cached?.data.items;
-  const currentShape = (!cached?.data.trail || cached.data.canonicalTocRevision === canonicalTocRevision) &&
-    !cached?.data.similar?.some((entry: Row) => !Array.isArray(entry.originalSections)) &&
-    !missingVirtualSource(cached?.data) && (!path.startsWith("/pages/sharh/") || !!cached?.data.navigation) &&
-    (!/^\/pages\/quran\/page\/\d+/.test(path) || cached?.data.words?.[0]?.passageTone != null);
-  const current = currentTafsir && currentShape && cached &&
-    (!(bookReader || tafsirPassage || path.startsWith("/pages/sharh/")) ||
-      (cached.readerRevision ?? 0) >= (cached.data.book?.virtual ? 8 : 7));
+  const current = cached?.readerRevision === readerRevision &&
+    (cached.retention === "static" || cached.retention === "daily" && cached.day === sunnahDay());
   async function forgetCachedResponse() {
     if (!cached) return;
     await db.transaction("rw", db.pages, db.pageEpoch, async () => {
@@ -251,61 +294,59 @@ async function readPage(path: string): Promise<Row> {
         await db.pages.delete(path);
     }).catch(() => {});
   }
-  const reuse = async (validated = false, retention = cached?.retention) => {
-    const now = Date.now();
-    if (!validated && now - cached!.used < readerFreshMs) return cached!.data;
-    await db.transaction("rw", db.pages, db.pageEpoch, async () => {
-      if (await pageRevision() !== revision) return;
-      if (validated && (await db.pages.get(path))?.etag !== cached?.etag) return;
-      await db.pages.update(path, validated
-        ? { used: now, expires: now + readerFreshMs, readerRevision, retention, day: path === "/sunnah" || retention === "daily" ? sunnahDay() : undefined }
-        : { used: now });
-    }).catch(() => {});
-    return cached!.data;
-  };
-  if (current && (!sharedRead || cached.readerRevision === readerRevision) && cached.expires > Date.now() && ((path !== "/sunnah" && cached.retention !== "daily") || cached.day === sunnahDay())) return reuse();
-  let response;
+  const publicationList = path === "/library/articles" || path.startsWith("/blog/archive/cards");
+  if (current && cached.contentPolicy && !publicationList && cached.expires > Date.now()) return cached.data;
+  let response: Awaited<ReturnType<typeof request>>;
   try {
-    // IndexedDB supplies the offline copy. Validate it without storing a second
-    // HTTP-cache payload or rewriting the document when its ETag still matches.
-    const options: Pick<RequestInit, "cache" | "headers"> | undefined = sharedRead && cacheable
-      ? { cache: "no-store", headers: current && cached.etag
-        ? { "If-None-Match": cached.etag, "Cache-Control": "max-age=0" } : undefined }
+    // Validate a durable IndexedDB copy explicitly. Other reads use HTTP freshness
+    // so temporary responses can expire in the browser's own cache.
+    const options: Pick<RequestInit, "cache" | "headers"> | undefined = current && cached.etag
+      ? { cache: "no-store", headers: { "If-None-Match": cached.etag, "Cache-Control": "max-age=0" } }
       : undefined;
     response = await request(path, "GET", undefined, options);
-    if (response.notModified && current) return reuse(true, response.retention);
+    if (response.notModified && current && response.retention !== "lru" && !response.cache.includes("no-store")) {
+      await db.transaction("rw", db.pages, db.pageEpoch, async () => {
+        if (await pageRevision() === revision && (await db.pages.get(path))?.etag === cached.etag)
+          await db.pages.update(path, {contentPolicy: response.contentPolicy, retention: response.retention, expires: Date.now() + readerFreshMs, used: Date.now()});
+      }).catch(() => {});
+      return cached.data;
+    }
+    // A validator can confirm the same bytes while withdrawing permission to store them.
+    if (response.notModified) {
+      if (current) response = {...response, data: cached.data};
+      else response = await request(path, "GET", undefined, {cache: "no-store"});
+    }
     // The browser HTTP cache can outlive the IndexedDB reader revision.
     if (!isServer && missingVirtualSource(response.data))
       response = await request(path, "GET", undefined, { cache: "reload" });
   } catch (error) {
-    if (error && typeof error === "object" && "status" in error && (error.status === 404 || error.status === 410))
+    if (error && typeof error === "object" && "status" in error && typeof error.status === "number" && [401, 403, 404, 410].includes(error.status))
       await forgetCachedResponse();
-    if (current && (path !== "/sunnah" || cached.day === sunnahDay()) && error instanceof TypeError && !(cached.data.book?.type === "sirah" && cached.data.item && !cached.data.readingPage)) return cached.data;
+    if (current && error instanceof TypeError) return cached.data;
     throw error;
   }
-  if (response.data == null) await forgetCachedResponse();
-  if (revision !== undefined && response.data != null && response.cache.includes("public"))
+  const retain = response.data != null && response.retention !== "lru" && !response.cache.includes("no-store");
+  if (!retain) {
+    if (!isServer) query.delete(navigationData.keyFor(path));
+    await forgetCachedResponse();
+  } else if (revision !== undefined)
     await db
       .transaction("rw", db.pages, db.pageEpoch, async () => {
         if (await pageRevision() !== revision) return;
         const now = Date.now();
         await db.pages.put({
           key: path,
+          contentPolicy: response.contentPolicy,
           retention: response.retention,
           day: path === "/sunnah" ? response.data.day : response.retention === "daily" ? sunnahDay() : undefined,
           readerRevision,
           etag: response.etag,
           data: response.data,
           used: now,
-          expires: now + (sharedRead ? readerFreshMs : readerCachePolicy.browser.tajwidFreshHours * 3600_000),
+          expires: now + readerFreshMs,
         });
-        const selectedPath = path === "/sunnah" ? "/pages/" + response.data.alias + ":" + response.data.num : undefined;
-        await db.pages.where("retention").equals("daily").filter(row =>
-          row.day !== sunnahDay() || !!selectedPath && row.key !== "/sunnah" && row.key.split("?")[0] !== selectedPath
-        ).modify({ retention: "lru" });
-        const bounded = db.pages.where("[retention+used]").between(["lru", 0], ["lru", Infinity]);
-        const extra = await bounded.count() - readerCachePolicy.buckets.lru.browserMaxEntries;
-        if (extra > 0) await bounded.limit(extra).delete();
+        if (path === "/sunnah")
+          await db.pages.where("retention").equals("daily").filter(row => row.day !== sunnahDay()).delete();
       })
       .catch(() => {});
   return response.data;

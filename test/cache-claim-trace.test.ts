@@ -27,7 +27,7 @@ test("HTML claim tracing separates another owner, the local writer queue and cac
   }
   let builds = 0;
   const read = (address = identity) => cacheCorpus(directory, address, async () => { builds++; return "page"; },
-    undefined, undefined, false, false, trace);
+    undefined, undefined, false, trace);
   const peerWait = read();
   await waitFor("otherBuilder");
   await db.write("DELETE FROM corpus WHERE key=?", [key]);
@@ -75,7 +75,7 @@ test("a disconnected queued HTML claim skips SQLite and leaves the next reader f
   let connected = true;
   const trace = new CacheClaimTrace();
   const abandoned = cacheCorpus(directory, identity, async (): Promise<string> => assert.fail("disconnected render"),
-    undefined, undefined, false, false, trace, {bytes: Buffer.byteLength, connected: () => connected});
+    undefined, undefined, false, trace, {bytes: Buffer.byteLength, connected: () => connected});
   try {
     const deadline = performance.now() + 3000;
     while (!trace.snapshot().writer.claim) {
@@ -95,7 +95,7 @@ test("a full HTML writer queue serves hits and same-key waiters and rejects dist
   t.after(() => rm(directory, {recursive: true, force: true}));
   const db = await openCorpus(directory);
   const read = (name: string, build: () => Promise<string>, trace?: CacheClaimTrace) =>
-    cacheCorpus(directory, ["html", name], build, undefined, undefined, false, false, trace);
+    cacheCorpus(directory, ["html", name], build, undefined, undefined, false, trace);
   const unexpected = async (): Promise<string> => assert.fail("unexpected build");
   await read("warm", async () => "cached");
 
@@ -114,7 +114,7 @@ test("a full HTML writer queue serves hits and same-key waiters and rejects dist
       await delay(2);
     }
     landing = cacheCorpus(directory, ["html", "/quran"], async () => "Quran", undefined, undefined,
-      false, false, landingTrace, undefined, {staticSlot: "html:/quran"});
+      false, landingTrace, undefined, {staticSlot: "html:/quran"});
     while (!landingTrace.snapshot().writer.staticClaim) {
       assert.ok(performance.now() < deadline, "static claim should enter its reserved lane");
       await delay(2);

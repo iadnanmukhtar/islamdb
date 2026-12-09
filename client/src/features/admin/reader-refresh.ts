@@ -10,7 +10,7 @@ import {
 } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { isServer } from "solid-js/web";
-import { auth, invalidateBrowserPages, load, readerQueryKey, type Row } from "../../shared/data";
+import { auth, invalidateBrowserPages, load, readerQueryKey, refreshBrowserReads, type Row } from "../../shared/data";
 
 const mounted = new Set<() => Promise<void>>();
 const enabled = () => !isServer && !!auth();
@@ -132,8 +132,10 @@ export async function refreshReader(anchorSelector?: string, tags?: string[]) {
   if (anchor) for (const event of inputs) window.addEventListener(event, interrupt, { passive: true });
   try {
     await invalidateBrowserPages(tags).catch(() => {});
-    await revalidate(readerQueryKey);
-    await Promise.all([...mounted].map((refresh) => refresh()));
+    await refreshBrowserReads(async () => {
+      await revalidate(readerQueryKey);
+      await Promise.all([...mounted].map((refresh) => refresh()));
+    });
     if (anchorSelector && top !== undefined) {
       const updated = document.querySelector(anchorSelector);
       if (updated && !interrupted) window.scrollBy({ top: updated.getBoundingClientRect().top - top, behavior: "instant" });

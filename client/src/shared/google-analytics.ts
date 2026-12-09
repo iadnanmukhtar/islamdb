@@ -5,7 +5,10 @@ import { isQuranPath } from "./site-brand";
 export function useGoogleAnalytics() {
   function tagFor(url: URL) {
     const { siteAnalytics, quranAnalytics } = document.documentElement.dataset;
-    const tag = url.hostname.startsWith("quran.") || isQuranPath(url.pathname)
+    // The offline shell resumes the requested reader route inside this document.
+    const original = (window as Window & { __offlineRoute?: string }).__offlineRoute;
+    const pathname = url.pathname === "/offline" && original ? new URL(original, url).pathname : url.pathname;
+    const tag = url.hostname.startsWith("quran.") || isQuranPath(pathname)
       ? quranAnalytics : siteAnalytics;
     return tag && /^G-[A-Z0-9]+$/.test(tag) ? tag : undefined;
   }

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Match the reciter picker to the Mushaf translation picker
+
+On Mushaf and Study, the headphones icon opens the same native dropdown used for Mushaf translations. The list shows the current reciter and respects disabled reciters. Verified both pages in Chrome at desktop and phone widths, including keyboard selection, preferred and disabled reciters, and changing the Mushaf translation.
+
+### Rename the browser database to islamdb
+
+On first use, the reader migrates IndexedDB from `islamdb-study` to `islamdb` on the same browser origin. The transfer includes notes, notebook state, review attempts and current reader-cache data. The reader retires the previous database after the new database commits. The offline shell uses the requested page’s analytics stream so a saved Quran page can reopen without a reload loop. Verified fresh installs, migrations from native versions 40, 50 and 60, and offline reading in Chrome.
+
+### Apply the reader cache policy by content
+
+Edit [the JSON policy](shared/cache-policy/reader-cache-policy.json) to change cache assignments. The API and reader import it directly. The shared shell, bookshelves, contents, Quran text, default translation and audio metadata use reserved JSON. The shared Sunnah rotates daily. Public article lists reserve the latest ten entries, and Blog interaction controls fetch current account state separately. Account data and editor reads bypass shared storage.
+
+IndexedDB now groups saved reader responses by the exact policy key in the `pages.contentPolicy` index. Existing version 5 offline entries gain their key on the next successful read or validation. Verified upgrades from native IndexedDB versions 40 and 50 to 60, retention of personal notes and reviews, and the Quran metadata key on stored responses.
+
+The `else` policy gives other cacheable public reader data and eligible anonymous HTML one hour in the browser HTTP cache and up to three hours in the server LRU. Chrome served repeat JSON and HTML reads with zero network bytes. Server tests verified three-hour expiry and eviction of the least recently used entries. A successful page flush refreshes that page’s temporary JSON and reloads its clean URL. After an editor saves a change, the visible reader content refreshes from the server. Verified both refresh paths in Chrome with its HTTP cache enabled. All 38 focused browser and HTTP tests passed, including a check that flushing one hadith preserves the neighboring hadith’s browser cache. The browser upgrade clears previously stored reader pages while preserving notebooks and review data. Versioned application assets and stable static files send separate CDN freshness headers.
+
+Catalog pages now share one stored list per collection, and overlapping audio selections share one timing track per reciter and surah. Empty catalog pages and unsupported outline variants no longer consume reserved slots. Source edits invalidate device copies of alternate scripts and the daily reminder. Rendered pages and device caches track the same publication and catalog dependencies as the API, including when a list is empty. A withdrawn cache permission or a denied read removes the old device copy.
+
+Verified both production builds, the reader type check, 64 server and Quran review tests, and 27 focused browser and HTTP checks. Across the full site run and targeted reruns, 360 of 382 browser-suite cases passed. All 22 remaining failures also occurred on the pre-refactor build. Compared catalog and audio payloads before and after the change and confirmed one reserved SQLite entry per source. Chrome verified one-request eviction on successful, empty, denied, deleted and conditional responses, and reopened a saved translation table of contents after disconnecting the network. Route tests cover each retention class, CDN asset headers, both article lists, and the separation of public Blog cards from private interaction state. Checked retention and cache headers on 20 local API routes, both ten-entry article lists, HTML cache misses followed by hits, and CDN headers on served assets. A scoped article invalidation refreshed both lists and preserved an unrelated shell entry.
+
 ## 2026-12-08 · Stable reader release (`7a3e6cd`, tag `stable-2026-12-08-2`)
 
 ### Enforce current API permissions and protect comment author details

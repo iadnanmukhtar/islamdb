@@ -37,7 +37,7 @@ My Notebook is a personal research notebook you can keep open beside the Quran, 
 ### Bookmarks and offline reading
 
 - **Save your place.** Bookmark a reading position, book, introduction, passage, commentary, or Community post. My Bookmarks groups saved items by type and reopens them at their source.
-- **Read offline or as a guest.** Reopen recently cached public passages offline. Guest notes and practice records stay on the current device.
+- **Read offline or as a guest.** Reopen previously stored Quran passages and book contents offline. Guest notes and practice records stay on the current device.
 
 ### Community, publishing, and sharing
 
@@ -90,7 +90,7 @@ Google sign-in connects your study and writing to your account. In Settings, you
 
 ## Reading offline and saving your work
 
-Your browser keeps recently opened public passages for offline reading. While you read, it also tries to load nearby passages and related commentary in case you need them next. It keeps up to 5,000 public resources and clears the least recently used ones first. Searches, private material, and Community feeds stay out of this shared reading cache.
+The browser keeps reserved public reader data for offline reading, including the Quran, book catalogs and tables of contents. Other cacheable public passages use the browser HTTP cache for one hour and the server LRU for three hours. Personal study data uses its own account storage.
 
 If you use the app as a guest, your notes and reviews stay on that device. Once signed in, you save notes to your account. If you previously moved your notebook to Google Drive, your notes continue to be saved there. If two edits conflict, you can keep both versions. Retrying a saved practice result or review after a connection problem avoids counting it twice.
 
@@ -123,12 +123,12 @@ IslamDB runs two Node.js services. On a direct visit to a passage, the SolidStar
 
 ### Caching strategy
 
-Edit `shared/cache-policy/reader-cache-policy.json` to change a named content group’s retention, the LRU budgets, browser freshness, or the assets and catalogs the browser warms. For example, setting `contentBuckets.bookContentsAndOutlines` to `"lru"` makes public book contents and their outline responses eligible for normal expiry and eviction. The Sunnah group accepts `daily` or `lru`. Other named groups accept `static` or `lru`. Route eligibility, source invalidation and session checks still apply. Rebuild the API and client and restart both services to apply a policy edit. Changing a content assignment or the pinned translation clears server-side pins once. Subsequent reads refill them under the new policy. Existing offline clients receive the browser policy with the updated application. [Reader cache policy](shared/cache-policy/reader-cache-policy.json)
+Edit the [reader cache policy](shared/cache-policy/reader-cache-policy.json) to assign retention by content. The API and reader import these JSON assignments directly. Rebuild and restart both services after a policy change. The [operational settings](shared/cache-policy/reader-cache-settings.json) set the server capacity, default translation, browser validation interval and offline shell assets.
 
 | Layer | What is cached and when it changes |
 | --- | --- |
-| Browser reader data | By default Dexie retains static and daily resources separately and stores up to 5,000 ordinary public resources in IndexedDB and evicts the least recently used first. A public passage is fresh for five minutes. After expiry, the reader sends its ETag. A `304 Not Modified` renews the entry without downloading the passage again. A previously stored passage can still open offline. Searches, private pages, and Community feeds bypass this cache, as do reads in edit mode. |
-| Browser application assets | In production, a Workbox service worker precaches versioned scripts, styles, fonts, and the offline page. Document navigation tries the network first. If the network is unavailable, the offline page can reopen locally stored reading data. |
+| Browser reader data | IndexedDB retains reserved and daily JSON. Reserved data revalidates with an ETag after five minutes. Article lists revalidate on use. The shared Sunnah rotates daily. Temporary public JSON and eligible anonymous HTML use the browser HTTP cache for one hour. The server retains them for up to three hours, with earlier eviction under LRU pressure. On upgrade, the reader clears its old page cache and preserves personal study stores. |
+| Browser application assets | The browser requests online assets using their CDN cache headers. A Workbox service worker keeps application assets and the offline page available on network failure. If the network is unavailable, the offline page can reopen locally stored reading data. |
 | Server reader data and HTML | The API and reader share a default 8 GiB LRU payload budget alongside the static cache in `publication.stateDir/cache/reader.sqlite`. HTML fills replace the oldest HTML first. API fills can reclaim HTML above 4 GiB. When a fill would leave less than 8 MiB free, its first request returns the response and records only its key. A repeat fill for that key can trigger background eviction, which normally restores 16 MiB of headroom. The API and reader share up to 65,536 candidate slots on disk across restarts. A slot collision restarts the two-request count for that slot. If a newly generated response cannot fit, the request still returns it and a later request can cache it. Existing entries acquire a layer on first read or under eviction pressure. |
 | API freshness | API keys survive reader builds. A committed body edit invalidates responses containing that source row. Structural changes also invalidate lists and navigation through the shared generation. Version a changed API payload through the endpoint's `cachedReader` response version, including any parent responses that embed it. |
 | HTML eligibility | The reader caches successful document GETs for an explicit set of public corpus routes, keyed by reader build, origin, and path. Cookies, authorization headers, private routes and query parameters outside supported catalog tabs bypass it. Redirects and responses that set cookies also stay out of the cache. |
@@ -150,7 +150,6 @@ The API and reader read the following booleans from `settings.json` at startup. 
 | Setting | Default | Log output |
 | --- | --- | --- |
 | `logging.emitRuntimeMemory` | `true` | Both services emit `runtime_memory` on startup and every 30 seconds. Compare samples within a PID. RSS, heap usage, V8 heap limit, external memory, and buffer sizes are in bytes. `lastMajorGc.heapUsed` is sampled when Node delivers a major GC notification. |
-| `publication.readerImportsPublishEdits` | `false` | By default, LRU API entries expire after 72 hours to pick up direct database imports. Enable only where every corpus writer publishes affected rows or a structural invalidation after commit. Newly built, dependency-tagged API data then stays eligible until an edit, explicit flush, version change, or capacity eviction. Local tafsir uses the commentary row ID for edit invalidation. Within the LRU bucket, HTML, untagged data and responses with independently changing inputs (such as verse activity counters) retain the configured lifetime. |
 | `logging.emitReaderCacheTimings` | `true` | Emit slow reader warnings, response completion timings and background HTML publication timings. Set to `false` and restart the reader to disable these records. |
 | `logging.emitCacheMisses` | `false` | Emit `cache_miss` for API rebuild attempts and eligible HTML renders. HTML redirects and error responses are excluded. |
 | `logging.emitMcpRequests` | `true` | Emit the MCP request completion line, including tool, search terms when available, duration, and outcome. |

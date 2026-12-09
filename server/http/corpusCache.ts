@@ -1,4 +1,4 @@
-import { contentBucket, readerCachePolicy } from "../../shared/reader-cache-policy.js";
+import { readerCachePolicy, temporaryLifetime } from "../../shared/reader-cache-policy.js";
 import { sunnahDay } from "../../shared/sunnah-day.js";
 import { HtmlClaimQueueFull } from "./corpusWriterQueue.js";
 import type { CacheClaimTrace } from "./cacheClaimTrace.js";
@@ -22,10 +22,9 @@ function discardBody(db: CorpusStore, key: string, revision: number, until: numb
     [key, revision, until], "discard");
 }
 
-type Dependencies = { tags: string[]; needsExpiry: boolean; validUntil?: number };
-export const corpusLifetime = readerCachePolicy.buckets.lru.lifetimeHours * 3600_000;
-const editDrivenPolicy = 2;
-const capacity = readerCachePolicy.buckets.lru.capacityMiB * 1024 ** 2;
+type Dependencies = { tags: string[]; validUntil?: number };
+export const corpusLifetime = temporaryLifetime;
+const capacity = readerCachePolicy.capacityMiB * 1024 ** 2;
 // Begin reclaiming before admission can reach the hard limit. Hysteresis
 // lets a batch of ordinary fills use the free space between maintenance runs.
 const trimThreshold = capacity - Math.min(capacity / 8, 8 * 1024 ** 2);
@@ -45,13 +44,13 @@ export function jsonETag(json: string) {
 }
 
 // Both reads must agree on whether an edit-driven entry is still current.
-const currentBody = `revision=generation AND (until>? OR r.layer='static' OR (? AND r.edit_driven=${editDrivenPolicy}))`;
-export async function currentCorpusETag(directory: string, key: string, editsControlExpiry: boolean) {
+const currentBody = `revision=generation AND (until>? OR r.layer='static')`;
+export async function currentCorpusETag(directory: string, key: string) {
   const db = await openCorpus(directory);
   const row = await db.read<{etag: string;layer:string}>(`SELECT v.etag,r.layer FROM corpus_validators v
     JOIN corpus c ON c.key=v.key JOIN reader_state ON reader_state.id=1
     LEFT JOIN corpus_retention r ON r.key=c.key
-    WHERE v.key=? AND owner IS NULL AND ${currentBody}`, [key, Date.now(), editsControlExpiry]);
+    WHERE v.key=? AND owner IS NULL AND ${currentBody}`, [key, Date.now()]);
   if (row && row.layer !== "static") recordUse(db, key);
   return row?.etag;
 }
@@ -82,13 +81,6 @@ export async function invalidateCorpus(directory: string, tag?: string) {
   );
 }
 
-const currentDailyPage = "SELECT 1 FROM corpus_daily WHERE id=1 AND day=? AND path=? AND EXISTS (SELECT 1 FROM corpus_static_slots WHERE slot='sunnah-day')";
-export async function dailyPagePinned(directory: string, path: string) {
-  if (contentBucket("sunnahOfTheDayAndLinkedHadith") !== "daily") return false;
-  const db = await openCorpus(directory);
-  return !!await db.read(currentDailyPage, [sunnahDay(), path]);
-}
-
 export class ReaderDisconnectedBeforeClaim extends Error {}
 
 export async function cacheCorpus<T>(
@@ -98,10 +90,9 @@ export async function cacheCorpus<T>(
   metric?: (name: string) => void,
   dependencies?: (data: T) => string[] | Dependencies,
   reuseUntagged = false,
-  editsControlExpiry = false,
   trace?: CacheClaimTrace,
   backgroundHtml?: { bytes: (data: T) => number; published?: () => void; connected?: () => boolean },
-  options?: { validator?: { etag?: string }; staticSlot?: string; dailyPath?: string; dailySelection?: (data: T) => {day:number; path:string} },
+  options?: { validator?: { etag?: string }; staticSlot?: string; lifetimeMs?: number; scheduledDay?: number },
 ): Promise<T> {
   const { validator, staticSlot } = options ?? {};
   function checkConnection() {
@@ -109,7 +100,7 @@ export async function cacheCorpus<T>(
   }
   function describe(data: T): Dependencies {
     const result = dependencies?.(data) ?? [];
-    return Array.isArray(result) ? { tags: result, needsExpiry: true } : result;
+    return Array.isArray(result) ? { tags: result } : result;
   }
   const key = corpusKey(identity, !!dependencies);
   const layer = identity[0] === "html" ? "html" : "api";
@@ -128,7 +119,7 @@ export async function cacheCorpus<T>(
         r.key AS retained, ${validator ? "(SELECT etag FROM corpus_validators WHERE key=corpus.key) AS etag," : ""}
         CASE WHEN ${currentBody} THEN body END AS body
         FROM reader_state LEFT JOIN corpus ON corpus.key=? LEFT JOIN corpus_retention r ON r.key=corpus.key WHERE reader_state.id=1`,
-        [now, editsControlExpiry, key],
+        [now, key],
       );
       if (!entry) throw Error("Missing reader cache generation");
       if (entry.revision === entry.generation && (entry.body || entry.until > now)) {
@@ -249,7 +240,7 @@ export async function cacheCorpus<T>(
     const json = JSON.stringify(data);
     if (validator) validator.etag = jsonETag(json);
     const body = await compress(json);
-    const {tags, needsExpiry, validUntil} = adoptedDependencies ?? describe(data);
+    const {tags, validUntil} = adoptedDependencies ?? describe(data);
     if (validUntil !== undefined) expires = Math.min(expires ?? Infinity, validUntil);
     // Compress before taking the writer lock. Publish the dependencies and
     // bytes in one commit, conditional on still owning the current generation.
@@ -295,18 +286,7 @@ export async function cacheCorpus<T>(
         await write(`INSERT OR IGNORE INTO corpus_dependencies(key,tag)
           SELECT ?,value FROM json_each(?)`, [key, list]);
       }
-      if (options?.dailySelection) {
-        const selected = options.dailySelection(data);
-        if (selected.day !== sunnahDay()) {
-          await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
-          return;
-        }
-        const prior = await write<{path:string}>("SELECT path FROM corpus_daily WHERE id=1");
-        if (prior && prior.path !== selected.path)
-          await write("DELETE FROM corpus WHERE key IN (SELECT key FROM corpus_static_slots WHERE slot LIKE 'sunnah-page:%')");
-        await write("INSERT OR REPLACE INTO corpus_daily(id,day,path) VALUES(1,?,?)", [selected.day, selected.path]);
-      }
-      if (options?.dailyPath && !await write(currentDailyPage, [sunnahDay(), options.dailyPath])) {
+      if (options?.scheduledDay !== undefined && options.scheduledDay !== sunnahDay()) {
         await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
         return;
       }
@@ -315,10 +295,10 @@ export async function cacheCorpus<T>(
         await write("INSERT OR REPLACE INTO corpus_static_slots(slot,key) VALUES(?,?)", [staticSlot, key]);
       }
       await write("UPDATE corpus SET body=?,until=?,owner=NULL WHERE key=?",
-        [body, expires ?? Date.now() + corpusLifetime, key]);
+        [body, Math.min(expires ?? Infinity, Date.now() + (options?.lifetimeMs ?? corpusLifetime)), key]);
       if (validator) await write("INSERT INTO corpus_validators(key,etag) VALUES(?,?)", [key, validator.etag]);
-      await write("INSERT INTO corpus_retention(key,layer,saved,bytes,edit_driven) VALUES(?,?,?,?,?)",
-        [key, staticSlot ? "static" : layer, Date.now(), body.length, editsControlExpiry && !needsExpiry && tags.length > 0 && expires === undefined ? editDrivenPolicy : 0]);
+      await write("INSERT INTO corpus_retention(key,layer,saved,bytes) VALUES(?,?,?,?)",
+        [key, staticSlot ? "static" : layer, Date.now(), body.length]);
       await write("DELETE FROM corpus_candidates WHERE slot=? AND key=?", [slot, key]);
       if (previousUntil !== undefined) {
         await write("DELETE FROM corpus WHERE key=? AND until=? AND owner IS NULL", [previousKey, previousUntil]);
@@ -494,7 +474,7 @@ export async function trimCorpusToCapacity(db: CorpusStore, limit: number, write
         SELECT * FROM oldest_api UNION ALL SELECT * FROM oldest_html
       ), ranked AS (
         SELECT r.key,r.saved,r.bytes,CASE
-          WHEN c.revision<>s.generation OR (c.until<=? AND r.edit_driven<>${editDrivenPolicy}) THEN 0
+          WHEN c.revision<>s.generation OR c.until<=? THEN 0
           WHEN r.layer=? AND (? IS NULL OR r.saved<=?) THEN 1 ELSE 2 END AS priority
         FROM oldest r JOIN corpus c ON c.key=r.key JOIN reader_state s ON s.id=1
       ), victims AS (

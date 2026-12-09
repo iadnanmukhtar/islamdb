@@ -10,6 +10,7 @@ import { ReviewLauncher } from "../memorization/review-launcher";
 import reviewCore from "@hadithdb/quran-review-core";
 import { AyahMarker, positionAyahMenu } from "./ayah-marker";
 import { AyahDialog, type OpenAyahDialog } from "./ayah-dialog";
+import { QuranIconPicker } from "./quran-icon-picker";
 import { QuranAudioControls, useQuranAudio } from "./quran-study-audio";
 import { QuranShare } from "./quran-share";
 import { loadDrawerNavigation } from "./quran-navigation-data";
@@ -571,44 +572,27 @@ export function MushafPage(p: {
                 <Icon name="search" />
               </button>
               <Show when={!p.hideAudioControls && audioWords().length}>
-                <label
-                  class="quran-mushaf-translation-picker"
-                  title="Choose translation"
-                >
-                  <Icon name="translate" />
-                  <select
-                    aria-label="Choose translation"
-                    value={alias()}
-                    onFocus={loadChoices}
-                    onPointerEnter={loadChoices}
-                    onPointerDown={loadChoices}
-                    onChange={(e) => {
-                      sessionStorage.setItem(
-                        "islamdb-mushaf-translation",
-                        e.currentTarget.value,
-                      );
-                      window.dispatchEvent(
-                        new Event("islamdb-mushaf-translation"),
-                      );
-                    }}
+                <QuranIconPicker icon="translate" label="Choose translation" value={alias()}
+                  load={loadChoices} onChange={value => {
+                    sessionStorage.setItem("islamdb-mushaf-translation", value);
+                    window.dispatchEvent(new Event("islamdb-mushaf-translation"));
+                  }}>
+                  <Show
+                    when={choices()?.length}
+                    fallback={<option value={alias()}>{alias()}</option>}
                   >
-                    <Show
-                      when={choices()?.length}
-                      fallback={<option value={alias()}>{alias()}</option>}
-                    >
-                      <For each={choices()}>
-                        {(row) => (
-                          <option
-                            selected={row.alias === alias()}
-                            value={row.alias}
-                          >
-                            {row.shortName_en || row.name_en || row.alias}
-                          </option>
-                        )}
-                      </For>
-                    </Show>
-                  </select>
-                </label>
+                    <For each={choices()}>
+                      {(row) => (
+                        <option
+                          selected={row.alias === alias()}
+                          value={row.alias}
+                        >
+                          {row.shortName_en || row.name_en || row.alias}
+                        </option>
+                      )}
+                    </For>
+                  </Show>
+                </QuranIconPicker>
               </Show>
               <Show when={!p.hideAudioControls && audioWords().length}>
                 <QuranAudioControls

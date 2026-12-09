@@ -73,7 +73,7 @@ test("HTML returns and coalesces during publication, and an intervening edit fen
     void db.transaction(async () => held);
     edit = invalidateCorpusTags(dir, tags());
     return "before edit";
-  }, undefined, tags, false, false, undefined, {bytes: Buffer.byteLength, published: saved});
+  }, undefined, tags, false, undefined, {bytes: Buffer.byteLength, published: saved});
   try {
     assert.equal(await Promise.race([read, delay(1000, "blocked")]), "before edit");
     const shared = cacheCorpus(dir, key, async () => assert.fail("duplicate render"), undefined, tags);
@@ -100,7 +100,7 @@ test("a full background HTML byte budget makes the next owner wait for publicati
     ready();
     await finishSecond;
     return "second";
-  }, undefined, undefined, false, false, undefined, {bytes: Buffer.byteLength});
+  }, undefined, undefined, false, undefined, {bytes: Buffer.byteLength});
   await secondClaimed;
   let saved!: () => void;
   const published = new Promise<void>(resolve => { saved = resolve; });
@@ -108,7 +108,7 @@ test("a full background HTML byte budget makes the next owner wait for publicati
     const first = cacheCorpus(dir, ["html", "/one"], async () => {
       void db.transaction(async () => held);
       return "first";
-    }, undefined, undefined, false, false, undefined, {bytes: () => 16 * 1024 ** 2, published: saved});
+    }, undefined, undefined, false, undefined, {bytes: () => 16 * 1024 ** 2, published: saved});
     assert.equal(await Promise.race([first, delay(1000, "blocked")]), "first");
     finish();
     assert.equal(await Promise.race([second, delay(50, "waiting")]), "waiting");

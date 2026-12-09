@@ -546,7 +546,15 @@ export function CommunityWall(p: { memberHandle?: string }) {
     feedKey,
     async (key) => {
       try {
-        return await json(endpoint() + "?" + key.split("|")[0]);
+        const query = key.split("|")[0];
+        if (!blog()) return await json(endpoint() + "?" + query);
+        const page = await json("/blog/archive/cards?" + query);
+        if (!page.items.length) return page;
+        const ids = page.items.map((item: Row) => item.id).join(",");
+        const state = await json("/community/blog-feed-state?ids=" + ids);
+        const byId = new Map(state.items.map((entry: Row) => [String(entry.id), entry] as const));
+        return {...page, items: page.items.filter((item: Row) => byId.has(String(item.id))).map((item: Row) =>
+          Object.assign({}, item, byId.get(String(item.id))))};
       } catch (e) {
         return { error: (e as Error).message };
       }

@@ -24,7 +24,7 @@ test("Arabic reader, comparison, keyboard turns and offline reload", async ({
     .toBeTruthy();
   await page.waitForFunction(async () => {
     const d = await indexedDB.databases();
-    return d.some((x) => x.name === "islamdb-study");
+    return d.some((x) => x.name === "islamdb");
   });
   await expect(page.locator(".reader-passage .arabic")).toBeVisible();
   await context.setOffline(true);

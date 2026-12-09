@@ -1,3 +1,6 @@
+import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
+import shell from "../../../shared/cache-policy/reader-shell.json" with { type: "json" };
+import { createHash } from "node:crypto";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { queryRequest } from "../../slowQuery.js";
 import googleAuth from "../account/services/GoogleAuth.js";
@@ -7,7 +10,6 @@ import quranAyahMemorization from "../quran/services/QuranAyahMemorization.js";
 import { sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, pageOf, settings as appSettings } from "../../db.js";
-import { sendPublic } from "../../http/sendPublic.js";
 import { articles, importedArticleId } from "../community/articles.js";
 import { similarHadithCards } from "../hadith/hadith.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
@@ -21,6 +23,12 @@ import { reader } from "./reader.js";
 
 export const readerRoutes = Router();
 
+const shellRevision = createHash("sha256").update(JSON.stringify(shell)).digest("hex");
+readerRoutes.get("/reader/shell/:part", async (req, res) => {
+  if (!Object.hasOwn(shell, req.params.part)) throw new HttpError(404, "Unknown shell content");
+  const part = req.params.part as keyof typeof shell;
+  await sendCachedReader(res, ["shell", part], async () => shell[part], shellRevision);
+});
 readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) => {
   const { alias } = req.params;
   const book = typeof req.query.book === "string" ? req.query.book : undefined;
@@ -35,7 +43,7 @@ readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
 });
 readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
   await initialize();
-  res.set("Cache-Control", "no-store").json(await similarHadithCards(req.params.alias, req.params.num));
+  await sendCachedReader(res, ["similar-hadith", req.params.alias, req.params.num], () => similarHadithCards(req.params.alias, req.params.num));
 });
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
@@ -73,13 +81,9 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     (!parts.length || parts.join("/") === "quran") &&
     req.query.q !== undefined
   ) {
-    res.json(
-      await search(
-        req.query.q,
-        parts[0] === "quran" && !req.query.b && !req.query.tafsir && !req.query.corpus && !req.query.book ? { ...req.query, b: ["quran", "tafsir"] } : req.query,
-        page,
-      ),
-    );
+    const filters = parts[0] === "quran" && !req.query.b && !req.query.tafsir && !req.query.corpus && !req.query.book
+      ? { ...req.query, b: ["quran", "tafsir"] } : req.query;
+    await sendCachedReader(res, ["search", filters, page], () => search(req.query.q, filters, page));
     return;
   }
   if (parts.join("/") === "books" && req.query.type !== undefined) {
@@ -90,12 +94,14 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
       )
     )
       throw new HttpError(400, "Unknown collection");
-    await sendCachedReader(res, ["catalog", page, req.query.type], () => catalog(page, String(req.query.type)));
+    const data = await catalog(page, req.query.type);
+    setReaderPolicy(res, data.items.length ? "library" : "else");
+    sendPublic(res, data);
     return;
   }
   if (parts[0] === "blog" && parts.length <= 2) {
     if (!parts[1]) {
-      res.json(await articles(page));
+      await sendCachedReader(res, ["article-list", page], () => articles(page));
       return;
     }
     await initialize();
@@ -143,6 +149,6 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const responseVersion = parts[0] !== "quran" ? (parts[0]?.includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
     : parts[1] === "tafsir" ? "tafsir-arabic-english-v2" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown";
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));
-  else if (parts[0] === "index" && parts.length > 1) sendPublic(res, await build(), true);
+  else if (parts[0] === "index" && parts.length > 1) await sendCachedReader(res, ["index-page", parts, page, source], build, responseVersion);
   else await sendCachedReader(res, ["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion);
 });
