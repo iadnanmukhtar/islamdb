@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2026-12-08 · Reader cache policy v2 (`860b858`)
+
+Verified the running API and reader revision on the production host and checked nine public routes across HadithUnlocked and Quran. Ayah, passage, Mushaf page, hadith and daily Sunnah JSON returned the expected cache headers and HTTP 304 on conditional reads. Settings returned `no-store`. The rollout retired the previous policy’s reserved SQLite entries in batches before activation.
+
 ### Match the reciter picker to the Mushaf translation picker
 
 On Mushaf and Study, the headphones icon opens the same native dropdown used for Mushaf translations. The list shows the current reciter and respects disabled reciters. Verified both pages in Chrome at desktop and phone widths, including keyboard selection, preferred and disabled reciters, and changing the Mushaf translation.
