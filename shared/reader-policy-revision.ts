@@ -2,7 +2,7 @@ import { temporaryDurations } from "./reader-cache-policy.js";
 import { createHash } from "node:crypto";
 import policyFile from "./cache-policy/reader-cache-policy.json" with { type: "json" };
 
-if (policyFile.version !== 1) throw Error("Unsupported reader cache policy version");
+if (policyFile.version !== 2) throw Error("Unsupported reader cache policy version");
 
 type Rule = {content: string; policy: string; type?: string; payload?: string; count?: number};
 function retentionRule(key: string, rule: Rule) {

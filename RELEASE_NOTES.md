@@ -12,7 +12,7 @@ On first use, the reader migrates IndexedDB from `islamdb-study` to `islamdb` on
 
 ### Apply the reader cache policy by content
 
-Edit [the JSON policy](shared/cache-policy/reader-cache-policy.json) to change cache assignments. The API and reader import it directly. The shared shell, bookshelves, contents, Quran text, default translation and audio metadata use reserved JSON. The shared Sunnah rotates daily. Public article lists reserve the latest ten entries, and Blog interaction controls fetch current account state separately. Account data and editor reads bypass shared storage.
+Edit [the JSON policy](shared/cache-policy/reader-cache-policy.json) to change cache assignments. The API and reader import and validate version 2 of the policy directly. The shared shell, bookshelves, contents, Quran text, default translation and audio metadata use reserved JSON. The shared Sunnah rotates daily. Public article lists reserve the latest ten entries, and Blog interaction controls fetch current account state separately. Account data and editor reads bypass shared storage.
 
 IndexedDB now groups saved reader responses by the exact policy key in the `pages.contentPolicy` index. Existing version 5 offline entries gain their key on the next successful read or validation. Verified upgrades from native IndexedDB versions 40 and 50 to 60, retention of personal notes and reviews, and the Quran metadata key on stored responses.
 
