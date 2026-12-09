@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+## 2026-12-08 · Commentary reader cache optimizations (`c347cf3`)
+
+Verified the production API and reader running this revision. Mokhtasar 2:255 and Ibn Hajar on Bukhari 1 both returned HTTP 200 with commentary in HTML and JSON. Public HTML time to first byte measured 1.00 s and 2.03 s on initial cache misses, then 428 ms and 456 ms on confirmed hits, respectively.
+
+## 2026-12-08 · AdSense preview and commentary reader indexing (`c347cf3`)
+
 ### Preserve the Hadith library during AdSense page capture
 
-Google’s AdSense preview crawler now gets the server-rendered page without starting the interactive reader. Embedded copies without a reader URL also keep their original content. In the signed-in preview, the captured HTML already contained the client exception before Google added its example ads. Verified the crawler identity in production access logs and reproduced an invalid-base-URL exception by loading the production page into a blank browser document. Five local Chrome checks passed for crawler capture, both embedded document types and normal library navigation at phone and desktop widths. The reader TypeScript check passed.
+Google’s AdSense preview crawler now gets the server-rendered page without starting the interactive reader. Embedded copies without a reader URL also keep their original content. In the signed-in preview, the captured HTML already contained the client exception before Google added its example ads. Verified the crawler identity in production access logs and reproduced an invalid-base-URL exception by loading the production page into a blank browser document. Five local Chrome checks passed for crawler capture, both embedded document types and normal library navigation at phone and desktop widths. The reader TypeScript check passed. After deployment, refreshing the signed-in AdSense mobile preview showed the Hadith library, its book shelf and Google’s example in-page ad.
 
 ### Serve tafsir and Sharh passages from the Meilisearch reader index
 
