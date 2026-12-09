@@ -34,7 +34,7 @@ const maxBackgroundPages = 32;
 const maxBackgroundBytes = 16 * 1024 ** 2;
 let backgroundPages = 0;
 let backgroundBytes = 0;
-const builds = new Map<string, {edit: number; data: Promise<unknown>}>();
+const builds = new Map<string, {edit: number; data: Promise<unknown>; expiry: () => number | undefined}>();
 export function corpusKey(identity: unknown[], tagged: boolean) {
   return createHash("sha256").update(JSON.stringify(tagged ? ["tagged", ...identity] : identity)).digest("hex");
 }
@@ -92,7 +92,7 @@ export async function cacheCorpus<T>(
   reuseUntagged = false,
   trace?: CacheClaimTrace,
   backgroundHtml?: { bytes: (data: T) => number; published?: () => void; connected?: () => boolean },
-  options?: { validator?: { etag?: string }; staticSlot?: string; lifetimeMs?: number; scheduledDay?: number },
+  options?: { validator?: { etag?: string }; staticSlot?: string; lifetimeMs?: number; scheduledDay?: number; observeExpiry?: (until: number | undefined) => void },
 ): Promise<T> {
   const { validator, staticSlot } = options ?? {};
   function checkConnection() {
@@ -141,7 +141,10 @@ export async function cacheCorpus<T>(
             void registerLegacy(db, key, layer, entry.revision, entry.until)
               .catch(error => logFailure("Reader cache retention update failed", error));
           }
-          if (!staticSlot) recordUse(db, key);
+          if (!staticSlot) {
+            recordUse(db, key);
+            options?.observeExpiry?.(entry.until);
+          }
           metric?.("hit");
           return value;
         }
@@ -149,7 +152,10 @@ export async function cacheCorpus<T>(
         if (pending && (!dependencies || pending.edit === entry.edit)) {
           trace?.enter("sharedBuild");
           metric?.("coalesced");
-          return pending.data as Promise<T>;
+          return pending.data.then(value => {
+            options?.observeExpiry?.(pending.expiry());
+            return value as T;
+          });
         }
         trace?.enter("otherBuilder");
         await delay(100);
@@ -194,7 +200,7 @@ export async function cacheCorpus<T>(
   }
   renew();
   let expires: number | undefined;
-  let adoptedDependencies: Dependencies | undefined;
+  let resolvedDependencies: Dependencies | undefined;
   let previousKey: string | undefined;
   let previousUntil: number | undefined;
   const pending = Promise.resolve().then(async () => {
@@ -213,7 +219,7 @@ export async function cacheCorpus<T>(
           const changed = await db.read(`SELECT 1 FROM json_each(?) t
             JOIN corpus_edits e ON e.tag=t.value LIMIT 1`, [JSON.stringify(inputs.tags)]);
           if (!changed) {
-            adoptedDependencies = inputs;
+            resolvedDependencies = inputs;
             expires = previous.until;
             metric?.("hit");
             return value as T;
@@ -225,8 +231,16 @@ export async function cacheCorpus<T>(
     }
     metric?.("miss");
     return build();
+  }).then(data => {
+    if (!staticSlot && options?.observeExpiry) {
+      resolvedDependencies ??= describe(data);
+      expires = Math.min(expires ?? Infinity, resolvedDependencies.validUntil ?? Infinity,
+        Date.now() + (options.lifetimeMs ?? corpusLifetime));
+      options.observeExpiry(expires);
+    }
+    return data;
   });
-  builds.set(owner, { edit, data: pending });
+  builds.set(owner, { edit, data: pending, expiry: () => staticSlot ? undefined : expires });
   function releaseBuild() {
     clearTimeout(renewal);
     builds.delete(owner);
@@ -240,7 +254,7 @@ export async function cacheCorpus<T>(
     const json = JSON.stringify(data);
     if (validator) validator.etag = jsonETag(json);
     const body = await compress(json);
-    const {tags, validUntil} = adoptedDependencies ?? describe(data);
+    const {tags, validUntil} = resolvedDependencies ?? describe(data);
     if (validUntil !== undefined) expires = Math.min(expires ?? Infinity, validUntil);
     // Compress before taking the writer lock. Publish the dependencies and
     // bytes in one commit, conditional on still owning the current generation.

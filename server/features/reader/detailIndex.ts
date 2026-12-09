@@ -3,11 +3,12 @@ import { join } from "node:path";
 import { settings } from "../../db.js";
 import { openCorpus } from "../../http/corpusStore.js";
 import { corpusLifetime } from "../../http/corpusCache.js";
-import { queryRequest } from "../../slowQuery.js";
+import { limitReaderExpiry, queryRequest } from "../../slowQuery.js";
 import { readerBodyTags } from "../../../shared/reader-body-tags.js";
 import { indexName, searchClient } from "../search/client.js";
 
-type Part = "detail" | "similar" | "sharh" | "projection" | "membership" | "homeCard";
+type Part = "detail" | "similar" | "projection" | "membership" | "homeCard" |
+  "tafsir" | "tafsirMembers" | "verseMembers" | "sharh" | "sharhContext" | "sharhChoices" | "sharhSequence";
 type Revision = { token: string; generation: number; edit: number };
 type Entry = { id: string; revision: Revision; saved: number; tags: string[]; payload: string };
 const collection = indexName + "_hadith_reader_v1";
@@ -31,11 +32,11 @@ export async function readReaderIndex<T>(alias: string, num: string, part: Part,
     const doc = await index.getDocument(idFor(before.token, alias, num, part));
     if (!(doc.saved > Date.now() - corpusLifetime)) return;
     const now = await revision(doc.tags);
+    const checkEveryEdit = part === "projection" || part === "sharh" && !doc.tags.includes("reader:sharh-membership");
     if (now.token === doc.revision.token && now.generation === doc.revision.generation &&
-        (part === "projection" ? now.edit : now.changed) <= doc.revision.edit) {
+        (checkEveryEdit ? now.edit : now.changed) <= doc.revision.edit) {
       const payload = JSON.parse(doc.payload) as T;
-      const request = queryRequest.getStore();
-      if (request) request.indexedUntil = Math.min(request.indexedUntil ?? Infinity, doc.saved + corpusLifetime);
+      limitReaderExpiry(doc.saved + corpusLifetime);
       return payload;
     }
   } catch {
@@ -52,7 +53,9 @@ export async function publishReaderParts(alias: string, num: string, stamp: Revi
 
 function partDocuments(alias: string, num: string, stamp: Revision, parts: Partial<Record<Part, unknown>>) {
   return (Object.entries(parts) as [Part, unknown][]).map(([part, data]) => {
-    const tags = part === "projection" ? [] : part === "membership" ? ["reader:content-edit"] : readerBodyTags(data);
+    const tags = part === "projection" ? [] : part === "membership" ? ["reader:content-edit"] : readerBodyTags(data,
+      part === "tafsirMembers" ? ["tafsir-members"] : part === "verseMembers" ? ["verse-members"] : []);
+    if (part === "sharhChoices" || part === "sharhSequence") tags.push("reader:sharh-membership");
     if (part === "homeCard") tags.push("item:" + num);
     if (part === "similar") tags.push("item:" + (data as {parentId: number}).parentId);
     return { id: idFor(stamp.token, alias, num, part), revision: stamp, saved: Date.now(),
@@ -90,33 +93,38 @@ export async function prepareReaderIndex() {
 let writing = false;
 let retryWriteAfter = 0;
 let prepared = false;
-const builds = new Map<string, Promise<unknown>>();
+const builds = new Map<string, Promise<{data: unknown; until?: number}>>();
 export async function indexedReaderPart<T>(alias: string, num: string, part: Part,
-  load: () => Promise<T>, eligible: (data: T) => boolean = () => true) {
+  load: () => Promise<T>, eligible: (data: T) => boolean = () => true, buildVariant?: number) {
   const request = queryRequest.getStore();
   if (request?.freshReader || request?.flushKeys || request?.skipReaderIndex) return load();
-  const stamp = await revision().catch(() => undefined);
+  const stamp = request?.prebuildReaderIndex ? await revision() : await revision().catch(() => undefined);
   if (!stamp) return load();
   const hit = await readReaderIndex<T>(alias, num, part, stamp);
   if (hit !== undefined) return hit;
 
   // Requests that start after an edit must never join a pre-edit build.
-  const key = JSON.stringify([stamp.token, stamp.generation, stamp.edit, alias, num, part]);
-  const pending = builds.get(key);
-  if (pending) return pending as Promise<T>;
-  const build = load();
-  builds.set(key, build);
-  let data: T;
-  try {
-    data = await build;
-  } finally {
-    builds.delete(key);
+  // A prebuild must await publication. A normal reader only waits for the data.
+  const key = JSON.stringify([stamp.token, stamp.generation, stamp.edit, alias, num, part, buildVariant, !!request?.prebuildReaderIndex]);
+  let pending = builds.get(key);
+  if (!pending) {
+    const context = {...request, url:request?.url ?? null, prebuildReaderIndex:false,
+      readerCache:request && (request.readerCache ??= [])};
+    pending = queryRequest.run(context, async () => {
+      const data = await load();
+      if (eligible(data)) {
+        const docs = partDocuments(alias, num, stamp, { [part]: data });
+        if (context.indexedUntil !== undefined) docs[0].saved = Math.min(docs[0].saved, context.indexedUntil - corpusLifetime);
+        if (request?.prebuildReaderIndex) await writeDocuments(docs);
+        else enqueue(() => writeDocuments(docs));
+      }
+      return {data, until:context.indexedUntil};
+    }).finally(() => builds.delete(key));
+    builds.set(key, pending);
   }
-  if (eligible(data)) {
-    const docs = partDocuments(alias, num, stamp, { [part]: data });
-    enqueue(() => writeDocuments(docs));
-  }
-  return data;
+  const result = await pending;
+  limitReaderExpiry(result.until, request);
+  return result.data as T;
 }
 
 const pendingWrites: (() => Promise<void>)[] = [];
@@ -159,7 +167,7 @@ export async function indexedReaderRows<T>(view: string, ids: string[], load: (i
       if (!id || !(doc.saved > Date.now() - corpusLifetime) || now.token !== doc.revision.token ||
           now.generation !== doc.revision.generation || now.edit !== doc.revision.edit) continue;
       found.set(id, JSON.parse(doc.payload));
-      if (request) request.indexedUntil = Math.min(request.indexedUntil ?? Infinity, doc.saved + corpusLifetime);
+      limitReaderExpiry(doc.saved + corpusLifetime, request);
     }
   } catch { /* Hydrate missing rows in one SQL query. */ }
   const missing = [...keys.values()].filter(id => !found.has(id));

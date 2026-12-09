@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Preserve the Hadith library during AdSense page capture
+
+Google’s AdSense preview crawler now gets the server-rendered page without starting the interactive reader. Embedded copies without a reader URL also keep their original content. In the signed-in preview, the captured HTML already contained the client exception before Google added its example ads. Verified the crawler identity in production access logs and reproduced an invalid-base-URL exception by loading the production page into a blank browser document. Five local Chrome checks passed for crawler capture, both embedded document types and normal library navigation at phone and desktop widths. The reader TypeScript check passed.
+
+### Serve tafsir and Sharh passages from the Meilisearch reader index
+
+Local tafsir pages share one document for the single-ayah and authored-range forms of a passage starting at the same ayah. A passage can survive unrelated edits, and incomplete search batches fetch only the missing tafsir or verse rows from MySQL. Sharh passages share heading context, commentary choices and navigation sequences. Operators can prebuild individual passages, a book or all local works of either type with `index:commentary-reader`.
+
+Verified seven HTTP requests against an isolated Meilisearch instance after catalog initialization. Four tafsir requests dropped from seven MySQL calls each to zero. Three Sharh requests, including heading and narration commentary, dropped from five each to zero. All seven JSON payloads matched the authoritative reader. Verified edit invalidation, invalid-range rejection, Sharh pagination, partial index batches and MySQL fallback with Meilisearch unavailable.
+
+Sharh edits now evict affected outlines and contents from browser storage as well as the server cache. Temporary data reused from SQLite or an in-flight Meilisearch reader build carries its original expiry into the enclosing response. A tafsir request for an uncovered ayah builds its requested verse range once. Verified both Sharh edit types against Chrome IndexedDB, distinct overlapping Qurtubi requests without commentary, and expiry propagation across concurrent reads. All 65 server tests, the server build and the client type check passed.
+
+### Reduce repeated work when opening a tafsir passage
+
+For tafsir works stored in IslamDB, the reader uses one ordered chapter list to load the commentary, find the first ayah, and build both navigation links. With an empty local cache, five passages from Qurtubi, Mokhtasar and Ibn Kathir each used five cache lookups, down from seven or eight. Their full JSON responses matched byte for byte, including navigation at the opening invocation and the end of the Quran. All 64 server tests and the server TypeScript check passed.
+
 ## 2026-12-08 · Reader cache policy v2 (`860b858`)
 
 Verified the running API and reader revision on the production host and checked nine public routes across HadithUnlocked and Quran. Ayah, passage, Mushaf page, hadith and daily Sunnah JSON returned the expected cache headers and HTTP 304 on conditional reads. Settings returned `no-store`. The rollout retired the previous policy’s reserved SQLite entries in batches before activation.

@@ -437,19 +437,45 @@ test("an empty Sunnah response leaves the daily trigger hidden", async ({page}) 
   await expect(page.locator("#sunnah-dialog")).toBeHidden();
 });
 
-test("AdSense srcdoc preview keeps the rendered Hadith library", async ({ page }) => {
-  await page.route("**/adsbygoogle.js*", route =>
-    route.fulfill({ contentType: "text/javascript", body: "" }));
-  const response = await page.goto("/");
-  const html = await response!.text();
-  await page.evaluate(markup => new Promise<void>(resolve => {
-    const preview = document.createElement("iframe");
-    preview.title = "AdSense preview";
-    preview.onload = () => resolve();
-    preview.srcdoc = markup;
-    document.body.append(preview);
-  }), html);
-  const preview = page.frameLocator('iframe[title="AdSense preview"]');
-  await expect(preview.getByRole("heading", { name: "Hadith library" })).toBeVisible();
-  await expect(preview.locator("head script[src*='adsbygoogle.js']")).toHaveCount(1);
+for (const documentType of ["blank", "srcdoc"] as const) {
+  test(`AdSense ${documentType} preview keeps the rendered Hadith library`, async ({ page }) => {
+    await page.route("**/adsbygoogle.js*", route =>
+      route.fulfill({ contentType: "text/javascript", body: "" }));
+    const response = await page.goto("/");
+    const html = await response!.text();
+    await page.evaluate(({ html, documentType }) => new Promise<void>(resolve => {
+      const preview = document.createElement("iframe");
+      preview.title = "AdSense preview";
+      if (documentType === "srcdoc") {
+        preview.onload = () => resolve();
+        preview.srcdoc = html;
+        document.body.append(preview);
+      } else {
+        document.body.append(preview);
+        const copy = preview.contentDocument!;
+        copy.open();
+        preview.onload = () => resolve();
+        copy.write(html);
+        copy.close();
+      }
+    }), {html, documentType});
+    const preview = page.frameLocator('iframe[title="AdSense preview"]');
+    await expect(preview.getByRole("heading", { name: "Hadith library" })).toBeVisible();
+    await expect(preview.locator("head script[src*='adsbygoogle.js']")).toHaveCount(1);
+  });
+}
+
+test.describe("AdSense page capture", () => {
+  test.use({userAgent: "Mozilla/5.0 (compatible; GoogleAdSenseInfeed) Chrome/158.0.0.0"});
+
+  test("keeps the server-rendered homepage before Google copies it", async ({page}) => {
+    await page.route("**/adsbygoogle.js*", route =>
+      route.fulfill({contentType: "text/javascript", body: ""}));
+    await page.addInitScript(() => localStorage.setItem("islamdb_edit_mode", "0"));
+    await page.goto("/", {waitUntil: "load"});
+    await expect(page.getByRole("heading", {name: "Hadith library"})).toBeVisible();
+    await expect(page.locator("head script[src*='adsbygoogle.js']")).toHaveCount(1);
+    // Preference migration runs at reader startup, which should be skipped for capture.
+    expect(await page.evaluate(() => localStorage.getItem("islamdb_edit_mode"))).toBe("0");
+  });
 });

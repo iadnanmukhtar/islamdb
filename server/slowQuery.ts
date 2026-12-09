@@ -3,8 +3,12 @@ import { createHash } from "node:crypto";
 import { tracingChannel } from "node:diagnostics_channel";
 import { settings } from "../scripts/config.js";
 
-type QueryRequest = { url: string | null; apiUrl?: string; freshReader?: boolean; skipReaderIndex?: boolean; indexedUntil?: number; tafsirRead?: boolean; readerCache?: string[]; flushKeys?: Set<string> };
+type QueryRequest = { url: string | null; apiUrl?: string; freshReader?: boolean; prebuildReaderIndex?: boolean; skipReaderIndex?: boolean; indexedUntil?: number; tafsirRead?: boolean; readerCache?: string[]; flushKeys?: Set<string> };
 export const queryRequest = new AsyncLocalStorage<QueryRequest>();
+
+export function limitReaderExpiry(until: number | undefined, request = queryRequest.getStore()) {
+  if (request && until !== undefined) request.indexedUntil = Math.min(request.indexedUntil ?? Infinity, until);
+}
 
 export function logSlowQuery(start: number, failed: boolean, describe: () => object, request: QueryRequest | null = queryRequest.getStore() ?? null) {
   const thresholdMs = settings.logging.emitSlowQuery;

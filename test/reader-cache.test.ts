@@ -318,13 +318,36 @@ test("JSON assigns Study and share pagination, shell data, article lists and tem
 
 test("source edits invalidate derived reader responses and unconstrained heading variants stay temporary", async () => {
   const {readerContent} = await import("../shared/reader-content.js");
-  const {readerResponseTags} = await import("../shared/reader-body-tags.js");
+  const {contentEditTags, readerResponseTags} = await import("../shared/reader-body-tags.js");
   assert.equal(readerContent(["hadith-outline", "bukhari", "children"]), "table_of_contents");
   assert.equal(readerContent(["canonical-reader-outline", "bukhari", "unrecognized"]), "else");
   assert.ok(readerResponseTags("/reader/quran/script/warsh?refs=1:1", {}).includes("reader:content-edit"));
+  for (const path of ["/reader/sharh/work/outline?book=bukhari", "/pages/sharh/work"]) {
+    const dependencies = readerResponseTags(path, {});
+    for (const source of ["headingSharh:7", "sharh:8"])
+      assert.ok(contentEditTags([source]).some(tag => dependencies.includes(tag)));
+    assert.ok(!contentEditTags(["item:7"]).some(tag => dependencies.includes(tag)));
+  }
   assert.deepEqual(readerResponseTags("/sunnah", {id:"42"}), ["virtual:42", "reader:content-edit"]);
   assert.deepEqual(readerResponseTags("/library/articles", {articles: []}), ["community:articles"]);
   assert.deepEqual(readerResponseTags("/blog/archive/cards?offset=0", {items: []}), ["community:articles"]);
   assert.deepEqual(readerResponseTags("/pages/books?type=hadith", {items: []}), ["reader:content-edit"]);
   assert.deepEqual(readerResponseTags("/reader/shell/menu", []), []);
+});
+
+
+test("temporary SQLite hits carry their source expiry into a new reader request", async t => {
+  const {queryRequest} = await import("../server/slowQuery.js");
+  const previous = settings.publication.stateDir;
+  const directory = await mkdtemp(join(tmpdir(), "reader-expiry-"));
+  settings.publication.stateDir = directory;
+  t.after(async () => {
+    settings.publication.stateDir = previous;
+    await rm(directory, {recursive:true, force:true});
+  });
+  const until = Date.now() + 30_000;
+  await queryRequest.run({url:null, indexedUntil:until}, () => cachedReader(["tafsir-members", 1, 2], async () => []));
+  const later = {url:null, indexedUntil:undefined as number | undefined};
+  await queryRequest.run(later, () => cachedReader(["tafsir-members", 1, 2], async () => assert.fail("expected a hit")));
+  assert.equal(later.indexedUntil, until);
 });

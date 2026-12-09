@@ -3,7 +3,7 @@ import { cachedReader } from "../../http/readerCache.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 import { book } from "../library/books.js";
-import { commentaryChapter, indexedPassageRows, verseChapter } from "./indexedPassages.js";
+import { commentaryChapter, indexedPassageRows, missingPassageFilter, verseChapter } from "./indexedPassages.js";
 import { verseFields } from "../reader/fields.js";
 
 const passageFields =
@@ -69,10 +69,10 @@ export async function passage(
     if (selected) {
       const members = (await commentaryChapter(selected.id, +s)).filter(row => row.first <= +end && row.last >= +start);
       const slice = members.slice(page.offset, page.offset + page.size);
-      const passages = await indexedPassageRows("commentary", slice, () => rows(
-        `SELECT ${passageFields} FROM hadiths_commentary c WHERE c.bookId=? AND c.surah=? AND c.ayahFrom<=? AND c.ayahTo>=?
-         ORDER BY c.ayahFrom,c.passageNum,c.id LIMIT ${page.size} OFFSET ${page.offset}`,
-        [selected.id, s, end, start]));
+      const passages = await indexedPassageRows("commentary", slice, missing => rows(
+        `SELECT ${passageFields} FROM hadiths_commentary c WHERE c.bookId=? AND c.surah=? AND c.ayahFrom<=? AND c.ayahTo>=?${missingPassageFilter("c.id", missing)}
+         ORDER BY c.ayahFrom,c.passageNum,c.id LIMIT ${page.size} OFFSET ${missing ? 0 : page.offset}`,
+        [selected.id, s, end, start, ...(missing ?? [])]));
       const {alias,lang,shortName_en,name_en,authorShortName_en} = selected;
       const items = passages.map(({lastmod, ...row}) => ({...row,alias,lang,shortName_en,name_en,authorShortName_en}));
       return {book:selected,items,nextOffset:page.offset+page.size<members.length ? page.offset+page.size : null};
@@ -87,9 +87,10 @@ export async function passage(
     return { book: selected, ...result };
   }
   const members = (await verseChapter(+s)).filter(row => row.first >= +start && row.first <= +end);
-  const items = await indexedPassageRows("record", members.slice(page.offset,page.offset+page.size), () => rows(
+  const items = await indexedPassageRows("record", members.slice(page.offset,page.offset+page.size), missing => rows(
     `SELECT ${verseFields} FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
-    AND h.numInChapter BETWEEN ? AND ? ORDER BY h.numInChapter,h.ordinal,h.id LIMIT ${page.size} OFFSET ${page.offset}`,
-    [s,start,end]));
+    AND h.numInChapter BETWEEN ? AND ?${missingPassageFilter("h.id", missing)} ORDER BY h.numInChapter,h.ordinal,h.id
+    LIMIT ${page.size} OFFSET ${missing ? 0 : page.offset}`,
+    [s,start,end, ...(missing ?? [])]));
   return {items,nextOffset:page.offset+page.size<members.length ? page.offset+page.size : null,lastAyah};
 }

@@ -181,7 +181,9 @@ For local development, open the reader on port 3006. The frontend proxies API ca
 
 ### Reindexing Meilisearch content
 
-Public Quran verse, selected translation, and local tafsir readers use complete Meilisearch records on a disk-cache miss. A chapter membership list on disk verifies row order, coverage, and content checksums. The first request for a chapter builds that list from SQL. Missing or stale index documents fall back to MySQL. Existing indexes acquire reader records through a full search sync or targeted backfills. For example, after deploying the reader, run `npm run reindex:search -- --source record --book quran` and `npm run reindex:search -- --source commentary --book mokhtasar` to populate those two works.
+Public Quran verse, selected translation, and local tafsir readers use complete Meilisearch records on a disk-cache miss. A chapter membership list on disk verifies row order, coverage, and content checksums. Chapter lists can also be reused from Meilisearch before falling back to SQL. Missing or stale index documents fall back to MySQL. Existing indexes acquire reader records through a full search sync or targeted backfills. For example, after deploying the reader, run `npm run reindex:search -- --source record --book quran` and `npm run reindex:search -- --source commentary --book mokhtasar` to populate those two works.
+
+Local tafsir and Sharh passages populate the reader index on demand. To warm a work ahead of traffic, use `npm run index:commentary-reader -- tafsir --book mokhtasar` or `npm run index:commentary-reader -- sharh --book mukhtar`. Each command also accepts individual passage paths or `--all` for all eligible works of that type. Run it with the same publication state directory and Meilisearch settings as the API. Reruns reuse valid documents and process one passage at a time.
 
 Run `npm run reindex:search` to refresh the last seven days of timestamped SQL changes in the configured live index. The command uses the same documents and visibility rules as the full rebuild and waits for Meilisearch to finish each batch.
 

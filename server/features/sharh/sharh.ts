@@ -71,18 +71,22 @@ async function loadSharhPassage(alias: string, heading: boolean, params: string[
   const kind = heading ? "heading" : "hadith";
   const parent = { id: entry.parentId, book_alias: entry.parentBook, num: entry.parentNumber };
   const [context, choices, navigation] = await Promise.all([
-    rows(`SELECT ${headingFields}, b.alias sourceAlias,b.shortName_en sourceName
+    indexedReaderPart("sharh-context", String(entry.tocId), "sharhContext", async () => {
+      const headings = await rows(`SELECT ${headingFields}, b.alias sourceAlias,b.shortName_en sourceName
       FROM toc h JOIN toc t ON t.bookId=h.bookId AND t.h1=h.h1
         AND (t.level=1 OR (t.level=2 AND h.level>=2 AND t.h2=h.h2) OR t.id=h.id)
-      JOIN books b ON b.id=t.bookId WHERE h.id=? ORDER BY t.level`, [entry.tocId]),
-    works.availableBooks({owner: parent, kind}),
+      JOIN books b ON b.id=t.bookId WHERE h.id=? ORDER BY t.level`, [entry.tocId]);
+      for (const row of headings) renderPassageFields(row, ["intro"]);
+      return headings;
+    }),
+    indexedReaderPart("sharh-choices:" + kind, String(parent.id), "sharhChoices",
+      async () => (await works.availableBooks({owner: parent, kind})).map((b: Record<string, any>) => ({
+        alias:b.alias, label:b.choiceLabel, href:b.url, author:b.author_en, authorAr:b.author, arabic:b.shortName,
+      }))),
     works.readerNavigation({book: owner, owner: parent, entry, kind}),
   ]);
   for (const row of items) renderPassageFields(row, ["text"]);
-  for (const row of context) renderPassageFields(row, ["intro"]);
-  return { book: owner, items, kind, context, navigation,
-    choices: choices.map((b: Record<string, any>) => ({alias: b.alias, label: b.choiceLabel, href: b.url, author: b.author_en, authorAr: b.author, arabic: b.shortName})),
-  };
+  return { book: owner, items, kind, context, navigation, choices };
 }
 
 async function sharhContents(alias: string, page: Page, sourceBook?: string) {

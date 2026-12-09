@@ -32,7 +32,7 @@ readerRoutes.get("/reader/shell/:part", async (req, res) => {
 readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) => {
   const { alias } = req.params;
   const book = typeof req.query.book === "string" ? req.query.book : undefined;
-  await sendCachedReader(res, ["sharh-outline", alias, book], () => sharhOutline(alias, book));
+  await sendCachedReader(res, ["sharh-outline", alias, book], () => sharhOutline(alias, book), "sharh-membership-v2");
 });
 readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) => {
   const { alias, chapter } = req.params;
@@ -146,7 +146,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const deferSimilar = parts.length === 1 && parts[0].includes(":") && req.query.similar === "defer";
   const build = () => reader(parts, page, source, deferSimilar);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
-  const responseVersion = parts[0] !== "quran" ? (parts[0]?.includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
+  const responseVersion = parts[0] === "sharh" ? "sharh-membership-v2" : parts[0] !== "quran" ? (parts[0]?.includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
     : parts[1] === "tafsir" ? "tafsir-arabic-english-v2" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown";
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));
   else if (parts[0] === "index" && parts.length > 1) await sendCachedReader(res, ["index-page", parts, page, source], build, responseVersion);

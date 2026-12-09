@@ -1,5 +1,5 @@
 import { indexedReaderPart } from "../reader/detailIndex.js";
-import { commentaryChapter, indexedPassageRows, verseChapter } from "./indexedPassages.js";
+import { commentaryChapter, indexedPassageRows, missingPassageFilter, verseChapter } from "./indexedPassages.js";
 import { cachedReader } from "../../http/readerCache.js";
 import tafsirModule from "./services/Tafsir.js";
 import commentaryHeadings from "./services/CommentaryHeadings.js";
@@ -19,10 +19,14 @@ export async function tafsirPassage(
   await initialize();
   const work = await tafsirModule.resolveTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
-  const load = () => loadPassage(work, surah, ayah, requestedEnd);
-  return work.source === "local"
-    ? indexedReaderPart("tafsir:" + work.alias, JSON.stringify([surah, ayah, requestedEnd]), "projection", load)
-    : load();
+  if (work.source !== "local") return loadPassage(work, surah, ayah, requestedEnd);
+  if (requestedEnd < ayah) throw new HttpError(416, "Ayah outside surah");
+  // For an authored passage the rows covering its first requested ayah determine
+  // the complete range. Only an uncovered ayah uses the caller's requested end.
+  const passage = await indexedReaderPart("tafsir:" + work.alias, surah + ":" + ayah, "tafsir",
+    () => loadPassage(work, surah, ayah, requestedEnd), data => data.items.length > 0, requestedEnd);
+  if (requestedEnd > passage.chapter.surah_ayahs) throw new HttpError(416, "Ayah outside surah");
+  return passage;
 }
 
 async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirModule.resolveTafsir>>>, surah: number, ayah: number, requestedEnd: number) {
@@ -37,15 +41,15 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
   )
     throw new HttpError(416, "Ayah outside surah");
 
-  const local = work.source === "local";
+  const members = work.source === "local" ? await commentaryChapter(work.id, surah) : undefined;
   let items: RecordData[];
-  if (local) {
-    const members = await commentaryChapter(work.id, surah);
-    items = await indexedPassageRows("commentary", members.filter(row => row.first <= ayah && row.last >= ayah), () => rows(
+  if (members) {
+    items = await indexedPassageRows("commentary", members.filter(row => row.first <= ayah && row.last >= ayah), missing => rows(
       `SELECT id,lastmod,surah,ayahFrom,ayahTo,passageNum,text,text_en,footnotes,footnotes_en
       FROM hadiths_commentary WHERE bookId=? AND surah=? AND ayahFrom<=? AND ayahTo>=?
+      ${missingPassageFilter("id", missing)}
       ORDER BY ayahFrom,passageNum,id`,
-      [work.id, surah, ayah, ayah],
+      [work.id, surah, ayah, ayah, ...(missing ?? [])],
     ));
     for (const entry of items) {
       delete entry.text_ur;
@@ -96,6 +100,7 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
     (await commentaryHeadings.introductionArticles(work.id))
       .filter((r: RecordData) => r.intro?.trim() || r.intro_en?.trim())
       .map((r: RecordData) => ({ h2: Number(r.h2), title: r.title_en || r.title })),
+    "introduction-membership-v2",
   );
   const introductionHref = introductions.length ? base + "/introduction" : undefined;
   async function adjacent(direction: number) {
@@ -107,27 +112,22 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
         direction,
         introductionHref,
         work,
-      ) || (await tafsir.adjacentPassage(work, range, direction, ref));
+      ) || (await tafsir.adjacentPassage(work, range, direction, ref, members));
     return (
       target &&
       (("href" in target && target.href) ||
         tafsir.passageUrl(work, target.surah, target.ayah, target.endAyah))
     );
   }
-  const [prev, next, first, verses, nearby] = await Promise.all([
+  const [prev, next, verses, nearby] = await Promise.all([
     adjacent(-1),
     adjacent(1),
-    local
-      ? cachedReader(["tafsir-first-ayah", work.id, surah], () => rows(
-          "SELECT MIN(ayahFrom) first FROM hadiths_commentary WHERE bookId=? AND surah=?",
-          [work.id, surah],
-        ).then((r) => r[0].first))
-      : 1,
     verseChapter(surah).then(members => indexedPassageRows("record",
-      members.filter(row => row.first >= start && row.first <= end), () => rows(
+      members.filter(row => row.first >= start && row.first <= end), missing => rows(
       `SELECT ${verseFields} FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
-      AND h.numInChapter BETWEEN ? AND ? ORDER BY h.numInChapter,h.ordinal,h.id`,
-      [surah, start, end],
+      AND h.numInChapter BETWEEN ? AND ? ${missingPassageFilter("h.id", missing)}
+      ORDER BY h.numInChapter,h.ordinal,h.id`,
+      [surah, start, end, ...(missing ?? [])],
     ))),
     cachedReader(["tafsir-nearby-chapters", surah], () => rows(
       `SELECT t.h1,t.title_en,t.title FROM toc t JOIN books b ON b.id=t.bookId
@@ -139,6 +139,8 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
     const h = nearby.find((row:RecordData) => Number(row.h1) === n);
     return h && { ...h, path: base + "/" + n };
   };
+  // commentaryChapter is ordered by ayahFrom, including the invocation at zero.
+  const first = members ? members[0]?.first ?? null : 1;
   const intro =
     Number(first) === start
       ? await commentaryHeadings.chapter(work.id, surah)

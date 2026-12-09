@@ -232,6 +232,11 @@ test("indexed reader rows retain SQL order and fall back for an incomplete or st
   assert.equal(sql, 0);
   documents[0].readerStamp = "outdated";
   await read();
+  const hydrated = await indexedPassageRows("commentary", members, async missing => {
+    assert.deepEqual(missing, ["3"]);
+    return [{id:"3", text_ur:"fresh"}];
+  });
+  assert.deepEqual(hydrated, [{id:"17", text_ur:"متن"}, {id:"3", text_ur:"fresh"}]);
   documents.pop();
   await read();
   assert.equal(sql, 2);

@@ -74,16 +74,20 @@ test("concurrent card misses share SQL within one revision and retry failed buil
   const blocked = new Promise<string>(resolve => { release = resolve; });
   let loads = 0;
   const read = (load: () => Promise<string>) => indexedReaderPart("sample", "7", "similar", load, () => false);
-  const burst = Array.from({length:total}, () => read(() => {
+  const until = Date.now() + 10_000;
+  const contexts = Array.from({length:total}, () => ({url:null, indexedUntil: undefined as number | undefined}));
+  const burst = contexts.map(context => queryRequest.run(context, () => read(() => {
+    queryRequest.getStore()!.indexedUntil = until;
     loads++;
     return blocked;
-  }));
+  })));
   await allLookups;
   await flushReaderTags(["item:7"]);
   assert.equal(await read(async () => "edited"), "edited");
   release("original");
   assert.deepEqual(await Promise.all(burst), Array(total).fill("original"));
   assert.equal(loads, 1);
+  assert.ok(contexts.every(context => context.indexedUntil === until));
   await assert.rejects(read(async () => { throw Error("database unavailable"); }), /database unavailable/);
   assert.equal(await read(async () => "recovered"), "recovered");
 });

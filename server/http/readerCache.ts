@@ -5,10 +5,10 @@ import type { Response } from "express";
 import { logFailure } from "../logFailure.js";
 import { publicHeaders, sendPublic, setReaderPolicy } from "./sendPublic.js";
 import { openCorpus } from "./corpusStore.js";
-import { readerBodyTags } from "../../shared/reader-body-tags.js";
+import { contentEditTags, readerBodyTags } from "../../shared/reader-body-tags.js";
 import { join } from "node:path";
 import { settings } from "../../scripts/config.js";
-import { queryRequest } from "../slowQuery.js";
+import { limitReaderExpiry, queryRequest } from "../slowQuery.js";
 import { cacheCorpus, corpusKey, currentCorpusETag, invalidateCorpusTags, invalidateCorpus } from "./corpusCache.js";
 
 const directory = () => join(settings.publication.stateDir, "cache");
@@ -44,12 +44,6 @@ export async function pendingGradeDocuments(ids: string[]): Promise<Set<string>>
   const row = await (await openCorpus(directory())).read<{ids:string}>(`SELECT json_group_array(value) AS ids
     FROM json_each(?) WHERE EXISTS (SELECT 1 FROM reader_grade_jobs WHERE document=value)`, [JSON.stringify(ids)]);
   return new Set(JSON.parse(row!.ids));
-}
-
-function contentEditTags(tags: string[]) {
-  if (!tags.length) return [];
-  // A previously blank introduction can enter a book’s TOC after a heading edit.
-  return [...tags, "reader:content-edit", ...(tags.some(tag => tag.startsWith("heading:")) ? ["reader:introductions"] : [])];
 }
 
 export function flushReaderTags(tags: string[]) {
@@ -120,7 +114,7 @@ export function cachedReader<T>(
     },
     data => ({ tags: readerBodyTags(data, identity), validUntil: request?.indexedUntil }),
     true,
-    undefined, undefined, { ...options, lifetimeMs: serverLifetime(content), scheduledDay: identity[0] === "sunnah-day" ? Number(identity[1]) : undefined, staticSlot },
+    undefined, undefined, { ...options, observeExpiry: request && (until => limitReaderExpiry(until, request)), lifetimeMs: serverLifetime(content), scheduledDay: identity[0] === "sunnah-day" ? Number(identity[1]) : undefined, staticSlot },
   );
 }
 export function cachedSharhSequence<T>(
@@ -128,5 +122,5 @@ export function cachedSharhSequence<T>(
   build: () => Promise<T>,
 ): Promise<T> {
   if (!Number.isSafeInteger(bookId) || bookId < 1) return build();
-  return cachedReader(["sharh-sequence", bookId], build);
+  return cachedReader(["sharh-sequence", bookId], build, "sharh-membership-v2");
 }

@@ -1,8 +1,20 @@
+export function contentEditTags(tags: readonly string[]) {
+  if (!tags.length) return [];
+  const result = [...tags, "reader:content-edit"];
+  // A previously blank introduction or commentary can enter its navigation after an edit.
+  if (tags.some(tag => tag.startsWith("heading:"))) result.push("reader:introductions");
+  if (tags.some(tag => /^(?:sharh|headingSharh):/.test(tag))) result.push("reader:sharh-membership");
+  return result;
+}
+
 // Identify the source rows whose editable text is embedded in a public reader payload.
 // Link-only outlines and navigation entries do not depend on the destination's body.
 export function readerBodyTags(data: unknown, identity: unknown[] = []): string[] {
   const tags = new Set<string>();
   const kind = String(identity[0]);
+  if (kind === "sharh-sequence" || kind === "sharh-outline" || kind === "page" && Array.isArray(identity[1]) && identity[1][0] === "sharh")
+    tags.add("reader:sharh-membership");
+  if (kind === "tafsir-introductions") tags.add("reader:introductions");
   const searches = ["search", "search-results", "autocomplete", "suggestions", "search-control"];
   if (["latest-articles", "article-list", "blog-archive", "publication-feed", "sitemap", ...searches].includes(kind)) tags.add("community:articles");
   if (["sitemap", "book", "catalog-rows", "publication-feed", "similar-hadith", ...searches].includes(kind)) tags.add("reader:content-edit");
@@ -21,6 +33,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       return;
     }
     const row = value as Record<string, unknown>;
+    if ((row.kind === "heading" || row.kind === "hadith") && Array.isArray(row.choices)) tags.add("reader:sharh-membership");
     if ("body" in row || "body_en" in row) add("item", row.id);
     if ("note" in row || "note_en" in row) add("virtual", row.virtualId);
     if ("intro" in row || "intro_en" in row) add("heading", row.id);
@@ -47,6 +60,8 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
 // Composite HTTP responses omit internal row IDs or wrap several cached sources.
 export function readerResponseTags(path: string, data: unknown) {
   const name = path.split("?")[0];
+  if (/^\/reader\/sharh\/[^/]+\/outline$/.test(name)) return readerBodyTags(data, ["sharh-outline"]);
+  if (name.startsWith("/pages/sharh/")) return readerBodyTags(data, ["page", ["sharh"]]);
   if (name === "/library/articles") return readerBodyTags(data, ["latest-articles"]);
   if (name === "/blog/archive/cards") return readerBodyTags(data, ["blog-archive"]);
   if (name === "/pages/books") return readerBodyTags(data, ["catalog-rows"]);

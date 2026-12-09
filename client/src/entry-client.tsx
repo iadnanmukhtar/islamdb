@@ -47,7 +47,7 @@ function startReader() {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
 }
 
-// AdSense displays a copy of the server-rendered page in a srcdoc frame.
-// That document has no reader route for the client router to hydrate.
-const isPreviewDocument = location.protocol === "about:" && location.pathname === "srcdoc";
-if (!isPreviewDocument) startReader();
+// AdSense captures the rendered HTML before displaying its script-free copy.
+// Its capture browser and embedded copies only need the server-rendered reader.
+const hasReaderUrl = location.protocol === "https:" || location.protocol === "http:";
+if (hasReaderUrl && !navigator.userAgent.includes("GoogleAdSenseInfeed")) startReader();
