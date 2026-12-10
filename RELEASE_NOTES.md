@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-Cold reader requests now collect background Meilisearch writes for one second and submit queued reader parts and row projections together. This reduces indexing tasks during bursts while readers receive their data immediately after the source load. Explicit prebuilds still wait for indexing to finish. Verified locally that three concurrent cold reads returned their reports and published one three-document task, alongside the reader index validity and commentary tests.
-
-Opening a reader page from search can return its data while the SQLite cache writer is backed up. Cold page and search requests can load from the source, with up to four extra loads per process. Completed responses can publish to the cache in the background within the existing memory budget. Verified locally with a blocked writer, the Riyad 8/45 page and search cache identities, concurrent reads, and subsequent cache hits.
-
 Revising a heading introduction now saves its text and refreshes the introduction, dependent pages and search records. Hadith edits preserve cached Quran script and edition-text responses. Ayah edits still refresh them. Search results and suggestions revalidate and pick up completed index updates even if someone searched while indexing was underway. Starting a similar-hadith scan keeps the reader cache warm. When the scan replaces candidates, it records a recoverable refresh for the source report and both old and new matches.
 
 Verified locally with cache, indexing and HTTP validator regressions, the full server test suite, and the root and client TypeScript checks.
@@ -25,6 +21,14 @@ Verified in Chrome at 390 px and 1280 px. Direct and in-page visits to `/t` reac
 A non-Quran book link with an extra `/quran` prefix now opens the corresponding book or passage. Verified locally that `/quran/tirmidhi/2/17` redirects to Tirmidhi section 2.17, that in-page navigation preserves the query and fragment, and that translation, tafsir, Mushaf and unknown aliases receive no prefix correction.
 
 The book reader keeps the current passage in place when an earlier section loads above it, including when a repeated chapter title disappears or action controls finish loading. Opening Reflections from the reading toolbar also keeps the page in place. Verified in Chrome at 390 px and 1280 px: opening and closing Headings and opening Reflections moved the passage by 0 px, prepending Bukhari §2.2 shifted the existing passage by less than 1 px, and scrolling across the first two Nawawi chapters in both directions moved the page by the wheel distance. Added a browser regression test for delayed layout during a prepend.
+
+## 2026-12-10 · Reader cache and indexing (`e32f12a`)
+
+Cold reader requests now collect background Meilisearch writes for one second and submit queued reader parts and row projections together. This reduces indexing tasks during bursts while readers receive their data immediately after the source load. Explicit prebuilds still wait for indexing to finish. Verified locally that three concurrent cold reads returned their reports and published one three-document task, alongside the reader index validity and commentary tests.
+
+Opening a reader page from search can return its data while the SQLite cache writer is backed up. Cold page and search requests can load from the source, with up to four extra loads per process. Completed responses can publish to the cache in the background within the existing memory budget. Verified locally with a blocked writer, the Riyad 8/45 page and search cache identities, concurrent reads, and subsequent cache hits.
+
+Verified on ubuntu-server03 after the staged API and reader checks passed. Both running processes reported the release revision. A fresh Riyad search returned seven results in 0.96 seconds and a repeated search took 0.01 seconds. Opening Riyad §8.45 from those results in Chrome displayed the chapter in 1.73 seconds.
 
 ## 2026-12-09 · Production release (`stable-2026-12-09`)
 
