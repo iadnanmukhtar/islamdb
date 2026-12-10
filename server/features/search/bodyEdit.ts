@@ -11,10 +11,11 @@ export function bodyOnly(kind: string, fields: string[]) {
 }
 export function isBodyRevision(kind: string, operation: string) {
   return (kind === "item" && operation === "hadith.revise") ||
+    (kind === "heading" && operation === "toc.revise") ||
     (["sharh", "headingSharh", "commentary"].includes(kind) && operation.endsWith(".revise"));
 }
-export function bodyTag(kind: string, id: string) {
-  return (kind === "ayah" ? "item" : kind) + ":" + id;
+export function bodyEditTags(kind: string, id: string) {
+  return kind === "ayah" ? ["item:" + id, "quran:scripts"] : [kind + ":" + id];
 }
 export async function bodyIndexScope(kind: string, id: string) {
   const scope = emptyEditScope();

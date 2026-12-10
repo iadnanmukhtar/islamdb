@@ -5,7 +5,7 @@ import type { Response } from "express";
 import { logFailure } from "../logFailure.js";
 import { publicHeaders, sendPublic, setReaderPolicy } from "./sendPublic.js";
 import { openCorpus } from "./corpusStore.js";
-import { contentEditTags, readerBodyTags } from "../../shared/reader-body-tags.js";
+import { contentEditTags, readerBodyTags, usesSearchIndex } from "../../shared/reader-body-tags.js";
 import { join } from "node:path";
 import { settings } from "../../scripts/config.js";
 import { limitReaderExpiry, queryRequest } from "../slowQuery.js";
@@ -18,7 +18,7 @@ export function invalidateReaderCache(tag?: string) {
 
 // The MySQL job and SQLite eviction cannot commit together. Keep a receipt
 // with the eviction until MySQL acknowledges it, so a retry preserves warm pages.
-export async function publishReaderEdit(job: string, tag?: string, gradeDocuments: string[] = []) {
+export async function publishReaderEdit(job: string, tags?: string[], gradeDocuments: string[] = []) {
   const db = await openCorpus(directory());
   await db.transaction(async write => {
     const first = await write("INSERT OR IGNORE INTO corpus_edits(tag) VALUES(?) RETURNING seq", ["published:" + job]);
@@ -27,8 +27,8 @@ export async function publishReaderEdit(job: string, tag?: string, gradeDocument
       await write("INSERT OR IGNORE INTO reader_grade_jobs(document,job) SELECT value,? FROM json_each(?)",
         [job, JSON.stringify(gradeDocuments)]);
     }
-    if (tag) await write("INSERT OR REPLACE INTO corpus_edits(tag) SELECT value FROM json_each(?)",
-      [JSON.stringify(contentEditTags([tag]))]);
+    if (tags) await write("INSERT OR REPLACE INTO corpus_edits(tag) SELECT value FROM json_each(?)",
+      [JSON.stringify(tags)]);
     else await write("UPDATE reader_state SET generation=generation+1 WHERE id=1");
   }, "publishEdit");
 }
@@ -52,6 +52,9 @@ export function flushReaderTags(tags: string[]) {
 
 function readerAddress(identity: unknown[], bucket: string, responseVersion?: string) {
   const address = [bucket === "static" || bucket === "daily" ? "reader-static-v1" : "reader-temporary-" + readerPolicyRevision, ...identity];
+  // Existing entries in these families carry the old dependency tags.
+  if (usesSearchIndex(identity[0]) || identity[0] === "edition-text" || identity[0] === "script-surah")
+    address.push("dependency-tags-v2");
   if (responseVersion !== undefined) address.push(responseVersion);
   return address;
 }
@@ -65,6 +68,7 @@ export async function sendCachedReader<T>(res: Response, identity: unknown[], bu
     return;
   }
   if (!request?.freshReader) setReaderPolicy(res, content);
+  if (usesSearchIndex(identity[0])) res.locals.revalidateSearch = true;
   if (res.req.get("If-None-Match") && !request?.freshReader && !request?.flushKeys) {
     const key = corpusKey(readerAddress(identity, bucket, responseVersion), true);
     const etag = await currentCorpusETag(directory(), key)

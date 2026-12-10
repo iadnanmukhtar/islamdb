@@ -299,12 +299,6 @@ async function applyEdit(
             body_en: revised.item.body_en,
             footnote_en: revised.item.footnote_en,
           };
-        } else if (col === "similar") {
-          var child = await startSimilarHadithProcess(ids[0]);
-          result = {
-            message: `Similar-hadith scan started as pid ${child.pid}`,
-          };
-          status.value = "Queued";
         } else {
           result = await write(
             `UPDATE hadiths SET lastmod_user='${userId}', lastfixed=CURRENT_TIMESTAMP(), ${col}=${sql(status.value)} WHERE id=${ids[0]}`,
@@ -421,19 +415,17 @@ async function applyEdit(
       }
       status.code = 200;
       status.message = result?.message || "";
-      if (col !== "similar") {
-        try {
-          await refreshEditedHadith(ids[0]);
-        } catch (cause) {
-          const err = failure(cause);
-          debug.error(
-            `Hadith ${ids[0]} saved but refresh failed: ${err.stack || err}`,
-          );
-          status.warning = true;
-          status.refreshPending = true;
-          status.message =
-            "Hadith saved, but search/cache refresh failed. Do not repeat the edit; refresh the affected book before relying on reader results.";
-        }
+      try {
+        await refreshEditedHadith(ids[0]);
+      } catch (cause) {
+        const err = failure(cause);
+        debug.error(
+          `Hadith ${ids[0]} saved but refresh failed: ${err.stack || err}`,
+        );
+        status.warning = true;
+        status.refreshPending = true;
+        status.message =
+          "Hadith saved, but search/cache refresh failed. Do not repeat the edit; refresh the affected book before relying on reader results.";
       }
     } else if (type === "legacy_grader") {
       if (col !== "save")
@@ -801,11 +793,7 @@ async function applyEdit(
         status.fields = revisedIntro.fields;
         status.value = "Revised";
         result = { message: "Introduction revised" };
-      } else if (["title", "intro"].includes(col) && status.value != null)
-        status.value = Utils.normalizeArabicHonorifics(String(status.value))
-          .replace(/[ \t]{2,}/g, " ")
-          .trim();
-      if (col === "passageRange") {
+      } else if (col === "passageRange") {
         result = await updateQuranPassageRange(ids[0], status.value, userId);
         status.value = result.value;
         shouldRunDefaultHeadingTasks = false;
@@ -877,6 +865,8 @@ async function applyEdit(
         await finishCommentaryHeadingChange(ids[0]);
         shouldRunDefaultHeadingTasks = false;
       } else {
+        if (["title", "intro"].includes(col) && status.value != null)
+          status.value = Utils.normalizeArabicHonorifics(String(status.value)).replace(/[ \t]{2,}/g, " ").trim();
         result = await write(
           `UPDATE toc SET lastmod_user='${userId}', lastfixed=CURRENT_TIMESTAMP(), ${col}=${sql(status.value)} WHERE id=${tocHeadingId}`,
         );
@@ -1427,7 +1417,7 @@ async function suppressAllVisibleSimilarCandidates(parentId: Id) {
   return await Hadith.a_suppressSimilarCandidates(parentId, ids);
 }
 
-async function startSimilarHadithProcess(hadithId: Id) {
+export async function startSimilarHadithProcess(hadithId: Id) {
   hadithId = parseInt(String(hadithId), 10);
   if (!Number.isInteger(hadithId) || hadithId <= 0)
     throw new Error(`Invalid hadith id: ${hadithId}`);

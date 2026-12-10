@@ -1,6 +1,6 @@
 import { nextBookRevision } from "../library/services/Books.js";
 import { verseScriptBody } from "../../../shared/verse-script.js";
-import { bodyOnly, bodyTag } from "../search/bodyEdit.js";
+import { bodyOnly, bodyEditTags } from "../search/bodyEdit.js";
 import { emptyEditScope } from "../search/editScope.js";
 import adminAccess from "../account/services/AdminAccess.js";
 import hdithMetadata from "../hadith/services/HdithMetadata.js";
@@ -315,7 +315,7 @@ contentEditing.patch(route, async (req, res) => {
   } finally {
     conn.release();
   }
-  const cacheTags = scoped ? [bodyTag(kind, id)] : undefined;
+  const cacheTags = scoped ? bodyEditTags(kind, id) : undefined;
   try {
     if (!job) { res.json({ saved: true, cacheTags: [], refreshPending: false }); return; }
     await publishCommittedEdit(job);

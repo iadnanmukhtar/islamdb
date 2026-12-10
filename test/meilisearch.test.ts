@@ -70,12 +70,34 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   const {cachedReader} = await import("../server/http/readerCache.js");
   const page = () => ({items:[{id:21,parentBook:"bukhari",text_en:"new translation"}]});
   await cachedReader(["translated-page"], async () => page());
+  const searchKinds = ["search", "search-results", "suggestions", "autocomplete"];
+  for (const kind of searchKinds) await cachedReader([kind, "query"], async () => "before indexing");
   statements.length = writes.length = 0;
   assert.equal(await runEditIndex("translated"), true);
   assert.deepEqual((writes[0].body as {id:string}[]).map(doc => doc.id), ["sharh_21"]);
   assert.equal(writes.length, 1);
+  for (const kind of searchKinds)
+    assert.equal(await cachedReader([kind, "query"], async () => "updated index"), "updated index");
   assert.ok(!statements.some(sql => /CALL |FROM hadiths_virtual/.test(sql)));
   assert.deepEqual(await cachedReader(["translated-page"], async () => { throw Error("index evicted page"); }), page());
+
+  // A completed scan can change both ends of a relationship, including an empty list.
+  let scanPayload = "";
+  const { queueSimilarityRefresh } = await import("../server/features/search/contentIndex.js");
+  const scanJob = await queueSimilarityRefresh(async (_sql, params) => {
+    scanPayload = (params as string[])[1];
+    return {} as import("mysql2").ResultSetHeader;
+  }, new Set([21, 22, 23]));
+  payload = JSON.parse(scanPayload);
+  const readSimilar = (id: number, similar: number[]) => cachedReader(["similar-hadith", "example", id],
+    async () => ({ parentId: id, similar }));
+  for (const id of [21, 22, 23, 24]) await readSimilar(id, []);
+  statements.length = writes.length = 0;
+  assert.equal(await runEditIndex(scanJob), true);
+  assert.equal(writes.length, 0);
+  assert.equal(statements.filter(sql => sql.includes("GET_LOCK")).length, 1);
+  for (const id of [21, 22, 23]) assert.deepEqual((await readSimilar(id, [42])).similar, [42]);
+  assert.deepEqual((await readSimilar(24, [42])).similar, []);
 
 });
 

@@ -44,7 +44,7 @@ readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
 });
 readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
   await initialize();
-  await sendCachedReader(res, ["similar-hadith", req.params.alias, req.params.num], () => similarHadithCards(req.params.alias, req.params.num));
+  await sendCachedReader(res, ["similar-hadith", req.params.alias, req.params.num], () => similarHadithCards(req.params.alias, req.params.num), "parent-tag-v1");
 });
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();

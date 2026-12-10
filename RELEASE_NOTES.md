@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Revising a heading introduction now saves its text and refreshes the introduction, dependent pages and search records. Hadith edits preserve cached Quran script and edition-text responses. Ayah edits still refresh them. Search results and suggestions revalidate and pick up completed index updates even if someone searched while indexing was underway. Starting a similar-hadith scan keeps the reader cache warm. When the scan replaces candidates, it records a recoverable refresh for the source report and both old and new matches.
+
+Verified locally with cache, indexing and HTTP validator regressions, the full server test suite, and the root and client TypeScript checks.
+
+The full TypeScript check now accepts the shared Hadith and Quran brand configuration. Verified locally with the root and client TypeScript checks and the reader host redirect tests.
+
 Using “Revise Arabic and English” on one hadith now refreshes the edited report and its dependent pages and search records. Unrelated Hadith and Quran pages keep their cached responses. Verified locally with a regression covering the revision action, the source report, a virtual copy and an unrelated warm page, and with the cache and search-index tests.
 
 Opening the Quran domain homepage redirects to `/quran` on the same domain. The Hadith navigation links still open the Hadith homepage. Verified locally with the Quran hostname that the root returns HTTP 302, `/quran` returns HTTP 200, and the header and menu point to the Hadith domain. Regression checks cover query strings, fragments and the Hadith homepage.

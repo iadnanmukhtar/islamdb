@@ -1,3 +1,8 @@
+export const searchIndexTag = "reader:search-index";
+export function usesSearchIndex(kind: unknown) {
+  return ["search", "search-results", "autocomplete", "suggestions"].includes(String(kind));
+}
+
 export function contentEditTags(tags: readonly string[]) {
   if (!tags.length) return [];
   const result = [...tags, "reader:content-edit"];
@@ -15,10 +20,11 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
   if (kind === "sharh-sequence" || kind === "sharh-outline" || kind === "page" && Array.isArray(identity[1]) && identity[1][0] === "sharh")
     tags.add("reader:sharh-membership");
   if (kind === "tafsir-introductions") tags.add("reader:introductions");
-  const searches = ["search", "search-results", "autocomplete", "suggestions", "search-control"];
-  if (["latest-articles", "article-list", "blog-archive", "publication-feed", "sitemap", ...searches].includes(kind)) tags.add("community:articles");
-  if (["sitemap", "book", "catalog-rows", "publication-feed", "similar-hadith", ...searches].includes(kind)) tags.add("reader:content-edit");
-  if (["script-surah", "edition-text"].includes(String(identity[0]))) tags.add("reader:content-edit");
+  const search = usesSearchIndex(kind);
+  if (search) tags.add(searchIndexTag);
+  if (["latest-articles", "article-list", "blog-archive", "publication-feed", "sitemap", "search-control"].includes(kind) || search) tags.add("community:articles");
+  if (["sitemap", "book", "catalog-rows", "publication-feed", "similar-hadith", "search-control"].includes(kind) || search) tags.add("reader:content-edit");
+  if (kind === "script-surah" || kind === "edition-text") tags.add("quran:scripts");
   const add = (kind: string, id: unknown) => {
     if (id != null && /^\d+$/.test(String(id))) tags.add(kind + ":" + id);
   };
@@ -44,6 +50,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
     }
     add("commentary", row.commentaryId);
     add("item", row.verseId);
+    if (Array.isArray(row.similar)) add("item", row.parentId);
     if ("sourceHadithId" in row) {
       add("item", row.sourceHadithId);
       add("virtual", row.virtualId);
@@ -62,6 +69,7 @@ export function readerResponseTags(path: string, data: unknown) {
   const name = path.split("?")[0];
   if (/^\/reader\/sharh\/[^/]+\/outline$/.test(name)) return readerBodyTags(data, ["sharh-outline"]);
   if (name.startsWith("/pages/sharh/")) return readerBodyTags(data, ["page", ["sharh"]]);
+  if (["/search", "/reader/autocomplete", "/search/suggestions"].includes(name)) return readerBodyTags(data, ["search"]);
   if (name === "/library/articles") return readerBodyTags(data, ["latest-articles"]);
   if (name === "/blog/archive/cards") return readerBodyTags(data, ["blog-archive"]);
   if (name === "/pages/books") return readerBodyTags(data, ["catalog-rows"]);

@@ -21,7 +21,7 @@ export function publicHeaders(res: Response, etag: string) {
   if (!context?.freshReader && !keys) {
     if (browser) cacheControl = "private, no-cache";
     if (retention === "lru") {
-      cacheControl = temporaryBrowserHeader(res.getHeader("X-Reader-Content") as Content);
+      cacheControl = res.locals?.revalidateSearch ? "private, no-cache" : temporaryBrowserHeader(res.getHeader("X-Reader-Content") as Content);
       res.vary("Cookie");
       res.vary("Authorization");
     }

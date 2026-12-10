@@ -4,6 +4,7 @@ import { initialize } from '../server/features/study/studyGateway.js';
 import * as Hadith from '../server/features/hadith/services/similarity.js';
 import runtime from '../server/runtime.js';
 import { editTransaction } from "../server/editTransaction.js";
+import { prepareEditIndex, queueSimilarityRefresh, runEditIndex } from "../server/features/search/contentIndex.js";
 type Report = Awaited<ReturnType<typeof Hadith.a_dbGetDisemvoweledHadiths>>[number];
 interface Options {id: number | null; book: string; fromNum0: number | null; limit: number | null; table: string; dryRun: boolean; verbose: boolean}
 
@@ -13,7 +14,8 @@ const DEFAULT_TABLE = 'hadiths_sim_candidates';
 (async () => {
 	try {
 		var options = parseArgs(process.argv.slice(2));
-        await initialize();
+		await initialize();
+		if (!options.dryRun && options.table === DEFAULT_TABLE) await prepareEditIndex();
 		const catalog = runtime.books;
 
 		var book = null;
@@ -116,6 +118,7 @@ async function findMatches(sourceHadiths: Report[], candidateHadiths: Report[], 
 		}
 
 		const inserts: string[] = [];
+		const affected = new Set([Number(sourceHadith.id)]);
 		var localMatches = 0;
 		for (var j = 0; j < candidateHadiths.length; j++) {
 			var candidateHadith = candidateHadiths[j];
@@ -127,6 +130,7 @@ async function findMatches(sourceHadiths: Report[], candidateHadiths: Report[], 
 				if (!match.isMatch)
 					continue;
 
+				affected.add(Number(candidateHadith.id));
 				localMatches++;
 				summary.matches++;
 				inserts.push(`(${sourceHadith.id}, ${candidateHadith.id}, ${match.bestMatch.rating})`);
@@ -139,10 +143,20 @@ async function findMatches(sourceHadiths: Report[], candidateHadiths: Report[], 
 
 		if (!options.dryRun && inserts.length > 0) {
 			console.log(`Replacing existing rows in ${options.table} for ${sourceRef}...`);
-			await editTransaction(async ({write}) => {
-        await write(`DELETE FROM ${options.table} WHERE hadithId1=? OR hadithId2=?`, [sourceHadith.id, sourceHadith.id]);
-        await write(`INSERT INTO ${options.table} (hadithId1, hadithId2, rating) VALUES ${inserts.join(',')}`);
-      });
+			const job = await editTransaction(async ({rows, write}) => {
+				if (options.table === DEFAULT_TABLE) {
+					const previous = await rows(`SELECT hadithId1,hadithId2 FROM hadiths_sim_candidates
+						WHERE hadithId1=? OR hadithId2=? FOR UPDATE`, [sourceHadith.id, sourceHadith.id]);
+					for (const pair of previous) {
+						affected.add(Number(pair.hadithId1));
+						affected.add(Number(pair.hadithId2));
+					}
+				}
+				await write(`DELETE FROM ${options.table} WHERE hadithId1=? OR hadithId2=?`, [sourceHadith.id, sourceHadith.id]);
+				await write(`INSERT INTO ${options.table} (hadithId1, hadithId2, rating) VALUES ${inserts.join(',')}`);
+				if (options.table === DEFAULT_TABLE) return queueSimilarityRefresh(write, affected);
+			});
+			if (job) await runEditIndex(job);
 		}
 
 		console.log(`[${summary.processed}/${sourceHadiths.length}] ${sourceRef}: ${localMatches} match(es)`);

@@ -1,4 +1,6 @@
-import { bodyIndexScope, bodyTag } from "./bodyEdit.js";
+import { contentEditTags, searchIndexTag } from "../../../shared/reader-body-tags.js";
+import type { EditQueries } from "../../editTransaction.js";
+import { bodyIndexScope, bodyEditTags } from "./bodyEdit.js";
 import virtualHadithSnapshot from "../hadith/services/VirtualHadithSnapshot.js";
 import sharhBooks from "../sharh/services/SharhBooks.js";
 import model from "../library/services/Model.js";
@@ -36,6 +38,15 @@ type EditSelector = {
   reloadSurahs?: boolean;
 };
 
+const insertJob = "INSERT INTO islamdb_content_index_jobs(id,scope) VALUES(?,?)";
+
+export async function queueSimilarityRefresh(write: EditQueries["write"], reports: Set<number>) {
+  const id = randomUUID();
+  const cacheTags = Array.from(reports, report => "item:" + report);
+  await write(insertJob, [id, JSON.stringify({ cacheTags })]);
+  return id;
+}
+
 export async function queueEditIndex(
   conn: Pick<PoolConnection, "execute">,
   scope: EditScope,
@@ -44,7 +55,7 @@ export async function queueEditIndex(
 ) {
   const id = randomUUID();
   await conn.execute(
-    "INSERT INTO islamdb_content_index_jobs(id,scope) VALUES(?,?)",
+    insertJob,
     [id, JSON.stringify(selector ? { before: scope, selector, cachePublished } : scope)],
   );
   return id;
@@ -78,7 +89,8 @@ async function publishJob(conn: PoolConnection, job: string) {
         ...grades.record.map(id => "record_" + id),
         ...grades.virtual.map(id => "virtual_" + id),
       ];
-      await publishReaderEdit(job, selector?.bodyOnly ? bodyTag(selector.kind, selector.id) : undefined, documents);
+      const tags = payload.cacheTags ?? (selector?.bodyOnly ? contentEditTags(bodyEditTags(selector.kind, selector.id)) : undefined);
+      await publishReaderEdit(job, tags, documents);
       await conn.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [job]);
     }
     await conn.commit();
@@ -172,7 +184,7 @@ export async function runEditIndex(id: string) {
     const [available] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [id]);
     if (Number(available[0].ok) !== 1) return false;
     const payload = await publishJob(conn, id);
-    if (payload) {
+    if (payload && !payload.cacheTags) {
       // Reader freshness must recover even when a full search rebuild owns
       // the index lock or Meilisearch is down.
       const [locked] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [key]);
@@ -190,7 +202,9 @@ export async function runEditIndex(id: string) {
           )
         : payload;
       await updateSearch(scope, conn, payload.selector?.kind === "grades", bodyOnly);
-      if (!bodyOnly) await invalidateReaderCache();
+      await invalidateReaderCache(bodyOnly ? searchIndexTag : undefined);
+    }
+    if (payload) {
       await forgetReaderEdit(id);
       await conn.execute("DELETE FROM islamdb_content_index_jobs WHERE id=?", [
         id,
@@ -274,7 +288,7 @@ export async function withIndexIntent<T>(
   try {
     await conn.execute("SELECT GET_LOCK(?,0)", [id]);
     await conn.execute(
-      "INSERT INTO islamdb_content_index_jobs(id,scope) VALUES(?,?)",
+      insertJob,
       [id, JSON.stringify({ selector, before })],
     );
     return { id, result: await mutate(async () => { await publishJob(conn, id); }) };

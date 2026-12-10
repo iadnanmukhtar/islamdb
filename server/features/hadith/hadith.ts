@@ -65,9 +65,9 @@ function similarCards(records: Awaited<ReturnType<typeof relatedHadiths>>) {
 }
 
 export async function similarHadithCards(alias: string, num: string) {
-  const { similar } = await indexedReaderPart(alias, num, "similar", () => loadSimilarHadithCards(alias, num),
+  const { parentId, similar } = await indexedReaderPart(alias, num, "similar", () => loadSimilarHadithCards(alias, num),
     data => data.reference === alias + ":" + num);
-  return { similar };
+  return { parentId, similar };
 }
 
 export async function loadSimilarHadithCards(alias: string, num: string) {

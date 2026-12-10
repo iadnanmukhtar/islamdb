@@ -1,5 +1,5 @@
-import { bodyTag, isBodyRevision } from "../search/bodyEdit.js";
-import { readerUpdate, type ReaderCommand } from "./services/applyEdit.js";
+import { bodyEditTags, isBodyRevision } from "../search/bodyEdit.js";
+import { startSimilarHadithProcess, readerUpdate, type ReaderCommand } from "./services/applyEdit.js";
 import hadithAttributions from "../hadith/services/HadithAttributions.js";
 import hadithChainCategories from "../hadith/services/HadithChainCategories.js";
 import hdithMetadata from "../hadith/services/HdithMetadata.js";
@@ -519,6 +519,10 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     args[f.key] = v;
   }
   const op = action.op;
+  if (op === "hadith.similar") {
+    const child = await startSimilarHadithProcess(action.id);
+    return res.json({ code: 200, value: "Queued", message: `Similar-hadith scan started as pid ${child.pid}`, cacheTags: [] });
+  }
   let target = action.id;
   if (args.reference !== undefined) {
     const match = args.reference.trim().match(/^([^:/\s]+):([^:/\s]+)$/);
@@ -684,7 +688,7 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
   scheduleEditIndex(job);
   res.status(Number(result.code) || 500).json({
     ...result,
-    cacheTags: scopedRevision ? [bodyTag(kind, id)] : undefined,
+    cacheTags: scopedRevision ? bodyEditTags(kind, id) : undefined,
     warning: result.warning || result.refreshPending,
     refreshPending: true,
   });

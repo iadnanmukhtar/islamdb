@@ -1,4 +1,4 @@
-import shell from "../../../shared/cache-policy/reader-shell.json";
+import shell from "../../../shared/cache-policy/reader-shell.json" with { type: "json" };
 const { hadith, quran } = shell.masthead.brands;
 export function isQuranPath(path: string) {
   return /^\/(?:quran(?:[:/]|$)|passage:)/.test(path);

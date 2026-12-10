@@ -97,7 +97,7 @@ test("a changed HTML build at capacity preserves warm API pages across processes
   const {stdout} = await promisify(execFile)(process.execPath,
     ["--import", "tsx", "--input-type=module", "-e", restarted, directory]);
   assert.deepEqual(stdout.trim().split("\n").map(line => JSON.parse(line)), [first, sibling]);
-  await publishReaderEdit("committed-edit", "item:1");
+  await publishReaderEdit("committed-edit", ["item:1"]);
   assert.notDeepEqual(await page(1), first);
   assert.deepEqual(await page(2), sibling);
   assert.notDeepEqual(await page(2, "v2"), sibling);
@@ -208,11 +208,18 @@ test("conditional public responses reuse validators only for a current complete 
   const app = express();
   app.get("/", (req,res) => queryRequest.run({url:"/", freshReader:req.get("x-fresh") === "1"},
     () => sendCachedReader(res, ["example"], build)));
+  app.get("/search", (_req,res) => sendCachedReader(res, ["search-results", "query"], build));
   const listener = app.listen(0, "127.0.0.1");
   await once(listener, "listening");
   t.after(() => { listener.closeAllConnections(); listener.close(); });
   const address = listener.address();
   assert.ok(address && typeof address !== "string");
+  const searchUrl = "http://127.0.0.1:" + address.port + "/search";
+  const search = await fetch(searchUrl);
+  assert.equal(search.headers.get("cache-control"), "private, no-cache");
+  const validated = await fetch(searchUrl, { headers: { "if-none-match": search.headers.get("etag")!, "cache-control": "max-age=0" } });
+  assert.equal(validated.status, 304);
+  assert.equal(validated.headers.get("cache-control"), "private, no-cache");
   const get = (etag?: string, extra: Record<string,string> = {}, signal?: AbortSignal) => fetch("http://127.0.0.1:" + address.port, {
     signal, headers: { ...(etag && {"if-none-match":etag}), "cache-control":"max-age=0", ...extra },
   });
@@ -321,7 +328,7 @@ test("source edits invalidate derived reader responses and unconstrained heading
   const {contentEditTags, readerResponseTags} = await import("../shared/reader-body-tags.js");
   assert.equal(readerContent(["hadith-outline", "bukhari", "children"]), "table_of_contents");
   assert.equal(readerContent(["canonical-reader-outline", "bukhari", "unrecognized"]), "else");
-  assert.ok(readerResponseTags("/reader/quran/script/warsh?refs=1:1", {}).includes("reader:content-edit"));
+  assert.ok(readerResponseTags("/reader/quran/script/warsh?refs=1:1", {}).includes("quran:scripts"));
   for (const path of ["/reader/sharh/work/outline?book=bukhari", "/pages/sharh/work"]) {
     const dependencies = readerResponseTags(path, {});
     for (const source of ["headingSharh:7", "sharh:8"])

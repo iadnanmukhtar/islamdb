@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { cacheCorpus, corpusKey, invalidateCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
-import { readerBodyTags } from "../shared/reader-body-tags.js";
-import { bodyIndexScope, bodyOnly, isBodyRevision } from "../server/features/search/bodyEdit.js";
+import { readerBodyTags, contentEditTags, readerResponseTags } from "../shared/reader-body-tags.js";
+import { bodyEditTags, bodyIndexScope, bodyOnly, isBodyRevision } from "../server/features/search/bodyEdit.js";
 
 test("revising one hadith refreshes its cached pages and preserves unrelated pages", async t => {
   assert.equal(isBodyRevision("item", "hadith.revise"), true);
@@ -104,4 +104,26 @@ test("an explicit key flush fences a pending render without cooling its sibling"
   const unexpected = async () => assert.fail("unexpected rebuild");
   assert.equal(await read("page", unexpected), "new");
   assert.equal(await read("sibling", unexpected), "untouched");
+});
+
+test("introduction and hadith edits preserve Quran scripts, while an ayah edit refreshes them", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "reader-dependencies-"));
+  t.after(() => rm(dir, {recursive:true, force:true}));
+  const read = (kind: string, value: string) =>
+    cacheCorpus(dir, [kind], async () => value, undefined, data => readerBodyTags(data, [kind]));
+  const scripts = ["edition-text", "script-surah"];
+  assert.equal(isBodyRevision("heading", "toc.revise"), true);
+  assert.equal(isBodyRevision("heading", "toc.passageRange"), false);
+  for (const kind of scripts) await read(kind, "warm");
+  for (const kind of ["heading", "item"]) {
+    const tags = contentEditTags(bodyEditTags(kind, "7"));
+    await invalidateCorpusTags(dir, tags);
+    for (const script of scripts) assert.equal(await read(script, "unexpected"), "warm");
+  }
+  const ayah = contentEditTags(bodyEditTags("ayah", "8"));
+  await invalidateCorpusTags(dir, ayah);
+  for (const kind of scripts) assert.equal(await read(kind, "revised"), "revised");
+  assert.ok(readerResponseTags("/reader/quran/text/warsh/0", {}).some(tag => ayah.includes(tag)));
+  const headings = await bodyIndexScope("heading", "7");
+  assert.deepEqual(Object.values(headings).flat(), ["7"]);
 });
