@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Cold reader requests now collect background Meilisearch writes for one second and submit queued reader parts and row projections together. This reduces indexing tasks during bursts while readers receive their data immediately after the source load. Explicit prebuilds still wait for indexing to finish. Verified locally that three concurrent cold reads returned their reports and published one three-document task, alongside the reader index validity and commentary tests.
+
+Opening a reader page from search can return its data while the SQLite cache writer is backed up. Cold page and search requests can load from the source, with up to four extra loads per process. Completed responses can publish to the cache in the background within the existing memory budget. Verified locally with a blocked writer, the Riyad 8/45 page and search cache identities, concurrent reads, and subsequent cache hits.
+
 Revising a heading introduction now saves its text and refreshes the introduction, dependent pages and search records. Hadith edits preserve cached Quran script and edition-text responses. Ayah edits still refresh them. Search results and suggestions revalidate and pick up completed index updates even if someone searched while indexing was underway. Starting a similar-hadith scan keeps the reader cache warm. When the scan replaces candidates, it records a recoverable refresh for the source report and both old and new matches.
 
 Verified locally with cache, indexing and HTTP validator regressions, the full server test suite, and the root and client TypeScript checks.

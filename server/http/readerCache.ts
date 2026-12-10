@@ -106,6 +106,7 @@ export function cachedReader<T>(
     request.flushKeys.add(corpusKey(address, true));
     request.flushKeys.add(corpusKey(address, false));
   }
+  const readThroughBacklog = !request?.flushKeys && ["page", "search", "search-results"].includes(String(identity[0]));
   return cacheCorpus(
     directory(),
     address,
@@ -118,7 +119,7 @@ export function cachedReader<T>(
     },
     data => ({ tags: readerBodyTags(data, identity), validUntil: request?.indexedUntil }),
     true,
-    undefined, undefined, { ...options, observeExpiry: request && (until => limitReaderExpiry(until, request)), lifetimeMs: serverLifetime(content), scheduledDay: identity[0] === "sunnah-day" ? Number(identity[1]) : undefined, staticSlot },
+    undefined, undefined, { ...options, readThroughBacklog, observeExpiry: request && (until => limitReaderExpiry(until, request)), lifetimeMs: serverLifetime(content), scheduledDay: identity[0] === "sunnah-day" ? Number(identity[1]) : undefined, staticSlot },
   );
 }
 export function cachedSharhSequence<T>(

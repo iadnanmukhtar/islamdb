@@ -358,3 +358,46 @@ test("temporary SQLite hits carry their source expiry into a new reader request"
   await queryRequest.run(later, () => cachedReader(["tafsir-members", 1, 2], async () => assert.fail("expected a hit")));
   assert.equal(later.indexedUntil, until);
 });
+
+test("page navigation can finish while the cache writer is congested before or after loading the page", async t => {
+  const { openCorpus } = await import("../server/http/corpusStore.js");
+  const { setTimeout: delay } = await import("node:timers/promises");
+  const directory = await mkdtemp(join(tmpdir(), "reader-page-backlog-"));
+  const previous = settings.publication.stateDir;
+  settings.publication.stateDir = directory;
+  t.after(async () => {
+    settings.publication.stateDir = previous;
+    await rm(directory, { recursive: true, force: true });
+  });
+  const db = await openCorpus(join(directory, "cache"));
+  const heading = ["page", ["riyad", "8", "45"], { size: 50, offset: 0 }, undefined];
+  const search = ["search-results", { q: "أشهر الحرم", b: "riyad" }, { size: 50, offset: 0 }];
+  let unlock!: () => void;
+  const hold = new Promise<void>(resolve => { unlock = resolve; });
+  let pendingWrites: Promise<unknown> = Promise.resolve();
+  let loaded!: () => void;
+  const congested = new Promise<void>(resolve => { loaded = resolve; });
+  // Occupy the writer after the page has its claim, then queue enough work
+  // to reproduce an unrelated cold navigation arriving during publication.
+  const first = cachedReader(heading, async () => {
+    pendingWrites = Promise.all([db.transaction(() => hold),
+      ...Array.from({length: 32}, () => db.write("SELECT 1"))]);
+    loaded();
+    return "ready page";
+  });
+  const timeout = () => delay(1500, "timed out", {ref:false});
+  try {
+    await congested;
+    assert.equal(await Promise.race([first, timeout()]), "ready page");
+    assert.equal(await Promise.race([cachedReader(search, async () => "fresh results"), timeout()]), "fresh results");
+    assert.equal(await Promise.race([cachedReader(heading, async () => assert.fail("duplicate page build")), timeout()]), "ready page");
+  } finally {
+    unlock();
+    await pendingWrites;
+    await first;
+  }
+  await db.write("SELECT 1");
+  assert.equal(await cachedReader(heading, async () => assert.fail("lost page")), "ready page");
+  assert.equal(await cachedReader(search, async () => "current results"), "current results");
+  assert.equal(await cachedReader(search, async () => assert.fail("lost search")), "current results");
+});

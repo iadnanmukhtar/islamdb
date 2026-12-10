@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { settings } from "../../db.js";
 import { openCorpus } from "../../http/corpusStore.js";
 import { corpusLifetime } from "../../http/corpusCache.js";
@@ -116,7 +117,7 @@ export async function indexedReaderPart<T>(alias: string, num: string, part: Par
         const docs = partDocuments(alias, num, stamp, { [part]: data });
         if (context.indexedUntil !== undefined) docs[0].saved = Math.min(docs[0].saved, context.indexedUntil - corpusLifetime);
         if (request?.prebuildReaderIndex) await writeDocuments(docs);
-        else enqueue(() => writeDocuments(docs));
+        else enqueue(docs);
       }
       return {data, until:context.indexedUntil};
     }).finally(() => builds.delete(key));
@@ -127,10 +128,13 @@ export async function indexedReaderPart<T>(alias: string, num: string, part: Par
   return result.data as T;
 }
 
-const pendingWrites: (() => Promise<void>)[] = [];
-function enqueue(write: () => Promise<void>) {
+// Keep each row projection together. Limit the extra payload combined in a task,
+// while still allowing an existing large projection to publish on its own.
+const batchPayloadLimit = 4 * 1024 * 1024;
+const pendingWrites: { docs: Entry[]; bytes: number }[] = [];
+function enqueue(docs: Entry[]) {
   if (Date.now() < retryWriteAfter || pendingWrites.length >= 16) return;
-  pendingWrites.push(write);
+  pendingWrites.push({docs, bytes: docs.reduce((sum, doc) => sum + Buffer.byteLength(doc.payload), 0)});
   if (writing) return;
   writing = true;
   void (async () => {
@@ -139,7 +143,18 @@ function enqueue(write: () => Promise<void>) {
         await prepareReaderIndex();
         prepared = true;
       }
-      while (pendingWrites.length) await pendingWrites.shift()!();
+      while (pendingWrites.length) {
+        await delay(1000);
+        const first = pendingWrites.shift()!;
+        const groups = [first];
+        let bytes = first.bytes;
+        while (pendingWrites.length && bytes + pendingWrites[0].bytes <= batchPayloadLimit) {
+          const next = pendingWrites.shift()!;
+          groups.push(next);
+          bytes += next.bytes;
+        }
+        await writeDocuments(groups.flatMap(group => group.docs));
+      }
     } catch (error) {
       pendingWrites.length = 0;
       retryWriteAfter = Date.now() + 60000;
@@ -176,7 +191,7 @@ export async function indexedReaderRows<T>(view: string, ids: string[], load: (i
     // Serialize before returning. Callers can decorate or redact the returned rows.
     for (const row of rows) found.set(rowId(row),row);
     const docs = rowDocuments(view, stamp, rows.filter(publishable), rowId);
-    if (docs.length) enqueue(() => writeDocuments(docs));
+    if (docs.length) enqueue(docs);
   }
   return [...keys.values()].flatMap(id => found.has(id) ? [found.get(id)!] : []);
 }

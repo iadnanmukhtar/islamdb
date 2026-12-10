@@ -34,6 +34,10 @@ const maxBackgroundPages = 32;
 const maxBackgroundBytes = 16 * 1024 ** 2;
 let backgroundPages = 0;
 let backgroundBytes = 0;
+// Bound extra source reads while the disk writer is congested. Requests above
+// this limit keep the usual cache claim and cross-process ownership checks.
+const maxUncachedReads = 4;
+const uncachedReads = new Set<string>();
 const builds = new Map<string, {edit: number; data: Promise<unknown>; expiry: () => number | undefined}>();
 export function corpusKey(identity: unknown[], tagged: boolean) {
   return createHash("sha256").update(JSON.stringify(tagged ? ["tagged", ...identity] : identity)).digest("hex");
@@ -92,7 +96,7 @@ export async function cacheCorpus<T>(
   reuseUntagged = false,
   trace?: CacheClaimTrace,
   backgroundHtml?: { bytes: (data: T) => number; published?: () => void; connected?: () => boolean },
-  options?: { validator?: { etag?: string }; staticSlot?: string; lifetimeMs?: number; scheduledDay?: number; observeExpiry?: (until: number | undefined) => void },
+  options?: { readThroughBacklog?: boolean; validator?: { etag?: string }; staticSlot?: string; lifetimeMs?: number; scheduledDay?: number; observeExpiry?: (until: number | undefined) => void },
 ): Promise<T> {
   const { validator, staticSlot } = options ?? {};
   function checkConnection() {
@@ -160,6 +164,14 @@ export async function cacheCorpus<T>(
         trace?.enter("otherBuilder");
         await delay(100);
         continue;
+      }
+      if (options?.readThroughBacklog && !staticSlot && db.writerBacklogged() &&
+          uncachedReads.size < maxUncachedReads && !uncachedReads.has(key)) {
+        uncachedReads.add(key);
+        metric?.("bypass-busy");
+        // No claim was made. Return fresh data without publishing anything
+        // that might outlive an edit made during this build.
+        return Promise.resolve().then(build).finally(() => uncachedReads.delete(key));
       }
       trace?.enter("writerQueue");
       const submitClaim = () => db.write(
@@ -250,8 +262,8 @@ export async function cacheCorpus<T>(
       .catch(error => logFailure("Reader cache cleanup failed", error));
   }
 
-  async function publish(data: T) {
-    const json = JSON.stringify(data);
+  async function publish(data: T, encoded?: string) {
+    const json = encoded ?? JSON.stringify(data);
     if (validator) validator.etag = jsonETag(json);
     const body = await compress(json);
     const {tags, validUntil} = resolvedDependencies ?? describe(data);
@@ -328,9 +340,9 @@ export async function cacheCorpus<T>(
     try { await abandon(); } finally { releaseBuild(); }
     throw error;
   }
-  const save = async () => {
+  const save = async (encoded?: string) => {
     try {
-      await publish(data);
+      await publish(data, encoded);
     } catch (error) {
       await abandon();
       logFailure("Reader disk cache write failed", error);
@@ -338,15 +350,25 @@ export async function cacheCorpus<T>(
       releaseBuild();
     }
   };
-  if (layer === "html" && backgroundHtml && backgroundPages < maxBackgroundPages) {
-    const bytes = backgroundHtml.bytes(data);
+  const backgroundApi = options?.readThroughBacklog && !staticSlot && db.writerBacklogged();
+  if (backgroundPages < maxBackgroundPages && ((layer === "html" && backgroundHtml) || backgroundApi)) {
+    let encoded: string | undefined;
+    if (backgroundApi) {
+      try { encoded = JSON.stringify(data); }
+      catch (error) {
+        try { await abandon(); } finally { releaseBuild(); }
+        throw error;
+      }
+    }
+    const bytes = backgroundHtml ? backgroundHtml.bytes(data) :
+      encoded === undefined ? Infinity : Buffer.byteLength(encoded);
     if (bytes + backgroundBytes <= maxBackgroundBytes) {
       backgroundPages++;
       backgroundBytes += bytes;
-      void save().finally(() => {
+      void save(encoded).finally(() => {
         backgroundPages--;
         backgroundBytes -= bytes;
-        backgroundHtml.published?.();
+        backgroundHtml?.published?.();
       }).catch(error => logFailure("Reader background publication failed", error));
       return data;
     }

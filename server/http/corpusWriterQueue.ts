@@ -4,7 +4,7 @@ export type WriterOperation = "claim" | "publish" | "staticClaim" | "staticPubli
   "renew" | "cleanup" | "registerLegacy" | "publishEdit" | "forgetEdit" | "statement" | "transaction";
 
 export class HtmlClaimQueueFull extends Error {}
-const maxWriterDepthForHtmlClaims = 32;
+const maxWriterDepthForClaims = 32;
 
 export type WriterTiming = {
   ahead: number;
@@ -25,6 +25,12 @@ export class CorpusWriterQueue {
   private occupied: Partial<Record<WriterOperation, number>> = {};
   private active?: { operation: WriterOperation; start: number };
 
+  // A slow active transaction can hold up a new claim even with few waiters.
+  isBacklogged() {
+    return this.depth >= maxWriterDepthForClaims ||
+      (this.active !== undefined && performance.now() - this.active.start >= 500);
+  }
+
   async admitHtmlClaim<T>(key: string, submit: () => Promise<T>, trace?: CacheClaimTrace, pinned = false) {
     const preceding = this.htmlClaims.get(key);
     if (preceding) {
@@ -34,7 +40,7 @@ export class CorpusWriterQueue {
       await preceding.catch(() => {});
       return undefined;
     }
-    if ((pinned ? this.pinnedDepth : this.depth) >= maxWriterDepthForHtmlClaims) throw new HtmlClaimQueueFull();
+    if ((pinned ? this.pinnedDepth : this.depth) >= maxWriterDepthForClaims) throw new HtmlClaimQueueFull();
     const claim = submit();
     this.htmlClaims.set(key, claim);
     try {

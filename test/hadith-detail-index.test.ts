@@ -119,3 +119,40 @@ test("batch projections retain request order, query only misses and reject pre-e
   assert.deepEqual(await lookup(), []);
   assert.deepEqual(queries,[["8"],["5","8"]]);
 });
+
+test("cold reader parts return before their shared background indexing task", {timeout: 8000}, async t => {
+  const directory = await mkdtemp(join(tmpdir(), "reader-write-batch-"));
+  const previous = settings.publication.stateDir, meili = settings.search.meilisearch;
+  settings.publication.stateDir = directory;
+  settings.search.meilisearch = {...meili, host:"http://meili.test", writeKey:"fixture"};
+  t.after(async () => {
+    settings.publication.stateDir = previous;
+    settings.search.meilisearch = meili;
+    await rm(directory, {recursive:true, force:true});
+  });
+
+  const batches: string[][] = [];
+  let complete!: () => void;
+  const indexed = new Promise<void>(resolve => { complete = resolve; });
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const path = new URL(request.url).pathname;
+    if (path.endsWith("/settings")) return Response.json({taskUid:1});
+    if (path.endsWith("/documents")) {
+      const docs = await request.json() as {payload:string}[];
+      batches.push(docs.map(doc => JSON.parse(doc.payload).num));
+      return Response.json({taskUid:2});
+    }
+    if (path.includes("/tasks/")) {
+      if (path.endsWith("/2")) complete();
+      return Response.json({status:"succeeded"});
+    }
+    return Response.json({saved:0});
+  });
+  const numbers = ["101", "102", "103"];
+  const result = await Promise.all(numbers.map(num =>
+    indexedReaderPart("sample", num, "detail", async () => ({num}))));
+  assert.deepEqual(result, numbers.map(num => ({num})));
+  await indexed;
+  assert.deepEqual(batches.map(batch => batch.sort()), [numbers]);
+});
