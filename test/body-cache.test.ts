@@ -5,7 +5,26 @@ import { join } from "node:path";
 import test from "node:test";
 import { cacheCorpus, corpusKey, invalidateCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
 import { readerBodyTags } from "../shared/reader-body-tags.js";
-import { bodyIndexScope, bodyOnly } from "../server/features/search/bodyEdit.js";
+import { bodyIndexScope, bodyOnly, isBodyRevision } from "../server/features/search/bodyEdit.js";
+
+test("revising one hadith refreshes its cached pages and preserves unrelated pages", async t => {
+  assert.equal(isBodyRevision("item", "hadith.revise"), true);
+  assert.equal(isBodyRevision("item", "hadith.tocId"), false);
+  const dir = await mkdtemp(join(tmpdir(), "hadith-revision-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const read = (key: string, ids: {id: string; sourceHadithId?: string}, body: string) =>
+    cacheCorpus(dir, [key], async () => ({ ...ids, body }), undefined, readerBodyTags);
+  const source = { id: "59788" };
+  const virtual = { id: "430", sourceHadithId: source.id };
+  const other = { id: "10" };
+  await read("source", source, "old");
+  await read("virtual-copy", virtual, "old");
+  await read("other", other, "warm");
+  await invalidateCorpus(dir, "item:59788");
+  assert.equal((await read("source", source, "revised")).body, "revised");
+  assert.equal((await read("virtual-copy", virtual, "revised")).body, "revised");
+  assert.equal((await read("other", other, "rebuilt")).body, "warm");
+});
 
 test("body edits fence affected HTML and API builds, preserving siblings and old warm entries", async t => {
   const dir = await mkdtemp(join(tmpdir(), "body-edit-"));

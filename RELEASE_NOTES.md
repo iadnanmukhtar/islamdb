@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Using “Revise Arabic and English” on one hadith now refreshes the edited report and its dependent pages and search records. Unrelated Hadith and Quran pages keep their cached responses. Verified locally with a regression covering the revision action, the source report, a virtual copy and an unrelated warm page, and with the cache and search-index tests.
+
 Opening the Quran domain homepage redirects to `/quran` on the same domain. The Hadith navigation links still open the Hadith homepage. Verified locally with the Quran hostname that the root returns HTTP 302, `/quran` returns HTTP 200, and the header and menu point to the Hadith domain. Regression checks cover query strings, fragments and the Hadith homepage.
 
 The reader now reserves space for the masthead and Sections or Headings bar on first paint. The server-rendered passage stays visible while the controls start. If startup takes longer than 180 ms, the existing masthead progress line appears and clears when the reader is ready. Readers who prefer reduced motion see a stationary line. Verified Bukhari 1 and §2.3 in Chrome at 390 px and 1280 px with delayed startup scripts. The passage stayed mounted at the same vertical position. The browser regression tests and reader TypeScript check passed.

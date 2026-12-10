@@ -9,6 +9,10 @@ const bodyFields: Record<string, readonly string[]> = {
 export function bodyOnly(kind: string, fields: string[]) {
   return fields.length > 0 && fields.every(field => bodyFields[kind]?.includes(field.replace(/_en$/, "")));
 }
+export function isBodyRevision(kind: string, operation: string) {
+  return (kind === "item" && operation === "hadith.revise") ||
+    (["sharh", "headingSharh", "commentary"].includes(kind) && operation.endsWith(".revise"));
+}
 export function bodyTag(kind: string, id: string) {
   return (kind === "ayah" ? "item" : kind) + ":" + id;
 }
