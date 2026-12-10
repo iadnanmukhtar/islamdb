@@ -11,10 +11,12 @@ export interface ExportBook extends RowDataPacket {
   author: string; author_en: string; virtual: number; revision: string;
 }
 
+export const exportableBook = "((hidden=0 AND type IN ('hadith','sirah','trans','tafsir')) OR type='sharh')";
+
 export async function exportBook(conn: PoolConnection, alias: string) {
   const [books] = await conn.execute<ExportBook[]>(`SELECT id,alias,type,name,name_en,author,author_en,b.virtual,
     COALESCE(CAST(content_lastmod AS CHAR),'') revision FROM books b
-    WHERE alias=? AND ((hidden=0 AND type IN ('hadith','sirah','trans','tafsir')) OR type='sharh') LIMIT 1`, [alias]);
+    WHERE alias=? AND ${exportableBook} LIMIT 1`, [alias]);
   if (!books.length) throw new HttpError(404, "Book not found");
   if (alias === "index") {
     // Mapping edits can change an export even when the book timestamp is unchanged.

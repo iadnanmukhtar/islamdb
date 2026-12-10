@@ -1,3 +1,4 @@
+import { NotFound } from "../../shared/not-found";
 import { trackVisibleHeading } from "../../shared/track-visible-heading";
 import { readerResource } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
@@ -81,11 +82,11 @@ export function SharhContents() {
     <td class="toc-outline-cell" lang="en" colSpan={r.title ? 1 : 2}><InlineText kind="heading" id={r.id} field="title_en"><a href={r.href}>{r.title_en || (r.level === 1 ? "Chapter" : "Section")}</a></InlineText> <ContentEditor kind="heading" id={r.id}/></td>
     <Show when={r.title}><td lang="ar" dir="rtl"><InlineText kind="heading" id={r.id} field="title"><a href={r.href}>{r.title}</a></InlineText></td></Show>
   </>;
-  return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<Show when={result()?.status} fallback={<PagePending />}>{status => <section>
+  return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<Show when={result()?.status} fallback={<PagePending />}>{status => status() === 404 ? <NotFound/> : <section>
       <HttpStatusCode code={status()} /><Meta name="robots" content="noindex,follow" />
-      <Title>{status() === 404 ? "Sharḥ not found" : "Unable to load Sharḥ"}</Title>
-      <p role="alert">{status() === 404 ? "Sharḥ not found." : "Unable to load Sharḥ contents."}</p>
-      <Show when={status() !== 404}><button onClick={() => refetch()}>Retry</button></Show>
+      <Title>Unable to load Sharḥ</Title>
+      <p role="alert">Unable to load Sharḥ contents.</p>
+      <button onClick={() => refetch()}>Retry</button>
     </section>}</Show>}>{d => <BookPage layout="contents" {...searchBookContext(d().book, "b")} class="sharh-contents">
     <PageMetadata entity={bookEntity(d().book, "/sharh/" + encodeURIComponent(d().book.alias))} title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
       path={"/sharh/" + encodeURIComponent(d().book.alias) + (params.book && d().source ? "?book=" + encodeURIComponent(d().source.alias) : "")} />

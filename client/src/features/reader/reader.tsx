@@ -1,3 +1,4 @@
+import { NotFound } from "../../shared/not-found";
 import { bookPath } from "../../../../shared/book-path";
 import { bookRedirectHref } from "../../shared/book-redirect";
 import { pageTurnDirection } from "./page-turn-key";
@@ -455,7 +456,7 @@ export function Reader() {
     );
   }
   return (
-    <>
+    <Show when={![404, 410, 416].includes(result()?.status || 0)} fallback={<NotFound status={result()?.status}/>}>
       <Show when={result()?.pageUrl === path() + loc.search && data().canonicalHref !== path() && data().canonicalHref}>
         {(dest) => {
           const params = new URLSearchParams(loc.search);
@@ -868,6 +869,6 @@ export function Reader() {
           <HadithDetail data={data()} />
         </Show>
       </Show>
-    </>
+    </Show>
   );
 }

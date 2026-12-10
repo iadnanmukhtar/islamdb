@@ -84,6 +84,7 @@ function SiteHead() {
 
 export default function App() {
   onMount(() => {
+    document.documentElement.removeAttribute("data-reader-starting");
     onCleanup(installFootnotePreview());
     document.addEventListener("copy", copyQuranSelection);
     onCleanup(() => document.removeEventListener("copy", copyQuranSelection));

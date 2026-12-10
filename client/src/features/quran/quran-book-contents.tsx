@@ -1,3 +1,4 @@
+import { NotFound } from "../../shared/not-found";
 import { readerResource } from "../admin/reader-refresh";
 import { bookEntity } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
@@ -20,12 +21,12 @@ export function QuranBookContents() {
     try { return { work: await json(path) as Row }; }
     catch (error) {
       const status = (error as { status?: number }).status || 503;
-      return { status, message: [404,410].includes(status) ? "Book not found." : "Unable to load book contents." };
+      return { status };
     }
   });
-  return <Show when={data()} keyed fallback={<PagePending />}>{d =>
+  return <Show when={data()} keyed fallback={<PagePending />}>{d => d.status === 404 || d.status === 410 ? <NotFound status={d.status}/> :
     <Show when={d.work} keyed fallback={<section><HttpStatusCode code={d.status || 503}/>
-      <p role="alert">{d.message}</p><Show when={(d.status || 503) >= 500}><button onClick={() => refetch()}>Try again</button></Show></section>}>
+      <p role="alert">Unable to load book contents.</p><Show when={(d.status || 503) >= 500}><button onClick={() => refetch()}>Try again</button></Show></section>}>
       {work => work.canonicalHref ? <Navigate href={work.canonicalHref + loc.search + loc.hash}/> : <Contents data={work}/>}
     </Show>}</Show>;
 }

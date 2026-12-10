@@ -1,3 +1,4 @@
+import { NotFound } from "../shared/not-found";
 import { SearchResults } from "../features/search/search-results";
 import { Settings } from "../features/settings/settings";
 import { Bookmarks } from "../features/account/bookmarks";
@@ -5,7 +6,7 @@ import { EmailUnsubscribe } from "../features/account/email-unsubscribe";
 import { EmailPreferences } from "../features/account/personal";
 import { PublicPage } from "../features/public-pages/public-pages";
 import { Navigate, useLocation } from "@solidjs/router";
-import { ErrorBoundary, Switch, Match, Show, createResource } from "solid-js";
+import { ErrorBoundary, Switch, Match, Show, createMemo, createResource, sharedConfig } from "solid-js";
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
 import { getRequestEvent, isServer } from "solid-js/web";
 import { Meta } from "@solidjs/meta";
@@ -20,6 +21,7 @@ import { QuranStudyPage } from "../features/quran/quran-study";
 import { studyAddress } from "../features/quran/quran-study-data";
 import { Reader } from "../features/reader/reader";
 import { json } from "../shared/data";
+import { PagePending } from "../shared/page-pending";
 import { FormattedBody } from "../shared/formatted-body";
 function resumeMushafPage() {
   const cookies = isServer ? getRequestEvent()?.request.headers.get("cookie") : document.cookie;
@@ -42,16 +44,46 @@ function Shared() {
     </section>
   );
 }
+// All named site routes have already matched. Only a catalog book or a Quran
+// reader address can claim the remaining path.
+function CatalogRoute() {
+  const loc = useLocation();
+  const [match] = createResource(() => loc.pathname, async pathname => {
+    let decoded: string;
+    try { decoded = decodeURIComponent(pathname); }
+    catch { return { pathname, reader: false }; }
+    if (/^\/(?:quran|sharh|passage)(?:[:/]|$)/.test(decoded))
+      return { pathname, reader: true };
+    const resolved = isServer && getRequestEvent()?.locals.bookRoute;
+    if (resolved && resolved.pathname === pathname && typeof resolved.knownBook === "boolean")
+      return { pathname, reader: resolved.knownBook };
+    const route = await json("/reader/book-redirect?path=" + encodeURIComponent(decoded)).catch(() => undefined);
+    // Allow the reader to use an offline copy if the catalog is unavailable.
+    return { pathname, reader: route?.knownBook !== false };
+  });
+  return <Show when={match()?.pathname === loc.pathname} fallback={<PagePending/>}>
+    <Show when={match()?.reader} fallback={<NotFound/>}><Reader/></Show>
+  </Show>;
+}
+
 function jsonRead(path: string) {
   return json(path);
 }
 export default function Page() {
   const loc = useLocation(),
     path = () => loc.pathname;
+  // Middleware handles document requests. Router navigation stays in the browser.
+  const scopedBook = createMemo(() => !isServer && /^\/quran\/[a-z][a-z0-9_-]*(?:[:/.]|$)/.test(path()) && !sharedConfig.context && path());
+  const [bookRedirect] = createResource(scopedBook,
+    async pathname => {
+      const result = await json("/reader/book-redirect?path=" + encodeURIComponent(pathname)).catch(() => undefined);
+      return { pathname, target: result?.path as string | undefined };
+    },
+  );
   const catalogHref = (type: string) => "/books?" + type + (loc.search ? "&" + loc.search.slice(1) : "");
   return (
     <ErrorBoundary
-      fallback={(e, reset) => (
+      fallback={(e, reset) => e?.status === 404 ? <NotFound/> : (
         <section>
           <h1>Unable to open this page</h1>
           <p>{e.message}</p>
@@ -59,9 +91,13 @@ export default function Page() {
         </section>
       )}
     >
-      <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<Reader/>}>
+      <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<CatalogRoute/>}>
         <Navigate href={"/" + loc.search}/>
       </Show>}>
+        <Match when={scopedBook() && bookRedirect()?.pathname !== path()}><PagePending /></Match>
+        <Match when={bookRedirect()?.pathname === path() && bookRedirect()?.target}>
+          {target => <Navigate href={target() + loc.search + loc.hash} />}
+        </Match>
         <Match when={path().length > 1 && path() !== "/blog/" && path().endsWith("/") && !path().startsWith("//")}>
           {isServer ? <>
             <HttpStatusCode code={301} /><HttpHeader name="Location" value={path().replace(/\/+$/, "") + loc.search} />
@@ -78,7 +114,7 @@ export default function Page() {
           {match => {
             const chapter = Number(match()[2]);
             if (chapter < 1 || chapter > 114)
-              return <section><HttpStatusCode code={404} /><h1>Unknown Quran chapter</h1></section>;
+              return <NotFound/>;
             const target = "/quran/" + (match()[1] ? match()[1] + "/" : "") + chapter + "/1" + loc.search;
             return isServer ? <>
               <HttpStatusCode code={301} /><HttpHeader name="Location" value={target} />

@@ -71,7 +71,7 @@ export function ReadingActions(p: {
     () => route.hash === "#comments" && (p.ayahDiscussion || ((p.linkedPassage || p.full) && route.pathname === "/" + ref())),
     (targeted) => {
       if (!targeted) return;
-      if (auth()) showDiscussion();
+      if (auth()) showDiscussion(true);
       else signInPrompt();
     },
   ));
@@ -196,11 +196,11 @@ export function ReadingActions(p: {
       setLikeChange(id());
     });
   }
-  function showDiscussion() {
+  function showDiscussion(followFragment = false) {
     const disclosure = root?.querySelector<HTMLDetailsElement>(":scope > .discussion-disclosure");
     if (disclosure) {
       disclosure.open = true;
-      disclosure.scrollIntoView({block: "center"});
+      if (followFragment) disclosure.scrollIntoView({block: "center"});
     } else setOpen(true);
   }
   function reflect() {

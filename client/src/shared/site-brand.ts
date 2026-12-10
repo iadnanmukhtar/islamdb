@@ -14,6 +14,8 @@ const serviceFile = /^\/(?:mcp-server\/schema\.json|offline|sw\.js|pwa-manifest\
 export function readerHostRedirect(url: URL) {
   const { hostname, pathname } = url;
   if (hostname !== quran.domain && hostname !== hadith.domain && hostname !== "www." + hadith.domain) return;
+  if (hostname === quran.domain && pathname === "/")
+    return "https://" + quran.domain + quran.home + url.search + url.hash;
   if (servicePath.test(pathname) || serviceFile.test(pathname)) return;
   const target = isQuranPath(pathname) ? quran.domain : hadith.domain;
   if (hostname === target || hostname === "www." + target) return;

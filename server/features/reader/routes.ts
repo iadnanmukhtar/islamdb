@@ -20,6 +20,7 @@ import { communityPage, communityReading, initialize } from "../study/studyGatew
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { mushafCacheEntry } from "../quran/passages.js";
 import { reader } from "./reader.js";
+import runtime from "../../runtime.js";
 
 export const readerRoutes = Router();
 
@@ -47,7 +48,10 @@ readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
 });
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
-  res.json({path:canonicalBookPath(String(req.query.path || ""))});
+  const requested = String(req.query.path || "");
+  const path = canonicalBookPath(requested);
+  const alias = requested.slice(1).split(/[:/]/, 1)[0].toLowerCase();
+  res.json({ path, knownBook: !!path || runtime.booksByAlias.has(alias) });
 });
 readerRoutes.get("/pages{/*path}", async (req, res) => {
   const parts = req.params.path || [];

@@ -543,3 +543,29 @@ test("a translation's authored introduction links back to the book and onward to
   await expect(page).toHaveURL(new RegExp(base + "/1/1$"));
   await expect(page.locator("main.quran-study-layout")).toBeVisible();
 });
+
+test("opening Headings and prepending a section keep the current passage in place", async ({page}) => {
+  await page.setViewportSize({width: 390, height: 850});
+  await page.goto("/bukhari/2/3");
+  await expect(page.locator("dialog.book-print-dialog")).toBeAttached();
+  const section = page.locator('[data-section-url="/bukhari/2/3"]');
+  const current = section.locator('[data-reading-level="2"] h3').first();
+  await expect(current).toBeVisible();
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo({top: 120, behavior: "instant"});
+  });
+  const position = () => current.evaluate(el => el.getBoundingClientRect().top);
+  const before = await position();
+  const summary = page.getByRole("navigation", {name: "Book navigation"}).locator("summary");
+  await summary.click();
+  expect(Math.abs(await position() - before)).toBeLessThan(1);
+  await summary.click();
+  expect(Math.abs(await position() - before)).toBeLessThan(1);
+  await page.locator(".chapter-stream").dispatchEvent("wheel", {deltaY: -1});
+  const previous = page.locator('[data-section-url="/bukhari/2/2"]');
+  await expect(previous).toBeAttached();
+  // Model content finishing layout after the network response has been mounted.
+  await previous.evaluate(el => { el.style.paddingBottom = "160px"; });
+  await expect.poll(async () => Math.abs(await position() - before)).toBeLessThan(1);
+});

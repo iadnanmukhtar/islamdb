@@ -1,4 +1,5 @@
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
+import { canStartReader } from "./shared/reader-startup";
 import { mount, StartClient } from "@solidjs/start/client";
 // Move preferences written by older readers before the first component reads them.
 function migratePreferences(storage: Storage, suffixes: string[]) {
@@ -49,5 +50,4 @@ function startReader() {
 
 // AdSense captures the rendered HTML before displaying its script-free copy.
 // Its capture browser and embedded copies only need the server-rendered reader.
-const hasReaderUrl = location.protocol === "https:" || location.protocol === "http:";
-if (hasReaderUrl && !navigator.userAgent.includes("GoogleAdSenseInfeed")) startReader();
+if (canStartReader()) startReader();

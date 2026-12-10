@@ -1,3 +1,4 @@
+import { getRequestEvent, isServer } from "solid-js/web";
 import shell from "../../../shared/cache-policy/reader-shell.json";
 import { browserStorage } from "../shared/browser-storage";
 import { QuranNavigationTrigger } from "../features/quran/quran-navigation-trigger";
@@ -45,6 +46,10 @@ export function Shell() {
     blogArticle = () => /^\/blog\/[^/]+/.test(loc.pathname),
     brand = () =>
       blogArticle() ? masthead().articleTitle : site().name;
+  const hostname = isServer ? new URL(getRequestEvent()!.request.url).hostname : window.location.hostname;
+  const hadithHome = hostname === shell.masthead.brands.quran.domain
+    ? "https://" + shell.masthead.brands.hadith.domain + "/" : "/";
+  const navigationHref = (url: string) => url === "/" ? hadithHome : url;
   const sunnah = createSunnahReminder();
   const [searchLabel, setSearchLabel] = createSignal(""),
     [size, setSize] = createSignal(18),
@@ -102,7 +107,7 @@ export function Shell() {
     if (label === "Settings" && quran()) return "/quran/settings";
     if (label === "Study by ayah" || label === "Practice" || label === "Mushaf")
       return modeHref(label === "Study by ayah" ? "Study" : label, url);
-    return url;
+    return navigationHref(url);
   }
   const chapterReader = () => !!pagination?.page()?.chapterReader;
   function applyChapterPercent(percent: number) {
@@ -237,7 +242,7 @@ export function Shell() {
                               !community() &&
                               !bookCollection(),
                   }}
-                  href={url}
+                  href={navigationHref(url)}
                 >
                   {label === "Community" && <Icon name="people-fill" />} {label}
                 </a>

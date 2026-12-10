@@ -50,8 +50,14 @@ async function readBook(alias: string, role: string | undefined, withPublication
 }
 
 let renamedBooks: AliasBook[] = [];
+let nonQuranBooks = new Map<string, string>();
 let shortBooks = new Map<string, string>();
 export function canonicalBookPath(path: string): string {
+  const scoped = /^\/quran\/([a-z][a-z0-9_-]*)(?=[:/.]|$)/.exec(path);
+  if (scoped) {
+    const destination = nonQuranBooks.get(scoped[1]);
+    if (destination) return destination + path.slice(scoped[0].length);
+  }
   const renamed = renamedBooks.length ? bookAliases.canonicalPath(path, renamedBooks) : "";
   if (renamed) return renamed;
   const match = /^\/([a-z][a-z0-9_-]*)(\/.*)?$/.exec(path);
@@ -75,6 +81,12 @@ export async function refreshBookCatalog() {
     const href = bookPath(b.type, b.alias);
     paths.set(b.alias, href);
     if (b.type === "tafsir" && !runtime.booksByAlias.has(shortTafsirAlias(b.alias))) paths.set(shortTafsirAlias(b.alias), href);
+  }
+  nonQuranBooks = new Map();
+  for (const book of books) {
+    if (["quran", "trans", "tafsir"].includes(book.type)) continue;
+    const destination = bookPath(book.type, book.alias);
+    for (const alias of [book.alias, ...bookAliases.history(book)]) nonQuranBooks.set(alias, destination);
   }
   shortBooks = paths;
   delete runtime.tafsirCarouselBooks;

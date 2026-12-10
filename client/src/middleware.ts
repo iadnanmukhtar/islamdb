@@ -37,7 +37,9 @@ export default createMiddleware({
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
           !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
-        const target = response?.ok ? (await response.json()).path : "";
+        const resolution = response?.ok ? await response.json() : undefined;
+        event.locals.bookRoute = { pathname: path, knownBook: resolution?.knownBook };
+        const target = resolution?.path;
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
           const canonical = new URL(bookRedirectHref(target, url.searchParams), url);
           const otherHost = readerHostRedirect(canonical);

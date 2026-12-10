@@ -1,14 +1,6 @@
-.unlocked-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: white;
-  border-bottom: 1px solid var(--line);
-}
 .unlocked-mast {
   max-width: 1440px;
   margin: auto;
-  height: 64px;
   padding: 0 clamp(0.5rem, 2vw, 2rem);
   display: flex;
   align-items: center;
@@ -116,9 +108,6 @@
   text-transform: capitalize;
 }
 @media (max-width: 800px) {
-  .unlocked-mast {
-    height: 54px;
-  }
   .site-primary-nav {
     display: none;
   }
@@ -246,9 +235,6 @@
   width: 100%;
 }
 @media (max-width: 800px) {
-  .unlocked-mast {
-    height: 55px;
-  }
   .site-section-nav:has(.site-mode-switcher) {
     justify-content: center;
   }
@@ -387,36 +373,4 @@
   inset: 4.5rem 1rem auto auto;
   margin: 0;
   z-index: 6;
-}
-
-.page-load-progress {
-  display: none;
-  position: absolute;
-  inset: auto 0 0;
-  height: 2px;
-  overflow: hidden;
-  pointer-events: none;
-  color: var(--ux-accent, var(--bs-link-color));
-}
-.page-load-progress[data-routing],
-#app:has(.page-body [data-page-pending]) .page-load-progress {
-  display: block;
-  visibility: hidden;
-  animation: page-load-appear 0s 180ms forwards;
-}
-.page-load-progress::before {
-  content: "";
-  display: block;
-  width: 35%;
-  height: 100%;
-  background: currentColor;
-  animation: page-load-travel 1.3s ease-in-out infinite;
-}
-@keyframes page-load-appear { to { visibility: visible; } }
-@keyframes page-load-travel {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(286%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-load-progress::before { width: 100%; animation: none; }
 }

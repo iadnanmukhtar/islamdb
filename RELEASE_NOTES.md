@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+Opening the Quran domain homepage redirects to `/quran` on the same domain. The Hadith navigation links still open the Hadith homepage. Verified locally with the Quran hostname that the root returns HTTP 302, `/quran` returns HTTP 200, and the header and menu point to the Hadith domain. Regression checks cover query strings, fragments and the Hadith homepage.
+
+The reader now reserves space for the masthead and Sections or Headings bar on first paint. The server-rendered passage stays visible while the controls start. If startup takes longer than 180 ms, the existing masthead progress line appears and clears when the reader is ready. Readers who prefer reduced motion see a stationary line. Verified Bukhari 1 and §2.3 in Chrome at 390 px and 1280 px with delayed startup scripts. The passage stayed mounted at the same vertical position. The browser regression tests and reader TypeScript check passed.
+
+Unmatched site URLs open the shared Page not found screen, with the suggested destination alongside the explanation on desktop and below it at 700 px and narrower. A missing book reference links to its chapter or contents. Unambiguous spelling corrections cover all six book collections, retain verified passages and Mushaf editions, and suggest the intended Help, Community, Notebook, Bookmarks or Settings destination. Invalid juz and manzil numbers return readers to the Quran or their selected work. An ayah entered as a missing study section offers the verified ayah. Missing EPUB titles now return HTTP 404 with a recovery link before the download starts.
+
+Verified in Chrome at 390 px and 1280 px. Direct and in-page visits to `/t` reach the catch-all. Browser regression tests check six missing book references and nineteen cross-site recovery cases, including each suggested destination and the original HTTP 404, 410 or 416 status. Also opened the Nawawi EPUB and verified a rendered page.
+
+A non-Quran book link with an extra `/quran` prefix now opens the corresponding book or passage. Verified locally that `/quran/tirmidhi/2/17` redirects to Tirmidhi section 2.17, that in-page navigation preserves the query and fragment, and that translation, tafsir, Mushaf and unknown aliases receive no prefix correction.
+
+The book reader keeps the current passage in place when an earlier section loads above it, including when a repeated chapter title disappears or action controls finish loading. Opening Reflections from the reading toolbar also keeps the page in place. Verified in Chrome at 390 px and 1280 px: opening and closing Headings and opening Reflections moved the passage by 0 px, prepending Bukhari §2.2 shifted the existing passage by less than 1 px, and scrolling across the first two Nawawi chapters in both directions moved the page by the wheel distance. Added a browser regression test for delayed layout during a prepend.
+
 ## 2026-12-09 · Production release (`stable-2026-12-09`)
 
 The README now groups cache behavior by content and explains how the reader uses Meilisearch on a SQLite miss. Verified the documented retention periods, limits and request behavior against the shared policy and the browser and server handlers.

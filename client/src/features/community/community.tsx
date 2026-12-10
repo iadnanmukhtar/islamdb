@@ -1,3 +1,4 @@
+import { NotFound } from "../../shared/not-found";
 import { communityMediaUrl } from "../../shared/api-path";
 import { writePublishedContent } from "../admin/published-content-write";
 import { onSessionReady } from "../account/google-sign-in";
@@ -85,7 +86,7 @@ function CommunityDetail() {
     return loc.pathname + "?" + q;
   }
   return (
-    <Show when={!write()} fallback={<Writer />}>
+    <Show when={res()?.status !== 404} fallback={<NotFound/>}><Show when={!write()} fallback={<Writer />}>
       <Show when={d().id && d().kind && d()} keyed fallback={<main class="community-page">
         <section class="community-content">
           <Show when={res()?.status === 200 && !d().redirect}><PageMetadata title={title()} description={d().bio || "Reader posts, articles, and conversations about Quran and hadith."}
@@ -178,7 +179,7 @@ function CommunityDetail() {
             <a href={more()}>More posts <Icon name="arrow-right" /></a>
           </Show>
         </section>
-      </main>}>{post => <CommunityReading post={post} signed={ready()}/>}</Show>
+      </main>}>{post => <CommunityReading post={post} signed={ready()}/>}</Show></Show>
     </Show>
   );
 }

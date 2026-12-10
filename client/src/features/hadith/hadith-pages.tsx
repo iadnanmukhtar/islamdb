@@ -358,6 +358,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   };
   const nodeFor = (url: string) =>
     root.querySelector<HTMLElement>(`[data-section-url="${CSS.escape(url)}"]`);
+  let prependResize: ResizeObserver | undefined;
+  const releasePrepend = () => {
+    prependResize?.disconnect();
+    prependResize = undefined;
+  };
   const loadSegment=segmentLoader();
   async function extend(direction: "previous" | "next", navigate = false) {
     const previous = direction === "previous";
@@ -384,16 +389,31 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         data = await loadSegment("/pages" + dest);
       }
       if (!ownsEntry()) return;
-      const anchor = nodeFor(edge.url);
+      // A prepend can remove the repeated chapter title above the old section.
+      // Measure a heading or passage that survives that change.
+      const chunk = previous && !navigate ? nodeFor(edge.url) : null;
+      const anchor = chunk?.querySelector<HTMLElement>(
+        ':scope > .chapter-heading-block:not([data-reading-level="1"]), :scope > .hadith-record',
+      ) || chunk;
       const top = anchor?.getBoundingClientRect().top;
       const next = { url: dest, data };
       setSegments((s) => (previous ? [next, ...s] : [...s, next]));
       if (navigate) nodeFor(dest)?.scrollIntoView({ behavior: "instant" });
-      else if (previous && anchor && top != null)
-        window.scrollBy({
-          top: anchor.getBoundingClientRect().top - top,
-          behavior: "instant",
-        });
+      else if (anchor && top != null) {
+        const restore = () => {
+          if (!ownsEntry()) return;
+          const delta = anchor.getBoundingClientRect().top - top;
+          if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: "instant" });
+        };
+        restore();
+        // Actions and introductions can finish rendering after the insertion.
+        const inserted = nodeFor(dest);
+        releasePrepend();
+        if (inserted) {
+          prependResize = new ResizeObserver(restore);
+          prependResize.observe(inserted);
+        }
+      }
     } catch {
       if (!disposed) setFailed(direction);
     } finally {
@@ -425,8 +445,10 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     let frame = 0,
       bindFrame = 0;
     let fragment: HTMLElement | null = null;
-    const releaseFragment = () => {
+    const readingGestures = ["wheel", "pointerdown", "keydown", "touchstart", "touchmove"];
+    const releasePosition = () => {
       fragment = null;
+      releasePrepend();
     };
     const alignFragment = () => {
       if (ownsEntry())
@@ -434,8 +456,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     };
     const resize = new ResizeObserver(alignFragment);
     resize.observe(root);
-    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"])
-      window.addEventListener(type, releaseFragment, { passive: true });
+    for (const type of readingGestures)
+      window.addEventListener(type, releasePosition, { passive: true });
     const hashTarget = () => {
       const id = window.location.hash.slice(1);
       if (!id) return null;
@@ -456,6 +478,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     bindEntry();
     if (!bound) bindFrame = requestAnimationFrame(bindEntry);
     const pop = () => {
+      releasePrepend();
       // Same-document footnote navigation can add a history entry while this reader is mounted.
       if (browserPath() === entryUrl && window.location.hash) {
         entryDepth = window.history.state?._depth;
@@ -548,11 +571,12 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     window.addEventListener("scroll", scroll, { passive: true });
     onCleanup(() => {
       disposed = true;
+      releasePrepend();
       obs.disconnect();
       cancelAnimationFrame(bindFrame);
       resize.disconnect();
-      for (const type of ["wheel", "pointerdown", "keydown", "touchstart"])
-        window.removeEventListener(type, releaseFragment);
+      for (const type of readingGestures)
+        window.removeEventListener(type, releasePosition);
       root.removeEventListener("wheel", wheel);
       root.removeEventListener("touchstart", touchStart);
       root.removeEventListener("touchmove", touchMove);

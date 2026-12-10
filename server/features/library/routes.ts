@@ -5,7 +5,8 @@ import { bookDownload, epubEdition } from "./bookDownloads.js";
 import sunnahReminder from "./services/SunnahReminder.js";
 import { cachedReader, sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
-import { HttpError, pageOf } from "../../db.js";
+import { exportableBook } from "./bookExportData.js";
+import { HttpError, pageOf, required, rows } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 import { bookCatalog } from "./bookCatalog.js";
 import { bookReminder, libraryShelves, latestHomeArticles, randomReading } from "./libraryHome.js";
@@ -28,6 +29,11 @@ libraryRoutes.get("/books/:alias/canonical-toc/headings", async (req, res) =>
   sendCachedReader(res, ["canonical-headings", req.params.alias], () => canonicalHeadings(req.params.alias), canonicalTocRevision));
 libraryRoutes.get("/books/:alias/canonical-toc", async (req, res) =>
   sendCachedReader(res, ["canonical-entries", req.params.alias], () => canonicalEntries(req.params.alias), canonicalTocRevision));
+
+libraryRoutes.get("/books/:alias/formats", async (req, res) => {
+  required((await rows(`SELECT id FROM books WHERE alias=? AND ${exportableBook} LIMIT 1`, [req.params.alias]))[0]);
+  res.json({ formats: ["json", "epub"] });
+});
 
 libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
   const { alias, format } = req.params;

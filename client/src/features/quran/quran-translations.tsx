@@ -1,3 +1,4 @@
+import { NotFound } from "../../shared/not-found";
 import { readerResource } from "../admin/reader-refresh";
 import { quranPassage } from "../../shared/structured-data";
 import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
@@ -183,7 +184,7 @@ export function QuranTranslations(p: { reference: string }) {
     try { return { data: await loadTranslations(reference) }; }
     catch (e) { return { error: (e as Error).message, status: (e as Row).status || 503 }; }
   });
-  return <Show when={result()} keyed>{r => r.data ? <TranslationReader data={r.data} books={catalog()?.books || []}/> :
+  return <Show when={result()} keyed>{r => r.status === 404 || r.status === 416 ? <NotFound status={r.status}/> : r.data ? <TranslationReader data={r.data} books={catalog()?.books || []}/> :
     <section role="alert"><HttpStatusCode code={r.status}/>{r.error} <button onClick={() => refetch()}>Retry</button></section>
   }</Show>;
 }

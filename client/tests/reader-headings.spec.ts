@@ -94,6 +94,7 @@ test("flat chapters offer chapter destinations and numbered Hadith keeps its own
 
 test("leaving the print dialog returns keyboard focus to Headings", async ({page}) => {
   await page.goto("/ibnhisham/1/1");
+  await expect(page.locator("dialog.book-print-dialog")).toBeAttached();
   const nav = page.getByRole("navigation", {name:"Book navigation"});
   const summary = nav.locator("summary");
   await summary.press("Enter");

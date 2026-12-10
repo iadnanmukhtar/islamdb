@@ -1,3 +1,4 @@
+import { NotFound } from "../../shared/not-found";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource, segmentLoader } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
@@ -795,7 +796,7 @@ export function QuranStudyPage() {
   return (
     <Show when={result()} keyed>
       {(r) =>
-        r.page ? (
+        r.status === 404 || r.status === 416 ? <NotFound status={r.status}/> : r.page ? (
           <StudyReader
             initial={r.page}
             alias={r.alias!}
