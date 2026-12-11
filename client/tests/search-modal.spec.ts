@@ -59,9 +59,13 @@ for (const width of [390, 1280]) {
       const first = dialog.locator(".command-search-match").first();
       await expect(first).toBeVisible({ timeout: 15000 });
       const href = await first.getAttribute("href");
+      // A surah shortcut redirects to its first study section.
+      const destination = await page.request.head(new URL(href!, page.url()).href);
+      expect(destination.ok()).toBeTruthy();
       await input.press("ArrowDown");
       await input.press("Enter");
-      await expect(page).toHaveURL(new URL(href!, page.url()).href);
+      await expect(page).toHaveURL(destination.url());
+      await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting", "");
       await page.keyboard.press("Control+k");
       await expect(dialog).toBeVisible();
       await page.keyboard.press("Escape");
@@ -105,6 +109,7 @@ test("Quran study and Mushaf open search in their reading context", async ({page
   await expect(dialog.getByLabel("Search scope")).toHaveValue("quran");
   await page.keyboard.press("Escape");
   await page.goto("/quran/page/2");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting", "");
   await page.getByRole("button",{name:"Search Quran",exact:true}).first().click();
   await expect(dialog.getByLabel("Search scope")).toHaveValue("quran");
   await page.keyboard.press("Escape");
@@ -334,4 +339,46 @@ test("a general source keeps the selected Tafsir group's membership on reload", 
   const edition = await (await request.get("/api/v1/pages/quran?q=mercy&book=en-pickthall")).json();
   expect(edition.items.length).toBeGreaterThan(0);
   expect(Object.keys(edition.facets.book)).toEqual(["en-pickthall"]);
+});
+
+test("catalog suggestions stay selected as unique indexed destinations arrive", async ({ page }) => {
+  const catalog = Array.from({ length: 10 }, (_, i) => ({
+    type: "Book", url: "/book-" + i, label: "Book " + i,
+  }));
+  let releaseIndex!: () => void;
+  const indexGate = new Promise<void>(resolve => { releaseIndex = resolve; });
+  let releaseOld!: () => void;
+  const oldGate = new Promise<void>(resolve => { releaseOld = resolve; });
+  await page.route("**/search/suggestions?**", async route => {
+    const params = new URL(route.request().url()).searchParams;
+    const q = params.get("q");
+    const indexed = params.get("part") === "index";
+    if (indexed && q === "books") await indexGate;
+    if (indexed && q === "older") await oldGate;
+    const items = q === "books" ? indexed ? [catalog[0], {type:"hadith", url:"/bukhari:1", label:"Passage"}] : catalog
+      : [{type:"Book", url:"/" + q, label:q}];
+    await route.fulfill({json:{items}});
+  });
+  await page.goto("/quran");
+  await page.getByRole("button", { name: "Search the library", exact: true }).click();
+  const dialog = page.locator(".command-search-dialog");
+  const input = dialog.locator(".command-search-input");
+  const rows = dialog.locator(".command-search-match");
+  await input.fill("books");
+  await expect(rows).toHaveCount(10);
+  await input.press("ArrowDown");
+  releaseIndex();
+  await expect(rows).toHaveCount(11);
+  await expect(rows.last()).toHaveAttribute("href", "/bukhari:1");
+  await expect(dialog.locator(".command-search-match.current")).toHaveAttribute("href", "/book-0");
+  const oldRequest = page.waitForRequest(r => r.url().includes("q=older") && r.url().includes("part=index"));
+  await input.fill("older");
+  await oldRequest;
+  await input.fill("newer");
+  await expect(rows.first()).toHaveAttribute("href", "/newer");
+  const oldFinished = page.waitForEvent("requestfinished", r => r.url().includes("q=older") && r.url().includes("part=index"));
+  releaseOld();
+  await oldFinished;
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute("href", "/newer");
 });

@@ -75,12 +75,22 @@ export function SearchModal(p: {
   const [dismissed, setDismissed] = createSignal(false);
   const [feedback, setFeedback] = createSignal("");
   let submission = 0;
-  const [matches] = createResource(
-    () => query() || false,
-    async (url) => (await json(url)).items as Row[],
-  );
-  const items = () =>
-    query() && !matches.loading && !matches.error ? matches() || [] : [];
+  const suggestionUrl = () => query() || false;
+  const loadPart = async (url: string, part: "catalog" | "index") =>
+    (await json(url + "&part=" + part)).items as Row[];
+  const [catalogMatches] = createResource(suggestionUrl, url => loadPart(url, "catalog"));
+  const [indexMatches] = createResource(suggestionUrl, url => loadPart(url, "index"));
+  const items = createMemo(() => {
+    if (!query() || catalogMatches.loading) return [];
+    const catalogRows = catalogMatches.error ? [] : catalogMatches() || [];
+    const indexRows = indexMatches.loading || indexMatches.error ? [] : indexMatches() || [];
+    const unique = new Map<string, Row>();
+    for (const row of [...catalogRows, ...indexRows]) {
+      const href = destination(row);
+      if (!unique.has(href)) unique.set(href, row);
+    }
+    return [...unique.values()];
+  });
   const isQuran = () => /^\/quran(?:[:/]|$)/.test(loc.pathname);
   const params = () => new URLSearchParams(loc.search);
   const isResult = () =>

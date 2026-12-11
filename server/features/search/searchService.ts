@@ -42,14 +42,33 @@ export function normalize(text: string) {
 }
 export function snippet(text: string, query: string, full = false) {
   const terms: string[] = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
-  const tokens = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
-  const words = tokens.map(token => normalize(token[0]));
-  const matches = tokens.filter((_, i) =>
-    terms.some(term => words[i].includes(term)),
-  );
-  let matchStart = matches[0]?.index ?? 0;
-  let matchEnd = matchStart;
-  if (!full && terms.length > 1) {
+  const findPhrase = !full && terms.length > 1;
+  const tokens: RegExpExecArray[] = [];
+  const words: string[] = [];
+  const matches: RegExpExecArray[] = [];
+  const excerptStart = (at: number) => Math.max(0, at - 65);
+  const excerptLength = 260;
+  let scanUntil = Infinity;
+  let matchStart = 0, matchEnd = 0;
+  if (terms.length) {
+    for (const token of text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+      // A single-term excerpt is fixed once its first match is found.
+      if (token.index >= scanUntil) break;
+      const word = normalize(token[0]);
+      if (findPhrase) {
+        tokens.push(token);
+        words.push(word);
+      }
+      if (terms.some(term => word.includes(term))) {
+        if (!matches.length) {
+          matchStart = token.index;
+          if (!full && !findPhrase) scanUntil = excerptStart(matchStart) + excerptLength;
+        }
+        matches.push(token);
+      }
+    }
+  }
+  if (findPhrase) {
     // Prefer nearby words in query order, allowing omissions in quoted variants.
     let bestCount = 0, bestSpan = Infinity;
     for (let i = 0; i < words.length; i++) {
@@ -74,8 +93,8 @@ export function snippet(text: string, query: string, full = false) {
       }
     }
   }
-  const start = full ? 0 : Math.max(0, matchStart - 65);
-  const end = full ? text.length : Math.min(text.length, Math.max(start + 260, matchEnd));
+  const start = full ? 0 : excerptStart(matchStart);
+  const end = full ? text.length : Math.min(text.length, Math.max(start + excerptLength, matchEnd));
   let cursor = start,
     html = start ? "…" : "";
   for (const token of matches) {
@@ -107,32 +126,35 @@ export interface Suggestion {
   mushaf_page?: number;
 }
 
-export async function autocompleteSuggestions(term: string, filters: Record<string, unknown>, quran: boolean) {
+export async function autocompleteSuggestions(term: string, filters: Record<string, unknown>, quran: boolean, part?: unknown) {
   const source = searchModule;
   if (term.trim().length < 2 || source.isExpressionQuery(term)) return [];
+  validateQuery(term);
   const { books, commentaries } = await expandModalFilters(filters);
   const scopes = books.map(book => book === "tafsir" ? "commentaries" : book);
   if (commentaries.length && !scopes.includes("commentaries")) scopes.push("commentaries");
   const exact = ["book", "corpus", "category"].some(key => filters[key] !== undefined);
-  const options = { generalSearch: !quran, tafsirAliases: commentaries };
   const catalog = runtime.booksByAlias;
-  const aliases = scopes.filter(scope => scope === "hadith" || catalog.get(scope)?.type === "hadith");
-  const other = scopes.filter(scope => !aliases.includes(scope));
-  const groups = !quran && aliases.length && other.length ? [aliases, other] : [scopes];
-  const generated: Suggestion[] = exact ? [] : groups.flatMap(group =>
-    source.catalogSuggestions(term, quran ? group : source.generalContentFilters(group), options));
-  const allowsTranslations = scopes.includes("translations") ||
-    commentaries.some(alias => catalog.get(alias)?.type === "trans");
   const matches = new Map<string, Suggestion>();
-  for (const row of generated) {
-    if (row.type === "Translation" && scopes.includes("quran") && !allowsTranslations) continue;
-    matches.set(row.url, { ...row, fragment: snippet(row.label || "", term, true) });
+  if (part !== "index" && !exact) {
+    const options = { generalSearch: !quran, tafsirAliases: commentaries };
+    const aliases = scopes.filter(scope => scope === "hadith" || catalog.get(scope)?.type === "hadith");
+    const other = scopes.filter(scope => !aliases.includes(scope));
+    const groups = !quran && aliases.length && other.length ? [aliases, other] : [scopes];
+    const generated: Suggestion[] = groups.flatMap(group =>
+      source.catalogSuggestions(term, quran ? group : source.generalContentFilters(group), options));
+    const allowsTranslations = scopes.includes("translations") ||
+      commentaries.some(alias => catalog.get(alias)?.type === "trans");
+    for (const row of generated) {
+      if (row.type === "Translation" && scopes.includes("quran") && !allowsTranslations) continue;
+      matches.set(row.url, { ...row, fragment: snippet(row.label || "", term, true) });
+    }
   }
-
   const page = { size: 10, offset: 0 };
+  if (part === "catalog") return [...matches.values()].slice(0, page.size);
   const mixedQuran = quran && !exact && scopes.includes("quran") && scopes.length > 1;
   const searches = mixedQuran ? [{...filters, corpus: "quran"}, filters] : [filters];
-  const items = (await Promise.all(searches.map(scope => search(term, scope, page, "all"))))
+  const items = (await Promise.all(searches.map(scope => search(term, scope, page, "suggestions"))))
     .flatMap(result => result.items);
   for (const hit of items) {
     if (matches.has(hit.url)) continue;
@@ -148,7 +170,7 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
     };
     matches.set(row.url, row);
   }
-  return [...matches.values()].slice(0, 10);
+  return [...matches.values()].slice(0, page.size);
 }
 export interface Document {
   id: string;
@@ -218,9 +240,13 @@ export function toDocument(
   }
   return doc;
 }
-export async function searchFilters(q: unknown, filters: Record<string, unknown>) {
+function validateQuery(q: unknown) {
   if (typeof q !== "string" || !q.trim() || q.length > 300)
     throw new HttpError(400, "Provide a query of 1–300 characters");
+}
+
+export async function searchFilters(q: unknown, filters: Record<string, unknown>) {
+  validateQuery(q);
   const filter: string[] = [];
   for (const field of ["corpus", "book", "category"]) {
     if (filters[field] === undefined) continue;
@@ -278,15 +304,16 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
   return { filter, articleScope, books, commentaries };
 }
 
-export async function search(q: unknown, filters: Record<string, unknown>, page: Page, matchingStrategy?: "all") {
+export async function search(q: unknown, filters: Record<string, unknown>, page: Page, mode?: "suggestions") {
   const { filter, articleScope } = await searchFilters(q, filters);
-  const searchIndex = corpusSearch("search");
+  const searchIndex = corpusSearch(mode || "search");
+  const batchSize = mode ? page.size : page.size + 1;
   const fetchHits = (offset: number) =>
     searchIndex(normalize(q as string), {
-      matchingStrategy,
+      matchingStrategy: mode ? "all" : undefined,
       filter,
-      facets: ["corpus", "book", "category"],
-      limit: Math.min(page.size + 1, Math.max(0, maxSearchResults - offset)),
+      facets: mode ? undefined : ["corpus", "book", "category"],
+      limit: Math.min(batchSize, Math.max(0, maxSearchResults - offset)),
       offset,
       attributesToRetrieve: [
         "id",
@@ -321,7 +348,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
       }
       offset++;
     }
-    if (nextOffset !== null || offset >= maxSearchResults || result.hits.length < page.size + 1) break;
+    if ((mode && hits.length === page.size) || nextOffset !== null || offset >= maxSearchResults || result.hits.length < batchSize) break;
     result = await fetchHits(offset);
   }
   // An article can be edited or withdrawn between index generations.

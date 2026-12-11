@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Library, Quran and Mushaf searches now start catalog and Meilisearch lookups together. The dropdown shows catalog matches first and silently appends indexed suggestions with new destinations, even after ten catalog matches. Keyboard selection stays in place and late replies from a previous query are ignored. Suggestions skip unused facet counts and pagination lookahead. Single-word excerpts in suggestions and submitted results stop scanning once the visible excerpt is complete.
+
+Verified locally in Chrome at 390 px and 1280 px with the live index. Browser tests cover delayed replies, duplicate destinations, keyboard selection, submitted Quran searches and Mushaf and Tafsir navigation. The search and Meilisearch tests, both TypeScript checks and a before-and-after comparison of 112 excerpts also passed.
+
 Revising a heading introduction now saves its text and refreshes the introduction, dependent pages and search records. Hadith edits preserve cached Quran script and edition-text responses. Ayah edits still refresh them. Search results and suggestions revalidate and pick up completed index updates even if someone searched while indexing was underway. Starting a similar-hadith scan keeps the reader cache warm. When the scan replaces candidates, it records a recoverable refresh for the source report and both old and new matches.
 
 Verified locally with cache, indexing and HTTP validator regressions, the full server test suite, and the root and client TypeScript checks.

@@ -181,6 +181,8 @@ test("Quran suggestions query only the scoped Meilisearch index", async t => {
     assert.equal(new URL(req.url).hostname, "meili.test");
     const body = await req.json();
     assert.equal(body.matchingStrategy, "all");
+    assert.equal(body.facets, undefined);
+    assert.equal(body.limit, 10);
     assert.deepEqual(body.filter, ['(corpus = "quran")']);
     return Response.json({hits: [{
       id: "record_21", sourceId: "21", corpus: "quran", book: "quran",

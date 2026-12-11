@@ -21,7 +21,7 @@ export async function quranResource(req: Request) {
       const source=search;
       const term=source.truncateQuery(String(req.query.q || "").trim());
       if(term.length<2) return {items:[]};
-      const matches=await source.withQuranMushafPages(await autocompleteSuggestions(term, { b: "quran" }, true));
+      const matches=await source.withQuranMushafPages(await autocompleteSuggestions(term, { b: "quran" }, true, req.query.part));
       return {items:matches.filter(r=>r.is_quran && r.mushaf_page && /^quran:\d+:\d+(?:-\d+)?$/.test(r.ref || ""))};
     }
     case "study-outline":

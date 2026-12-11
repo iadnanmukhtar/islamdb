@@ -38,7 +38,7 @@ searchRoutes.get("/search/suggestions", async (req, res) => {
     filters.b = ["quran", "translations", "tafsir"];
   const term = source.truncateQuery(String(req.query.q || ""));
   await sendCachedReader(res, ["suggestions", term, filters], async () => {
-    const matches = await autocompleteSuggestions(term, filters, quran);
+    const matches = await autocompleteSuggestions(term, filters, quran, req.query.part);
     return {items: quran && req.query.mode === "mushaf" ? await source.withQuranMushafPages(matches) : matches};
   });
 });

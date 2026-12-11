@@ -65,7 +65,7 @@ quranRoutes.use("/reader/quran", async (req, res) => {
   } else {
     const [kind, name, part] = req.path.slice(1).split("/");
     const build = () => quranResource(req);
-    if (kind === "mushaf-search") return sendCachedReader(res, ["suggestions", "mushaf", req.query.q], build);
+    if (kind === "mushaf-search") return sendCachedReader(res, ["suggestions", "mushaf", req.query.q, req.query.part], build);
     if (kind === "text" && /^\/text\/(uthmani|indo-pak|warsh)\/(0|[1-9]|1\d|2[0-8])$/.test(req.path))
       return sendCachedReader(res, ["edition-text", name, Number(part)], build);
     if (kind === "reciters" && req.path === "/reciters")
