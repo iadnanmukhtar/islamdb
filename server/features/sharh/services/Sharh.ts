@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../../reader/detailIndex.js";
 import mysql from "mysql";
 import SharhBooks from "./SharhBooks.js";
 import { cachedSharhSequence } from "../../../http/readerCache.js";
@@ -97,7 +96,7 @@ async function buildReaderSequence(book: Book) {
 
 async function readerSequence(book: Book) {
 	return cachedSharhSequence(Number(book.id), () =>
-		indexedReaderPart(book.alias, String(book.id), "sharhSequence", () => buildReaderSequence(book)));
+		buildReaderSequence(book));
 }
 
 async function readerNavigation({ book, owner, entry, kind }: {book: Book; owner: Entry; entry: Entry; kind: string}) {

@@ -1,4 +1,3 @@
-import { indexedReaderRows, indexedReaderPart } from "../reader/detailIndex.js";
 import booksModule from "../library/services/Books.js";
 import runtime from "../../runtime.js";
 import { rows } from "../../db.js";
@@ -26,10 +25,15 @@ export async function hadithPicker(query: string, books: string[], grade: string
   }
   const sql = `SELECT h.id
     FROM hadiths h JOIN books b ON b.id=h.bookId WHERE ${where.join(" AND ")}`;
-  const hydrate = (ids: string[]) => indexedReaderRows("picker", ids, missing => rows(
+  const hydrate = async (ids: string[]) => {
+    if (!ids.length) return [];
+    const records = await rows(
     `SELECT h.id,b.alias,h.gradeId,CONCAT(b.alias,':',h.num) ref,h.body,h.body_en
     FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND b.type='hadith' AND b.virtual=0
-    AND h.id IN (${slots(missing)})`, missing), row => String(row.id));
+    AND h.id IN (${slots(ids)})`, ids);
+    const byId = new Map(records.map(row => [String(row.id), row]));
+    return ids.flatMap(id => byId.get(id) ?? []);
+  };
   const result = new Map<string, {id: number; ref: string; fragment: string}>();
   const add = (row: Record<string, any>) => result.set(String(row.id), {
     id: Number(row.id), ref: row.ref,
@@ -43,9 +47,7 @@ export async function hadithPicker(query: string, books: string[], grade: string
   } else {
     const reference = booksModule.findReference(term, runtime.books);
     if (reference) {
-      const matching = await indexedReaderPart("picker-ref:" + reference.book.alias, String(reference.num), "projection", async () =>
-        (await rows("SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND b.type='hadith' AND b.virtual=0 AND b.alias=? AND h.num=?", [reference.book.alias, reference.num])).map(row => String(row.id)),
-        ids => ids.length > 0);
+      const matching = (await rows("SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND b.type='hadith' AND b.virtual=0 AND b.alias=? AND h.num=?", [reference.book.alias, reference.num])).map(row => String(row.id));
       const exact = (await hydrate(matching)).find(included);
       if (exact) add(exact);
     }
@@ -59,10 +61,8 @@ export async function hadithPicker(query: string, books: string[], grade: string
       const ids = hits.filter(hit => hit.id.startsWith("record_")).map(hit => String(hit.sourceId));
       if (ids.length) {
         const records = (await hydrate(ids)).filter(included);
-        const byId = new Map(records.map(row => [String(row.id), row]));
-        for (const id of ids) {
-          const row = byId.get(id);
-          if (row) add(row);
+        for (const row of records) {
+          add(row);
           if (result.size === 12) break;
         }
       }

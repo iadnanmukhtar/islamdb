@@ -1,4 +1,3 @@
-import { indexedReaderRows } from "../reader/detailIndex.js";
 import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
 import communityName from "../community/services/CommunityName.js";
 import quranMushaf from "../quran/services/QuranMushaf.js";
@@ -132,9 +131,7 @@ async function hydrate(
         }
         return data;
       };
-      const data = isRecord || type === "sharh" || type === "commentary"
-        ? await indexedReaderRows("search:" + type, ids.map(String), load, row => String(row.id))
-        : await load(ids.map(String));
+      const data = await load(ids.map(String));
       for (const row of data) {
         const id = type + "_" + row.id;
         if (type === "article") {

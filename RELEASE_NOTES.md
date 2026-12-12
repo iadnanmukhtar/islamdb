@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+Reader pages, search-result details and homepage reminders no longer read or publish a separate Meilisearch reader index. The two reader-index warmup commands have been removed. SQLite still caches responses, and the main Meilisearch corpus still serves search. Verified the server type check, server tests and matching response data in a production-host comparison of 32 reader URLs and six searches.
+
 Library, Quran and Mushaf searches now start catalog and Meilisearch lookups together. The dropdown shows catalog matches first and silently appends indexed suggestions with new destinations, even after ten catalog matches. Keyboard selection stays in place and late replies from a previous query are ignored. Suggestions skip unused facet counts and pagination lookahead. Single-word excerpts in suggestions and submitted results stop scanning once the visible excerpt is complete.
 
 Verified locally in Chrome at 390 px and 1280 px with the live index. Browser tests cover delayed replies, duplicate destinations, keyboard selection, submitted Quran searches and Mushaf and Tafsir navigation. The search and Meilisearch tests, both TypeScript checks and a before-and-after comparison of 112 excerpts also passed.

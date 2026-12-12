@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../reader/detailIndex.js";
 import { rows } from "../../db.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { queryRequest, logSlowQuery } from "../../slowQuery.js";
@@ -14,26 +13,24 @@ export function commentaryChapter(
   book: number,
   surah: number,
 ): Promise<Entry[]> {
-  return cachedReader(["tafsir-members", book, surah], () =>
-    indexedReaderPart("tafsir:" + book, String(surah), "tafsirMembers", async () => (
+  return cachedReader(["tafsir-members", book, surah], async () => (
       await rows(
         `SELECT c.id,c.ayahFrom first,c.ayahTo last,${commentaryStamp} stamp
     FROM hadiths_commentary c WHERE c.bookId=? AND c.surah=? ORDER BY c.ayahFrom,c.passageNum,c.id`,
         [book, surah],
       )
-    ).map(membership)),
+    ).map(membership),
   );
 }
 export function verseChapter(surah: number): Promise<Entry[]> {
-  return cachedReader(["verse-members", surah], () =>
-    indexedReaderPart("quran", String(surah), "verseMembers", async () => (
+  return cachedReader(["verse-members", surah], async () => (
       await rows(
         `SELECT h.id,h.numInChapter first,h.numInChapter last,${verseStamp} stamp
     FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' AND h.h1=?
     ORDER BY h.numInChapter,h.ordinal,h.id`,
         [surah],
       )
-    ).map(membership)),
+    ).map(membership),
   );
 }
 function membership(row: Data): Entry {

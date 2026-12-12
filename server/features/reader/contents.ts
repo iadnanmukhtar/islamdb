@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "./detailIndex.js";
 import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
@@ -18,10 +17,7 @@ export async function contents(
   role?: string,
 ) {
   const owner = await book(alias, role);
-  const load = () => loadContents(owner, alias, parts, page, role);
-  return ["hadith", "sirah"].includes(owner.type) && !role && parts.length
-    ? indexedReaderPart("contents:" + alias, JSON.stringify([parts, page]), "projection", load)
-    : load();
+  return loadContents(owner, alias, parts, page, role);
 }
 
 async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: string, parts: string[], page: Page, role?: string) {

@@ -128,8 +128,6 @@ async function open(directory: string) {
       END;
       -- One full digest per fixed slot bounds the cost of one-off requests.
       CREATE TABLE IF NOT EXISTS corpus_candidates(slot INTEGER PRIMARY KEY, key TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS reader_index_identity(id INTEGER PRIMARY KEY, token TEXT NOT NULL);
-      INSERT OR IGNORE INTO reader_index_identity VALUES(1,hex(randomblob(16)));
       CREATE TABLE IF NOT EXISTS corpus_validators(key TEXT PRIMARY KEY,etag TEXT NOT NULL) WITHOUT ROWID;
       CREATE TRIGGER IF NOT EXISTS corpus_validator_forget AFTER DELETE ON corpus BEGIN
         DELETE FROM corpus_validators WHERE key=OLD.key;

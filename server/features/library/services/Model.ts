@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../../reader/detailIndex.js";
 import u from "../../reader/services/Utils.js";
 
 import Arabic from "../../reader/services/Arabic.js";
@@ -316,9 +315,7 @@ class Item extends CorpusRecord {
 			}
 			throw new ReferenceError(`Not found: Item ${ref}`);
 		};
-		const record = ["hadith", "sirah", "history"].includes(book.type) && !Number(book.hidden)
-			? await indexedReaderPart("item:" + book.alias, number, "projection", load)
-			: await load();
+		const record = await load();
 		return new Item(record);
 	}
 

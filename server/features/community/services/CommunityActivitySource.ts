@@ -1,4 +1,3 @@
-import { indexedReaderRows } from "../../reader/detailIndex.js";
 import { rows } from "../../../db.js";
 import contentIdentity from "../../notebook/services/ContentIdentity.js";
 
@@ -15,10 +14,10 @@ function joins(alias: string) {
     LEFT JOIN toc t ON ${alias}.type='toc' AND t.id=${alias}.hadithId`;
 }
 async function reportSources(ids: string[]) {
-  return indexedReaderRows("activity-source", ids, missing => rows(`SELECT h.id,
+  if (!ids.length) return [];
+  return rows(`SELECT h.id,
     COALESCE(NULLIF(h.title_en,''),h.title) source_title,COALESCE(NULLIF(h.body_en,''),h.body) source_text
-    FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id IN (${missing.map(() => "?")})`, missing),
-    row => String(row.id));
+    FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id IN (${ids.map(() => "?")})`, ids);
 }
 async function resolve(row: {type: string; hadithId: number | string | null; ref_num?: string}) {
   // Email uses the same persisted fields as the feed, with one indexed lookup.

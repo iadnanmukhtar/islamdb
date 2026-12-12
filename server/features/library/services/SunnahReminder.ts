@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../../reader/detailIndex.js";
 import { attachCanonicalPaths } from "../canonicalHadithLocation.js";
 import { rows as query } from "../../../db.js";
 import type { RowDataPacket } from "mysql2";
@@ -24,18 +23,15 @@ function get(options: Options) {
 }
 
 async function selectReminder(options: Options, day: number) {
-  const eligible = await indexedReaderPart("sunnah", "eligible", "membership", () => query(`SELECT hId, book_alias FROM v_hadiths_virtual_snapshot
+  const eligible = await query(`SELECT hId, book_alias FROM v_hadiths_virtual_snapshot
     WHERE book_alias IN (${sunnahBooks.map(() => "?").join(",")}) AND TRIM(body)<>'' AND TRIM(body_en)<>''
-    ORDER BY SHA2(CONCAT('sunnah-daily:', hId), 256), hId`, [...sunnahBooks]));
+    ORDER BY SHA2(CONCAT('sunnah-daily:', hId), 256), hId`, [...sunnahBooks]);
   const selected = choose(eligible, options, day);
   if (!selected) return null;
-  const row = await indexedReaderPart("sunnah:" + selected.book_alias, String(selected.hId), "projection", async () => {
-    const [row] = await query(`SELECT hId virtualId, hId_ref sourceHadithId, num, body, body_en, book_alias AS alias, book_name AS name, book_name_en AS name_en, book_shortName_en AS bookName FROM v_hadiths_virtual_snapshot
+  const [row] = await query(`SELECT hId virtualId, hId_ref sourceHadithId, num, body, body_en, book_alias AS alias, book_name AS name, book_name_en AS name_en, book_shortName_en AS bookName FROM v_hadiths_virtual_snapshot
     WHERE book_alias=? AND hId=? LIMIT 1`, [selected.book_alias, selected.hId]);
-    if (row) await attachCanonicalPaths([row]);
-    return row;
-  }, Boolean);
   if (!row) return null;
+  await attachCanonicalPaths([row]);
   return {
     sourceHadithId: row.sourceHadithId, virtualId: selected.hId,
     payload: {

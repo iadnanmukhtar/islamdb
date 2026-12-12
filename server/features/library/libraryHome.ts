@@ -1,12 +1,8 @@
 import { cachedReader } from "../../http/readerCache.js";
-import { searchClient } from "../search/client.js";
-import { indexedReaderPart, publishReaderParts, readReaderIndex, startReaderSnapshot } from "../reader/detailIndex.js";
-import { queryRequest } from "../../slowQuery.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import bookGroups from "./services/BookGroups.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import homeArticles from "../community/services/HomeArticles.js";
-import { logFailure } from "../../logFailure.js";
 import { decorateHadiths, headingPath } from "../hadith/hadithNavigation.js";
 import { book } from "./books.js";
 import { textFields } from "../reader/fields.js";
@@ -101,11 +97,7 @@ const reminderSource = `FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hid
   AND h.num IS NOT NULL AND TRIM(h.body)<>'' AND TRIM(h.body_en)<>''`;
 const reminderFields = `b.alias,b.name,b.name_en,b.shortName_en AS bookName,b.shortName,h.bookId,h.h1,h.h2,h.id,h.gradeId,h.title,h.books,h.remark,h.num,h.likes,h.commented,h.footnote_en,h.footnote,h.title_en,h.chain,h.chain_en,h.body,h.body_en,h.body_ar_alt`;
 
-export async function homeReminderIds() {
-  return (await rows("SELECT h.id " + reminderSource + " ORDER BY h.id")).map(row => String(row.id));
-}
-
-export async function homeReminderCards(ids: string[]) {
+async function homeReminderCards(ids: string[]) {
   const cards = await rows(`SELECT ${reminderFields} ${reminderSource} AND h.id IN (${ids.map(() => "?")})`, ids);
   const reports = cards.filter(card => card.remark !== 2);
   if (reports.length) {
@@ -134,38 +126,11 @@ async function sampleHomeId() {
   return ids.find(id => found.has(id)) ?? (await rows("SELECT h.id " + reminderSource + " ORDER BY RAND() LIMIT 1"))[0]?.id;
 }
 
-// Keep cold homepage requests on the bounded sampler while one worker rebuilds the eligibility list.
-let refreshAfter = 0;
-let refreshing = false;
-function refreshHomeSelection() {
-  if (refreshing || Date.now() < refreshAfter) return;
-  refreshing = true;
-  void (async () => {
-    try {
-      await searchClient("write", 500).health();
-      const stamp = await startReaderSnapshot();
-      const ids = await homeReminderIds();
-      await publishReaderParts("home", "eligible", stamp, {membership: ids});
-    } catch (error) {
-      logFailure("Refreshing eligible homepage reminders failed", error);
-    } finally {
-      refreshAfter = Date.now() + 15 * 60000;
-      refreshing = false;
-    }
-  })();
-}
-
 export async function randomReading() {
-  const request = queryRequest.getStore();
-  const bypass = request?.freshReader || request?.flushKeys || request?.skipReaderIndex;
-  const ids = bypass ? undefined :
-    await readReaderIndex<string[]>("home", "eligible", "membership");
-  if (!ids && !bypass) refreshHomeSelection();
-  const selected = ids ? ids[Math.floor(Math.random()*ids.length)] : await sampleHomeId();
+  const selected = await sampleHomeId();
   if (selected == null) return null;
   const id = String(selected);
-  return cachedReader(["home-card", id], () => indexedReaderPart("home-card", id, "homeCard",
-    async () => (await homeReminderCards([id]))[0] ?? null, Boolean));
+  return cachedReader(["home-card", id], async () => (await homeReminderCards([id]))[0] ?? null);
 }
 
 export async function bookReminder(alias: string) {
@@ -174,12 +139,11 @@ export async function bookReminder(alias: string) {
   // Virtual collections sample their members, while the reminder cites the original report.
   const members = owner.virtual ? "hadiths_virtual" : "hadiths";
   const identifier = owner.virtual ? "hadithId" : "id";
-  const candidates = await indexedReaderPart("book-reminder:" + owner.alias, "eligible", "membership", async () =>
-    (await rows(`SELECT ${identifier} id FROM ${members} WHERE bookId=? AND num IS NOT NULL AND num<>''`, [owner.id]))
-      .map(row => row.id));
+  const candidates = (await rows(`SELECT ${identifier} id FROM ${members} WHERE bookId=? AND num IS NOT NULL AND num<>''`, [owner.id]))
+      .map(row => row.id);
   const id = candidates[Math.floor(Math.random()*candidates.length)];
   if (id == null) return {};
-  return indexedReaderPart("book-reminder:" + owner.type, String(id), "projection", () => loadBookReminder(id, owner.type));
+  return loadBookReminder(id, owner.type);
 }
 
 async function loadBookReminder(id: string, type: string) {

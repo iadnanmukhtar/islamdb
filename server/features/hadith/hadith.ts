@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../reader/detailIndex.js";
 import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import { renderHadith, renderPassageFields } from "../reader/renderedPassages.js";
 import type { VirtualReference } from "./services/HadithVirtualReferences.js";
@@ -65,8 +64,7 @@ function similarCards(records: Awaited<ReturnType<typeof relatedHadiths>>) {
 }
 
 export async function similarHadithCards(alias: string, num: string) {
-  const { parentId, similar } = await indexedReaderPart(alias, num, "similar", () => loadSimilarHadithCards(alias, num),
-    data => data.reference === alias + ":" + num);
+  const { parentId, similar } = await loadSimilarHadithCards(alias, num);
   return { parentId, similar };
 }
 
@@ -84,14 +82,7 @@ async function cardsForItem(item: Record<string, any>, alias: string) {
 }
 
 export async function hadith(alias: string, num: string, deferSimilar = false) {
-  const detail = await indexedReaderPart(alias, num, "detail", () => loadHadithDetail(alias, num),
-    data => {
-      const number = String(data.item.displayNumber);
-      // MySQL also accepts case and whitespace variants. Only populate the
-      // canonical reference and the supported unsuffixed numeric alias.
-      return data.book.type === "hadith" && data.book.alias === alias &&
-        (number === num || number.match(/^(\d+)(?:[a-zA-Z]+|-\d+)$/)?.[1] === num);
-    });
+  const detail = await loadHadithDetail(alias, num);
   if (deferSimilar || !("similarPath" in detail) || !detail.similarPath) return detail;
   const { similarPath, ...rest } = detail;
   const cards = await similarHadithCards(detail.book.alias, String(detail.item.displayNumber));

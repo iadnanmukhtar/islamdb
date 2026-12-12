@@ -1,4 +1,3 @@
-import { indexedReaderRows } from "../reader/detailIndex.js";
 import hadithMcpResearch from "./services/HadithMcpResearch.js";
 import bookGroups from "../library/services/BookGroups.js";
 import { rows } from "../../db.js";
@@ -162,7 +161,7 @@ export async function mcpSearch(
         return items;
       };
       const ids = group.map(hit => String(hit.sourceId));
-      const items = type === "record" || type === "virtual" || type === "commentary" ? await indexedReaderRows("mcp-search:" + type, ids, load, row => String(row.sourceId)) : await load(ids);
+      const items = await load(ids);
       for (const row of items) data.set(type + "_" + row.sourceId, row);
     }),
   );

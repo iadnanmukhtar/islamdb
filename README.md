@@ -133,7 +133,7 @@ The browser and server share a content-based policy. The server stores public AP
 | Personal data and editor reads | These bypass the shared cache. Account controls and Blog interactions use the current session. |
 | Application assets | CDN headers govern online reuse of scripts, styles, fonts and images. The service worker keeps the offline page and its assets available when the network fails. |
 
-On a SQLite miss, supported readers can assemble pages from validated Meilisearch records, including hadith details, Quran verses, translations, local tafsir and Sharh passages. Missing or stale records fall back to MySQL. Source edits invalidate dependent reader data and HTML. A matching ETag lets the API confirm a cached response with an empty HTTP 304.
+On a SQLite miss, the reader assembles pages from source data. The main corpus search index can supply validated Quran and tafsir rows and indexed hadith grades. Other reader projections load from MySQL. Source edits invalidate dependent reader data and HTML. A matching ETag lets the API confirm a cached response with an empty HTTP 304.
 
 To change retention, edit the [content assignments](shared/cache-policy/reader-cache-policy.json). The [operational settings](shared/cache-policy/reader-cache-settings.json) control capacity, default translation, browser validation, warmup and offline assets. Rebuild and restart both services after changing the policy. To inspect a request, check `X-Reader-HTML-Cache` on eligible HTML or `Server-Timing` on cached API routes.
 
@@ -182,8 +182,6 @@ For local development, open the reader on port 3006. The frontend proxies API ca
 ### Reindexing Meilisearch content
 
 Populate reader records through a full search sync or a targeted backfill. For example, run `npm run reindex:search -- --source record --book quran` for Quran records or `npm run reindex:search -- --source commentary --book mokhtasar` for Mokhtasar commentary.
-
-Local tafsir and Sharh passages populate the reader index on demand. To warm a work ahead of traffic, use `npm run index:commentary-reader -- tafsir --book mokhtasar` or `npm run index:commentary-reader -- sharh --book mukhtar`. Each command also accepts individual passage paths or `--all` for all eligible works of that type. Run it with the same publication state directory and Meilisearch settings as the API. Reruns reuse valid documents and process one passage at a time.
 
 Run `npm run reindex:search` to refresh the last seven days of timestamped SQL changes in the configured live index. The command uses the same documents and visibility rules as the full rebuild and waits for Meilisearch to finish each batch.
 

@@ -1,6 +1,5 @@
 import runtime from "../../runtime.js";
 import { initialize } from "../study/studyGateway.js";
-import { indexedReaderPart } from "./detailIndex.js";
 import { tafsirPassage } from "../quran/tafsirPassage.js";
 import { tafsirContents } from "../quran/tafsirContents.js";
 import { required, rows, settings, type Page } from "../../db.js";
@@ -86,11 +85,7 @@ export async function reader(
   if (record && parts.length === 1) {
     const [, alias, number] = record;
     if (!runtime.booksByAlias.size) await initialize();
-    const load = () => readReference(alias, number, page, deferSimilar);
-    return runtime.booksByAlias.get(alias)?.type === "sirah"
-      ? indexedReaderPart("history-page:" + alias, JSON.stringify([number, page]), "projection", load,
-          data => data.book.alias === alias && String(data.item.displayNumber) === number)
-      : load();
+    return readReference(alias, number, page, deferSimilar);
   }
   return contents(first, parts.slice(1), page);
 }

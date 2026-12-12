@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../../reader/detailIndex.js";
 import { tafsirSlug } from "../../../../shared/book-path.js";
 import { commentaryChapter } from "../indexedPassages.js";
 import {escapeHtml as escapeText} from "../../search/html.js";
@@ -254,10 +253,7 @@ function normalizeLanguage(lang: string) {
 
 async function tafsirEntries(book: Work, surah: number, ayah: number, options: Options = {}) {
   if (book.source === 'local') {
-    const load = () => localTafsirEntries(book, surah, ayah, options);
-    if (options.editMode) return load();
-    return indexedReaderPart("tafsir-excerpt:" + book.alias, JSON.stringify([surah, ayah, book.lang, options]), "projection",
-      load, entries => entries.length > 0);
+    return localTafsirEntries(book, surah, ayah, options);
   }
   return remoteTafsirEntries(book, surah, ayah);
 }

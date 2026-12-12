@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../reader/detailIndex.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { indexCounts, indexOccurrences } from "./hadithIndex.js";
 import { textFields, sourceBookFields } from "../reader/fields.js";
@@ -51,10 +50,6 @@ export async function canonicalChapter(alias: string, topic: string, page: Page)
   return topicEntries(await book(alias), topic, page);
 }
 async function topicEntries(owner: SourceBook, topic: string, page: Page) {
-  return indexedReaderPart("canonical:" + owner.alias, JSON.stringify([topic, page]), "projection",
-    () => loadTopicEntries(owner, topic, page));
-}
-async function loadTopicEntries(owner: SourceBook, topic: string, page: Page) {
   const heading = canonicalTopics.find(t => t.id === topic);
   if (!heading || !supported(owner)) throw new HttpError(404, "Unknown canonical heading");
   const ids = canonicalTopics.filter(t => ancestors(t.id).includes(topic)).map(t => t.id);

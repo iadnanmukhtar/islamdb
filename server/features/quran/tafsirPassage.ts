@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../reader/detailIndex.js";
 import { commentaryChapter, indexedPassageRows, missingPassageFilter, verseChapter } from "./indexedPassages.js";
 import { cachedReader } from "../../http/readerCache.js";
 import tafsirModule from "./services/Tafsir.js";
@@ -19,14 +18,7 @@ export async function tafsirPassage(
   await initialize();
   const work = await tafsirModule.resolveTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
-  if (work.source !== "local") return loadPassage(work, surah, ayah, requestedEnd);
-  if (requestedEnd < ayah) throw new HttpError(416, "Ayah outside surah");
-  // For an authored passage the rows covering its first requested ayah determine
-  // the complete range. Only an uncovered ayah uses the caller's requested end.
-  const passage = await indexedReaderPart("tafsir:" + work.alias, surah + ":" + ayah, "tafsir",
-    () => loadPassage(work, surah, ayah, requestedEnd), data => data.items.length > 0, requestedEnd);
-  if (requestedEnd > passage.chapter.surah_ayahs) throw new HttpError(416, "Ayah outside surah");
-  return passage;
+  return loadPassage(work, surah, ayah, requestedEnd);
 }
 
 async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirModule.resolveTafsir>>>, surah: number, ayah: number, requestedEnd: number) {

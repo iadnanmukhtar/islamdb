@@ -1,4 +1,3 @@
-import { indexedReaderPart } from "../reader/detailIndex.js";
 import utilsModule from "../reader/services/Utils.js";
 import hdithmetadataModule from "../hadith/services/HdithMetadata.js";
 import hadithJsonMetadata from "../hadith/services/HadithJsonMetadata.js";
@@ -23,10 +22,7 @@ async function scripture(alias: string, number: string) {
     !["hadith", "quran", "sirah", "history"].includes(owner.type)
   )
     return missing();
-  const load = () => scriptureItems(owner, alias, number);
-  const data = ["hadith", "sirah", "history"].includes(owner.type)
-    ? await indexedReaderPart("mcp:" + alias, number, "projection", load, value => value != null)
-    : await load();
+  const data = await scriptureItems(owner, alias, number);
   return data == null ? missing() : Response.json(data);
 }
 
@@ -155,8 +151,7 @@ export async function corpusFetch(input: string, init?: RequestInit) {
     if (!work || work.source !== "local") return missing();
     const ayah = Number(q.get("a"));
     const surah = Number(q.get("s"));
-    const passages = await indexedReaderPart("mcp-tafsir:" + work.alias, JSON.stringify([surah, ayah]), "projection",
-      () => commentaryRows(work.id, surah, ayah), rows => rows.length > 0);
+    const passages = await commentaryRows(work.id, surah, ayah);
     const entries = passages
       .map((row) => {
         row.format = work.format;
