@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-Reader pages, search-result details and homepage reminders no longer read or publish a separate Meilisearch reader index. The two reader-index warmup commands have been removed. SQLite still caches responses, and the main Meilisearch corpus still serves search. Verified the server type check, server tests and matching response data in a production-host comparison of 32 reader URLs and six searches.
-
 Library, Quran and Mushaf searches now start catalog and Meilisearch lookups together. The dropdown shows catalog matches first and silently appends indexed suggestions with new destinations, even after ten catalog matches. Keyboard selection stays in place and late replies from a previous query are ignored. Suggestions skip unused facet counts and pagination lookahead. Single-word excerpts in suggestions and submitted results stop scanning once the visible excerpt is complete.
 
 Verified locally in Chrome at 390 px and 1280 px with the live index. Browser tests cover delayed replies, duplicate destinations, keyboard selection, submitted Quran searches and Mushaf and Tafsir navigation. The search and Meilisearch tests, both TypeScript checks and a before-and-after comparison of 112 excerpts also passed.
@@ -27,6 +25,10 @@ Verified in Chrome at 390 px and 1280 px. Direct and in-page visits to `/t` reac
 A non-Quran book link with an extra `/quran` prefix now opens the corresponding book or passage. Verified locally that `/quran/tirmidhi/2/17` redirects to Tirmidhi section 2.17, that in-page navigation preserves the query and fragment, and that translation, tafsir, Mushaf and unknown aliases receive no prefix correction.
 
 The book reader keeps the current passage in place when an earlier section loads above it, including when a repeated chapter title disappears or action controls finish loading. Opening Reflections from the reading toolbar also keeps the page in place. Verified in Chrome at 390 px and 1280 px: opening and closing Headings and opening Reflections moved the passage by 0 px, prepending Bukhari §2.2 shifted the existing passage by less than 1 px, and scrolling across the first two Nawawi chapters in both directions moved the page by the wheel distance. Added a browser regression test for delayed layout during a prepend.
+
+## 2026-12-11 · Retire the optional reader index (`5e1130d`)
+
+Reader pages, search-result details and homepage reminders no longer read or publish a separate Meilisearch reader index. The two reader-index warmup commands have been removed. SQLite still caches responses, and the main Meilisearch corpus still serves search. Verified the server type check, server tests and matching response data in a production-host comparison of 32 reader URLs and six searches. After deployment, Meilisearch deleted the 246,215-document reader index and the volume recovered 8.44 GiB. Verified Hadith, Tafsir, Sharh and submitted search responses in production.
 
 ## 2026-12-10 · Reader cache and indexing (`e32f12a`)
 
