@@ -574,7 +574,7 @@ export function Writer() {
                 </div>
                 <MarkdownToolbar label="Article formatting" styleId="community-format-style"
                   format={(command, value) => rich?.format(command, value)} />
-                <PublishingMarkdown id="community-markdown" label="Article" placeholder="Start writing your article…"
+                <PublishingMarkdown numbered id="community-markdown" label="Article" placeholder="Start writing your article…"
                   value={post().markdown} change={text => field("markdown", text)}
                   controls={controls => rich = controls} imageUpload={uploadCommunityImage} />
                 <details class="community-post-options">

@@ -66,6 +66,7 @@ for (const width of [390, 1440]) {
     await trigger.click();
     const panel = page.getByRole("dialog", { name: "Edit hadith", exact: true });
     await expect(panel.getByLabel("English text", {exact:true})).toHaveText("English source");
+    await expect(panel.locator(".cm-gutters")).toHaveCount(0);
     const arabic = panel.getByLabel("Arabic text", {exact:true});
     await expect(arabic).toHaveAttribute("dir", "rtl");
     await expect(panel.getByRole("button", { name: "Bold", exact: true })).toHaveCount(0);

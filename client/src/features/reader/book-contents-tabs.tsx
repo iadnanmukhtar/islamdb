@@ -1,4 +1,3 @@
-import "./book-contents-tabs.css";
 import { For } from "solid-js";
 
 export function BookContentsTabs<Key extends string>(p: {
@@ -8,7 +7,7 @@ export function BookContentsTabs<Key extends string>(p: {
   onSelect: (key: Key) => void;
 }) {
   const keys = Object.keys(p.labels) as Key[];
-  return <ul class="nav ux-view-selector book-contents-tabs mb-3" id={p.id} role="tablist" aria-label="Contents views"
+  return <ul class="nav ux-view-selector ux-view-selector-tabs book-contents-tabs mb-3" id={p.id} role="tablist" aria-label="Contents views"
     onKeyDown={event => {
       const index = keys.indexOf(p.selected);
       const targets: Record<string, number> = {

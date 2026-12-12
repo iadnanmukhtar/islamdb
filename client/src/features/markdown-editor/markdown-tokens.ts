@@ -209,6 +209,7 @@ export function createNoteParser() {
             return {
               type: "highlight",
               raw: match[0],
+              text: match[1],
               tokens: this.lexer.inlineTokens(match[1]),
             };
         },

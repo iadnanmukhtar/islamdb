@@ -1,3 +1,4 @@
+import { Dynamic } from "solid-js/web";
 import { SourceLocation } from "./canonical-location";
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { siteBrand } from "../../shared/site-brand";
@@ -11,44 +12,32 @@ import {
   onCleanup,
   onMount,
 } from "solid-js";
-import { json, load, type Row } from "../../shared/data";
-import { html, sourceMarkdown } from "../../shared/text";
+import { load, type Row } from "../../shared/data";
+import { PublishingMarkdown } from "../../shared/publishing-markdown";
+import { renderNoteFragment } from "../notebook/note-renderer";
 import { Icon } from "../../shared/icon";
 import { shareRows, shareVerseText } from "../quran/share-rows";
 import { devicePreferences } from "../settings/preferences";
 import { containShareArrowKey, dismissShareBackdrop, ShareComposer } from "./share-composer";
 
-function EditableBody(p: { source: string; editing: boolean }) {
-  let node!: HTMLDivElement;
-  const incomingText = createMemo(() => p.source);
-  let source = "";
-  function render() {
-    node.innerHTML = html(sourceMarkdown.parse(source, { async: false }) as string);
-  }
+function EditableBody(p: { source: string; editing: boolean; label: string; prefix: string; verse?: boolean }) {
+  const incoming = createMemo(() => p.source);
+  const [source, setSource] = createSignal(incoming());
+  createEffect(() => setSource(incoming()));
+  let preview!: HTMLElement;
   createEffect(() => {
-    source = incomingText();
-    render();
+    if (p.verse && source() === incoming()) preview.textContent = source();
+    else preview.innerHTML = renderNoteFragment(source(), false, p.prefix);
   });
-  return (
-    <div
-      class="hadith-share-text"
-      ref={node}
-      contentEditable={p.editing}
-      onFocus={() => {
-        if (p.editing) {
-          node.innerText = source;
-          node.classList.add("editing-markdown");
-        }
-      }}
-      onBlur={() => {
-        if (node.classList.contains("editing-markdown")) {
-          source = node.innerText;
-          node.classList.remove("editing-markdown");
-          render();
-        }
-      }}
-    />
-  );
+  return <>
+    <Dynamic component={p.verse ? "span" : "div"} ref={(el: HTMLElement) => preview = el} class="content-markdown"
+      classList={{"hadith-share-text": !p.verse, "share-verse-text": p.verse, "share-preview-editing": p.editing}} />
+    <Show when={p.editing}>
+      <div class="hadith-share-text-editor" data-share-control>
+        <PublishingMarkdown value={source()} change={setSource} label={p.label} />
+      </div>
+    </Show>
+  </>;
 }
 
 const shortHeading = (value: string) =>
@@ -56,7 +45,7 @@ const shortHeading = (value: string) =>
     ? value
     : value.slice(0, 58).replace(/\s+\S*$/, "") + "...";
 
-export function HadithShare(p: {
+export default function HadithShare(p: {
   book: Row;
   item: Row;
   bookReading?: boolean;
@@ -98,7 +87,7 @@ export function HadithShare(p: {
   const verses = (): Row[] =>
     item().verses?.length ? item().verses : [item()];
   const verseText = (ref: string, body: string) =>
-    "<sup>" + ref + "</sup> " + shareVerseText(body);
+    "^" + ref + "^ " + shareVerseText(body);
   const baseText = () =>
     verses()
       .map(
@@ -163,36 +152,44 @@ export function HadithShare(p: {
       ""
     );
   }
-  function fit() {
-    if (!dialog?.open || !card?.isConnected) return;
-    card.style.removeProperty("--share-content-zoom");
+  function fit(target = card, contents = inner) {
+    if (!dialog?.open || !target?.isConnected) return;
+    target.style.removeProperty("--share-content-zoom");
     let scale = 1;
-    card.style.setProperty("--share-scale", "1");
-    while (inner.scrollHeight > inner.clientHeight + 1 && scale > 0.48) {
+    target.style.setProperty("--share-scale", "1");
+    while (contents.scrollHeight > contents.clientHeight + 1 && scale > 0.48) {
       scale -= 0.03;
-      card.style.setProperty("--share-scale", scale.toFixed(2));
+      target.style.setProperty("--share-scale", scale.toFixed(2));
     }
     // Very long passages need the references, artwork and footer to scale too.
     let zoom = 1;
-    while (inner.scrollHeight > inner.clientHeight + 1 && zoom > 0.01) {
+    while (contents.scrollHeight > contents.clientHeight + 1 && zoom > 0.01) {
       zoom *= 0.9;
-      card.style.setProperty("--share-content-zoom", String(zoom));
+      target.style.setProperty("--share-content-zoom", String(zoom));
     }
   }
   async function renderImage() {
     await document.fonts.ready;
     if (!card.isConnected) throw Error("Share dialog closed.");
-    fit();
     const { toBlob } = await import("html-to-image");
 
-    card.classList.add("hadith-share-exporting");
+    // Measure the printable snapshot independently so native share preparation
+    // can run while a reader is still typing in the inline editor.
+    const stage = document.createElement("div");
+    stage.className = "hadith-share-export-stage";
+    stage.inert = true;
+    stage.style.width = card.getBoundingClientRect().width + "px";
+    const snapshot = card.cloneNode(true) as HTMLElement;
+    snapshot.querySelectorAll("[data-share-control]").forEach(control => control.remove());
+    snapshot.classList.add("hadith-share-exporting");
+    stage.append(snapshot);
+    dialog.append(stage);
     try {
-      const blob = await toBlob(card, {
+      fit(snapshot, snapshot.querySelector<HTMLDivElement>(".hadith-share-card-inner")!);
+      const blob = await toBlob(snapshot, {
         canvasWidth: 1080,
         canvasHeight: format() === "square" ? 1080 : 1350,
         pixelRatio: 1,
-        filter: (node) =>
-          !(node instanceof Element && node.hasAttribute("data-share-control")),
         onImageErrorHandler: () => {
           throw Error("Unable to render a share card image.");
         },
@@ -200,7 +197,7 @@ export function HadithShare(p: {
       if (!blob) throw Error("Unable to render image.");
       return blob;
     } finally {
-      card.classList.remove("hadith-share-exporting");
+      stage.remove();
     }
   }
   function image() {
@@ -218,7 +215,7 @@ export function HadithShare(p: {
     prepared = undefined;
     cancelAnimationFrame(fitFrame);
     clearTimeout(renderTimer);
-    fitFrame = requestAnimationFrame(fit);
+    fitFrame = requestAnimationFrame(() => fit());
     // Native share sheets require user activation. Prepare the latest card before the tap.
     if (
       dialog.open &&
@@ -389,6 +386,7 @@ export function HadithShare(p: {
   function fieldText(selector: string) {
     return Array.from(card.querySelectorAll<HTMLElement>(selector), (node) => {
       const clone = node.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll("[data-share-control]").forEach(control => control.remove());
       clone.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
       clone
         .querySelectorAll("p,blockquote,div,li")
@@ -667,10 +665,11 @@ export function HadithShare(p: {
                     {narrator(true) && "عن " + narrator(true) + " —"}
                   </div>
                 </Show>
-                <Show when={quran()} fallback={<EditableBody source={arabic()} editing={editing()} />}>
-                  <div class="hadith-share-text" contentEditable={editing()}>
+                <Show when={quran()} fallback={<EditableBody source={arabic()} editing={editing()} label="Arabic text" prefix="share-arabic" />}>
+                  <div class="hadith-share-text">
                     <For each={verses()}>{(verse, index) =>
-                      <span data-script={verse.scriptField}>{index() ? " " : ""}{verse.body}{" "}
+                      <span data-script={verse.scriptField}>{index() ? " " : ""}
+                        <EditableBody verse source={verse.body} editing={editing()} label={"Arabic text " + verse.num} prefix={"share-verse-" + index()} />{" "}
                         <span class="quran-study-ending" dir="rtl">{verse.ending}</span>
                       </span>
                     }</For>
@@ -701,7 +700,7 @@ export function HadithShare(p: {
                   </div>
                 </Show>
                 <EditableBody
-                  source={english()}
+                  label="Translation text" prefix="share-translation" source={english()}
                   editing={editing()}
                 />
                 <Show when={quran()}><span class="hadith-share-attribution" contentEditable={false}>— {edition().name}</span></Show>

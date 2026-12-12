@@ -163,3 +163,21 @@
 .search-result-source-preview[lang="ar"] { font: 1.15rem/1.7 Kitab, serif; }
 .search-result[data-result-kind="tafsir"] .search-result-source-preview { font-family: Hafs, serif; }
 .search-result-source-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.search-results-outage {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  width: min(100%, 46rem);
+  margin: clamp(1rem, 5vw, 3.5rem) auto;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border: 1px solid var(--ux-border);
+  border-radius: 0.625rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.search-outage-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem;
+}

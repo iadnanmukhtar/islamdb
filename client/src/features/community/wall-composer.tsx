@@ -134,7 +134,7 @@ export function WallComposer(p: {
         <div class="community-post-toolbar">
           <MarkdownToolbar label="Post formatting" format={(command, value) => rich?.format(command, value)} />
         </div>
-        <PublishingMarkdown label="Post text" placeholder="What's on your mind?" value={text()}
+        <PublishingMarkdown numbered label="Post text" placeholder="What's on your mind?" value={text()}
           maxLength={10000} controls={controls => rich = controls} imageUpload={uploadCommunityImage}
           change={setText} />
         <div class="reading-action-bar community-composer-media">

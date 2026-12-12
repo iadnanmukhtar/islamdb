@@ -176,6 +176,7 @@ body[data-bs-theme="dark"]:has(.ux-masthead) {
   font-weight: var(--ux-heading-weight);
 }
 :is(.ux-system, body:where(:has(.ux-masthead))) :is(.ux-view-option, .ux-text-action):is(:enabled, a[href]):hover { text-decoration: underline; text-underline-offset: .15em; }
+:is(.ux-system, body:where(:has(.ux-masthead))) .ux-view-selector-tabs .ux-view-option:is(:enabled, a[href]):hover { text-decoration: none; }
 :is(.ux-system, body:where(:has(.ux-masthead))) :is(.ux-view-option, .ux-text-action):focus-visible { outline: var(--ux-focus-ring); outline-offset: 2px; }
 :is(.ux-system, body:where(:has(.ux-masthead))) .ux-text-action:disabled { opacity: .55; cursor: default; }
 

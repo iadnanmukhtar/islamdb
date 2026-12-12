@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+The selected Quran search sort tab now matches the contents tabs, with a single bottom border when hovered. Verified both Relevance and Quran order in local Chrome at 390 and 1280 px and checked the Quran contents tabs at both widths.
+
+A failed Library or Quran search now opens a dedicated error page with the submitted query, **Try again** and **Edit search**. Retrying preserves the search scope and filters. Direct visits return the upstream error status and request no caching. Verified both routes in local Chrome at 390 and 1280 px, including a simulated 503, a successful retry and a successful search with zero matches.
+
+The temporary SQLite reader-response budget drops from 8 GiB to 2 GiB. An over-budget cache starts trimming on ordinary temporary fills, including first visits that skip admission. SQLite can reuse the freed pages. Verified eviction behavior in the server tests.
+
+On screens up to 800 px wide, the site menu opens from a button at the far right of the header. The Quran reading bar places its compass button directly below it. Both buttons have 44 × 44 px tap targets.
+
+Verified in local Chrome at 320, 390 and 800 px and checked the desktop layout at 1280 px. At 390 px, opened and closed both drawers on Quran Study and the site menu on Books.
+
+Qurʾān and hadith share images now use the shared live Markdown editor directly on the card. Verse references use Markdown superscript, and PNG exports render the formatted passage, including nested bold highlights, subscripts, lists and paragraph breaks. Markdown editors show line numbers only in notes, articles and posts.
+
+Verified locally in Chrome at 390 px and 1440 px on Qurʾān 62:10. Checked the focused editor and exported PNG, including superscript and subscript, and tested retained edits, bilingual cards, both export sizes, three Qurʾān scripts and line-number visibility in note, article, post, source and reply editors.
+
 Library, Quran and Mushaf searches now start catalog and Meilisearch lookups together. The dropdown shows catalog matches first and silently appends indexed suggestions with new destinations, even after ten catalog matches. Keyboard selection stays in place and late replies from a previous query are ignored. Suggestions skip unused facet counts and pagination lookahead. Single-word excerpts in suggestions and submitted results stop scanning once the visible excerpt is complete.
 
 Verified locally in Chrome at 390 px and 1280 px with the live index. Browser tests cover delayed replies, duplicate destinations, keyboard selection, submitted Quran searches and Mushaf and Tafsir navigation. The search and Meilisearch tests, both TypeScript checks and a before-and-after comparison of 112 excerpts also passed.

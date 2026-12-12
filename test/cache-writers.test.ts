@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { promisify } from "node:util";
+import { readerCachePolicy } from "../shared/reader-cache-policy.js";
 
 test("API and reader processes can fill separate keys in the same SQLite cache", async t => {
   const dir = await mkdtemp(join(tmpdir(), "reader-writers-"));
@@ -48,7 +49,7 @@ test("finished responses and warm hits can return while eviction is blocked, eve
   });
   // Use the real admission transaction with a synthetic total in this
   // isolated SQLite file. No multi-gigabyte fixture is needed.
-  const capacity = 8 * 1024 ** 3;
+  const capacity = readerCachePolicy.capacityMiB * 1024 ** 2;
   await db.write("UPDATE corpus_usage SET bytes=? WHERE id=1", [capacity - 4096]);
   // A one-off scan at the threshold must leave the resident set alone.
   for (let i = 0; i < 20; i++) {

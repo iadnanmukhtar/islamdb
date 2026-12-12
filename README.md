@@ -127,7 +127,7 @@ The browser and server share a content-based policy. The server stores public AP
 
 | Content | How the reader reuses it |
 | --- | --- |
-| Reserved public JSON | IndexedDB and SQLite retain the reader shell data, shelves, catalogs, tables of contents, Quran text, default translation and audio metadata. Reserved entries sit outside the server’s 8 GiB least-recently-used (LRU) budget. The browser normally checks freshness with an ETag after five minutes. The latest Community and Blog lists hold ten articles each and revalidate on use. |
+| Reserved public JSON | IndexedDB and SQLite retain the reader shell data, shelves, catalogs, tables of contents, Quran text, default translation and audio metadata. Reserved entries sit outside the server’s 2 GiB least-recently-used (LRU) budget. The browser normally checks freshness with an ETag after five minutes. The latest Community and Blog lists hold ten articles each and revalidate on use. |
 | Daily Sunnah | The browser and server reuse the shared selection until it rotates. |
 | Other cacheable public JSON and eligible anonymous HTML | The browser HTTP cache can serve repeat visits for one hour. SQLite retains responses for up to three hours and can evict them sooner under pressure. HTML reuse is limited to successful public reader routes and supported URL variants. Requests with cookies or authorization bypass the HTML cache. |
 | Personal data and editor reads | These bypass the shared cache. Account controls and Blog interactions use the current session. |

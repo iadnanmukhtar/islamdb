@@ -306,6 +306,8 @@ test("A wall appends cursor pages, groups activity, and keeps a reply attached t
   await card.getByRole("button", { name: "Add a comment" }).click();
   const thread = card.getByRole("region", { name: "Replies" });
   const field = thread.getByRole("textbox", { name: "Write a reply" });
+  await expect(field).toBeVisible();
+  await expect(thread.locator(".cm-gutters")).toHaveCount(0);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const fieldBox = (await thread.locator(".publishing-markdown").boundingBox())!;

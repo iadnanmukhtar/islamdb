@@ -32,6 +32,7 @@ async function copiedFrom(page: Page, button: string) {
 
 test("a virtual report keeps its own link, social destinations and bilingual post", async ({ page }) => {
   await page.goto("/riyad:1");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const trigger = page.locator(".hadith-source-record").getByRole("button", { name: "Share", exact: true });
   await trigger.click();
   const dialog = chooser(page);
@@ -49,6 +50,7 @@ test("a virtual report keeps its own link, social destinations and bilingual pos
   const composer = page.locator("dialog[open]").last();
   await expect(composer.getByRole("textbox", { name: "Post text" })).toBeVisible();
   const caption = composer.getByRole("textbox", { name: "Post text" });
+  await expect(composer.locator(".cm-lineNumbers")).toBeVisible();
   const value = await caption.evaluate(el => el instanceof HTMLTextAreaElement ? el.value : el.textContent);
   expect(value).toMatch(/إِنَّمَا[\s\S]*I heard[\s\S]*— riyad:1$/);
   await expect(composer.getByRole("link").filter({ hasText: "The value of deeds" })).toHaveAttribute("href", /\/riyad:1$/);
@@ -109,7 +111,7 @@ test("an edited image retains its preview on reopen and omits a hidden language 
   await editor.getByRole("button", { name: "Edit text", exact: true }).click();
   await editor.locator("h2[contenteditable=true]").fill("My edited excerpt");
   await editor.getByRole("button", { name: "Remove logo" }).click();
-  await expect(editor.locator("article img")).toHaveCount(0);
+  await expect(editor.locator(".hadith-share-logo img")).toHaveCount(0);
   await editor.getByRole("button", { name: "Done editing" }).click();
   const slider = editor.getByRole("slider", { name: /Arabic/ });
   await slider.focus();
@@ -126,6 +128,7 @@ test("an edited image retains its preview on reopen and omits a hidden language 
   expect(await copiedFrom(page, "Text")).toBe(edited);
   await chooser(page).getByRole("button", { name: "Close" }).click();
   await page.reload();
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await trigger.click();
   await expect(chooser(page)).toContainText("The value of deeds");
 });
@@ -561,7 +564,7 @@ test("Quran image copies and native shares keep the latest format, edited body a
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Share selected ayah" });
   await editor.getByRole("button", { name: "Edit text" }).click();
-  await editor.locator('section[lang="en"] .hadith-share-text').fill("My excerpt");
+  await editor.getByRole("textbox", {name:"Translation text"}).fill("My excerpt");
   await editor.getByRole("button", { name: "Done editing" }).click();
   const slider = editor.getByRole("slider", { name: /Arabic/ });
   await slider.focus();
@@ -587,23 +590,55 @@ test("Quran image copies and native shares keep the latest format, edited body a
   await expect(page.locator("body")).toHaveAttribute("data-shared-text", /\/quran:2:255$/);
 });
 
+test("inline share Markdown keeps nested formatting in the editor, copied text and image", async ({ page }, testInfo) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
+  await page.goto("/quran/en-khattab/quran:62:10");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
+  await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Share selected ayah" });
+  await dialog.getByRole("button", { name: "Edit text" }).click();
+  const field = dialog.getByRole("textbox", { name: "Translation text" });
+  await field.fill("^62:10^ Seek **==the bounty of Allah==**. H~2~O.\n\n- First\n- Second");
+  await field.press("End");
+  await expect(field.locator("sup")).toHaveText("62:10");
+  await expect(field.locator("sub")).toHaveText("2");
+  await expect(field.locator("strong mark")).toHaveText("the bounty of Allah");
+  await expect(dialog.locator(".cm-gutters")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Copy text", exact: true }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("62:10 Seek the bounty of Allah.");
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Share image", exact: true }).click();
+  await (await download).saveAs(testInfo.outputPath("markdown.png"));
+  await dialog.getByRole("button", { name: "Done editing" }).click();
+  const preview = dialog.locator("section[lang=en] .hadith-share-text");
+  await expect(preview.locator("strong mark")).toHaveText("the bounty of Allah");
+  await expect(preview.locator("sub")).toHaveText("2");
+  await expect(preview.locator("li")).toHaveText(["First", "Second"]);
+});
+
 test("late translator options preserve Quran text already edited in either image format", async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.goto("/quran/en-khattab/quran:2:255");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
+  await expect(chooser(page)).toBeVisible();
+  // The reader has already loaded the edition catalog. Exercise the modal's
+  // uncached request so the test controls when that second response arrives.
+  await page.evaluate(() => localStorage.setItem("hadithdb_edit_mode", "1"));
   await page.route("**/api/v1/pages/quran/translations?limit=100", async route => {
     await pending;
     const response = await route.fetch();
     await route.fulfill({ response, headers: { ...response.headers(), "cache-control": "no-store" } });
   });
-  await page.goto("/quran/en-khattab/quran:2:255");
-  await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Share selected ayah" });
   await editor.getByRole("button", { name: "Edit text" }).click();
   const translator = editor.getByRole("combobox", { name: "Share image translator" });
   try {
     await expect(translator).toHaveCount(0);
-    await editor.locator('section[lang="en"] .hadith-share-text').fill("Edited before translator choices arrived");
+    await editor.getByRole("textbox", {name:"Translation text"}).fill("Edited before translator choices arrived");
     await editor.getByRole("button", { name: "Square image format", exact: true }).click();
   } finally { release(); }
   await expect(translator).toHaveValue("en-khattab");

@@ -189,7 +189,7 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
           <div class="community-post-toolbar">
             <MarkdownToolbar label="Post formatting" format={(command, value) => rich?.format(command, value)} />
           </div>
-          <PublishingMarkdown id="share-post-caption" label="Post text" placeholder="Add your thoughts…"
+          <PublishingMarkdown numbered id="share-post-caption" label="Post text" placeholder="Add your thoughts…"
             autofocus value={caption()} maxLength={10000} disabled={busy() || !!posted()}
             controls={controls => rich = controls} change={setCaption} />
         </div>

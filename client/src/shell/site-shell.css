@@ -235,8 +235,17 @@
   width: 100%;
 }
 @media (max-width: 800px) {
+  .unlocked-mast > [aria-controls="offcanvas-topnav"] {
+    order: 1;
+  }
   .site-section-nav:has(.site-mode-switcher) {
-    justify-content: center;
+    justify-content: space-between;
+    padding-inline: clamp(0.5rem, 2vw, 2rem);
+  }
+  .site-section-nav:has(.site-mode-switcher) > button {
+    order: 1;
+    min-width: 44px;
+    min-height: 44px;
   }
   .site-section-nav:has(.site-mode-switcher) > button span,
   .site-mode-switcher a span,

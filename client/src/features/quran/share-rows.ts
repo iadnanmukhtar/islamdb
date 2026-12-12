@@ -21,6 +21,5 @@ export function shareVerseText(value: string) {
     .replace(/(?:^|\n)[ \t]*\[\^[^\]\n]+\]:[^\n]*(?:\n[ \t]+[^\n]*)*/g, " ")
     .replace(/\[\^[^\]\n]+\]/g, "")
     .replace(/(?:\\?\[){2}[\s\S]*?(?:\\?\]){2}/g, "")
-    .replace(/\s+/g, " ")
     .trim();
 }

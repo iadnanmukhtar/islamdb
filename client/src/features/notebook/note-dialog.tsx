@@ -664,7 +664,7 @@ export function NoteDialog(p: Props) {
               <Show when={edit()}>
                 <Show when={key()} keyed>{(_key) =>
                   <Suspense>
-                    <LiveMarkdownEditor upload={uploadNoteFile} discardUpload={discardNoteUpload} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
+                    <LiveMarkdownEditor numbered upload={uploadNoteFile} discardUpload={discardNoteUpload} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
                       change={changeBody} ready={(editor, _root, view) => { mountedEditor = editor; setLiveView(view); clickedCaret = undefined; }} />
                   </Suspense>
                 }</Show>

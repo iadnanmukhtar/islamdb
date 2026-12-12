@@ -294,7 +294,7 @@ export async function cacheCorpus<T>(
           WHERE corpus_candidates.key<>excluded.key RETURNING slot`, [slot, key]);
         if (first) {
           await write("DELETE FROM corpus WHERE key=? AND owner=?", [key, owner]);
-          return;
+          return current.bytes > capacity ? trimTarget : undefined;
         }
       }
       if (!staticSlot && projected > capacity) {

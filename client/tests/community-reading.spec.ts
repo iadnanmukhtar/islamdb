@@ -103,6 +103,7 @@ test("article edits made during autosave survive publication", async ({
   await page.goto("/community/write?kind=article");
   const workspace = page.getByRole("region", { name: "Publication editor" });
   const editor = workspace.getByRole("textbox", { name: "Article", exact: true });
+  await expect(workspace.locator(".cm-lineNumbers")).toBeVisible();
   await workspace.getByRole("button", { name: "Expand article" }).click();
   await expect(workspace.getByRole("button", { name: "Restore article size" })).toHaveAttribute("aria-pressed", "true");
   expect((await workspace.boundingBox())?.width).toBe(390);

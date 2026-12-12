@@ -1,5 +1,5 @@
 {
-  "capacityMiB": 8192,
+  "capacityMiB": 2048,
   "pinnedTranslationAlias": "en-khattab",
   "browser": {
     "revalidateAfterMinutes": 5,

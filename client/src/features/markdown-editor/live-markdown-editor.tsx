@@ -24,6 +24,7 @@ export default function LiveMarkdownEditor(p: {
   publishing?: boolean;
   openWiki?: (title: string) => void;
   plainText?: boolean;
+  numbered?: boolean;
   label?: string;
   id?: string;
   lang?: string;
@@ -232,8 +233,7 @@ export default function LiveMarkdownEditor(p: {
               return true;
             }
           }),
-          p.plainText ? [] : lineNumberAlignment,
-          p.plainText ? [] : lineNumbers({
+          p.numbered ? [lineNumberAlignment, lineNumbers({
             domEventHandlers: {
               mousedown(view, line, event) {
                 if (!(event instanceof MouseEvent) || event.button !== 0)
@@ -251,7 +251,7 @@ export default function LiveMarkdownEditor(p: {
                 return true;
               },
             },
-          }),
+          })] : [],
           EditorView.lineWrapping,
           EditorView.perLineTextDirection.of(true),
           EditorView.contentAttributes.of({

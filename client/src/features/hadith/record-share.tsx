@@ -1,11 +1,11 @@
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { siteBrand } from "../../shared/site-brand";
-import { Show, createSignal, createEffect, on, onCleanup } from "solid-js";
+import { Show, createSignal, createEffect, lazy, on, onCleanup } from "solid-js";
 import { marked } from "marked";
 import { type Row } from "../../shared/data";
 import { html } from "../../shared/text";
 import { ShareOptions } from "./share-options";
-import { HadithShare } from "./hadith-share";
+const HadithShare = lazy(() => import("./hadith-share"));
 
 export function plainShareText(source?: string) {
   if (!source) return "";

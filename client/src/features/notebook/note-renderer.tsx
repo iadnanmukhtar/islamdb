@@ -143,8 +143,8 @@ function addContents(root: DocumentFragment) {
   }
 }
 
-export function renderNoteFragment(source: string, underTitle = false) {
-  const safe = html(noteMarkdown.render(source, {prefix:"notebook-local", includeHidden:true, videoPreviews:true}), true, true, underTitle);
+export function renderNoteFragment(source: string, underTitle = false, sharePrefix?: string) {
+  const safe = html(noteMarkdown.render(source, {prefix: sharePrefix || "notebook-local", includeHidden: !sharePrefix, videoPreviews: !sharePrefix}), true, !sharePrefix, underTitle);
   if (typeof document === "undefined" || (!source.includes("@[toc]") && !source.includes("<"))) return safe;
   const template = document.createElement("template");
   template.innerHTML = safe;

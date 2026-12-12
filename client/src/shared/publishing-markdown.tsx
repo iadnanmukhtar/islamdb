@@ -6,7 +6,7 @@ export type { MarkdownControls } from "../features/markdown-editor/editor";
 export function PublishingMarkdown(p: {
   value: string; change: (value: string) => void; label: string;
   id?: string; placeholder?: string; lang?: string; dir?: string;
-  plainText?: boolean; disabled?: boolean; maxLength?: number; autofocus?: boolean;
+  numbered?: boolean; plainText?: boolean; disabled?: boolean; maxLength?: number; autofocus?: boolean;
   controls?: (controls?: MarkdownControls) => void;
   inputRef?: (element: HTMLElement) => void;
   imageUpload?: (file: File) => Promise<string>;
@@ -14,7 +14,7 @@ export function PublishingMarkdown(p: {
   const [status, setStatus] = createSignal("");
   return <div class="publishing-markdown">
     <Suspense>
-      <LiveMarkdownEditor publishing body={p.value} change={p.change} label={p.label}
+      <LiveMarkdownEditor publishing numbered={p.numbered} body={p.value} change={p.change} label={p.label}
         placeholder={p.placeholder ?? ""} id={p.id} lang={p.lang} dir={p.dir}
         disabled={p.disabled} maxLength={p.maxLength} autofocus={p.autofocus}
         upload={p.imageUpload && (async file => ({url: await p.imageUpload!(file), image: true}))} plainText={p.plainText} report={setStatus}

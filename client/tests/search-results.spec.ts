@@ -245,3 +245,32 @@ test("combined search counts and pagination stop at 1,000 results", async ({requ
     }
   }
 });
+
+for (const [path, width] of [["/", 1280], ["/quran", 390]] as const) {
+  test(`failed search can be edited and retried at ${path}`, async ({ page }) => {
+    await page.setViewportSize({width, height: 850});
+    let fail = true;
+    const requests: string[] = [];
+    await page.route(/\/search\?.*view=results/, route => {
+      requests.push(route.request().url());
+      return fail ? route.fulfill({status: 503, body: "Service unavailable"}) :
+        route.fulfill({json: {items: [], total: 0, nextOffset: null}});
+    });
+    await page.goto(path + "?q=mercy&limit=invalid");
+    const heading = page.getByRole("heading", {name: "Search is temporarily unavailable"});
+    await expect(heading).toBeVisible();
+    await page.getByRole("button", {name: "Edit search"}).click();
+    const dialog = page.getByRole("dialog", {name: "Search the library"});
+    await expect(dialog.getByRole("searchbox", {name: "Search the library"})).toHaveValue("mercy");
+    const input = dialog.getByRole("searchbox", {name: "Search the library"});
+    await input.fill("patience");
+    await input.press("Enter");
+    await expect.poll(() => requests.length).toBe(1);
+    await expect(page).toHaveURL(/q=patience/);
+    await expect(heading).toBeVisible();
+    fail = false;
+    await page.getByRole("button", {name: "Try again"}).click();
+    await expect(page.getByText("No matching records.")).toBeVisible();
+    expect(requests).toEqual([requests[0], requests[0]]);
+  });
+}

@@ -3,13 +3,13 @@ import { RecentSearches } from "./recent-searches";
 import { PageMetadata } from "../../shared/page-metadata";
 import { SelectedFilterPills } from "../../shared/selected-filter-pills";
 
+import { HttpHeader, HttpStatusCode } from "@solidjs/start";
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import {
   createEffect,
   createMemo,
   createResource,
   createSignal,
-  ErrorBoundary,
   type JSX,
   For,
   onCleanup,
@@ -233,17 +233,15 @@ function SearchResult(p: {
 
 function ResultStream(p: {
   endpoint: string;
+  first?: ResultPage;
   filters: () => JSX.Element;
   sort: () => JSX.Element;
 }) {
   const [only, setOnly] = createSignal<ColumnLanguage>();
-  const [first, { refetch }] = createResource(
-    () => json(p.endpoint) as Promise<ResultPage>,
-  );
   const [pages, setPages] = createSignal<ResultPage[]>([]);
   const [busy, setBusy] = createSignal(false),
     [error, setError] = createSignal(false);
-  const next = () => (pages().at(-1) || first())?.nextOffset;
+  const next = () => (pages().at(-1) || p.first)?.nextOffset;
   const loc = useLocation();
   function pageHref(offset?: number | null) {
     if (offset == null) return;
@@ -253,8 +251,8 @@ function ResultStream(p: {
     return loc.pathname + "?" + query;
   }
   publishBookPagination(() => ({
-    previous: pageHref(first.error ? null : first()?.previousOffset),
-    next: pageHref(first.error ? null : first()?.nextOffset),
+    previous: pageHref(p.first?.previousOffset),
+    next: pageHref(p.first?.nextOffset),
   }));
   let disposed = false,
     sentinel!: HTMLDivElement;
@@ -292,7 +290,7 @@ function ResultStream(p: {
     window.addEventListener("pagehide", savePosition);
     onCleanup(() => window.removeEventListener("pagehide", savePosition));
     createEffect(() => {
-      if (!restoring || !first.latest || busy() || error()) return;
+      if (!restoring || !p.first || busy() || error()) return;
       if (pages().length < saved.pages && next() != null) {
         void more();
         return;
@@ -313,92 +311,75 @@ function ResultStream(p: {
   });
   return (
     <>
-      <ErrorBoundary
-        fallback={(_, reset) => (
-          <p role="alert">
-            Unable to load search results.{" "}
-            <button
-              class="ux-text-action"
-              onClick={() => {
-                void refetch();
-                reset();
-              }}
-            >
-              Try again
-            </button>
-          </p>
-        )}
-      >
-        <Show when={first()}>
-          {(data) => (
-            <>
-              <div class="search-results-summary">
-                {p.filters()}
-                <div class="search-results-meta">
-                  {p.sort()}
-                  <p class="search-results-count">
-                    {data().total.toLocaleString("en-US")} results found
-                  </p>
-                </div>
+      <Show when={p.first}>
+        {(data) => (
+          <>
+            <div class="search-results-summary">
+              {p.filters()}
+              <div class="search-results-meta">
+                {p.sort()}
+                <p class="search-results-count">
+                  {data().total.toLocaleString("en-US")} results found
+                </p>
               </div>
-              <Show when={pageHref(data().previousOffset)}>
-                {(href) => <a href={href()}>Previous results</a>}
-              </Show>
-              <Show
-                when={[
-                  ...data().items,
-                  ...pages().flatMap((page) => page.items),
-                ].some((row) => row.fragments.filter(isSearchLanguage).length > 1 || row.ayahs?.length)}
+            </div>
+            <Show when={pageHref(data().previousOffset)}>
+              {(href) => <a href={href()}>Previous results</a>}
+            </Show>
+            <Show
+              when={[
+                ...data().items,
+                ...pages().flatMap((page) => page.items),
+              ].some((row) => row.fragments.filter(isSearchLanguage).length > 1 || row.ayahs?.length)}
+            >
+              <LanguageColumns
+                label="Search result languages"
+                controls="search-result-list"
+                only={only()}
+                onChange={setOnly}
+              />
+            </Show>
+            <section
+              aria-label="Search results"
+              id="search-result-list"
+              class="search-results-list"
+            >
+              <For each={data().items}>
+                {(row) => (
+                  <SearchResult row={row} only={only()} />
+                )}
+              </For>
+              <For each={pages()}>
+                {(page) => (
+                  <For each={page.items}>
+                    {(row) => (
+                      <SearchResult row={row} only={only()} />
+                    )}
+                  </For>
+                )}
+              </For>
+            </section>
+            <Show
+              when={!data().items.length && next() == null && !pages().length}
+            >
+              <p>No matching records.</p>
+            </Show>
+            <Show when={next() != null}>
+              <button
+                class="ux-secondary-action"
+                disabled={busy()}
+                onClick={more}
               >
-                <LanguageColumns
-                  label="Search result languages"
-                  controls="search-result-list"
-                  only={only()}
-                  onChange={setOnly}
-                />
-              </Show>
-              <section
-                aria-label="Search results"
-                id="search-result-list"
-                class="search-results-list"
-              >
-                <For each={data().items}>
-                  {(row) => (
-                    <SearchResult row={row} only={only()} />
-                  )}
-                </For>
-                <For each={pages()}>
-                  {(page) => (
-                    <For each={page.items}>
-                      {(row) => (
-                        <SearchResult row={row} only={only()} />
-                      )}
-                    </For>
-                  )}
-                </For>
-              </section>
-              <Show
-                when={!data().items.length && next() == null && !pages().length}
-              >
-                <p>No matching records.</p>
-              </Show>
-              <Show when={next() != null}>
-                <button
-                  class="ux-secondary-action"
-                  disabled={busy()}
-                  onClick={more}
-                >
-                  {busy()
-                    ? "Loading…"
-                    : error()
-                      ? "Retry loading results"
-                      : "Load more results"}
-                </button>
-              </Show>
-            </>
-          )}
-        </Show>
-      </ErrorBoundary>
+                {busy()
+                  ? "Loading…"
+                  : error()
+                    ? "Retry loading results"
+                    : "Load more results"}
+              </button>
+            </Show>
+          </>
+        )}
+      </Show>
       <div ref={sentinel} aria-hidden="true" />
     </>
   );
@@ -466,9 +447,29 @@ export function SearchResults() {
     else query.delete("area");
     return "/search?" + query;
   };
+  const [result, { refetch: retrySearch }] = createResource(endpoint, async path => {
+    try { return { path, page: await json(path) as ResultPage }; }
+    catch (error) { return { path, status: (error as {status?: number}).status || 503 }; }
+  });
+  const current = () => result()?.path === endpoint() ? result() : undefined;
+  const editSearch = () => window.dispatchEvent(new Event("islamdb-edit-search"));
   return (
     <main class="search-results-layout ui-sidebar-page ux-system">
       <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + (loc.pathname === "/quran" ? "” across the Quran and tafsir." : "” across Hadith, Sharh, History, Tafsir, Quran, Blog, and Community posts and articles.")} robots="noindex,follow" />
+      <Show when={!current()?.status} fallback={
+        <section class="search-results-outage" aria-labelledby="search-outage-heading">
+          <HttpStatusCode code={current()?.status || 503} />
+          <HttpHeader name="Cache-Control" value="private, no-store" />
+          <h1 id="search-outage-heading" class="ux-page-title">Search is temporarily unavailable</h1>
+          <p>We couldn’t load results for “<bdi>{term()}</bdi>”. Please try again in a moment.</p>
+          <div class="search-outage-actions">
+            <button class="ux-secondary-action" disabled={result.loading} onClick={() => void retrySearch()}>
+              {result.loading ? "Trying again…" : "Try again"}
+            </button>
+            <button class="ux-text-action" aria-haspopup="dialog" aria-controls="command-search-dialog" onClick={editSearch}>Edit search</button>
+          </div>
+        </section>
+      }>
       <div class="search-results-main">
         <header class="ux-page-heading search-results-heading">
           <h1 class="ux-page-title">
@@ -478,9 +479,7 @@ export function SearchResults() {
             class="ux-secondary-action"
             aria-haspopup="dialog"
             aria-controls="command-search-dialog"
-            onClick={() =>
-              window.dispatchEvent(new Event("islamdb-edit-search"))
-            }
+            onClick={editSearch}
           >
             Edit search
           </button>
@@ -490,6 +489,7 @@ export function SearchResults() {
           {(key) => (
             <ResultStream
               endpoint={key}
+              first={current()?.page}
               filters={() => (
                 <SelectedFilterPills items={selected()} label={f => f.label}
                   remove={f => apply(selected().filter(x => x !== f))} clear={() => apply([])} />
@@ -497,7 +497,7 @@ export function SearchResults() {
               sort={() => (
                 <Show when={canSort()}>
                   <nav
-                    class="ux-view-selector"
+                    class="ux-view-selector ux-view-selector-tabs"
                     aria-label="Sort search results"
                   >
                     <For each={["Relevance", "Quran order"]}>
@@ -560,6 +560,7 @@ export function SearchResults() {
           />
         </div>
       </BookHeadingRail>
+      </Show>
     </main>
   );
 }
