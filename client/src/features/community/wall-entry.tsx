@@ -1,3 +1,4 @@
+import { readerHref } from "../../shared/reader-link";
 import { ActivityTime } from "../../shared/activity-time";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { FormattedBody } from "../../shared/formatted-body";
@@ -36,9 +37,10 @@ export function WallEntry(p: {
   const r = p.item,
     privatePost = r.status && r.status !== "published",
     kind = r.activity === "comment" ? "comment" : r.kind;
-  const href = privatePost
+  const path = privatePost
     ? "/community/write?edit=" + r.id
     : r.url || r.hadithUrl;
+  const href = readerHref(path);
   const authorUrl = "/community/@" + r.author.handle;
   const reactions = useWallReactions(),
     state = () => reactions.read(r),
@@ -83,7 +85,7 @@ export function WallEntry(p: {
         </span>
       </Show>
       <OverflowMenu label="More actions">
-          <a href={microType(r) ? r.hadithUrl || href : href}>Open</a>
+          <a href={microType(r) && r.hadithUrl ? readerHref(r.hadithUrl) : href}>Open</a>
           <Show
             when={
               ["article", "note"].includes(kind) &&
@@ -205,7 +207,7 @@ export function WallEntry(p: {
                 : r.microinteraction === "title"
                   ? "titled"
                   : "liked"}{" "}
-              <a href={r.microinteraction ? r.hadithUrl : href}>
+              <a href={r.microinteraction ? readerHref(r.hadithUrl) : href}>
                 {r.microinteraction
                   ? r.hadithTitle
                   : (r.title || "a post").replace(/^Liked\s+/i, "")}
@@ -324,9 +326,9 @@ export function WallEntry(p: {
           <ShareOptions
             title={r.shareTitle || r.title || "Community post"}
             text={r.excerpt || ""}
-            path={r.shareUrl || href}
+            path={r.shareUrl || path}
             draft={{
-              path: href,
+              path,
               title: r.shareTitle || "Community post",
               arabic: "",
               english: "",

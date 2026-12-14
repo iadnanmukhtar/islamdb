@@ -98,7 +98,7 @@ api.get("/health", (_req, res) => {
 });
 api.get("/publications/feed", async (req, res) => {
   const origin = appSettings.publication.publicOrigin || req.query.origin;
-  res.type("application/atom+xml").send(await cachedReader(["publication-feed", origin, appSettings.publication.websubHub], () => publicationFeed(origin)));
+  res.type("application/atom+xml").send(await cachedReader(["publication-feed", origin, appSettings.publication.websubHub], () => publicationFeed(origin), "reader-domains-v1"));
 });
 api.use(sitemapRoutes, libraryRoutes, searchRoutes, quranRoutes, readerRoutes);
 api.use(study);

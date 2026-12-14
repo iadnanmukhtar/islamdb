@@ -1,3 +1,4 @@
+import { readerHref } from "../../shared/reader-link";
 import { CanonicalLocation, SourceLocation } from "../hadith/canonical-location";
 import { RecentSearches } from "./recent-searches";
 import { PageMetadata } from "../../shared/page-metadata";
@@ -64,6 +65,7 @@ function SearchResult(p: {
   only?: ColumnLanguage;
 }) {
   const r = p.row;
+  const href = readerHref(r.url);
   const book = { alias: r.alias, type: r.corpus, shortName_en: r.book, shortName: r.bookAr, name_en: r.name_en, name: r.name };
   const article = r.corpus === "community";
   const kind = article
@@ -112,7 +114,7 @@ function SearchResult(p: {
       <div class="search-result-excerpt" innerHTML={html(f.html)} />
     </Show>
     <Show when={r.context?.[f.lang === "ar" ? "ar" : "en"]}>
-      <Show when={r.corpus === "hadith"} fallback={<a class="passage-context" href={r.context.href}>
+      <Show when={r.corpus === "hadith"} fallback={<a class="passage-context" href={readerHref(r.context.href)}>
         § {f.lang === "ar" ? r.context.ar : r.context.en}
       </a>}>
         <SourceLocation class="passage-context" book={book} arabic={f.lang === "ar"}
@@ -168,7 +170,7 @@ function SearchResult(p: {
             <section lang={f.lang} dir={f.lang === "en" ? "ltr" : "rtl"}>
               <Show when={!article && r.corpus !== "catalog"}>
                 <div class="search-result-reference">
-                  <a href={r.url}>
+                  <a href={href}>
                     <bdi>{f.lang === "ar" ? r.bookAr || r.book : r.book}</bdi>
                     <Show when={!r.sourceReference}>{" "}<bdi>
                       {f.lang === "ar"
@@ -179,10 +181,10 @@ function SearchResult(p: {
                     </bdi></Show>
                   </a>
                   <Show when={r.sourceReference}>{source =>
-                    <a href={source().href} class="search-result-source-reference"><bdi>({f.lang === "ar" ? source().ar : source().en})</bdi></a>
+                    <a href={readerHref(source().href)} class="search-result-source-reference"><bdi>({f.lang === "ar" ? source().ar : source().en})</bdi></a>
                   }</Show>
                   <Show when={r.corpus === "hadith" && f.lang === "en"}>
-                    <HadithDetailLink href={r.url} />
+                    <HadithDetailLink href={href} />
                   </Show>
                   <Show
                     when={r.narrator?.[f.lang === "ar" ? "name" : "name_en"]}
@@ -198,7 +200,7 @@ function SearchResult(p: {
               >
                 {(title) => (
                   <h2>
-                    <a href={r.url} dir="auto" innerHTML={html(title())} />
+                    <a href={href} dir="auto" innerHTML={html(title())} />
                   </h2>
                 )}
               </Show>
@@ -213,7 +215,7 @@ function SearchResult(p: {
         </div>
       }</Show>
       <Show when={!fragments.length}>
-        <a href={r.url}>
+        <a href={href}>
           {r.book} {r.reference}
         </a>
       </Show>

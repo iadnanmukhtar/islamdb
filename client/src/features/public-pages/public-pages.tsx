@@ -1,3 +1,4 @@
+import { publicPageLinks } from "../../shared/reader-link";
 import { PageMetadata } from "../../shared/page-metadata";
 
 import { Show } from "solid-js";
@@ -19,7 +20,7 @@ export function PublicPage(p: { path: string }) {
       <Show when={p.path !== "/about"}>
         <h1>{content().title}</h1>
       </Show>
-      <div innerHTML={content().html} />
+      <div innerHTML={publicPageLinks(content().html)} />
     </main>
   );
 }

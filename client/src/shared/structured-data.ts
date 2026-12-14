@@ -1,3 +1,4 @@
+import { readerLink } from "../../../shared/reader-host";
 import type { Row } from "./data";
 import { chapterNumber } from "../features/reader/book-heading-number";
 
@@ -70,7 +71,7 @@ export function serializePage(input: {
   url: string; title: string; description: string; image: string; modified?: string; published?: string;
   entity?: Entity; pageType?: string;
 }) {
-  const origin = new URL(input.url).origin;
+  const { origin, hostname } = new URL(input.url);
   const home = origin + input.site.home;
   const website = { "@type": "WebSite", "@id": home + "#website", url: home, name: input.site.websiteName, image: origin + input.site.image };
   const page = { "@type": input.pageType || "WebPage", "@id": input.url + "#webpage", url: input.url,
@@ -79,6 +80,7 @@ export function serializePage(input: {
     mainEntity: input.entity && { "@id": input.url + "#content", ...input.entity } };
   // Escape the HTML raw-text terminator. JSON.parse restores the original Unicode text.
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [website, page] }, (key, value) =>
-    (key === "@id" || key === "url") && typeof value === "string" && value.startsWith("/") ? origin + value : value
+    (key === "@id" || key === "url") && typeof value === "string" && /^\/(?!\/)/.test(value)
+      ? new URL(readerLink(value, hostname), origin).href : value
   ).replace(/</g, "\\u003c");
 }

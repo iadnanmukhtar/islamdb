@@ -1,3 +1,4 @@
+import { readerHref } from "../../shared/reader-link";
 import { RecentSearches } from "./recent-searches";
 import { CountPill } from "../../shared/count-pill";
 import { DialogHeading } from "../../shared/dialog-heading";
@@ -586,7 +587,7 @@ export function SearchModal(p: {
               <a
                 class="command-search-match"
                 classList={{ current: index() === i() }}
-                href={destination(row)}
+                href={readerHref(destination(row))}
                 lang={row.lang === "ar" ? "ar" : "en"}
                 dir={row.lang === "ar" ? "rtl" : "ltr"}
                 onClick={(e) => {

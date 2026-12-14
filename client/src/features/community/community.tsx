@@ -1,3 +1,4 @@
+import { readerHref } from "../../shared/reader-link";
 import { NotFound } from "../../shared/not-found";
 import { communityMediaUrl } from "../../shared/api-path";
 import { writePublishedContent } from "../admin/published-content-write";
@@ -161,10 +162,10 @@ function CommunityDetail() {
                   </a>
                 </Show>
                 <h2>
-                  <a href={r.url || r.hadithUrl}>
+                  <a href={readerHref(r.url || r.hadithUrl)}>
                     {r.title || r.shareTitle || r.hadithTitle || "Post"}
                   </a>{" "}
-                  <Show when={r.hadithUrl}><HadithDetailLink href={r.hadithUrl} /></Show>
+                  <Show when={r.hadithUrl}><HadithDetailLink href={readerHref(r.hadithUrl)} /></Show>
                 </h2>
                 <Show when={r.author}>
                   <a href={"/community/@" + r.author.handle}>{r.author.name}</a>

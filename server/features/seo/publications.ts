@@ -1,3 +1,4 @@
+import { readerLink } from "../../../shared/reader-host.js";
 import { publicationItems } from "./publicationItems.js";
 import { logFailure } from "../../logFailure.js";
 import { createHash } from "node:crypto";
@@ -20,7 +21,7 @@ export async function publicationFeed(requestOrigin?: unknown) {
   const items = await publicationItems();
   const updated = (date: Date) => date.toISOString();
   const entries = items.map(row => {
-    const href = escapeXml(new URL(row.path, url.origin).href);
+    const href = escapeXml(new URL(readerLink(row.path, url.hostname), url.origin).href);
     const id = escapeXml(new URL(row.key, url.origin).href);
     return `<entry><id>${id}</id><link rel="alternate" href="${href}"/>
 <category term="${row.category}"/><title>${escapeXml(row.title)}</title><author><name>${escapeXml(row.author)}</name></author>

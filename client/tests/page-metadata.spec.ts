@@ -90,7 +90,9 @@ test("crawler HTML connects the catalog, hadith and section to one work", async 
   const translation = await entity("/quran:2:255");
   expect(translation.translationOfWork["@id"]).toBe((await entity("/quran/translations/quran:2:255"))["@id"]);
   expect(translation.translationOfWork.isPartOf.isPartOf.sameAs).toBe("https://www.wikidata.org/entity/Q428");
-  expect((await entity("/quran/2"))["@id"]).toBe(translation.translationOfWork.isPartOf["@id"]);
+  const firstSection = await entity("/quran/2");
+  await expect(page).toHaveURL(baseURL + "/quran/2/1");
+  expect(firstSection.translationOfWork.isPartOf["@id"]).toBe(translation.translationOfWork.isPartOf["@id"]);
   await page.goto("/settings");
   await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
   await page.close();

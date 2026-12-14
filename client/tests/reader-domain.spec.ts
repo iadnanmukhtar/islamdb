@@ -10,7 +10,10 @@ test("Quran to Riyad navigation switches documents and page failures identify th
     if (![quran, hadith].includes(url.origin)) return route.abort();
     if (url.origin === quran && url.pathname.startsWith("/quran/api/v1/")) wrongApi.push(url.pathname);
     if (blockPage && url.pathname === "/api/v1/pages/bukhari") return route.abort("failed");
-    const response = await route.fetch({url: new URL(url.pathname + url.search, baseURL).href, maxRedirects: 0});
+    const response = await route.fetch({
+      url: new URL(url.pathname + url.search, baseURL).href,
+      headers: { Host: url.host, "X-Forwarded-Proto": "https" }, maxRedirects: 0,
+    });
     await route.fulfill({response});
   });
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
@@ -23,9 +26,11 @@ test("Quran to Riyad navigation switches documents and page failures identify th
 
   await page.goto(quran + "/quran");
   await page.waitForFunction(() => Boolean((window as any)._$HY?.completed));
+  await expect(page.locator(".site-primary-nav").getByText("Hadith")).toHaveAttribute("href", hadith + "/");
   await clickLocalLink("/riyad?book=1#contents");
   await expect(page).toHaveURL(hadith + "/riyad?book=1#contents");
   await expect(page.locator("h1").first()).toContainText(/Riy[aā]/i);
+  await expect(page.locator(".site-primary-nav").getByText("Quran")).toHaveAttribute("href", quran + "/quran");
   expect(wrongApi).toEqual([]);
 
   await expect(page.locator("#toc-details-toggle")).toHaveAttribute("aria-expanded", "false");
@@ -40,6 +45,7 @@ test("Quran to Riyad navigation switches documents and page failures identify th
   await alert.getByRole("link", {name:"Try again"}).click();
   await expect(alert).toHaveCount(0);
   await expect(page.getByRole("button", {name:"Show sections for chapter 1", exact:true})).toBeVisible();
+  await page.context().unrouteAll({ behavior: "wait" });
 });
 
 test("the reader redirects pages between production hosts and serves shared resources on both", async ({ request }) => {
@@ -52,7 +58,7 @@ test("the reader redirects pages between production hosts and serves shared reso
     ["www." + hadith, "/quran:2:255", "https://" + quran + "/quran:2:255"],
     [hadith, "/passage:2:255", "https://" + quran + "/passage:2:255"],
     [quran, "/muslim?book=1", "https://" + hadith + "/muslim?book=1"],
-    [quran, "/", "https://" + hadith + "/"],
+    [quran, "/", "https://" + quran + "/quran"],
   ]) {
     for (const method of ["GET", "HEAD"]) {
       const response = await request.fetch(path, { method, headers: { Host: host }, maxRedirects: 0 });
@@ -74,5 +80,27 @@ test("the reader redirects pages between production hosts and serves shared reso
       headers: { Host: host, Origin: "https://unrelated.example" }, maxRedirects: 0,
     });
     expect(rejected.status()).toBe(403);
+  }
+});
+
+test("the Hadith catalog links directly to Quran books in crawler HTML and JSON-LD", async ({ request }) => {
+  const hadith = "hadithunlocked.com";
+  const quran = "https://quran.islamunlocked.com";
+  for (const collection of ["tafsir", "translation", "mushaf"]) {
+    const response = await request.get("/books?" + collection, { headers: { Host: hadith }, maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    expect(html).toContain('href="' + quran + '/quran"');
+    expect(html).not.toMatch(/<a\b[^>]*href="(?:https?:\/\/hadithunlocked\.com)?\/quran(?:[:/?#"])/);
+    const data = html.match(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/s);
+    const page = JSON.parse(data![1])["@graph"][1];
+    expect(new URL(page.url).hostname).toBe(hadith);
+    const items = page.mainEntity.itemListElement;
+    expect(items.length).toBeGreaterThan(0);
+    for (const { item } of items) {
+      expect(item.url).toMatch(/^https:\/\/quran\.islamunlocked\.com\/quran\//);
+      expect(item["@id"]).toBe(item.url + "#book");
+      expect(html).toContain('href="' + item.url + '"');
+    }
   }
 });

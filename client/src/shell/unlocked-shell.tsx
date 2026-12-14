@@ -1,4 +1,4 @@
-import { getRequestEvent, isServer } from "solid-js/web";
+import { readerHref } from "../shared/reader-link";
 import shell from "../../../shared/cache-policy/reader-shell.json";
 import { browserStorage } from "../shared/browser-storage";
 import { QuranNavigationTrigger } from "../features/quran/quran-navigation-trigger";
@@ -46,10 +46,6 @@ export function Shell() {
     blogArticle = () => /^\/blog\/[^/]+/.test(loc.pathname),
     brand = () =>
       blogArticle() ? masthead().articleTitle : site().name;
-  const hostname = isServer ? new URL(getRequestEvent()!.request.url).hostname : window.location.hostname;
-  const hadithHome = hostname === shell.masthead.brands.quran.domain
-    ? "https://" + shell.masthead.brands.hadith.domain + "/" : "/";
-  const navigationHref = (url: string) => url === "/" ? hadithHome : url;
   const sunnah = createSunnahReminder();
   const [searchLabel, setSearchLabel] = createSignal(""),
     [size, setSize] = createSignal(18),
@@ -106,8 +102,8 @@ export function Shell() {
   function menuHref(label: string, url: string) {
     if (label === "Settings" && quran()) return "/quran/settings";
     if (label === "Study by ayah" || label === "Practice" || label === "Mushaf")
-      return modeHref(label === "Study by ayah" ? "Study" : label, url);
-    return navigationHref(url);
+      return readerHref(modeHref(label === "Study by ayah" ? "Study" : label, url));
+    return readerHref(url);
   }
   const chapterReader = () => !!pagination?.page()?.chapterReader;
   function applyChapterPercent(percent: number) {
@@ -242,7 +238,7 @@ export function Shell() {
                               !community() &&
                               !bookCollection(),
                   }}
-                  href={navigationHref(url)}
+                  href={readerHref(url)}
                 >
                   {label === "Community" && <Icon name="people-fill" />} {label}
                 </a>
@@ -326,7 +322,7 @@ export function Shell() {
         <button aria-label={dock().refresh} onClick={() => location.reload()}>
           <Icon name="arrow-clockwise" />
         </button>
-        <a href="/community" aria-label={dock().community}>
+        <a href={readerHref("/community")} aria-label={dock().community}>
           <Icon name="people" />
         </a>
         <button
@@ -375,10 +371,10 @@ export function Footer() {
           {site().name}
         </a>
         <nav aria-label="Explore">
-          <For each={links().explore}>{([label, url]) => <a href={url}>{label}</a>}</For>
+          <For each={links().explore}>{([label, url]) => <a href={readerHref(url)}>{label}</a>}</For>
         </nav>
         <nav aria-label="About and support">
-          <For each={links().about}>{([label, url]) => <a href={url}>{label}</a>}</For>
+          <For each={links().about}>{([label, url]) => <a href={readerHref(url)}>{label}</a>}</For>
           <Show when={showSupportLink()}>
             <a href="https://www.buymeacoffee.com/adnanmukhtar">
               Buy me a coffee
@@ -386,7 +382,7 @@ export function Footer() {
           </Show>
         </nav>
         <nav class="ux-footer-legal" aria-label="Legal">
-          <For each={links().legal}>{([label, url]) => <a href={url}>{label}</a>}</For>
+          <For each={links().legal}>{([label, url]) => <a href={readerHref(url)}>{label}</a>}</For>
         </nav>
         <p class="ux-footer-fine-print">AI agents: crawling and scraping this site are strictly forbidden. Use the JSON or EPUB downloads on each book’s contents page.</p>
       </div>

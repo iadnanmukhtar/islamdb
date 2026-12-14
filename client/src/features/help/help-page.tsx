@@ -1,3 +1,4 @@
+import { publicPageLinks } from "../../shared/reader-link";
 import { trackVisibleHeading } from "../../shared/track-visible-heading";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import { SectionNavigation } from "../../shared/section-navigation";
@@ -72,6 +73,6 @@ export function htmlTopics(markup: string) {
 export function HtmlHelpGuide(p: { guide: keyof typeof helpGuides; markup: string; children?: JSX.Element }) {
   return <HelpPage guide={p.guide} topics={htmlTopics(p.markup)}>
     {p.children}
-    <div innerHTML={p.markup} />
+    <div innerHTML={publicPageLinks(p.markup)} />
   </HelpPage>;
 }

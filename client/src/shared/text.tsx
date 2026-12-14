@@ -1,3 +1,4 @@
+import { readerHref } from "./reader-link";
 import { communityMediaUrl } from "./api-path";
 import { hasInlineArabic, inlineArabicHtml } from "../../../shared/markdown-inline-arabic";
 import { mediaId } from "../../../shared/notebook-media";
@@ -58,6 +59,10 @@ export function html(value: string, article = false, privateNote = false, underT
         frame.tag === "input" && frame.attribs.type !== "checkbox",
     }),
     transformTags: {
+      a: (tagName, attribs) => {
+        if (!privateNote && attribs.href) attribs.href = readerHref(attribs.href);
+        return {tagName, attribs};
+      },
       // Saved previews from the previous renderer wrap Arabic runs in inline code.
       code: (tagName, attribs) => attribs.class === "notebook-arabic"
         ? {tagName: "span", attribs: {dir: "auto"}}

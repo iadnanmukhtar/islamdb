@@ -1,3 +1,4 @@
+import { readerHref } from "../../shared/reader-link";
 import { bookPath } from "../../../../shared/book-path";
 import { InlineText } from "../admin/inline-text";
 import { readerResource } from "../admin/reader-refresh";
@@ -47,13 +48,16 @@ const volumeIcons: Record<string, string> = { sharh: "book", mushaf: "book", tra
 function catalogRailName(book: Row): string {
   return book.railName || book.shortName_en || book.name_en || book.shortName || book.name || book.alias || "";
 }
-function href(b: Row) {
+function volumePath(b: Row) {
   return b.href || bookPath(b.type, b.alias);
+}
+function volumeHref(book: Row) {
+  return readerHref(volumePath(book));
 }
 function AyahReminder(p: { item: Row }) {
   const [audio, setAudio] = createSignal("");
   const [error, setError] = createSignal("");
-  const href = () => "/quran:" + p.item.num;
+  const href = () => readerHref("/quran:" + p.item.num);
   async function play() {
     setError("");
     try { setAudio(await ayahAudioUrl(p.item.num)); }
@@ -375,7 +379,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
               {(b, i) => (
                 <a
                   class="library-volume"
-                  href={href(b)}
+                  href={volumeHref(b)}
                   tabIndex={deck() && i() !== index() ? -1 : undefined}
                   data-position={
                     !deck() ? undefined :
@@ -457,7 +461,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 <div class="book-catalog-grid"><For each={section.books}>{b =>
                   <article class="book-catalog-entry">
                     <ContentEditor kind="book" id={b.id} label={"book metadata for " + b.name_en}/>
-                    <a class="library-volume" href={href(b)}>
+                    <a class="library-volume" href={volumeHref(b)}>
                       <span class="library-book-cover"><Icon name={volumeIcons[b.type] || "book"}/></span>
                       <span class="library-book-title">{b.name_en}
                         <BookSizeIndicator size={b.size} unit="book" />
@@ -496,7 +500,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 <Show when={b().publication}><p>{b().publication}</p></Show>
                 <Show when={b().description}><InlineText block kind="book" id={b().id} field="description" action="book.description" label="Edit description"><Markdown text={b().description}/></InlineText></Show>
               </div>
-              <footer><BookBookmark book={b()} href={href(b())} /><a class="ux-primary-action" href={href(b())}>Open book</a></footer>
+              <footer><BookBookmark book={b()} href={volumePath(b())} /><a class="ux-primary-action" href={volumeHref(b())}>Open book</a></footer>
             </>}</Show>
           </dialog>
         </Show>
@@ -509,7 +513,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
           title="Book groups" header={catalogFilter()}>
           <For each={railGroups()}>{g => <section>
             <h3>{g.label}</h3><Show when={g.description}><p>{g.description}</p></Show>
-            <ul><For each={g.books}>{b => <li><a href={href(b)}>{catalogRailName(b)}</a></li>}</For></ul>
+            <ul><For each={g.books}>{b => <li><a href={volumeHref(b)}>{catalogRailName(b)}</a></li>}</For></ul>
           </section>}</For>
         </BookHeadingRail>
       </Show>
