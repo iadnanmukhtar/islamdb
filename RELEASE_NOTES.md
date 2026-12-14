@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+The Hadith and Quran sitemap indexes and recent-update feeds now list pages for their own domain. Old Quran sitemap submissions for pages 1, 3 and 4 permanently redirect to the Quran sitemap index. A tafsir sitemap requested on the Hadith domain redirects to the Quran domain. Verified with HTTP regression tests against the local reader using both production hostnames, the single-host sitemap discovery test and the client TypeScript check.
+
 The selected Quran search sort tab now matches the contents tabs, with a single bottom border when hovered. Verified both Relevance and Quran order in local Chrome at 390 and 1280 px and checked the Quran contents tabs at both widths.
 
 A failed Library or Quran search now opens a dedicated error page with the submitted query, **Try again** and **Edit search**. Retrying preserves the search scope and filters. Direct visits return the upstream error status and request no caching. Verified both routes in local Chrome at 390 and 1280 px, including a simulated 503, a successful retry and a successful search with zero matches.

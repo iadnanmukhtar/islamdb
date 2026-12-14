@@ -1,4 +1,4 @@
-import { readerHostRedirect } from "./shared/site-brand";
+import { readerHostRedirect, sitemapHostRedirect } from "./shared/site-brand";
 import { bookRedirectHref } from "./shared/book-redirect";
 import { queryOriginHeaders } from "./shared/query-origin";
 import { forwardProtocol } from "./shared/protocol-proxy";
@@ -58,6 +58,8 @@ export default createMiddleware({
     }
     if (ext !== (index || updates ? "xml" : "txt") || name === "index")
       return new Response("Sitemap not found", {status:404});
+    const sitemapRedirect = sitemapHostRedirect(url);
+    if (sitemapRedirect) return Response.redirect(sitemapRedirect, 301);
     const data = await fetch(api + "/api/v1/sitemaps/" + (name || "index"), { headers: originHeaders });
     if (!data.ok) return new Response("Sitemap unavailable", {status:data.status});
     const sitemap = await data.json();
@@ -66,8 +68,10 @@ export default createMiddleware({
     if (ext === "txt") return new Response(sitemap.paths.map(absolute).join("\n") + "\n", {headers});
     const root = index ? "sitemapindex" : "urlset";
     const lines = index
-      ? sitemap.paths.map((path: string) => "<sitemap><loc>" + xml(absolute(path)) + "</loc></sitemap>")
-      : sitemap.entries.map((r: {path:string;modified?:string}) => "<url><loc>" + xml(absolute(r.path)) + "</loc>" +
+      ? sitemap.paths.filter((path: string) => !sitemapHostRedirect(new URL(path, url)))
+        .map((path: string) => "<sitemap><loc>" + xml(absolute(path)) + "</loc></sitemap>")
+      : sitemap.entries.filter((entry: {path:string}) => !readerHostRedirect(new URL(entry.path, url)))
+        .map((r: {path:string;modified?:string}) => "<url><loc>" + xml(absolute(r.path)) + "</loc>" +
         (r.modified ? "<lastmod>" + xml(r.modified) + "</lastmod>" : "") + "</url>");
     return new Response('<?xml version="1.0" encoding="UTF-8"?>\n<' + root + ' xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
       lines.join("\n") + "\n</" + root + ">\n", {headers});

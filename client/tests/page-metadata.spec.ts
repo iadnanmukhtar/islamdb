@@ -147,3 +147,35 @@ test("Quran branding follows direct requests, client navigation and Back", async
   await expect(icon).toHaveAttribute("href", "/static/img/logo2.svg");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
 });
+
+test("each reader domain advertises its own sitemap and accepts its old addresses", async ({ request }) => {
+  const hadith = "hadithunlocked.com", quran = "quran.islamunlocked.com";
+  const get = (host: string, path: string) => request.get(path, {headers: {Host: host}, maxRedirects: 0});
+  for (const host of [hadith, quran]) {
+    const index = await get(host, "/sitemap.xml");
+    expect(index.status()).toBe(200);
+    const body = await index.text();
+    expect(body.includes("/sitemap-tafsir-nasafi.txt")).toBe(host === quran);
+    expect(body.includes("/sitemap-2.txt")).toBe(host === quran);
+    expect(body.includes("/sitemap-1.txt")).toBe(host === hadith);
+    expect(body.includes("/sitemap-articles.txt")).toBe(host === hadith);
+    expect(body).toContain("/sitemap-updates.xml");
+    const updates = await get(host, "/sitemap-updates.xml");
+    expect(updates.status()).toBe(200);
+    const urls = Array.from((await updates.text()).matchAll(/<loc>(.*?)<\/loc>/g), m => new URL(m[1]));
+    expect(urls.length).toBeGreaterThan(0);
+    for (const url of urls) {
+      expect(url.hostname).toBe(host);
+      expect(url.pathname.startsWith("/quran/")).toBe(host === quran);
+    }
+  }
+  for (const page of [1, 3, 4]) {
+    const old = await get(quran, "/sitemap-" + page + ".txt");
+    expect(old.status()).toBe(301);
+    expect(new URL(old.headers().location).pathname).toBe("/sitemap.xml");
+    expect(new URL(old.headers().location).hostname).toBe(quran);
+  }
+  const tafsir = await get(hadith, "/sitemap-tafsir-nasafi.txt");
+  expect(tafsir.status()).toBe(301);
+  expect(tafsir.headers().location).toBe("https://" + quran + "/sitemap-tafsir-nasafi.txt");
+});
