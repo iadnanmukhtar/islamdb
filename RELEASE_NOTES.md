@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+## 2026-12-14 · Direct Quran links (`ffbe419`)
+
 Quran links from the Hadith site now open directly on quran.islamunlocked.com. The reader uses the same domain rules for navigation, book catalogs, search results, guides, Community links, published citations, structured data and Atom entry links. Existing cross-domain page redirects remain temporary (HTTP 302).
 
 Verified locally with both production hostnames. All 314 Quran links across the tafsir, translation and Mushaf catalogs and all six Quran entries in the sample Atom feed pointed to the Quran domain. Checked catalog JSON-LD, an older article’s verse links and the redirects. Followed a tafsir book link in Chrome at 390 and 1280 px and verified its canonical URL. The 12 domain and metadata tests, reader host and publication worker tests, production build and client TypeScript check passed.
+
+Verified in production after deployment. All 314 catalog links, 82 structured book records and six Quran links in each public Atom feed pointed to the Quran domain. Quran 15:43 and Iji 73:1–19 declared their Quran URLs as canonical. Checked HTTP 302 redirects in both directions and API health on both hosts.
 
 ## 2026-12-14 · Domain-specific sitemaps (`a6d15dd`)
 
