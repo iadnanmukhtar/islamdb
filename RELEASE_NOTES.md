@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+## 2026-12-14 · Domain-specific sitemaps (`a6d15dd`)
+
 The Hadith and Quran sitemap indexes and recent-update feeds now list pages for their own domain. Old Quran sitemap submissions for pages 1, 3 and 4 permanently redirect to the Quran sitemap index. A tafsir sitemap requested on the Hadith domain redirects to the Quran domain. Verified with HTTP regression tests against the local reader using both production hostnames, the single-host sitemap discovery test and the client TypeScript check.
+
+Verified on both public domains after deployment. All 63 Hadith and 59 Quran index entries and all 4,142 recent-update URLs matched their intended domain. The three legacy Quran sitemap addresses returned HTTP 301 to the Quran index, and the Nasafi sitemap redirected from Hadith to Quran and returned HTTP 200.
+
+## 2026-12-11 · Reader updates (`25dc56d`)
 
 The selected Quran search sort tab now matches the contents tabs, with a single bottom border when hovered. Verified both Relevance and Quran order in local Chrome at 390 and 1280 px and checked the Quran contents tabs at both widths.
 
