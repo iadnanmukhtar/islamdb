@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+Hadith reports and the reader’s browser cache now embed complete API URLs in server-rendered HTML. This removes two sources of nonexistent page addresses seen in Search Console, including `/reader/hadith/ahmad/similar/25959` and `/pages/shuab?view=canonical&topic=call`. Existing cache keys and saved Similar Hadiths expansion state remain compatible.
+
+Verified with a local production build, TypeScript and seven browser tests covering the embedded URLs, browser cache requests, Similar Hadiths loading and retries, mobile and desktop expansion, and domain-specific sitemaps.
+
 ## 2026-12-14 · Direct Quran links (`ffbe419`)
 
 Quran links from the Hadith site now open directly on quran.islamunlocked.com. The reader uses the same domain rules for navigation, book catalogs, search results, guides, Community links, published citations, structured data and Atom entry links. Existing cross-domain page redirects remain temporary (HTTP 302).

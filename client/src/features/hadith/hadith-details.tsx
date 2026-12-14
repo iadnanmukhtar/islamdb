@@ -1,3 +1,4 @@
+import { readerApiKey } from "../../shared/api-path";
 import { readerResource } from "../admin/reader-refresh";
 import { CanonicalLocation, SourceLocation } from "./canonical-location";
 import { ActionMenu } from "../admin/action-menu";
@@ -150,9 +151,10 @@ export function Explanation(p: { entry: Row; href?: string; heading?: boolean; p
 export function HadithDetails(p: { data: Row; reminder?: boolean }) {
   const d = () => p.data;
   const [expanded, setExpanded] = createSignal(false);
+  const similarKey = () => d().similarPath && readerApiKey(d().similarPath);
   const [requested, setRequested] = createSignal(false);
   onMount(() => {
-    if (!p.reminder && d().similarPath && history.state?.openSimilarReport === d().similarPath) {
+    if (!p.reminder && similarKey() && history.state?.openSimilarReport === similarKey()) {
       setRequested(true);
       setExpanded(true);
     }
@@ -198,10 +200,10 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
   function toggleSimilar(open: boolean) {
     setExpanded(open);
     if (open) setRequested(true);
-    history.replaceState({ ...history.state, openSimilarReport: open ? d().similarPath : null }, "");
+    history.replaceState({ ...history.state, openSimilarReport: open ? similarKey() : null }, "");
   }
   const [related, { refetch }] = readerResource<string, { items?: Row[]; error?: string }>(
-    () => requested() && (d().similarPath as string),
+    () => requested() && similarKey(),
     async (path: string) => {
       try {
         return { items: (await load(path)).similar as Row[] };

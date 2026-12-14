@@ -1,3 +1,4 @@
+import { readerApiPath } from "./api-path";
 import { temporaryBrowserHeader } from "../../../shared/reader-cache-policy";
 import { collections } from "../features/library/collections";
 import { HtmlClaimQueueFull } from "../../../server/http/corpusWriterQueue";
@@ -28,7 +29,7 @@ export function cacheReaderHtml(renderPage: (event: H3Event) => Promise<any>) {
       const result = await renderPage(event);
       const paths = event.context.staticReaderPaths as Set<string> | undefined;
       if (!paths?.size || typeof result !== "string" || event.context.flushPaths) return result;
-      const manifest = JSON.stringify([...paths]).replace(/</g, "\\u003c");
+      const manifest = JSON.stringify([...paths].map(readerApiPath)).replace(/</g, "\\u003c");
       return result.replace("</body>", () => '<script type="application/json" id="reader-static-paths">' + manifest + '</script></body>');
     }
     const { req, res } = event.node;

@@ -3,7 +3,7 @@ import { catalogPath } from "../features/library/collections";
 import { sunnahDay } from "../../../shared/sunnah-day";
 import { browserStorage, readerEditMode } from "./browser-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
-import { readerApiPath } from "./api-path";
+import { readerApiKey, readerApiPath } from "./api-path";
 import { contentEditTags, readerResponseTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
 import { logFailure } from "../../../server/logFailure";
@@ -196,6 +196,8 @@ export async function request(path: string, method = "GET", body?: unknown, opti
     throw error;
   });
   if (isServer && res.ok) {
+    // Solid embeds this deferred lookup in the public document during hydration.
+    if (data?.similarPath?.startsWith("/reader/hadith/")) data.similarPath = readerApiPath(data.similarPath);
     const context = getRequestEvent()?.nativeEvent.context;
     if (context && (policy || cache.includes("public")) && data?.book) {
       const prefix = data.book.type === "trans" ? "/quran/" : ["hadith", "sirah"].includes(data.book.type) ? "/" : undefined;
@@ -354,7 +356,8 @@ async function readPage(path: string): Promise<Row> {
 // Pages and full book outlines are added as readers visit them.
 export async function warmStaticReader(paths: string[]) {
   if (readerEditMode()) return;
-  for (const path of paths) {
+  for (const url of paths) {
+    const path = readerApiKey(url);
     if (publicReaderPath(path)) await load(path).catch(() => {});
   }
   if (!navigator.onLine) return;

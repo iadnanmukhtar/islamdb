@@ -181,3 +181,20 @@ test("each reader domain advertises its own sitemap and accepts its old addresse
   expect(tafsir.status()).toBe(301);
   expect(tafsir.headers().location).toBe("https://" + quran + "/sitemap-tafsir-nasafi.txt");
 });
+
+test("embedded reader lookups use API URLs rather than nonexistent document routes", async ({ request, page }) => {
+  const report = await request.get("/ahmad:25959");
+  expect(report.status()).toBe(200);
+  const html = await report.text();
+  expect(html).toContain('"/api/v1/reader/hadith/ahmad/similar/25959"');
+  expect(html).not.toContain('"/reader/hadith/ahmad/similar/25959"');
+
+  const path = "/shuab?view=canonical&topic=call";
+  const lookup = "/api/v1/pages" + path;
+  const warmed = page.waitForResponse(response => response.url().endsWith(lookup));
+  await page.goto(path);
+  const manifest: string[] = JSON.parse(await page.locator("#reader-static-paths").textContent() || "[]");
+  expect(manifest).toContain(lookup);
+  expect(manifest.every(url => url.startsWith("/api/v1/"))).toBe(true);
+  expect((await warmed).status()).toBe(200);
+});
