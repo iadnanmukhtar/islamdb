@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { HttpError, pool, settings } from "../../db.js";
-import { exportBook, exportEntries, sourceRevisions, type ExportBook } from "./bookExportData.js";
+import { exportBook, exportEntries, exportIntroductions, sourceRevisions, type ExportBook } from "./bookExportData.js";
 import { writeBookEpub } from "./bookEpub.js";
 import { epubContent, usesQuran } from "./epub-sources.js";
 
@@ -42,9 +42,12 @@ function cachePath(dir: string, digest: string, edition: string) {
 async function writeJson(conn: PoolConnection, book: ExportBook, dir: string, temp: string) {
   const hash = createHash("sha256");
   const sources = new Set<number>();
-  const {revision, virtual, ...metadata} = book;
+  const {revision, virtual, surah_dir, introductions, ...metadata} = book;
   async function* document() {
-    yield '{"book":' + JSON.stringify(metadata) + ',"entries":[\n';
+    // Keep book articles outside the numbered entries, but include edits in both file digests.
+    const articles = introductions?.length ? ',"introductions":' + JSON.stringify(introductions) : "";
+    hash.update(articles);
+    yield '{"book":' + JSON.stringify(metadata) + articles + ',"entries":[\n';
     let first = true;
     for await (const row of exportEntries(conn, book)) {
       const entry = JSON.stringify(row);
@@ -81,6 +84,7 @@ async function generate(alias: string, format: Format) {
     await conn.query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
     transaction = true;
     const book = await exportBook(conn, alias);
+    book.introductions = await exportIntroductions(conn, book);
     const dir = join(cache(), String(book.id));
     await mkdir(dir, {recursive:true});
     // Only the build lock holder writes here. Reclaim interrupted partial builds.

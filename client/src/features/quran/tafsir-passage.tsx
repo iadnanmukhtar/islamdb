@@ -1,4 +1,6 @@
 import { digits, verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
+import { isLocalReverseTafsir } from "../../../../shared/tafsir-order";
+import { useQuranReadingKeys } from "./quran-reading-keys";
 import { onSessionReady } from "../account/google-sign-in";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
@@ -19,12 +21,14 @@ import {
   For,
   onCleanup,
   onMount,
+  sharedConfig,
   Show,
   Suspense,
 } from "solid-js";
+import { isServer } from "solid-js/web";
 
 import sanitize from "sanitize-html";
-import { auth, load, type Row } from "../../shared/data";
+import { auth, type Row } from "../../shared/data";
 import { script } from "../settings/reader-settings";
 import { TafsirBookSwitcher } from "./tafsir-book-switcher";
 import { ChapterHeading } from "../reader/book-headings";
@@ -40,7 +44,7 @@ import { createTafsirTools } from "./tafsir-passage-tools";
 import "./tafsir-passage.css";
 
 const workPath = (d: Row) => "/quran/tafsir/" + encodeURIComponent(d.book.slug);
-const at = (d: Row, ref: string) => workPath(d) + "/quran:" + ref;
+const headingPath = (d: Row, heading: Row) => heading.href || workPath(d) + "/quran:" + heading.start;
 const range = (d: Row) =>
   d.surah + ":" + d.start + (d.end > d.start ? "-" + d.end : "");
 function focused(d: Row, url: string) {
@@ -129,8 +133,11 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
     d.chapter.title_en;
   const Tools = createTafsirTools(d, title);
   const first = d.verses[0];
-  const [translation, setTranslation] = createSignal("en-khattab");
-  onMount(() => setTranslation(devicePreferences().translations?.preferredAlias || "en-khattab"));
+  // Hydrate the server's translation. On a client-side jump, start the
+  // resource after mount so the route transition cannot discard its result.
+  const defaultTranslation = "en-khattab";
+  const [translation, setTranslation] = createSignal(isServer || sharedConfig.context ? defaultTranslation : "");
+  onMount(() => setTranslation(devicePreferences().translations?.preferredAlias || defaultTranslation));
   const [count, setCount] = createSignal(Number(first?.commented || 0)),
     [signed, setSigned] = createSignal(false);
   const [prompt, setPrompt] = createSignal(false);
@@ -173,7 +180,7 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
       </nav>
       <Show when={showHeading()}>
         <ChapterHeading book={{ alias: "quran" }} heading={heading}
-          headingHref={at(d, heading.start)}
+          headingHref={headingPath(d, heading)}
           bookmarkLocation={{key:"tafsir-heading:" + book.slug + ":" + [heading.h1, heading.h2, heading.h3].slice(0, heading.level).map(Number).join("."),
             title:(book.shortName_en || book.name_en) + " · " + (heading.title_en || heading.start)}}
           contextOnly />
@@ -216,7 +223,10 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
           </Suspense>
         </section>
       </Show>
-      <TafsirBasmalah reference={first?.num} alias={translation()} />
+      {/* A pending opening translation must not unmount the reading stream. */}
+      <Suspense>
+        <TafsirBasmalah reference={first?.num} alias={translation()} />
+      </Suspense>
       <div class="tafsir-source-ayahs" lang="ar" dir="rtl">
         <For each={d.verses}>
           {(v) => <SourceAyah verse={v} current={d.end > d.start && Number(v.numInChapter) === verse} />}
@@ -291,6 +301,7 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
 }
 
 export function TafsirPassage(p: { data: Row; url: string }) {
+  useQuranReadingKeys();
   const initial = { data: p.data, url: p.url };
   const [pages, setPages] = createSignal([initial]),
     [active, setActive] = createSignal(initial);
@@ -304,7 +315,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
   const verse = () => focused(d(), active().url);
   const current = () =>
     closestSection(d(), verse()) || d().chapter;
-  const headingHref = (h: Row) => at(d(), h.start);
+  const headingHref = (h: Row) => headingPath(d(), h);
   const title = () => {
     const passage = section(d(), verse());
     const number = passage ? " §" + d().surah + "." + Number(passage.h2) : "";
@@ -314,7 +325,13 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     (direction === "prev" ? pages()[0] : pages().at(-1)!).data.navigation[
       direction
     ];
-  const loadSegment=segmentLoader();
+  const loadSegment = segmentLoader();
+  let lastY = 0;
+  let prependResize: ResizeObserver | undefined;
+  function releasePrepend() {
+    prependResize?.disconnect();
+    prependResize = undefined;
+  }
   async function extend(direction: "next" | "prev") {
     const url = neighbor(direction);
     if (
@@ -334,15 +351,27 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         pages().some((p) => p.data.canonicalHref === data.canonicalHref)
       )
         return;
-      const anchor = main.querySelector<HTMLElement>(".tafsir-passage .chapter-breadcrumbs");
+      // A prepend can remove both contextual headings above the current ayah.
+      // The source ayah survives, even when a basmalah precedes it.
+      const anchor = direction === "prev" ? main.querySelector<HTMLElement>(".tafsir-passage > .tafsir-source-ayahs") : null;
       const top = anchor?.getBoundingClientRect().top;
       const page = { data, url: data.canonicalHref };
       setPages(direction === "prev" ? [page, ...pages()] : [...pages(), page]);
-      if (direction === "prev" && anchor && top != null)
-        window.scrollBy({
-          top: anchor.getBoundingClientRect().top - top,
-          behavior: "instant",
-        });
+      if (anchor && top != null) {
+        releasePrepend();
+        const restore = () => {
+          const delta = anchor.getBoundingClientRect().top - top;
+          if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: "instant" });
+          // Our own correction must not activate another passage or fetch forward.
+          lastY = scrollY;
+        };
+        restore();
+        const inserted = main.querySelector(".tafsir-passage");
+        if (inserted) {
+          prependResize = new ResizeObserver(restore);
+          prependResize.observe(inserted);
+        }
+      }
     } catch {
       if (!disposed) setFailed(direction);
     } finally {
@@ -354,7 +383,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     tafsirLocation: { url: active().url, reference: d().surah + ":" + verse() },
     previous: d().navigation.prev,
     next: d().navigation.next,
-    previousTitle: "Previous tafsir passage",
+    previousTitle: d().introductionHref && d().navigation.prev === d().introductionHref ? "Introduction" : "Previous tafsir passage",
     nextTitle: "Next tafsir passage",
   }));
   onMount(() => {
@@ -366,29 +395,35 @@ export function TafsirPassage(p: { data: Row; url: string }) {
       placeHeadings();
       onCleanup(() => observer.disconnect());
     }
-    let lastY = scrollY,
-      frame = 0;
+    lastY = scrollY;
+    let frame = 0;
     function update() {
       frame = 0;
+      if (scrollY === lastY) return;
+      releasePrepend();
       const nodes = Array.from(
         main.querySelectorAll<HTMLElement>("[data-passage-url]"),
       );
+      const focus = Math.max(innerHeight * 0.35, main.querySelector(".commentary-book-switcher")?.getBoundingClientRect().bottom ?? 0);
       let index = 0;
-      while (
-        index + 1 < nodes.length &&
-        nodes[index + 1].getBoundingClientRect().top < innerHeight * 0.35
-      )
+      while (index + 1 < nodes.length && nodes[index + 1].getBoundingClientRect().top <= focus)
         index++;
-      const page = pages()[index];
+      const atEnd = !neighbor("next") && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+      // Removing repeated headings can leave the anchored passage just below
+      // the focus line. A small forward scroll must never select its predecessor.
+      const currentIndex = pages().indexOf(active());
+      const forward = scrollY > lastY;
+      const target = forward ? Math.max(index, currentIndex) : Math.min(index, currentIndex);
+      const page = atEnd ? pages().at(-1) : pages()[target];
       if (page && active() !== page) {
         setActive(page);
         history.replaceState(history.state, "", page.url);
       }
       if (!failed()) {
-        if (scrollY < lastY && nodes[0]?.getBoundingClientRect().top > -350)
+        if (!forward && nodes[0]?.getBoundingClientRect().top > -350)
           void extend("prev");
         if (
-          scrollY > lastY &&
+          forward &&
           nodes.at(-1)!.getBoundingClientRect().bottom < innerHeight + 400
         )
           void extend("next");
@@ -398,22 +433,39 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     const scroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    const wheel = (e: WheelEvent) => {
-      if (!failed() && e.deltaY < 0 && scrollY < 10) void extend("prev");
-      else if (
-        !failed() &&
-        e.deltaY > 0 &&
-        main.getBoundingClientRect().bottom < innerHeight + 100
-      )
-        void extend("next");
+    // At either edge a wheel or touch gesture may produce no scroll event.
+    const edge = (delta: number, gesture: WheelEvent | TouchEvent) => {
+      if (failed() || gesture.ctrlKey || (delta < 0 && scrollY >= 10)) return;
+      if (document.querySelector("dialog[open], .offcanvas.show, .book-switch-picker[open], .reader-section-nav details[open]")) return;
+      if (delta < 0 && neighbor("prev")?.includes("/quran:")) {
+        // At the top, native momentum can otherwise carry this gesture into
+        // the newly inserted passage as soon as it arrives.
+        if (scrollY <= 0 && gesture.cancelable) gesture.preventDefault();
+        void extend("prev");
+      } else if (delta > 0 && main.getBoundingClientRect().bottom < innerHeight + 100) void extend("next");
+    };
+    const wheel = (e: WheelEvent) => edge(e.deltaY, e);
+    let touchY = 0;
+    const touchStart = (e: TouchEvent) => { touchY = e.touches[0].clientY; };
+    const touchMove = (e: TouchEvent) => {
+      const y = e.touches[0].clientY;
+      if (e.touches.length === 1 && Math.abs(touchY - y) > 8) {
+        edge(touchY - y, e);
+        touchY = y;
+      }
     };
     window.addEventListener("scroll", scroll, { passive: true });
-    window.addEventListener("wheel", wheel, { passive: true });
+    window.addEventListener("wheel", wheel, { passive: false });
+    main.addEventListener("touchstart", touchStart, { passive: true });
+    main.addEventListener("touchmove", touchMove, { passive: false });
     onCleanup(() => {
       disposed = true;
+      releasePrepend();
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("wheel", wheel);
+      main.removeEventListener("touchstart", touchStart);
+      main.removeEventListener("touchmove", touchMove);
     });
   });
   return (
@@ -430,6 +482,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         ref={main}
         class="tafsir-passage-layout ux-system"
         data-reader-quran-ref={d().surah + ":" + verse()}
+        data-tafsir-navigation={isLocalReverseTafsir(d().book) ? d().book.slug : undefined}
       >
         <PageMetadata entity={{ "@type": "CreativeWork", "@id": d().canonicalHref + "#commentary", name: title(),
           isPartOf: bookEntity(d().book, workPath(d())), about: quranPassage(d().chapter, range(d())) }}
@@ -488,7 +541,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
           activeId={Number(current().id)}
           href={headingHref}
           bookLinks={
-            <Show when={d().surah === 1}>
+            <Show when={!d().previousChapter}>
               <For each={d().introductions}>
                 {(article) => (
                   <a

@@ -471,7 +471,8 @@ export function Reader() {
       <Show
         when={
           (book()?.type === "hadith" || book()?.type === "sirah" ||
-            book() && result()?.pageUrl === path() + loc.search && /^\/quran\/[^/]+\/introduction$/.test(path())) &&
+            book() && result()?.pageUrl === path() + loc.search &&
+              (data().tafsirIntroduction || /^\/quran\/[^/]+\/introduction$/.test(path()))) &&
           !study() &&
           (selected() || data().heading || data().headings || path().endsWith("/introduction"))
         }

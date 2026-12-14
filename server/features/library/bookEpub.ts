@@ -4,6 +4,7 @@ import { setImmediate as yieldToReaders } from "node:timers/promises";
 import { Readable } from "node:stream";
 import { finished, pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
+import { bookPath } from "../../../shared/book-path.js";
 import { inlineArabicHtml } from "../../../shared/markdown-inline-arabic.js";
 import { readerLink } from "../../../shared/reader-host.js";
 import { addEpubFonts } from "./epub-fonts.js";
@@ -54,6 +55,18 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
     add("mimetype", "application/epub+zip", false);
     add("META-INF/container.xml", '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
     const fontManifest = await addEpubFonts(zip);
+    // Each introduction is independently addressable, without a verse or an entry number.
+    const introductions = book.introductions ?? [];
+    for (const article of introductions) {
+      group = "intro-" + article.id;
+      ids.push(group);
+      label = article.title_en || article.title || "Introduction";
+      const fragment = introductions.length > 1 ? "#article-" + Number(article.h2) : "";
+      const href = publicUrl(bookPath(book.type, book.alias) + "/introduction" + fragment);
+      chunk = renderEntry({body:article.intro, body_en:article.intro_en},
+        {id:group, type:book.type, ref:"", href, reference:label, languages});
+      await flush();
+    }
     const lines = createInterface({input, crlfDelay:Infinity});
     for await (const {rows, parent, passage} of epubGroups(lines, sources)) {
       const r = rows[0], last = rows[rows.length - 1];
@@ -94,7 +107,7 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
       }
     }
     await flush();
-    if (!chapters.length) throw Error("Book contains no entries");
+    if (!count) throw Error("Book contains no entries");
     const details = [["Full title", book.title_en], ["Arabic title", book.title], ["Author", book.author_en || book.author],
       ["Author (Arabic)", book.author], ["Death", book.death], ["Publisher", book.publisher], ["Publication year", book.published_year],
       ["Entries", count], ["Source", source]].filter(([,value]) => value);

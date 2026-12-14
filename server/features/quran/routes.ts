@@ -8,6 +8,7 @@ import { initialize, initializeDomain } from "../study/studyGateway.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import { mushaf, mushafCacheEntry, passage } from "./passages.js";
 import { quranResource } from "./quran.js";
+import { isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 
 export const quranRoutes = Router();
 
@@ -24,6 +25,12 @@ quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (r
   });
 });
 quranRoutes.get("/reader/quran/drawer", initializeDomain, (_req,res) => sendCachedReader(res, ["quran", "/drawer"], quranNavigationRail.data));
+quranRoutes.get("/reader/quran/drawer/:slug", initializeDomain, async (req, res) => {
+  const work = await tafsirModule.resolveTafsir(String(req.params.slug));
+  if (!work || !isLocalReverseTafsir(work))
+    throw new HttpError(404, "Tafsir navigation unavailable");
+  await sendCachedReader(res, ["tafsir-drawer", work.id], () => quranNavigationRail.tafsirData(work));
+});
 quranRoutes.get("/reader/quran/navigate", initializeDomain, quranNavigationRail.navigate);
 quranRoutes.get("/reader/quran/page-data/:page", async (req, res) => {
   await sendCachedReader(res, ...mushafCacheEntry(req.params.page));

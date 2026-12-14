@@ -4,20 +4,29 @@ import { HttpError } from "../../db.js";
 import { canonicalTopics } from "./canonicalHadithLocation.js";
 import { indexSourceRows, indexOrder } from "./hadithIndex.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
-import { sharhJoin } from "../search/sources.js";
+import { isReverseSurahOrder } from "../../../shared/tafsir-order.js";
+import { bookIntro, sharhJoin } from "../search/sources.js";
+
+interface ExportIntroduction extends RowDataPacket {
+  id: number; h2: string; title: string | null; title_en: string | null;
+  intro: string | null; intro_en: string | null;
+}
 
 export interface ExportBook extends RowDataPacket {
   id: number; alias: string; type: string; name: string; name_en: string;
   author: string; author_en: string; virtual: number; revision: string;
+  introductions?: ExportIntroduction[];
 }
 
 export const exportableBook = "((hidden=0 AND type IN ('hadith','sirah','trans','tafsir')) OR type='sharh')";
 
 export async function exportBook(conn: PoolConnection, alias: string) {
-  const [books] = await conn.execute<ExportBook[]>(`SELECT id,alias,type,name,name_en,author,author_en,b.virtual,
+  const [books] = await conn.execute<ExportBook[]>(`SELECT id,alias,type,name,name_en,author,author_en,b.virtual,b.surah_dir,
     COALESCE(CAST(content_lastmod AS CHAR),'') revision FROM books b
     WHERE alias=? AND ${exportableBook} LIMIT 1`, [alias]);
   if (!books.length) throw new HttpError(404, "Book not found");
+  // EPUB chapters and their contents follow the cached JSON entry stream.
+  if (isReverseSurahOrder(books[0])) books[0].revision += ":descending-surahs-v2";
   if (alias === "index") {
     // Mapping edits can change an export even when the book timestamp is unchanged.
     const source = indexSourceRows();
@@ -28,6 +37,14 @@ export async function exportBook(conn: PoolConnection, alias: string) {
     books[0].revision += canonicalTocRevision + JSON.stringify(sources);
   }
   return books[0];
+}
+
+export async function exportIntroductions(conn: PoolConnection, book: ExportBook) {
+  if (book.type !== "tafsir" || !isReverseSurahOrder(book)) return;
+  const [articles] = await conn.execute<ExportIntroduction[]>(
+    `SELECT t.id,t.h2,t.title,t.title_en,t.intro,t.intro_en FROM toc t
+     WHERE t.bookId=? AND ${bookIntro} ORDER BY t.h2,t.ordinal,t.id`, [book.id]);
+  return articles.filter(article => article.intro?.trim() || article.intro_en?.trim());
 }
 
 export async function sourceRevisions(conn: PoolConnection, ids: number[]) {
@@ -43,7 +60,7 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
   let args: (number|string)[] = [book.id];
   if (book.type === "tafsir" || book.type === "trans") {
     sql = `SELECT id,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
-      FROM hadiths_commentary WHERE bookId=? ORDER BY surah,ayahFrom,passageNum,id`;
+      FROM hadiths_commentary WHERE bookId=? ORDER BY surah ${isReverseSurahOrder(book) ? "DESC" : "ASC"},ayahFrom,passageNum,id`;
   } else if (book.type === "sharh") {
     const sources = ["heading", "hadith"].map(kind => {
       const heading = kind === "heading";

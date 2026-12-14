@@ -73,6 +73,7 @@ test("the Tafsir stream appends authored ranges, updates the switcher, and prepe
   await page.goto("/quran/tafsir/mokhtasar/quran:1:2");
   const original = page.locator('[data-passage-url$="quran:1:2"]');
   await expect(original).toBeVisible();
+  await expect(page.locator(".reading-dock a[rel=prev]")).toBeVisible();
   await page.mouse.wheel(0, -600);
   const previous = page.locator('[data-passage-url$="quran:1:1"]');
   await expect(previous).toBeAttached();
@@ -152,6 +153,7 @@ test("a failed stream request can be retried without replacing the current passa
   );
   await page.goto("/quran/tafsir/mokhtasar/quran:1:2");
   await expect(page.locator(".commentary-book-switcher summary")).toBeVisible();
+  await expect(page.locator(".reading-dock a[rel=next]")).toBeVisible();
   await page.evaluate(() =>
     scrollTo({
       top: document.documentElement.scrollHeight,
@@ -210,6 +212,7 @@ for (const width of [390, 1440]) {
       const faces = await document.fonts.load("400 24px Hafs", el.textContent || "");
       return faces.some(face => face.status === "loaded");
     })).toBe(true);
+    await expect(page.locator(".reading-dock a[rel=next]")).toBeVisible();
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     const next = page.locator('[data-passage-url$="quran:2:144"]');
     await expect(next).toBeAttached();
@@ -294,6 +297,7 @@ for (const action of ["Print current page", "Print range"]) {
       window.print = () => document.documentElement.setAttribute("data-print-ready", "true");
     });
     await page.goto("/quran/tafsir/easy-tajwid/quran:114:1");
+    await expect(page.locator(".book-print-dialog").first()).toBeAttached();
     await page.locator("button[id^=tafsir-print-]").first().evaluate(button => button.click());
     await page.getByRole("button", { name: action, exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-print-ready", "true");

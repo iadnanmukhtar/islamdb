@@ -152,7 +152,8 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
   const reference = parts[0]?.split(":", 2);
   const responseVersion = parts[0] === "sharh" ? "sharh-membership-v2"
-    : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-arabic-english-v2" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown")
+    : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-order-v4" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown")
+    : bookHeading && parts.length === 3 && Number(parts[1]) === 0 ? "book-article-v2-" + canonicalTocRevision
     : reference?.length !== 2 ? "hadith-location-books-" + canonicalTocRevision
     : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-neighbors-" : "hadith-similar-sections-") + canonicalTocRevision;
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));

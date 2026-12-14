@@ -76,7 +76,7 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
   }
   const work = tafsirs.find(b => "tafsir-" + b.slug === key);
   if (work) {
-    const entries = await tafsir.sitemapPassages(work);
+    const entries = await tafsir.publishedPassages(work);
     return ["/quran/tafsir/" + encodeURIComponent(work.slug),
       ...entries.map((r: Work) => tafsir.passageUrl(work, r.surah, r.ayah, r.endAyah))];
   }

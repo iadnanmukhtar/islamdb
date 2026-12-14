@@ -2,6 +2,9 @@ import QuranMushaf from "./QuranMushaf.js";
 import QuranTocSubdivisions from "./QuranTocSubdivisions.js";
 import Utils from "../../reader/services/Utils.js";
 import { sectionForAyah } from "../studyOutline.js";
+import { tafsirRanges } from "../tafsirContents.js";
+import { coveredSurahs, coveredDivisions, firstCoveredRange, isReverseSurahOrder } from "../../../../shared/tafsir-order.js";
+import { cachedReader } from "../../../http/readerCache.js";
 import type { RequestHandler } from "express";
 import runtime from "../../../runtime.js";
 
@@ -21,6 +24,43 @@ async function data() {
     })),
     pages: Number(info && info.number_of_pages) || 604
   };
+}
+
+async function tafsirData(work: Record<string, unknown>) {
+  const [drawer, ranges, mappings, juz, manzil] = await Promise.all([
+    cachedReader(["quran", "/drawer"], data), tafsirRanges(work), QuranMushaf.referenceMappings(),
+    QuranTocSubdivisions.juzRows(), QuranTocSubdivisions.manzilRows(),
+  ]);
+  const reverse = isReverseSurahOrder(work);
+  const pages = new Map<number, { num: number; ref: string; juz?: number }>();
+  const order = coveredSurahs(ranges, reverse);
+  const surahs = order.flatMap(num => {
+    const chapter = drawer.surahs.find(row => row.num === num);
+    if (!chapter) return [];
+    const coveredAyahs = Array.from({length: chapter.ayahs}, (_, index) => index + 1)
+      .filter(ayah => firstCoveredRange(ranges, num, ayah, ayah));
+    // A physical page may include several surahs, or begin before coverage.
+    // Retain its first covered ayah in reading order.
+    for (const ayah of coveredAyahs) {
+      const ref = num + ":" + ayah;
+      const span = mappings.get(ref);
+      if (!span) continue;
+      for (let page = span.first; page <= span.last; page++) {
+        if (pages.has(page)) continue;
+        const group = drawer.juz.findLast(row => row.startPage && row.startPage <= page);
+        pages.set(page, { num: page, ref, juz: group?.num });
+      }
+    }
+    return [{ ...chapter, coveredAyahs }];
+  });
+  function divisions<T extends { num: number }>(items: T[], bounds: {num: number; start: string; end: string}[]) {
+    return coveredDivisions(bounds, ranges, reverse).flatMap(({division, passages: [first]}) => {
+      const row = items.find(item => item.num === division.num);
+      return row ? [{ ...row, target: first.surah + ":" + first.ayah }] : [];
+    });
+  }
+  return { ...drawer, surahs, juz: divisions(drawer.juz, juz), manzil: divisions(drawer.manzil, manzil),
+    pageTargets: [...pages.values()] };
 }
 
 const navigate: RequestHandler = async (req, res, next) => {
@@ -71,4 +111,4 @@ const navigate: RequestHandler = async (req, res, next) => {
   } catch (err) { next(err); }
 }
 
-export default { data, navigate };
+export default { data, tafsirData, navigate };

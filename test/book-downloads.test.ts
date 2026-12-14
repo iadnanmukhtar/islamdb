@@ -12,19 +12,25 @@ import { bookDownload } from "../server/features/library/bookDownloads.js";
 type Row = Record<string, unknown>;
 async function fixture(t: TestContext, type: string, records: Row[], alias = "test-book") {
   const dir = await mkdtemp(join(tmpdir(), "islamdb-export-"));
-  const owner = {id:17, alias, type, virtual:Number(type === "hadith"), name_en:"Test", description:"Fixture description", revision:"1"};
+  const owner = {id:17, alias, type, virtual:Number(type === "hadith"), name_en:"Test", description:"Fixture description", revision:"1", surah_dir:0};
   const source = {
     revision:1, scans:0, quranReads:0, parentReads:0, basmalahReads:0,
+    introductions:[] as Row[], introductionReads:0, entriesSql:"",
     verses:[] as Row[], parents:[] as Row[], headings:[] as Row[], passages:[] as Row[],
   };
   const conn = {
     execute: async (sql: string, args: unknown[]) => {
+      if (sql.includes("FROM toc t")) {
+        assert.deepEqual(args, [owner.id]);
+        source.introductionReads++;
+        return [source.introductions];
+      }
       if (sql.includes("FROM hadiths_commentary")) {
         assert.equal(args[0], owner.id);
         source.basmalahReads++;
         return [[{text_en:"Translation opening[^1]"}]];
       }
-      return [[owner]];
+      return [[{...owner}]];
     },
     query: async (sql: string, args: number[][]) => {
       if (sql.includes("GET_LOCK")) return [[{acquired:1}]];
@@ -42,7 +48,11 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
       return [[]];
     },
     commit: async () => {}, rollback: async () => {}, release: () => {},
-    connection: {query: () => ({stream: () => { source.scans++; return Readable.from(records); }})},
+    connection: {query: (sql: string) => ({stream: () => {
+      source.entriesSql = sql;
+      source.scans++;
+      return Readable.from(records);
+    }})},
   };
   t.mock.method(pool, "getConnection", async () => conn);
   const {stateDir, publicOrigin} = settings.publication;
@@ -209,6 +219,7 @@ test("tafsir EPUBs quote the full range once per passage and publish references 
   ], "iji");
   source.verses = Array.from({length:19}, (_,i) => ({num:"73:"+(i+1), body:"نص"}));
   const $ = (await epub()).chapter();
+  assert.equal(source.introductionReads, 0);
   assert.equal(source.basmalahReads, 0);
   assert.equal($(".epub-opening").length, 1);
   assert.equal($("#entry-1 h2 a").attr("href"), "https://quran.islamunlocked.com/quran/tafsir/iji/quran:73:1-19");
@@ -217,6 +228,45 @@ test("tafsir EPUBs quote the full range once per passage and publish references 
   assert.equal($("#entry-3 .epub-source").length, 0, "do not present partial ranges as complete");
   assert.match($("#entry-3 .epub-commentary").text(), /Missing last source verse/);
   assert.match($('[lang="ur"][dir="rtl"] .epub-commentary').text(), /اردو/);
+});
+
+test("descending tafsir exports keep a book introduction separate from the first lesson", async t => {
+  const entries = [[114,1],[114,2],[113,1]].map(([surah,ayah], i) =>
+    ({id:i+1, surah, ayahFrom:ayah, ayahTo:ayah, text_en:"Lesson " + (i+1)}));
+  const {source, owner, get, epub} = await fixture(t, "tafsir", entries, "en-easy-tajwid");
+  owner.surah_dir = 1;
+  const article = {id:1, h2:"1.00", title_en:"Introduction", title:"المقدمة", intro:null,
+    intro_en:"﷽\n\n# A Different Approach to Learning Tajwīd\n\nAn opening paragraph."};
+  source.introductions = [article, {id:2, intro_en:"  "}];
+  source.headings = [{h1:"114.00",title_en:"al-Nās"}, {h1:"113.00",title_en:"al-Falaq"}];
+  source.verses = entries.map(r => ({num:r.surah+":"+r.ayahFrom, body:"نص"}));
+  const json = await get("json");
+  const data = JSON.parse(json.data.toString());
+  assert.match(source.entriesSql, /ORDER BY surah DESC,ayahFrom,passageNum,id/);
+  assert.deepEqual(data.introductions, [article]);
+  assert.deepEqual(data.entries, entries);
+  assert.equal(data.book.introductions, undefined);
+  const first = await epub();
+  assert.deepEqual(first.nav("nav a").map((_, a) => first.nav(a).text()).get(),
+    ["Book details", "Introduction", "al-Nās", "al-Falaq"]);
+  assert.equal(first.nav('[data-chapter="114"]').attr("data-items"), "entry-1 entry-2");
+  assert.match(first.zip.readAsText("book/details.xhtml"), /<dt>Entries<\/dt><dd>3<\/dd>/);
+  const intro = first.chapter();
+  assert.equal(intro("#intro-1 h2 a").attr("href"), "https://quran.islamunlocked.com/quran/tafsir/easy-tajwid/introduction");
+  assert.equal(intro(".epub-body h1").text(), "A Different Approach to Learning Tajwīd");
+  assert.equal(intro(".epub-opening, .epub-source").length, 0);
+  assert.equal(first.chapter(2)("#entry-1").attr("data-ref"), "114:1");
+  assert.match(first.chapter(2)(".epub-opening").text(), /114\. al-Nās/);
+  assert.doesNotMatch(first.chapter(2)("article").text(), /opening paragraph/);
+  assert.equal((await get("epub")).inode, first.inode);
+  assert.equal((await get("json")).inode, json.inode);
+  assert.equal(source.introductionReads, 2, "only cold builds read the article");
+  article.intro_en += "\n\nRevised introduction.";
+  owner.revision = "2";
+  const revised = await epub();
+  assert.notEqual(revised.digest, first.digest);
+  assert.notEqual((await get("json")).digest, json.digest);
+  assert.match(revised.chapter()(".epub-body").text(), /Revised introduction/);
 });
 
 test("sharh quotes only linked parents, batches lookups and tracks changes to the quoted text", async t => {

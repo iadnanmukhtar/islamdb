@@ -1,7 +1,8 @@
 import runtime from "../../runtime.js";
 import { initialize } from "../study/studyGateway.js";
 import { tafsirPassage } from "../quran/tafsirPassage.js";
-import { tafsirContents } from "../quran/tafsirContents.js";
+import { resolveReaderTafsir, tafsirContents, tafsirRanges } from "../quran/tafsirContents.js";
+import { divisionPassages, isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 import { required, rows, type Page } from "../../db.js";
 import { quranSubdivisions } from "../quran/quranSubdivisions.js";
 import { book, catalog } from "../library/books.js";
@@ -58,6 +59,13 @@ export async function reader(
       divisionNumber && /^\d+$/.test(divisionNumber) &&
       (parts.length === 3 || (!tafsir && !compare && parts.length === 4) || (tafsir && parts.length === 5))) {
     const entry = required((await quranSubdivisions()).find(r=>r.kind===division && Number(r.number)===Number(divisionNumber)));
+    if (tafsir) {
+      const work = required(await resolveReaderTafsir(rest[0]));
+      if (isLocalReverseTafsir(work)) {
+        const first = required(divisionPassages(await tafsirRanges(work), true, entry.start, entry.end)[0]);
+        return tafsirEntry(String(first.surah), String(first.ayah), String(first.endAyah));
+      }
+    }
     const [surah, ayah] = String(entry.start).split(":");
     if(tafsir && division==="manzil")return {canonicalHref:"/quran/tafsir/"+encodeURIComponent(rest[0])+"/"+surah};
     const section=required((await rows(`SELECT h2 FROM toc WHERE bookId=(SELECT id FROM books WHERE alias='quran') AND level=2 AND quran_subdivision IS NULL AND h1=? AND CAST(SUBSTRING_INDEX(start,':',-1) AS UNSIGNED)<=? AND CAST(SUBSTRING_INDEX(end,':',-1) AS UNSIGNED)>=? ORDER BY ordinal LIMIT 1`,[surah,ayah,ayah]))[0]);
@@ -65,8 +73,12 @@ export async function reader(
     if(parts.length===4)await book(second,"trans");
     return {canonicalHref:"/quran/"+(parts.length===4?encodeURIComponent(second)+"/":"")+surah+"/"+Number(section.h2)};
   }
-  if(tafsir && rest.length===2 && /^\d+$/.test(rest[1])){
-    const owner=await book(rest[0],"tafsir");
+  if (tafsir && rest.length === 2 && /^\d+$/.test(rest[1])) {
+    const owner = required(await resolveReaderTafsir(rest[0]));
+    if (isLocalReverseTafsir(owner)) {
+      const [start, end] = required((await tafsirRanges(owner))[Number(rest[1])]?.[0]);
+      return tafsirEntry(rest[1], String(start), String(end));
+    }
     const first=required((await rows("SELECT ayahFrom FROM hadiths_commentary WHERE bookId=? AND surah=? ORDER BY ayahFrom,passageNum,id LIMIT 1",[owner.id,rest[1]]))[0]);
     return tafsirEntry(rest[1],String(first.ayahFrom));
   }

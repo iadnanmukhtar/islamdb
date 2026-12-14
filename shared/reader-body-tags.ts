@@ -1,3 +1,5 @@
+import { isReverseSurahOrder } from "./tafsir-order.js";
+
 export const searchIndexTag = "reader:search-index";
 export function usesSearchIndex(kind: unknown) {
   return ["search", "search-results", "autocomplete", "suggestions"].includes(String(kind));
@@ -9,6 +11,7 @@ export function contentEditTags(tags: readonly string[]) {
   // A previously blank introduction or commentary can enter its navigation after an edit.
   if (tags.some(tag => tag.startsWith("heading:"))) result.push("reader:introductions");
   if (tags.some(tag => /^(?:sharh|headingSharh):/.test(tag))) result.push("reader:sharh-membership");
+  if (tags.some(tag => tag.startsWith("commentary:"))) result.push("reader:tafsir-coverage");
   return result;
 }
 
@@ -20,6 +23,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
   if (kind === "sharh-sequence" || kind === "sharh-outline" || kind === "page" && Array.isArray(identity[1]) && identity[1][0] === "sharh")
     tags.add("reader:sharh-membership");
   if (kind === "tafsir-introductions") tags.add("reader:introductions");
+  if (kind === "tafsir-ranges" || kind === "tafsir-drawer") tags.add("reader:tafsir-coverage");
   const search = usesSearchIndex(kind);
   if (search) tags.add(searchIndexTag);
   if (["latest-articles", "article-list", "blog-archive", "publication-feed", "sitemap", "search-control"].includes(kind) || search) tags.add("community:articles");
@@ -39,6 +43,11 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       return;
     }
     const row = value as Record<string, unknown>;
+    if (row.tafsirIntroduction || Array.isArray(row.introductions) ||
+        typeof row.canonicalHref === "string" && row.canonicalHref.includes("/introduction#article-"))
+      tags.add("reader:introductions");
+    if (row.tafsirIntroduction || ((row.ranges || row.tafsirReader) && row.book && isReverseSurahOrder(row.book as Record<string, unknown>)))
+      tags.add("reader:tafsir-coverage");
     if ((row.kind === "heading" || row.kind === "hadith") && Array.isArray(row.choices)) tags.add("reader:sharh-membership");
     if ("body" in row || "body_en" in row) add("item", row.id);
     if ("note" in row || "note_en" in row) add("virtual", row.virtualId);
@@ -55,7 +64,6 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       add("item", row.sourceHadithId);
       add("virtual", row.virtualId);
     }
-    if (Array.isArray(row.introductions)) tags.add("reader:introductions");
     if ("level" in row && "h2" in row && ("title" in row || "title_en" in row)) add("heading", row.id);
     for (const [key, child] of Object.entries(row))
       if (typeof child === "object") visit(child, row.kind === "heading" && key === "items");
@@ -67,6 +75,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
 // Composite HTTP responses omit internal row IDs or wrap several cached sources.
 export function readerResponseTags(path: string, data: unknown) {
   const name = path.split("?")[0];
+  if (name.startsWith("/reader/quran/drawer/")) return readerBodyTags(data, ["tafsir-drawer"]);
   if (/^\/reader\/sharh\/[^/]+\/outline$/.test(name)) return readerBodyTags(data, ["sharh-outline"]);
   if (name.startsWith("/pages/sharh/")) return readerBodyTags(data, ["page", ["sharh"]]);
   if (["/search", "/reader/autocomplete", "/search/suggestions"].includes(name)) return readerBodyTags(data, ["search"]);

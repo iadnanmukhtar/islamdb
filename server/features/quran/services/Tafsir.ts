@@ -1,4 +1,5 @@
 import { tafsirSlug } from "../../../../shared/book-path.js";
+import { isReverseSurahOrder, type TafsirRanges } from "../../../../shared/tafsir-order.js";
 import { commentaryChapter } from "../indexedPassages.js";
 import {escapeHtml as escapeText} from "../../search/html.js";
 import axios from "axios";
@@ -17,6 +18,7 @@ const debug = debugModule('hadithdb:Tafsir');
 const DEFAULT_TAFSIR_ALIAS = 'mokhtasar';
 
 type ChapterMembers = Awaited<ReturnType<typeof commentaryChapter>>;
+type ChapterContext = { members?: ChapterMembers; coverage?: TafsirRanges; neighbor?: number };
 type Row = Omit<import("mysql2").RowDataPacket, "constructor">;
 type Work = Row;
 interface Range {surah:number; startAyah:number; endAyah:number}
@@ -379,7 +381,7 @@ async function remoteTafsirEntries(book: Work, surah: number, ayah: number) {
   }].filter(entry => entry.html);
 }
 
-async function adjacentPassage(book: Work, entries: Range[], direction: number, currentRef: Ayah, members?: ChapterMembers) {
+async function adjacentPassage(book: Work, entries: Range[], direction: number, currentRef: Ayah, chapter: ChapterContext = {}) {
   if ((!entries || entries.length < 1) && currentRef)
     entries = remoteFallbackEntriesFromQuran(currentRef);
   if (!entries || entries.length < 1)
@@ -388,7 +390,7 @@ async function adjacentPassage(book: Work, entries: Range[], direction: number, 
   if (!current)
     return null;
   if (book.source === 'local')
-    return localAdjacentPassage(book, current, direction, members ?? await commentaryChapter(book.id, current.surah));
+    return localAdjacentPassage(book, current, direction, chapter);
   return remoteAdjacentPassage(book, current, direction);
 }
 
@@ -466,14 +468,14 @@ async function firstPassage(book: Work) {
 }
 
 
-async function sitemapPassages(book: Work) {
+async function publishedPassages(book: Work, purpose: "contents" | "introduction" = "contents") {
   if (!book)
     return [];
   if (book.source !== 'local') {
     const first = await firstPassage(book);
     return first ? [first] : [];
   }
-  const rows = await localSitemapPassageRowsFromDb(book);
+  const rows = await localPublishedPassageRows(book, purpose === "introduction");
   const seen = new Set();
   return rows.map(row => ({
     surah: Number(row.surah),
@@ -488,11 +490,14 @@ async function sitemapPassages(book: Work) {
   });
 }
 
-async function localAdjacentPassage(book: Work, current: Range, direction: number, passages: ChapterMembers) {
+async function localAdjacentPassage(book: Work, current: Range, direction: number, { members, coverage, neighbor }: ChapterContext) {
   // A crawl through a chapter reuses the same small set of ranges in both
   // directions. Keep the database's distinct tie-breaks for overlapping ranges.
-  const wrap = direction < 0 && current.surah === 1 && current.startAyah === 0;
+  const wrap = !coverage && direction < 0 && current.surah === 1 && current.startAyah === 0;
   if (!wrap) {
+    const passages = coverage
+      ? (coverage[current.surah] ?? []).map(([first, last]) => ({first, last}))
+      : members ?? await commentaryChapter(book.id, current.surah);
     let nearest: readonly [number, number] | undefined;
     for (const {first:start, last:end} of passages) {
       if (start < 1 || end < 1) continue;
@@ -502,6 +507,10 @@ async function localAdjacentPassage(book: Work, current: Range, direction: numbe
           (!nearest || end > nearest[1] || (end === nearest[1] && start > nearest[0]))) nearest = [start, end];
     }
     if (nearest) return { surah: current.surah, ayah: nearest[0], endAyah: nearest[1] };
+  }
+  if (coverage) {
+    const edge = neighbor && coverage[neighbor].at(direction < 0 ? -1 : 0);
+    return neighbor && edge ? { surah: neighbor, ayah: edge[0], endAyah: edge[1] } : null;
   }
   // Once the same chapter has no qualifying row, the target depends only
   // on the chapter, direction, and invocation wrap, even for sparse works.
@@ -593,11 +602,6 @@ function previousQuranAyah(book: Work, surahNum: number, ayahNum: number) {
   return previousSurah ? { surah: Number(previousSurah.num), ayah: Number(previousSurah.ayahs) } : null;
 }
 
-function isReverseSurahOrder(book: Work) {
-  return Number(book && book.surah_dir) === 1;
-}
-
-
 function isPreviousPassage(book: Work, previous: Range, current: Range) {
   if (previous.surah === current.surah)
     return previous.endAyah < current.startAyah;
@@ -665,9 +669,12 @@ async function recentUpdatedPassages() {
   }));
 }
 
-async function localSitemapPassageRowsFromDb(book: Work) {
+async function localPublishedPassageRows(book: Work, firstOnly: boolean) {
   const alias = runtime.dbPool.escape(book.alias);
   const commentaryJoin = await Books.commentaryJoin('bc', 'hc');
+  // The invocation may follow an introduction, but is not a numbered TOC or sitemap entry.
+  const invocation = firstOnly && !isReverseSurahOrder(book)
+    ? ' OR (hc.surah=1 AND hc.ayahFrom=0 AND hc.ayahTo=0)' : '';
   return runtime.query(`
     SELECT hc.surah, hc.ayahFrom, hc.ayahTo
     FROM ${commentaryJoin.from}
@@ -676,11 +683,10 @@ async function localSitemapPassageRowsFromDb(book: Work) {
       AND bc.hidden=0
       AND ${commentaryJoin.typePredicate}
       AND bc.alias=${alias}
-      AND hc.ayahFrom>=1
-      AND hc.ayahTo>=1
+      AND ((hc.ayahFrom>=1 AND hc.ayahTo>=1)${invocation})
       AND (TRIM(COALESCE(hc.text, ''))<>'' OR TRIM(COALESCE(hc.text_en, ''))<>'')
     ORDER BY hc.surah ${isReverseSurahOrder(book) ? 'DESC' : 'ASC'}, hc.ayahFrom ASC, hc.ayahTo ASC
-    LIMIT 10000`);
+    LIMIT ${firstOnly ? 1 : 10000}`);
 }
 
 async function localAdjacentPassageRowsFromDb(book: Work, current: Range, direction: number) {
@@ -1196,7 +1202,7 @@ export default {
   renderLocalCommentaryLanguage,
   resolveTafsir,
   localTranslationEntry,
-  sitemapPassages,
+  publishedPassages,
   recentUpdatedPassages,
   sourceLabel,
   splitTranslationRowByAyah,

@@ -14,6 +14,7 @@ import { json, type Row } from "../../shared/data";
 import { BookDetails } from "../hadith/book-details";
 import { publishBookPagination } from "../reader/book-pagination";
 import { createQuranToc } from "./quran-toc";
+import { isLocalReverseTafsir } from "../../../../shared/tafsir-order";
 
 export function QuranBookContents() {
   const loc = useLocation();
@@ -65,7 +66,8 @@ function Contents(p: {data: Row}) {
     previous: p.data.previous?.href, previousTitle: p.data.previous?.title,
     next: p.data.next?.href, nextTitle: p.data.next?.title,
   }));
-  return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} data-reader-quran-book={translation ? book.alias : undefined} class={translation ? "translation-contents" : "tafsir-contents"}>
+  return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} data-reader-quran-book={translation ? book.alias : undefined}
+    data-tafsir-navigation={!translation && isLocalReverseTafsir(book) ? book.slug : undefined} class={translation ? "translation-contents" : "tafsir-contents"}>
     <PageMetadata entity={bookEntity(book, base)} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
       description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
       path={base} previous={p.data.previous?.href} next={p.data.next?.href} />

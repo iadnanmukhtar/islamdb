@@ -2,13 +2,31 @@
 
 ## Unreleased
 
+### Book introductions and Next links
+
+Easy Tajwid’s introduction now appears before al-Nās as a separate article. It retains the original heading, text and signature. Next opens 114:1, and Previous from 114:1 returns to the article. The lesson keeps its original link, video and six footnotes. The EPUB lists Introduction before the surahs. The JSON download stores the article in `introductions` and keeps all 32 lessons in `entries`.
+
+Mokhtasar, Ünal, Dawat, Ishraq and Yusuf Ali now use the same book introduction layout. The headings list, Next link and reading dock lead to each tafsir’s opening invocation at 1:0. The separate Yusuf Ali translation still opens its first Study section. Older numeric links to hadith introductions now open the article, including Mishkat’s introduction, which could crash the reader. Numbered sections in chapter zero remain readable.
+
+Checked all 16 introduction routes and followed Next in Chrome at 390 and 1440 px. Tested direct links in a fresh reader process, verified that the browser refreshes an older cached introduction missing its Next link and followed numeric links to four hadith introductions. Rejoining the Easy Tajwid article and lesson from the shared API with the original divider reproduced the original SHA-256 checksum. Verified separate search results, compared the JSON with the saved text and checked the EPUB contents and reading order. EPUBCheck reported no errors or warnings.
+
+### Easy Tajwid reading order
+
+Easy Tajwid opens on the Surahs tab. Start reading takes you to 114:1. Scrolling, headings, the reading dock and arrow keys follow descending surah numbers and ascending ayahs, skipping gaps and stopping at the book’s boundaries.
+
+The tafsir reader keeps the current ayah, URL and dock in place when an earlier passage loads. Start reading now shows the same basmalah translation as a direct link. Crossing into another surah keeps the text on screen while that translation loads. Jumping to a surah positions its heading below the book picker.
+
+The contents, Quran navigation drawer and print chapter list use published commentary coverage and update when commentary changes. Juz and Manzil links open the first covered passage in book order. JSON and EPUB downloads follow the same order.
+
+Checked all 32 current passages from 114:1 through 108:3 against MySQL and scrolled through them in both directions in Chrome at 390 and 1440 px. Verified mouse and emulated touch gestures, a delayed basmalah translation, the seven surah openings, Juz 30 and Manzil 7. Matched the JSON entry IDs to the EPUB contents. Across the reading order and introduction changes, both TypeScript checks, 45 browser tests and 34 server and shared tests passed.
+
 ### EPUB reader and downloads
 
 The reader now lays out the book on two facing pages on desktop and one page on phones, with a title page, running headings, references and numbered notes. The reading dock and arrow keys turn through long passages. Bookmarks can return to a continuation, Tab stays on visible links, and notes and return links turn pages without scrolling past the book.
 
 Hadith separates the chain from the report and grade. Sharh quotes the linked report before the explanation. History uses chapter openings and narrative paragraphs. Bilingual Sharh and History place English and Arabic on facing pages where space permits. Tafsir prints the Quran passage before the commentary. Quran translations follow the website’s passage headings, with continuous Arabic and translated text, individual ayah links and notes collected after the passage. Surah openings include the basmalah except in surahs 1 and 9, with the selected translation where available.
 
-Downloaded EPUBs include the same source texts, headings, Arabic typography and notes. Existing EPUBs regenerate on the next request. Changes to quoted reports, Quran text and Quran passage boundaries refresh the affected books. The JSON format and its cache version are unchanged.
+Downloaded EPUBs include the same source texts, headings, Arabic typography and notes. Existing EPUBs regenerate on the next request. Changes to quoted reports, Quran text and Quran passage boundaries refresh the affected books. The JSON format and its cache version are unchanged for books in standard reading order.
 
 Verified all 21 translations against the 621 website passages. EPUBCheck reported no errors or warnings in Bukhari, Ibn Daqiq, The Clear Quran, Tafsir al-Iji and Islamic History. Matched all 21,104 entry IDs to the JSON exports and checked note links, repeated downloads and HTTP 304 responses. Both TypeScript checks, 13 server tests and seven Chrome tests passed, including desktop and phone page turns, font resizing, bookmarks, cross-page footnotes and recovery from an incomplete download.
 

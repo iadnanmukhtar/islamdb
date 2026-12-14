@@ -7,6 +7,8 @@ import { bookIntro, readingHeading, sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
+import { tafsirIntroduction } from "../quran/tafsirContents.js";
+import utils from "./services/Utils.js";
 
 const authoredIntroduction = `${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')`;
 
@@ -29,8 +31,10 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     );
     if (!result.items.length && !page.offset)
       throw new HttpError(404, "No authored introduction");
-    if (["hadith","sharh"].includes(owner.type))
+    const introduction = role === "tafsir" ? await tafsirIntroduction(alias) : undefined;
+    if (introduction || ["hadith","sharh"].includes(owner.type))
       for (const row of result.items) renderPassageFields(row, ["intro"]);
+    if (introduction) return { book: owner, ...result, tafsirIntroduction: introduction, next: introduction.first?.href };
     return { book: owner, ...result };
   }
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
@@ -101,17 +105,23 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     ...parts.map((_, i) => "t.h" + (i + 1) + "=?"),
   ].join(" AND ");
   const args = [owner.id, ...parts];
+  const chapterZero = owner.type === "hadith" && Number(parts[0]) === 0;
+  const articleField = chapterZero && parts.length === 2 ? `,(${authoredIntroduction}) AS bookArticle` : "";
   const heading = parts.length
     ? required(
         (
           await rows(
-            `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ORDER BY t.ordinal,t.id LIMIT 1`,
+            `SELECT ${headingFields}${articleField} FROM toc t WHERE ${where} AND t.level=? ORDER BY t.ordinal,t.id LIMIT 1`,
             [...args, parts.length],
           )
         )[0],
       )
     : null;
-  const checkIntroduction = owner.type === "hadith" && parts.length === 1 && Number(parts[0]) === 0;
+  // A source link from a commentary can identify an authored article by its
+  // section number. Such an article need not have a parent reading chapter.
+  if (heading && Number(heading.bookArticle) === 1)
+    return {canonicalHref: "/" + alias + "/introduction#article-" + utils.formatHadithHeadingNumber(heading.h2)};
+  const checkIntroduction = chapterZero && parts.length === 1;
   const headings = await list(
     `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ${checkIntroduction ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id`,
     [...args, parts.length + 1],

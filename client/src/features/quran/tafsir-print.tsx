@@ -1,8 +1,9 @@
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
+import { isLocalReverseTafsir, isReverseSurahOrder } from "../../../../shared/tafsir-order";
 import { For } from "solid-js";
 import { load, type Row } from "../../shared/data";
 import { PassageText } from "../reader/passage-text";
-import { loadDrawerNavigation } from "./quran-navigation-data";
+import { loadBookNavigation } from "./quran-navigation-data";
 import { shareRows } from "./share-rows";
 
 export async function tafsirPrintChoices(
@@ -11,17 +12,19 @@ export async function tafsirPrintChoices(
   chapters: boolean,
 ) {
   if (chapters) {
-    const { surahs } = await loadDrawerNavigation();
+    const reverse = isReverseSurahOrder(book);
+    const scoped = isLocalReverseTafsir(book);
+    const { surahs } = await loadBookNavigation(scoped ? book.slug : undefined);
     const headings = surahs.map((s) => ({
       id: s.num,
       level: 1,
       h1: s.num,
       title: s.arabic,
       title_en: s.name,
-      start: s.num + ":1",
-      end: s.num + ":" + s.ayahs,
+      start: s.num + ":" + (s.coveredAyahs?.[0] ?? 1),
+      end: s.num + ":" + (s.coveredAyahs?.at(-1) ?? s.ayahs),
     }));
-    return Number(book.surah_dir) === 1 ? headings.reverse() : headings;
+    return reverse && !scoped ? headings.reverse() : headings;
   }
   const data = await load("/pages/quran/" + entry.surah + "?limit=100");
   return data.headings.items as Row[];

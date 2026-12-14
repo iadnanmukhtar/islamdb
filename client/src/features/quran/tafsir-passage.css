@@ -1,7 +1,7 @@
 .tafsir-passage {
   min-width: 0;
   overflow-wrap: anywhere;
-  scroll-margin-top: 8rem;
+  scroll-margin-top: 12rem;
   padding-block-end: 1.25rem;
 }
 .tafsir-passage + .tafsir-passage {

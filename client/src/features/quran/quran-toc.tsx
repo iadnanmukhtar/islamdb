@@ -8,6 +8,7 @@ import { BookHeadingRail } from "../reader/book-heading-rail";
 import { batch, createEffect, onCleanup, createMemo, createSignal, For, Show } from "solid-js";
 import { json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
+import { coveredSurahs, coveredDivisions, firstCoveredRange, isReverseSurahOrder, type TafsirRanges } from "../../../../shared/tafsir-order";
 
 const modes = { juz: "Juz/Siparas", surahs: "Surahs", manzils: "Manzils" };
 type Mode = keyof typeof modes;
@@ -58,17 +59,28 @@ function orderedChildren(surah: number, section: number, children: Row[]) {
 export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?: string | null) {
   const LocationBookmark = createLocationBookmarks(enabled);
   const commentary = work?.ranges ? work : undefined;
+  const reverse = !!commentary && isReverseSurahOrder(commentary.book);
+  const coverage: TafsirRanges | undefined = reverse && commentary?.localSource ? commentary.ranges : undefined;
   const base = commentary ? "/quran/tafsir/" + encodeURIComponent(commentary.book.slug)
     : work ? "/quran/" + encodeURIComponent(work.book.alias) : "/quran";
-  const available = (surah: number) => !commentary?.localSource || !!commentary.ranges[surah];
-  function passageHref(surah: number, ayah: number, section: string | number) {
+  function passageHref(surah: number, ayah: number, section: string | number, end = ayah) {
     if (!commentary) return base + "/" + surah + "/" + section;
     const start = ayah || 1;
-    const range = commentary.ranges[surah]?.find(([a, b]: number[]) => a <= start && b >= start);
+    const range = firstCoveredRange(commentary.ranges, surah, start, end || start);
     return base + "/quran:" + surah + ":" + (range ? range[0] + (range[1] > range[0] ? "-" + range[1] : "") : start);
   }
   const [data] = readerResource(enabled, () => json("/reader/quran/contents"));
-  const [mode, setMode] = createSignal<Mode>(keys.includes(initialMode as Mode) ? initialMode as Mode : "juz");
+  const [mode, setMode] = createSignal<Mode>(keys.includes(initialMode as Mode) ? initialMode as Mode : reverse ? "surahs" : "juz");
+  const surahs = createMemo<Row[]>(() => {
+    const all: Row[] = data()?.surahs || [];
+    if (!commentary?.localSource) return reverse ? all.slice().reverse() : all;
+    const byNumber = new Map(all.map(s => [Number(s.number), s]));
+    return coveredSurahs(commentary.ranges, reverse).flatMap(n => byNumber.get(n) ?? []);
+  });
+  function surahHref(n: number) {
+    const start = coverage ? coverage[n]?.[0]?.[0] : data()?.sections[n]?.[0]?.start;
+    return passageHref(n, start || 1, 1);
+  }
   const [filter, setFilter] = createSignal("");
   const [expanded, setExpanded] = createSignal(new Set<number>());
   const [collapsedMatches, setCollapsedMatches] = createSignal(new Set<number>());
@@ -80,24 +92,31 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
   const rows = createMemo(() => {
     const d = data();
     if (!d) return [];
-    const surahs: Row[] = d.surahs;
-    if (mode() === "surahs") return surahs.filter(s => available(Number(s.number))).map(s => {
+    if (mode() === "surahs") return surahs().map(s => {
       const n = Number(s.number);
       const passages: Row[] = (d.sections[n] || []).flatMap((section: Row) =>
-        [section, ...orderedChildren(n, section.section, d.subsections[n] || [])]);
-      const href = passageHref(n, passages[0]?.start || 1, 1);
+        [section, ...orderedChildren(n, section.section, d.subsections[n] || [])])
+        .filter((h: Row) => !coverage || firstCoveredRange(coverage, n, h.start, h.end));
+      const href = surahHref(n);
       return { n, label: "Surah " + n, title: s.title, href, links: [{ ...s, href }], passages };
     });
     const juz = mode() === "juz";
-    return (juz ? d.juz : d.manzil).map((division: Row) => {
+    const divisions: (Row & { start: string; end: string })[] = juz ? d.juz : d.manzil;
+    const groups = coverage ? coveredDivisions(divisions, coverage, reverse) : divisions.map(division => ({
+      division, passages: Object.entries(division.quran_verse_mapping).map(([n, range]) =>
+        ({surah: Number(n), ayah: parseInt(String(range)) || 1})),
+    }));
+    const byNumber = new Map(surahs().map(s => [Number(s.number), s]));
+    return groups.map(({division, passages}) => {
       const n = Number(division.num);
-      const links: Row[] = Object.entries(division.quran_verse_mapping).filter(([chapter]) => available(Number(chapter))).map(([chapter, range]) => {
-        const ayah = parseInt(String(range)) || 1;
+      const links: Row[] = passages.flatMap(({surah:chapter, ayah}) => {
+        const s = byNumber.get(chapter);
+        if (!s) return [];
         const section = d.sections[chapter]?.find((s: Row) => s.start <= ayah && ayah <= s.end);
-        return { ...surahs.find(s => Number(s.number) === Number(chapter)), href: passageHref(Number(chapter), ayah, section?.section || 1) };
+        return [{ ...s, href: passageHref(chapter, ayah, section?.section || 1) }];
       });
-      return { n, division, label: (juz ? "Juz " : "Manzil ") + n, title: juz ? division.title : surahs.find(s => Number(s.number) === Number(division.startSurah))?.title,
-        href: base + "/" + (juz ? "juz/" : "manzil/") + n, links, passages: [] };
+      return { n, division, label: (juz ? "Juz " : "Manzil ") + n, title: juz ? division.title : d.surahs.find((s: Row) => Number(s.number) === Number(division.startSurah))?.title,
+        href: coverage ? links[0]?.href : base + "/" + (juz ? "juz/" : "manzil/") + n, links, passages: [] };
     }).filter((r: Row) => r.links.length);
   });
   const headingMatches = (r: Row) => normalizeContentFilter([r.label, r.title, ...r.links.map((s: Row) => s.title_en)].join(" ")).includes(needle());
@@ -165,8 +184,8 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
       setCollapsedMatches(new Set(view.collapsedMatches));
     }),
     firstHref: () => {
-      const first = data()?.surahs.find((s: Row) => available(Number(s.number)));
-      return first && passageHref(Number(first.number), data()?.sections[Number(first.number)]?.[0]?.start || 1, 1);
+      const first = surahs()[0];
+      return first && surahHref(Number(first.number));
     },
     MobileSearch: () => <div class="d-lg-none" data-toc-mobile-tools>{search()}</div>,
     Contents: () => <>
@@ -202,7 +221,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
             </tr>
             <Show when={open(r)}><For each={matchingPassages(r)}>{(s: Row) => {
               const ref = s.section + (s.subsection ? "." + s.subsection : "");
-              const href = passageHref(r.n, s.start, ref.replace(".", "/"));
+              const href = passageHref(r.n, s.start, ref.replace(".", "/"), coverage ? s.end : s.start);
               return <tr class="toc-section-row" classList={{"toc-subsection-row": !!s.subsection}}>
                 <td class="toc-outline-cell">P{ref} {r.n}:{s.start}{s.end > s.start ? "-" + s.end : ""}</td>
                 <td class="toc-outline-cell"><InlineText kind="heading" id={s.id} field="title_en"><a href={href}>{truncate(s.title_en, 75)}</a></InlineText> <ContentEditor kind="heading" id={s.id}/></td>

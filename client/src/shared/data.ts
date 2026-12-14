@@ -1,4 +1,5 @@
 import { readerCachePolicy } from "../../../shared/reader-cache-policy";
+import { isLocalReverseTafsir } from "../../../shared/tafsir-order";
 import { catalogPath } from "../features/library/collections";
 import { sunnahDay } from "../../../shared/sunnah-day";
 import { browserStorage, readerEditMode } from "./browser-storage";
@@ -231,6 +232,16 @@ function missingVirtualSource(data?: Row) {
   const missing = (item: Row) => item.virtualId != null && !item.sourceAlias;
   return (data.item && missing(data.item)) || data.items?.some(missing);
 }
+// Revalidate just the older responses that predate book-aware navigation.
+function missingBookNavigation(path: string, data?: Row) {
+  if (!data?.book) return false;
+  if (data.ranges) return data.book.surah_dir == null;
+  if (data.tafsirReader && isLocalReverseTafsir(data.book))
+    return data.sections?.some((heading: Row) => !heading.href);
+  if (/^\/pages\/quran\/tafsir\/[^/]+\/introduction(?:\?|$)/.test(path)) return !data.tafsirIntroduction;
+  return data.book.type === "hadith" && data.heading?.level === 2 &&
+    Number(data.heading.h1) === 0 && data.heading.bookArticle == null;
+}
 function publicReaderPath(path: string) {
   const [name, search] = path.split("?", 2);
   if (!/^\/[a-zA-Z0-9_:,./-]+$/.test(name) || name.includes("//") || /(?:^|\/)\.{1,2}(?:\/|$)/.test(name) || new URLSearchParams(search).has("q")) return false;
@@ -294,7 +305,8 @@ async function readPage(path: string): Promise<Row> {
     }).catch(() => {});
   }
   const publicationList = path === "/library/articles" || path.startsWith("/blog/archive/cards");
-  if (current && cached.contentPolicy && !publicationList && cached.expires > Date.now()) return cached.data;
+  if (current && cached.contentPolicy && !publicationList && cached.expires > Date.now() &&
+      !missingBookNavigation(path, cached.data)) return cached.data;
   let response: Awaited<ReturnType<typeof request>>;
   try {
     // Validate a durable IndexedDB copy explicitly. Other reads use HTTP freshness
@@ -316,7 +328,7 @@ async function readPage(path: string): Promise<Row> {
       else response = await request(path, "GET", undefined, {cache: "no-store"});
     }
     // The browser HTTP cache can outlive the IndexedDB reader revision.
-    if (!isServer && missingVirtualSource(response.data))
+    if (!isServer && (missingVirtualSource(response.data) || missingBookNavigation(path, response.data)))
       response = await request(path, "GET", undefined, { cache: "reload" });
   } catch (error) {
     if (error && typeof error === "object" && "status" in error && typeof error.status === "number" && [401, 403, 404, 410].includes(error.status))

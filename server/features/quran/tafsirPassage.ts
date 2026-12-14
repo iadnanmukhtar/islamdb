@@ -4,8 +4,9 @@ import tafsirModule from "./services/Tafsir.js";
 import commentaryHeadings from "./services/CommentaryHeadings.js";
 import { quranHeadings } from "./studyOutline.js";
 import { HttpError, rows } from "../../db.js";
-import { initialize } from "../study/studyGateway.js";
 import { verseFields } from "../reader/fields.js";
+import { adjacentSurahs, firstCoveredRange, isReverseSurahOrder } from "../../../shared/tafsir-order.js";
+import { resolveReaderTafsir, tafsirArticles, tafsirRanges } from "./tafsirContents.js";
 
 type RecordData = Record<string, any>;
 
@@ -15,8 +16,7 @@ export async function tafsirPassage(
   ayah: number,
   requestedEnd = ayah,
 ) {
-  await initialize();
-  const work = await tafsirModule.resolveTafsir(alias);
+  const work = await resolveReaderTafsir(alias);
   if (!work) throw new HttpError(410, "Tafsir not found");
   return loadPassage(work, surah, ayah, requestedEnd);
 }
@@ -33,7 +33,12 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
   )
     throw new HttpError(416, "Ayah outside surah");
 
-  const members = work.source === "local" ? await commentaryChapter(work.id, surah) : undefined;
+  const reverse = isReverseSurahOrder(work);
+  const [members, coverage] = await Promise.all([
+    work.source === "local" ? commentaryChapter(work.id, surah) : undefined,
+    work.source === "local" && reverse ? tafsirRanges(work) : undefined,
+  ]);
+  const chapters = adjacentSurahs(surah, reverse, coverage);
   let items: RecordData[];
   if (members) {
     items = await indexedPassageRows("commentary", members.filter(row => row.first <= ayah && row.last >= ayah), missing => rows(
@@ -88,14 +93,11 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
   const range = [{ surah, startAyah: start, endAyah: end }];
   const ref = { surah, ayah };
   const base = "/quran/tafsir/" + encodeURIComponent(work.slug);
-  const introductions = await cachedReader(["tafsir-introductions", work.id], async () =>
-    (await commentaryHeadings.introductionArticles(work.id))
-      .filter((r: RecordData) => r.intro?.trim() || r.intro_en?.trim())
-      .map((r: RecordData) => ({ h2: Number(r.h2), title: r.title_en || r.title })),
-    "introduction-membership-v2",
-  );
+  const introductions = (await tafsirArticles(work.id))
+    .map(row => ({ h2: row.h2, title: row.title_en || row.title }));
   const introductionHref = introductions.length ? base + "/introduction" : undefined;
   async function adjacent(direction: number) {
+    const neighbor = direction < 0 ? chapters.previous : chapters.next;
     const target =
       tafsir.invocationBoundary(
         range,
@@ -104,7 +106,7 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
         direction,
         introductionHref,
         work,
-      ) || (await tafsir.adjacentPassage(work, range, direction, ref, members));
+      ) || (await tafsir.adjacentPassage(work, range, direction, ref, { members, coverage, neighbor }));
     return (
       target &&
       (("href" in target && target.href) ||
@@ -121,18 +123,25 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
       ORDER BY h.numInChapter,h.ordinal,h.id`,
       [surah, start, end, ...(missing ?? [])],
     ))),
-    cachedReader(["tafsir-nearby-chapters", surah], () => rows(
+    cachedReader(["tafsir-nearby-chapters", chapters.previous, chapters.next], () => rows(
       `SELECT t.h1,t.title_en,t.title FROM toc t JOIN books b ON b.id=t.bookId
       WHERE b.alias='quran' AND t.level=1 AND t.quran_subdivision IS NULL AND t.h1 IN (?,?)`,
-      [surah - 1, surah + 1],
+      [chapters.previous ?? null, chapters.next ?? null],
     )),
   ]);
-  const adjacentChapter = (n: number) => {
+  const adjacentChapter = (n?: number) => {
+    if (!n) return;
     const h = nearby.find((row:RecordData) => Number(row.h1) === n);
     return h && { ...h, path: base + "/" + n };
   };
+  const sections = headings.filter(h => h.level > 1).flatMap((heading): RecordData[] => {
+    if (!coverage) return [heading];
+    const from = Number(heading.start?.split(":")[1]), to = Number(heading.end?.split(":")[1]);
+    const first = firstCoveredRange(coverage, surah, from, to);
+    return first ? [{ ...heading, href: tafsir.passageUrl(work, surah, ...first) }] : [];
+  });
   // commentaryChapter is ordered by ayahFrom, including the invocation at zero.
-  const first = members ? members[0]?.first ?? null : 1;
+  const first = coverage ? coverage[surah]?.[0]?.[0] : members ? members[0]?.first ?? null : 1;
   const intro =
     Number(first) === start
       ? await commentaryHeadings.chapter(work.id, surah)
@@ -172,7 +181,7 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
     end,
     verses,
     chapter,
-    sections: headings.filter((h) => h.level > 1),
+    sections,
     intro: intro && {
       id: intro.id,
       intro: intro.intro,
@@ -180,8 +189,11 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
     },
     introductionHref,
     introductions,
-    previousChapter: adjacentChapter(surah - 1),
-    nextChapter: adjacentChapter(surah + 1),
-    navigation: { prev, next },
+    previousChapter: adjacentChapter(chapters.previous),
+    nextChapter: adjacentChapter(chapters.next),
+    navigation: {
+      prev: coverage && !chapters.previous && first === start && introductionHref ? introductionHref : prev,
+      next,
+    },
   };
 }

@@ -590,7 +590,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   });
   return (
     <>
-      <PageMetadata entity={hadithContext(active().book, active().trail || (Number(active().heading.level) === 1 ? [active().heading] : [active().chapter, active().heading]))}
+      <PageMetadata entity={hadithContext(active().book, active().trail || (Number(active().heading.level) === 1 || !active().chapter ? [active().heading] : [active().chapter, active().heading]))}
         title={readingTitle()} description={sectionDescription()}
         path={canonicalSection()} previous={active().previous} next={active().next} modified={revision()} />
       <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}

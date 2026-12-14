@@ -105,10 +105,24 @@ test("chapter outline failure is retryable in place", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("numeric links to authored introductions lead to the article and its first reading link", async ({ page }) => {
+  for (const [alias, section, target] of [
+    ["mishkat", 0, "1/1"], ["riyad", 1, "0.01"], ["lulu-marjan", 2, "0/1"], ["shuab", 14, "0/1"],
+  ]) {
+    await page.goto(`/${alias}/0/${section}`);
+    await expect(page).toHaveURL(`/${alias}/introduction#article-${section}`);
+    await expect(page.locator(`main.book-introduction #article-${section}`)).toBeVisible();
+    await expect(page.locator("[data-reader-next]")).toHaveAttribute("href", `/${alias}/${target}`);
+    await page.locator("[data-reader-next]").click();
+    await expect(page.locator("article.hadith-record").first()).toBeVisible();
+  }
+});
+
 test("an authored introduction and a readable chapter zero have separate destinations", async ({
   page,
 }) => {
   await page.goto("/lulu-marjan");
+  await expect(page.locator("#toc-details-toggle")).toHaveAttribute("aria-expanded", "false");
   const table = page.locator(".hadith-contents-table");
   await expect(
     table.getByRole("link", { name: "Introduction", exact: true }),

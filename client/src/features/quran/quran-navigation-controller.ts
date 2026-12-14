@@ -1,12 +1,13 @@
 // Drawer interactions shared with the published Quran reader.
 import { json } from "../../shared/data";
-import { loadDrawerNavigation } from "./quran-navigation-data";
+import { loadBookNavigation } from "./quran-navigation-data";
 export function attachQuranNavigation(rail: HTMLElement) {
   const content = rail.querySelector<HTMLElement>('.quran-navigation-content')!;
   const status = rail.querySelector<HTMLElement>('[role="status"]')!;
   var tabs = Array.from(rail.querySelectorAll<HTMLButtonElement>('[data-navigation-tab]'));
-  let data: Awaited<ReturnType<typeof loadDrawerNavigation>>;
-  let loading: Promise<void> | null = null;
+  type Navigation = Awaited<ReturnType<typeof loadBookNavigation>>;
+  let data: Navigation | undefined;
+  let tafsir: string | undefined, request = 0;
   let tab = 'surah', surah = 1, currentRef = '', currentPage = 0, currentJuz = 0;
 
   function normalize(value: unknown) {
@@ -44,6 +45,8 @@ export function attachQuranNavigation(rail: HTMLElement) {
     currentPage = Number((location.pathname.match(/\/page\/(\d+)/) || [])[1]) || Number(marker?.dataset.readerQuranPage) || 0;
   }
   function href(ref: string, page?: number) {
+    if (tafsir) return '/quran/tafsir/' + encodeURIComponent(tafsir) + '/quran:' + ref +
+      (new URLSearchParams(location.search).has('ayat') ? '?ayat' : '');
     var url = new URL(rail.dataset.navigationJump!, window.location.origin);
     url.searchParams.set(page ? 'page' : 'ref', String(page || ref));
     url.searchParams.set('mode', rail.dataset.navigationMode!);
@@ -102,12 +105,14 @@ export function attachQuranNavigation(rail: HTMLElement) {
   }
   function render() {
     if (!data) return;
+    if (tafsir && data.surahs.length && !data.surahs.some(row => row.num === surah))
+      surah = data.surahs[0].num;
     content.replaceChildren(); content.classList.toggle('has-ayahs', tab === 'ayah');
     content.setAttribute('aria-labelledby', 'quran-navigation-tab-' + tab);
     tabs.forEach(button => { var selected = button.dataset.navigationTab === tab; button.classList.toggle('active', selected); button.setAttribute('aria-selected', String(selected)); button.tabIndex = selected ? 0 : -1; });
     if (tab === 'surah' || tab === 'ayah') {
       content.append(column('Search Surah', data.surahs.map(s => {
-        var a = link(s.num + '. ' + s.name, href(s.num + ':1'), s.num === surah, s.arabic);
+        var a = link(s.num + '. ' + s.name, href(s.num + ':' + (s.coveredAyahs?.[0] ?? 1)), s.num === surah, s.arabic);
         a.navigationSearchNames = [String(s.num), s.name, s.arabic].concat(s.aliases || []);
         if (tab === 'ayah') {
           a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Select ' + s.name + ' ayahs');
@@ -124,24 +129,34 @@ export function attachQuranNavigation(rail: HTMLElement) {
       if (tab === 'ayah') renderAyahs();
     } else if (tab === 'juz' || tab === 'manzil') {
       var rows = data[tab] || [], label = tab === 'manzil' ? 'Manzil' : 'Juz';
-      var activeSubdivision = rows.filter(row => { var p = row.ref.split(':').map(Number), c = currentRef.split(':').map(Number); return p[0] < c[0] || p[0] === c[0] && p[1] <= c[1]; }).pop();
-      content.append(column('Search ' + label, rows.map(row => link(label + ' ' + row.num, href(row.ref), tab === 'juz' && currentJuz ? row.num === currentJuz : row === activeSubdivision, row.title))));
+      // Division membership uses Quran boundaries even when the choices follow a different book order.
+      const [chapter, ayah] = currentRef.split(':').map(Number);
+      const activeSubdivision = rows.filter(row => {
+        const [s, a] = row.ref.split(':').map(Number);
+        return s < chapter || s === chapter && a <= ayah;
+      }).sort((a, b) => b.num - a.num)[0];
+      content.append(column('Search ' + label, rows.map(row => link(label + ' ' + row.num, href(row.target || row.ref), tab === 'juz' && currentJuz ? row.num === currentJuz : row === activeSubdivision, row.title))));
     } else {
-      content.append(pageColumn());
+      content.append(pageColumn(data));
     }
     centerCurrent();
   }
-  function pageColumn() {
-    const pages = Array.from({length: data.pages}, (_, index) => {
-      const page = index + 1;
-      const item = link('Page ' + page, href('', page), page === currentPage);
+  function pageColumn(data: Navigation) {
+    const targets = data.pageTargets;
+    const pages = Array.from({length: targets?.length ?? data.pages}, (_, index) => {
+      const target = targets?.[index];
+      const page = target?.num ?? index + 1;
+      const item = link('Page ' + page, target ? href(target.ref) : href('', page), page === currentPage);
       item.dataset.pageNumber = String(page);
       return item;
     });
     const divisions = data.juz || [];
-    if (!divisions.length || divisions[0].startPage !== 1 || !divisions.every((juz, i) =>
-      Number.isInteger(juz.startPage) && Number(juz.startPage) <= pages.length && (!i || Number(juz.startPage) > Number(divisions[i - 1].startPage))
-    )) return column('Search Page', pages);
+    const grouped = targets
+      ? targets.every(t => divisions.some(d => d.num === t.juz))
+      : divisions[0]?.startPage === 1 && divisions.every((juz, i) =>
+          Number.isInteger(juz.startPage) && Number(juz.startPage) <= pages.length &&
+          (!i || Number(juz.startPage) > Number(divisions[i - 1].startPage)));
+    if (!grouped) return column('Search Page', pages);
 
     const groups = divisions.map((juz, index) => {
       const group = document.createElement('section');
@@ -157,7 +172,8 @@ export function attachQuranNavigation(rail: HTMLElement) {
       grid.className = 'quran-page-grid';
       const next = divisions[index + 1];
       const end = next ? Number(next.startPage) - 1 : pages.length;
-      for (const page of pages.slice(Number(juz.startPage) - 1, end)) {
+      const groupPages = targets ? pages.filter((_, i) => targets[i].juz === juz.num) : pages.slice(Number(juz.startPage) - 1, end);
+      for (const page of groupPages) {
         page.navigationSearchNames = [page.textContent || '', label, juz.title];
         grid.append(page);
       }
@@ -168,8 +184,9 @@ export function attachQuranNavigation(rail: HTMLElement) {
   }
   function renderAyahs() {
     var old = content.querySelectorAll('.quran-navigation-column')[1]; if (old) old.remove();
-    var selected = data.surahs.find(s => s.num === surah); if (!selected) return;
-    var col = column('Search Ayah', Array.from({length: selected.ayahs}, (_, i) => link(String(i + 1), href(surah + ':' + (i + 1)), currentRef === surah + ':' + (i + 1))));
+    var selected = data?.surahs.find(s => s.num === surah); if (!selected) return;
+    const ayahs = selected.coveredAyahs ?? Array.from({length: selected.ayahs}, (_, i) => i + 1);
+    var col = column('Search Ayah', ayahs.map(ayah => link(String(ayah), href(surah + ':' + ayah), currentRef === surah + ':' + ayah)));
     col.classList.add('quran-navigation-ayahs'); content.append(col); centerCurrent();
   }
   tabs.forEach((button, index) => {
@@ -205,16 +222,28 @@ export function attachQuranNavigation(rail: HTMLElement) {
       }
     }
     lookupCurrentPage();
+    const slug = document.querySelector<HTMLElement>('[data-tafsir-navigation]')?.dataset.tafsirNavigation;
+    if (tafsir !== slug) {
+      tafsir = slug;
+      data = undefined;
+      content.replaceChildren();
+    }
     if (data) render();
-    if (loading) return;
     if (!data) status.textContent = 'Loading Quran navigation…';
-    loading = loadDrawerNavigation()
-      .then(result => { data = result; status.textContent = ''; render(); })
+    const id = ++request;
+    void loadBookNavigation(tafsir)
+      .then(result => {
+        if (id !== request) return;
+        data = result;
+        status.textContent = '';
+        render();
+      })
       .catch(() => {
+        if (id !== request) return;
         status.textContent = 'Could not load navigation. ';
         var retry = document.createElement('button'); retry.className = 'ux-text-action'; retry.textContent = 'Retry';
         retry.addEventListener('click', () => rail.dispatchEvent(new Event('show.bs.offcanvas'))); status.append(retry);
-      }).finally(() => { loading = null; });
+      });
   });
   rail.addEventListener('shown.bs.offcanvas', centerCurrent);
   function onResize() { if (rail.classList.contains('show')) centerCurrent(); }

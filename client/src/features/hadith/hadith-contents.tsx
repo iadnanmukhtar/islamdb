@@ -424,17 +424,20 @@ export function BookIntroduction(p: { data: Row }) {
   const book = () => p.data.book;
   const base = () => location.pathname.replace(/\/introduction$/, "");
   const quran = () => base().startsWith("/quran/");
+  const tafsir = () => p.data.tafsirIntroduction;
   const [outline] = readerResource(
-    () => quran() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
+    () => tafsir() ? false : quran() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
     load,
   );
-  const next = () => quran() && outline()?.chapter ? { ...outline()!.chapter, href: base() + "/1/1" } : outline()?.items?.[0];
+  const next = () => tafsir() ? tafsir().first
+    : quran() && outline()?.chapter ? { ...outline()!.chapter, href: base() + "/1/1" } : outline()?.items?.[0];
   publishBookPagination(() => ({
     next: next()?.href,
     nextTitle: next()?.title_en || next()?.title,
   }));
   return (
-    <BookPage layout="detail" {...searchBookContext(book(), quran() ? "tafsir" : "b")} class="book-introduction">
+    <BookPage layout="detail" {...searchBookContext(book(), quran() ? "tafsir" : "b")}
+      class="book-introduction" data-tafsir-navigation={tafsir()?.navigationSlug}>
       <PageMetadata entity={{ "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book(), base()) }} title={book().name_en + " | Introduction"} description={"Read the introduction to " + book().name_en + "."} next={next()?.href} />
       <section class="col-lg">
         <header class="passage-heading">
@@ -447,6 +450,9 @@ export function BookIntroduction(p: { data: Row }) {
         </header>
         <nav aria-label="Breadcrumb">
           <a href={base()}>{book().shortName_en}</a> <Icon name="chevron-right" /> Introduction
+          <Show when={tafsir() && !tafsir().navigationSlug}>
+            <a class="ms-3" href={"/notebook?cite=" + encodeURIComponent(location.pathname)}>Add to notebook</a>
+          </Show>
         </nav>
         <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
         <For each={p.data.items}>
@@ -499,7 +505,7 @@ export function BookIntroduction(p: { data: Row }) {
         <Show when={next()}>
           {(h) => (
             <a href={h().href}>
-              {number(h().h1)} {h().title_en || h().title}
+              <Show when={!h().invocation}>{number(h().h1)} </Show>{h().title_en || h().title}
             </a>
           )}
         </Show>
