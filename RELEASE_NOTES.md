@@ -2,9 +2,40 @@
 
 ## Unreleased
 
+### EPUB reader and downloads
+
+The reader now lays out the book on two facing pages on desktop and one page on phones, with a title page, running headings, references and numbered notes. The reading dock and arrow keys turn through long passages. Bookmarks can return to a continuation, Tab stays on visible links, and notes and return links turn pages without scrolling past the book.
+
+Hadith separates the chain from the report and grade. Sharh quotes the linked report before the explanation. History uses chapter openings and narrative paragraphs. Bilingual Sharh and History place English and Arabic on facing pages where space permits. Tafsir prints the Quran passage before the commentary. Quran translations follow the website’s passage headings, with continuous Arabic and translated text, individual ayah links and notes collected after the passage. Surah openings include the basmalah except in surahs 1 and 9, with the selected translation where available.
+
+Downloaded EPUBs include the same source texts, headings, Arabic typography and notes. Existing EPUBs regenerate on the next request. Changes to quoted reports, Quran text and Quran passage boundaries refresh the affected books. The JSON format and its cache version are unchanged.
+
+Verified all 21 translations against the 621 website passages. EPUBCheck reported no errors or warnings in Bukhari, Ibn Daqiq, The Clear Quran, Tafsir al-Iji and Islamic History. Matched all 21,104 entry IDs to the JSON exports and checked note links, repeated downloads and HTTP 304 responses. Both TypeScript checks, 13 server tests and seven Chrome tests passed, including desktop and phone page turns, font resizing, bookmarks, cross-page footnotes and recovery from an incomplete download.
+
+### Structured data for Google Search
+
+- Restored breadcrumb JSON-LD for book and reading pages on both domains. Each trail uses absolute URLs from the library through the book to the canonical page, skipping intermediate chapter redirects. Verified all 11 breadcrumb examples sampled from Search Console, plus Quran 15:43 and Iji 73:1–19, on a local production build. Google’s Rich Results Test accepted the Bukhari and Iji breadcrumb samples in code mode.
+- Community articles and blog posts now include the published cover and permalink in their own JSON-LD. Untitled notes no longer repeat the post text as a headline. Checked all 137 article and blog pages in the local sitemap, all six forum examples from Search Console and five untitled notes. Google’s Rich Results Test accepted the blog sample in code mode. TypeScript, the production build and 22 metadata, domain and sitemap tests passed.
+
+### README and reader caching
+
+The [README](README.md) now combines repeated feature descriptions, clarifies when sign-in is required, and corrects the setup and search indexing instructions. The [caching guide](README.md#how-caching-works) follows a request through the reader and API, explains browser reuse, and pairs December 8 production timings with local checks. Verified the links and checked the commands against the project scripts. The local HTML example returned a miss followed by two hits, and the conditional API request returned HTTP 304 with `reader-validated`. All 27 focused server tests and 11 Chrome cache tests passed.
+
+### Reader URLs and navigation
+
+- Public HTML now uses complete API addresses for canonical Hadith outlines, Community and blog images, and profile photos. Search pages keep the query in their page data without exposing the internal search route. Checked the rendered HTML, image previews, outline loading and cache keys. Replayed successful public search responses locally for both sites because local Meilisearch was offline. Browser tests covered failed searches and retries.
+- Quran links now lead directly to the appropriate tafsir and translation catalogs, EPUB readers, memorization help and Quran settings. Older catalog and Mudhakkir addresses resolve to their destination before switching domains. Cross-domain page redirects remain HTTP 302. Verified HTML, GET and HEAD responses on both production hostnames using the local build, plus single-domain redirects.
+- Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
+- Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
+- History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-14 · Embedded reader API URLs (`014e2f6`)
+
 Hadith reports and the reader’s browser cache now embed complete API URLs in server-rendered HTML. This removes two sources of nonexistent page addresses seen in Search Console, including `/reader/hadith/ahmad/similar/25959` and `/pages/shuab?view=canonical&topic=call`. Existing cache keys and saved Similar Hadiths expansion state remain compatible.
 
 Verified with a local production build, TypeScript and seven browser tests covering the embedded URLs, browser cache requests, Similar Hadiths loading and retries, mobile and desktop expansion, and domain-specific sitemaps.
+
+Verified in production on all nine Hadith reports sampled from Search Console and the cache manifests for Shuab, Quran 15:43 and Iji 73:1–19. Two Similar Hadiths requests and all nine manifest requests returned HTTP 200 with valid JSON. Both domains passed API health checks and retained their temporary page redirects.
 
 ## 2026-12-14 · Direct Quran links (`ffbe419`)
 

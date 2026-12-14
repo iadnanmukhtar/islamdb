@@ -5,6 +5,7 @@ import { chapterNumber } from "../features/reader/book-heading-number";
 export interface Entity {
   "@type": string;
   "@id"?: string;
+  isPartOf?: Entity;
   [property: string]: unknown;
 }
 
@@ -66,21 +67,44 @@ export function catalogEntity(path: string, books: Row[]): Entity {
       item: bookEntity(book, book.href) })) };
 }
 
-export function serializePage(input: {
-  site: { home: string; websiteName: string; image: string };
+interface PageInput {
+  site: { home: string; name: string; websiteName: string; image: string };
   url: string; title: string; description: string; image: string; modified?: string; published?: string;
   entity?: Entity; pageType?: string;
-}) {
+}
+
+function readingBreadcrumb(input: PageInput, home: string, absolute: (path: string) => string) {
+  // The library links to books, and their contents link to reading pages.
+  // Intermediate chapter URLs may redirect to the first section.
+  let book = input.entity;
+  while (book && book["@type"] !== "Book") book = book.isPartOf;
+  if (!book || typeof book.url !== "string" || !book.name || input.url === home) return;
+  const bookUrl = absolute(book.url);
+  const trail = [{ name: input.site.name, item: home }];
+  if (bookUrl !== home) trail.push({ name: String(book.name), item: bookUrl });
+  if (input.url !== bookUrl) {
+    const name = book === input.entity ? input.title : input.entity?.name || input.title;
+    trail.push({ name: String(name), item: input.url });
+  }
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map((entry, index) => ({ "@type": "ListItem", position: index + 1, ...entry })),
+  };
+}
+
+export function serializePage(input: PageInput) {
   const { origin, hostname } = new URL(input.url);
+  const absolute = (path: string) => new URL(readerLink(path, hostname), origin).href;
   const home = origin + input.site.home;
   const website = { "@type": "WebSite", "@id": home + "#website", url: home, name: input.site.websiteName, image: origin + input.site.image };
   const page = { "@type": input.pageType || "WebPage", "@id": input.url + "#webpage", url: input.url,
     name: input.title, description: input.description, image: input.image, dateModified: input.modified,
     datePublished: input.published, isPartOf: { "@id": website["@id"] },
+    breadcrumb: readingBreadcrumb(input, home, absolute),
     mainEntity: input.entity && { "@id": input.url + "#content", ...input.entity } };
   // Escape the HTML raw-text terminator. JSON.parse restores the original Unicode text.
   return JSON.stringify({ "@context": "https://schema.org", "@graph": [website, page] }, (key, value) =>
     (key === "@id" || key === "url") && typeof value === "string" && /^\/(?!\/)/.test(value)
-      ? new URL(readerLink(value, hostname), origin).href : value
+      ? absolute(value) : value
   ).replace(/</g, "\\u003c");
 }

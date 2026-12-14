@@ -59,6 +59,10 @@ test("the reader redirects pages between production hosts and serves shared reso
     [hadith, "/passage:2:255", "https://" + quran + "/passage:2:255"],
     [quran, "/muslim?book=1", "https://" + hadith + "/muslim?book=1"],
     [quran, "/", "https://" + quran + "/quran"],
+    [quran, "/quran/translations?lang=en", "https://" + hadith + "/books?translation&lang=en"],
+    [quran, "/quran/tafsir?lang=ar", "https://" + hadith + "/books?tafsir&lang=ar"],
+    [quran, "/quran/review?help", "https://" + hadith + "/help/mudhakkir"],
+    [hadith, "/mudhakkir?ref=2:255", "https://" + quran + "/quran/review?ref=2:255"],
   ]) {
     for (const method of ["GET", "HEAD"]) {
       const response = await request.fetch(path, { method, headers: { Host: host }, maxRedirects: 0 });
@@ -80,6 +84,38 @@ test("the reader redirects pages between production hosts and serves shared reso
       headers: { Host: host, Origin: "https://unrelated.example" }, maxRedirects: 0,
     });
     expect(rejected.status()).toBe(403);
+  }
+});
+
+test("Quran reader HTML links directly to the owning host for catalogs, EPUB, help and settings", async ({ request }) => {
+  const hadith = "https://hadithunlocked.com";
+  const headers = { Host: "quran.islamunlocked.com" };
+  for (const [path, links] of [
+    ["/quran", [hadith + "/books?tafsir"]],
+    ["/quran/translations/quran:15:43", [hadith + "/books?translation", "/quran/settings"]],
+    ["/quran/tafsir/nasafi", [hadith + "/epub/nasafi"]],
+    ["/quran/en-khattab", [hadith + "/epub/en-khattab"]],
+    ["/quran/review", [hadith + "/help/mudhakkir"]],
+  ] as const) {
+    const response = await request.get(path, { headers, maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    const html = await response.text();
+    for (const link of links) expect(html, path).toContain('href="' + link + '"');
+    expect(html, path).not.toMatch(/<a\b[^>]*href="\/(?:settings"|books\?translation"|quran\/tafsir"|epub\/|help\/mudhakkir")/);
+  }
+});
+
+test("catalog aliases preserve a single-origin reader and query options", async ({ request, baseURL }) => {
+  for (const [path, target, status] of [
+    ["/quran/tafsir?lang=ar", "/books?tafsir&lang=ar", 301],
+    ["/sharh?lang=en", "/books?sharh&lang=en", 302],
+    ["/quran/translations?lang=en", "/books?translation&lang=en", 302],
+    ["/quran/review?help", "/help/mudhakkir", 301],
+    ["/mudhakkir?ref=2:255", "/quran/review?ref=2:255", 302],
+  ] as const) {
+    const response = await request.get(path, {maxRedirects: 0});
+    expect(response.status(), path).toBe(status);
+    expect(new URL(response.headers().location, baseURL).href).toBe(new URL(target, baseURL).href);
   }
 });
 

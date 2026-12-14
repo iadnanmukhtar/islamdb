@@ -1,4 +1,5 @@
 import { readerApiPath } from "../../shared/api-path";
+import { readerHref } from "../../shared/reader-link";
 import { agentPolicy } from "../../shared/agent-policy";
 import { Link, Meta } from "@solidjs/meta";
 import { getRequestEvent, isServer } from "solid-js/web";
@@ -171,7 +172,7 @@ export function BookDetails(p: {
         <a href={download("epub")} download="" aria-label="Download book as EPUB">EPUB</a>
       </nav>
       <nav class="toc-actions" aria-label="Book actions">
-        <a class="toc-epub-link" href={"/epub/" + encodeURIComponent(p.book.alias)}><Icon name="book"/> Read as EPUB</a>
+        <a class="toc-epub-link" href={readerHref("/epub/" + encodeURIComponent(p.book.alias))}><Icon name="book"/> Read as EPUB</a>
         <Show when={p.start}>
         {(href) => (
 

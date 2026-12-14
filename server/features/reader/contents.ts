@@ -1,6 +1,6 @@
 import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
-import { decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
+import { chapterRedirectId, decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { bookIntro, readingHeading, sharhJoin } from "../search/sources.js";
@@ -175,19 +175,11 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     let canonical =
       parts.length === 3 ? headingPath(alias, { ...heading, level: 2 }) : null;
     if (parts.length === 1 && !chapterOpening) {
-      const [first] = await rows(
-        `SELECT t.h1,t.h2,t.level,t.count FROM toc t WHERE t.bookId=? AND t.h1=? AND t.level=2
-         AND t.h2>=1 ${Number(heading.h1) === 0 ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id LIMIT 1`,
-        args,
+      const [target] = await rows(
+        `SELECT h1,h2,level FROM toc WHERE id=(SELECT ${chapterRedirectId("reader")} FROM toc r WHERE r.id=?)`,
+        [heading.id],
       );
-      if (Number(first?.count) > 0) canonical = headingPath(alias, first);
-      else if (Number.isInteger(Number(heading.h1)) && Number(heading.h1) > 0) {
-        const [decimal] = await rows(
-          "SELECT t.h1,t.level FROM toc t WHERE t.bookId=? AND t.level=1 AND t.h1>? AND t.h1<? AND t.count>0 ORDER BY t.ordinal,t.id LIMIT 1",
-          [owner.id, heading.h1, Number(heading.h1) + 1],
-        );
-        if (decimal) canonical = headingPath(alias, decimal);
-      }
+      if (target) canonical = headingPath(alias, target);
     }
     if (owner.type === "hadith") {
       await decorateHadiths(items.items);

@@ -12,6 +12,7 @@ import {
 import { Portal } from "solid-js/web";
 import { defaultTafsir, selectedTafsir, rememberTafsir } from "./tafsir-choice";
 import { Icon } from "../../shared/icon";
+import { readerHref } from "../../shared/reader-link";
 import { load, type Row } from "../../shared/data";
 import { tafsirPreferenceRank, devicePreferences } from "../settings/preferences";
 import {
@@ -296,7 +297,7 @@ export function AyahDialog(p: {
                 </Show>
                 <a
                   class="btn btn-sm btn-outline-secondary"
-                  href={fullPath()}
+                  href={readerHref(fullPath())}
                   aria-label="Open full page"
                   title="Open full page"
                 >
@@ -304,7 +305,7 @@ export function AyahDialog(p: {
                 </a>
                 <a
                   class="btn btn-sm btn-outline-secondary"
-                  href="/settings"
+                  href={readerHref("/quran/settings")}
                   aria-label="Quran settings"
                   title="Quran settings"
                 >

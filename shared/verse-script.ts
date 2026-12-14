@@ -15,3 +15,11 @@ export function verseScriptBody(body: string, field = "body") {
 export function verseScriptEnding(number: number, field = "body") {
   return (field === "body_warsh" ? "" : "۝") + digits(number);
 }
+
+export function shareVerseText(value: string) {
+  return value
+    .replace(/(?:^|\n)[ \t]*\[\^[^\]\n]+\]:[^\n]*(?:\n[ \t]+[^\n]*)*/g, " ")
+    .replace(/\[\^[^\]\n]+\]/g, "")
+    .replace(/(?:\\?\[){2}[\s\S]*?(?:\\?\]){2}/g, "")
+    .trim();
+}

@@ -3,7 +3,7 @@ import { catalogPath } from "../features/library/collections";
 import { sunnahDay } from "../../../shared/sunnah-day";
 import { browserStorage, readerEditMode } from "./browser-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
-import { readerApiKey, readerApiPath } from "./api-path";
+import { publicReaderJson, readerApiKey, readerApiPath } from "./api-path";
 import { contentEditTags, readerResponseTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
 import { logFailure } from "../../../server/logFailure";
@@ -146,7 +146,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     headers.set("x-islamdb-reader-fresh", "1");
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
-  const url = isServer ? apiOrigin() + "/api/v1" + path : readerApiPath(path);
+  const url = (isServer ? apiOrigin() : "") + readerApiPath(path);
   const pending = fetch(url, {
     cache: options?.cache ?? (!isServer && readerEditMode() ? "no-store" :
       activeReaderRefreshes && method === "GET" ? "reload" : undefined),
@@ -189,15 +189,14 @@ export async function request(path: string, method = "GET", body?: unknown, opti
   const etag = res.headers.get("etag") ?? undefined;
   if (res.status === 304) return { data: undefined, cache, retention, contentPolicy, etag, notModified: true };
   if (res.status === 204) return { data: null, cache, retention, contentPolicy, etag, notModified: false };
-  const data = await res.json().catch(error => {
+  const payload = isServer && res.ok && method === "GET" ? publicReaderJson(res, path) : res.json();
+  const data = await payload.catch(error => {
     const event = isServer && getRequestEvent();
     if (event) event.nativeEvent.context.readerDataFailed = true;
     if (!res.ok) throw Object.assign(Error(res.statusText || "Request failed"), {status: res.status});
     throw error;
   });
   if (isServer && res.ok) {
-    // Solid embeds this deferred lookup in the public document during hydration.
-    if (data?.similarPath?.startsWith("/reader/hadith/")) data.similarPath = readerApiPath(data.similarPath);
     const context = getRequestEvent()?.nativeEvent.context;
     if (context && (policy || cache.includes("public")) && data?.book) {
       const prefix = data.book.type === "trans" ? "/quran/" : ["hadith", "sirah"].includes(data.book.type) ? "/" : undefined;

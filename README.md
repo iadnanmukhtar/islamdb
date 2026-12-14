@@ -1,189 +1,192 @@
 # IslamDB
 
-IslamDB is a place to read and study the Quran and hadith in Arabic and English. If you’re studying an ayah, you can listen to it, compare how translators understood it, and read what scholars wrote about it. If you’re looking up a hadith, you can trace who narrated it and see how scholars judged its authenticity. You can keep notes beside either text, return to a passage you’re memorizing, or share what you’ve learned. The app is under active development. [Quran reader](https://quran.islamunlocked.com/) · [Hadith reader](https://hadithunlocked.com/)
+IslamDB powers [Quran Unlocked](https://quran.islamunlocked.com/quran) and [Ḥadīth Unlocked](https://hadithunlocked.com/). Read the Quran and hadith in Arabic and English, compare translations and commentaries, and keep notes linked to the passages you study.
 
-## Features at a glance
+[My Notebook](#my-notebook) · [Quran](#read-and-listen-to-the-quran) · [Hadith and library](#explore-hadith-and-the-library) · [Architecture](#architecture) · [How caching works](#how-caching-works) · [Run locally](#run-locally)
 
-### My Notebook
+## My Notebook
 
-My Notebook is a personal research notebook you can keep open beside the Quran, hadith, or commentary you’re reading. For example, while comparing two tafsirs, you can pin one note beside both, collect the passages you want to cite, and link your observations to an earlier note. [Open My Notebook](https://hadithunlocked.com/notebook)
+Select the note icon beside an ayah, hadith, or passage of tafsir to write about it. You can also start a general note in [My Notebook](https://hadithunlocked.com/notebook). Sign in to save notes to your account and search them by source, text, or tag.
 
-- **Keep a research notebook.** Start a general note or attach one to a passage. Pin it beside the reader as you navigate, or open it fullscreen. Find notes by source, text, or tag. Link notes with `[[Note title]]` and follow backlinks to see which notes cite them.
-- **Write and navigate long notes.** Write in the shared live Markdown editor, preview autosaved changes, find and replace text, and add footnotes and callouts. Jump between headings, fold sections, adjust text size, or switch to a recent note from the fullscreen sidebar.
-- **Insert sources and attachments.** Expand a reference such as `bukhari:1` or a Quran range into Arabic, English, and source citations. With Google Drive connected, the live Markdown editor can upload images and attach files by picker or drag and drop, and paste images from the clipboard.
-- **Share and export notes.** Create a revocable, read-only link to a saved account note. Mark private comments with `%%` to omit them from sharing and printing. Markdown downloads retain those comments. Print a note, save it as PDF through the print dialog, download its Markdown, or export the notebook as a ZIP.
+- Type `bukhari:1` or `quran:17:18-20` on its own line and press Enter to insert the passage and its citation.
+- Link to another note with `[[Note title]]`. Backlinks show which notes refer to the one you’re reading.
+- Use the Markdown editor to add footnotes and callouts, find and replace text, or navigate long notes by heading. Connect Google Drive to upload images and attach files.
+- Download a note as Markdown, print it, save it as a PDF through the print dialog, or export the notebook as a ZIP file.
 
-### Library, hadith, and search
-
-- **Find a book.** Search the library by title or browse its shelves for hadith collections, Sharḥ works, history, sirah, Quran editions, translations, and tafsir. Open a book’s details, introduction, or table of contents where available.
-- **Browse hadith.** Read by book, chapter, or section, or jump to a report by number. Explore its chain of narrators, scholarly grades, definitions, similar reports, and other places it appears. Open a scholar’s explanation alongside the report or browse the Sharḥ independently.
-- **Read a reminder.** Open Sunnah of the Day, request another reminder, or follow a featured ayah or hadith to its source. The home page also highlights recent Community writing.
-- **Search across works.** Enter a reference for autocomplete suggestions, or search Arabic and English text in scripture, translations, commentary, and published Community writing. Filter by collection, book, or category. Commentary results link to both the explanation and the passage it discusses.
-- **Translate a passage.** Request an on-demand translation for supported passages.
-
-### Quran reading and listening
-
-- **Navigate the Quran.** Find a surah, juz (sipara), manzil, Mushaf page, or individual ayah. Switch between the printed Mushaf, Study, and Practice while keeping your place. Read one Mushaf page or two facing pages in fullscreen.
-- **Study an ayah.** Read Arabic alongside a translation, select words for their meanings, and explore Arabic roots. Open *Similar ayat* to compare verses or *Similar phrases (Mutashābihāt)* to see how often a phrase recurs and read the matching ayahs.
-- **Compare sources.** Read multiple translations of one ayah in a single list. Browse a tafsir by its contents or switch commentators at the same passage.
-- **Choose script and recitation.** Select Uthmani, Indo-Pak, or Warsh script and enable Tajwid colors. Choose a reciter, play through a surah, repeat a passage, change playback speed, or skip to the previous or next ayah.
-
-### Memorization with Mudhakkir
-
-- **Practice from memory.** Choose a page or ayah range, hide the text, reveal a word or ayah for a hint, listen to the recitation, and mark mistakes. Set a starting level for an ayah, page, or surah.
-- **Review what’s due.** Grade recall as Again, Hard, Good, or Easy to schedule the next review. Skip an ayah or undo the last grade. Choose a surah for focused review and track activity, review counts, difficulty, and upcoming reviews.
-- **Adjust the schedule.** Set a target retention level, tune review intervals and recovery after a lapse, and choose session limits, a time budget, and the order in which ayahs appear.
-
-### Bookmarks and offline reading
-
-- **Save your place.** Bookmark a reading position, book, introduction, passage, commentary, or Community post. My Bookmarks groups saved items by type and reopens them at their source.
-- **Read offline or as a guest.** Reopen previously stored Quran passages and book contents offline. Guest notes and practice records stay on the current device.
-
-### Community, publishing, and sharing
-
-- **Find people and conversations.** Browse Everyone, Following, or My Profile. Follow authors, react to posts, repost them, reply in threads, and discuss a passage from the reader. Choose a handle and customize your display name, photo, bio, and profile visibility.
-- **Write and publish.** Share a short reflection or compose a longer article with a cover image, formatted text, and cited passages. Save a draft, preview it, publish it, and edit it later. Use the post menu to print an article or manage the visibility of your posts. Browse published articles on the Blog or follow new publications through the Atom feed.
-- **Share a passage.** Copy its text or link, send it through a social app, or post it to Community with a caption. For supported passages, customize a bilingual image card, then copy, download, or share it. Print formatted passages and commentary sections.
-
-### Account, settings, and connected tools
-
-- **Personalize the reader.** Sign in with Google to access account features. Search My Settings to choose and order translations and tafsirs, select favorite reciters, set the default note color, or adjust Mudhakkir.
-- **Manage storage and notifications.** Connect Google Drive, import notes, open the notebook folder, and optionally sync copies of your posts and articles to Drive. Choose notification emails and manage author subscriptions.
-- **Connect another application.** The MCP guide lists the read-only library tools a compatible AI assistant can use. The versioned JSON API provides access to catalog records, passages, search, and account features. Public pages also provide share previews, sitemaps, and structured metadata for discovery.
-- **Edit the library as an administrator.** Authorized editors can enable Edit mode to correct passage text, headings, book metadata, explanations, narrator chains, and grades in context. The Administration page manages book aliases, narrators, graders, grades, attributions, and chain classifications.
+When you share a note, anyone with the link can read the latest saved version and see your name and profile image. You can revoke the link at any time. Put a private comment such as `%% Check this citation %%` on its own line to leave it out of shared and printed copies. The Markdown download keeps it.
 
 ## Read and listen to the Quran
 
-The Mushaf shows the Quran in its familiar printed layout. You can read one page at a time or open two facing pages in fullscreen. Select a word to bring its ayah into focus, then choose Play when you want to hear it. You can move from that page into Study or Practice and keep your place. [Open the Mushaf](https://quran.islamunlocked.com/quran/page/2)
+Find your place by surah, juz, manzil, or page number. [Open the Mushaf](https://quran.islamunlocked.com/quran/page/2) to read one page at a time or two facing pages in full screen. Choose Uthmani, Indo-Pak, or Warsh script. Select a word to focus on its ayah, then choose **Play** to listen. You can change the reciter and playback speed.
 
-In Study, you can find your place by surah, juz, or manzil and read the Arabic alongside a translation. Select a word to see its English meaning where available. You can choose the Arabic script you prefer, turn on Tajwid colors to see recitation rules, or use the arrow keys to move from one ayah to the next. [Read Al-Fatihah](https://quran.islamunlocked.com/quran/1/1) · [Listen to Ayat al-Kursi](https://quran.islamunlocked.com/quran:2:255)
+In [Study](https://quran.islamunlocked.com/quran/1/1), read the Arabic alongside a translation, look up word meanings and roots, and find similar ayat or recurring phrases. Try [comparing translations of Al-Anʿām 6:82](https://quran.islamunlocked.com/quran/translations/quran:6:82) or [reading tafsir on Al-Baqarah 2:143](https://quran.islamunlocked.com/quran/tafsir/mokhtasar/quran:2:143). You can switch commentators without losing your place.
 
-When you want a closer reading, open the translations for an ayah to see where translators differ in their wording. For a scholar’s explanation, open a tafsir. You can read through that work from its table of contents or switch to another tafsir at the same passage. [Compare translations of Al-An’am 6:82](https://quran.islamunlocked.com/quran/translations/quran:6:82) · [Read tafsir on Baqarah 2:143](https://quran.islamunlocked.com/quran/tafsir/mokhtasar/quran:2:143)
+### Memorization with Mudhakkir
+
+In [Practice](https://quran.islamunlocked.com/quran/page/8?memorize), hide the words on a Mushaf page and recite from memory. Reveal a word or an ayah for a hint, or listen to the selected ayah.
+
+Sign in to [Mudhakkir](https://quran.islamunlocked.com/quran/review) to set a starting level for an ayah, page, or surah and review what’s due. Grade your recall as **Again**, **Hard**, **Good**, or **Easy**. Your answers help schedule the next review. You can adjust the number of ayahs, the time available, and your target retention. See the [memorization guide](https://hadithunlocked.com/help/mudhakkir).
 
 ## Explore hadith and the library
 
-On the hadith home page, you can start with the Sunnah of the Day, pick a recent article, or browse the bookshelves. The library brings together hadith collections, their commentaries, works of history and sirah (the Prophet’s biography), Quran editions, translations, and tafsir. [Browse the library](https://hadithunlocked.com/books)
+Start with the Sunnah of the Day or [browse the shelves](https://hadithunlocked.com/books) for hadith collections, history, sirah, Quran editions, translations, and commentaries. Where available, you can download a book as JSON or EPUB, or read the EPUB in your browser.
 
-Open a collection such as Sahih al-Bukhari to follow its books and chapters in order, or go straight to a report by number. Alongside the hadith itself, you’ll find its chain of narrators and, where available, details about each narrator and grades attributed to individual scholars. A Sharḥ link takes you to a scholar’s commentary on that report. You can also browse a commentary through its own contents or print the section you’re reading. [Browse Sahih al-Bukhari](https://hadithunlocked.com/bukhari) · [Read Bukhari 1](https://hadithunlocked.com/bukhari:1) · [Explore Sharḥ works](https://hadithunlocked.com/books?sharh)
+Open [Sahih al-Bukhari](https://hadithunlocked.com/bukhari) to browse its chapters or go straight to [Bukhari 1](https://hadithunlocked.com/bukhari:1). A report can include the chain of narrators, grades attributed to individual scholars, and links to similar reports. Follow a **Sharḥ** link to read a scholar’s explanation, or [browse the commentaries](https://hadithunlocked.com/books?sharh) by collection.
 
-If you know a reference, type it in the search box and choose a suggestion. If you remember only a phrase, search in Arabic or English and narrow the results by collection, book, or category. Each excerpt links back to its source. Search also includes published articles, and Quran searches can find related Arabic word forms. From a passage, you can copy its reference, share it, save it to a note, or join a discussion where one is available. [Search the Quran for “mercy”](https://quran.islamunlocked.com/quran?q=mercy) · [Open Bukhari 100](https://hadithunlocked.com/bukhari:100)
+Type a reference in the search box to jump to a passage. If you remember only a phrase, search in Arabic or English and narrow the results by collection, book, or category. Results link back to the source and can include published Community writing.
 
-## Memorize and review with Mudhakkir
+## Save and share your work
 
-When you’re learning a passage, open Practice on a Mushaf page or choose a range such as Baqarah 2:255–257. Hide the text and try reciting from memory. If you lose your place, reveal the next word or the whole ayah, listen to it, and mark where you stumbled. When signed in, you can tell Mudhakkir how well you already know an ayah, a page, or a surah. [Try Practice on page 8](https://quran.islamunlocked.com/quran/page/8?memorize)
+[My Bookmarks](https://hadithunlocked.com/bookmarks) groups saved reading positions, passages, commentaries, and posts by type. When you’re offline, the reader can reopen Quran passages, catalogs, and tables of contents already stored in that browser.
 
-When you return for Review, Mudhakkir brings together ayahs you’re learning and those due for another reading. After each ayah, choose Again, Hard, Good, or Easy to describe how it went. Mudhakkir uses your answer and the time since your last review to decide when to show it again. You can adjust the timing and how much to review in a session. [Open Mudhakkir](https://quran.islamunlocked.com/quran/review) · [Read the memorization guide](https://quran.islamunlocked.com/help/mudhakkir)
+In [Community](https://hadithunlocked.com/community), follow authors, discuss a passage, post a reflection, or write an article. The article editor saves drafts as you write. The [Blog](https://hadithunlocked.com/blog) features selected articles. You can also share a passage as text, a link, or a bilingual image where supported.
 
-## Keep your place and your notes
+Sign in with Google to manage your account. In [My Settings](https://hadithunlocked.com/settings), choose translations, tafsirs, and reciters, manage email subscriptions, and connect Google Drive to import notes or keep Markdown copies of posts and articles.
 
-A bookmark can mark where you stopped reading or save something you want to revisit, whether it’s an ayah, a hadith, a commentary, or a Community post. Your Bookmarks page groups these by type so you can reopen them or remove ones you’ve finished with. [My bookmarks](https://hadithunlocked.com/bookmarks)
+Authorized editors can correct texts, headings, book details, narrator chains, and grades in the reader. The Administration page manages shared records such as book aliases, narrators, and graders.
 
-You can keep a notebook open beside the text as you read. For example, type `bukhari:1` on its own line in a note and press Enter to insert the Arabic, the English translation, and the citation together. Give the note a tag to find it later, or type `[[Note title]]` to connect it to another note. Each note also shows which other notes link back to it. [My Notebook](https://hadithunlocked.com/notebook)
+## Architecture
 
-You can download a single note as Markdown, print a formatted copy, or download the whole notebook as a ZIP file. To share a saved account note, create a public link. Anyone with the link can read the latest saved version, and you can turn sharing off later.
+Two TypeScript services run on Node.js.
 
-## Write and read with others
+- The **reader** uses SolidStart to render HTML on the server. SolidJS makes the page interactive in the browser, and Solid Router handles navigation between passages.
+- The **API** uses Express 5 to resolve references, assemble passages, and handle accounts, notes, reviews, and Community posts. MySQL holds the source texts and application records. Meilisearch indexes the corpus and published Community writing.
 
-The Blog collects published articles. In Community, you can browse everyone’s posts, catch up with people you follow, or visit your own profile. Sign in to share a reflection on a passage, react to a post, reply to someone, or subscribe to updates. If you’re writing a longer article, you can insert the passages you’re discussing, save a draft, and preview it before publishing. You can return to edit it after publication. [Community](https://hadithunlocked.com/community) · [Blog](https://hadithunlocked.com/blog)
+The browser calls `/api/v1` on the reader’s origin. The [reader proxy](client/src/shared/reader-api-proxy.ts) forwards requests to the API. During server rendering, the reader calls the API directly.
 
-Google sign-in connects your study and writing to your account. In Settings, you can choose which translations and tafsirs appear first, pick your preferred reciter, adjust review sessions, manage notebook storage, and choose which emails you receive. [My Settings](https://hadithunlocked.com/settings)
-
-## Reading offline and saving your work
-
-When you lose your connection, the offline reader can reopen Quran passages, catalogs and tables of contents already saved on this device.
-
-If you use the app as a guest, your notes and reviews stay on that device. Once signed in, you save notes to your account. If you previously moved your notebook to Google Drive, your notes continue to be saved there. If two edits conflict, you can keep both versions. Retrying a saved practice result or review after a connection problem avoids counting it twice.
-
-## Connect other tools
-
-You can follow new publications through the Atom feed. Sitemaps and page descriptions help search engines find public material. The reader serves a read-only MCP endpoint at `/mcp`. For local clients the default URL is `http://127.0.0.1:3006/mcp`. Open `/mcp-server` on the reader for connection instructions and the tool catalog. [MCP guide](https://hadithunlocked.com/mcp-server)
-
-Developers can use the JSON API under `/api/v1` to work with the catalog, reader, search, and account features. For example, `GET /api/v1/pages/bukhari:1` returns the report and its related material, while `GET /api/v1/search?q=mercy` returns matching excerpts and links to open them in the reader. [API and search contracts](docs/PHASE-2.md)
-
-## Technology stack and architecture
-
-IslamDB runs two Node.js services. On a direct visit to a passage, the SolidStart reader obtains the page data from the Express API and renders HTML on the server. SolidJS hydrates that HTML in the browser. From there the reader behaves as a single-page application (SPA). Solid Router handles in-app navigation, and the browser can reuse public reader data or request JSON through the reader’s same-origin API proxy.
-
-| Layer | Technology and responsibility |
+| Interface | Example |
 | --- | --- |
-| Reader | TypeScript, SolidJS, SolidStart, and Bootstrap. File-based routes select the page, and feature components implement reading, playback, editing, and study interactions. |
-| API | TypeScript and Express 5. The API resolves reading references, assembles passages and commentary, and handles account, notebook, Community, and review operations. The browser and API share Quran review scheduling code from `packages/quran-review-core`. |
-| Database | MySQL is the source of record for the corpus and application data, including accounts, bookmarks, reviews, and Community posts. The API queries it through a connection pool. |
-| Search | Meilisearch indexes corpus text and published Community content. The API also uses the index to assemble public reader pages. |
+| [Reader API](server/features/reader/routes.ts) | `GET /api/v1/pages/bukhari:1` returns the report and related material. The reader adds `?similar=defer` to load similar reports separately. |
+| [Search API](server/features/search/routes.ts) | `GET /api/v1/search?q=mercy` returns matching excerpts and links. |
+| [Model Context Protocol](https://hadithunlocked.com/mcp-server) | Assistants use read-only library tools over JSON-RPC at `POST /mcp`. The default local endpoint is `http://127.0.0.1:3006/mcp`. |
+| Publications | `/feed.atom` lists new publications. Each site has its own `/sitemap.xml`. |
 
-### External interfaces
+## How caching works
 
-| Interface | How IslamDB uses it |
-| --- | --- |
-| Google | Google sign-in authenticates readers. Google Drive stores notebooks for users who have connected and moved their notebook there. |
-| Quran and tafsir sources | Quran.com supplies Tajwid verse text and manzil boundaries. Tafsir.app supplies commentary for works configured with that source. |
-| Translation | OpenAI and DeepSeek provide model-backed translation for supported content, according to the configured model and access settings. |
-| Email | Nodemailer sends notification emails through the configured SMTP service. |
-| Interfaces for other applications | The versioned JSON API exposes reader and account features. The read-only Model Context Protocol (MCP) endpoint exposes library tools to assistants. The Atom feed publishes updates and can announce them to a configured WebSub hub. |
+**The reader can return a finished HTML page without rendering it again.** The API also caches the JSON used to build that page. A new render can reuse the JSON even when there’s no saved HTML.
 
-### Caching strategy
+The [December 8, 2026 production checks](RELEASE_NOTES.md#2026-12-08--commentary-reader-cache-optimizations-c347cf3) measured time to first byte (TTFB) for two public pages on revision `c347cf3`.
 
-The browser and server share a content-based policy. The server stores public API responses and eligible anonymous HTML in SQLite at `publication.stateDir/cache/reader.sqlite`.
+| Page | HTML cache miss | Confirmed HTML hit |
+| --- | ---: | ---: |
+| [Tafsir Mokhtasar on Quran 2:255](https://quran.islamunlocked.com/quran/tafsir/mokhtasar/quran:2:255) | 1.00 s | 428 ms |
+| [Ibn Hajar on Bukhari 1](https://hadithunlocked.com/sharh/bukhari-ibnhajar/bukhari:1) | 2.03 s | 456 ms |
 
-| Content | How the reader reuses it |
-| --- | --- |
-| Reserved public JSON | IndexedDB and SQLite retain the reader shell data, shelves, catalogs, tables of contents, Quran text, default translation and audio metadata. Reserved entries sit outside the server’s 2 GiB least-recently-used (LRU) budget. The browser normally checks freshness with an ETag after five minutes. The latest Community and Blog lists hold ten articles each and revalidate on use. |
-| Daily Sunnah | The browser and server reuse the shared selection until it rotates. |
-| Other cacheable public JSON and eligible anonymous HTML | The browser HTTP cache can serve repeat visits for one hour. SQLite retains responses for up to three hours and can evict them sooner under pressure. HTML reuse is limited to successful public reader routes and supported URL variants. Requests with cookies or authorization bypass the HTML cache. |
-| Personal data and editor reads | These bypass the shared cache. Account controls and Blog interactions use the current session. |
-| Application assets | CDN headers govern online reuse of scripts, styles, fonts and images. The service worker keeps the offline page and its assets available when the network fails. |
+On both hits the response began in under half a second. TTFB excludes the rest of the download and the time the browser takes to make the page interactive. Timings vary with the page, network, and server load.
 
-On a SQLite miss, the reader assembles pages from source data. The main corpus search index can supply validated Quran and tafsir rows and indexed hadith grades. Other reader projections load from MySQL. Source edits invalidate dependent reader data and HTML. A matching ETag lets the API confirm a cached response with an empty HTTP 304.
+### Follow a request through the cache
 
-To change retention, edit the [content assignments](shared/cache-policy/reader-cache-policy.json). The [operational settings](shared/cache-policy/reader-cache-settings.json) control capacity, default translation, browser validation, warmup and offline assets. Rebuild and restart both services after changing the policy. To inspect a request, check `X-Reader-HTML-Cache` on eligible HTML or `Server-Timing` on cached API routes.
+Both services use the same SQLite file, `cache/reader.sqlite` under `publication.stateDir`. The cache stores compressed HTML and JSON under separate keys.
+
+1. **Look up the page.** On an anonymous GET for `/bukhari:1`, the [HTML handler](client/src/shared/corpus-html.server.ts) looks up the document by reader build, origin, and address. On a hit it decompresses and returns the HTML. Routing checks may still run, but the reader skips the API calls for page data and the SolidStart render.
+2. **Look up the JSON.** On a miss, the reader asks for `/api/v1/pages/bukhari:1?similar=defer`. The [API cache](server/http/readerCache.ts) can return the complete response without reassembling the report. When the browser sends a matching ETag in `If-None-Match`, the API can return HTTP 304 from metadata alone, without reading or decompressing the body.
+3. **Assemble missing data.** On a JSON miss, the API can still reuse parts such as a book outline. It can read [hadith grades](server/features/hadith/gradeIndex.ts) from the main Meilisearch index when no grade updates are pending. For [Quran and tafsir rows](server/features/quran/indexedPassages.ts), it checks the source revision. MySQL supplies missing local records. IslamDB [retired the separate reader index](RELEASE_NOTES.md#2026-12-11--retire-the-optional-reader-index-5e1130d) on December 11.
+4. **Save the result.** The reader and API track [source dependencies](shared/reader-body-tags.ts). Editing a hadith invalidates the affected JSON and HTML while unrelated entries stay available. Before saving, the cache checks for edits that occurred during the render so it can discard stale results.
+
+When you follow a link within the app, the browser can skip the document request entirely. If it already has fresh JSON in IndexedDB or the HTTP cache, it can also skip the trip to the API. [After page load](client/src/entry-client.tsx), the reader fetches missing navigation and catalog data in the background.
+
+### Why a busy cache can still serve hits
+
+- [SQLite runs in write-ahead logging mode](server/http/corpusStore.ts). A separate read-only connection can serve committed pages while a write waits for a lock.
+- [Concurrent requests](server/http/corpusCache.ts) for the same missing page can share one render. The reader can send the result while it compresses and saves the page in the background. Each process limits this work to 32 responses and 16 MiB. If another response would exceed either limit, it waits for the write.
+- The cache batches access timestamps and updates only recently used keys. If an older entry lacks a stored ETag, the API calculates it and saves it in the background. In a [local test with the writer held for 500 ms](RELEASE_NOTES.md#serve-warm-reader-data-while-cache-maintenance-waits), these changes cut the time for 24 warm API reads from 507 ms to 2 ms.
+
+If the [writer queue](server/http/corpusWriterQueue.ts) fills up, the API can run up to four extra page or search loads per process directly from the source. A new uncached HTML request can receive HTTP 503 with `Retry-After: 5` while cached pages remain available.
+
+### What stays cached
+
+| Content | Server | Browser |
+| --- | --- | --- |
+| Reserved JSON, including catalogs, tables of contents, Quran text, the default Khattab translation, and audio metadata | Stays outside the temporary cache budget until invalidated or replaced. | The [reader](client/src/shared/data.ts) keeps eligible responses in IndexedDB and normally revalidates them after five minutes. The latest Community and Blog lists revalidate on each use. |
+| Sunnah of the Day | The shared selection changes at 05:00 UTC. | A saved selection is reusable for the same day. |
+| Other cacheable public JSON and eligible HTML | Up to three hours. Temporary HTML and JSON share a 2 GiB budget for compressed bodies. The cache can evict the least recently used entries sooner. | The private HTTP cache can reuse them for one hour. Search results and suggestions require revalidation. |
+| Personal data and requests for fresh data in Edit mode | Bypass shared response storage. | Responses use `no-store`. |
+
+The HTML cache skips requests with cookies or authorization, most query strings, and private pages. Only successful, complete documents on supported routes qualify. [Asset headers](client/app.config.ts) control browser and CDN reuse of scripts, styles, fonts, and images. The [service worker](client/pwa/sw.ts) keeps the offline page and its assets available if the network fails.
+
+Change [content assignments](shared/cache-policy/reader-cache-policy.json) to choose a retention policy. Edit [cache settings](shared/cache-policy/reader-cache-settings.json) for capacity, the pinned translation, browser revalidation, warmup, and offline assets. Rebuild and restart both services together after changing either file.
+
+### Check a response locally
+
+With [both services running](#run-locally), use curl 8 to request the same page a few times. Use a GET without cookies. A HEAD request skips the HTML cache.
+
+```sh
+page='http://127.0.0.1:3006/sharh/bukhari-ibnhajar/bukhari:1'
+for attempt in 1 2 3
+do
+  curl -sS -o /dev/null -w '%{http_code} %header{x-reader-html-cache} TTFB %{time_starttransfer}s\n' "$page"
+  sleep 1
+done
+```
+
+`X-Reader-HTML-Cache` reports `miss` for a render, `coalesced` for a request that shared an in-progress render, and `hit` for a stored document. The first request may already be a hit. Near capacity, the cache may record only the key on the first miss so that one-off requests don’t displace frequently read pages.
+
+Check JSON separately on the API port. This example sends back the ETag from the first response.
+
+```sh
+api='http://127.0.0.1:3005/api/v1/pages/quran:2:255'
+etag=$(curl -fsS -o /dev/null -w '%header{etag}' "$api")
+curl -sS -D - -o /dev/null -H "If-None-Match: $etag" "$api"
+```
+
+Look for HTTP 304 and `Server-Timing: reader-validated`. On a normal GET, `X-Reader-Retention` identifies the policy (`static`, `daily`, or `lru`). A timing such as `reader-miss, reader-hit` can mean the API rebuilt the page using a cached part. Use `X-Reader-HTML-Cache` on the document request to confirm a full HTML hit.
 
 ## Run locally
 
-Use Node.js 22.12 or newer and npm in both the project root and `client/`. The API and reader share the Quran review rules in `packages/quran-review-core`. The API needs access to the existing MySQL corpus.
+You’ll need Node.js 22.12 or later, npm, and a development copy of the MySQL database with the corpus already loaded. Full-text search requires Meilisearch. The background launcher for macOS and Linux also needs Python 3 and `lsof`.
 
-Edit `settings.json` in the repository root for both services. On a fresh checkout, copy `settings.example.json` to `settings.json`, set permissions to `0600`, and enter the corpus connection, search credentials, and settings for the integrations you use. Git ignores the live file. The example includes placeholders for optional integrations. `search` controls shared autocomplete and reader pagination. `search.meilisearch` holds the host, index, and credentials. Set the indexing batch size and request timeout with `search.batchSize` and `search.timeoutMs`.
+### Install and configure
 
-The `server` section controls the bind host and both ports. Set `server.apiOrigin` when the reader uses a separate API host. The optional `publication` section accepts `publicOrigin`, `websubHub`, and `stateDir`. Set `connectionLimit`, `queueLimit`, `waitForConnections`, and `charset` under `mysql`. Put the database address and credentials under `mysql.connection`. The `upstreams` section selects the Tajwid verse endpoint. Existing database, search, and publication environment overrides take precedence. Use `ISLAMDB_SETTINGS` to select another file.
-
-The API and reader read the following booleans from `settings.json` at startup. Restart the affected service after editing them.
-
-| Setting | Default | Log output |
-| --- | --- | --- |
-| `logging.emitRuntimeMemory` | `true` | Both services emit `runtime_memory` on startup and every 30 seconds. Compare samples within a PID. RSS, heap usage, V8 heap limit, external memory, and buffer sizes are in bytes. `lastMajorGc.heapUsed` is sampled when Node delivers a major GC notification. |
-| `logging.emitReaderCacheTimings` | `true` | Emit slow reader warnings, response completion timings and background HTML publication timings. Set to `false` and restart the reader to disable these records. |
-| `logging.emitCacheMisses` | `false` | Emit `cache_miss` for API rebuild attempts and eligible HTML renders. HTML redirects and error responses are excluded. |
-| `logging.emitMcpRequests` | `true` | Emit the MCP request completion line, including tool, search terms when available, duration, and outcome. |
-
-Set `logging.emitSlowQuery` to `false` to disable `slow_query` warnings, or to a nonnegative number to set the minimum duration in milliseconds. The default is `3000`. A value of `0` logs every instrumented query. SQL statements and Meilisearch searches that reach the threshold emit a JSON warning on stderr when they finish. Entries include duration, outcome, engine, and operation. The `url` field identifies the originating reader page or direct API request, with private query values and sharing tokens redacted. When the reader calls a different API URL, `apiUrl` records that endpoint. Background jobs have `url: null`. SQL entries include table names and a statement fingerprint. Time for SQL starts when mysql2 submits work on a connection, after pool checkout.
-
-From the repository root, install both sets of dependencies on first setup or after a lockfile changes.
+From the repository root on a fresh checkout, install both sets of dependencies and create a private settings file.
 
 ```sh
 npm ci
 npm --prefix client ci
+cp -n settings.example.json settings.json
+chmod 600 settings.json
 ```
 
-On macOS or Linux, use these commands from the repository root (requires Python 3 and `lsof`).
+Git ignores `settings.json`. Both services read it at startup. Use an absolute path for `ISLAMDB_SETTINGS` if you keep the file elsewhere. The API starts in the repository root and the reader starts in `client/`.
+
+| Setting | What to configure |
+| --- | --- |
+| `mysql.connection` | Set `host`, `database`, `user`, and `password`, or supply `ISLAMDB_MYSQL_URL`. Pool options such as `connectionLimit` and `queueLimit` belong directly under `mysql`. |
+| `search.meilisearch` | Set `host` and `searchKey` for queries. Set `writeKey` for indexing and direct document lookups. The index name must start with `islamdb_` and defaults to `islamdb_v1`. |
+| `search` | `itemsPerPage` sets the default page size for search results and book headings. `batchSize` and `timeoutMs` control indexing batches and Meilisearch request timeouts. |
+| `server` | Defaults to `127.0.0.1`, API port `3005`, and reader port `3006`. Use `apiOrigin` or `ISLAMDB_API_ORIGIN` to point the reader at another API. |
+| `publication` | Both services must resolve `stateDir` to the same directory for shared caching. Use an absolute path or keep the default `~/.islamdb`. Set `publicOrigin` and `websubHub` for the feed as needed. |
+
+The [settings loader](scripts/config.ts) lists environment overrides. For sign-in, register your local reader origin with the configured Google client. The [example settings](settings.example.json) also cover Google Drive, SMTP notifications, and optional translation providers. Some works use Tafsir.app for commentary. Quran.com provides the default Tajwid text endpoint and a fallback for missing manzil boundaries.
+
+### Start the services
 
 ```sh
-npm run start:all    # Build and start the API and reader in the background
-npm run stop:all     # Shut down both, including leftovers from an earlier session
-npm run restart:all  # Shut down, rebuild and start both
+npm run start:all
 ```
 
-You can close VS Code after startup. Run `stop:all` when you want the servers off. Repeating `start:all` while both are running keeps the current build. Use `restart:all` to pick up changes. Server output goes to `var/services/servers.log`.
+Open [the local reader](http://127.0.0.1:3006). The launcher builds and starts both services in the background and writes to `var/services/servers.log`. If both services are already running under the launcher, `start:all` keeps the existing build. Use `npm run restart:all` to rebuild and restart, or `npm run stop:all` to stop both.
 
-Run `npm run test:deploy` to exercise the committed release locally, or pass a revision with `npm run test:deploy -- <commit>`. It creates a clean temporary checkout, installs and builds both services, checks the staged API and reader together on loopback, and verifies that an API initialization error fails the check.
+For development in separate terminals, run `npm run dev` at the root for the API and `npm --prefix client run dev` for the reader. Stop the background services first if they use the same ports.
 
-To run them separately, use `npm run build && npm start` for the API. In a second terminal, use `cd client && npm run build && npm start` for the reader.
+`GET /api/v1/health` checks that the API process responds. Open a passage to check the corpus and submit a search to check Meilisearch.
 
-For local development, open the reader on port 3006. The frontend proxies API calls to port 3005 by default. Set `ISLAMDB_API_ORIGIN` on the frontend process to use another API server. Register the preview origin with the existing Google client ID to use account sign-in.
+### Logs
+
+Change these keys under `logging` and restart the affected service.
+
+| Key | Default | What it records |
+| --- | --- | --- |
+| `emitReaderCacheTimings` | `true` | Requests still running after five seconds, time spent waiting for SQLite or rendering, and slow background writes. Match events by `requestId`. |
+| `emitCacheMisses` | `false` | API rebuild attempts and eligible HTML cache misses. |
+| `emitSlowQuery` | `3000` | SQL and Meilisearch operations at or above the threshold in milliseconds. Use `0` for every instrumented query or `false` to disable. SQL timing starts after pool checkout. |
+| `emitRuntimeMemory` | `true` | Memory usage at startup and every 30 seconds. Compare samples from the same process ID. |
+| `emitMcpRequests` | `true` | MCP tool, search terms when available, duration, and outcome. |
 
 ### Reindexing Meilisearch content
 
-Populate reader records through a full search sync or a targeted backfill. For example, run `npm run reindex:search -- --source record --book quran` for Quran records or `npm run reindex:search -- --source commentary --book mokhtasar` for Mokhtasar commentary.
+Check the configured index before running a command that writes to it. For the first build or a full refresh, `npm run sync:search` builds a staging index and swaps it into place. Use `npm run sync:search -- --sample` for a separate sample index.
 
-Run `npm run reindex:search` to refresh the last seven days of timestamped SQL changes in the configured live index. The command uses the same documents and visibility rules as the full rebuild and waits for Meilisearch to finish each batch.
+For an existing index, `npm run reindex:search` runs a single scan of the last seven days of timestamped SQL changes. It updates changed documents and checks that the submitted tasks finish successfully. Even a dry run needs the configured write key to compare documents. Choose the scope you need.
 
 ```sh
 npm run reindex:search -- --days 7 --dry-run
@@ -193,35 +196,30 @@ npm run reindex:search -- --source article --book community
 npm run reindex:search -- --source record --id 12345
 ```
 
-Hadith documents carry the primary grade, original grade rows, and ordered scholarly opinions. To upgrade an existing index in place, run `npx tsx scripts/backfill-hadith-grades.ts`. The backfill can resume after interruption. Readers use SQL for documents that still lack grade data.
-
-The Community command checks all published Blog articles, Community articles, and authored short posts against the index. It also removes stale entries for ineligible rows.
-
-The ID is the SQL primary key. A targeted run also removes the document if the row was deleted or is no longer eligible. A date scan can only discover rows with recorded changes. For bulk hard deletes or changes without revision timestamps, run `npm run sync:search` to rebuild and swap the full index.
+`--book` takes a database alias. The Community example checks published articles and eligible short posts. `--id` takes a SQL primary key and can remove a deleted or ineligible record from the index. Use a full refresh after bulk deletions or changes without timestamps. For older indexes, `npx tsx scripts/backfill-hadith-grades.ts` adds grades to existing hadith documents that lack `primaryGrade` and skips completed documents on rerun.
 
 ## Source layout
 
-The server feature services, MCP resources, and Quran review rules incorporate source from the retired HadithDB project by iadnanmukhtar. Original asset license notices are distributed alongside their files.
+| Directory | What’s there |
+| --- | --- |
+| [client/src](client/src/) | SolidStart routes, the navigation shell, feature components and styles, and shared reader code. |
+| [server/features](server/features/) | API routes, queries, and services grouped by feature. [server/app.ts](server/app.ts) mounts the routers. |
+| [server/http](server/http/) and [shared](shared/) | SQLite cache, response headers, content policies, and shared rules for URLs and invalidation. |
+| [packages/quran-review-core](packages/quran-review-core/) | Quran review scheduling and tests. Both services resolve the package locally. |
+| [scripts](scripts/) | Configuration, service management, indexing, and release checks. |
 
-The API imports feature routes and services directly. Quran scheduling and its tests live in `packages/quran-review-core`. Both lockfiles resolve the historical package name to that directory. Account and bookmark requests, Notebook rendering, Community uploads, hadith grading, Quran study, admin edits, and MCP tools share the IslamDB API. Community and email SQL resources live in `server/sql`, downloadable MCP skill resources in `server/features/mcp/skills`, and the admin similarity worker in `dist/scripts/find-similar.js`.
-
-The root lockfile supplies the scheduling binding, SQLite, Sharp, Markdown and HTML processing, Google authentication, and mail libraries used by those features. Reader pages use Solid components. The content-actions API can still return its historical HTML fragment to older clients. The persistent reader cache uses the configured publication state directory. Existing Quran edition manifests and hashed files remain readable from their previous SQLite location.
-
-Reader components live in `client/src/features/<feature>/`. SolidStart maps URLs through `client/src/routes/`. The navigation shell lives in `client/src/shell/`. Feature styles live beside their components. Shared interface styles, rendering, and data access live in `client/src/shared/`.
-
-The Express API keeps queries and route handlers in `server/features/<feature>/`. The reader feature resolves public reading URLs and calls the Quran, hadith, Sharḥ, and library modules. `server/app.ts` mounts the routers and configures middleware.
+Parts of the API, MCP resources, and Quran review code come from the retired HadithDB project by iadnanmukhtar. Original asset license notices accompany the files. The [MySQL schema](docs/MYSQL-SCHEMA.md), [URL compatibility matrix](docs/URL-COMPATIBILITY.md), and [migration notes](docs/PHASE-2.md) provide historical context.
 
 ## Verify changes
 
-Run `npm test` from the root for the API tests. With the API and reader running on their configured local ports, run the frontend type check and Playwright suite. The browser tests use the Chrome channel.
+From the repository root, run the server and review tests, the reader type check, and the Playwright suite.
 
 ```sh
-cd client
-npm run check
 npm test
+npm --prefix client run check
+npm --prefix client test
 ```
 
-## Project references
+The browser tests need Chrome and both services running. They use `http://127.0.0.1:3006` unless you set `ISLAMDB_TEST_READER`.
 
-- [API and search setup](docs/PHASE-2.md) covers index configuration and synchronization.
-- [MySQL schema](docs/MYSQL-SCHEMA.md) and the [URL compatibility matrix](docs/URL-COMPATIBILITY.md) document the migration from HadithDB.
+To check a committed revision, run `npm run test:deploy` for `HEAD` or `npm run test:deploy -- <commit>`. The script builds a temporary copy from Git, checks the reader and API on loopback, then simulates an API startup error to verify that the checks catch it. This excludes uncommitted changes.

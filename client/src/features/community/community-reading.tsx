@@ -177,7 +177,8 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
         .format(date)
         .replace(/,/g, "")
     : "";
-  const articleCover = r.coverUrl || "/static/img/pearls_of_the_deep.jpg";
+  const defaultCover = "/static/img/pearls_of_the_deep.jpg";
+  const articleCover = r.coverUrl || defaultCover;
   const previewImage = article ? articleCover : r.coverUrl || r.social?.cover;
   const title = r.title || r.shareTitle || "Community post";
   const authorUrl = author.handle ? "/community/@" + encodeURIComponent(author.handle) : undefined;
@@ -187,21 +188,23 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
     const url = mediaUrl(src);
     if (url && /^(?:https?:\/\/|\/(?!\/))/i.test(url)) images.add(url);
   }
-  if (forumPost && r.coverUrl) addPostImage(r.coverUrl);
+  if (r.coverUrl && r.coverUrl !== defaultCover) addPostImage(r.coverUrl);
   const postText = forumPost ? renderedText(r.html || "", addPostImage) : undefined;
+  const published = latestRevision([r.publishedAt]);
+  const modified = latestRevision([r.publicUpdatedAt, r.publishedAt]);
   return (
     <WallReactionsProvider>
       <main class="community-wall-page community-reading-page">
         <PageMetadata entity={forumPost && !postText && !images.size ? undefined : { "@type": r.blogCommentSlug ? "BlogPosting" : article ? "Article" : "SocialMediaPosting",
-          ...(forumPost && { url: r.url, text: postText || undefined,
-            image: images.size ? Array.from(images, url => ({ "@type": "ImageObject", url })) : undefined }),
-          headline: title, author: author.name ? { "@type": "Person", name: author.name,
+          url: r.url, text: postText || undefined,
+          image: images.size ? Array.from(images, url => ({ "@type": "ImageObject", url })) : undefined,
+          headline: r.title || undefined, author: author.name ? { "@type": "Person", name: author.name,
             url: authorUrl, "@id": authorUrl && authorUrl + "#person" } : undefined,
-          datePublished: latestRevision([r.publishedAt]), dateModified: latestRevision([r.publicUpdatedAt, r.publishedAt]) }}
+          datePublished: published, dateModified: modified }}
           title={r.blogCommentSlug ? "Pearls | " + title + (author.name ? " — " + author.name : "") : r.social?.title_en || title}
           description={r.blogCommentSlug ? r.subtitle || r.excerpt || title : r.social?.description_en || r.subtitle || r.excerpt || title}
           image={mediaUrl(previewImage)} imageAlt={previewImage ? title : undefined} largeImage={article} article
-          published={latestRevision([r.publishedAt])} modified={latestRevision([r.publicUpdatedAt, r.publishedAt])}
+          published={published} modified={modified}
           robots={r.status && r.status !== "published" ? "noindex,nofollow" : undefined} />
         <aside
           class="community-reading-author community-wall-rail"

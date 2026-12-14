@@ -325,7 +325,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   const revision = () => latestRevision((active().items || []).map((r: Row) => r.lastfixed));
   const canonicalSection = () => {
     const segment = segments().find(s => s.data === active());
-    const url = new URL(segment?.url === p.sectionUrl ? p.url : segment?.url || p.url, "http://localhost");
+    // A numbered history link focuses a passage within the same reading page.
+    const url = new URL(segment?.url || p.sectionUrl || p.url, "http://localhost");
     const query = new URLSearchParams();
     if (!url.searchParams.has("o") && url.searchParams.has("offset")) url.searchParams.set("o", url.searchParams.get("offset")!);
     for (const key of ["passage", "o", "limit"]) {

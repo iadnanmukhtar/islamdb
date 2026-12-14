@@ -2,12 +2,12 @@ import runtime from "../../runtime.js";
 import { initialize } from "../study/studyGateway.js";
 import { tafsirPassage } from "../quran/tafsirPassage.js";
 import { tafsirContents } from "../quran/tafsirContents.js";
-import { required, rows, settings, type Page } from "../../db.js";
+import { required, rows, type Page } from "../../db.js";
 import { quranSubdivisions } from "../quran/quranSubdivisions.js";
 import { book, catalog } from "../library/books.js";
 import { mushaf, passage } from "../quran/passages.js";
 import { headingPath } from "../hadith/hadithNavigation.js";
-import { historySequence } from "../hadith/historySequence.js";
+import { historyPage, historySequence } from "../hadith/historySequence.js";
 import { hadith } from "../hadith/hadith.js";
 import { canonicalReadingPage } from "../library/canonicalHadithToc.js";
 import { contents } from "./contents.js";
@@ -110,14 +110,10 @@ async function readReference(alias: string, number: string, page: Page, deferSim
     `SELECT COUNT(*) n FROM hadiths WHERE bookId=? AND h1=? AND ${withinGroup}`,
     [owner.id, chapter, ...bounds, item.ordinal, item.id],
   );
-  const size = page.explicitLimit ? page.size : settings.search.itemsPerPage;
-  const offset = Math.floor(Number(position.n) / size) * size;
-  const path = new URL(group.href, "http://localhost");
+  const { size, offset, path } = historyPage(group.href, Number(position.n), page.explicitLimit ? page.size : undefined);
   const readingPage = await contents(owner.alias, path.pathname.split("/").slice(2), {
     size, offset, explicitLimit: page.explicitLimit, passage: path.searchParams.get("passage") || undefined,
   });
-  if (offset) path.searchParams.set("o", String(offset));
-  if (page.explicitLimit) path.searchParams.set("limit", String(size));
   const headings = await rows(
     "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
     [owner.id, item.h1, item.h2],

@@ -1,5 +1,6 @@
 import { onSessionReady } from "../account/google-sign-in";
 import { PageMetadata } from "../../shared/page-metadata";
+import { readerHref } from "../../shared/reader-link";
 import { ReviewNotice } from "./review-notice";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { FilterSearch } from "../../shared/filter-search";
@@ -450,7 +451,7 @@ export default function Memorizer() {
               class="btn btn-sm btn-outline-secondary mudhakkir-secondary-action"
               aria-label="How Quran memorization works"
               title="How it works"
-              href="/help/mudhakkir"
+              href={readerHref("/help/mudhakkir")}
             >
               <i class="bi bi-info-circle" aria-hidden="true" />{" "}
               <span>How it works</span>

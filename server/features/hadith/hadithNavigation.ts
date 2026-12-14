@@ -10,6 +10,23 @@ export function headingPath(alias: string, row: Record<string, any>) {
     .map((v) => utils.formatHadithHeadingNumber(v));
   return "/" + alias + "/" + parts.join("/");
 }
+
+// For a chapter (toc r) without its own opening, the first section must
+// itself have content. A later populated section cannot replace an empty first.
+export function chapterRedirectId(mode: "reader" | "sitemap") {
+  // Only the reader needs the first decimal chapter. For a bulk existence
+  // check, ordering each lookup would force a scan of the ordinal index.
+  const order = mode === "reader" ? "ORDER BY d.ordinal,d.id" : "";
+  return `COALESCE(
+    (SELECT IF(t.count>0,t.id,NULL) FROM toc t
+      WHERE t.bookId=r.bookId AND t.h1=r.h1 AND t.level=2 AND t.h2>=1
+        AND (r.h1<>0 OR ${readingHeading})
+      ORDER BY t.ordinal,t.id LIMIT 1),
+    IF(r.h1>0 AND r.h1=FLOOR(r.h1),
+      (SELECT d.id FROM toc d WHERE d.bookId=r.bookId AND d.level=1
+        AND d.h1>r.h1 AND d.h1<r.h1+1 AND d.count>0 ${order} LIMIT 1),NULL))`;
+}
+
 export async function attachOriginalSections(items: Record<string, any>[], owner?: {alias: string; virtual?: number | boolean}) {
   const table = owner?.virtual ? "hadiths_virtual" : "hadiths";
   const byId = new Map(items.map(item => [String(item.virtualId ?? item.id), item]));

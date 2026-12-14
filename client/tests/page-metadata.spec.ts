@@ -1,5 +1,52 @@
 import { expect, test } from "@playwright/test";
 
+function structuredPage(html: string) {
+  const scripts = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)];
+  expect(scripts).toHaveLength(1);
+  const graph = JSON.parse(scripts[0][1])["@graph"];
+  return graph.find((node: { mainEntity?: unknown }) => node.mainEntity);
+}
+
+test("reading breadcrumbs use absolute links on the owning host and end at the canonical page", async ({request}) => {
+  for (const [path, expected] of [
+    ["/bukhari:7174", ["/", "/bukhari", "/bukhari:7174"]],
+    ["/bukhari/10/29", ["/", "/bukhari", "/bukhari/10/29"]],
+    ["/history:466", ["/", "/history", "/history/2/1?o=50"]],
+    ["/quran/tafsir/shanqiti", ["/quran", "/quran/tafsir/shanqiti"]],
+    ["/quran/tafsir/iji/quran:73:1-19", ["/quran", "/quran/tafsir/iji", "/quran/tafsir/iji/quran:73:1-19"]],
+    ["/quran:15:43", ["/quran", "/quran/en-khattab", "/quran/en-khattab/quran:15:43"]],
+  ] as const) {
+    const host = path.startsWith("/quran") ? "quran.islamunlocked.com" : "hadithunlocked.com";
+    const response = await request.get(path, { headers: { Host: host, "X-Forwarded-Proto": "https" }, maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    const page = structuredPage(await response.text());
+    expect(page.breadcrumb["@type"]).toBe("BreadcrumbList");
+    expect(page.breadcrumb.itemListElement).toEqual(expected.map((part, index) => ({
+      "@type": "ListItem", name: expect.stringMatching(/\S/), position: index + 1, item: "https://" + host + part,
+    })));
+    expect(page.breadcrumb.itemListElement.at(-1).item).toBe(page.url);
+  }
+});
+
+test("forum posts keep their author, publication date and body with only an authored headline", async ({request, baseURL}) => {
+  for (const [id, titled] of [
+    ["5c0ce533-31e1-4ece-89ca-e1c84e088528", true],
+    ["4168f6f9-9657-4a3e-9618-0b34163e109a", false],
+  ] as const) {
+    const path = "/community/p/" + id;
+    const page = structuredPage(await (await request.get(path)).text());
+    const post = page.mainEntity;
+    expect(post["@type"]).toBe("SocialMediaPosting");
+    expect(post.url).toBe(baseURL + path);
+    expect(post.author.name).toBeTruthy();
+    expect(post.author.url).toContain(baseURL + "/community/@");
+    expect(Date.parse(post.datePublished)).toBeGreaterThan(0);
+    expect(post.text || post.image?.[0].url).toBeTruthy();
+    expect(!!post.headline).toBe(titled);
+    expect(page.breadcrumb).toBeUndefined();
+  }
+});
+
 test("crawler HTML identifies the selected Quran translation before hydration", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   await page.goto("/quran:2:255?utm_source=reader");
@@ -41,6 +88,10 @@ for (const path of ["/community/p/03b0f1a0-f5f1-454b-9f84-724997231639", "/blog/
     await expect(page).toHaveURL(new URL(path, baseURL).href);
     const cover = await page.locator(".community-reading-cover > img").getAttribute("src");
     const image = new URL(cover!, baseURL).href;
+    const article = structuredPage(await page.content()).mainEntity;
+    expect(article["@type"]).toBe(path.startsWith("/blog/") ? "BlogPosting" : "Article");
+    expect(article.url).toBe(new URL(path, baseURL).href);
+    expect(article.image).toEqual([{ "@type": "ImageObject", url: image }]);
     await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", image);
     await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute("content", image);
     await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
@@ -161,6 +212,7 @@ test("each reader domain advertises its own sitemap and accepts its old addresse
     expect(body.includes("/sitemap-2.txt")).toBe(host === quran);
     expect(body.includes("/sitemap-1.txt")).toBe(host === hadith);
     expect(body.includes("/sitemap-articles.txt")).toBe(host === hadith);
+    expect(body.includes("/sitemap-history.txt")).toBe(host === hadith);
     expect(body).toContain("/sitemap-updates.xml");
     const updates = await get(host, "/sitemap-updates.xml");
     expect(updates.status()).toBe(200);
@@ -197,4 +249,31 @@ test("embedded reader lookups use API URLs rather than nonexistent document rout
   expect(manifest).toContain(lookup);
   expect(manifest.every(url => url.startsWith("/api/v1/"))).toBe(true);
   expect((await warmed).status()).toBe(200);
+});
+
+test("canonical outlines and public article images embed real API paths", async ({ request }) => {
+  const outline = "/books/shuab/canonical-toc/reader-outline";
+  const chapter = await request.get("/shuab/canonical/call");
+  expect(chapter.status()).toBe(200);
+  const markup = await chapter.text();
+  expect(markup).toContain('"/api/v1' + outline + '"');
+  expect(markup).not.toContain('"' + outline + '"');
+  expect((await request.get("/api/v1" + outline)).status()).toBe(200);
+
+  for (const path of ["/", "/community", "/blog/", "/blog/Iddah%20and%20Mourning"]) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    const html = await response.text();
+    expect(html.match(/["']\/community\/(media|profile-photo)\//g), path).toBeNull();
+    expect(html).not.toContain("/api/v1/api/v1/");
+  }
+});
+
+test("search state does not expose an internal search URL", async ({ request }) => {
+  for (const path of ["/", "/quran"]) {
+    const response = await request.get(path + "?q=mercy&limit=invalid");
+    const html = await response.text();
+    expect(html).toContain("Search is temporarily unavailable");
+    expect(html).not.toContain('"/search?q=');
+  }
 });

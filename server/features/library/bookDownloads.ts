@@ -6,13 +6,12 @@ import { pipeline } from "node:stream/promises";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { HttpError, pool, settings } from "../../db.js";
 import { exportBook, exportEntries, sourceRevisions, type ExportBook } from "./bookExportData.js";
-import { canonicalTopics } from "./canonicalHadithLocation.js";
 import { writeBookEpub } from "./bookEpub.js";
-
-export const epubEdition = "reader5";
+import { epubContent, usesQuran } from "./epub-sources.js";
 
 type Format = "json" | "epub";
 type Manifest = {digest: string; revision: string; sources: number[]; sourceRevision: string};
+const epubEdition = "reader7";
 const cache = () => join(settings.publication.stateDir, "cache", "book-downloads", "v1");
 const pending = new Map<string, Promise<void>>();
 let queue = Promise.resolve();
@@ -28,8 +27,16 @@ async function current(conn: PoolConnection, book: ExportBook, saved?: Manifest)
   return saved && saved.revision === book.revision &&
     saved.sourceRevision === await sourceRevisions(conn, saved.sources);
 }
-function cachePath(dir: string, digest: string, format: Format) {
-  return join(dir, digest + (format === "epub" ? "." + epubEdition + ".epub" : ".json"));
+
+// The source quotations aren't in the JSON. Include their revisions in both
+// the EPUB file key and HTTP validator without rereading the text on warm hits.
+async function epubDigest(conn: PoolConnection, book: ExportBook, saved: Manifest) {
+  const revision = usesQuran(book) ? await sourceRevisions(conn, [0]) :
+    book.type === "sharh" ? saved.sourceRevision : "";
+  return revision ? createHash("sha256").update(saved.digest).update(revision).digest("hex") : saved.digest;
+}
+function cachePath(dir: string, digest: string, edition: string) {
+  return join(dir, digest + (edition === "json" ? ".json" : "." + edition + ".epub"));
 }
 
 async function writeJson(conn: PoolConnection, book: ExportBook, dir: string, temp: string) {
@@ -87,29 +94,28 @@ async function generate(alias: string, format: Format) {
       await writeFile(temp, JSON.stringify(saved));
       await rename(temp, join(dir, "manifest.json"));
     }
-    await conn.commit();
-    transaction = false;
+    let epub: string | undefined;
     if (format === "epub") {
-      const epub = cachePath(dir, saved.digest, format);
+      epub = cachePath(dir, await epubDigest(conn, book, saved), epubEdition);
       try { await stat(epub); } catch (error) {
         if (!missing(error)) throw error;
-        const [metadata] = await conn.execute<RowDataPacket[]>(
-          "SELECT title,title_en,description,death,publisher,published_year FROM books WHERE id=?", [book.id]);
-        const [headings] = await conn.execute<RowDataPacket[]>(
-          "SELECT h1,title_en,title FROM toc WHERE bookId=? AND level=1 ORDER BY ordinal,id",
-          [["trans","tafsir"].includes(book.type) ? 0 : book.id]);
-        const parentBooks = book.type === "sharh" && saved.sources.length
-          ? (await conn.query<RowDataPacket[]>("SELECT id,alias FROM books WHERE id IN (?)", [saved.sources]))[0] : [];
-        await writeBookEpub(temp, cachePath(dir, saved.digest, "json"), Object.assign({}, book, metadata[0]),
-          book.alias === "index" ? new Map(canonicalTopics.filter(t => !t.parent).map((t,i) => [String(i+1),t.title_en]))
-            : new Map(headings.map(h => [String(h.h1), h.title_en || h.title])),
-          new Map(parentBooks.map(b => [Number(b.id), b.alias])));
+        const {metadata, headings, parentAliases, sources} = await epubContent(conn, book, saved.sources);
+        // Only sharh needs further database reads during rendering.
+        if (!sources.parents) {
+          await conn.commit();
+          transaction = false;
+        }
+        await writeBookEpub(temp, cachePath(dir, saved.digest, "json"), metadata, headings, parentAliases, sources);
         await rename(temp, epub);
       }
     }
+    if (transaction) {
+      await conn.commit();
+      transaction = false;
+    }
     for (const name of await readdir(dir))
       if (/^[a-f0-9]{64}\.(?:reader\d+\.)?(epub|json)$/.test(name) &&
-          name !== saved.digest + ".json" && name !== saved.digest + "." + epubEdition + ".epub")
+          (name.endsWith(".json") ? name !== saved.digest + ".json" : epub && join(dir, name) !== epub))
         await rm(join(dir, name), {force:true});
   } finally {
     try {
@@ -131,8 +137,10 @@ export async function bookDownload(alias: string, format: Format) {
       const saved = await manifest(dir);
       if (saved && await current(conn, book, saved)) {
         try {
-          const file = await open(cachePath(dir, saved.digest, format));
-          return {file, digest:saved.digest, name:book.alias + "." + format};
+          const edition = format === "epub" ? epubEdition : "json";
+          const digest = format === "epub" ? await epubDigest(conn, book, saved) : saved.digest;
+          const file = await open(cachePath(dir, digest, edition));
+          return {file, digest, edition, name:book.alias + "." + format};
         } catch (error) { if (!missing(error)) throw error; }
       }
     } finally { conn.release(); }

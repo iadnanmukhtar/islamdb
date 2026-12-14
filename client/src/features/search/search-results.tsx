@@ -442,18 +442,19 @@ export function SearchResults() {
     else query.delete("sort");
     return loc.pathname + "?" + query;
   };
-  const endpoint = () => {
+  const resultQuery = () => {
     const query = params();
     query.set("view", "results");
     if (canSort()) query.set("area", "quran");
     else query.delete("area");
-    return "/search?" + query;
+    return query.toString();
   };
-  const [result, { refetch: retrySearch }] = createResource(endpoint, async path => {
-    try { return { path, page: await json(path) as ResultPage }; }
-    catch (error) { return { path, status: (error as {status?: number}).status || 503 }; }
+  const endpoint = (query: string) => "/search?" + query;
+  const [result, { refetch: retrySearch }] = createResource(resultQuery, async query => {
+    try { return { query, page: await json(endpoint(query)) as ResultPage }; }
+    catch (error) { return { query, status: (error as {status?: number}).status || 503 }; }
   });
-  const current = () => result()?.path === endpoint() ? result() : undefined;
+  const current = () => result()?.query === resultQuery() ? result() : undefined;
   const editSearch = () => window.dispatchEvent(new Event("islamdb-edit-search"));
   return (
     <main class="search-results-layout ui-sidebar-page ux-system">
@@ -487,7 +488,7 @@ export function SearchResults() {
           </button>
         </header>
         <RecentSearches current={loc.pathname + "?" + withoutOffset()} />
-        <Show when={endpoint()} keyed>
+        <Show when={endpoint(resultQuery())} keyed>
           {(key) => (
             <ResultStream
               endpoint={key}

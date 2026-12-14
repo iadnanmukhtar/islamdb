@@ -1,6 +1,7 @@
 import { createMemo, For } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { Icon } from "../../shared/icon";
+import { readerHref } from "../../shared/reader-link";
 import { useBookPagination } from "../reader/book-pagination";
 import { chooseScript, script, scripts } from "../settings/reader-settings";
 
@@ -8,7 +9,7 @@ import { studyAddress } from "./quran-study-data";
 
 const modes = [
   ["study", "Study", "/quran:1:1"],
-  ["tafsir", "Tafsir", "/quran/tafsir"],
+  ["tafsir", "Tafsir", "/books?tafsir"],
   ["book", "Mushaf", "/quran/page"],
   ["eye-slash", "Practice", "/quran/page?memorize"],
   ["arrow-repeat", "Mudhakkir", "/quran/review"],
@@ -58,7 +59,8 @@ export function useQuranModeHref() {
 export function QuranReadingModeBar() {
   const loc = useLocation();
   const go = useNavigate();
-  const modeHref = useQuranModeHref();
+  const modePath = useQuranModeHref();
+  const modeHref = (label: string, fallback: string) => readerHref(modePath(label, fallback));
   const explicitScript=()=>/^\/quran\/page\//.test(loc.pathname) && new URLSearchParams(loc.search).get("script");
   const scriptFields:Record<string,string>={"indo-pak":"body_indopak",warsh:"body_warsh",uthmani:"body"};
   function selectScript(value:string){

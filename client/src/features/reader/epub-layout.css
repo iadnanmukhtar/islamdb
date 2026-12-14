@@ -1,0 +1,33 @@
+/* A single, clipped multicolumn fragment spans the two sheet interiors.
+   Parallel editions instead have an independent flow on each facing page. */
+.epub-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: clip;
+}
+.epub-viewport[data-wide] { width: calc(200% + 2 * var(--epub-inset)); }
+.epub-flow {
+  height: 100%;
+  column-count: 1;
+  column-gap: calc(2 * var(--epub-inset));
+  column-fill: auto;
+  transform: translateX(var(--epub-turn, 0px));
+  orphans: 2;
+  widows: 2;
+}
+.epub-viewport[data-wide] .epub-flow { column-count: 2; }
+.epub-title-page, .epub-credits { text-align: center; }
+.epub-credits { margin-bottom: 1.5rem; }
+@media (min-width: 760px) and (min-height: 740px) {
+  .epub-title-page { padding-top: min(10vh, 6rem); break-after: column; }
+  .epub-credits { padding-top: 2rem; }
+}
+.epub-sheet[data-blank] :is(.epub-folio, .epub-sheet-tools) { visibility: hidden; }
+.epub-flow .epub-source, .epub-flow .epub-reference, .epub-flow .epub-opening { break-after: avoid; }
+.epub-flow .epub-opening { break-inside: avoid; }
+/* A fragment moves between columns. Keep the book and its controls in view. */
+.epub-flow [id] { scroll-margin-block-start: 100dvh; }
+.epub-flow :target { background-color: color-mix(in srgb, var(--epub-gold) 14%, transparent); }
+.epub-flow .epub-entry:not([dir]) { direction: ltr; }
+.epub-viewport[data-sequential] .epub-entry + .epub-entry { break-before: column; }

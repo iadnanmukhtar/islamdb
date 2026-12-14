@@ -3,6 +3,42 @@ import { join } from "node:path";
 import type { ZipFile } from "yazl";
 import { root } from "../../../scripts/config.js";
 
+// Keep the book reflowable in external reading systems. Reading direction comes
+// from XHTML attributes so the same styles work with either page progression.
+const typography = `
+body { font-family: Georgia, serif; line-height: 1.6; }
+article { margin: 0 auto 1.8em; }
+article + article { border-top: 1px solid #d5c6a6; padding-top: 1em; }
+h1, article > h2, .epub-opening, .epub-title, .epub-grade { text-align: center; }
+h1, h2, h3, .epub-title, .epub-source { page-break-after: avoid; }
+article > h2, .epub-grade { font-size: .9em; font-weight: normal; }
+article > h2 a, .epub-verse { color: #8e6224; text-decoration: none; }
+p { margin: .5em 0; widows: 2; orphans: 2; }
+[lang="ar"], [lang="ur"] { font-family: Kitab, serif; }
+div[lang="ar"], div[lang="ur"] { font-size: 1.25em; line-height: 1.8; }
+.epub-title, .epub-opening h3 { font-size: 1.25em; font-weight: bold; }
+.epub-chain, .epub-part, .epub-grade { color: #655f53; font-size: .9em; }
+.epub-hadith .epub-body, .epub-sharh .epub-source { color: #19573e; font-size: 1.1em; }
+.epub-hadith .epub-body em, .epub-sharh .epub-source em { font-style: normal; }
+.epub-sharh .epub-source, .epub-tafsir .epub-source { text-align: center; padding-bottom: .7em; border-bottom: 1px solid #d5c6a6; }
+.epub-passage-title { text-align: center; font-size: 1.12em; font-weight: normal; }
+.epub-trans .epub-source { text-align: justify; margin-bottom: .8em; }
+.epub-verse { font-size: .8em; font-weight: bold; }
+.quran-ayah { font-family: Hafs, Kitab, serif; font-weight: normal; font-style: normal; }
+.epub-source .quran-ayah { font-size: 1.25em; }
+.epub-invocation { display: block; margin-bottom: .5em; }
+.epub-tafsir .epub-commentary .quran-ayah { color: #19573e; }
+.epub-sirah .epub-body > p + p { margin-top: 0; text-indent: 1.5em; }
+.epub-sirah blockquote { margin: 1em 1.5em; }
+aside { border-top: 1px solid #d5c6a6; margin-top: 1em; padding-top: .5em; font-size: .85em; }
+aside + aside { border-top: none; margin-top: 0; }
+aside > sup + p { display: inline; }
+@media (prefers-color-scheme: dark) {
+  article > h2 a, .epub-verse, .epub-chain, .epub-part, .epub-grade { color: #d5c6a6; }
+  .epub-hadith .epub-body, .epub-sharh .epub-source, .epub-tafsir .epub-commentary .quran-ayah { color: #a5dabb; }
+}
+`;
+
 // Use the reader's exact faces, weight mappings and Arabic phrase subset offline.
 export async function addEpubFonts(zip: ZipFile) {
   const assets = join(root, "client/public/static");
@@ -13,7 +49,7 @@ export async function addEpubFonts(zip: ZipFile) {
   const css = faces.join("\n").replace(/url\("\.\.\/fonts\/([\w.-]+)(?:\?[^"]*)?"\)/g, (_, filename: string) => {
     fonts.add(filename);
     return 'url("fonts/' + filename + '")';
-  }) + '\nbody { font-family: serif; }\n[lang="ar"] { font-family: Kitab, serif; }\n.quran-ayah { font-family: Hafs, Kitab, serif; }\n';
+  }) + typography;
   zip.addBuffer(Buffer.from(css), "book/typography.css");
   const manifest = ['<item id="typography" href="typography.css" media-type="text/css"/>'];
   for (const filename of fonts) {

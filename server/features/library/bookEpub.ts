@@ -5,90 +5,20 @@ import { Readable } from "node:stream";
 import { finished, pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
 import { inlineArabicHtml } from "../../../shared/markdown-inline-arabic.js";
+import { readerLink } from "../../../shared/reader-host.js";
 import { addEpubFonts } from "./epub-fonts.js";
-import MarkdownIt from "markdown-it";
-import footnotes from "markdown-it-footnote";
+import { epubChapterKey, epubGroups, type EpubSources } from "./epub-sources.js";
+import { renderEntry, xml, description } from "./epub-passages.js";
 import { settings } from "../../db.js";
 import tafsir from "../quran/services/Tafsir.js";
 import type { ExportBook } from "./bookExportData.js";
 
-const markdown = new MarkdownIt({xhtmlOut: true}).use(footnotes);
-// Preserve quotation scope across inline emphasis and links without wrapping markup itself.
-markdown.renderer.rules.text = (tokens, i, _options, env) => {
-  const text = tokens[i].content;
-  const regular = (value: string) => env.arabic ? xml(value) : inlineArabicHtml(value, xml);
-  if (!env.ayah && !/[﴿﴾]/u.test(text)) return regular(text);
-  return text.split(/(?=﴿)|(?<=﴾)/u).map(run => {
-    if (run.startsWith("﴿")) env.ayah = true;
-    const html = env.ayah ? '<span class="quran-ayah" lang="ar">' + xml(run) + "</span>" : regular(run);
-    if (run.endsWith("﴾")) env.ayah = false;
-    return html;
-  }).join("");
-};
-markdown.renderer.rules.image = (tokens, i) => xml(tokens[i].content);
-markdown.renderer.rules.link_open = (tokens, i) => {
-  const href = tokens[i].attrGet("href") || "";
-  return /^https?:\/\//i.test(href) ? '<a href="' + xml(href) + '">' : "<span>";
-};
-markdown.renderer.rules.link_close = (tokens, i) => {
-  for (let j = i - 1; j >= 0; j--)
-    if (tokens[j].type === "link_open") return /^https?:\/\//i.test(tokens[j].attrGet("href") || "") ? "</a>" : "</span>";
-  return "</span>";
-};
-
-// Each language of each passage is rendered separately inside a shared XHTML chapter.
-const rules = markdown.renderer.rules;
-type NoteToken = {meta: {id:number; subId?:number; label?:string}};
-function noteIds(token: NoteToken, prefix: string) {
-  const note = prefix + "-fn-" + (token.meta.id + 1);
-  return {note, ref:note + "-ref-" + ((token.meta.subId || 0) + 1)};
-}
-rules.footnote_ref = (tokens, i, _options, env) => {
-  const token = tokens[i];
-  const {note, ref} = noteIds(token, env.prefix);
-  const number = /^\p{Nd}+$/u.test(token.meta.label || "") ? token.meta.label : token.meta.id + 1;
-  return `<sup><a epub:type="noteref" role="doc-noteref" id="${ref}" href="#${note}">${xml(number)}</a></sup>`;
-};
-rules.footnote_block_open = rules.footnote_block_close = () => "";
-rules.footnote_open = (tokens, i, _options, env) =>
-  `<aside epub:type="footnote" role="doc-footnote" id="${noteIds(tokens[i], env.prefix).note}">`;
-rules.footnote_close = () => "</aside>\n";
-rules.footnote_anchor = (tokens, i, _options, env) =>
-  ` <a role="doc-backlink" aria-label="Return to reference" href="#${noteIds(tokens[i], env.prefix).ref}">↩</a>`;
-
-function renderPassageNotes(fields: string[], notes: string[], prefix: string, arabic: boolean) {
-  let text = fields.join("\n\n");
-  let definitions = "";
-  for (const [index, note] of notes.entries()) {
-    if (/^\[\^[^\]\n]+\]:/m.test(note)) {
-      definitions += "\n\n" + tafsir.prepareMarkdownFootnotesForRendering(note);
-    } else {
-      // A standalone editorial note applies to the passage as a whole.
-      let label = "editorial-" + (index + 1);
-      while (text.includes("[^" + label + "]") || definitions.includes("[^" + label + "]")) label += "-";
-      text = text.trimEnd() + "[^" + label + "]";
-      definitions += "\n\n[^" + label + "]: " + note.trim().replace(/\n/g, "\n    ");
-    }
-  }
-  // Preserve source definitions even when an edition omitted the inline callout.
-  const references = new Set(Array.from(text.matchAll(/\[\^([^\]\n]+)\](?!:)/g), m => m[1]));
-  const missing = Array.from((text + definitions).matchAll(/^\[\^([^\]\n]+)\]:/gm), m => m[1])
-    .filter(label => !references.has(label));
-  if (missing.length) text = [...new Set(missing)].map(label => "[^" + label + "]").join("") + "\n\n" + text;
-  let source = tafsir.inlineFootnoteLinksToMarkdown(text + definitions);
-  if (arabic) source = tafsir.bracketedFootnotesToMarkdown(source);
-  return markdown.render(source.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ""), {prefix, arabic});
-}
-
-function xml(value: unknown) {
-  return markdown.utils.escapeHtml(String(value ?? "")).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "");
-}
 function page(title: string, body: string) {
   return `<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en"><head><title>${xml(title)}</title><link rel="stylesheet" type="text/css" href="typography.css"/></head><body>${body}</body></html>`;
 }
 
 export async function writeBookEpub(path: string, json: string, book: ExportBook,
-  headings = new Map<string,string>(), parentAliases = new Map<number,string>()) {
+  headings = new Map<string,string>(), parentAliases = new Map<number,string>(), sources?: EpubSources) {
   const zip = new ZipFile();
   const output = createWriteStream(path, {flags:"wx"});
   const written = pipeline(zip.outputStream, output);
@@ -96,20 +26,24 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
   const add = (name: string, text: string, compress = true) =>
     zip.addBuffer(Buffer.from(text), name, {compress, compressionLevel: compress ? 1 : 0, forceDosTimestamp:true});
   const title = book.name_en || book.name || book.alias;
-  const chapters: {label: string; ids: string[]; group: string}[] = [];
-  const origin = settings.publication.publicOrigin || "https://hadithunlocked.com";
+  const chapters: {label: string; ids: string[]; passages: string[]; group: string}[] = [];
+  const origin = new URL(settings.publication.publicOrigin || "https://hadithunlocked.com");
   const alias = encodeURIComponent(book.alias);
+  const publicUrl = (path: string) => new URL(readerLink(path, origin.hostname), origin).href;
+  const ayahPath = (surah: number, ayah: number) => "/quran/" + alias + "/quran:" + surah + ":" + ayah;
   const source = "Hadith/Quran Unlocked";
-  let ids: string[] = [];
+  let ids: string[] = [], passages: string[] = [];
   let count = 0;
   let chunk = "", label = "", group = "";
+  let openedSurah: number | undefined;
   let sliceStarted = performance.now();
   const languages = new Set<string>();
   async function flush() {
     if (!chunk) return;
     const source = Readable.from([Buffer.from(page(label, chunk))]);
-    chapters.push({label, ids, group});
+    chapters.push({label, ids, passages, group});
     ids = [];
+    passages = [];
     zip.addReadStream(source, "book/" + chapters.length + ".xhtml", {compressionLevel:1});
     // Do not queue the rest of the book in memory while zlib or disk is busy.
     await Promise.race([finished(source), written]);
@@ -120,37 +54,40 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
     add("mimetype", "application/epub+zip", false);
     add("META-INF/container.xml", '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
     const fontManifest = await addEpubFonts(zip);
-    for await (const line of createInterface({input, crlfDelay:Infinity})) {
-      if (!line.startsWith("  {")) continue;
-      const r = JSON.parse(line.replace(/,$/, ""));
-      const chapter = String(r.surah ?? r.h1 ?? "");
-      const ref = r.surah ? r.surah + ":" + r.ayahFrom + (r.ayahTo !== r.ayahFrom ? "–" + r.ayahTo : "") : String(r.num || r.parentId || r.id);
-      if (chapter !== group || chunk.length >= 120000) await flush();
+    const lines = createInterface({input, crlfDelay:Infinity});
+    for await (const {rows, parent, passage} of epubGroups(lines, sources)) {
+      const r = rows[0], last = rows[rows.length - 1];
+      const chapter = r.surah ?? r.h1;
+      const key = epubChapterKey(chapter, book.type === "sharh" ? r.sourceBookId : undefined);
+      // The opening invocation belongs to the first passage, outside the numbered ayah range.
+      const from = r.ayahFrom === 0 && last.ayahTo > 0 ? 1 : r.ayahFrom;
+      const ref = r.surah ? r.surah + ":" + from + (last.ayahTo !== from ? "–" + last.ayahTo : "") : String(r.num || r.parentId || r.id);
+      if (key !== group || chunk.length >= 120000) await flush();
       if (!chunk) {
-        group = chapter;
-        label = headings.get(chapter) || (r.surah ? "Surah " + chapter : chapter ? "Chapter " + chapter : title);
+        group = key;
+        const number = epubChapterKey(chapter);
+        label = headings.get(key) || (r.surah ? "Surah " + number : number ? "Chapter " + number : title);
       }
-      const id = (r.kind || "entry") + "-" + r.id;
-      ids.push(id);
-      count++;
+      // Keep the original entry order and anchor IDs addressable across new passage boundaries.
+      const anchors = rows.map(row => (row.kind || "entry") + "-" + row.id);
+      ids.push(...anchors);
+      count += rows.length;
+      const translation = book.type === "trans" ? rows.map((row, i) => ({
+        row, id:anchors[i], href:publicUrl(ayahPath(row.surah, row.ayahFrom)),
+      })) : undefined;
+      if (translation) passages.push(anchors[0]);
+      const id = translation ? "passage-" + anchors[0] : anchors[0];
       let path = "/" + alias + ":" + encodeURIComponent(ref);
       if (book.type === "tafsir") path = tafsir.passageUrl({alias:book.alias} as Parameters<typeof tafsir.passageUrl>[0], r.surah, r.ayahFrom, r.ayahTo);
-      if (book.type === "trans") path = "/quran/" + alias + "/quran:" + r.surah + ":" + r.ayahFrom;
+      if (translation) path = passage ? "/quran/" + alias + "/" + r.surah + "/" + passage.number : ayahPath(r.surah, r.ayahFrom);
       if (book.type === "sharh") path = r.kind === "heading" ? "/sharh/" + alias + "/heading/" + r.id :
         "/" + encodeURIComponent(parentAliases.get(Number(r.sourceBookId))!) + ":" + encodeURIComponent(ref);
       const reference = title + " " + ref;
-      chunk += '<article id="' + xml(id) + '"><h2><a href="' + xml(new URL(path, origin).href) + '">' + xml(reference) + "</a></h2>";
-      for (const lang of ["ar", "en", "ur"]) {
-        const suffix = lang === "ar" ? "" : "_" + lang;
-        const fields = ["title","part","chain","body","text"].map(k => r[k + suffix]).filter(Boolean);
-        const notes = ["footnote","footnotes","note"].map(k => r[k + suffix]).filter(Boolean);
-        if (!fields.length && !notes.length) continue;
-        languages.add(lang);
-        chunk += `<div lang="${lang}" xml:lang="${lang}" dir="${lang === "en" ? "ltr" : "rtl"}">` +
-          renderPassageNotes(fields, notes, id + "-" + lang, lang === "ar") + "</div>";
-      }
-      if (r.gradeText) chunk += "<p>" + xml(r.gradeText) + "</p>";
-      chunk += "</article>";
+      const href = publicUrl(path);
+      const opening = r.surah && Number(from) === 1 && openedSurah !== Number(r.surah);
+      if (opening) openedSurah = Number(r.surah);
+      chunk += renderEntry(r, {id, ref, href, reference, type:book.type, languages, parent, sources,
+        opening: opening ? label : undefined, translation, passageTitle:passage?.title});
       if (performance.now() - sliceStarted >= 15) {
         await yieldToReaders();
         sliceStarted = performance.now();
@@ -163,9 +100,12 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
       ["Entries", count], ["Source", source]].filter(([,value]) => value);
     add("book/details.xhtml", page(title, '<article id="details"><h1>' + xml(title) + '</h1><p lang="ar" dir="rtl">' +
       xml(book.name) + "</p><dl>" + details.map(([k,v]) => "<dt>" + xml(k) + "</dt><dd>" + inlineArabicHtml(String(v), xml) + "</dd>").join("") +
-      "</dl>" + markdown.render(book.description || "", {prefix:"details"}) + "</article>"));
-    add("book/nav.xhtml", page(title, '<nav epub:type="toc"><h1>' + xml(title) + '</h1><ol><li><a href="details.xhtml" data-items="details">Book details</a></li>' +
-      chapters.map((c,i) => `<li><a href="${i+1}.xhtml" data-chapter="${xml(c.group)}" data-items="${c.ids.join(" ")}">${xml(c.label)}</a></li>`).join("") + "</ol></nav>"));
+      "</dl>" + description(book.description || "") + "</article>"));
+    add("book/nav.xhtml", page(title, '<nav epub:type="toc" data-book-type="' + xml(book.type) + '"><h1>' + xml(title) + '</h1><ol><li><a href="details.xhtml" data-items="details">Book details</a></li>' +
+      chapters.map((c,i) => {
+        const starts = c.passages.length ? ` data-passages="${c.passages.join(" ")}"` : "";
+        return `<li><a href="${i+1}.xhtml" data-chapter="${xml(c.group)}" data-items="${c.ids.join(" ")}"${starts}>${xml(c.label)}</a></li>`;
+      }).join("") + "</ol></nav>"));
     add("book/content.opf", `<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="book-id">
       <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="book-id">urn:islamdb:book:${book.id}</dc:identifier>
       <dc:title>${xml(title)}</dc:title><dc:source>${source}</dc:source>${Array.from(languages.size ? languages : ["en"], lang => `<dc:language>${lang}</dc:language>`).join("")}

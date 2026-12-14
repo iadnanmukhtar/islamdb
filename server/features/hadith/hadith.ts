@@ -8,6 +8,7 @@ import { primaryGrade, reportGradeData } from "./gradeIndex.js";
 import { initialize } from "../study/studyGateway.js";
 import { required, rows } from "../../db.js";
 import { attachOriginalSections, decorateHadiths, headingPath } from "./hadithNavigation.js";
+import { canonicalVirtualReport, reportSuffix } from "./virtualReport.js";
 import { sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { sourceBookFields, textFields } from "../reader/fields.js";
@@ -50,7 +51,7 @@ async function findReport(owner: Awaited<ReturnType<typeof book>>, num: string) 
   if (!match && owner.type === "hadith" && /^\d+$/.test(num)) {
     [match] = await rows(
       `${select} AND ${numberColumn} LIKE ? AND ${numberColumn} REGEXP ? ORDER BY ${order} LIMIT 1`,
-      [owner.id, num + "%", "^" + num + "([a-zA-Z]+|-[0-9]+)$"],
+      [owner.id, num + "%", "^" + num + reportSuffix],
     );
   }
   return match;
@@ -131,7 +132,8 @@ export async function loadHadithDetail(alias: string, num: string) {
       order = forward ? "ASC" : "DESC";
     const [row] = owner.virtual
       ? await rows(
-          `SELECT num FROM hadiths_virtual WHERE bookId=? AND (num0,ordinal,id) ${op} (?,?,?) ORDER BY num0 ${order},ordinal ${order},id ${order} LIMIT 1`,
+          `SELECT v.num FROM hadiths_virtual v WHERE v.bookId=? AND (v.num0,v.ordinal,v.id) ${op} (?,?,?)
+            AND ${canonicalVirtualReport("v")} ORDER BY v.num0 ${order},v.ordinal ${order},v.id ${order} LIMIT 1`,
           [owner.id, item.viewNum0, ordinal, id],
         )
       : await rows(

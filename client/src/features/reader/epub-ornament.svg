@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 24">
+  <defs>
+    <linearGradient id="rule">
+      <stop stop-opacity="0"/>
+      <stop offset="1"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#rule)" d="M0 11.5h44v1H0z"/>
+  <path fill="url(#rule)" transform="translate(130) scale(-1 1)" d="M0 11.5h44v1H0z"/>
+  <g transform="translate(53) scale(.6)" stroke="black" fill="none" stroke-width="1.4">
+    <path d="M20 2 25.3 7.3H32.7V14.7L38 20 32.7 25.3V32.7H25.3L20 38 14.7 32.7H7.3V25.3L2 20 7.3 14.7V7.3H14.7Z"/>
+    <rect x="10.5" y="10.5" width="19" height="19"/>
+    <rect x="10.5" y="10.5" width="19" height="19" transform="rotate(45 20 20)"/>
+    <path fill="black" d="M20 14 22 18 26 20 22 22 20 26 18 22 14 20 18 18Z"/>
+  </g>
+</svg>

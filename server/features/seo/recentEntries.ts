@@ -4,6 +4,7 @@ import sharh from "../sharh/services/Sharh.js";
 import communitySitemap from "../community/services/CommunitySitemap.js";
 import communityModule from "../community/services/Community.js";
 import { rows } from "../../db.js";
+import { historyPageUrls } from "../hadith/historySequence.js";
 
 interface FeedItem {
   status?: string;
@@ -15,12 +16,17 @@ interface FeedItem {
 export async function recentEntries(quranOnly: boolean) {
   // A bounded supplement to the full sitemap: discover recently corrected pages,
   // including untitled records absent from the historical catalog sitemap.
-  const changes = await rows(`SELECT b.alias,h.num,h.lastfixed
+  const changes = await rows(`SELECT b.alias,b.type,h.num,h.lastfixed
     FROM hadiths h JOIN books b ON b.id=h.bookId
     WHERE ${quranOnly ? "b.alias='quran'" : "b.alias<>'quran' AND COALESCE(b.type,'hadith') IN ('hadith','sirah','history')"}
       AND h.lastfixed IS NOT NULL AND h.lastfixed <= CURRENT_TIMESTAMP()
     ORDER BY h.lastfixed DESC,h.id DESC LIMIT 1000`);
-  const result = changes.map(row => ({ url: `/${row.alias}:${row.num}`, modified: latestRevision([row.lastfixed]) }));
+  const history = changes.some(row => row.type === "sirah") ? await historyPageUrls() : undefined;
+  const result = changes.flatMap(row => {
+    const ref = `/${row.alias}:${row.num}`;
+    const url = row.type === "sirah" ? history?.get(ref) : ref;
+    return url ? [{ url, modified: latestRevision([row.lastfixed]) }] : [];
+  });
   if (quranOnly) {
     const passages = await tafsir.recentUpdatedPassages();
     result.push(...passages.map((passage: {path: string; lastmod: Revision}) => ({ url: passage.path, modified: latestRevision([passage.lastmod]) })));

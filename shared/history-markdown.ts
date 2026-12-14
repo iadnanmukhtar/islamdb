@@ -11,7 +11,7 @@ function visibleText(tokens: Token[]) {
   return tokens.filter(t => ["text", "code_inline", "image"].includes(t.type)).map(t => t.content).join(" ");
 }
 
-export function installHistoryMarkdown(md: InstanceType<typeof MarkdownIt>) {
+export function installHistoryMarkdown(md: InstanceType<typeof MarkdownIt>, {inline = true} = {}) {
   md.block.ruler.before("fence", "history-separator", (state, start, end, silent) => {
     if (!state.env?.history || state.sCount[start] - state.blkIndent >= 4) return false;
     const line = (n: number) => state.src.slice(state.bMarks[n] + state.tShift[n], state.eMarks[n]).trim();
@@ -27,22 +27,24 @@ export function installHistoryMarkdown(md: InstanceType<typeof MarkdownIt>) {
     }
     return true;
   }, { alt: ["paragraph", "reference", "blockquote", "list"] });
-  const text = md.renderer.rules.text!;
-  md.renderer.rules.text = (tokens, i, options, env, renderer) => {
-    if (!env?.history) return text(tokens, i, options, env, renderer);
-    return md.utils.escapeHtml(tokens[i].content).replace(
-      /[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu,
-      '<span class="passage-arabic">$&</span>',
-    );
-  };
-  const link = md.renderer.rules.link_open;
-  md.renderer.rules.link_open = (tokens, i, opts, env, renderer) => {
-    if (env?.history && !String(tokens[i].attrGet("href") || "").startsWith("#")) {
-      tokens[i].attrSet("target", "_blank");
-      tokens[i].attrSet("rel", "noopener noreferrer");
-    }
-    return link ? link(tokens, i, opts, env, renderer) : renderer.renderToken(tokens, i, opts);
-  };
+  if (inline) {
+    const text = md.renderer.rules.text!;
+    md.renderer.rules.text = (tokens, i, options, env, renderer) => {
+      if (!env?.history) return text(tokens, i, options, env, renderer);
+      return md.utils.escapeHtml(tokens[i].content).replace(
+        /[\p{Script_Extensions=Arabic}\u200c\u200d]+(?:[ \t]+[\p{Script_Extensions=Arabic}\u200c\u200d]+)*/gu,
+        '<span class="passage-arabic">$&</span>',
+      );
+    };
+    const link = md.renderer.rules.link_open;
+    md.renderer.rules.link_open = (tokens, i, opts, env, renderer) => {
+      if (env?.history && !String(tokens[i].attrGet("href") || "").startsWith("#")) {
+        tokens[i].attrSet("target", "_blank");
+        tokens[i].attrSet("rel", "noopener noreferrer");
+      }
+      return link ? link(tokens, i, opts, env, renderer) : renderer.renderToken(tokens, i, opts);
+    };
+  }
 
   md.core.ruler.after("inline", "history-passage-direction", state => {
     if (!state.env?.history) return;

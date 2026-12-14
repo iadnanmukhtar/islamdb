@@ -16,10 +16,4 @@ export async function shareRows(path: string) {
   return { items, book };
 }
 
-export function shareVerseText(value: string) {
-  return value
-    .replace(/(?:^|\n)[ \t]*\[\^[^\]\n]+\]:[^\n]*(?:\n[ \t]+[^\n]*)*/g, " ")
-    .replace(/\[\^[^\]\n]+\]/g, "")
-    .replace(/(?:\\?\[){2}[\s\S]*?(?:\\?\]){2}/g, "")
-    .trim();
-}
+export { shareVerseText } from "../../../../shared/verse-script";

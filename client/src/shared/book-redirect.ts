@@ -5,3 +5,17 @@ export function bookRedirectHref(target: string, incoming: URLSearchParams, hash
   for (const [key, value] of incoming) if (!fixed.has(key)) url.searchParams.append(key, value);
   return url.pathname + url.search + (url.hash || hash);
 }
+
+// Resolve old reader URLs before choosing the host for the destination.
+export function readerAlias(pathname: string, search: string) {
+  const path = pathname.replace(/\/+$/, "");
+  if (path === "/quran/review" || path === "/mudhakkir") {
+    if (new URLSearchParams(search).has("help")) return { path: "/help/mudhakkir", status: 301 };
+    if (path === "/mudhakkir") return { path: "/quran/review" + search, status: 302 };
+  }
+  if (path === "/quran/tafsir" || path === "/quran/translations" || path === "/sharh") {
+    if (new URLSearchParams(search).has("q")) return;
+    const type = path === "/sharh" ? "sharh" : path === "/quran/tafsir" ? "tafsir" : "translation";
+    return { path: "/books?" + type + (search ? "&" + search.slice(1) : ""), status: type === "tafsir" ? 301 : 302 };
+  }
+}

@@ -1,4 +1,5 @@
 import { NotFound } from "../../shared/not-found";
+import { readerHref } from "../../shared/reader-link";
 import { readerResource } from "../admin/reader-refresh";
 import { quranPassage } from "../../shared/structured-data";
 import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
@@ -150,7 +151,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
           <div class="quran-section-heading-actions">
             <a class="btn btn-sm btn-outline-secondary" href={"/quran:" + reference}><Icon name="study"/> Study</a>
             <AyahDialog refNum={reference} references={study.source.map(v => v.num)} studyPage={study} separateTriggers tafsirTrigger/>
-            <a class="btn btn-sm btn-outline-secondary" href="/settings" aria-label="Quran settings"><Icon name="gear"/></a>
+            <a class="btn btn-sm btn-outline-secondary" href="/quran/settings" aria-label="Quran settings"><Icon name="gear"/></a>
           </div>
         </header>
         <For each={ordered()} fallback={<p>No translations available for this ayah.</p>}>
@@ -171,7 +172,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
       </>}/>
       <PageUpdated date={latestRevision([verse.lastfixed])} />
     </section>
-    <SourceHeadingRail book={{alias:"quran", shortName_en:"Quran Translations"}} bookHref="/books?translation" chapter={study.chapter}
+    <SourceHeadingRail book={{alias:"quran", shortName_en:"Quran Translations"}} bookHref={readerHref("/books?translation")} chapter={study.chapter}
       heading={activeHeading} activeId={Number(activeHeading.id)} items={headings} href={headingHref}
       previous={adjacentSurah(study.previousChapter)} next={adjacentSurah(study.nextChapter)}/>
     </BookPage>

@@ -1,5 +1,5 @@
 import { readerHostRedirect, sitemapHostRedirect } from "./shared/site-brand";
-import { bookRedirectHref } from "./shared/book-redirect";
+import { bookRedirectHref, readerAlias } from "./shared/book-redirect";
 import { queryOriginHeaders } from "./shared/query-origin";
 import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
@@ -7,6 +7,11 @@ import { createMiddleware } from "@solidjs/start/middleware";
 import rules from "./shared/crawler-rules.txt?raw";
 
 const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function pageRedirect(target: URL, status = 301) {
+  const otherHost = readerHostRedirect(target);
+  return Response.redirect(otherHost || target, otherHost ? 302 : status);
+}
 
 export default createMiddleware({
   async onRequest(event) {
@@ -16,8 +21,8 @@ export default createMiddleware({
     if (path.startsWith("/quran/api/")) return;
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!["GET", "HEAD"].includes(request.method)) return;
-    if (["/quran/review", "/mudhakkir"].includes(path) && url.searchParams.has("help"))
-      return Response.redirect(new URL("/help/mudhakkir", url), 301);
+    const alias = readerAlias(path, url.search);
+    if (alias) return pageRedirect(new URL(alias.path, url), alias.status);
     const api = apiOrigin();
     const originHeaders = queryOriginHeaders(request);
     if (path === "/feed.atom") {
@@ -42,8 +47,7 @@ export default createMiddleware({
         const target = resolution?.path;
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
           const canonical = new URL(bookRedirectHref(target, url.searchParams), url);
-          const otherHost = readerHostRedirect(canonical);
-          return Response.redirect(otherHost || canonical, otherHost ? 302 : 301);
+          return pageRedirect(canonical);
         }
       }
       const otherHost = readerHostRedirect(url);

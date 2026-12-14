@@ -1,7 +1,7 @@
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import { pipeline } from "node:stream/promises";
-import { bookDownload, epubEdition } from "./bookDownloads.js";
+import { bookDownload } from "./bookDownloads.js";
 import sunnahReminder from "./services/SunnahReminder.js";
 import { cachedReader, sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
@@ -38,10 +38,10 @@ libraryRoutes.get("/books/:alias/formats", async (req, res) => {
 libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
   const { alias, format } = req.params;
   if (format !== "epub" && format !== "json") throw new HttpError(404, "Unknown book format");
-  const { file, digest, name } = await bookDownload(alias, format);
+  const { file, digest, edition, name } = await bookDownload(alias, format);
   try {
     res.attachment(name).type(format === "json" ? "application/json" : "application/epub+zip")
-      .set("Cache-Control", "public, no-cache").set("ETag", 'W/"' + digest + '-' + (format === 'epub' ? epubEdition : format) + '"');
+      .set("Cache-Control", "public, no-cache").set("ETag", 'W/"' + digest + '-' + edition + '"');
     if (req.fresh) return res.status(304).end();
     res.set("Content-Length", String((await file.stat()).size));
     if (req.method === "HEAD") return res.end();

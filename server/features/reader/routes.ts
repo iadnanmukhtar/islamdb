@@ -150,8 +150,11 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const deferSimilar = parts.length === 1 && parts[0].includes(":") && req.query.similar === "defer";
   const build = () => reader(parts, page, source, deferSimilar);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
-  const responseVersion = parts[0] === "sharh" ? "sharh-membership-v2" : parts[0] !== "quran" ? (parts[0]?.includes(":") ? "hadith-similar-sections-" : "hadith-location-books-") + canonicalTocRevision
-    : parts[1] === "tafsir" ? "tafsir-arabic-english-v2" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown";
+  const reference = parts[0]?.split(":", 2);
+  const responseVersion = parts[0] === "sharh" ? "sharh-membership-v2"
+    : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-arabic-english-v2" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown")
+    : reference?.length !== 2 ? "hadith-location-books-" + canonicalTocRevision
+    : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-neighbors-" : "hadith-similar-sections-") + canonicalTocRevision;
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));
   else if (parts[0] === "index" && parts.length > 1) await sendCachedReader(res, ["index-page", parts, page, source], build, responseVersion);
   else await sendCachedReader(res, ["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion);

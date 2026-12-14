@@ -5,9 +5,11 @@ import tafsirModule from "../quran/services/Tafsir.js";
 import sharhModule from "../sharh/services/Sharh.js";
 import { recentEntries } from "./recentEntries.js";
 import { Router } from "express";
-import { HttpError, rows } from "../../db.js";
+import { HttpError, rows, settings } from "../../db.js";
+import { historyPageUrls } from "../hadith/historySequence.js";
 import { initializeDomain } from "../study/studyGateway.js";
-import { headingPath } from "../hadith/hadithNavigation.js";
+import { chapterRedirectId, headingPath } from "../hadith/hadithNavigation.js";
+import { canonicalVirtualReport } from "../hadith/virtualReport.js";
 
 type Work = Record<string, any>;
 const blockSize = 25000;
@@ -19,9 +21,13 @@ const sources = {
 type Source = keyof typeof sources;
 
 function corpusFrom(source: Source) {
-  const filter = source === "sections" ? " AND r.level IN (1,2) AND r.count > 0" : "";
+  // Sirah and History use the reading pages in the dedicated history sitemap.
+  let filter = "";
+  if (source === "sections") filter = ` AND r.level IN (1,2) AND r.count>0 AND (
+    r.level=2 OR b.type='history' OR ${chapterRedirectId("sitemap")} IS NULL)`;
+  if (source === "virtual") filter = " AND " + canonicalVirtualReport("r");
   return `FROM ${sources[source]} r JOIN books b ON b.id=r.bookId
-    WHERE b.hidden=0 AND b.type IN ('hadith','sirah','history')${filter}`;
+    WHERE b.hidden=0 AND b.type IN ('hadith','history')${filter}`;
 }
 
 async function index(tafsirs: Work[], sharhs: Work[]) {
@@ -29,7 +35,7 @@ async function index(tafsirs: Work[], sharhs: Work[]) {
     const buckets = await rows(`SELECT DISTINCT r.id DIV ${blockSize} bucket ${corpusFrom(source)} ORDER BY bucket`);
     return buckets.map(row => source + "-" + row.bucket);
   }));
-  const keys = ["1", "2", "articles", ...groups.flat(),
+  const keys = ["1", "2", "articles", "history", ...groups.flat(),
     ...tafsirs.map(work => "tafsir-" + work.slug),
     ...sharhs.map(work => "sharh-" + work.alias)];
   return [...new Set(keys)].map(key => "/sitemap-" + encodeURIComponent(key) + ".txt").concat("/sitemap-updates.xml");
@@ -43,6 +49,7 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
       ...books.map(b => "/" + encodeURIComponent(b.alias))];
   }
   if (key === "articles") return (await communitySitemap.entries()).map(entry => entry.path);
+  if (key === "history") return [...(await historyPageUrls()).values()];
   const tafsir = tafsirModule;
   if (key === "2") {
     const [verses, sections, pages] = await Promise.all([
@@ -86,7 +93,9 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
 export const sitemapRoutes = Router();
 sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
-  await sendCachedReader(res, ["sitemap", key], () => sitemap(key));
+  const version = /^(?:history|updates)$/.test(key) ? "history-pages-" + settings.search.itemsPerPage
+    : /^(?:index$|sections-|records-|virtual-)/.test(key) ? "readable-entries-v2" : undefined;
+  await sendCachedReader(res, ["sitemap", key], () => sitemap(key), version);
 });
 
 async function sitemap(key: string) {

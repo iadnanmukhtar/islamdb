@@ -1,7 +1,7 @@
 import { installInlineArabic } from "../../../../shared/markdown-inline-arabic";
 import { configureFootnotes } from "../../shared/markdown-footnotes";
 import MarkdownIt from "markdown-it";
-import { installHistoryMarkdown } from "./history-markdown";
+import { installHistoryMarkdown } from "../../../../shared/history-markdown";
 import { installHistoryVideoPreview } from "./history-video-preview";
 import sanitize from "sanitize-html";
 import footnote from "markdown-it-footnote";
