@@ -58,6 +58,11 @@ export function installFootnotePreview() {
     popup.setAttribute("role","tooltip");
     popup.dir = note.querySelector("[dir]")?.getAttribute("dir") || marker.closest("[dir]")?.getAttribute("dir") || "auto";
     popup.lang = note.closest("[lang]")?.getAttribute("lang") || "";
+    // The popup lives outside the EPUB's scaled text container.
+    if (note.closest(".epub-text")) {
+      popup.classList.add("epub-note-preview");
+      popup.style.fontSize = getComputedStyle(note).fontSize;
+    }
     popup.append(...copy.childNodes);
     (marker.closest("dialog[open]") || document.body).append(popup);
     marker.setAttribute("aria-describedby", [marker.getAttribute("aria-describedby"), popup.id].filter(Boolean).join(" "));

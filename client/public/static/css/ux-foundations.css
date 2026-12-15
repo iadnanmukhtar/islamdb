@@ -553,27 +553,28 @@ body:has(.ux-masthead[data-edit-mode]) {
 .book-switch-picker[open] .book-switch-summary .bi-chevron-down { transform: rotate(180deg); }
 .book-switch-summary:hover, .book-switch-summary:focus-visible { border-color: var(--ux-midnight-deep); }
 .book-switch-picker .h-menu-scroller {
+  display: flex; flex-direction: column; max-height: min(18rem,45dvh);
   margin-top: .4rem; max-width: 36rem; background: var(--bs-body-bg);
   border: 1px solid var(--ux-border); border-radius: .6rem;
 }
-.book-switch-picker .h-menu-scroller::before, .book-switch-picker .h-menu-scroller::after { display: none; }
+.book-switch-filters { display: grid; gap: .4rem; padding: .4rem .4rem 0; }
 .book-switch-picker .btn-group.h-menu {
   display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .12rem .35rem;
-  padding: .4rem; max-height: min(18rem,45dvh); overflow: auto; scrollbar-width: thin;
+  padding: .12rem .4rem .4rem; overflow: auto; scrollbar-width: thin;
 }
 .book-switch-picker .btn-group.h-menu::-webkit-scrollbar { display: block; width: .25rem; }
-.book-switch-picker .h-menu > [data-book-carousel-filter] {
-  grid-column: 1 / -1; position: sticky; top: 0; left: auto; z-index: 3;
+.book-switch-picker .h-menu > [role="status"] { grid-column: 1 / -1; }
+.tafsir-picker { --book-switch-height: 44px; }
+.tafsir-picker .h-menu-scroller {
+  max-height: min(23.5rem, 35dvh + 6.5rem, var(--book-switch-space, 100dvh) - .5rem);
+  box-shadow: 0 6px 18px #2028491c; overflow: auto; overscroll-behavior: contain;
 }
-.book-switch-picker .h-menu:has(.tafsir-carousel-language-switch) > [data-book-carousel-filter] { margin-left: 3rem; grid-row: 1; }
-.book-switch-picker .btn-group.h-menu > .tafsir-carousel-language-switch {
-  grid-column: 1; grid-row: 1; position: sticky; top: 0; left: auto; z-index: 4;
-  width: 2.6rem; height: 2.1rem; border-radius: .35rem;
-  color: var(--ux-secondary-ink); background: var(--ux-secondary-fill); border: 0;
-}
+.tafsir-picker .book-switch-filters { padding: .45rem; }
+.tafsir-picker .book-switch-filters .btn { min-height: var(--book-switch-height); flex: 1; font-weight: 500; }
+.tafsir-picker .ux-rail-search { min-height: 40px; font-size: max(1rem, 16px); }
 .book-switch-picker .btn-group.h-menu > .book-switch-item {
   display: flex; align-items: center; gap: .45rem; margin: 0;
-  min-height: 2.15rem; padding: .35rem .5rem; text-align: start;
+  min-height: var(--book-switch-height, 2.15rem); padding: .35rem .5rem; text-align: start;
   white-space: normal !important; overflow-wrap: anywhere; border: 0; border-radius: .35rem;
   color: var(--bs-body-color); font: 400 .875rem/1.25 var(--ux-font-ui);
 }

@@ -1,11 +1,13 @@
 import { readerApiPath } from "../../shared/api-path";
 import { readerHref } from "../../shared/reader-link";
+import { hasInlineArabic } from "../../../../shared/markdown-inline-arabic";
 import { digits } from "../../../../shared/verse-script";
 import JSZip from "jszip";
 import sanitize from "sanitize-html";
 
 type Entry = {id: string; chapter: string; group:string; index: number; section: number};
 export type Passage = Entry & {label: string; ref: string; href?: string; folio: string};
+export type EpubHeading = {title:string; index:number; range?:string; children:EpubHeading[]};
 export type EpubSection = {
   end: number;
   entries: Passage[];
@@ -21,14 +23,21 @@ function passageBody(article: Element) {
   body.innerHTML = sanitize(article.innerHTML, {
     allowedTags: [...sanitize.defaults.allowedTags, "h1", "h2", "aside"],
     allowedClasses: {span:["quran-ayah", "epub-invocation", "markdown-inline-arabic"], div:classes,
-      h3:["epub-passage-title"], a:["epub-verse"]},
+      h3:["epub-passage-title"], section:["epub-subpassage"], a:["epub-verse"]},
     allowedAttributes: {
-      span:["class","id"], div:["class"], h3:["class"], a:["class","href","id","role","aria-label","epub:type"],
+      span:["class","id"], div:["class"], h3:["class"], section:["class"],
+      a:["class","href","id","role","aria-label","epub:type"],
       aside:["id","role","epub:type"], "*":["lang","dir"],
     },
   });
   for (const a of body.querySelectorAll('[role="doc-noteref"]')) a.classList.add("footnote-ref");
   for (const a of body.querySelectorAll('[role="doc-backlink"]')) a.classList.add("footnote-backref");
+  // A joining mark such as ⁀ separates Arabic spans. The heading itself
+  // determines their order, even when the surrounding commentary is English.
+  for (const heading of body.querySelectorAll<HTMLElement>(":is(h1,h2,h3,h4,h5,h6):not([dir])")) {
+    const text = heading.textContent || "";
+    if (hasInlineArabic(text) && !/(?!\p{Script=Arabic})\p{L}/u.test(text)) heading.dir = "rtl";
+  }
   return body;
 }
 
@@ -123,7 +132,8 @@ function prepare(article: Element, page: Entry, type: string, title: string) {
   } else if (type === "trans") {
     const heading = body.querySelector(".epub-passage-title");
     (heading || opening)?.after(ornament());
-    for (const verse of body.querySelectorAll<HTMLAnchorElement>("a.epub-verse")) localReference(verse);
+    for (const link of body.querySelectorAll<HTMLAnchorElement>(".epub-subpassage > h4 > a, a.epub-verse"))
+      localReference(link);
   } else if (type === "tafsir") {
     const ayahs = body.querySelector(":scope > .epub-source");
     if (ayahs) ayahs.after(ornament(), block("epub-author",title));
@@ -191,14 +201,21 @@ export async function openPublication(alias: string, signal: AbortSignal) {
   const title = contents.querySelector("h1")?.textContent || alias;
   const type = contents.querySelector("nav")?.getAttribute("data-book-type") || "";
   const pages: Entry[] = [];
-  const chapters: {title:string; index:number}[] = [];
+  const chapters: EpubHeading[] = [];
+  const indices = new Map<string, number>();
   const sections: {file:string; entries:Entry[]; end:number}[] = [];
   let previousGroup: string | null = null;
-  for (const link of contents.querySelectorAll("nav a")) {
-    const file = link.getAttribute("href")!;
+  // A chapter can span many files. Only the spine metadata allocates pages,
+  // never the links to headings within those pages.
+  for (const link of contents.querySelectorAll("nav [data-items]")) {
+    const file = link.getAttribute("data-file") || link.getAttribute("href")!;
     const group = link.getAttribute("data-chapter") ?? file;
-    const chapter = link.textContent || "";
-    if (group !== previousGroup) chapters.push({title:chapter, index:pages.length});
+    const chapter = link.closest("a")?.textContent || "";
+    if (group !== previousGroup) {
+      const number = link.getAttribute("data-number");
+      const title = number && !chapter.startsWith("Surah ") ? number + ". " + chapter : chapter;
+      chapters.push({title, index:pages.length, children:[]});
+    }
     previousGroup = group;
     // Keep every exported ID at its original offset for existing links and
     // bookmarks. Only the first ID of a translation passage starts a new article.
@@ -208,12 +225,32 @@ export async function openPublication(alias: string, signal: AbortSignal) {
       if (sections.at(-1)?.file !== file || (type !== "hadith" && type !== "trans"))
         sections.push({file, entries:[], end:0});
       const page = {id, chapter, group, index:pages.length, section:sections.length - 1};
+      indices.set(id, page.index);
       const section = sections[page.section];
       if (!passages || passages.has(id)) section.entries.push(page);
       section.end = pages.push(page);
     }
   }
   if (!pages.length) throw Error("This EPUB has no readable pages.");
+  let chapter: EpubHeading | undefined;
+  let sectionHeading: EpubHeading | undefined;
+  let root = 0;
+  for (const link of contents.querySelectorAll("nav a[data-level]")) {
+    const level = link.getAttribute("data-level");
+    if (level === "1") {
+      chapter = chapters[root++];
+      sectionHeading = undefined;
+      continue;
+    }
+    const index = indices.get(link.getAttribute("href")?.split("#")[1] || "");
+    if (index == null) continue;
+    const heading: EpubHeading = {title:link.textContent || "", index,
+      range:link.getAttribute("data-range") || undefined, children:[]};
+    if (level === "2") {
+      sectionHeading = heading;
+      chapter?.children.push(heading);
+    } else if (level === "3") sectionHeading?.children.push(heading);
+  }
   // Decompress only the current XHTML chunk. Long commentary books can contain
   // thousands of chunks, each independently addressable by the contents list.
   let cached: {file:string; document:Promise<Document>} | undefined;
@@ -229,9 +266,9 @@ export async function openPublication(alias: string, signal: AbortSignal) {
     const first = passages[0];
     const flows = [passages.map(p => p.body.outerHTML).join("")];
     if (first.facing) flows.push(first.facing.outerHTML);
-    const rtl = !first.facing && !!first.body.querySelector(':scope > div[dir="rtl"]') &&
-      !first.body.querySelector(':scope > div[dir="ltr"]');
+    const rtl = !first.facing && !!first.body.querySelector(':scope > div[dir="rtl"], .epub-subpassage > div[dir="rtl"]') &&
+      !first.body.querySelector(':scope > div[dir="ltr"], .epub-subpassage > div[dir="ltr"]');
     return {end, entries:passages.map(p => p.entry), flows, rtl};
   }
-  return {pages, chapters, section, title, type};
+  return {pages, indices, chapters, section, title, type};
 }

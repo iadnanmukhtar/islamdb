@@ -54,6 +54,19 @@ export async function sourceRevisions(conn: PoolConnection, ids: number[]) {
   return JSON.stringify(books);
 }
 
+// The index has a projected outline instead of rows in the toc table. Use the
+// same coordinates for its JSON records and the EPUB's links to those records.
+export function indexCoordinates() {
+  const counters = new Map<string | null, number>();
+  const coordinates = new Map<string, number[]>();
+  for (const t of canonicalTopics) {
+    const n = (counters.get(t.parent) ?? 0) + 1;
+    counters.set(t.parent, n);
+    coordinates.set(t.id, [...(coordinates.get(t.parent ?? "") ?? []), n]);
+  }
+  return coordinates;
+}
+
 export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
   const texts = "h.title,h.title_en,h.part,h.part_en,h.chain,h.chain_en,h.body,h.body_en,h.footnote,h.footnote_en,h.gradeText";
   let sql: string;
@@ -74,13 +87,7 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
     args = [book.id, book.id];
   } else if (book.alias === "index") {
     const source = indexSourceRows();
-    const counters = new Map<string | null, number>();
-    const coordinates = new Map<string, number[]>();
-    for (const t of canonicalTopics) {
-      const n = (counters.get(t.parent) ?? 0) + 1;
-      counters.set(t.parent, n);
-      coordinates.set(t.id, [...(coordinates.get(t.parent ?? "") ?? []), n]);
-    }
+    const coordinates = indexCoordinates();
     const raw = conn.connection as unknown as Connection;
     const stream = raw.query(`SELECT s.alias collection,s.number collectionNumber,s.topic, h.id sourceId,
       h.bookId sourceBookId,h.num sourceNumber,${texts}

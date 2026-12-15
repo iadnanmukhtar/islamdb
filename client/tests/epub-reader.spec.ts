@@ -1,3 +1,4 @@
+import { expectPageTurn } from "./page-turn";
 import { expect, test, type Page } from "@playwright/test";
 import JSZip from "jszip";
 
@@ -22,14 +23,73 @@ async function open(page: Page, path: string) {
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true);
 }
 
-test("retry replaces an incomplete download at the same reading position", async ({page}) => {
+test("a missing chapter exits full screen and Retry reopens it at the same position", async ({page}) => {
+  await page.setViewportSize(phone);
   const incomplete = new JSZip();
   incomplete.file("book/nav.xhtml", '<nav><a href="details.xhtml" data-items="details">Book details</a><a href="1.xhtml" data-items="entry-1">Chapter</a></nav>');
+  incomplete.file("book/details.xhtml", '<article id="details"><h1>Bukhari</h1></article>');
   const body = await incomplete.generateAsync({type:"nodebuffer"});
   await page.route("**/books/bukhari/download.epub", r => r.fulfill({body}), {times:1});
-  await page.goto("/epub/bukhari?page=2", {waitUntil:"domcontentloaded"});
+  await open(page, "bukhari");
+  await page.getByRole("button", {name:"Enter full screen"}).click();
+  await page.locator(".reading-dock [rel=next]").click();
+  await expect(page.getByRole("alert")).toContainText("Unable to open");
+  await expect(page.locator(".ux-masthead")).toBeVisible();
   await page.getByRole("button", {name:"Retry",exact:true}).click();
   await expect(page.locator(".epub-folio").first()).toHaveText(/Bukhari 1$/, {timeout:20000});
+});
+
+test("full screen uses one top row and keeps the current spread on native exit", async ({page}) => {
+  await open(page, "bukhari?page=14");
+  const spread = page.locator(".epub-reader > .epub-spread");
+  const oldHeight = (await spread.boundingBox())!.height;
+  const enter = page.getByRole("button", {name:"Enter full screen"});
+  await enter.click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+  await expect(page.locator(".ux-masthead")).toBeHidden();
+  await expect(page.locator(".ux-footer")).toBeHidden();
+  const book = (await spread.boundingBox())!;
+  expect(book.height).toBeGreaterThan(oldHeight);
+  const dock = page.getByRole("navigation", {name:"Reading controls"});
+  await expect(dock.locator("a:visible,button:visible")).toHaveCount(3);
+  for (const control of [dock, page.locator(".epub-toolbar")]) {
+    const box = (await control.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(book.y);
+  }
+  await dock.getByRole("link", {name:"Next page"}).click();
+  const folio = spread.locator(".epub-folio").first();
+  await expect(folio).toHaveText(/Bukhari 15$/);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(enter).toBeFocused();
+  await expect(page.locator(".ux-masthead")).toBeVisible();
+  await expect(folio).toHaveText(/Bukhari 15$/);
+  await expect.poll(async () => (await spread.boundingBox())!.height).toBe(oldHeight);
+});
+
+test("full-screen fallback keeps the text in view and lets Aa and Contents handle Escape first", async ({page}) => {
+  await page.setViewportSize(phone);
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = async () => { throw new Error("Fullscreen unavailable"); };
+  });
+  await open(page, "en-khattab?page=17&leaf=3");
+  const original = page.url();
+  const enter = page.getByRole("button", {name:"Enter full screen"});
+  await enter.click();
+  await expect(page.locator(".ux-masthead")).toBeHidden();
+  await expect.poll(() => Number(new URL(page.url()).searchParams.get("leaf"))).toBeLessThan(3);
+  await page.getByRole("button", {name:"Book text size"}).click();
+  const slider = page.getByRole("slider", {name:"Book text size"});
+  await expect(slider).toBeFocused();
+  expect((await slider.boundingBox())!.y).toBeLessThan(phone.height / 2);
+  await slider.press("Escape");
+  await expect(slider).toBeHidden();
+  await page.getByRole("button", {name:"Contents", exact:true}).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", {name:"Contents"})).toBeHidden();
+  await expect(page.getByRole("button", {name:"Exit full screen"})).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(enter).toBeFocused();
+  await expect(page).toHaveURL(original);
 });
 
 test("the title page opens and the hadith spread uses only visible links and the shared dock", async ({page}) => {
@@ -62,7 +122,8 @@ test("a phone bookmark restores a long entry and the contents dialog owns arrow 
   await expect(page.locator(".epub-sheet")).toHaveCount(1);
   await page.locator(".reading-dock [rel=next]").click();
   await expect(page).toHaveURL(/page=2&leaf=1/);
-  await page.locator(".epub-sheet-tools button").click();
+  const bookmark = page.getByRole("button", {name:/^Bookmark Sahih/});
+  await bookmark.click();
   await page.keyboard.press("ArrowLeft");
   await expect(page).toHaveURL(/page=2$/);
   await page.getByRole("button", {name:"Contents",exact:true}).click();
@@ -72,16 +133,78 @@ test("a phone bookmark restores a long entry and the contents dialog owns arrow 
   await page.getByRole("button", {name:"Bookmarks",exact:true}).click();
   await page.locator(".epub-mark button").first().click();
   await expect(page).toHaveURL(/page=2&leaf=1/);
-  await expect(page.locator(".epub-sheet-tools button")).toHaveAttribute("aria-pressed","true");
+  await expect(bookmark).toHaveAttribute("aria-pressed","true");
 });
 
-test("Quran translations flow by website passage with individual links, invocation and notes", async ({page}) => {
+test("Book details and Contents stay aligned with the title at 70% book size", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("islamdb.epub.text-size", "70"));
+  await page.setViewportSize({width:1290, height:759});
+  await open(page, "riyad?page=7");
+  await expect(page.getByRole("button", {name:"Book text size"})).toContainText("70%");
+  const toolbar = page.locator(".epub-toolbar");
+  const details = toolbar.getByRole("link", {name:"Back to book details"});
+  const contents = toolbar.getByRole("button", {name:"Contents"});
+  const checkRow = async () => {
+    const left = (await details.boundingBox())!;
+    const right = (await contents.boundingBox())!;
+    const title = (await toolbar.getByRole("heading").boundingBox())!;
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+    expect(right.x + right.width).toBeLessThanOrEqual(title.x);
+    for (const control of [left, right])
+      expect(control.y + control.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+  };
+  await checkRow();
+  await page.setViewportSize(phone);
+  await expect(page.locator(".epub-sheet")).toHaveCount(1);
+  await checkRow();
+});
+
+test("Book details returns to the title's own page after turning EPUB pages", async ({page}) => {
+  for (const [alias, destination, viewport] of [
+    ["en-khattab", "/quran/en-khattab", desktop],
+    ["en-easy-tajwid", "/quran/tafsir/easy-tajwid", phone],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    await open(page, alias + "?page=2");
+    const details = page.getByRole("link", {name:"Back to book details"});
+    await expect(details).toHaveAttribute("href", destination);
+    await page.locator(".reading-dock [rel=next]").click();
+    await expect(page).not.toHaveURL(/\?page=2$/);
+    await details.click();
+    await expect(page).toHaveURL(destination);
+    const actions = page.getByRole("navigation", {name:"Book actions"});
+    const epub = actions.getByRole("link", {name:"Read as EPUB"});
+    const start = actions.getByRole("link", {name:"Start reading"});
+    await expect(epub).toHaveAttribute("href", "/epub/" + alias);
+    await expect(epub).toHaveClass(/ux-secondary-action/);
+    await expect(start).toHaveClass(/ux-primary-action/);
+    await page.evaluate(() => document.fonts.ready);
+    const left = (await epub.boundingBox())!, right = (await start.boundingBox())!;
+    expect(left.height).toEqual(right.height);
+    expect(left.y).toEqual(right.y);
+    expect(left.x + left.width).toBeLessThanOrEqual(right.x);
+    expect(right.x + right.width).toBeLessThanOrEqual(viewport.width);
+    if (viewport === phone)
+      expect(left.y + left.height).toBeLessThanOrEqual((await page.locator(".toc-downloads").boundingBox())!.y);
+    await epub.click();
+    await expect(page.locator(".epub-title-page")).toBeVisible();
+  }
+});
+
+test("Quran translations follow the website's passages and titled subpassages", async ({page}) => {
   await open(page, "en-khattab?page=3");
   const first = page.locator(".epub-entry").first();
   await expect(first.locator(".epub-invocation")).toHaveCount(1);
   await expect(first.locator(".epub-basmalah")).toHaveCount(0);
   await expect(first.locator(".epub-source .quran-ayah:not(.epub-invocation)")).toHaveCount(7);
-  await expect(first.locator(".epub-commentary p").last().locator(".epub-verse")).toHaveCount(7);
+  const groups = first.locator(".epub-subpassage");
+  await expect(groups.locator("h4")).toHaveText([
+    "1:1–5 Praise and worship of God alone", "1:6–7 Prayer for guidance on the straight path",
+  ]);
+  await expect(groups.first().locator(".epub-verse")).toHaveText(["1","2","3","4","5"]);
+  await expect(groups.last().locator(".epub-verse")).toHaveText(["6","7"]);
+  await expect(groups.first().locator("aside > sup")).toHaveText("1");
+  await expect(groups.last().locator("aside > sup")).toHaveText("2");
   await expect(first.locator("aside")).toHaveCount(2);
   await first.locator(".footnote-ref").first().hover();
   await expect(page.getByRole("tooltip")).toContainText(/Lord/);
@@ -89,8 +212,13 @@ test("Quran translations flow by website passage with individual links, invocati
   await expect(page.locator(".epub-folio a").first()).toHaveText("2:1–7");
   await expect(first.locator(".epub-basmalah")).toHaveCount(1);
   await expect(first.locator(".epub-passage-title")).toContainText("Guidance");
-  await expect(first.locator(".epub-source")).toHaveCount(1);
-  await expect(first.locator(".epub-commentary p")).toHaveCount(1);
+  await expect(groups.locator("h4")).toHaveText([
+    "2:1–5 Scripture guides those who heed the unseen", "2:6–7 Warnings fail when defiance seals hearts",
+  ]);
+  await expect(groups.last().locator("h4 a")).toHaveAttribute("href", /\/quran\/en-khattab\/2\/1\/2$/);
+  await expect(groups.first().locator(".epub-source .quran-ayah")).toHaveCount(5);
+  await expect(groups.last().locator(".epub-source .quran-ayah")).toHaveCount(2);
+  await expect(groups.locator(".epub-commentary p")).toHaveCount(2);
   await expect(first.locator(".epub-verse")).toHaveText(["1","2","3","4","5","6","7"]);
   await expect(first.locator(".epub-verse").last()).toHaveAttribute("href", /\/quran\/en-khattab\/quran:2:7$/);
   await expect(page.locator(".epub-folio a").first()).toHaveAttribute("href", /\/quran\/en-khattab\/2\/1$/);
@@ -108,23 +236,80 @@ test("Quran translations flow by website passage with individual links, invocati
 
 test("a note and its backlink turn phone pages without scrolling past the book", async ({page}) => {
   await page.setViewportSize(phone);
-  await open(page, "en-khattab?page=10&leaf=2");
+  await open(page, "en-khattab?page=10&leaf=1");
   const marker = page.locator(".epub-entry").first().locator(".footnote-ref").last();
   const note = page.locator((await marker.getAttribute("href"))!);
   await marker.click();
   await expect(note).toBeInViewport();
-  await expect(page).toHaveURL(/leaf=3#/);
+  await expect(page).toHaveURL(/leaf=2#/);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await note.locator(".footnote-backref").click();
   await expect(marker).toBeInViewport();
-  await expect(page).toHaveURL(/leaf=2#/);
+  await expect(page).toHaveURL(/leaf=1#/);
   expect(await page.evaluate(() => scrollY)).toBe(0);
-  const text = page.locator(".epub-text");
-  const size = () => text.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
-  const before = await size();
-  await page.locator(".reading-dock").getByText("A+").click();
-  await expect.poll(size).toBeGreaterThan(before);
   await expect(page.locator(".epub-folio")).toHaveText("2:1–7");
+});
+
+test("Aa fits more text on a phone without resizing the site and remembers the setting across books", async ({page}) => {
+  await page.setViewportSize(phone);
+  await open(page, "en-khattab?page=3");
+  const trigger = page.getByRole("button", {name:"Book text size"});
+  const slider = page.getByRole("slider", {name:"Book text size"});
+  const sizes = () => page.evaluate(() => {
+    const font = (s:string) => parseFloat(getComputedStyle(document.querySelector(s)!).fontSize);
+    return {
+      controls:["html",".epub-toolbar h1",".reading-dock"].map(font),
+      content:[".epub-source",".epub-commentary p",".epub-subpassage h4","aside p"].map(font),
+      width:document.querySelector(".epub-flow")!.scrollWidth,
+    };
+  });
+  const before = await sizes();
+  await trigger.click();
+  await expect(slider).toBeFocused();
+  await expect(slider).toHaveValue("100");
+  for (let i = 0; i < 3; i++) await slider.press("ArrowLeft");
+  await expect(slider).toHaveAttribute("aria-valuetext","85%");
+  await expect(page).toHaveURL(/page=3$/);
+  const after = await sizes();
+  expect(after.controls).toEqual(before.controls);
+  expect(after.width).toBeLessThan(before.width);
+  after.content.forEach((value, i) => expect(value).toBeLessThan(before.content[i]));
+  await slider.press("Escape");
+  await expect(slider).toBeHidden();
+  await open(page, "bukhari?page=14");
+  await expect(trigger).toContainText("85%");
+  await trigger.click();
+  await page.getByRole("button", {name:"Reset to 100%"}).click();
+  await expect(slider).toHaveValue("100");
+  await page.locator(".epub-toolbar h1").click();
+  await expect(slider).toBeHidden();
+  await open(page, "en-khattab?page=3");
+  await expect(trigger).toContainText("100%");
+  expect((await sizes()).content).toEqual(before.content);
+});
+
+test("resizing a continuation follows its text and keeps page turns in browser history", async ({page}) => {
+  await page.setViewportSize(phone);
+  await open(page, "en-khattab?page=17&leaf=3");
+  const trigger = page.getByRole("button", {name:"Book text size"});
+  const slider = page.getByRole("slider", {name:"Book text size"});
+  const original = page.url();
+  const leaf = () => Number(new URL(page.url()).searchParams.get("leaf"));
+  await trigger.click();
+  await expect(slider).toBeFocused();
+  await page.keyboard.press("End");
+  await expect.poll(leaf).toBeGreaterThan(3);
+  await page.keyboard.press("Home");
+  await expect.poll(leaf).toBeLessThan(3);
+  await page.getByRole("button", {name:"Reset to 100%"}).click();
+  await expect(page).toHaveURL(original);
+  await expect(slider).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(leaf).toBe(4);
+  await page.goBack();
+  await expect(page).toHaveURL(original);
 });
 
 test("sharh and history give each language its own page and stack on phones", async ({page}) => {
@@ -149,6 +334,18 @@ test("sharh and history give each language its own page and stack on phones", as
   }
 });
 
+test("Easy Tajwid reads across joining marks from right to left in centered Arabic headings", async ({page}) => {
+  await open(page, "en-easy-tajwid?page=18");
+  const heading = page.locator(".epub-commentary h1").filter({hasText:"⁀"});
+  await expect(heading).toHaveCSS("direction", "rtl");
+  await expect(heading).toHaveCSS("text-align", "center");
+  const [first, last] = await heading.locator("span").evaluateAll(spans => spans.map(s => s.getBoundingClientRect().x));
+  expect(first).toBeGreaterThan(last);
+  const mixed = page.locator(".epub-commentary h2").filter({hasText:"Optional Madd in"});
+  await expect(mixed).toHaveCSS("direction", "ltr");
+  await expect(mixed.locator("span")).toHaveCSS("direction", "rtl");
+});
+
 test("Arabic tafsir starts on the right and continues through the explanation", async ({page}) => {
   await open(page, "iji?page=555");
   await expect(page.locator(".epub-flow")).toHaveAttribute("dir","rtl");
@@ -160,4 +357,27 @@ test("Arabic tafsir starts on the right and continues through the explanation", 
   await expect(page).toHaveURL(/page=555&leaf=2/);
   await page.keyboard.press("ArrowLeft");
   await expect(page).toHaveURL(/page=555$/);
+});
+
+test("EPUB turns from the spine, mirrors Arabic pages and respects reduced motion", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await open(page, "bukhari?page=14");
+  await expect(page.locator("[data-page-turn]")).toHaveCount(0);
+  await page.locator('.reading-dock [rel="next"]').click();
+  await expectPageTurn(page, "left");
+  await expect(page).toHaveURL(/page=16$/);
+  await page.keyboard.press("ArrowLeft");
+  await expectPageTurn(page, "right");
+  await expect(page).toHaveURL(/page=14$/);
+  await open(page, "iji?page=555");
+  await page.keyboard.press("ArrowRight");
+  await expectPageTurn(page, "right");
+  await page.setViewportSize(phone);
+  await open(page, "bukhari?page=2");
+  await page.keyboard.press("ArrowRight");
+  await expectPageTurn(page, "left", true);
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(/page=2$/);
+  await expect(page.locator("[data-page-turn]")).toHaveCount(0);
 });

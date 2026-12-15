@@ -4,7 +4,7 @@ import { inlineArabicHtml, installInlineArabic } from "../../../shared/markdown-
 import { installHistoryMarkdown } from "../../../shared/history-markdown.js";
 import { shareVerseText, verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
 import tafsir from "../quran/services/Tafsir.js";
-import type { EpubEntry, EpubParent, EpubSources } from "./epub-sources.js";
+import type { EpubEntry, EpubParent, EpubPassage, EpubSources } from "./epub-sources.js";
 
 const markdown = new MarkdownIt({xhtmlOut: true}).use(footnotes);
 installInlineArabic(markdown);
@@ -113,17 +113,17 @@ export function description(value: string) {
 
 type Language = "ar" | "en" | "ur";
 type Verse = {row: EpubEntry; id:string; href:string};
-type Context = {
+export type EpubEntryContext = {
   type: string; id: string; ref: string; href: string; reference: string;
   languages: Set<string>; opening?: string; parent?: EpubParent; sources?: EpubSources;
-  translation?: Verse[]; passageTitle?: string;
+  translation?: TranslationGroup[]; passage?: EpubPassage;
 };
 
 function language(lang: Language) {
   return `lang="${lang}" xml:lang="${lang}" dir="${lang === "en" ? "ltr" : "rtl"}"`;
 }
 
-function surahOpening(surah: number, title: string, context: Context) {
+function surahOpening(surah: number, title: string, context: EpubEntryContext) {
   const heading = title === "Surah " + surah ? title : surah + ". " + title;
   let html = "<h3>" + xml(heading) + "</h3>";
   if (surah !== 1 && surah !== 9) {
@@ -142,11 +142,16 @@ function surahOpening(surah: number, title: string, context: Context) {
   return '<div class="epub-opening">' + html + "</div>";
 }
 
-function quranSource(row: EpubEntry, context: Context) {
+export function quranRange(surah:number, first:number, last:number) {
+  // The opening invocation belongs to the first group, outside its numbered range.
+  const from = first === 0 && last > 0 ? 1 : first;
+  return {from, ref:surah + ":" + from + (last !== from ? "–" + last : "")};
+}
+
+function quranSource(row: EpubEntry, context: EpubEntryContext, to = Number(row.ayahTo)) {
   const verses = context.sources?.verses;
   if (!verses) return "";
   const passage: string[] = [];
-  const to = Number(context.translation?.at(-1)?.row.ayahTo ?? row.ayahTo);
   for (let n = Number(row.ayahFrom); n <= to; n++) {
     const verse = verses.get(row.surah + ":" + n);
     // Never display a partial passage as the whole range.
@@ -170,19 +175,48 @@ function sourceHadith(parent: EpubParent, lang: Language, prefix: string) {
 
 const languagesInOrder = ["ar", "en", "ur"] as const;
 
+type TranslationGroup = {verses: Verse[]; heading?: EpubPassage["children"][number]};
+
+// Only split on a complete partition of the exported rows. A missing heading,
+// overlap or translation spanning a boundary must never drop or repeat text.
+export function translationGroups(verses: Verse[], passage?: EpubPassage): TranslationGroup[] {
+  const groups: TranslationGroup[] = [];
+  let offset = 0;
+  for (const heading of passage?.children || []) {
+    if (verses[offset]?.row.ayahFrom !== heading.first) return [{verses}];
+    const start = offset;
+    while (offset < verses.length && verses[offset].row.ayahTo <= heading.last) offset++;
+    if (offset === start || verses[offset - 1].row.ayahTo !== heading.last) return [{verses}];
+    groups.push({heading, verses:verses.slice(start, offset)});
+  }
+  return offset === verses.length ? groups : [{verses}];
+}
+
+function renderTranslation(translation: TranslationGroup[], context: EpubEntryContext) {
+  const notes = {count:0};
+  return translation.map(({heading, verses}) => {
+    const first = verses[0].row, last = verses[verses.length - 1].row;
+    const body = quranSource(first, context, last.ayahTo) + translationText(verses, context.languages, notes);
+    if (!heading) return body;
+    const {ref} = quranRange(first.surah, heading.first, heading.last);
+    const href = context.href + "/" + heading.number;
+    return `<section class="epub-subpassage"><h4><a href="${xml(href)}">${xml(ref)}</a> ${xml(heading.title)}</h4>${body}</section>`;
+  }).join("");
+}
+
 // The translator can restart the same footnote label in every ayah. Parse each
-// independently, join adjacent paragraphs, and move all notes below the passage.
-function translationText(verses: Verse[], languages: Set<string>) {
+// independently, join adjacent paragraphs and number notes across the parent.
+function translationText(verses: Verse[], languages: Set<string>, counter: {count:number}) {
   const anchors = new Set(verses.map(v => v.id));
   let html = "";
   for (const lang of languagesInOrder) {
     const suffix = lang === "ar" ? "" : "_" + lang;
-    let prose = "", notes = "", noteOffset = 0, paragraph = false;
+    let prose = "", notes = "", paragraph = false;
     for (const {row, id, href} of verses) {
       const text = row["text" + suffix] || "";
       const footnote = row["footnotes" + suffix];
       if (!text && !footnote) continue;
-      const env = {prefix:id + "-" + lang, arabic:lang === "ar", noteOffset};
+      const env = {prefix:id + "-" + lang, arabic:lang === "ar", noteOffset:counter.count};
       const source = passageMarkdown(text.replace(invalidXml, ""), footnote ? [footnote] : [], env.arabic);
       const tokens = markdown.parse(source, env);
       const noteStart = tokens.findIndex(t => t.type === "footnote_block_open");
@@ -204,7 +238,7 @@ function translationText(verses: Verse[], languages: Set<string>) {
       if (paragraph && last) last.hidden = true;
       prose += markdown.renderer.render(tokens, markdown.options, env);
       notes += markdown.renderer.render(tail, markdown.options, env);
-      noteOffset += tail.filter(t => t.type === "footnote_open").length;
+      counter.count += tail.filter(t => t.type === "footnote_open").length;
     }
     if (!prose) continue;
     if (paragraph) prose += "</p>";
@@ -217,16 +251,16 @@ function translationText(verses: Verse[], languages: Set<string>) {
 }
 
 const fieldNames = ["title", "part", "chain", "body", "text"];
-export function renderEntry(row: EpubEntry, context: Context) {
+export function renderEntry(row: EpubEntry, context: EpubEntryContext) {
   const {id, type, ref, href, reference, parent, opening, languages} = context;
   let html = `<article id="${xml(id)}" data-ref="${xml(ref)}" class="epub-${xml(type)}"`;
   if (row.page_num != null) html += ` data-page="${xml(row.page_num)}"`;
   if (parent) html += ` data-parent="${xml(parent.name_en || parent.name)}" data-parent-ar="${xml(parent.name)}"`;
   html += `><h2><a href="${xml(href)}">${xml(reference)}</a></h2>`;
   if (opening) html += surahOpening(Number(row.surah), opening, context);
-  if (context.passageTitle) html += `<h3 class="epub-passage-title">${xml(context.passageTitle)}</h3>`;
+  if (context.passage?.title) html += `<h3 class="epub-passage-title">${xml(context.passage.title)}</h3>`;
+  if (context.translation) return html + renderTranslation(context.translation, context) + "</article>";
   if (row.surah) html += quranSource(row, context);
-  if (context.translation) return html + translationText(context.translation, languages) + "</article>";
 
   for (const lang of languagesInOrder) {
     const suffix = lang === "ar" ? "" : "_" + lang;

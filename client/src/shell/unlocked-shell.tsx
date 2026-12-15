@@ -12,6 +12,7 @@ import { GoogleHeader } from "../features/account/google-header";
 import { createSunnahReminder } from "../features/hadith/sunnah-reminder";
 import { SearchModal } from "../features/search/search-modal";
 import { useBookPagination } from "../features/reader/book-pagination";
+import { createReadingTextSize, ReadingTextSize } from "./reading-text-size";
 import { QuranNavigationDrawer } from "../features/quran/quran-navigation-drawer";
 import { BookCollectionNav } from "../features/library/book-collection-nav";
 import { activeCollection } from "../features/library/collections";
@@ -47,9 +48,8 @@ export function Shell() {
     brand = () =>
       blogArticle() ? masthead().articleTitle : site().name;
   const sunnah = createSunnahReminder();
-  const [searchLabel, setSearchLabel] = createSignal(""),
-    [size, setSize] = createSignal(18),
-    [chapterPercent, setChapterPercent] = createSignal(100);
+  const [searchLabel, setSearchLabel] = createSignal("");
+  const textSize = createReadingTextSize();
   const [modifier,setModifier] = createSignal("⌘");
   createEffect(() => {
     const url = new URL(loc.pathname + loc.search, "http://localhost");
@@ -71,10 +71,6 @@ export function Shell() {
   onMount(() => {
     setModifier(/mac|iphone|ipad|ipod/i.test(navigator.platform) ? "⌘" : "Ctrl");
     chooseScript(browserStorage("localStorage")?.getItem("unlocked-script") || "body");
-    const scale = Number(browserStorage("localStorage")?.getItem("hadithdb_content_font_size"));
-    if (scale >= .85 && scale <= 1.25) applyChapterPercent(Math.round(scale * 100));
-    const n = Number(browserStorage("localStorage")?.getItem("unlocked-text-size"));
-    if (n >= 14 && n <= 24) resize(n);
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -90,12 +86,6 @@ export function Shell() {
     window.addEventListener("keydown", key);
     onCleanup(() => window.removeEventListener("keydown", key));
   });
-  function resize(n: number) {
-    n = Math.min(24, Math.max(14, n));
-    setSize(n);
-    document.documentElement.style.fontSize = n + "px";
-    browserStorage("localStorage")?.setItem("unlocked-text-size", String(n));
-  }
   const audio = useQuranAudio();
   const pagination = useBookPagination();
   const modeHref = useQuranModeHref();
@@ -105,20 +95,9 @@ export function Shell() {
       return readerHref(modeHref(label === "Study by ayah" ? "Study" : label, url));
     return readerHref(url);
   }
-  const chapterReader = () => !!pagination?.page()?.chapterReader;
-  function applyChapterPercent(percent: number) {
-    setChapterPercent(percent);
-    document.documentElement.style.setProperty("--chapter-font-scale", String(percent / 100));
-  }
-  function changeTextSize(delta: -1 | 0 | 1) {
-    if (!chapterReader()) return resize(delta ? size() + delta : 18);
-    const percent = delta ? Math.max(85, Math.min(125, chapterPercent() + delta * 5)) : 100;
-    applyChapterPercent(percent);
-    if (percent === 100) browserStorage("localStorage")?.removeItem("hadithdb_content_font_size");
-    else browserStorage("localStorage")?.setItem("hadithdb_content_font_size", String(percent / 100));
-  }
   function pageControl(direction: -1 | 1) {
     const prev = direction === -1;
+    const relation = prev ? "prev" : "next";
     const label = prev ? "Previous page" : "Next page";
     const icon = () => <Icon name={prev ? "chevron-left" : "chevron-right"} />;
     const href = () =>
@@ -140,7 +119,7 @@ export function Shell() {
         <Show
           when={href()}
           fallback={
-            <button aria-label={label} disabled>
+            <button aria-label={label} data-paging={relation} disabled>
               {icon()}
             </button>
           }
@@ -149,7 +128,8 @@ export function Shell() {
             <a
               aria-label={label}
               title={title()}
-              rel={prev ? "prev" : "next"}
+              rel={relation}
+              data-paging={relation}
               href={url()}
               onClick={(e) => {
                 if (
@@ -315,7 +295,7 @@ export function Shell() {
       </nav>
       <SearchModal bind={open => {openSearch=open;}} onLabel={setSearchLabel}/>
       <sunnah.Dialog />
-      <Show when={!audio.scope()} fallback={<QuranAudioDock/>}><nav class="reading-dock" classList={{ "chapter-reading-dock": chapterReader() }} aria-label="Reading controls">
+      <Show when={!audio.scope()} fallback={<QuranAudioDock/>}><nav class="reading-dock" aria-label="Reading controls">
         <button aria-label={dock().back} onClick={() => history.back()}>
           <Icon name="arrow-left-short" />
         </button>
@@ -325,25 +305,7 @@ export function Shell() {
         <a href={readerHref("/community")} aria-label={dock().community}>
           <Icon name="people" />
         </a>
-        <button
-          aria-label={dock().smaller}
-          title={dock().smaller}
-          disabled={chapterReader() && chapterPercent() === 85}
-          onClick={() => changeTextSize(-1)}
-        >
-          A-
-        </button>
-        <button aria-label={dock().reset} title={dock().reset} disabled={chapterReader() && chapterPercent() === 100} onClick={() => changeTextSize(0)}>
-          <Icon name="arrow-counterclockwise" />
-        </button>
-        <button
-          aria-label={dock().larger}
-          title={dock().larger}
-          disabled={chapterReader() && chapterPercent() === 125}
-          onClick={() => changeTextSize(1)}
-        >
-          A+
-        </button>
+        <ReadingTextSize setting={textSize()} labels={dock()} />
         {pageControl(-1)}
         {pageControl(1)}
       </nav></Show>

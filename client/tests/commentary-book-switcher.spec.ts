@@ -1,13 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
 });
 
+async function openReader(page: Page, path: string) {
+  await page.goto(path);
+  // The server-rendered summary can open before the reader attaches its filter handlers.
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+}
+
 for (const width of [390, 1440]) {
   test(`switching Sharḥ keeps the trigger pinned below Headings at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 850});
-    await page.goto("/sharh/bukhari-ibnhajar/bukhari:1");
+    await openReader(page, "/sharh/bukhari-ibnhajar/bukhari:1");
     const trigger = page.locator(".commentary-book-switcher summary");
     for (const [alias, title] of [["bukhari-ayni", "ʿUmdat al-Qārī"], ["bukhari-ibnhajar", "Fatḥ al-Bārī"]]) {
       await trigger.click();
@@ -26,7 +32,7 @@ for (const width of [390, 1440]) {
 
   test(`Tafsir search switches either language from the floating picker at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 850});
-    await page.goto("/quran/tafsir/mokhtasar/quran:2:143");
+    await openReader(page, "/quran/tafsir/mokhtasar/quran:2:143");
     const picker = page.locator(".commentary-book-switcher");
     for (const [alias, title] of [["tabari", "Tabari"], ["mokhtasar", "Mokhtasar"]]) {
       await page.evaluate(() => scrollTo({top: 1100, behavior: "instant"}));
@@ -41,7 +47,7 @@ for (const width of [390, 1440]) {
   test(`floating switcher stays reachable on both reading surfaces at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height:850});
     for (const path of ["/sharh/bukhari-ibnhajar/bukhari:1","/quran/tafsir/jalalayn/quran:2:255"]) {
-      await page.goto(path);
+      await openReader(page, path);
       const picker = page.locator(".commentary-book-switcher details");
       const trigger = picker.locator("summary");
       await expect(trigger).toBeVisible();
@@ -66,7 +72,7 @@ for (const width of [390, 1440]) {
 }
 
 test("the single floating Sharḥ switcher follows the active numbered passage", async ({page}) => {
-  await page.goto("/sharh/bukhari-ibnhajar/bukhari:1");
+  await openReader(page, "/sharh/bukhari-ibnhajar/bukhari:1");
   await page.locator(".sharh-commentary").first().scrollIntoViewIfNeeded();
   await page.evaluate(() => scrollTo(0,document.documentElement.scrollHeight));
   const second = page.locator('[data-passage-url$="bukhari:2"]');
@@ -81,7 +87,7 @@ test("the single floating Sharḥ switcher follows the active numbered passage",
   await expect(page).toHaveURL(/bukhari-ayni\/bukhari:2$/);
   await page.goBack();
   await expect(page).toHaveURL(/bukhari-ibnhajar\/bukhari:2$/);
-  await page.goto("/sharh/mukhtar/heading/3271");
+  await openReader(page, "/sharh/mukhtar/heading/3271");
   await picker.locator("summary").click();
   await expect(picker.locator("a")).toHaveCount(2);
   await expect(picker.locator('a[href="/sharh/riyad-ibnallan/heading/1700"]')).toBeVisible();
@@ -91,14 +97,14 @@ test("the Tafsir switcher retains the focused ayah across grouped entries and ho
   await page.addInitScript(() => localStorage.setItem("islamdb-reader-preferences",JSON.stringify({
     tafsirs:{disabledAliases:["jalalayn","ibn-kathir"]},
   })));
-  await page.goto("/quran/tafsir/ibn-kathir/quran:114:2");
+  await openReader(page, "/quran/tafsir/ibn-kathir/quran:114:2");
   await expect(page).toHaveURL(/114:1-6\?ayah=114%3A2/);
   const picker = page.locator(".commentary-book-switcher");
   await picker.locator("summary").click();
   await expect(picker.locator("a[aria-current]")).toContainText("Ibn Kathir");
   await expect(picker.getByText("Jalalayn",{exact:true})).toHaveCount(0);
   await expect(picker.locator("a").first()).toHaveText("Mokhtasar");
-  await picker.getByRole("button",{name:/switch to Arabic-only/}).click();
+  await picker.getByRole("button",{name:"Arabic", exact:true}).click();
   await expect(picker.locator("a").first()).toContainText("Abu Hayyan");
   await picker.getByRole("searchbox").fill("الطبري");
   const tabari = picker.locator('a[href="/quran/tafsir/tabari/quran:114:2"]');
@@ -109,12 +115,79 @@ test("the Tafsir switcher retains the focused ayah across grouped entries and ho
   await expect(page).toHaveURL(/ibn-kathir\/quran:114:1-6\?ayah=114%3A2/);
 });
 
+test.describe("Mushaf tafsir picker", () => {
+  test.use({viewport:{width:390, height:844}, hasTouch:true, isMobile:true});
+
+  async function openTafsir(page: Page) {
+    await openReader(page, "/quran/page/2");
+    await page.evaluate(() => document.fonts.ready);
+    await page.getByLabel("More actions for Quran 2:2", {exact:true}).tap();
+    await page.getByRole("menuitem", {name:"Tafsir", exact:true}).tap();
+    const dialog = page.getByRole("dialog", {name:"Tafsir of Quran 2:2"});
+    const picker = dialog.locator(".book-switch-picker");
+    return {
+      dialog, picker, summary:picker.locator("summary"),
+      english:picker.getByRole("button", {name:"English", exact:true}),
+      arabic:picker.getByRole("button", {name:"Arabic", exact:true}),
+    };
+  }
+
+  test("tapping a book or changing language keeps the same ayah open", async ({page}) => {
+    const {dialog, picker, summary, english, arabic} = await openTafsir(page);
+    const text = dialog.locator('.tafsir-commentary [lang="en"]').first();
+    await expect(text).toBeVisible();
+    await summary.tap();
+    // Reproduce WebKit's intermediate focus change even when this test runs in Chrome.
+    await dialog.focus();
+    await expect(english).toHaveAttribute("aria-pressed", "true");
+    await picker.getByRole("link", {name:/Ibn Kathir/}).tap();
+    await expect(summary).toContainText("Ibn Kathir");
+    await summary.tap();
+    await arabic.tap();
+    await expect(arabic).toHaveAttribute("aria-pressed", "true");
+    await picker.getByRole("link", {name:/^Tabari/}).tap();
+    await expect(summary).toContainText("Tabari");
+    await expect(text).toBeHidden();
+    await expect(dialog.locator('.tafsir-commentary [lang="ar"]').first()).toBeVisible();
+    await expect(dialog.getByLabel("Open full page")).toHaveAttribute("href", "/quran/tafsir/tabari/quran:2:2");
+    await summary.tap();
+    await english.tap();
+    await picker.getByRole("link", {name:/Mokhtasar/}).tap();
+    await expect(summary).toContainText("Mokhtasar");
+    await expect(text).toBeVisible();
+    await expect(picker).not.toHaveAttribute("open", "");
+    await expect(page).toHaveURL(/\/quran\/page\/2$/);
+  });
+
+  test("the last tafsir is reachable even when the current book has no text", async ({page}) => {
+    await page.route("**/api/v1/pages/quran/tafsir/mokhtasar/quran:2:2", route => route.fulfill({json:{items:[]}}));
+    const {dialog, picker, summary, arabic} = await openTafsir(page);
+    await expect(dialog.getByText("No tafsir text is available for this ayah.")).toBeVisible();
+    await summary.tap();
+    await arabic.tap();
+    const last = picker.getByRole("link").last();
+    const title = await last.innerText();
+    await last.scrollIntoViewIfNeeded();
+    await expect(arabic).toBeInViewport();
+    await expect(dialog).toHaveJSProperty("scrollTop", 0);
+    await last.tap();
+    await expect(summary).toContainText(title);
+    await summary.tap();
+    await picker.getByRole("searchbox").press("Escape");
+    await expect(summary).toBeFocused();
+    await expect(picker).not.toHaveAttribute("open", "");
+    await summary.tap();
+    await dialog.getByRole("heading").tap();
+    await expect(picker).not.toHaveAttribute("open", "");
+  });
+});
+
 test("Tafsir book choices can recover after the catalog fails during entry", async ({page}) => {
   let attempts = 0;
   await page.route("**/api/v1/catalog/tafsir", route => ++attempts === 1
     ? route.fulfill({status:503, json:{error:"Unavailable"}})
     : route.continue());
-  await page.goto("/quran:2:255");
+  await openReader(page, "/quran:2:255");
   await page.getByLabel("More actions for Quran 2:255",{exact:true}).click();
   await page.getByRole("menuitem",{name:"Tafsir"}).click();
   await page.getByRole("button",{name:"Retry loading tafsir books"}).click();

@@ -950,8 +950,11 @@ async function applyEdit(
             await invalidateQuranMushafHeadingPageCaches(invalidatedHeading);
           }
           VirtualHadithSnapshot.queueHeading(tocHeadingId);
-        } else if (["passageRange", "sectionAdd", "sectionDelete", "subsectionPromote", "sectionDemote", "surahReindex"].includes(col)) {
-          // These change the passage boundaries embedded in translation EPUBs
+        } else if ([
+          "passageRange", "sectionAdd", "sectionDelete", "sectionDemote", "surahReindex",
+          "subsectionAdd", "subsectionRange", "subsectionDelete", "subsectionPromote", "subsectionMerge",
+        ].includes(col)) {
+          // These change the passage or subsection boundaries in translation EPUBs
           // and bypass the normal heading revision update above.
           await Books.touchBookContentLastmodById(0);
         }

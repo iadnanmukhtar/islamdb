@@ -13,6 +13,9 @@ import {
 import type { createLocationBookmarks } from "../account/location-bookmark";
 import { json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
+import { createPageTurn } from "../reader/page-turn";
+import { attachPageTurnGestures } from "../reader/page-turn-gestures";
+import { enterReaderFullscreen } from "../reader/reader-fullscreen";
 import { loadDrawerNavigation } from "./quran-navigation-data";
 import { MushafPage } from "./mushaf-practice";
 import { followMushafAudio } from "./mushaf-audio-page";
@@ -33,7 +36,12 @@ export function MushafBook(p: {
   createEffect(() => p.onPage(page()));
   const first = () => (page() % 2 ? page() : page() - 1);
   const [navigation] = createResource(loadDrawerNavigation);
+  const motion = createPageTurn();
+  let paper: HTMLDivElement;
+  let displayed = 0;
   const [spread, { refetch }] = createResource(first, async (start) => {
+    if (displayed && displayed !== start) motion.begin(paper, start > displayed);
+    else motion.cancel();
     try {
       return {
         pages: (await json(
@@ -47,12 +55,15 @@ export function MushafBook(p: {
   });
   createEffect(() => p.onSheet(spread()?.pages.find(sheet => Number(sheet.page) === page())));
   onCleanup(() => p.onSheet(undefined));
-  // Compare completed spreads so rapid navigation turns from the page on screen.
-  const displayed = createMemo((previous: { first: number; direction: number }) => {
-    const start = Number(spread.latest?.pages[0]?.page);
-    if (!start || start === previous.first) return previous;
-    return { first: start, direction: previous.first ? Math.sign(start - previous.first) : 0 };
-  }, { first: 0, direction: 0 });
+  createEffect(() => {
+    if (spread.loading) return;
+    displayed = Number(spread.latest?.pages[0]?.page) || 0;
+    if (!displayed) return motion.cancel();
+    // Suspense reattaches the spread after its page components have rendered.
+    const frame = requestAnimationFrame(() => motion.finish(paper));
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
+  onCleanup(motion.cancel);
   const spreadWords = createMemo(() => spread.latest?.pages.flatMap(row => row.words) ?? []);
   const [match, setMatch] = createSignal<{ page: number; ref: string }>();
   followMushafAudio(audio.currentRef, () => spread.latest?.pages ?? [], (n, key) => {
@@ -67,7 +78,6 @@ export function MushafBook(p: {
     return "Page " + preview() + (juz ? " · Juz " + juz.num : "");
   };
   let dialog!: HTMLDialogElement,
-    owned = false,
     disposed = false;
   function select(n: number, ref?: string) {
     if (n < 1 || n > 604) return;
@@ -82,7 +92,7 @@ export function MushafBook(p: {
   const turn = (delta: number) => select(first() + delta);
   onMount(() => {
     const showDialog = () => {
-      if (!disposed && dialog.isConnected && !dialog.open) dialog.showModal();
+      if (dialog.isConnected && !dialog.open) dialog.showModal();
     };
     const rail = document.querySelector<HTMLElement>("#quran-navigation-rail");
     const home = document.createComment("Quran navigation");
@@ -124,45 +134,24 @@ export function MushafBook(p: {
     const resize = () => {
       if (phone.matches) dialog.close();
     };
-    const fullscreen = () => {
-      if (owned && !document.fullscreenElement && dialog.open) dialog.close();
-    };
     phone.addEventListener("change", resize);
-    document.addEventListener("fullscreenchange", fullscreen);
-    if (
-      !document.fullscreenElement &&
-      document.documentElement.requestFullscreen
-    )
-      document.documentElement
-        .requestFullscreen()
-        .then(() => {
-          owned = true;
-          if (disposed && document.fullscreenElement)
-            void document.exitFullscreen().catch(() => {});
-        })
-        .catch(() => {})
-        .finally(showDialog);
-    else queueMicrotask(showDialog);
+    const leaveFullscreen = enterReaderFullscreen(() => dialog.close(), showDialog);
     onCleanup(() => {
       disposed = true;
       audio.stop();
       rail?.removeEventListener("click", jump);
       if (rail) home.replaceWith(rail);
       phone.removeEventListener("change", resize);
-      document.removeEventListener("fullscreenchange", fullscreen);
-      if (owned && document.fullscreenElement)
-        void document.exitFullscreen().catch(() => {});
+      leaveFullscreen();
     });
   });
   function close() {
     p.close(page(), reference());
   }
-  let startX = 0,
-    startY = 0,
-    suppress = false,
-    lastWheel = 0,
-    wheelDistance = 0,
-    wheelTurned = false;
+  function mountPaper(element: HTMLDivElement) {
+    paper = element;
+    onCleanup(attachPageTurnGestures(element, direction => turn(2 * direction), () => true));
+  }
   return (
     <dialog
       ref={dialog}
@@ -236,55 +225,13 @@ export function MushafBook(p: {
           <FeedbackMessage error message={spread.latest?.error} retry={() => refetch()} />
           <div
             class="facing-pages quran-mushaf-spread"
-            data-mushaf-turn={displayed().direction}
+            ref={mountPaper}
             dir="rtl"
             style={{
               "--mushaf-rows": Math.max(
                 1,
                 ...(spread.latest?.pages || []).map((row) => row.lines.length),
               ),
-            }}
-            onPointerDown={(e) => {
-              startX = e.clientX;
-              startY = e.clientY;
-              suppress = false;
-            }}
-            onPointerUp={(e) => {
-              const dx = e.clientX - startX;
-              if (
-                Math.abs(dx) > 36 &&
-                Math.abs(dx) > 1.25 * Math.abs(e.clientY - startY)
-              ) {
-                suppress = true;
-                turn(dx > 0 ? 2 : -2);
-              }
-            }}
-            ref={(el) =>
-              el.addEventListener(
-                "click",
-                (e) => {
-                  if (suppress) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    suppress = false;
-                  }
-                },
-                true,
-              )
-            }
-            onWheel={(e) => {
-              if (e.ctrlKey || Math.abs(e.deltaX) <= 1.25 * Math.abs(e.deltaY))
-                return;
-              if (e.timeStamp - lastWheel > 180) {
-                wheelDistance = 0;
-                wheelTurned = false;
-              }
-              lastWheel = e.timeStamp;
-              wheelDistance += e.deltaX * (e.deltaMode === 1 ? 16 : 1);
-              if (!wheelTurned && Math.abs(wheelDistance) > 45) {
-                wheelTurned = true;
-                turn(wheelDistance < 0 ? 2 : -2);
-              }
             }}
           >
             <For each={spread.latest?.pages}>

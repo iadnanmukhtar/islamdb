@@ -34,8 +34,9 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
     },
     query: async (sql: string, args: number[][]) => {
       if (sql.includes("GET_LOCK")) return [[{acquired:1}]];
+      if (sql.includes("membership")) return [[]];
       if (sql.includes("content_lastmod")) return [args[0].map(id => ({id,revision:source.revision}))];
-      if (sql.includes("FROM toc")) return [sql.includes("level=2") ? source.passages : source.headings];
+      if (sql.includes("FROM toc")) return [sql.includes("level IN (2,3)") ? source.passages : source.headings];
       if (sql.includes("FROM hadiths WHERE bookId=0")) {
         source.quranReads++;
         return [source.verses];
@@ -64,7 +65,7 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
   async function get(format: "json" | "epub") {
     const {file, digest, edition} = await bookDownload(owner.alias, format);
     try {
-      assert.equal(edition, format === "epub" ? "reader7" : "json");
+      assert.equal(edition, format === "json" ? "json" : "reader9");
       return {digest, inode:(await file.stat()).ino, data:await file.readFile()};
     } finally { await file.close(); }
   }
@@ -74,6 +75,13 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
     const chapter = (n = 1) => load(zip.readAsText("book/" + n + ".xhtml"), {xmlMode:true});
     const nav = load(zip.readAsText("book/nav.xhtml"), {xmlMode:true});
     assert.equal(nav("nav").attr("data-book-type"), type);
+    const ids = nav("[data-items]").toArray().flatMap(node => nav(node).attr("data-items")!.split(" "));
+    assert.equal(new Set(ids).size, ids.length, "each page has its own anchor");
+    for (const node of nav("nav a[data-level]:not([data-items])").toArray()) {
+      const [file, anchor] = nav(node).attr("href")!.split("#");
+      assert.ok(ids.includes(anchor));
+      assert.equal(chapter(parseInt(file))("#" + anchor).length, 1);
+    }
     return {...result, zip, chapter, nav};
   }
   return {source, owner, get, epub};
@@ -125,6 +133,48 @@ test("book files survive revalidation, share cold work and follow virtual source
   records.shift();
   owner.revision = "3";
   assert.deepEqual(JSON.parse((await get("json")).data.toString()).entries.map((r:{id:number}) => r.id), [2]);
+});
+
+test("one chapter can span XHTML files, with each section linked once and the original page order intact", async t => {
+  const {source, owner, epub, get} = await fixture(t, "hadith", [
+    {id:6, h1:"0.01", h2:"1.00", body_en:"Long chapter. ".repeat(9500)},
+    {id:7, h1:"0.01", h2:"1.00", h3:"1.50", body_en:"Subsection"},
+    {id:8, h1:"0.01", h2:"1.00", h3:"1.50", body_en:"More"},
+    {id:9, h1:"0.01", h2:"2.00", body_en:"Section two"},
+  ]);
+  source.headings = [
+    {level:1, h1:"0.01", title_en:"A chapter"},
+    {level:2, h1:"0.01", h2:1, title_en:"First & foremost"},
+    {level:3, h1:"0.01", h2:1, h3:"1.50", title:"عنوان"},
+    {level:2, h1:"0.01", h2:2, title_en:"Section"},
+    {level:2, h1:"0.01", h2:3, title_en:"No entries"},
+  ];
+  const {nav, zip, digest} = await epub();
+  const json = await get("json");
+  assert.deepEqual(nav("nav a").map((_,a) => nav(a).text()).get(),
+    ["Book details", "A chapter", "First & foremost", "عنوان", "Section 2"]);
+  assert.equal(nav("nav > ol > li > ol > li > a").first().attr("href"), "1.xhtml#entry-6");
+  assert.equal(nav("nav > ol > li > ol > li > ol > li > a").attr("href"), "2.xhtml#entry-7");
+  assert.equal(nav("a[data-chapter] [data-file='2.xhtml']").attr("data-items"), "entry-7 entry-8 entry-9");
+  assert.equal(nav("a[data-level='2']").last().attr("href"), "2.xhtml#entry-9");
+  assert.equal(load(zip.readAsText("book/content.opf"), {xmlMode:true})("spine itemref").length, 3);
+  owner.revision = "2";
+  source.headings[1].title_en = "Revised section";
+  const revised = await epub();
+  assert.notEqual(revised.digest, digest, "heading-only edits refresh the EPUB");
+  assert.equal(revised.nav("[data-level='2']").first().text(), "Revised section");
+  assert.equal((await get("json")).inode, json.inode);
+});
+
+test("index headings share the canonical coordinates and use distinct source anchors", async t => {
+  const {epub} = await fixture(t, "hadith", [
+    {topic:"belief", sourceId:815, body_en:"First"},
+    {topic:"hypocrisy", sourceId:456, body_en:"Second"},
+  ], "index");
+  const {nav} = await epub();
+  assert.equal(nav("a[data-chapter]").attr("data-items"), "entry-815 entry-456");
+  assert.equal(nav("[data-level='2']").text(), "Faith and its branches");
+  assert.equal(nav("[data-level='3']").text(), "Disbelief and hypocrisy");
 });
 
 test("translation EPUBs use the edition's basmalah and keep the Quran source out of JSON", async t => {
@@ -211,6 +261,86 @@ test("translation EPUBs follow Quran passages while retaining ayah anchors, tran
   assert.match(next('[lang="ur"] .epub-commentary').text(), /ایک.*دو/);
 });
 
+test("Quran subsections pair Arabic and translation under each title while keeping the parent and all anchors", async t => {
+  const entries = Array.from({length:8}, (_, n) => ({
+    id:n + 1, surah:1, ayahFrom:n, ayahTo:n, text_en:n ? "Verse " + n : "Invocation",
+    ...([2,7].includes(n) ? {text_en:"Verse " + n + "[^1]", footnotes_en:"[^1]: Note on " + n} : {}),
+  }));
+  const {source, get, epub} = await fixture(t, "trans", entries, "en-khattab");
+  source.verses = entries.map(r => ({num:"1:" + r.ayahFrom, body:"نص"}));
+  const parent = {h1:"1.00", h2:"1.00", level:2, start:"1:0", end:"1:7", title_en:"The straight path"};
+  source.passages = [
+    parent,
+    {...parent, level:3, h3:"1.00", end:"1:5", title_en:"Praise & worship"},
+    {...parent, level:3, h3:"2.00", start:"1:6", title_en:"Prayer for guidance"},
+  ];
+  const json = await get("json");
+  const {chapter, nav, digest} = await epub();
+  const $ = chapter();
+  assert.equal(nav('[data-chapter="1"]').attr("data-passages"), "entry-1");
+  assert.equal(nav('[data-chapter="1"]').attr("data-items"), entries.map(e => "entry-" + e.id).join(" "));
+  assert.equal(nav("[data-number='1']").attr("href"), "1.xhtml");
+  assert.equal(nav("[data-level='2']").text(), parent.title_en);
+  assert.equal(nav("[data-level='2']").attr("data-range"), "1:1–7");
+  assert.deepEqual(nav("[data-level='3']").map((_,a) => nav(a).text()).get(), ["Praise & worship", "Prayer for guidance"]);
+  assert.equal(nav("[data-level='3']").first().attr("data-range"), "1:1–5");
+  assert.equal(nav("[data-level='3']").last().attr("href"), "1.xhtml#entry-7");
+  assert.equal($("article").length, 1);
+  assert.equal($("article").attr("data-ref"), "1:1–7");
+  assert.equal($(".epub-opening").length, 1);
+  assert.equal($("h3.epub-passage-title").text(), parent.title_en);
+  assert.equal($("article > .epub-source, article > .epub-commentary").length, 0);
+  const groups = $("article > section.epub-subpassage");
+  assert.equal(groups.length, 2);
+  const origin = "https://quran.islamunlocked.com/quran/en-khattab/1/1";
+  assert.equal($("h2 a").attr("href"), origin);
+  assert.equal(groups.first().find("h4").text(), "1:1–5 Praise & worship");
+  assert.equal(groups.last().find("h4").text(), "1:6–7 Prayer for guidance");
+  assert.equal(groups.first().find("h4 a").attr("href"), origin + "/1");
+  assert.equal(groups.last().find("h4 a").attr("href"), origin + "/2");
+  assert.equal(groups.first().find(".epub-invocation").length, 1);
+  assert.equal(groups.first().find(".epub-source .quran-ayah").length, 6);
+  assert.equal(groups.last().find(".epub-source .quran-ayah").length, 2);
+  assert.equal(groups.first().find(".epub-verse").text(), "12345");
+  assert.equal(groups.last().find(".epub-verse").text(), "67");
+  assert.match(groups.first().find("aside").text(), /^1Note on 2/);
+  assert.match(groups.last().find("aside").text(), /^2Note on 7/);
+  assert.equal($('[role="doc-noteref"]').text(), "12");
+  assert.equal($("#entry-8-en-fn-1-ref-1").attr("href"), "#entry-8-en-fn-1");
+  for (const e of entries) assert.equal($('[id="entry-' + e.id + '"]').length, 1);
+  source.passages[2].title_en = "Revised prayer";
+  source.revision++;
+  const revised = await epub();
+  assert.notEqual(revised.digest, digest);
+  assert.equal(revised.chapter()("h4").last().text(), "1:6–7 Revised prayer");
+  assert.equal(revised.nav("[data-level='3']").last().text(), "Revised prayer");
+  assert.equal((await get("json")).inode, json.inode);
+  assert.equal(source.scans, 1);
+});
+
+test("incomplete, overlapping and boundary-spanning subsections keep all rows together once", async t => {
+  const entries = [[1,1],[2,3],[4,4],[5,5],[6,6],[7,7]].map(([ayahFrom, ayahTo], i) =>
+    ({id:i+1, surah:2, ayahFrom, ayahTo, text_en:"Translation " + i}));
+  const {source, epub} = await fixture(t, "trans", entries);
+  source.verses = Array.from({length:7}, (_, i) => ({num:"2:" + (i+1), body:"نص"}));
+  const heading = (h2:number, h3:number | null, start:number, end:number) => ({
+    h1:2, h2, h3, level:h3 ? 3 : 2, start:"2:" + start, end:"2:" + end, title_en:"Title",
+  });
+  source.passages = [
+    heading(1,null,1,3), heading(1,1,1,2), heading(1,2,3,3),
+    heading(2,null,4,5), heading(2,1,4,4),
+    heading(3,null,6,7), heading(3,1,6,6), heading(3,2,6,7),
+  ];
+  const {chapter, nav} = await epub();
+  assert.equal(nav("[data-level='3']").length, 0, "only include the subpassages actually rendered");
+  const $ = chapter();
+  assert.equal($("article").length, 3);
+  assert.equal($(".epub-subpassage").length, 0);
+  assert.equal($(".epub-source .quran-ayah").length, 7);
+  assert.equal($(".epub-verse").length, entries.length);
+  assert.equal($(".epub-verse").text(), "12–34567");
+});
+
 test("tafsir EPUBs quote the full range once per passage and publish references on the Quran host", async t => {
   const {source, epub} = await fixture(t, "tafsir", [
     {id:1,surah:73,ayahFrom:1,ayahTo:19,text:"تفسير",text_ur:"اردو"},
@@ -218,7 +348,17 @@ test("tafsir EPUBs quote the full range once per passage and publish references 
     {id:3,surah:73,ayahFrom:19,ayahTo:20,text_en:"Missing last source verse"},
   ], "iji");
   source.verses = Array.from({length:19}, (_,i) => ({num:"73:"+(i+1), body:"نص"}));
-  const $ = (await epub()).chapter();
+  source.passages = [
+    {h1:73, h2:1, level:2, start:"73:1", end:"73:19", title_en:"First"},
+    {h1:73, h2:1, h3:1, level:3, start:"73:6", end:"73:10", title_en:"Middle"},
+    {h1:73, h2:2, level:2, start:"73:20", end:"73:20", title_en:"Second"},
+  ];
+  const {chapter, nav} = await epub();
+  assert.equal(nav("[data-level='3']").attr("href"), "1.xhtml#entry-1");
+  assert.equal(nav("[data-level='3']").attr("data-range"), "73:6–10");
+  assert.equal(nav("[data-level='2']").last().attr("href"), "1.xhtml#entry-3");
+  const $ = chapter();
+  assert.equal($("article").length, 3, "commentary entries keep their own boundaries");
   assert.equal(source.introductionReads, 0);
   assert.equal(source.basmalahReads, 0);
   assert.equal($(".epub-opening").length, 1);
@@ -277,16 +417,22 @@ test("sharh quotes only linked parents, batches lookups and tracks changes to th
     {...shared,kind:"hadith",id:2,num:"11",parentId:12},
     {...shared,kind:"hadith",id:3,num:"12",parentId:13},
   ]);
-  source.headings = [{bookId:2, h1:"1.00", title_en:"Faith"}];
+  source.headings = [
+    {bookId:2, h1:"1.00", title_en:"Faith"},
+    {bookId:2, h1:"1.00", h2:1, level:2, id:11, title_en:"Section heading"},
+    {bookId:2, h1:"1.00", h2:1, h3:1, level:3, id:12, title_en:"Subsection"},
+  ];
   source.parents = [
     {id:11,bookId:2,name_en:"Sahih Muslim",body_en:"Report[^1]",footnote_en:"[^1]: Note",body:"حديث"},
-    {id:12,bookId:2,name_en:"Sahih Muslim",body_en:"Next"},
+    {id:12,bookId:2,h2:1,h3:1,name_en:"Sahih Muslim",body_en:"Next"},
     {id:13,bookId:8,name_en:"Other book",body_en:"Wrong report"},
   ];
   const first = await epub();
   const json = await get("json");
   const $ = first.chapter();
   assert.equal(first.nav('[data-chapter="2:1"]').text(), "Faith");
+  assert.equal(first.nav("[data-level='2']").attr("href"), "1.xhtml#heading-1");
+  assert.equal(first.nav("[data-level='3']").attr("href"), "1.xhtml#hadith-2");
   assert.equal($("#heading-1 .epub-source").length, 0);
   assert.equal($("#hadith-1").attr("data-page"), "30");
   assert.equal($("#hadith-1").attr("data-parent"), "Sahih Muslim");
@@ -308,9 +454,15 @@ test("sharh quotes only linked parents, batches lookups and tracks changes to th
 });
 
 test("history EPUBs retain the narrative structure and both languages", async t => {
-  const {epub} = await fixture(t, "sirah", [{id:1,num:"1",h1:"1.00",title_en:"Chapter",part_en:"Part",
+  const {epub, source} = await fixture(t, "sirah", [{id:1,num:"1",h1:"1.00",h2:2,h3:3,title_en:"Chapter",part_en:"Part",
     body_en:"First paragraph.\n\nSecond paragraph.",body:"نص"}], "history");
-  const $ = (await epub()).chapter();
+  source.headings = [
+    {level:2, h1:1, h2:2, title_en:"Part"},
+    {level:3, h1:1, h2:2, h3:3, title_en:"Opening"},
+  ];
+  const {chapter, nav} = await epub();
+  assert.equal(nav("[data-level='3']").text(), "Opening");
+  const $ = chapter();
   assert.match($(".epub-title").text(), /Chapter/);
   assert.match($(".epub-part").text(), /Part/);
   assert.equal($('[lang="en"] .epub-body p').length, 2);

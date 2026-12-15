@@ -452,22 +452,62 @@ test("phone section menu keeps both destinations in view and supports Escape", a
   }
 });
 
+test("the dock slider switches from site to passage text and back on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/bukhari");
+  const dock = page.getByRole("navigation", { name: "Reading controls" });
+  const site = dock.getByRole("button", { name: "Site text size" });
+  const passage = dock.getByRole("button", { name: "Passage text size" });
+  const slider = dock.getByRole("slider");
+  const rootSize = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  await expect(page.getByRole("button", { name: "Book details" })).toHaveAttribute("aria-expanded", "false");
+  const original = await rootSize();
+  await site.click();
+  await slider.press("ArrowLeft");
+  await expect.poll(rootSize).toBeLessThan(original);
+  const small = await rootSize();
+  await slider.press("Escape");
+  await page.getByRole("button", { name: "Show sections for chapter 1", exact: true }).click();
+  await page.locator('tr[data-level="2"] a[href="/bukhari/1/1"]').first().click();
+  await expect(passage).toContainText("100%");
+  await passage.click();
+  await expect(slider).toHaveValue("100");
+  await slider.press("ArrowRight");
+  await expect(passage).toContainText("105%");
+  expect(await rootSize()).toBe(small);
+  await slider.press("Escape");
+  await page.goBack();
+  await expect(site).toContainText("94%");
+  await site.click();
+  await expect(slider).toHaveValue("17");
+  await dock.getByRole("button", { name: "Reset to 100%" }).click();
+  await expect.poll(rootSize).toBe(original);
+  await expect(site).toContainText("100%");
+});
+
 test("section text sizing persists independently of the toolbar and Share opens the book print range", async ({ page }) => {
   await page.goto("/bukhari/1/1");
   const dock = page.getByRole("navigation", { name: "Reading controls" });
-  const reset = dock.getByRole("button", { name: "Reset text size" });
+  const trigger = dock.getByRole("button", { name: "Passage text size" });
+  const slider = dock.getByRole("slider", { name: "Passage text size" });
+  const reset = dock.getByRole("button", { name: "Reset to 100%" });
   const body = page.locator(".chapter-introduction section[lang=en] p").first();
   const font = (element: typeof body) => element.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await trigger.click();
   await expect(reset).toBeDisabled();
   const normal = await font(body);
   const toolbar = await font(reset);
-  await dock.getByRole("button", { name: "Increase text size" }).click();
+  await slider.press("ArrowRight");
+  await expect(trigger).toContainText("105%");
   await expect.poll(() => font(body)).toBeGreaterThan(normal);
   expect(await font(reset)).toBe(toolbar);
   await page.reload();
+  await expect(trigger).toContainText("105%");
+  await trigger.click();
   await expect(reset).toBeEnabled();
   await expect.poll(() => font(body)).toBeGreaterThan(normal);
   await reset.click();
+  await slider.press("Escape");
   await expect.poll(() => font(body)).toBe(normal);
   await page.locator(".hadith-record").first().locator(".reading-action-bar").getByLabel(/Share/i).click();
   await page.getByRole("dialog", { name: "Share", exact: true }).getByText("Print", { exact: true }).click();

@@ -6,9 +6,11 @@ import {
   useContext,
   type ParentProps,
 } from "solid-js";
+import type { TextSize } from "./text-size";
 
 type Pagination = {
   chapterReader?: boolean;
+  textSize?: TextSize;
   mushafLocation?: {page:number;reference:string;search:string};
   studyLocation?: { url:string; reference:string };
   tafsirLocation?: { url:string; reference:string };

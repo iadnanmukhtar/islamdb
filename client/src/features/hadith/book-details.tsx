@@ -172,14 +172,11 @@ export function BookDetails(p: {
         <a href={download("epub")} download="" aria-label="Download book as EPUB">EPUB</a>
       </nav>
       <nav class="toc-actions" aria-label="Book actions">
-        <a class="toc-epub-link" href={readerHref("/epub/" + encodeURIComponent(p.book.alias))}><Icon name="book"/> Read as EPUB</a>
+        <a class="ux-secondary-action toc-epub-link" href={readerHref("/epub/" + encodeURIComponent(p.book.alias))}>
+          <Icon name="book" /> Read as EPUB
+        </a>
         <Show when={p.start}>
-        {(href) => (
-
-            <a class="ux-primary-action" href={href()}>
-              {p.startLabel || "Start reading"}
-            </a>
-        )}
+          {href => <a class="ux-primary-action" href={href()}>{p.startLabel || "Start reading"}</a>}
         </Show>
       </nav>
     </section>

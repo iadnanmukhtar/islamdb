@@ -11,7 +11,7 @@ import { epubContent, usesQuran } from "./epub-sources.js";
 
 type Format = "json" | "epub";
 type Manifest = {digest: string; revision: string; sources: number[]; sourceRevision: string};
-const epubEdition = "reader7";
+const epubEdition = "reader9";
 const cache = () => join(settings.publication.stateDir, "cache", "book-downloads", "v1");
 const pending = new Map<string, Promise<void>>();
 let queue = Promise.resolve();
@@ -28,11 +28,11 @@ async function current(conn: PoolConnection, book: ExportBook, saved?: Manifest)
     saved.sourceRevision === await sourceRevisions(conn, saved.sources);
 }
 
-// The source quotations aren't in the JSON. Include their revisions in both
-// the EPUB file key and HTTP validator without rereading the text on warm hits.
+// Headings and source quotations aren't in the JSON. Include the owning
+// collection's revision without rereading the text on warm hits.
 async function epubDigest(conn: PoolConnection, book: ExportBook, saved: Manifest) {
   const revision = usesQuran(book) ? await sourceRevisions(conn, [0]) :
-    book.type === "sharh" ? saved.sourceRevision : "";
+    book.type === "sharh" ? saved.sourceRevision : book.revision;
   return revision ? createHash("sha256").update(saved.digest).update(revision).digest("hex") : saved.digest;
 }
 function cachePath(dir: string, digest: string, edition: string) {

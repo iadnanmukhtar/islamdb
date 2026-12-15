@@ -2,6 +2,66 @@
 
 ## Unreleased
 
+### Arabic headings in the EPUB reader
+
+Arabic-only headings now read right to left across joining marks such as ⁀, even in English commentary. Easy Tajwid keeps these headings centered. Mixed English and Arabic headings retain their original direction.
+
+Checked all 19 affected Easy Tajwid headings at desktop and phone widths. A browser regression test verifies the word order and centering in al-Masad 111:1 and the direction of the English heading below it.
+
+### Hisn al-Muslim
+
+Find **Hisn al-Muslim** at `/hisn` in **Beginner Books** and **Spirituality**. The two-level contents group 132 chapters under 22 topics. Each topic and chapter has a short English heading alongside the Arabic. Chapter addresses now use the topic and section numbers, while all 267 numbered entry links stay the same. The author's introduction and the section on the virtue of remembrance are available at `/hisn/introduction`. Arabic notes preserve the edition's citations and wording. When several cited reports match, the book with the earliest catalog ordinal takes precedence. Entries 98, 204 and 225 retain the Arabic text without a separate matching hadith. The 264 bilingual entries join the daily rotation and random selection for Sunnah of the Day.
+
+Checked every entry and chapter against the extracted EPUB, both introduction articles, the refreshed virtual snapshot and the 267-entry JSON download. Verified both catalog groups and a random bilingual Hisn reminder through the local API. Checked all 154 headings in the reader API and EPUB navigation, inspected the bilingual headings in Chrome and verified that search links the morning and evening introduction to `/hisn/5/1`.
+
+### Full-screen EPUB reading
+
+Choose the expand icon beside **Bookmarks** to fill the screen with the book. **Contents**, **Bookmarks**, the page arrows and **Aa** share one top row. Use **×** or Escape to return to the regular reader. The book follows the text as the pages resize. On browsers that decline full screen, the book fills the available tab.
+
+The EPUB reader and Mushaf now share the browser’s full-screen controls. Following a link out of the reader restores the site navigation. A missing chapter also exits full screen so **Retry** stays accessible.
+
+Checked native and fallback views in Chrome and WebKit, including phone and desktop layouts, a long translation, a linked Quran subpassage at 150%, page turns and the size slider. Verified bookmark and contents navigation, exit from the browser, recovery from an incomplete EPUB and the Mushaf’s return to the selected page.
+
+### Opening an EPUB from a book page
+
+**Read as EPUB** now has a full-size button beside **Start reading** on hadith, sharh, Quran translation, tafsir and history pages. On smaller screens, the reading buttons appear above **Book details** and the compact JSON and EPUB downloads. Long commentary labels can take their own row.
+
+Checked the five book types in Chrome and WebKit at phone and desktop widths with book details open and closed. Verified that returning from the reader and choosing **Read as EPUB** opens the correct edition, including a tafsir whose reader and book page use different names.
+
+### Page turns in the full-screen Mushaf and EPUB reader
+
+The outgoing page lifts toward the spine and the incoming page settles into place. Both readers use the same 420 ms turn, mirrored for right-to-left reading. The EPUB reader also accepts horizontal swipes and trackpad gestures. The existing dock and arrow keys still work, and reduced motion skips the animation. Selecting text, scrolling vertically or zooming leaves the page in place.
+
+Checked forward and backward turns in Chrome and WebKit with the full-screen Mushaf, Riyad al-Salihin, Arabic Tafsir al-Iji and a phone-sized Bukhari page. Inspected both stages and tested reduced motion, touch swipes, trackpad momentum, bookmarks and ayah selection.
+
+### EPUB contents and footnotes
+
+**Contents** opens at the current heading. Expand chapters and sections with the chevrons, or choose a title to jump to it. Hadith, sharh and history books use the headings available in each work. Quran translations link to surahs, passages and titled subpassages. Tafsir links open the commentary covering the selected range. The downloaded EPUBs include the same outline, with one chapter listing even when a chapter spans multiple files. Heading edits refresh the affected EPUBs. The canonical hadith index now uses source entry IDs for its links.
+
+Footnotes and their hover previews use 80% of the reading text size, including at the smallest **Aa** setting. Arabic and Quranic quotations keep their respective typefaces. Downloaded EPUBs also use smaller notes. Page ornaments stay together at column breaks.
+
+Verified five book types with EPUBCheck and followed the sidebar links in the browser. Compared 21,109 existing entry IDs and their order with the previous editions and checked all 7,952 section and subsection links. Measured notes and previews at 70%, 100% and 150% and checked the downloaded Bukhari typography in WebKit. Both TypeScript checks, 11 book download tests and 41 focused reader tests passed.
+
+### Reading size, EPUB navigation and Quran translation subpassages
+
+The reading dock now has one **Aa** slider in place of the three text-size buttons. It adjusts the site while browsing, the passage on reading pages and the book in the EPUB reader. Each setting is remembered separately on the device. Reset restores the current view to 100%, including the smaller default on phones. The percentage appears in smaller type in both the dock and the open slider.
+
+**Book details** takes readers straight to the current book’s overview, even after several page turns or when opening a shared EPUB link. It stays on the same line as **Contents**, with the book title centered. On narrow screens, the same button appears as a back arrow.
+
+EPUB text can be set from 70% to 150%. Headings, Arabic, translations and notes resize together while the page frame and controls stay in place. A smaller size fits more text on each page. Resizing a long passage follows the text being read, and arrow keys adjust the open slider without turning pages.
+
+Quran translation EPUBs now include the website’s titled subpassages within each passage. Each has a linked ayah range, continuous Arabic and translation, and its own notes. Note numbering continues through the parent passage. Passages without a complete set of subheadings stay together. Translation EPUBs refresh on the next request and after changes to subpassage headings or boundaries. JSON downloads are unchanged.
+
+Checked all 21 translations against the 621 passages in Quran Study. Compared all 869 subheadings and links, Arabic, translation text, ayah IDs and footnotes in The Clear Quran and Saheeh International. Both books passed EPUBCheck without warnings. Checked the shared slider in Chrome and WebKit at 320, 390 and 1240 px, and tested all five EPUB layouts at four text sizes in Chrome. Verified the toolbar and percentages in Chrome and WebKit from 320 to 1100 px at default and enlarged site sizes. Reproduced a 33 px offset with an older book stylesheet in Chrome and confirmed the controls now align on Riyad al-Salihin page 7 at 70% on desktop and phone. Followed Book details after a page turn in six books across all five book types on desktop and phone, including Easy Tajwid’s shortened tafsir URL. Both TypeScript checks, 16 server and shared tests and 13 focused browser tests passed, including view changes, saved sizes, reset, keyboard navigation and resizing mid-passage.
+
+### Switching tafsirs on iPhone
+
+In the Mushaf, tapping a language or a book now works on the first tap in the Tafsir dialog. On iOS, the picker could close when focus moved to the dialog before the tap reached the button or book. Changing books keeps the same ayah open.
+
+The dialog and full Tafsir page now show **English** and **Arabic** above search, with larger tap targets for both languages and books. English includes bilingual works. Search still covers both groups. The list fits short dialogs and landscape screens, and Escape in the search field closes the list without closing the dialog.
+
+Verified in Safari and an embedded WKWebView on an iPhone 17 simulator running iOS 26.5. In portrait and landscape, switched from Mokhtasar to Abu Hayyan and back on Quran 2:2. The reader TypeScript check and 23 browser tests passed across desktop Chrome and Playwright WebKit. These covered direct book taps, search across languages, the last book in a short dialog, keyboard navigation and dismissal. Also checked switching translations and Sharḥ on a phone-sized screen. Testing in the Chrome app on a physical iPhone remains open.
+
 ### Book introductions and Next links
 
 Easy Tajwid’s introduction now appears before al-Nās as a separate article. It retains the original heading, text and signature. Next opens 114:1, and Previous from 114:1 returns to the article. The lesson keeps its original link, video and six footnotes. The EPUB lists Introduction before the surahs. The JSON download stores the article in `introductions` and keeps all 32 lessons in `entries`.
@@ -24,7 +84,7 @@ Checked all 32 current passages from 114:1 through 108:3 against MySQL and scrol
 
 The reader now lays out the book on two facing pages on desktop and one page on phones, with a title page, running headings, references and numbered notes. The reading dock and arrow keys turn through long passages. Bookmarks can return to a continuation, Tab stays on visible links, and notes and return links turn pages without scrolling past the book.
 
-Hadith separates the chain from the report and grade. Sharh quotes the linked report before the explanation. History uses chapter openings and narrative paragraphs. Bilingual Sharh and History place English and Arabic on facing pages where space permits. Tafsir prints the Quran passage before the commentary. Quran translations follow the website’s passage headings, with continuous Arabic and translated text, individual ayah links and notes collected after the passage. Surah openings include the basmalah except in surahs 1 and 9, with the selected translation where available.
+Hadith separates the chain from the report and grade. Sharh quotes the linked report before the explanation. History uses chapter openings and narrative paragraphs. Bilingual Sharh and History place English and Arabic on facing pages where space permits. Tafsir prints the Quran passage before the commentary. Quran translations follow the website’s passage and subpassage headings, with continuous Arabic and translated text, individual ayah links and notes after each group. Surah openings include the basmalah except in surahs 1 and 9, with the selected translation where available.
 
 Downloaded EPUBs include the same source texts, headings, Arabic typography and notes. Existing EPUBs regenerate on the next request. Changes to quoted reports, Quran text and Quran passage boundaries refresh the affected books. The JSON format and its cache version are unchanged for books in standard reading order.
 

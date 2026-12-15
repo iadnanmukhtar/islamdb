@@ -115,6 +115,7 @@ test("signed-in Translations opens one ayah thread and posts to the displayed so
 
 test("arrow keys navigate translations and stay within an open tafsir dialog", async ({page}) => {
   await page.goto("/quran/translations/quran:6:82");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL(/translations\/quran:6:83$/);
   await page.keyboard.press("ArrowLeft");

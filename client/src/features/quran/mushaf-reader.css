@@ -532,27 +532,3 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
 .quran-mushaf-sheet .quran-mushaf-tone .quran-study-ending {
   color: inherit;
 }
-
-/* In an RTL spread the next leaf lands on the right of the spine. */
-@media (prefers-reduced-motion: no-preference) {
-  .quran-mushaf-spread[data-mushaf-turn="1"] > .quran-mushaf-leaf:first-child,
-  .quran-mushaf-spread[data-mushaf-turn="-1"] > .quran-mushaf-leaf:last-child {
-    transform-origin: left center;
-    --mushaf-turn-angle: -88deg;
-    animation: quran-mushaf-page-turn 420ms cubic-bezier(.2,.72,.25,1);
-  }
-  .quran-mushaf-spread[data-mushaf-turn="-1"] > .quran-mushaf-leaf:last-child {
-    transform-origin: right center;
-    --mushaf-turn-angle: 88deg;
-  }
-}
-@keyframes quran-mushaf-page-turn {
-  from {
-    transform: perspective(75rem) rotateY(var(--mushaf-turn-angle));
-    filter: brightness(.84);
-  }
-  to {
-    transform: perspective(75rem) rotateY(0);
-    filter: brightness(1);
-  }
-}

@@ -9,10 +9,18 @@
 .sharh-layout .commentary-book-switcher { top: var(--commentary-switcher-top, 110px); }
 .commentary-book-switcher > details { width: fit-content; max-width: 100%; margin: 0; }
 .commentary-book-switcher :is(summary, .h-menu-scroller) { pointer-events: auto; }
-.commentary-book-switcher .book-switch-summary { min-height: 44px; }
+.commentary-book-switcher .book-switch-summary { min-height: var(--book-switch-height, 44px); }
 .commentary-book-switcher summary > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .commentary-book-switcher summary > span { flex-shrink: 0; }
 .commentary-book-switcher .h-menu-scroller { position: absolute; inset-inline-start: 0; width: min(100%,36rem); }
+.tafsir-passage-layout .commentary-book-switcher:has(.tafsir-picker[open]) { z-index: 5; }
+.tafsir-passage-layout .tafsir-picker {
+  --book-switch-space: calc(100dvh - var(--commentary-switcher-top) - var(--book-switch-height) - .5rem);
+}
+/* In landscape the filters and books may need to scroll together above the screen edge. */
+@media (max-height: 420px) {
+  .tafsir-passage-layout .tafsir-picker .h-menu { flex: none; }
+}
 .commentary-book-switcher nav a { text-decoration: none; }
 .commentary-book-size { flex: none; width: .48rem; height: .48rem; border-radius: 50%; }
 .commentary-book-size[data-size="sm"] { background: #198754; }

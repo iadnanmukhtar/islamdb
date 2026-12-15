@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font: 18px/1.5 var(--ux-font-ui);
+  font: calc(18px * var(--site-font-scale, 1))/1.5 var(--ux-font-ui);
   --ink: #20263a;
   --line: #d8dde6;
   --paper: #fafaf9;
@@ -168,6 +168,27 @@ aside {
   margin: 1rem 2.5vw 2rem 10vw;
   max-width: 1450px;
 }
+/* Visual copies never take part in layout or intercept reader input. */
+[data-page-turn] {
+  position: absolute;
+  z-index: 2;
+  overflow: clip;
+  contain: strict;
+  pointer-events: none;
+}
+[data-page-turn][data-single] {
+  background: var(--epub-paper);
+}
+[data-page-turn][inert] > :is(.epub-spread, .quran-mushaf-spread) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  box-shadow: none;
+}
+
 .book-rail,
 .reader-rail {
   border-inline-start: 1px solid var(--line);
@@ -206,7 +227,7 @@ aside {
 }
 @media (max-width: 800px) {
   :root {
-    font-size: 16.6667px;
+    font-size: calc(16.6667px * var(--site-font-scale, 1));
   }
 }
 @media(min-width:992px){

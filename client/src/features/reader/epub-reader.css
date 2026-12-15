@@ -1,4 +1,5 @@
 .epub-reader {
+  position: relative;
   --epub-serif: Georgia, Kitab, serif;
   --epub-paper: #fffcf5;
   --epub-edge: #f7f2e7;
@@ -22,31 +23,12 @@
   --epub-gold: #dfbd83;
   --epub-quote: #94dbb6;
 }
-.epub-reader button { background: transparent; border: 0; color: inherit; font: inherit; padding: .45rem .65rem; border-radius: .3rem; }
-.epub-reader button:hover:enabled { background: var(--ux-inset); }
-.epub-reader button:disabled { opacity: .48; }
-.epub-reader :is(a, button, .epub-sheet):focus-visible { outline: var(--ux-focus-ring); outline-offset: 1px; }
-.epub-toolbar {
-  display: grid;
-  grid-template-columns: 1fr 2fr 1fr;
-  align-items: center;
-  min-height: 3.6rem;
-  font: 450 .84rem var(--ux-font-ui);
-}
-.epub-toolbar h1 {
-  font: 600 1.22rem/1.25 var(--epub-serif);
-  letter-spacing: -.025em;
-  margin: .35rem 0;
-  text-align: center;
-  overflow-wrap: anywhere;
-  color: inherit;
-}
-.epub-toolbar button { display: flex; align-items: center; gap: .45rem; justify-self: start; }
-.epub-toolbar button:last-child { justify-self: end; }
-.epub-toolbar i { font-size: 1rem; }
 
 /* The rule and page edges stay outside the measured text area. */
 .epub-spread {
+  touch-action: pan-y pinch-zoom;
+  /* Only content inside the book follows the reader’s size preference. */
+  --epub-unit: 1rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   position: relative;
@@ -115,12 +97,13 @@
 }
 .epub-folio::before, .epub-folio::after { content: ""; width: 1.55rem; height: 1px; background: var(--epub-rule); }
 .epub-folio a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.epub-folio a, .epub-text .epub-reference { color: var(--epub-gold); text-decoration: none; }
-.epub-folio a:hover, .epub-text .epub-reference:hover { text-decoration: underline; }
+.epub-folio a, .epub-text .epub-reference, .epub-subpassage > h4 > a { color: var(--epub-gold); text-decoration: none; }
+.epub-folio a:hover, .epub-text .epub-reference:hover, .epub-subpassage > h4 > a:hover { text-decoration: underline; }
 .epub-ornament {
-  width: 7.2rem;
+  break-inside: avoid-column;
+  width: calc(7.2 * var(--epub-unit));
   max-width: 100%;
-  height: 1.33rem;
+  height: calc(1.33 * var(--epub-unit));
   margin: var(--epub-gap) auto;
   background: var(--epub-gold);
   mask: url("./epub-ornament.svg") center / contain no-repeat;
@@ -132,60 +115,66 @@
   position: relative;
   min-height: 0;
   overflow-wrap: anywhere;
-  font: .95rem/1.55 var(--epub-serif);
+  font: calc(.95 * var(--epub-unit))/1.55 var(--epub-serif);
 }
 .epub-text :is(h1, h2, h3, p, blockquote) { margin: 0; }
 .epub-text :is(h1, h2, h3, .epub-title, .epub-author) {
   text-align: center;
   text-wrap: balance;
   color: inherit;
-  font: 400 1.3rem/1.28 var(--epub-serif);
+  font: 400 calc(1.3 * var(--epub-unit))/1.28 var(--epub-serif);
   letter-spacing: -.02em;
   margin-bottom: var(--epub-gap);
   break-after: avoid;
 }
-.epub-text h1 { font-size: 1.65rem; }
+.epub-text h1 { font-size: calc(1.65 * var(--epub-unit)); }
 .epub-text .epub-title { break-inside: avoid-column; }
 .epub-text .epub-title-page h1 + [lang="ar"] { text-align: center; margin-bottom: var(--epub-gap); }
-.epub-credit { font: .88rem/1.42 var(--epub-serif); margin: .7rem 0; break-inside: avoid; }
-.epub-credit small { display: block; font: 500 .66rem/1.6 var(--ux-font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--epub-gold); }
-.epub-subtitle { text-align: center; color: var(--epub-muted); font-style: italic; margin-bottom: .6rem; break-after: avoid; }
-.epub-reader[data-type="sirah"] .epub-reference:lang(ar) { font: 500 1.12rem/1.3 Kitab; letter-spacing: normal; }
+.epub-credit { font: calc(.88 * var(--epub-unit))/1.42 var(--epub-serif); margin: calc(.7 * var(--epub-unit)) 0; break-inside: avoid; }
+.epub-credit small { display: block; font: 500 calc(.66 * var(--epub-unit))/1.6 var(--ux-font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--epub-gold); }
+.epub-subtitle { text-align: center; color: var(--epub-muted); font-style: italic; margin-bottom: calc(.6 * var(--epub-unit)); break-after: avoid; }
+.epub-reader[data-type="sirah"] .epub-reference:lang(ar) { font: 500 calc(1.12 * var(--epub-unit))/1.3 Kitab; letter-spacing: normal; }
 .epub-text p + p { margin-top: .55em; }
-.epub-text blockquote { border-inline-start: 2px solid var(--epub-rule); padding-inline-start: .75rem; }
+.epub-text blockquote { border-inline-start: 2px solid var(--epub-rule); padding-inline-start: calc(.75 * var(--epub-unit)); }
 .epub-text a { color: var(--ux-accent); text-decoration: underline; text-underline-offset: .14em; }
-.epub-text :is([lang="ar"], [lang="ur"]) { font: 1.22rem/1.78 Kitab, serif; }
-.epub-text span[lang="ar"] { font-size: 1.3em; line-height: 1; }
-.epub-text .quran-ayah { font-family: Hafs, Kitab, serif; font-weight: 400; color: var(--epub-quote); }
-.epub-text :lang(ar) .quran-ayah { font-size: 1.08em; }
+.epub-text :is([lang="ar"], [lang="ur"]) { font: calc(1.22 * var(--epub-unit))/1.78 Kitab, serif; }
+:is(.epub-text, .epub-note-preview) span[lang="ar"] { font-size: 1.3em; line-height: 1; }
+:is(.epub-text, .epub-note-preview) .quran-ayah { font-family: Hafs, Kitab, serif; font-weight: 400; }
+:is(.epub-text, .epub-note-preview) :lang(ar) .quran-ayah { font-size: 1.08em; }
+.epub-text .quran-ayah { color: var(--epub-quote); }
 .epub-text .epub-reference {
   display: block;
   text-align: center;
   text-transform: uppercase;
   letter-spacing: .14em;
-  font: 550 .7rem/1.4 var(--ux-font-ui);
+  font: 550 calc(.7 * var(--epub-unit))/1.4 var(--ux-font-ui);
   margin-block: calc(var(--epub-gap) * .5) calc(var(--epub-gap) * .65);
 }
 .epub-text :is(.epub-title, .epub-author):lang(ar),
 .epub-reader[data-type="sharh"] .epub-reference:lang(ar) {
-  font: 500 1.4rem/1.45 Kitab;
+  font: 500 calc(1.4 * var(--epub-unit))/1.45 Kitab;
   letter-spacing: normal;
 }
-.epub-grade, .epub-part { margin-block: .45rem; text-align: center; color: var(--epub-muted); }
+.epub-grade, .epub-part { margin-block: calc(.45 * var(--epub-unit)); text-align: center; color: var(--epub-muted); }
 
 /* Give the isnad less weight than the report, including in bilingual collections. */
 .epub-reader:is([data-type="hadith"], [data-type="trans"]) .epub-entry + .epub-entry { break-before: column; }
-.epub-chain { font: .84rem/1.55 var(--ux-font-ui); color: var(--epub-muted); }
-.epub-chain:lang(ar) { font: 1.15rem/1.65 Kitab; }
+.epub-chain { font: calc(.84 * var(--epub-unit))/1.55 var(--ux-font-ui); color: var(--epub-muted); }
+.epub-chain:lang(ar) { font: calc(1.15 * var(--epub-unit))/1.65 Kitab; }
+/* Notes are siblings of the passage, so they share its size before scaling. */
+.epub-reader[data-type="hadith"] .epub-entry,
+.epub-reader[data-type="sharh"] .epub-source { --epub-prose-size: calc(1.05 * var(--epub-unit)); }
+.epub-reader[data-type="hadith"] .epub-entry > [lang="ar"],
+.epub-reader[data-type="sharh"] .epub-source:lang(ar) { --epub-prose-size: calc(1.34 * var(--epub-unit)); }
 .epub-reader[data-type="hadith"] .epub-body,
 .epub-reader[data-type="sharh"] .epub-source {
-  margin-top: .45rem;
+  margin-top: calc(.45 * var(--epub-unit));
   color: var(--epub-quote);
-  font: 1.05rem/1.62 var(--epub-serif);
+  font: var(--epub-prose-size)/1.62 var(--epub-serif);
   text-wrap: pretty;
 }
 .epub-reader[data-type="hadith"] .epub-body:lang(ar),
-.epub-reader[data-type="sharh"] .epub-source:lang(ar) { font: 500 1.34rem/1.65 Kitab; }
+.epub-reader[data-type="sharh"] .epub-source:lang(ar) { font: 500 var(--epub-prose-size)/1.65 Kitab; }
 .epub-reader[data-type="hadith"] .epub-body em, .epub-source em { font-style: normal; }
 .epub-reader[data-type="sharh"] .epub-source { text-align: center; }
 .epub-reader[data-type="sharh"] .epub-commentary p + p { text-indent: 1.35em; }
@@ -193,34 +182,56 @@
 
 /* The Arabic source is separate from prose in Arabic-language translations and tafsir. */
 .epub-opening { text-align: center; }
-.epub-opening .quran-surah-name { font-size: 2.22rem; }
-.epub-text .epub-opening h2 { margin: .15rem 0; }
+.epub-opening .quran-surah-name { font-size: calc(2.22 * var(--epub-unit)); }
+.epub-text .epub-opening h2 { margin: calc(.15 * var(--epub-unit)) 0; }
 .epub-text .epub-opening .epub-basmalah {
-  font: 1.1rem/1.5 QuranBasmalah, Kitab;
-  margin-block: .5rem;
+  font: calc(1.1 * var(--epub-unit))/1.5 QuranBasmalah, Kitab;
+  margin-block: calc(.5 * var(--epub-unit));
   text-align: center;
   color: var(--epub-muted);
 }
-.epub-reader:is([data-type="trans"], [data-type="tafsir"]) .epub-source { font: 400 1.53rem/1.72 Hafs, Kitab, serif; }
+.epub-reader:is([data-type="trans"], [data-type="tafsir"]) .epub-source { font: 400 calc(1.53 * var(--epub-unit))/1.72 Hafs, Kitab, serif; }
 .epub-reader:is([data-type="trans"], [data-type="tafsir"]) .epub-source .quran-ayah { color: inherit; font: inherit; }
 .epub-text .epub-passage-title {
-  margin: .55rem 0;
+  margin: calc(.45 * var(--epub-unit)) 0;
   color: var(--epub-muted);
-  font: italic 1.03rem/1.35 var(--epub-serif);
+  font: italic calc(1.1 * var(--epub-unit))/1.35 var(--epub-serif);
+  break-inside: avoid-column;
 }
-.epub-reader[data-type="trans"] .epub-source { text-align: justify; margin-block-end: .85rem; break-after: auto; }
-.epub-reader[data-type="trans"] .epub-invocation { display: block; text-align: center; margin-bottom: .4rem; }
-.epub-reader[data-type="trans"] .epub-commentary { break-inside: avoid-column; }
-.epub-reader[data-type="trans"] .epub-commentary:lang(en) { font-size: 1.03rem; line-height: 1.65; }
+.epub-subpassage + .epub-subpassage {
+  margin-top: calc(1.3 * var(--epub-unit));
+  break-inside: avoid-column;
+}
+.epub-subpassage > h4 {
+  margin: 0 0 calc(.7 * var(--epub-unit));
+  text-align: center;
+  text-wrap: balance;
+  color: var(--epub-ink);
+  font: 500 calc(1.1 * var(--epub-unit))/1.35 var(--epub-serif);
+  letter-spacing: -.013em;
+  break-inside: avoid-column;
+  break-after: avoid-column;
+}
+.epub-subpassage > h4 > a {
+  display: block;
+  margin-bottom: .2rem;
+  font: 550 calc(.8 * var(--epub-unit))/1.45 var(--ux-font-ui);
+  letter-spacing: .06em;
+}
+.epub-reader[data-type="trans"] .epub-source { text-align: justify; margin-block-end: calc(.7 * var(--epub-unit)); break-after: auto; }
+.epub-reader[data-type="trans"] .epub-invocation { display: block; text-align: center; margin-bottom: calc(.4 * var(--epub-unit)); }
+.epub-reader[data-type="trans"] .epub-entry div[lang="en"] { --epub-prose-size: calc(1.03 * var(--epub-unit)); }
+.epub-reader[data-type="trans"] .epub-commentary:lang(en) { font-size: var(--epub-prose-size); line-height: 1.6; }
+.epub-reader[data-type="trans"] .epub-commentary p { font: inherit; }
 .epub-text .epub-verse {
   color: var(--epub-gold);
   margin-inline-end: .15em;
-  font: 600 .72rem/1 var(--ux-font-ui);
+  font: 600 calc(.72 * var(--epub-unit))/1 var(--ux-font-ui);
   vertical-align: .22em;
   text-decoration: none;
 }
 .epub-text .epub-verse:hover { text-decoration: underline; }
-.epub-reader[data-type="trans"] .epub-ornament { margin-block: .45rem .65rem; }
+.epub-reader[data-type="trans"] .epub-ornament { margin-block: .38rem .55rem; }
 .epub-reader[data-type="tafsir"] .epub-opening {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -243,46 +254,53 @@
 .epub-entry aside:first-of-type::before {
   content: "";
   display: block;
-  width: 3.75rem;
+  width: calc(3.75 * var(--epub-unit));
   height: 1px;
-  margin-block: .65rem;
+  margin-block: calc(.65 * var(--epub-unit));
   background: var(--epub-rule);
 }
-.epub-text aside { padding: 0; color: var(--epub-muted); font: .77rem/1.45 var(--epub-serif); break-inside: avoid-column; }
+.epub-text aside { padding: 0; color: var(--epub-muted); font-size: calc(.8 * var(--epub-prose-size, 1em)); line-height: 1.45; break-inside: avoid-column; }
 .epub-text aside a { display: inline; margin: 0; }
 .epub-text aside > sup { margin-inline-end: .3em; color: var(--ux-accent); }
 .epub-text aside > sup + p { display: inline; }
-.epub-text aside:lang(ar), .epub-text aside:lang(ur) { font: 1.05rem/1.6 Kitab; }
-.epub-text aside + aside { margin-top: .4rem; }
+.epub-text aside:lang(ar), .epub-text aside:lang(ur) { line-height: 1.6; }
+.epub-text aside + aside { margin-top: calc(.4 * var(--epub-unit)); }
 
 .epub-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; width: min(20rem,88vw); height: 100dvh; max-height: none; padding: 1rem; border: 0; background: var(--bs-body-bg,white); color: inherit; box-shadow: 4px 0 16px #18203324; }
 .epub-drawer::backdrop { background: #18203340; }
 .epub-drawer header, .epub-mark { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-.epub-drawer header { position: sticky; top: -1rem; background: inherit; padding: .5rem 0; }
+.epub-drawer header { position: sticky; top: -1rem; z-index: 1; background: inherit; padding: .5rem 0; }
 .epub-drawer h2 { font-size: 1.2rem; margin: 0; }
-.epub-drawer .epub-chapter, .epub-mark { width: 100%; text-align: start; padding-block: .65rem; border-bottom: 1px solid var(--line,#d9dce1); }
+.epub-mark { width: 100%; padding-block: .65rem; border-bottom: 1px solid var(--line); }
+.epub-outline, .epub-outline ol { list-style: none; margin: 0; padding: 0; }
+.epub-outline-row { display: flex; align-items: center; gap: .1rem; font: 500 .84rem/1.36 var(--ux-font-ui); }
+.epub-outline > li > .epub-outline-row { border-bottom: 1px solid var(--line); font-size: .89rem; font-weight: 550; }
+.epub-outline > li:first-child > .epub-outline-row { font-weight: 400; }
+.epub-outline [data-level="2"] > .epub-outline-row { margin-inline-start: .9rem; }
+.epub-outline [data-level="3"] > .epub-outline-row { margin-inline-start: 3rem; font-size: .8rem; font-weight: 400; color: var(--bs-secondary-color); }
+.epub-outline .toc-expand-btn { flex: none; display: grid; place-items: center; width: 2rem; min-height: 44px; padding: 0; color: var(--ux-accent); }
+.epub-outline :is(.epub-chapter, .epub-section) { flex: 1; min-width: 0; padding: .43rem .15rem; min-height: 44px; text-align: start; overflow-wrap: anywhere; }
+.epub-outline-row > :only-child { padding-inline-start: .55rem; }
+.epub-outline [data-level="2"] > .epub-outline-row > :only-child { padding-inline-start: 2.25rem; }
+.epub-outline [data-level="3"] .epub-section { padding-inline-start: .85rem; }
+.epub-outline-row span { font-size: .88em; color: var(--ux-accent); font-weight: 550; white-space: nowrap; }
+.epub-outline-row [aria-current] { background: var(--ux-inset); color: var(--ux-accent); }
 
 @media (max-width: 759px) {
   .epub-reader { width: calc(100% - 20px); --epub-gap: .85rem; --epub-inset: clamp(.9rem, 5.5vw, 1.45rem); }
-  .epub-toolbar { min-height: 3.25rem; grid-template-columns: 44px auto 44px; }
-  .epub-toolbar h1 { font-size: 1.08rem; }
-  .epub-toolbar button { padding: .6rem; }
-  .epub-toolbar button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .epub-spread { grid-template-columns: minmax(0, 1fr); }
   .epub-sheet { padding-block: 1rem .8rem; }
-  .epub-text :is(.epub-title, .epub-author) { font-size: 1.24rem; }
+  .epub-text :is(.epub-title, .epub-author) { font-size: calc(1.24 * var(--epub-unit)); }
 }
 @media (max-height: 750px) {
   .epub-reader { --epub-gap: .6rem; }
-  .epub-toolbar { min-height: 2.8rem; }
   .epub-sheet { padding-block: .65rem .5rem; }
   .epub-sheet-tools { flex-basis: 1.4rem; }
   .epub-folio { margin-top: .25rem; }
-  .epub-text :is(.epub-title, .epub-author) { font-size: 1.15rem; }
+  .epub-text :is(.epub-title, .epub-author) { font-size: calc(1.15 * var(--epub-unit)); }
 }
 @media (max-height: 450px) {
   .epub-reader { --epub-gap: .35rem; }
-  .epub-toolbar { min-height: 2.1rem; }
   .epub-sheet { padding-block: .45rem .25rem; }
   .epub-sheet-tools { flex-basis: 1.1rem; }
   .epub-folio { margin-top: 0; flex-basis: 1rem; }

@@ -1,3 +1,4 @@
+import { expectPageTurn, openMushafPage } from "./page-turn";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({context})=>{
@@ -9,7 +10,7 @@ for (const width of [390, 800, 1440]) {
     "Mushaf translation, ayah selection and page alignment at " + width,
     async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto("/quran/page/21");
+      await openMushafPage(page, "/quran/page/21");
       const fullscreen = width > 600;
       const reader = page.locator(
         fullscreen ? ".quran-mushaf-book" : ".quran-mushaf-stream",
@@ -78,7 +79,7 @@ for (const width of [390, 800, 1440]) {
 }
 
 test("Scrolling updates the Mushaf URL and preserves passage ink on appended sheets", async ({ page }) => {
-  await page.goto("/quran/page/2?script=uthmani&ayah=2:2");
+  await openMushafPage(page, "/quran/page/2?script=uthmani&ayah=2:2");
   const historyLength = await page.evaluate(() => history.length);
   const sheet = (n: number) => page.locator(`.quran-mushaf-stream article[data-mushaf-page="${n}"]`);
   for (const [n, brown, plain] of [[3, "2:6", "2:8"], [4, "2:17", "2:21"]] as const) {
@@ -107,7 +108,7 @@ test("Scrolling updates the Mushaf URL and preserves passage ink on appended she
 });
 
 test("Full-screen Mushaf page turns update the URL and reopen at that page", async ({ page }) => {
-  await page.goto("/quran/page/21?script=uthmani");
+  await openMushafPage(page, "/quran/page/21?script=uthmani");
   await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
   await page.getByRole("button", {name:"Next spread"}).click();
   await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
@@ -122,7 +123,7 @@ test("Full-screen Mushaf page turns update the URL and reopen at that page", asy
 
 test("Page 551 uses reader link colors and aligns its facing-page margins", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/quran/page/551");
+  await openMushafPage(page, "/quran/page/551");
   const footer = page.getByRole("navigation", { name: "Passages on page 551" });
   await expect(footer.getByRole("link").first()).toHaveCSS("color", "rgb(24, 93, 150)");
   await page.locator('[data-mushaf-page="551"] .quran-mushaf-opener').click();
@@ -153,32 +154,22 @@ test("Page 551 uses reader link colors and aligns its facing-page margins", asyn
 
 test("The full-screen Mushaf turns the leaf around the spine in both directions", async ({page}) => {
   await page.emulateMedia({reducedMotion: "no-preference"});
-  await page.goto("/quran/page/21");
+  await openMushafPage(page, "/quran/page/21");
   await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
   const book = page.locator(".quran-mushaf-book");
-  const leaf = (n: number) => book.locator(".quran-mushaf-leaf").filter({has: page.locator(`article[data-mushaf-page="${n}"]`)});
-  await expect(leaf(21)).toHaveCSS("animation-name", "none");
-  await book.evaluate(el => {
-    el.addEventListener("animationstart", event => {
-      const animation = event as AnimationEvent;
-      if (animation.animationName !== "quran-mushaf-page-turn") return;
-      const turningLeaf = animation.target as HTMLElement;
-      const number = turningLeaf.querySelector("article")?.dataset.mushafPage;
-      el.setAttribute("data-observed-turn", String(number));
-    });
-  });
+  const first = book.locator(".quran-mushaf-page-number").first();
+  await expect(first).toHaveText("21");
+  await expect(book.locator("[data-page-turn]")).toHaveCount(0);
   await book.getByRole("button", {name:"Next spread"}).click();
-  await expect(book).toHaveAttribute("data-observed-turn", "23");
-  await expect(leaf(23)).toHaveCSS("transform-origin", /^0px /);
-  await expect(leaf(24)).toHaveCSS("animation-name", "none");
+  await expectPageTurn(page, "right");
+  await expect(first).toHaveText("23");
   await page.keyboard.press("ArrowRight");
-  await expect(book).toHaveAttribute("data-observed-turn", "22");
-  const origin = await leaf(22).evaluate(el => parseFloat(getComputedStyle(el).transformOrigin));
-  expect(origin).toBeCloseTo(await leaf(22).evaluate(el => parseFloat(getComputedStyle(el).width)), 0);
+  await expectPageTurn(page, "left");
+  await expect(first).toHaveText("21");
   await page.emulateMedia({reducedMotion: "reduce"});
   await book.getByRole("button", {name:"Next spread"}).click();
-  await expect(leaf(23)).toBeVisible();
-  await expect(leaf(23)).toHaveCSS("animation-name", "none");
+  await expect(first).toHaveText("23");
+  await expect(book.locator("[data-page-turn]")).toHaveCount(0);
 });
 
 for (const fullScreen of [false, true]) {
@@ -243,7 +234,7 @@ test("Reading modes retain the selected ayah across a spread and practice", asyn
 
 test("The mobile mode picker carries a practice ayah into Study and back", async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto("/quran/page/22?memorize&ayah=2:145");
+  await openMushafPage(page, "/quran/page/22?memorize&ayah=2:145");
   const picker = page.getByLabel("Reader mode");
   await expect(picker.locator("option", {hasText: "Study"})).toHaveAttribute("value", "/quran:2:145");
   await picker.selectOption({label: "Study"});
