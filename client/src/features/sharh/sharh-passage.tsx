@@ -150,7 +150,7 @@ export function SharhPassage(p: {data: Row; url: string}) {
       path={active().url.split("?")[0]} article modified={revision()} previous={current().navigation.prev} next={current().navigation.next} />
     <section class="col-lg">
       <h1 class="visually-hidden">{pageTitle()}</h1>
-      <Show when={current().choices.length > 1}><CommentaryBookSwitcher headingsBar={headingsBar()} choices={current().choices} alias={current().book.alias}
+      <Show when={current().choices.length > 1}><CommentaryBookSwitcher authorPicker headingsBar={headingsBar()} choices={current().choices} alias={current().book.alias}
         title={title(current().book)} passage={active().url}/></Show>
       <For each={pages()}>{page => <Suspense fallback={<p role="status">Loading explanation…</p>}><ExplanationPage {...page}/></Suspense>}</For>
       <div ref={sentinel} aria-live="polite">{busy() && "Loading next explanation…"}{failed() && <>The next explanation could not load. <button onClick={append}>Retry</button></>}</div>

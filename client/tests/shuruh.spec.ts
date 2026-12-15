@@ -136,7 +136,7 @@ for (const width of [390, 1440]) {
     await expect(dialog.locator(".reminder-explanation-body.expanded")).toHaveCount(2);
     await picker.click();
     await expect(dialog.locator(".book-switch-item")).toHaveCount(7);
-    await expect(dialog.locator(".book-switch-item").filter({hasText:"EN · AR"})).toHaveCount(5);
+    await expect(dialog.locator(".book-switch-item").filter({hasText: /\b(?:EN|AR)\b|\(\d+\)$/})).toHaveCount(0);
     await dialog.getByRole("searchbox").fill("uthaymin");
     await dialog.getByRole("link",{name:/Ibn Uthaymin/}).click();
     await expect(dialog.locator("#note-sharh-85891")).toBeVisible({timeout:15000});

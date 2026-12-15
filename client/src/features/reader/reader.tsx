@@ -472,7 +472,7 @@ export function Reader() {
         when={
           (book()?.type === "hadith" || book()?.type === "sirah" ||
             book() && result()?.pageUrl === path() + loc.search &&
-              (data().tafsirIntroduction || /^\/quran\/[^/]+\/introduction$/.test(path()))) &&
+              (data().tafsirIntroduction || (book()?.type === "sharh" && path().endsWith("/introduction")) || /^\/quran\/[^/]+\/introduction$/.test(path()))) &&
           !study() &&
           (selected() || data().heading || data().headings || path().endsWith("/introduction"))
         }

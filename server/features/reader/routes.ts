@@ -34,7 +34,7 @@ readerRoutes.get("/reader/shell/:part", async (req, res) => {
 readerRoutes.get("/reader/sharh/:alias/outline", async (req, res) => {
   const { alias } = req.params;
   const book = typeof req.query.book === "string" ? req.query.book : undefined;
-  await sendCachedReader(res, ["sharh-outline", alias, book], () => sharhOutline(alias, book), "sharh-membership-v2");
+  await sendCachedReader(res, ["sharh-outline", alias, book], () => sharhOutline(alias, book), "sharh-outline-intros-v1");
 });
 readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) => {
   const { alias, chapter } = req.params;
@@ -169,7 +169,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     else if (alias && runtime.booksByAlias.has(alias))
       traceReaderKeys(context.flushKeys, bookIdentity(alias));
   }
-  const responseVersion = parts[0] === "sharh" ? "sharh-membership-v2"
+  const responseVersion = parts[0] === "sharh" ? "sharh-author-choices-v3"
     : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-order-v4" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown")
     : bookHeading && parts.length === 3 && Number(parts[1]) === 0 ? "book-article-shuruh-v1-" + canonicalTocRevision
     : reference?.length !== 2 ? "hadith-location-shuruh-v1-" + canonicalTocRevision

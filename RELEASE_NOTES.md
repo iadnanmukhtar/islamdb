@@ -2,14 +2,22 @@
 
 ## Unreleased
 
+### Book switchers
+
+- Standalone Sharḥ pages and hadith explanation menus now show the same short author names. Titles distinguish different works by one author and serve as a fallback when no short author name is available. Search still finds book titles. Sharḥ page responses use a new cache version. Verified Majdi al-Ahmad on Abu Dawud 30 in Chrome at 390 and 1440 pixels, including title search. All 22 switcher and Shurūḥ tests passed.
+
+- The shared book menu no longer shows language codes beside names. Shurūḥ also omits numbered suffixes from repeated entries while keeping each passage selectable. Verified in Chrome at 390 and 1440 pixels by inspecting the menu, filtering authors, switching entries and checking language controls.
+
 ### Hisn al-Muslim
 
+- Sharḥ books with introductions now show an expandable Introduction row above Chapter 1 and a link in Book contents. Readers can filter article titles in Arabic or English, link directly to an article and continue to the first commentary. Verified all 11 Hisn texts and IDs against the import and outline at `/sharh/sharh-hisn/introduction`. Chrome tests at 390 and 1440 px covered expansion, collapse, Arabic filtering, article links, reload and the next commentary link. All 12 Sharḥ browsing tests passed, including the corrected check for stacked mobile book controls.
+- Sharh Hisn al-Muslim now appears under Hisn al-Muslim in the Sharḥ catalog. Added its collection membership and refreshed the running catalog and cached page. Verified the public catalog API and opened the book from `/books?sharh` in Chrome.
 - Removed the opening Hisn number and page line from all 267 blue notes. Compared every remaining note, Arabic passage and hadith link with the saved originals. Verified entries 1, 133 and 267 through the local reader API after refreshing the cache.
-- Added Majdi ibn Abd al-Wahhab Ahmad’s Arabic Sharh Hisn al-Muslim under `/sharh/sharh-hisn`. Verified all 267 numbered passages, printed starting pages and Hisn links after import from `96495.epub`. The reader service returned all 22 topic groups and the first commentary from printed page 56. The Sharh’s own introduction at `/sharh-hisn/introduction` includes 11 Arabic articles with footnotes and English headings. Verified all 11 article texts and their order through the reader service, including the end of “The Virtue of Remembering Allah” on page 56, and rechecked all 267 commentary links.
+- Added Majdi ibn Abd al-Wahhab Ahmad’s Arabic Sharh Hisn al-Muslim under `/sharh/sharh-hisn`. Verified all 267 numbered passages, printed starting pages and Hisn links after import from `96495.epub`. The reader service returned all 22 topic groups and the first commentary from printed page 56. The Sharh’s introduction includes 11 Arabic articles with footnotes and English headings. Verified all 11 article texts and their order through the reader service, including the end of “The Virtue of Remembering Allah” on page 56, and rechecked all 267 commentary links.
 
 ### Sharh alignment
 
-- Moved 178 commentary passages to the hadiths they quote and removed 295 misplaced copies. The second pass ignored whitespace and equivalent Arabic honorifics when comparing passages and transferred three English translations to the correct entries. Verified all 473 corrections against saved text and source identifiers before and after each transaction. Rechecked Bukhari 3 and 4 and confirmed each now has one passage apiece from Ibn Hajar and al-Ayni.
+- Across three passes, moved 286 commentary passages to the hadiths they explain and removed 354 misplaced copies. Kept shared commentary and distinct transmission routes, corrected the Riyad 712b link to Muslim 674a, transferred three English translations and archived an alternate translation for Bukhari 6540. Compared passages without changing stored honorifics or spacing. Verified all 640 corrections against saved text and source identifiers before and after each transaction. Rechecked Bukhari 3 and 4 and confirmed each now has one passage apiece from Ibn Hajar and al-Ayni.
 
 ### Staged reader readiness
 

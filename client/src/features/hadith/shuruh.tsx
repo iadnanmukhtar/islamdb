@@ -1,3 +1,4 @@
+import { sharhChoices } from "../../../../shared/sharh-choices";
 import { createMemo, createSignal, For, onCleanup, onMount, Show, Suspense } from "solid-js";
 import { Portal } from "solid-js/web";
 import { load, type Row } from "../../shared/data";
@@ -126,16 +127,6 @@ export function Explanation(p: { entry: Row; href?: string; heading?: boolean; f
   );
 }
 
-const familiarNames: Record<string, string> = {
-  "Ibn Hajar al-Asqalani": "Ibn Hajar",
-  "Badr al-Din al-Ayni": "al-Ayni",
-  "Muhammad Ibn Uthaymin": "Ibn Uthaymin",
-};
-function author(entry: Row) {
-  const name = entry.authorShortName_en?.trim();
-  return familiarNames[name] || name || entry.authorShortName ||
-    (entry.shortName_en === "Annotations to the al-Arnaut edition of Al-Adhkar" ? "al-Arnaut edition" : entry.shortName_en || entry.shortName || entry.alias);
-}
 const languages = (entry: Row) => [
   (Number(entry.hasEnglish) || entry.text_en?.trim()) && "EN",
   (Number(entry.hasArabic) || entry.text?.trim()) && "AR",
@@ -157,20 +148,12 @@ export function ShuruhReader(p: { entries: Row[]; heading?: boolean; modal?: boo
     return choice === "both" ? undefined : choice || (mobile() ? "en" : undefined);
   };
   const selection = { only, onChange: changeLanguage, externalControls: mobile };
-  const choices = createMemo(() => p.entries.map(entry => {
-    const label = author(entry);
-    const repeated = p.entries.filter(other => author(other) === label);
-    const title = entry.shortName_en || entry.shortName;
-    const duplicate = repeated.filter(other => other.alias === entry.alias);
-    return {
-      alias: key(entry),
-      label: label + (repeated.length > 1 && title && label !== title ? " · " + title : "") +
-        (duplicate.length > 1 ? " (" + (duplicate.indexOf(entry) + 1) + ")" : ""),
-      href: entry.href || "#note-sharh-" + entry.id,
-      author: entry.authorShortName_en, authorAr: entry.authorShortName,
-      arabic: entry.shortName, search: [entry.alias, title].join(" "), languages: languages(entry),
-    };
-  }));
+  const choices = createMemo(() => {
+    const labels = sharhChoices(p.entries);
+    return p.entries.map((entry, i) => ({
+      ...labels[i], alias: key(entry), href: entry.href || "#note-sharh-" + entry.id,
+    }));
+  });
   onMount(() => {
     const screen = matchMedia("(max-width: 767px)");
     const resize = () => setMobile(screen.matches);
@@ -198,7 +181,7 @@ export function ShuruhReader(p: { entries: Row[]; heading?: boolean; modal?: boo
   return <div ref={root} class="shuruh-reader">
     <Show when={current()}>
       <CommentaryBookSwitcher authorPicker headingsBar={bar()} choices={choices()} alias={key(current())}
-        title={choices().find(choice => choice.alias === key(current()))?.label || author(current())}
+        title={current().alias}
         passage={current().href || key(current())} onSelect={choice => select(choice.alias)}
         tools={<Show when={languages(current()) === "EN · AR"} fallback={
           <span class="shuruh-languages">{languages(current()) === "AR" ? "العربية" : "English"}</span>

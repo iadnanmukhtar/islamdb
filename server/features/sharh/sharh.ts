@@ -1,3 +1,4 @@
+import { introductionTitles } from "../reader/contents.js";
 import { renderPassageFields } from "../reader/renderedPassages.js";
 import sharhModule from "./services/Sharh.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
@@ -16,10 +17,13 @@ export async function sharhOutline(alias: string, sourceAlias?: string) {
     const work = catalog[index + offset];
     return work && { href: "/sharh/" + work.alias, label: work.shortName_en || work.name_en || work.alias };
   };
-  const coveredBooks = await works.coveredBooks(owner) as { id: number; alias: string }[];
+  const [coveredBooks, introductions] = await Promise.all([
+    works.coveredBooks(owner) as Promise<{ id: number; alias: string }[]>,
+    introductionTitles(owner.id),
+  ]);
   const source = sourceAlias ? required(coveredBooks.find(b => b.alias === sourceAlias)) : coveredBooks[0];
   const chapters = source ? await works.sourceContents(owner, source) : [];
-  return { book: owner, coveredBooks, source, chapters, previous: adjacent(-1), next: adjacent(1) };
+  return { book: owner, introductions, coveredBooks, source, chapters, previous: adjacent(-1), next: adjacent(1) };
 }
 
 export async function sharh(
@@ -71,11 +75,8 @@ async function loadSharhPassage(alias: string, heading: boolean, params: string[
     works.readerNavigation({book: owner, owner: parent, entry, kind}),
   ]);
   for (const row of context) renderPassageFields(row, ["intro"]);
-  const choices = available.map((b: Record<string, any>) => ({
-    alias:b.alias, label:b.choiceLabel, href:b.url, author:b.author_en, authorAr:b.author, arabic:b.shortName,
-  }));
   for (const row of items) renderPassageFields(row, ["text"]);
-  return { book: owner, items, kind, context, navigation, choices };
+  return { book: owner, items, kind, context, navigation, choices: available };
 }
 
 async function sharhContents(alias: string, page: Page, sourceBook?: string) {

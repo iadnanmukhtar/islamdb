@@ -26,15 +26,4 @@ function authorSuffix(book: Book, title: string, language = 'en') {
 function displayName(book: Book, title?: string, language = 'en') {
   return String(title || (language === 'ar' ? book?.shortName || book?.name || book?.title : book?.shortName_en || book?.name_en || book?.title_en) || book?.alias || '').trim();
 }
-// A picker can contain two different works with the same short title.
-function choiceLabels(books: Book[]) {
-  const titles = books.map(book => displayName(book));
-  const seen = new Set();
-  const repeated = new Set();
-  for (const title of titles) {
-    if (seen.has(title)) repeated.add(title);
-    seen.add(title);
-  }
-  return titles.map((title, i) => repeated.has(title) ? title + authorSuffix(books[i], title) : title);
-}
-export default { authorSuffix, displayName, choiceLabels };
+export default { authorSuffix, displayName };

@@ -3,7 +3,7 @@ import SharhBooks from "./SharhBooks.js";
 import { cachedSharhSequence } from "../../../http/readerCache.js";
 
 
-import sharhDisplayName from "./SharhDisplayName.js";
+import { sharhChoices } from "../../../../shared/sharh-choices.js";
 import runtime from "../../../runtime.js";
 
 import type { RowDataPacket } from "mysql2";
@@ -63,8 +63,8 @@ async function availableBooks({ owner, kind }: {owner: Entry; kind: string}) {
 		JOIN hdith_sharh_sources ss ON ss.id=hs.source_id ${SharhBooks.join()}
 		WHERE hs.${ownerKey}=${Number(owner.id)} AND (NULLIF(TRIM(hs.text), '') IS NOT NULL OR NULLIF(TRIM(hs.text_en), '') IS NOT NULL)
 		GROUP BY sb.id ORDER BY sb.ordinal, sb.id`);
-	const labels = sharhDisplayName.choiceLabels(rows);
-	return rows.map((book, index) => ({ ...book, choiceLabel: labels[index], url: passageUrl(book, kind === 'heading' ? book.entry_id : `${owner.book_alias}:${owner.num}`, kind) }));
+	const labels = sharhChoices(rows);
+	return rows.map((book, index) => ({ ...labels[index], alias: book.alias, href: passageUrl(book, kind === 'heading' ? book.entry_id : `${owner.book_alias}:${owner.num}`, kind) }));
 }
 
 async function buildReaderSequence(book: Book) {

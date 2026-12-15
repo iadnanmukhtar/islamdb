@@ -23,6 +23,8 @@ export async function reader(
   const [first, second, ...rest] = parts;
   if (second === "canonical" && rest.length === 1) return canonicalReadingPage(first,rest[0],page);
   if (!first || (first === "books" && !second)) return catalog(page);
+  if (first === "sharh" && rest.length === 1 && rest[0] === "introduction")
+    return contents(second, rest, page, "sharh");
   if (first === "sharh")
     return second
       ? sharh(second, rest, page, sourceBook)

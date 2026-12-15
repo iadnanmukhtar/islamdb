@@ -11,11 +11,21 @@ async function openReader(page: Page, path: string) {
 }
 
 for (const width of [390, 1440]) {
+  test(`Sharḥ shows authors and finds book titles at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 850});
+    await openReader(page, "/sharh/sharh-hisn/abudawud:30");
+    const picker = page.locator(".commentary-book-switcher");
+    await expect(picker.locator("summary strong")).toHaveText("Majdi al-Ahmad");
+    await picker.locator("summary").click();
+    await picker.getByRole("searchbox").fill("Hisn al-Muslim");
+    await expect(picker.locator(".book-switch-item")).toHaveText(["Majdi al-Ahmad"]);
+  });
+
   test(`switching Sharḥ keeps the trigger pinned below Headings at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 850});
     await openReader(page, "/sharh/bukhari-ibnhajar/bukhari:1");
     const trigger = page.locator(".commentary-book-switcher summary");
-    for (const [alias, title] of [["bukhari-ayni", "ʿUmdat al-Qārī"], ["bukhari-ibnhajar", "Fatḥ al-Bārī"]]) {
+    for (const [alias, title] of [["bukhari-ayni", "al-Ayni"], ["bukhari-ibnhajar", "Ibn Hajar"]]) {
       await trigger.click();
       await page.locator(`.book-switch-item[href="/sharh/${alias}/bukhari:1"]`).click();
       await expect(trigger).toContainText(title);

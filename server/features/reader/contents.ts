@@ -14,6 +14,10 @@ import utils from "./services/Utils.js";
 const bookDetails = "b.title,b.title_en,b.author,b.author_en,b.size,b.death,b.publisher,b.published_year,b.description,b.aqidah";
 const authoredIntroduction = `${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')`;
 
+export function introductionTitles(bookId: number) {
+  return rows(`SELECT t.id,t.h2,t.title,t.title_en FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`, [bookId]);
+}
+
 export async function contents(
   alias: string,
   parts: string[],
@@ -48,7 +52,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     const quran = await book("quran");
     if (!parts.length) {
       const [details] = await rows(`SELECT ${bookDetails},b.source FROM books b WHERE b.id=?`, [owner.id]);
-      const introductions = await rows(`SELECT t.id,t.h2,t.title,t.title_en FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`, [owner.id]);
+      const introductions = await introductionTitles(owner.id);
       return {
         book: { ...owner, ...details, type: role },
         introductions,

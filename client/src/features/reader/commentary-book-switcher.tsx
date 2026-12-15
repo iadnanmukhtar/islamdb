@@ -14,7 +14,6 @@ export type CommentaryChoice = {
   arabic?: string;
   language?: "en" | "ar";
   size?: string;
-  languages?: string;
 };
 
 export function CommentaryBookSwitcher(p: {
@@ -98,7 +97,7 @@ export function CommentaryBookSwitcher(p: {
         }
       }}>
       <summary class="book-switch-summary"><Icon name={p.translation ? "translate" : p.tafsir ? "tafsir" : "book"}/><span>{p.translation ? "Switch translation" : p.tafsir ? "Switch tafsir" : "Switch explanation"}</span>
-        <strong dir="auto">{p.title}</strong><Icon name="chevron-down"/></summary>
+        <strong dir="auto">{p.authorPicker ? current()?.label || p.title : p.title}</strong><Icon name="chevron-down"/></summary>
       <div class="h-menu-scroller">
         <div class="book-switch-filters">
           <Show when={p.tafsir}>
@@ -129,7 +128,6 @@ export function CommentaryBookSwitcher(p: {
                 }
                 picker.open = false;
               }}>{work.label}
-              <Show when={work.languages}><small class="shuruh-languages">{work.languages}</small></Show>
               <Show when={size}><span class="commentary-book-size" data-size={work.size} role="img" aria-label={size+" tafsir"} title={size+" tafsir"}/></Show>
             </a>;
           }}</For>

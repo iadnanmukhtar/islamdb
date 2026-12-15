@@ -10,6 +10,7 @@ export function BookOutlineRow(p: {
   heading: Row;
   chapterId?: number;
   id?: string;
+  code?: string;
   disclosureLabel?: string;
   open?: boolean;
   toggle?: () => void;
@@ -24,7 +25,7 @@ export function BookOutlineRow(p: {
           aria-label={(p.open ? "Hide" : "Show") + " sections for " + p.disclosureLabel}
           onClick={p.toggle}><Icon name={p.open ? "chevron-down" : "chevron-right"} /></button>
       </Show>
-      {outlineCode(p.heading)}
+      {p.code ?? outlineCode(p.heading)}
     </td>
     {p.children}
   </tr>;

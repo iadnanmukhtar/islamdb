@@ -5,6 +5,30 @@ test.beforeEach(async ({page}) => {
 });
 
 for (const width of [390,1440]) {
+  test(`Sharḥ introduction articles at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:850});
+    const base = "/sharh/sharh-hisn";
+    await page.goto(base);
+    const intro = page.locator('#toc tr[data-chapter="0"]');
+    const toggle = intro.getByRole("button");
+    await expect(intro).toContainText("Introduction (11 articles)");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    const links = page.locator('#toc td[lang=en] a[href*="#article-"]');
+    await expect(links).toHaveCount(11);
+    await toggle.click();
+    await expect(links).toHaveCount(0);
+    await page.locator('input[aria-label="Search chapters and sections"]:visible').fill("فوائد الذكر");
+    await expect(links).toHaveCount(1);
+    await links.click();
+    await expect(page).toHaveURL(base + "/introduction#article-3");
+    await expect(page.locator('article[id^="article-"]')).toHaveCount(11);
+    await expect(page.locator("#article-3 h2").first()).toBeInViewport();
+    await page.reload();
+    await expect(page.locator("#article-3 h2").first()).toBeInViewport();
+    await expect(page.locator("[data-reader-next]")).toHaveAttribute("href", base + "/bukhari:6314");
+  });
+
   test(`Sharḥ source switching, heading breadcrumbs and history at ${width}px`,async ({page}) => {
     await page.setViewportSize({width,height:850});
     await page.goto("/sharh/mukhtar");
@@ -106,7 +130,8 @@ for (const width of [390, 1440]) {
     await expect(read).toHaveAttribute("href", work + "/bukhari:116");
     const disclosure = (await details.boundingBox())!;
     const action = (await read.boundingBox())!;
-    expect(disclosure.x + disclosure.width).toBeLessThanOrEqual(action.x);
+    if (width === 390) expect(disclosure.y).toBeGreaterThanOrEqual(action.y + action.height);
+    else expect(disclosure.x + disclosure.width).toBeLessThanOrEqual(action.x);
     await details.click();
     await expect(page.locator("#book-details")).toContainText("276 AH");
     const metadata = (await page.locator("#book-details").boundingBox())!;

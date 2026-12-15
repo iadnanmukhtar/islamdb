@@ -508,11 +508,12 @@ export function BookIntroduction(p: { data: Row }) {
   const base = () => location.pathname.replace(/\/introduction$/, "");
   const quran = () => base().startsWith("/quran/");
   const tafsir = () => p.data.tafsirIntroduction;
+  const sharh = () => book().type === "sharh";
   const [outline] = readerResource(
-    () => tafsir() ? false : quran() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
+    () => sharh() ? "/reader" + base() + "/outline" : tafsir() ? false : quran() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
     load,
   );
-  const next = () => tafsir() ? tafsir().first
+  const next = () => sharh() ? outline()?.chapters?.[0] : tafsir() ? tafsir().first
     : quran() && outline()?.chapter ? { ...outline()!.chapter, href: base() + "/1/1" } : outline()?.items?.[0];
   publishBookPagination(() => ({
     next: next()?.href,
