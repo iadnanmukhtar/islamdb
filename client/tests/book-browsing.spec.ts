@@ -112,9 +112,20 @@ test("numeric links to authored introductions lead to the article and its first 
     await page.goto(`/${alias}/0/${section}`);
     await expect(page).toHaveURL(`/${alias}/introduction#article-${section}`);
     await expect(page.locator(`main.book-introduction #article-${section}`)).toBeVisible();
-    await expect(page.locator("[data-reader-next]")).toHaveAttribute("href", `/${alias}/${target}`);
-    await page.locator("[data-reader-next]").click();
-    await expect(page.locator("article.hadith-record").first()).toBeVisible();
+    const href = `/${alias}/${target}`;
+    const intro = page.locator("main.book-introduction");
+    const chapter = intro.locator(`[data-section-url="${href}"]`);
+    await expect(intro.getByLabel("Introduction headings").locator(`a[href="${href}"]`)).toBeAttached();
+    await expect(page.getByRole("link", { name: "Next page", exact: true })).toHaveAttribute("href", href);
+    await page.mouse.move(350, 420);
+    await page.mouse.wheel(0, await page.evaluate(() => document.body.scrollHeight));
+    await expect(chapter).toBeAttached({ timeout: 10000 });
+    await chapter.evaluate(el => el.scrollIntoView({ behavior: "instant" }));
+    await expect(page).toHaveURL(href);
+    await expect(chapter.locator("article.hadith-record").first()).toBeVisible();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(page).toHaveURL(`/${alias}/introduction`);
+    await expect(page).toHaveTitle(/Introduction/);
   }
 });
 

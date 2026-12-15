@@ -498,6 +498,7 @@ export function SearchModal(p: {
             <Show when={!bookMode()}>
               <button
                 class="btn command-search-funnel-toggle"
+                data-action-count={selected().length}
                 type="button"
                 aria-label="Search filters"
                 classList={{ active: expanded() }}

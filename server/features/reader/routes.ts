@@ -1,3 +1,4 @@
+import { bookExplanations } from "../sharh/readerExplanations.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import shell from "../../../shared/cache-policy/reader-shell.json" with { type: "json" };
 import { createHash } from "node:crypto";
@@ -13,7 +14,7 @@ import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { articles, importedArticleId } from "../community/articles.js";
 import { similarHadithCards } from "../hadith/hadith.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
-import { canonicalBookPath, catalog } from "../library/books.js";
+import { book, canonicalBookPath, catalog } from "../library/books.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
@@ -41,6 +42,11 @@ readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
     ? {items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}
     : hadithOutline(alias, chapter);
   await sendCachedReader(res, ["hadith-outline", alias, chapter], outline, alias === "index" ? canonicalTocRevision : undefined);
+});
+readerRoutes.get("/reader/hadith/:alias/shuruh", async (req, res) => {
+  const owner = await book(req.params.alias);
+  if (owner.type !== "hadith") throw new HttpError(404, "Unknown hadith book");
+  sendPublic(res, { items: await bookExplanations(owner) });
 });
 readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
   await initialize();
@@ -153,9 +159,9 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const reference = parts[0]?.split(":", 2);
   const responseVersion = parts[0] === "sharh" ? "sharh-membership-v2"
     : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-order-v4" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown")
-    : bookHeading && parts.length === 3 && Number(parts[1]) === 0 ? "book-article-v2-" + canonicalTocRevision
-    : reference?.length !== 2 ? "hadith-location-books-" + canonicalTocRevision
-    : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-neighbors-" : "hadith-similar-sections-") + canonicalTocRevision;
+    : bookHeading && parts.length === 3 && Number(parts[1]) === 0 ? "book-article-shuruh-v1-" + canonicalTocRevision
+    : reference?.length !== 2 ? "hadith-location-shuruh-v1-" + canonicalTocRevision
+    : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-shuruh-v1-" : "hadith-detail-shuruh-v1-") + canonicalTocRevision;
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));
   else if (parts[0] === "index" && parts.length > 1) await sendCachedReader(res, ["index-page", parts, page, source], build, responseVersion);
   else await sendCachedReader(res, ["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion);

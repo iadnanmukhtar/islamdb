@@ -37,7 +37,7 @@ export function DiscussionDisclosure(p: {
       if (!p.signed) { event.preventDefault(); p.requireSignIn(); }
     }}>
       <strong>{p.title}</strong>
-      <span><Icon name="chat-right-text" /> {p.count}</span>
+      <span data-action-count={p.count}><Icon name="chat-right-text" /> {p.count}</span>
       <Icon name="chevron-down" />
     </summary>
     {p.children}

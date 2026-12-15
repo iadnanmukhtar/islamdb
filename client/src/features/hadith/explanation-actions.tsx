@@ -147,13 +147,12 @@ export function ExplanationActions(p: {
               <IconButton icon={likes()?.liked ? "heart-fill" : "heart"} label="Like this item"
                 aria-pressed={!!likes()?.liked}
                 disabled={busy()}
-                onClick={() => toggle("like")}>{" "}
-                {likes()?.likes || 0}</IconButton>
+                onClick={() => toggle("like")} count={likes()?.likes || 0} />
               <Show when={!p.hideDiscussion}>
                 <IconButton icon="chat-right-text" label="View reflections"
                   onClick={() => {
                     if (allowed()) footer.querySelector("summary")?.click();
-                  }}>{reflections()}</IconButton>
+                  }} count={reflections()} />
               </Show>
               <IconButton icon="share" label="Share this item"
                 onClick={() => setShare(true)} />

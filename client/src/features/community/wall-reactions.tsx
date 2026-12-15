@@ -81,16 +81,16 @@ export function WallReactionButtons(p: {
               change("votes", {
                 direction: state()[pressed] ? null : direction,
               })
-            }>{state()[count] || ""}</IconButton>
+            } count={state()[count]} hideZero />
         )}
       </For>
       <IconButton icon="chat-right-text" label="Reply"
         aria-expanded={p.expanded}
-        onClick={p.reply}>{state().commentCount || ""}</IconButton>
+        onClick={p.reply} count={state().commentCount} hideZero />
       <IconButton icon="repeat" label="Repost"
         aria-pressed={!!state().reposted}
         disabled={state().busy}
-        onClick={() => change("reposts", { reposted: !state().reposted })}>{state().repostCount || ""}</IconButton>
+        onClick={() => change("reposts", { reposted: !state().reposted })} count={state().repostCount} hideZero />
       <Show when={prompt()}>
         <ReaderSignInPrompt
           close={() => setPrompt(false)}

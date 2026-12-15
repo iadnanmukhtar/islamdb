@@ -4,7 +4,7 @@
   --section-accent: #2c9be5;
   --section-panel: #f8f8f8;
 }
-.book-reader-layout, .ayah-dialog {
+.book-reader-layout, .ayah-dialog, .shuruh-reader {
   --section-english: calc(.833333rem * var(--chapter-font-scale, 1));
   --section-body-leading: 1.58;
 }
@@ -68,10 +68,6 @@
 .chapter-stream .hadith-explanation-actions summary[aria-disabled="true"] { color: #8a8a8a; }
 .chapter-stream .hadith-explanation-actions summary strong { flex: 1; font-weight: var(--ux-heading-weight); }
 .chapter-stream .hadith-explanation-actions details[open] summary > .bi-chevron-down { transform: rotate(180deg); }
-.chapter-stream .chapter-explanation { margin: 1rem 0; }
-.book-reader-layout .chapter-explanation .passage-section-heading { display: flex; }
-.chapter-stream .chapter-explanation .hadith-explanation-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
-.chapter-stream .chapter-explanation .hadith-explanation-columns > :only-child { grid-column: 1 / -1; }
 
 .chapter-stream .hadith-record {
   border: 0;
@@ -105,14 +101,13 @@
 
 
 @media (max-width: 767px) {
-  .book-reader-layout, .ayah-dialog { --section-english: calc(.9rem * var(--chapter-font-scale, 1)); --section-body-leading: 1.55; }
+  .book-reader-layout, .ayah-dialog, .shuruh-reader { --section-english: calc(.9rem * var(--chapter-font-scale, 1)); --section-body-leading: 1.55; }
   .book-reader-layout .chapter-heading-title h2 { font-size: calc(1.2rem * var(--chapter-font-scale, 1)); }
   .book-reader-layout .chapter-heading-title[lang="en"] h3,
   .chapter-stream .hadith-record > h2:not([lang]) { font-size: calc(.9rem * var(--chapter-font-scale, 1)); }
   .book-reader-layout .chapter-breadcrumbs { gap: 0; font-size: calc(.738rem * var(--chapter-font-scale, 1)); }
   .book-reader-layout .passage-section-heading { gap: .5rem; }
   .book-reader-layout .chapter-introduction,
-  .chapter-stream .chapter-explanation .hadith-explanation-columns { display: block; }
   .chapter-stream .hadith-record .passage-columns { gap: 1rem; }
 }
 

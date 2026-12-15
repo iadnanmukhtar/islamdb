@@ -1,3 +1,4 @@
+import { ShuruhButton } from "../hadith/shuruh";
 import { onSessionReady } from "../account/google-sign-in";
 import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { IconButton } from "../../shared/icon-button";
@@ -228,20 +229,20 @@ export function ReadingActions(p: {
           label={p.quranPassage ? "Like this Quran passage" : p.contentsReminder && p.headingUrl ? "Like this " + (p.item.level===1 ? "chapter" : "section") : p.book.type === "sirah" ? "Like this passage" : ayah() ? "Like this ayah" : reportActions() ? "Like this hadith" : "Like"}
           aria-pressed={isLiked()}
           disabled={busy()}
-          onClick={like}>{" "}
-          <span>{likeChange() === id()
-            ? count()
-            : (loadedStatus()?.likes.likes ?? p.item.likes ?? 0)}</span></IconButton></Show>
+          onClick={like}
+          count={likeChange() === id() ? count() : (loadedStatus()?.likes.likes ?? p.item.likes ?? 0)} /></Show>
         <Show when={p.ayahHero}>{hero => <IconButton icon="play-fill" label={heroRange() ? "Play selected passage" : "Play selected ayah"}  onClick={hero().play}><span class="ayah-action-label">Play</span></IconButton>}</Show>
-        <Show when={!heroRange()}><Show when={p.chapter || reportActions()} fallback={<IconButton icon={p.ayahHero ? "chat-right-text" : "chat-left-text"} id={p.linkedPassage ? "comments" : undefined} title="Reflections" label={ayah() ? "View reflections" : "Reflections"} onClick={reflect}>{" "}
-          {displayedReflections()}</IconButton>}>
-          <a id={p.linkedPassage ? "comments" : undefined} aria-label="View reflections" title="View reflections" href={"/"+ref()+"#comments"} onClick={e=>{
+        <Show when={!heroRange()}><Show when={p.chapter || reportActions()} fallback={<IconButton icon={p.ayahHero ? "chat-right-text" : "chat-left-text"} id={p.linkedPassage ? "comments" : undefined} title="Reflections" label={ayah() ? "View reflections" : "Reflections"} onClick={reflect} count={displayedReflections()} />}>
+          <a id={p.linkedPassage ? "comments" : undefined} aria-label="View reflections" data-action-count={displayedReflections()} title="View reflections" href={"/"+ref()+"#comments"} onClick={e=>{
             if (!allowed()) e.preventDefault();
             else if (p.linkedPassage || p.full) { e.preventDefault(); showDiscussion(); }
           }}><Icon name="chat-right-text"/> <span>{displayedReflections()}</span></a>
         </Show></Show>
         </Show>
         {p.ayahHero?.study()}
+        <Show when={p.chapter && !p.headingUrl && p.book.type === "hadith"}>
+          <ShuruhButton compact entries={p.item.explanations} reference={p.book.shortName_en + " " + (p.item.displayNumber || p.item.num)} />
+        </Show>
         <Show when={p.detailHref}>{href => <HadithDetailLink href={href()} />}</Show>
         <Show when={p.reminder}><a title="Share" aria-label="Share" href={"#H"+id()} onClick={e=>{e.preventDefault();setSharing(true)}}><Icon name="share"/></a></Show>
         <Show when={!p.headingUrl && !p.reminder}>

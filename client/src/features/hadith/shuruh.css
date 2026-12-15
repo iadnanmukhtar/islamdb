@@ -1,0 +1,56 @@
+button.shuruh-button {
+  display:inline-flex; align-items:center; gap:.35rem; padding:.25rem .4rem;
+  background:none; border:0; color:var(--reminder-link, #17476d);
+  font:500 .9rem/1.5 var(--ux-font-ui); vertical-align:middle; white-space:nowrap;
+}
+.shuruh-button:hover { text-decoration:underline; }
+.shuruh-reference { margin-inline-start:.6rem; font:400 .9rem/1.5 var(--ux-font-ui); color:var(--ux-muted); }
+body:has(.shuruh-dialog[open]) { overflow:hidden; }
+.shuruh-dialog[open] {
+  display:flex; flex-direction:column; overflow:hidden; width:min(60rem,94vw);
+  max-height:85dvh; padding:0 1.6rem 1rem;
+}
+.shuruh-dialog .ui-dialog-heading { padding:.6rem 0; border-bottom:1px solid var(--line); margin:0; }
+.shuruh-dialog .shuruh-reader { overflow:auto; overscroll-behavior:contain; min-height:min(22rem,60dvh); }
+.shuruh-reader { scroll-margin-top:8rem; }
+.shuruh-reader .commentary-book-switcher {
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+  padding:.65rem 0; margin:0;
+}
+/* Keep sticky controls legible without covering the rest of the passage. */
+.shuruh-reader .commentary-book-switcher :is(.shuruh-tabs, .shuruh-languages) {
+  background:var(--shuruh-surface, var(--paper)); pointer-events:auto;
+}
+.shuruh-dialog { --shuruh-surface:var(--bs-body-bg, #fff); }
+.shuruh-dialog .commentary-book-switcher { top:0; }
+.shuruh-reader .book-switch-picker { min-width:0; }
+.shuruh-reader .book-switch-picker .h-menu-scroller {
+  width:min(100%,36rem); background:var(--bs-body-bg,#fff); box-shadow:0 6px 18px #2028491c;
+  max-height:min(19rem,var(--book-switch-space,54dvh) - .6rem); overflow:auto; overscroll-behavior:contain;
+}
+.shuruh-languages { color:var(--ux-muted); font:400 .75rem/1.5 var(--ux-font-ui); white-space:nowrap; margin-inline-start:auto; }
+.shuruh-reader .reminder-explanation { padding:0; border:none; }
+.shuruh-reader .reminder-explanation header .passage-heading, .shuruh-source {
+  display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:.4rem;
+  font-size:.9rem;
+}
+.shuruh-source { padding:.35rem 0 .65rem; margin:0 0 .9rem; border-bottom:1px solid var(--line); }
+.shuruh-reader .reminder-explanation :is(header, header .passage-heading) {
+  border:0; margin:0; padding:0;
+}
+.shuruh-reader .reader-commentary .book-language-controls {
+  padding:0; margin:0 0 .35rem;
+}
+#explanations .shuruh-reader .reminder-explanation-body:not(.expanded) { max-height:11lh; }
+#explanations .shuruh-reader [lang=ar] .reminder-explanation-body:not(.expanded) { max-height:6lh; }
+.shuruh-reader .hadith-explanation-columns { gap:1.75rem; }
+.shuruh-reader .hadith-explanation-columns > :only-child { width:100%; max-width:44rem; margin-inline:auto; }
+@media(max-width:767px) {
+  .shuruh-dialog[open] { width:100%; max-width:none; margin:auto 0 0; border-radius:1rem 1rem 0 0; padding:0 1rem max(1rem,env(safe-area-inset-bottom)); }
+  .shuruh-reference { font-size:.78rem; }
+  .shuruh-reader .commentary-book-switcher { flex-wrap:wrap; }
+  .shuruh-tabs { display:flex; width:100%; justify-content:space-between; }
+  .shuruh-tabs button { padding:.35rem; border:none; color:inherit; background:none; border-bottom:2px solid transparent; font-size:.93rem; }
+  .shuruh-tabs [aria-pressed=true] { color:var(--reminder-link); border-color:currentColor; }
+  .shuruh-reader .book-switch-picker .btn-group.h-menu { grid-template-columns:1fr; }
+}

@@ -68,10 +68,6 @@
   max-height: 15.8em;
   overflow: hidden;
 }
-.reminder-explanation [lang="ar"] .reminder-explanation-body {
-  font-family: Kitab, serif;
-  font-size: var(--reminder-ar);
-}
 .reminder-explanation .reminder-explanation-body.expanded {
   max-height: none;
 }
@@ -256,10 +252,11 @@
 .hadith-explanation-toggle[aria-expanded="true"]::after {
   transform: rotate(180deg);
 }
-.reminder-explanation [lang="en"] .reminder-explanation-body {
+.reminder-explanation:where(:not(.reader-commentary)) [lang="en"] .reminder-explanation-body {
   font-size: 14px;
 }
-.reminder-explanation [lang="ar"] .reminder-explanation-body {
+.reminder-explanation:where(:not(.reader-commentary)) [lang="ar"] .reminder-explanation-body {
+  font-family: Kitab, serif;
   font-size: 1.05rem;
 }
 .hadith-details .reminder-narrator {
@@ -307,8 +304,8 @@
 .hadith-similarity { color: green; }
 .hadith-similarity:is(.bi-reception-0,.bi-reception-1) { color: red; }
 .hadith-details #definitions > div:has(.hadith-definition) { padding: 0; }
-.hadith-details .reminder-explanation .passage-heading .hadith-explanation-title-ar,
-.hadith-details .reminder-explanation .passage-heading a[lang="ar"] {
+.reminder-explanation .passage-heading .hadith-explanation-title-ar,
+.reminder-explanation .passage-heading a[lang="ar"] {
   font: 500 1.3rem/1.18 Kitab, serif;
   justify-self: end;
 }

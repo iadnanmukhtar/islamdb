@@ -235,6 +235,11 @@ function missingVirtualSource(data?: Row) {
 // Revalidate just the older responses that predate book-aware navigation.
 function missingBookNavigation(path: string, data?: Row) {
   if (!data?.book) return false;
+  if (data.book.type === "hadith") {
+    if (data.heading || /^\/pages\/[^/]+\/introduction(?:\?|$)/.test(path))
+      if (data.items?.some((item: Row) => !Array.isArray(item.explanations))) return true;
+    if (data.item && data.explanations?.some((entry: Row) => entry.sourceBookId && !("authorShortName_en" in entry))) return true;
+  }
   if (data.ranges) return data.book.surah_dir == null;
   if (data.tafsirReader && isLocalReverseTafsir(data.book))
     return data.sections?.some((heading: Row) => !heading.href);

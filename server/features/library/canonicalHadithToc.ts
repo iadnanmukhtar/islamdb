@@ -1,3 +1,4 @@
+import { attachHadithExplanations } from "../sharh/readerExplanations.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { indexCounts, indexOccurrences } from "./hadithIndex.js";
 import { textFields, sourceBookFields } from "../reader/fields.js";
@@ -67,7 +68,7 @@ async function topicEntries(owner: SourceBook, topic: string, page: Page) {
       row.canonicalTopic = topic;
       return row;
     });
-    await decorateHadiths(items);
+    await Promise.all([decorateHadiths(items), attachHadithExplanations(items)]);
     items.forEach(row => renderHadith(row));
     return {book:owner, heading, itemOrder:"canonical", items, nextOffset:occurrences.length > page.size ? page.offset + page.size : null};
   }
@@ -79,7 +80,7 @@ async function topicEntries(owner: SourceBook, topic: string, page: Page) {
     WHERE ${p.entry}.bookId=? AND ct.id IN (${ids.map(() => "?").join(",")})
     ORDER BY ct.ordinal,${p.order}`, [owner.id,...ids],page);
   if (!result.items.length) throw new HttpError(page.offset ? 416 : 404, "No entries at this heading");
-  await decorateHadiths(result.items);
+  await Promise.all([decorateHadiths(result.items), attachHadithExplanations(result.items)]);
   result.items.forEach(row => renderHadith(row));
   return {book: owner, heading, itemOrder: "canonical", ...result};
 }

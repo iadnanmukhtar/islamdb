@@ -1,3 +1,4 @@
+import { BookShuruh, ShuruhButton } from "./shuruh";
 import { BookContentsTabs } from "../reader/book-contents-tabs";
 import { PassageField } from "../reader/passage-text";
 import { ActionMenu } from "../admin/action-menu";
@@ -312,7 +313,8 @@ function BookContents(p: { data: Row }) {
           modified={latestRevision([book.content_lastmod])} />
         <section ref={contents} class="col-lg">
           <BookContentsHeading title={book.name_en} arabic={book.name}
-            indicator={<BookSizeIndicator size={book.size} unit={book.type === "sirah" ? "passages" : "hadith"} />} />
+            indicator={<><BookSizeIndicator size={book.size} unit={book.type === "sirah" ? "passages" : "hadith"} />
+              <Show when={book.type === "hadith" && book.alias !== "index"}><BookShuruh book={book} /></Show></>} />
           <FilterSearch mobile label="Filter chapter table" placeholder="Search chapters" value={filter()} onChange={changeFilter} />
           <BookDetails
             book={book}
@@ -418,9 +420,90 @@ function BookContents(p: { data: Row }) {
   );
 }
 
+export function introductionMetadata(book: Row, base: string) {
+  return {
+    entity: { "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book, base) },
+    title: book.name_en + " | Introduction",
+    description: "Read the introduction to " + book.name_en + ".",
+  };
+}
+
+export function IntroductionArticles(p: { data: Row; url: string; continuation?: boolean }) {
+  const IntroductionBookmark = createLocationBookmarks(() => true);
+  const book = () => p.data.book;
+  const base = () => p.url.split("?")[0].replace(/\/introduction$/, "");
+  return <>
+    <Show when={!p.continuation}>
+      <header class="passage-heading">
+        <h1>
+          <a href={base()}>{book().name_en}</a>
+        </h1>
+        <p lang="ar" dir="rtl">
+          <a href={base()}>{book().title || book().shortName}</a>
+        </p>
+      </header>
+      <nav aria-label="Breadcrumb">
+        <a href={base()}>{book().shortName_en}</a> <Icon name="chevron-right" /> Introduction
+        <Show when={p.data.tafsirIntroduction && !p.data.tafsirIntroduction.navigationSlug}>
+          <a class="ms-3" href={"/notebook?cite=" + encodeURIComponent(p.url.split("?")[0])}>Add to notebook</a>
+        </Show>
+      </nav>
+      <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
+    </Show>
+    <For each={p.data.items}>
+      {(r) => (
+        <article id={"article-" + number(r.h2)}>
+          <ActionMenu label="Introduction actions" edge>
+            <ContentEditor kind="heading" id={r.id} label="introduction"/>
+          <RecordAction kind="heading" id={r.id} op="toc.revise" label="Revise introduction" icon="arrow-repeat"/>
+          <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" label="Delete introduction article" icon="trash"/>
+          </ActionMenu>
+          <div class="passage-heading">
+            <h2><InlineText kind="heading" id={r.id} field="title_en">{r.title_en}</InlineText>
+              <ShuruhButton entries={r.explanations} heading reference={book().shortName_en + " · Introduction · Article " + number(r.h2)} />
+            </h2>
+            <h2 lang="ar" dir="rtl">
+              <InlineText kind="heading" id={r.id} field="title">{r.title}</InlineText>
+            </h2>
+          </div>
+          <div class="passage-columns">
+            <InlineText block kind="heading" id={r.id} field="intro_en"><PassageField row={r} field="intro_en" /></InlineText>
+            <InlineText block kind="heading" id={r.id} field="intro"><PassageField row={r} field="intro" /></InlineText>
+          </div>
+          <IntroductionBookmark label="Bookmark this introduction" location={{key:"intro:" + r.id, metadata:{
+            type:"intro", title:r.title_en || "Introduction", titleAr:r.title, ref:book().shortName_en,
+            url:p.url + "#article-" + number(r.h2),
+          }}} />
+        </article>
+      )}
+    </For>
+  </>;
+}
+
+export function IntroductionRail(p: { book: Row; base: string; items: Row[]; next?: Row }) {
+  return (
+      <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a class="book-heading-group" href={p.base}>{p.book.shortName_en}</a>}>
+        <ContentEditor kind="book" id={p.book.id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
+        <For each={p.items}>
+          {(r) => (
+            <a href={"#article-" + number(r.h2)}>
+              {r.title_en || r.title || "Introduction"}
+            </a>
+          )}
+        </For>
+        <Show when={p.next}>
+          {(h) => (
+            <a href={h().href}>
+              <Show when={!h().invocation}>{number(h().h1)} </Show>{h().title_en || h().title}
+            </a>
+          )}
+        </Show>
+      </BookHeadingRail>
+  );
+}
+
 export function BookIntroduction(p: { data: Row }) {
   const location = useLocation();
-  const IntroductionBookmark = createLocationBookmarks(() => true);
   const book = () => p.data.book;
   const base = () => location.pathname.replace(/\/introduction$/, "");
   const quran = () => base().startsWith("/quran/");
@@ -438,48 +521,9 @@ export function BookIntroduction(p: { data: Row }) {
   return (
     <BookPage layout="detail" {...searchBookContext(book(), quran() ? "tafsir" : "b")}
       class="book-introduction" data-tafsir-navigation={tafsir()?.navigationSlug}>
-      <PageMetadata entity={{ "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book(), base()) }} title={book().name_en + " | Introduction"} description={"Read the introduction to " + book().name_en + "."} next={next()?.href} />
+      <PageMetadata {...introductionMetadata(book(), base())} next={next()?.href} />
       <section class="col-lg">
-        <header class="passage-heading">
-          <h1>
-            <a href={base()}>{book().name_en}</a>
-          </h1>
-          <p lang="ar" dir="rtl">
-            <a href={base()}>{book().title || book().shortName}</a>
-          </p>
-        </header>
-        <nav aria-label="Breadcrumb">
-          <a href={base()}>{book().shortName_en}</a> <Icon name="chevron-right" /> Introduction
-          <Show when={tafsir() && !tafsir().navigationSlug}>
-            <a class="ms-3" href={"/notebook?cite=" + encodeURIComponent(location.pathname)}>Add to notebook</a>
-          </Show>
-        </nav>
-        <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
-        <For each={p.data.items}>
-          {(r) => (
-            <article id={"article-" + number(r.h2)}>
-              <ActionMenu label="Introduction actions" edge>
-                <ContentEditor kind="heading" id={r.id} label="introduction"/>
-              <RecordAction kind="heading" id={r.id} op="toc.revise" label="Revise introduction" icon="arrow-repeat"/>
-              <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" label="Delete introduction article" icon="trash"/>
-              </ActionMenu>
-              <div class="passage-heading">
-                <h2><InlineText kind="heading" id={r.id} field="title_en">{r.title_en}</InlineText></h2>
-                <h2 lang="ar" dir="rtl">
-                  <InlineText kind="heading" id={r.id} field="title">{r.title}</InlineText>
-                </h2>
-              </div>
-              <div class="passage-columns">
-                <InlineText block kind="heading" id={r.id} field="intro_en"><PassageField row={r} field="intro_en" /></InlineText>
-                <InlineText block kind="heading" id={r.id} field="intro"><PassageField row={r} field="intro" /></InlineText>
-              </div>
-              <IntroductionBookmark label="Bookmark this introduction" location={{key:"intro:" + r.id, metadata:{
-                type:"intro", title:r.title_en || "Introduction", titleAr:r.title, ref:book().shortName_en,
-                url:location.pathname + location.search + "#article-" + number(r.h2),
-              }}} />
-            </article>
-          )}
-        </For>
+        <IntroductionArticles data={p.data} url={location.pathname + location.search} />
         <Show when={p.data.nextOffset != null}>
           <a href={"?offset=" + p.data.nextOffset}>
             More introduction articles
@@ -493,23 +537,7 @@ export function BookIntroduction(p: { data: Row }) {
           )}
         </Show>
       </section>
-      <BookHeadingRail class="col-lg-3" label="Introduction headings" header={<a class="book-heading-group" href={base()}>{book().shortName_en}</a>}>
-        <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
-        <For each={p.data.items}>
-          {(r) => (
-            <a href={"#article-" + number(r.h2)}>
-              {r.title_en || r.title || "Introduction"}
-            </a>
-          )}
-        </For>
-        <Show when={next()}>
-          {(h) => (
-            <a href={h().href}>
-              <Show when={!h().invocation}>{number(h().h1)} </Show>{h().title_en || h().title}
-            </a>
-          )}
-        </Show>
-      </BookHeadingRail>
+      <IntroductionRail book={book()} base={base()} items={p.data.items} next={next()} />
     </BookPage>
   );
 }

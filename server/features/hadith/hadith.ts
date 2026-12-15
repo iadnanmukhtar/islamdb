@@ -223,6 +223,8 @@ export async function loadHadithDetail(alias: string, num: string) {
         id: entry.id,
         alias: source?.alias,
         sourceBookId: source?.id,
+        authorShortName_en: source?.authorShortName_en,
+        authorShortName: source?.authorShortName,
         href,
         shortName: source
           ? utils.sharhArabicDisplayName(source)

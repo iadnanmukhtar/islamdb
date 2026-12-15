@@ -5,6 +5,19 @@ test.beforeEach(async ({ context }) => {
 });
 
 for (const width of [390, 1280]) {
+  test(`search filter icon follows the active count at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:850});
+    await page.goto("/bukhari:100");
+    await page.getByRole("button", {name:"Search the library", exact:true}).click();
+    const dialog = page.getByRole("dialog", {name:"Search the library"});
+    const funnel = dialog.getByRole("button", {name:"Search filters"});
+    await expect(funnel).toHaveCSS("opacity", "0.55");
+    await dialog.getByRole("button", {name:"Search within Bukhari"}).click();
+    await expect(funnel).toHaveCSS("opacity", "1");
+    await dialog.getByRole("button", {name:"Remove Bukhari filter"}).click();
+    await expect(funnel).toHaveCSS("opacity", "0.55");
+  });
+
   test(
     "search scope, book filters and result restoration at " + width,
     async ({ page }) => {

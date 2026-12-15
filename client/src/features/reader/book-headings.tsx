@@ -7,7 +7,7 @@ export { chapterNumber } from "./book-heading-number";
 import { For, Show, Suspense } from "solid-js";
 import type { Row } from "../../shared/data";
 import { ExplanationActions } from "../hadith/explanation-actions";
-import { Explanation } from "../hadith/hadith-details";
+import { ShuruhButton } from "../hadith/shuruh";
 import type { ColumnLanguage } from "../hadith/language-columns";
 import { ReadingActions } from "./reading-actions";
 import { PassageText } from "./passage-text";
@@ -59,7 +59,12 @@ export function ChapterHeading(p: {
   const actions = () => (
     <ReadingActions item={h()} book={p.book} headingUrl={url()} bookmarkLocation={p.bookmarkLocation || (h().locationKey ? {key:h().locationKey, title:h().title_en, type:"canonical-heading"} : undefined)} headingOnly />
   );
-  const inlineActions = () => <Show when={!hasIntro() || p.commentary}>{actions()}</Show>;
+  const inlineActions = () => <>
+    <Show when={!hasIntro() || p.commentary}>{actions()}</Show>
+    <Show when={!p.commentary && !p.continued && !p.contextOnly}>
+      <ShuruhButton entries={h().explanations} heading reference={p.book.shortName_en + " · Heading " + number()} />
+    </Show>
+  </>;
   const introduction = () => <>
         {p.languageControls?.()}
         <div class="chapter-introduction-panel">
@@ -101,6 +106,7 @@ export function ChapterHeading(p: {
           <ContentEditor kind="heading" id={h().id} action="toc.start0" icon="list-nested" actionLabel="Starting sort number"/>
         </Show>
       </Show>
+        <Show when={h().explanations?.length > 1}><ContentEditor kind="heading" id={h().id} action="hdith_toc_sharh.reorder" icon="list-ol" actionLabel="Reorder heading explanations"/></Show>
         {p.adminActions}
       </ActionMenu>
       <Show when={!p.hideTitle}>
@@ -152,17 +158,6 @@ export function ChapterHeading(p: {
         <Show when={p.commentary} fallback={introduction()}>
           <details class="sharh-introduction"><summary class="ui-disclosure-summary"><span>Introduction <small lang="ar">المقدمة</small></span></summary>{introduction()}</details>
         </Show>
-      </Show>
-      <Show when={!p.continued && !p.contextOnly && h().explanations?.length}>
-        <section class="chapter-explanation" aria-label="Heading explanations">
-          <Show when={h().explanations?.length > 1}><ContentEditor kind="heading" id={h().id} action="hdith_toc_sharh.reorder" icon="list-ol" actionLabel="Reorder heading explanations"/></Show>
-          <header class="passage-heading passage-section-heading">
-            <h3>Explanations</h3><h3 lang="ar" dir="rtl">الشروح</h3>
-          </header>
-          <For each={h().explanations}>{entry =>
-            <Explanation heading preferred={p.language} entry={entry} href={"/sharh/" + entry.alias + "/heading/" + entry.id} />
-          }</For>
-        </section>
       </Show>
     </div>
   );

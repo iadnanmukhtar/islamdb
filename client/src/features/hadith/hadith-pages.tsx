@@ -1,3 +1,4 @@
+import { IntroductionArticles, introductionMetadata, IntroductionRail } from "./hadith-contents";
 import { readingOutline } from "./reading-outline";
 import { editorEnabled } from "../admin/content-editor";
 import { readerResource, segmentLoader } from "../admin/reader-refresh";
@@ -247,13 +248,27 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     () => p.initial.book.alias,
     () => loadRail(),
   );
+  const introduction = () => !active().heading;
+  const bookPath = () => "/" + p.initial.book.alias;
+  const firstChapter = createMemo(() => chapters.latest?.items.find(item => item.href && item.hasReaderTarget !== false));
+  function nextPage(data: Row) {
+    if (data.heading) return data.next;
+    if (data.nextOffset == null) return firstChapter()?.href;
+    const params = new URLSearchParams(p.url.split("?")[1]);
+    params.delete("o");
+    params.set("offset", String(data.nextOffset));
+    return bookPath() + "/introduction?" + params;
+  }
+  const streamNext = () => nextPage(segments().at(-1)!.data);
   const [sections, { refetch: retrySections }] = readerResource(
-    () => Number(active().heading.h1),
+    () => active().heading ? Number(active().heading.h1) : false,
     (ch) => loadRail(ch),
+    // The first section outline can arrive after the introduction has scrolled out of view.
+    p.initial.heading ? undefined : { initialValue: { chapter: undefined, items: [], failed: false } },
   );
   // Keep the text mounted while the rail changes to a newly visible chapter.
   const currentSections = () =>
-    sections.latest?.chapter === Number(active().heading.h1)
+    active().heading && sections.latest?.chapter === Number(active().heading.h1)
       ? sections.latest
       : undefined;
   const flat = () =>
@@ -266,7 +281,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     (chapters.latest?.items || []).findIndex(
       (h: Row) => Number(h.h1) === Number(active().heading.h1),
     );
-  const [activeId, setActiveId] = createSignal(Number(p.initial.heading.id));
+  const [activeId, setActiveId] = createSignal(Number(p.initial.heading?.id ?? 0));
   const selectedHeading = () => railItems().find(h => Number(h.id) === activeId()) || active().heading;
   const headingTitle = (h: Row) => h.title_en || h.title || label(h) + " " + chapterNumber(h).join(".");
   const menuHeadings = () => {
@@ -294,9 +309,10 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   publishBookPagination(() => ({
     chapterReader: true,
     previous: active().previous,
-    next: active().next,
+    next: nextPage(active()),
     previousTitle: active().previousTitle,
-    nextTitle: active().nextTitle,
+    nextTitle: active().nextOffset != null && introduction() ? "More introduction articles"
+      : introduction() ? firstChapter()?.title_en || firstChapter()?.title : active().nextTitle,
   }));
   const readingTitle = () => {
     const { book, chapter, heading, offset, pageSize, nextOffset } = active();
@@ -322,6 +338,15 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     const ref = (heading.level > 1 ? "section " : "chapter ") + chapterNumber(heading).join(".");
     return "Read " + (book.name_en || book.shortName_en) + " " + ref + (shortened ? ", " + shortened : "") + ", with Arabic text, English translation, and source references.";
   };
+  const metadata = createMemo(() => {
+    const { book, heading, chapter, trail } = active();
+    if (!heading) return introductionMetadata(book, bookPath());
+    return {
+      entity: hadithContext(book, trail || (Number(heading.level) === 1 || !chapter ? [heading] : [chapter, heading])),
+      title: readingTitle(),
+      description: sectionDescription(),
+    };
+  });
   const revision = () => latestRevision((active().items || []).map((r: Row) => r.lastfixed));
   const canonicalSection = () => {
     const segment = segments().find(s => s.data === active());
@@ -368,10 +393,9 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   async function extend(direction: "previous" | "next", navigate = false) {
     const previous = direction === "previous";
     const edge = previous ? segments()[0] : segments().at(-1)!;
-    let dest =
-      previous && !navigate
-        ? edge.data.previousStream || edge.data.previous
-        : edge.data[direction];
+    let dest = previous
+      ? (!navigate && edge.data.previousStream) || edge.data.previous
+      : streamNext();
     if (dest?.endsWith("/introduction")) return;
     if (
       !ownsEntry() ||
@@ -501,21 +525,23 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         current = segments()[i];
       }
       setActive(current.data);
-      // A continuation repeats the parent title above its first report.
-      const continuation = current.data.itemOrder === "canonical" && current.data.offset > 0;
-      let headingId = Number(continuation ? current.data.items[0].canonicalHeadingId : current.data.heading.id);
-      const chunk = root.querySelector<HTMLElement>(
-        `[data-section-url="${CSS.escape(current.url)}"]`,
-      );
-      for (const heading of chunk?.querySelectorAll<HTMLElement>(
-        continuation ? ".hadith-record[data-reading-heading]" : "[data-reading-heading]",
-      ) || []) {
-        if (heading.getBoundingClientRect().top > innerHeight * 0.3) break;
-        // Section streams can begin with their parent chapter's contextual title.
-        if (heading.dataset.readingLevel == null || Number(heading.dataset.readingLevel) >= Number(current.data.heading.level))
-          headingId = Number(heading.dataset.readingHeading);
+      if (current.data.heading) {
+        // A continuation repeats the parent title above its first report.
+        const continuation = current.data.itemOrder === "canonical" && current.data.offset > 0;
+        let headingId = Number(continuation ? current.data.items[0].canonicalHeadingId : current.data.heading.id);
+        const chunk = root.querySelector<HTMLElement>(
+          `[data-section-url="${CSS.escape(current.url)}"]`,
+        );
+        for (const heading of chunk?.querySelectorAll<HTMLElement>(
+          continuation ? ".hadith-record[data-reading-heading]" : "[data-reading-heading]",
+        ) || []) {
+          if (heading.getBoundingClientRect().top > innerHeight * 0.3) break;
+          // Section streams can begin with their parent chapter's contextual title.
+          if (heading.dataset.readingLevel == null || Number(heading.dataset.readingLevel) >= Number(current.data.heading.level))
+            headingId = Number(heading.dataset.readingHeading);
+        }
+        setActiveId(headingId);
       }
-      setActiveId(headingId);
       const visibleUrl = current.url === p.sectionUrl ? p.url : current.url;
       if (entryUrl !== visibleUrl) {
         window.history.replaceState(window.history.state, "", visibleUrl);
@@ -567,7 +593,13 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       });
     }
     window.addEventListener("pagehide", rememberPosition);
-    obs.observe(sentinel);
+    // A short introduction page can leave the sentinel inside the observer margin.
+    // Recheck it when another article page or the first reading link becomes available.
+    createEffect(() => {
+      const edge = segments().at(-1)!;
+      if (edge.data.heading || streamNext()) obs.observe(sentinel);
+      onCleanup(() => obs.unobserve(sentinel));
+    });
     scroll();
     window.addEventListener("scroll", scroll, { passive: true });
     onCleanup(() => {
@@ -590,11 +622,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   });
   return (
     <>
-      <PageMetadata entity={hadithContext(active().book, active().trail || (Number(active().heading.level) === 1 || !active().chapter ? [active().heading] : [active().chapter, active().heading]))}
-        title={readingTitle()} description={sectionDescription()}
-        path={canonicalSection()} previous={active().previous} next={active().next} modified={revision()} />
-      <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
-        href={railUrl} canOpen={p.initial.contentsHref ? () => true : undefined} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
+      <PageMetadata {...metadata()} path={canonicalSection()} previous={active().previous} next={nextPage(active())} modified={revision()} />
+      <Show when={!introduction()}>
+        <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
+          href={railUrl} canOpen={p.initial.contentsHref ? () => true : undefined} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
+      </Show>
       <Show when={currentSections()?.failed || chapters.latest?.failed}>
         <p role="alert" class="text-center">
           Book navigation could not load.{" "}
@@ -609,13 +641,13 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         </p>
       </Show>
       <BookPage layout="reader" {...searchBookContext(active().book, "b")}
-        class="chapter-stream"
+        class={p.initial.heading ? "chapter-stream" : "chapter-stream book-introduction"}
         ref={root}
         data-active-previous={active().previous}
-        data-active-next={active().next}
+        data-active-next={nextPage(active())}
       >
         <section class="col-lg">
-          <h1 class="visually-hidden">{readingTitle()}</h1>
+          <Show when={!introduction()}><h1 class="visually-hidden">{metadata().title}</h1></Show>
           <Show when={segments()[0].data.previous}>
             <a
               classList={{ "visually-hidden-focusable chapter-stream-continuation": failed() !== "previous" }}
@@ -641,29 +673,35 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
           </Show>
           <For each={segments()}>
             {(segment, index) => (
-              <ChapterPage
-                url={segment.url}
-                language={language()}
-                onLanguageChange={changeLanguage}
-                data={segment.data}
-                focusNumber={segment.url === p.sectionUrl ? p.focusNumber : undefined}
-                showChapter={
-                  index() === 0 ||
-                  segments()[index() - 1]?.data.chapter?.id !==
-                    segment.data.chapter?.id
-                }
-              />
+              <Show when={segment.data.heading} fallback={
+                <div data-section-url={segment.url}>
+                  <IntroductionArticles data={segment.data} url={segment.url} continuation={index() > 0} />
+                </div>
+              }>
+                <ChapterPage
+                  url={segment.url}
+                  language={language()}
+                  onLanguageChange={changeLanguage}
+                  data={segment.data}
+                  focusNumber={segment.url === p.sectionUrl ? p.focusNumber : undefined}
+                  showChapter={
+                    index() === 0 ||
+                    segments()[index() - 1]?.data.chapter?.id !==
+                      segment.data.chapter?.id
+                  }
+                />
+              </Show>
             )}
           </For>
           <div ref={sentinel}>
             <Show when={loading()}>
               <span role="status">Loading {loading()} page… </span>
             </Show>
-            <Show when={segments().at(-1)?.data.next}>
+            <Show when={streamNext()}>
               <a
                 classList={{ "visually-hidden-focusable chapter-stream-continuation": failed() !== "next" }}
                 data-reader-next
-                href={segments().at(-1)!.data.next}
+                href={streamNext()}
                 onClick={(e) => {
                   if (
                     e.metaKey ||
@@ -685,9 +723,14 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
           </div>
           <PageUpdated date={revision()} />
         </section>
-        <SourceHeadingRail book={active().book} bookHref={active().contentsHref} chapter={active().chapter} heading={active().trail ? selectedHeading() : active().heading}
-          items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage={!active().contentsHref}
-          previous={chapters.latest?.items[chapterIndex()-1]} next={chapters.latest?.items[chapterIndex()+1]} />
+        <Show when={!introduction()} fallback={
+          <IntroductionRail book={active().book} base={bookPath()} next={firstChapter()}
+            items={segments().filter(s => !s.data.heading).flatMap(s => s.data.items)} />
+        }>
+          <SourceHeadingRail book={active().book} bookHref={active().contentsHref} chapter={active().chapter} heading={active().trail ? selectedHeading() : active().heading}
+            items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage={!active().contentsHref}
+            previous={chapters.latest?.items[chapterIndex()-1]} next={chapters.latest?.items[chapterIndex()+1]} />
+        </Show>
       </BookPage>
     </>
   );

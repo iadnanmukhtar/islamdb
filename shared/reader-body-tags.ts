@@ -52,7 +52,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
     if ("body" in row || "body_en" in row) add("item", row.id);
     if ("note" in row || "note_en" in row) add("virtual", row.virtualId);
     if ("intro" in row || "intro_en" in row) add("heading", row.id);
-    if ("text" in row || "text_en" in row) {
+    if ("text" in row || "text_en" in row || ("hasEnglish" in row && "sourceBookId" in row)) {
       if ("ayahFrom" in row) add("commentary", row.id);
       else if ("sourceBookId" in row || "page_num" in row || "parentBook" in row || "source_id" in row || "toc_id" in row)
         add(headingSharh || "toc_id" in row ? "headingSharh" : "sharh", row.id);

@@ -211,6 +211,7 @@ test("A wall appends cursor pages, groups activity, and keeps a reply attached t
       kind: "article",
       activity: "post",
       title: "Fixture article",
+      likeCount: 0,
       author,
       url: "/community/p/fixture",
       likeSource: "post",
@@ -299,10 +300,11 @@ test("A wall appends cursor pages, groups activity, and keeps a reply attached t
   const card = page.locator(".community-wall-entry").filter({
     has: page.getByRole("link", { name: "Fixture article", exact: true }),
   });
-  await card.getByRole("button", { name: "Like", exact: true }).click();
-  await expect(
-    card.getByRole("button", { name: "Like", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  const like = card.getByRole("button", { name: "Like", exact: true });
+  await expect(like).toHaveCSS("opacity", "0.55");
+  await like.click();
+  await expect(like).toHaveAttribute("aria-pressed", "true");
+  await expect(like).toHaveCSS("opacity", "1");
   await card.getByRole("button", { name: "Add a comment" }).click();
   const thread = card.getByRole("region", { name: "Replies" });
   const field = thread.getByRole("textbox", { name: "Write a reply" });

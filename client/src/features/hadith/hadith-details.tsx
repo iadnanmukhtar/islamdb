@@ -1,3 +1,4 @@
+import { Explanation, ShuruhReader } from "./shuruh";
 import { readerApiKey } from "../../shared/api-path";
 import { readerResource } from "../admin/reader-refresh";
 import { CanonicalLocation, SourceLocation } from "./canonical-location";
@@ -6,14 +7,10 @@ import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor, editorEnabled } from "../admin/content-editor";
 import { FeedbackMessage } from "../../shared/feedback-message";
-import { SharhLanguageColumns } from "../sharh/sharh-language-columns";
-import type { ColumnLanguage } from "./language-columns";
-import { ContentShare } from "./content-share";
 import {
   type JSX,
   For,
   Show,
-  Suspense,
   createResource,
   createMemo,
   createEffect,
@@ -24,8 +21,6 @@ import {
 import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
 import { html } from "../../shared/text";
-import { PassageText } from "../reader/passage-text";
-import { ExplanationActions } from "./explanation-actions";
 import { HadithCard } from "./hadith-card";
 const digits = (s: string) =>
   s.replace(/\d/g, (c) => String.fromCharCode(1632 + Number(c)));
@@ -40,112 +35,12 @@ export function metadataSections(data: Row) {
     ["also", "Also found in", data.also],
     [
       "explanations",
-      "Explanations",
+      "Shurūḥ",
       data.explanations?.filter((r: Row) => r.text || r.text_en || editorEnabled("sharh", r.id)),
     ],
     ["definitions", "Definitions", data.definitions],
     ["similar", "Similar Hadiths", data.similar],
   ] as const;
-}
-
-function ExplanationBody(p: {
-  entryId:unknown; heading?:boolean; lang: string;
-  body: string; rendered?: string;
-  id: string;
-  expanded: boolean;
-  toggle: () => void;
-  controls: string;
-}) {
-  let content!: HTMLDivElement;
-  const [long, setLong] = createSignal(false);
-  onMount(() => {
-    let frame = 0;
-    const observer = new ResizeObserver(() => {
-      // Showing the disclosure resizes the reader section, which also observes its size.
-      if (!frame) frame = requestAnimationFrame(() => {
-        frame = 0;
-        if (!p.expanded) setLong(content.scrollHeight > content.clientHeight + 1);
-      });
-    });
-    observer.observe(content);
-    onCleanup(() => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    });
-  });
-  const ar = p.lang === "ar";
-  return (
-    <div dir={ar ? "rtl" : "ltr"} lang={p.lang}>
-      <div
-        ref={content}
-        id={p.id}
-        class="reminder-explanation-body"
-        classList={{ expanded: p.expanded }}
-      >
-        <InlineText block kind={p.heading?"headingSharh":"sharh"} id={p.entryId} field={ar?"text":"text_en"}><PassageText prefix={p.id} lang={p.lang} body={p.body} rendered={p.rendered} /></InlineText>
-      </div>
-      <Show when={long() || p.expanded}>
-        <button
-          type="button"
-          class="hadith-explanation-toggle ui-disclosure-summary"
-          aria-controls={p.controls}
-          aria-expanded={p.expanded}
-          onClick={p.toggle}
-        >
-          {ar
-            ? p.expanded ? "عرض أقل" : "عرض المزيد"
-            : p.expanded ? "Show less" : "Read more"}
-        </button>
-      </Show>
-    </div>
-  );
-}
-
-export function Explanation(p: { entry: Row; href?: string; heading?: boolean; preferred?: ColumnLanguage }) {
-  const [expanded, setExpanded] = createSignal(false);
-  const anchor = () => (p.heading ? "note-heading-sharh-" : "note-sharh-") + p.entry.id;
-  const bodyId = (lang: string) => (p.heading ? "heading-sharh-" : "reminder-sharh-") + p.entry.id + "-" + lang;
-  return (
-    <article class="reminder-explanation" id={anchor()}>
-      <ActionMenu label="Explanation actions" edge>
-      <ContentEditor kind={p.heading ? "headingSharh" : "sharh"} id={p.entry.id}/><RecordAction kind={p.heading?"headingSharh":"sharh"} id={p.entry.id} op={p.heading?"hdith_toc_sharh.revise":"hdith_sharh.revise"} label="Revise explanation" icon="arrow-repeat"/>
-      <RecordAction kind={p.heading ? "headingSharh" : "sharh"} id={p.entry.id} op={p.heading ? "hdith_toc_sharh.delete" : "hdith_sharh.delete"} icon="trash" label="Remove explanation"/>
-      <ContentEditor kind={p.heading ? "headingSharh" : "sharh"} id={p.entry.id} action={p.heading ? "hdith_toc_sharh.title" : "hdith_sharh.title"} icon="link-45deg" actionLabel="Change explanation source"/>
-      <ContentEditor kind="book" id={p.entry.sourceBookId} label="explanation book metadata"/>
-      </ActionMenu>
-      <header>
-        <div class="passage-heading">
-          <span class="hadith-explanation-title">
-            <Show when={p.href}>
-              <a
-                class="reminder-explanation-link"
-                href={p.href}
-                aria-label={"Read full explanation: " + (p.entry.shortName_en || p.entry.shortName)}
-              >
-                <Icon name="arrows-fullscreen" />
-              </a>
-            </Show>
-            <a href={p.href} lang={p.entry.shortName_en ? "en" : "ar"} dir="auto">
-              {p.entry.shortName_en || p.entry.shortName}
-            </a>
-          </span>
-          <Show when={p.entry.shortName_en && p.entry.shortName}>
-            <span dir="rtl" class="hadith-explanation-title-ar">
-              <a href={p.href} lang="ar">{p.entry.shortName}</a>
-            </span>
-          </Show>
-        </div>
-      </header>
-      <SharhLanguageColumns id={anchor() + "-columns"} english={p.entry.text_en} arabic={p.entry.text}
-        preferred={p.preferred} render={(lang, visible) => (
-          <ExplanationBody entryId={p.entry.id} heading={p.heading} lang={lang} rendered={p.entry.rendered?.[lang === "en" ? "text_en" : "text"]} body={lang === "en" ? p.entry.text_en : p.entry.text}
-            id={bodyId(lang)} controls={visible().map(bodyId).join(" ")}
-            expanded={expanded()} toggle={() => setExpanded(!expanded())} />
-        )} />
-      <Show when={p.heading}><div class="reading-action-bar"><ContentShare sourceKey={"heading-sharh:" + p.entry.id} body={p.entry.text_en || p.entry.text}/></div></Show>
-      <Show when={!p.heading}><Suspense><ExplanationActions entryId={p.entry.id} text={p.entry.text_en || p.entry.text}/></Suspense></Show>
-    </article>
-  );
 }
 
 export function HadithDetails(p: { data: Row; reminder?: boolean }) {
@@ -227,7 +122,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
       >
         {(id) => {
           const section = () => sections().find(([key]) => key === id)!;
-          const title = section()[1];
+          const title = p.reminder && id === "explanations" ? "Explanations" : section()[1];
           const deferred = () => id === "similar" && !!d().similarPath;
           const availableEntries = () => deferred() ? related.latest?.items : section()[2];
           const entries = () => id === "similar" && !expanded() ? [] : availableEntries() || [];
@@ -293,6 +188,9 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
               }>
               <div class="passage-heading">
                 <h2>{title}
+                  <Show when={id === "explanations" && !p.reminder}>
+                    <small class="shuruh-reference">{d().book.shortName_en} {d().item.displayNumber || d().item.num} · {entries().length} {entries().length === 1 ? "explanation" : "explanations"}</small>
+                  </Show>
                   <ActionMenu label={title + " actions"}>
                   <Show when={id === "grades"}>
                     <RecordAction kind="item" id={d().item.id} op="hdith_grade.add" icon="plus" label="Add scholarly grade"/>
@@ -320,6 +218,9 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
               <Show when={id === "narrators" && d().isnad}>
                 <p dir="rtl" lang="ar" innerHTML={html(d().isnad)} />
               </Show>
+              <Show when={id !== "explanations" || p.reminder} fallback={
+                <ShuruhReader entries={entries()} />
+              }>
               <For each={entries()}>
                 {(r, index) => (
                   <div>
@@ -462,6 +363,7 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                   </div>
                 )}
               </For>
+              </Show>
               </Show>
             </section>
           </Show>

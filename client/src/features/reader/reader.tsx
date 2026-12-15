@@ -862,7 +862,10 @@ export function Reader() {
         <Show
           when={selected() && !data().readingPage}
           fallback={
-            <Show when={data().heading || data().readingPage} fallback={<Show when={path().endsWith("/introduction")} fallback={<HadithToc data={data()} />}><BookIntroduction data={data()}/></Show>}>
+            <Show
+              when={data().heading || data().readingPage || (path().endsWith("/introduction") && book()?.type === "hadith")}
+              fallback={<Show when={path().endsWith("/introduction")} fallback={<HadithToc data={data()} />}><BookIntroduction data={data()}/></Show>}
+            >
               <HadithChapter data={data().readingPage || data()} focusNumber={data().readingPage && String(selected().num)} sectionUrl={data().readingPageUrl} url={result()?.pageUrl || path() + loc.search} />
             </Show>
           }

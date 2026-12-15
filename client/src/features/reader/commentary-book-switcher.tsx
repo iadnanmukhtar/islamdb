@@ -1,5 +1,5 @@
 import { FilterSearch } from "../../shared/filter-search";
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { type JSX, createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Icon } from "../../shared/icon";
 import { normalizeContentFilter } from "../quran/quran-toc";
 import "./commentary-book-switcher.css";
@@ -14,10 +14,13 @@ export type CommentaryChoice = {
   arabic?: string;
   language?: "en" | "ar";
   size?: string;
+  languages?: string;
 };
 
 export function CommentaryBookSwitcher(p: {
   tafsir?: boolean;
+  authorPicker?: boolean;
+  tools?: JSX.Element;
   translation?: boolean;
   headingsBar?: HTMLElement;
   choices: CommentaryChoice[];
@@ -111,7 +114,7 @@ export function CommentaryBookSwitcher(p: {
               }</For>
             </div>
           </Show>
-          <FilterSearch placeholder="Search books"
+          <FilterSearch placeholder={p.authorPicker ? "Search authors or works" : "Search books"}
             label={p.translation ? "Filter translations" : p.tafsir ? "Filter tafsirs" : "Filter explanations"}
             clearLabel="Clear book search" value={filter()} onChange={filterBooks} />
         </div>
@@ -126,11 +129,13 @@ export function CommentaryBookSwitcher(p: {
                 }
                 picker.open = false;
               }}>{work.label}
+              <Show when={work.languages}><small class="shuruh-languages">{work.languages}</small></Show>
               <Show when={size}><span class="commentary-book-size" data-size={work.size} role="img" aria-label={size+" tafsir"} title={size+" tafsir"}/></Show>
             </a>;
           }}</For>
         </nav>
       </div>
     </details>
+    {p.tools}
   </div>;
 }

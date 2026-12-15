@@ -85,9 +85,8 @@ export function ReaderDiscussion(p: {
                             direction,
                           })
                         }
-                      >
-                        {direction === "up" ? r.upVote : r.downVote}
-                      </IconButton>
+                        count={direction === "up" ? r.upVote : r.downVote}
+                      />
                     )}
                   </For>
                   <IconButton icon="reply" label="Reply"

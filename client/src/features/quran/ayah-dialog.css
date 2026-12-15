@@ -113,13 +113,11 @@
 .ayah-translation-entry summary button[aria-pressed="true"] {
   color: #ae303f;
 }
-.ayah-dialog .ayah-translation-entry .prose,
-.ayah-dialog .tafsir-commentary .prose {
+.ayah-dialog .ayah-translation-entry .prose {
   display: block;
   margin: 0.6rem 0 0;
 }
-.ayah-dialog .ayah-translation-entry .prose > p,
-.ayah-dialog .tafsir-commentary .prose > p {
+.ayah-dialog .ayah-translation-entry .prose > p {
   display: block;
   margin: 0.3rem 0;
 }

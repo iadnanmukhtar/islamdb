@@ -1,9 +1,10 @@
+import { attachHadithExplanations, attachHeadingExplanations } from "../sharh/readerExplanations.js";
 import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { chapterRedirectId, decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
-import { bookIntro, readingHeading, sharhJoin } from "../search/sources.js";
+import { bookIntro, readingHeading } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
@@ -34,6 +35,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     const introduction = role === "tafsir" ? await tafsirIntroduction(alias) : undefined;
     if (introduction || ["hadith","sharh"].includes(owner.type))
       for (const row of result.items) renderPassageFields(row, ["intro"]);
+    if (owner.type === "hadith") await attachHeadingExplanations(result.items);
     if (introduction) return { book: owner, ...result, tafsirIntroduction: introduction, next: introduction.first?.href };
     return { book: owner, ...result };
   }
@@ -192,7 +194,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       if (target) canonical = headingPath(alias, target);
     }
     if (owner.type === "hadith") {
-      await decorateHadiths(items.items);
+      await Promise.all([decorateHadiths(items.items), attachHadithExplanations(items.items)]);
       for (const row of items.items) renderHadith(row);
     }
     const index = current ? sequence.indexOf(current) : -1;
@@ -235,18 +237,9 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
         );
     }
     const displayed = [chapter, heading, ...subheadings].filter(Boolean);
-    const ids = [...new Set(displayed.map((h) => h.id))];
-    if (owner.type === "hadith" && ids.length) {
+    if (owner.type === "hadith") {
       for (const row of displayed) renderPassageFields(row, ["intro"]);
-      const annotations = await rows(
-        `SELECT s.toc_id,s.id,s.text,s.text_en,b.name,b.name_en,b.shortName,b.shortName_en,b.alias FROM hdith_toc_sharh s ${sharhJoin}
-        WHERE s.toc_id IN (${ids.map(() => "?").join(",")}) AND (TRIM(COALESCE(s.text,''))<>'' OR TRIM(COALESCE(s.text_en,''))<>'')
-        ORDER BY s.toc_id,s.ordinal,s.id`,
-        ids,
-      );
-      for (const entry of annotations) renderPassageFields(entry, ["text"]);
-      for (const h of displayed)
-        h.explanations = annotations.filter((a) => a.toc_id === h.id);
+      await attachHeadingExplanations(displayed);
     }
     const introduction =
       (!previousHeading || !nextHeading) &&

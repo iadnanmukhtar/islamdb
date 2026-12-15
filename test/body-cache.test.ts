@@ -58,6 +58,7 @@ test("body edits fence affected HTML and API builds, preserving siblings and old
   assert.deepEqual(readerBodyTags({kind:"heading",items:original.items}), ["headingSharh:99904"]);
   assert.deepEqual(readerBodyTags({explanations:[{id:"99904",text:"",page_num:null}]}), ["sharh:99904"]);
   assert.deepEqual(readerBodyTags([{id:10,stamp:"a"}], ["tafsir-members"]), ["commentary:10"]);
+  assert.deepEqual(readerBodyTags({ items: [{ explanations: [{ id: "123", sourceBookId: 8, hasEnglish: "0", hasArabic: "1" }] }] }), ["sharh:123"]);
   assert.deepEqual(readerBodyTags([{id:10,href:"/sharh/example/bukhari:182"}]), []);
   const outline = ["outline", 7];
   const linkOnly = () => cacheCorpus(dir, outline, async () => 1);

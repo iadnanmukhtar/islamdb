@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Zero-count icons
+
+Hadiths and headings with no Shurūḥ now show a muted book icon and 0. An empty count cannot open a dialog. Reader likes and reflections, discussion votes, Community reactions and the search filter icon use the same muted style at zero and regain normal contrast when the count increases. These actions remain available at zero.
+
+Verified in Chrome at phone and desktop widths using Muslim 110d and Bukhari 1, including empty and populated Shurūḥ, a Community like changing from zero to one, and applying a search filter.
+
+### Shurūḥ in the hadith reader
+
+Open a commentary without leaving a book, heading, introduction article or hadith. In a hadith’s action bar, the book icon and count follow comments and precede the details icon, with the same styling as likes and comments. Closing the dialog keeps the original button in place even if content above it finished loading. The book menu lists works with coverage in that book, identifies the sample passage and links to the work’s contents for that book.
+
+Hadith detail pages show one explanation at a time. The inline explanation, Sharḥ and Tafsir readers and both dialogs share English and Arabic typography, including heading sizes, line height, paragraph spacing and footnotes. Long explanations on hadith detail pages start collapsed. Read more and Show less beneath either language expand and collapse both columns together. On both the hadith detail page and the Shurūḥ dialog, desktop visibility controls sit above their respective columns without extra divider lines. The switcher row lets the page background show through while the picker and menu keep their white backgrounds. Dialogs still show the full explanation. The inline reader and dialogs share a searchable author switcher with language labels and links to the full work. Bilingual passages open side by side on desktop. Phones offer English, Arabic or both. Single-language passages use one column. Direct links to individual explanations select the relevant entry.
+
+Chapter pages, including canonical views, fetch the available choices together and load hadith commentary text on demand using the source reference. Older cached reader data is revalidated when it lacks the new fields.
+
+Verified with client and server type checks, five cache tests and Chrome checks at 390px and 1440px covering the action bar, modal dismissal and focus, languages, author filtering, computed typography across all five views using Bukhari 1 and Quran 2:255, switcher backgrounds, column control placement, synchronized expansion and collapse, detail links, heading and introduction sources, book coverage and the shared Tafsir and Sharḥ switchers.
+
+### Continuous reading from hadith introductions
+
+Readers can keep scrolling from a hadith book’s introduction into its first readable chapter or section, including books that begin at 0 or 0.01. The address, title and navigation follow the visible passage as readers scroll forward and back. Direct introduction links and bookmarks remain available.
+
+Verified with the client type check and four Chrome tests covering article links in Mishkat, Riyad, al-Lulu wa-al-Marjan and Shuab, chapter zero, backward reading and a Quran translation introduction. Inspected the transition at 390px and 1320px.
+
 ### Book downloads after title edits
 
 A title or author edit now changes the download cache key even when the numbered entries stay the same. This prevents the JSON download from serving an older title after an edit.

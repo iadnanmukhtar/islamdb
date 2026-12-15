@@ -377,21 +377,22 @@ for (const width of [390, 1440]) {
     await page.goto("/bukhari:1");
     const details = page.locator(".hadith-details");
     await expect(details.locator(".reminder-narrator")).toHaveCount(7);
-    await expect(details.locator(".hadith-reference-index a")).toHaveCount(31);
+    const related = details.locator("#similar > details");
+    if (!(await related.evaluate(el => el.hasAttribute("open")))) await related.locator(":scope > summary").click();
+    await expect(details.locator(".hadith-reference-index a")).toHaveCount(31, {timeout:15000});
     const explanation = details.locator(".reminder-explanation").first();
     const fullLink = explanation.getByRole("link", {name: /^Read full explanation/});
     const title = explanation.locator("header a[lang=en]");
     await expect(fullLink).toHaveAttribute("href", (await title.getAttribute("href"))!);
-    const iconBox = (await fullLink.locator("i").boundingBox())!;
-    const titleBox = (await title.boundingBox())!;
+    const [iconBox, titleBox] = await explanation.evaluate(el =>
+      [".reminder-explanation-link i", "header a[lang=en]"].map(selector =>
+        el.querySelector(selector)!.getBoundingClientRect().toJSON()));
     expect(iconBox.x + iconBox.width).toBeLessThanOrEqual(titleBox.x);
     expect(iconBox.y + iconBox.height / 2).toBeGreaterThan(titleBox.y);
     expect(iconBox.y + iconBox.height / 2).toBeLessThan(titleBox.y + titleBox.height);
-    const more = explanation.getByRole("button", {name:/Read more|عرض المزيد/}).first();
-    await more.click();
-    await expect(explanation.locator(".reminder-explanation-body.expanded")).toHaveCount(2);
-    await expect(explanation.getByRole("button", {name:/Show less|عرض أقل/}).first()).toHaveAttribute("aria-expanded", "true");
-    await explanation.getByRole("button", {name:/Show less|عرض أقل/}).first().click();
+    await expect(details.locator(".reminder-explanation")).toHaveCount(1);
+    await expect(explanation.getByRole("button", {name:"Read more"})).toHaveAttribute("aria-expanded", "false");
+    await expect(details.locator(".book-switch-summary")).toContainText("Ibn Daqiq al-Id");
     await expect(details.locator('#also a[href="/ibnrajab50/1/1"]').first()).toBeVisible();
     await expect(details.locator('#also a[href="/ibnrajab50/1"]').first()).toBeVisible();
     const parallel = details.getByRole("link", {name:"ibnrajab50:11",exact:true});
@@ -399,7 +400,9 @@ for (const width of [390, 1440]) {
     await parallel.click();
     await expect(page.locator('[id="11"].hadith-record')).toContainText("ibnrajab50:11");
     await page.goBack();
-    await expect(details.locator(".hadith-reference-index a")).toHaveCount(31);
+    await expect(details.locator("#explanations .book-switch-summary")).toBeVisible();
+    if (!(await related.evaluate(el => el.hasAttribute("open")))) await related.locator(":scope > summary").click();
+    await expect(details.locator(".hadith-reference-index a")).toHaveCount(31, {timeout:15000});
     await page.goto("/bukhari:41");
     await expect(details.locator("#narrators")).toHaveCount(0);
     await details.locator("#definitions summary").first().click();
@@ -737,16 +740,21 @@ test("an explicit page size follows the reader across offset aliases and section
   expect(previous.next).toBe("/history/2/2?limit=2");
 });
 
-test("each Sharḥ preview controls its own available languages", async ({page}) => {
+test("the detail switcher shows the selected author's languages and follows direct explanation links", async ({page}) => {
   await page.goto("/bukhari:1#explanations");
-  const first = page.locator("#note-sharh-87429");
-  await first.getByRole("button", {name:"Hide English"}).click();
-  await expect(first.locator(".hadith-explanation-columns > [lang=en]")).toHaveCount(0);
-  await expect(first.locator(".hadith-explanation-columns > [lang=ar]")).toBeVisible();
-  await expect(page.locator("#note-sharh-87563").getByRole("button", {name:"Hide English"})).toBeVisible();
-  await expect(page.locator("#note-sharh-85891 .language-column-toggle")).toHaveCount(0);
-  await first.getByRole("button", {name:"Show English"}).press("Enter");
-  await expect(first.locator(".hadith-explanation-columns > [lang=en]")).toBeVisible();
+  const panel = page.locator("#explanations");
+  await panel.getByRole("button", {name:"Hide English"}).click();
+  await expect(panel.locator(".hadith-explanation-columns > [lang=en]")).toHaveCount(0);
+  await expect(panel.locator(".hadith-explanation-columns > [lang=ar]")).toBeVisible();
+  await panel.getByRole("button", {name:"Show English"}).press("Enter");
+  await expect(panel.locator(".hadith-explanation-columns > [lang=en]")).toBeVisible();
+  await panel.locator("summary.book-switch-summary").click();
+  await panel.getByRole("link", {name:/Ibn Uthaymin/}).click();
+  await expect(page.locator("#note-sharh-85891")).toBeVisible();
+  await expect(panel.locator(".language-column-toggle")).toHaveCount(0);
+  await page.goto("/bukhari:1#note-sharh-87563");
+  await expect(panel.locator(".book-switch-summary")).toContainText("Ibn Rajab");
+  await expect(page.locator("#note-sharh-87563")).toBeVisible();
 });
 
 test("shared report URLs defer similar cards in the server-rendered page", async ({ browser, baseURL }) => {
