@@ -135,6 +135,18 @@ test("book files survive revalidation, share cold work and follow virtual source
   assert.deepEqual(JSON.parse((await get("json")).data.toString()).entries.map((r:{id:number}) => r.id), [2]);
 });
 
+test("adding tashkīl to a book title refreshes JSON even when entries are unchanged", async t => {
+  const {owner, get} = await fixture(t, "hadith", [{id:1, num:"1", body:"سلام"}]);
+  Object.assign(owner, {name:"حصن المسلم"});
+  const original = await get("json");
+  const name = "حِصْنُ الْمُسْلِمِ";
+  Object.assign(owner, {name, revision:"2"});
+  const updated = await get("json");
+  assert.equal(JSON.parse(updated.data.toString()).book.name, name);
+  assert.notEqual(updated.digest, original.digest);
+  assert.equal((await get("json")).inode, updated.inode);
+});
+
 test("one chapter can span XHTML files, with each section linked once and the original page order intact", async t => {
   const {source, owner, epub, get} = await fixture(t, "hadith", [
     {id:6, h1:"0.01", h2:"1.00", body_en:"Long chapter. ".repeat(9500)},

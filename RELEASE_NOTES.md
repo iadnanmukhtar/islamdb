@@ -2,17 +2,23 @@
 
 ## Unreleased
 
+### Book downloads after title edits
+
+A title or author edit now changes the download cache key even when the numbered entries stay the same. This prevents the JSON download from serving an older title after an edit.
+
+Reproduced the stale title by adding tashkīl to a test book. All 12 download tests passed after the fix, including reuse of the updated file on the next request.
+
+### Hisn al-Muslim
+
+Find **Hisn al-Muslim** at `/hisn` in **Beginner Books** and **Spirituality**. The full and short Arabic titles, both introduction headings and all topic and chapter headings now include tashkīl. The two-level contents group 132 chapters under 22 topics. Each topic and chapter has a short English heading alongside the Arabic. Chapter addresses now use the topic and section numbers, while all 267 numbered entry links stay the same. The author's introduction and the section on the virtue of remembrance are available at `/hisn/introduction`. Arabic notes preserve the edition's citations and wording. When several cited reports match, the book with the earliest catalog ordinal takes precedence. Entries 98, 204 and 225 retain the Arabic text without a separate matching hadith. The 264 bilingual entries join the daily rotation and random selection for Sunnah of the Day.
+
+Refreshed the stale production listings and verified the homepage and catalog in Chrome. Confirmed all 156 Arabic headings through the public API and the full title in both downloads. Checked every entry and chapter against the extracted EPUB, both introduction articles, the refreshed virtual snapshot and the 267-entry JSON download. Verified both catalog groups and a random bilingual Hisn reminder through the local API. Checked all 154 headings in the reader API and EPUB navigation, inspected the bilingual headings in Chrome and verified that search links the morning and evening introduction to `/hisn/5/1`.
+
 ### Arabic headings in the EPUB reader
 
 Arabic-only headings now read right to left across joining marks such as ⁀, even in English commentary. Easy Tajwid keeps these headings centered. Mixed English and Arabic headings retain their original direction.
 
 Checked all 19 affected Easy Tajwid headings at desktop and phone widths. A browser regression test verifies the word order and centering in al-Masad 111:1 and the direction of the English heading below it.
-
-### Hisn al-Muslim
-
-Find **Hisn al-Muslim** at `/hisn` in **Beginner Books** and **Spirituality**. The two-level contents group 132 chapters under 22 topics. Each topic and chapter has a short English heading alongside the Arabic. Chapter addresses now use the topic and section numbers, while all 267 numbered entry links stay the same. The author's introduction and the section on the virtue of remembrance are available at `/hisn/introduction`. Arabic notes preserve the edition's citations and wording. When several cited reports match, the book with the earliest catalog ordinal takes precedence. Entries 98, 204 and 225 retain the Arabic text without a separate matching hadith. The 264 bilingual entries join the daily rotation and random selection for Sunnah of the Day.
-
-Checked every entry and chapter against the extracted EPUB, both introduction articles, the refreshed virtual snapshot and the 267-entry JSON download. Verified both catalog groups and a random bilingual Hisn reminder through the local API. Checked all 154 headings in the reader API and EPUB navigation, inspected the bilingual headings in Chrome and verified that search links the morning and evening introduction to `/hisn/5/1`.
 
 ### Full-screen EPUB reading
 

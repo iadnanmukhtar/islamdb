@@ -43,21 +43,22 @@ async function writeJson(conn: PoolConnection, book: ExportBook, dir: string, te
   const hash = createHash("sha256");
   const sources = new Set<number>();
   const {revision, virtual, surah_dir, introductions, ...metadata} = book;
+  function chunk(text: string) {
+    hash.update(text);
+    return text;
+  }
   async function* document() {
-    // Keep book articles outside the numbered entries, but include edits in both file digests.
     const articles = introductions?.length ? ',"introductions":' + JSON.stringify(introductions) : "";
-    hash.update(articles);
-    yield '{"book":' + JSON.stringify(metadata) + articles + ',"entries":[\n';
+    yield chunk('{"book":' + JSON.stringify(metadata) + articles + ',"entries":[\n');
     let first = true;
     for await (const row of exportEntries(conn, book)) {
       const entry = JSON.stringify(row);
       if (row.sourceBookId != null) sources.add(Number(row.sourceBookId));
-      hash.update(entry).update("\n");
-      yield (first ? "" : ",\n") + "  " + entry;
+      yield chunk((first ? "" : ",\n") + "  " + entry);
       first = false;
     }
     if (first) throw new HttpError(404, "No published book entries");
-    yield "\n]}\n";
+    yield chunk("\n]}\n");
   }
   await pipeline(document(), createWriteStream(temp, {flags:"wx"}));
   const digest = hash.digest("hex");
