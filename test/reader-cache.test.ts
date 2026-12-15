@@ -401,3 +401,31 @@ test("page navigation can finish while the cache writer is congested before or a
   assert.equal(await cachedReader(search, async () => "current results"), "current results");
   assert.equal(await cachedReader(search, async () => assert.fail("lost search")), "current results");
 });
+
+test("a page flush refreshes only its traced keys and shared rows, preserving unrelated introductions and searches", async t => {
+  const {flushReaderTags, traceReaderKeys} = await import("../server/http/readerCache.js");
+  const {bookIdentity} = await import("../server/features/library/books.js");
+  const {flushContentTags} = await import("../shared/reader-body-tags.js");
+  const dir = await mkdtemp(join(tmpdir(), "reader-flush-"));
+  const previous = settings.publication.stateDir;
+  settings.publication.stateDir = dir;
+  t.after(async () => { settings.publication.stateDir = previous; await rm(dir, {recursive:true, force:true}); });
+
+  const book = bookIdentity("hisn");
+  const outline = ["hadith-outline", "hisn"];
+  const intro = {id: 7, intro: "Text"};
+  const read = (identity: unknown[], version: number, payload = {}) =>
+    cachedReader(identity, async () => ({version, ...payload}));
+  const unrelated = [bookIdentity("bukhari"), ["catalog-rows"], ["search", "other"], ["tafsir-introductions", 5]];
+  for (const key of [book, outline, ...unrelated]) await read(key, 1);
+  await read(["shared"], 1, intro);
+  const keys = new Set<string>();
+  traceReaderKeys(keys, book);
+  traceReaderKeys(keys, outline);
+  await flushReaderTags([
+    ...Array.from(keys, key => "key:" + key),
+    ...flushContentTags("/pages/hisn", {introduction: intro}),
+  ]);
+  for (const key of [book, outline, ["shared"]]) assert.equal((await read(key, 2)).version, 2);
+  for (const key of unrelated) assert.equal((await read(key, 2)).version, 1);
+});

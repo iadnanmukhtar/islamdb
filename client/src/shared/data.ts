@@ -5,7 +5,7 @@ import { sunnahDay } from "../../../shared/sunnah-day";
 import { browserStorage, readerEditMode } from "./browser-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
 import { publicReaderJson, readerApiKey, readerApiPath } from "./api-path";
-import { contentEditTags, readerResponseTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
+import { readerResponseTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
 import { query } from "@solidjs/router";
 import { logFailure } from "../../../server/logFailure";
 import { apiOrigin } from "./api-origin";
@@ -81,10 +81,11 @@ async function pageRevision() {
 }
 
 export async function invalidateBrowserPages(tags?: readonly string[], paths: ReadonlySet<string> = new Set()) {
-  const affected = new Set(contentEditTags(tags ?? []));
+  const affected = new Set(tags?.filter(tag => !tag.startsWith("key:")));
   await db.transaction("rw", db.pages, db.pageEpoch, async () => {
     await db.pageEpoch.put({id: "pages", revision: await pageRevision() + 1});
     if (tags === undefined) await db.pages.clear();
+    else if (!affected.size) await db.pages.bulkDelete([...paths]);
     else await db.pages.filter(row => paths.has(row.key) ||
       readerResponseTags(row.key, row.data).some(tag => affected.has(tag))).delete();
   });

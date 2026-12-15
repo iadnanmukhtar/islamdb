@@ -1,3 +1,4 @@
+import { contentEditTags } from "../../../../shared/reader-body-tags";
 import { revalidate } from "@solidjs/router";
 import {
   createMemo,
@@ -131,7 +132,7 @@ export async function refreshReader(anchorSelector?: string, tags?: string[]) {
   const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
   if (anchor) for (const event of inputs) window.addEventListener(event, interrupt, { passive: true });
   try {
-    await invalidateBrowserPages(tags).catch(() => {});
+    await invalidateBrowserPages(tags && contentEditTags(tags)).catch(() => {});
     await refreshBrowserReads(async () => {
       await revalidate(readerQueryKey);
       await Promise.all([...mounted].map((refresh) => refresh()));

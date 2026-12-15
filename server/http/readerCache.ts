@@ -5,7 +5,7 @@ import type { Response } from "express";
 import { logFailure } from "../logFailure.js";
 import { publicHeaders, sendPublic, setReaderPolicy } from "./sendPublic.js";
 import { openCorpus } from "./corpusStore.js";
-import { contentEditTags, readerBodyTags, usesSearchIndex } from "../../shared/reader-body-tags.js";
+import { readerBodyTags, usesSearchIndex } from "../../shared/reader-body-tags.js";
 import { join } from "node:path";
 import { settings } from "../../scripts/config.js";
 import { limitReaderExpiry, queryRequest } from "../slowQuery.js";
@@ -47,7 +47,8 @@ export async function pendingGradeDocuments(ids: string[]): Promise<Set<string>>
 }
 
 export function flushReaderTags(tags: string[]) {
-  return invalidateCorpusTags(directory(), contentEditTags(tags));
+  // A manual refresh does not change catalog, search or navigation membership.
+  return invalidateCorpusTags(directory(), tags);
 }
 
 function readerAddress(identity: unknown[], bucket: string, responseVersion?: string) {
@@ -57,6 +58,15 @@ function readerAddress(identity: unknown[], bucket: string, responseVersion?: st
     address.push("dependency-tags-v2");
   if (responseVersion !== undefined) address.push(responseVersion);
   return address;
+}
+
+function traceKeys(keys: Set<string>, address: unknown[]) {
+  keys.add(corpusKey(address, true));
+  keys.add(corpusKey(address, false));
+}
+
+export function traceReaderKeys(keys: Set<string>, identity: unknown[]) {
+  traceKeys(keys, readerAddress(identity, contentBucket(readerContent(identity))));
 }
 
 export async function sendCachedReader<T>(res: Response, identity: unknown[], build: () => Promise<T>, responseVersion?: string) {
@@ -102,10 +112,7 @@ export function cachedReader<T>(
 
   const address = readerAddress(identity, bucket, responseVersion);
   const staticSlot = bucket === "daily" ? "sunnah-day" : bucket === "static" ? corpusKey(identity, true) : undefined;
-  if (request?.flushKeys) {
-    request.flushKeys.add(corpusKey(address, true));
-    request.flushKeys.add(corpusKey(address, false));
-  }
+  if (request?.flushKeys) traceKeys(request.flushKeys, address);
   const readThroughBacklog = !request?.flushKeys && ["page", "search", "search-results"].includes(String(identity[0]));
   return cacheCorpus(
     directory(),

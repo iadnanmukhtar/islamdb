@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Staged reader readiness
+
+About, terms and privacy pages render without waiting for a book redirect lookup. Staged API and reader checks use a temporary cache so they test a cold render without competing with the live cache. Readiness failures now report the last HTTP status, unexpected content or request error. The deployment test checks for an unexpected catalog lookup.
+
+Reproduced the failure on be0e176 with a delayed catalog response. The rebuilt candidate passed all three readiness checks under the same delay and with an unresponsive database. Verified the public documents, trailing slash and book alias redirects, and confirmed an API initialization failure still blocks release.
+
+### Page-scoped cache flush
+
+An admin `?flush` refreshes the page, its book metadata and shared source rows without clearing unrelated books, introductions or searches. Browser refreshes with only cache keys delete the requested paths directly. Saving content still refreshes the broader dependencies of the edit.
+
+Verified the local Hisn flush manifest against an isolated cache of 2,060 sample entries. Only the entry sharing its introduction was removed. All 22 focused cache and navigation tests and six Chrome flush tests passed.
+
 ### Book description editor
 
 The description pencil and other book actions now open on Hadith and Sirah contents pages without a “Service unavailable” error. The same MySQL column fix lets the search worker check for virtual books after edits.

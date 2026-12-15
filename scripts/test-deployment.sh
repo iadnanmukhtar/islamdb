@@ -15,7 +15,12 @@ export ISLAMDB_MYSQL_URL="mysql://startup-check@127.0.0.1:1/islamdb"
 npm ci --include=dev --no-audit --no-fund
 npm run build
 (cd client && npm ci --include=dev --no-audit --no-fund && npm run build)
-node scripts/check-staged-release.mjs
+node scripts/check-staged-release.mjs 2>&1 | tee readiness.log
+# A refused connection can fail fast enough to hide an unwanted catalog lookup.
+if grep -Fq '"/reader/book-redirect"' readiness.log; then
+  echo "Reader readiness unexpectedly queried the book catalog" >&2
+  exit 1
+fi
 
 # Reproduce an ESM route-registration failure inside the disposable build.
 cat > dist/server/startup-cycle.js <<'JS'

@@ -8,13 +8,13 @@ import googleAuth from "../account/services/GoogleAuth.js";
 import blogFeed from "../community/services/BlogFeed.js";
 import userSettings from "../account/services/UserSettings.js";
 import quranAyahMemorization from "../quran/services/QuranAyahMemorization.js";
-import { sendCachedReader } from "../../http/readerCache.js";
+import { sendCachedReader, traceReaderKeys } from "../../http/readerCache.js";
 import { Router } from "express";
 import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { articles, importedArticleId } from "../community/articles.js";
 import { similarHadithCards } from "../hadith/hadith.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
-import { book, canonicalBookPath, catalog } from "../library/books.js";
+import { book, bookIdentity, canonicalBookPath, catalog } from "../library/books.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
@@ -157,6 +157,18 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const build = () => reader(parts, page, source, deferSimilar);
   const sheet = parts.length === 3 && parts[0] === "quran" && parts[1] === "page";
   const reference = parts[0]?.split(":", 2);
+  // A warm page skips its nested book lookup. Trace that specific metadata
+  // entry as well, so refreshing a title never requires evicting every book.
+  if (context?.flushKeys) {
+    const alias = reference?.[0];
+    const scoped = parts[1];
+    if (alias === "sharh" && scoped)
+      traceReaderKeys(context.flushKeys, bookIdentity(scoped, "sharh", parts.length > 2));
+    else if (alias === "quran" && scoped && runtime.booksByAlias.has(scoped))
+      traceReaderKeys(context.flushKeys, bookIdentity(scoped, "trans"));
+    else if (alias && runtime.booksByAlias.has(alias))
+      traceReaderKeys(context.flushKeys, bookIdentity(alias));
+  }
   const responseVersion = parts[0] === "sharh" ? "sharh-membership-v2"
     : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-order-v4" : parts.length === 2 ? "quran-book-details-v1" : "public-markdown")
     : bookHeading && parts.length === 3 && Number(parts[1]) === 0 ? "book-article-shuruh-v1-" + canonicalTocRevision

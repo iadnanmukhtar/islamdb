@@ -1,5 +1,5 @@
 import { NotFound } from "../shared/not-found";
-import { readerAlias } from "../shared/book-redirect";
+import { isPublicPage, readerAlias } from "../shared/book-redirect";
 import { SearchResults } from "../features/search/search-results";
 import { Settings } from "../features/settings/settings";
 import { Bookmarks } from "../features/account/bookmarks";
@@ -137,14 +137,7 @@ export default function Page() {
         <Match when={path() === "/community/email-preferences"}>
           <EmailPreferences />
         </Match>
-        <Match
-          when={[
-            "/about",
-            "/terms",
-            "/html/terms.html",
-            "/html/privacy.html",
-          ].includes(path())}
-        >
+        <Match when={isPublicPage(path())}>
           <PublicPage path={path()} />
         </Match>
         <Match when={/^\/sharh\/[^/]+\/?$/.test(path()) && !new URLSearchParams(loc.search).has("q")}>

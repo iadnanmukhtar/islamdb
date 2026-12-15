@@ -1,3 +1,4 @@
+import { isPublicPage } from "./book-redirect";
 import { readerApiPath } from "./api-path";
 import { temporaryBrowserHeader } from "../../../shared/reader-cache-policy";
 import { collections } from "../features/library/collections";
@@ -40,7 +41,7 @@ export function cacheReaderHtml(renderPage: (event: H3Event) => Promise<any>) {
     const catalogTab = url.pathname === "/books" && search.size === 1 &&
       (collections.some(([tab]) => search.get(tab) === "" || catalogType === tab) || ["sirah", "trans", "quran"].includes(catalogType ?? ""));
     const address = url.pathname + (catalogTab ? "?" + search.toString() : "");
-    const publicDocument = /^\/(?:about|terms|html\/(?:terms|privacy)\.html|help(?:\/[\w-]+)*|mcp-server|epub\/[\w-]+)$/.test(url.pathname);
+    const publicDocument = isPublicPage(url.pathname) || /^\/(?:help(?:\/[\w-]+)*|mcp-server|epub\/[\w-]+)$/.test(url.pathname);
     const publicReader = publicDocument || publicPath.test(url.pathname) || observedBookRoots.has(url.pathname);
     const directory = resolve(process.env.ISLAMDB_STATE_DIR || resolve(homedir(), ".islamdb"), "cache");
     const htmlIdentity = ["html", htmlBuild, url.origin, address];

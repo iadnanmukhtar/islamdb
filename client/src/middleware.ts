@@ -1,5 +1,5 @@
 import { readerHostRedirect, sitemapHostRedirect } from "./shared/site-brand";
-import { bookRedirectHref, readerAlias } from "./shared/book-redirect";
+import { bookRedirectHref, isPublicPage, readerAlias } from "./shared/book-redirect";
 import { queryOriginHeaders } from "./shared/query-origin";
 import { forwardProtocol } from "./shared/protocol-proxy";
 import { apiOrigin } from "./shared/api-origin";
@@ -38,7 +38,8 @@ export default createMiddleware({
     const match = /^(\/quran)?\/sitemap(?:-([\w-]+))?\.(xml|txt)$/.exec(path);
     if (!match) {
       const destination = request.headers.get("sec-fetch-dest");
-      if ((!destination || ["document", "iframe", "empty"].includes(destination)) &&
+      if (!isPublicPage(path.replace(/\/+$/, "")) &&
+          (!destination || ["document", "iframe", "empty"].includes(destination)) &&
           /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
           !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);

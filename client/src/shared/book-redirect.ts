@@ -1,3 +1,8 @@
+// These documents are served from the reader bundle, independently of the catalog.
+export function isPublicPage(path: string) {
+  return ["/about", "/terms", "/html/terms.html", "/html/privacy.html"].includes(path);
+}
+
 // An edition's script is part of its destination. Carry other reader options through.
 export function bookRedirectHref(target: string, incoming: URLSearchParams, hash = "") {
   const url = new URL(target, "http://localhost");

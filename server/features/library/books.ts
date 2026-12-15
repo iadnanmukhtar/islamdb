@@ -18,8 +18,11 @@ export async function catalog(page: Page, type?: string) {
   const end = page.offset + page.size;
   return {items: books.slice(page.offset, end), nextOffset: end < books.length ? end : null};
 }
+export const bookIdentity = (alias: string, role?: string, withPublicationDetails = false) =>
+  ["book", alias, role, withPublicationDetails];
+
 export async function book(alias: string, role?: string, withPublicationDetails = false) {
-  return cachedReader(["book", alias, role, withPublicationDetails], () => readBook(alias, role, withPublicationDetails));
+  return cachedReader(bookIdentity(alias, role, withPublicationDetails), () => readBook(alias, role, withPublicationDetails));
 }
 
 async function readBook(alias: string, role: string | undefined, withPublicationDetails: boolean) {

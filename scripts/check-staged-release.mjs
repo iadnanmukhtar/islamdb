@@ -2,6 +2,7 @@
 // interpreter and preload arguments, while both services bind only to loopback.
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join, relative } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -29,7 +30,7 @@ async function start(name, directory, entry, args, extraEnv = {}) {
   const child = spawn(interpreter, [...args, entry], {
     cwd:join(root,directory), stdio:["ignore","ignore","inherit"], env:{
       ...process.env, ...extraEnv, ISLAMDB_PREFLIGHT:"1", NODE_ENV:"production",
-      PORT:port, NITRO_PORT:port, HOST:"127.0.0.1", NITRO_HOST:"127.0.0.1",
+      ISLAMDB_STATE_DIR:stateDir, PORT:port, NITRO_PORT:port, HOST:"127.0.0.1", NITRO_HOST:"127.0.0.1",
     },
   });
   const closed = new Promise(resolve => child.once("close", resolve));
@@ -43,15 +44,24 @@ async function start(name, directory, entry, args, extraEnv = {}) {
 }
 async function ready(service, path, matches) {
   const deadline = Date.now()+30_000;
+  let lastFailure = "no response";
   while (Date.now()<deadline) {
     service.check();
     try {
       const response = await fetch(service.origin+path,{redirect:"manual",signal:AbortSignal.timeout(2000)});
-      if (response.status===200 && matches(await response.text())) return;
-    } catch {}
+      if (response.status === 200) {
+        if (matches(await response.text())) return;
+        lastFailure = "unexpected response content";
+      } else {
+        lastFailure = "HTTP " + response.status;
+        await response.body?.cancel();
+      }
+    } catch (error) {
+      lastFailure = error.cause?.code || error.name;
+    }
     await delay(150);
   }
-  throw Error(service.name+" failed readiness at "+path);
+  throw Error(service.name+" failed readiness at "+path+" ("+lastFailure+")");
 }
 async function stop({child,closed}) {
   child.kill();
@@ -59,6 +69,8 @@ async function stop({child,closed}) {
   try { await closed; } finally { clearTimeout(timer); }
 }
 
+// Exercise a cold render without sharing production SQLite locks or cached HTML.
+const stateDir = await mkdtemp(join(root, ".preflight-"));
 const health = text => JSON.parse(text).service === "IslamDB";
 try {
   const api = await start("islamdb-api", ".", "dist/server/main.js", []);
@@ -72,4 +84,5 @@ try {
   console.log("Staged API, reader and reader-to-API health checks passed.");
 } finally {
   await Promise.all(children.reverse().map(stop));
+  await rm(stateDir, {recursive:true, force:true});
 }
