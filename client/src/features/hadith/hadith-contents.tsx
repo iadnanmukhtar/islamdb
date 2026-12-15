@@ -312,7 +312,7 @@ function BookContents(p: { data: Row }) {
           description={"Browse the table of contents for " + book.name_en + ", with chapter and section links to " + (book.type === "hadith" ? "Arabic hadith and English translations." : "the historical text and translations.")}
           modified={latestRevision([book.content_lastmod])} />
         <section ref={contents} class="col-lg">
-          <BookContentsHeading title={book.name_en} arabic={book.name}
+          <BookContentsHeading book={book} title={book.name_en} arabic={book.name}
             indicator={<><BookSizeIndicator size={book.size} unit={book.type === "sirah" ? "passages" : "hadith"} />
               <Show when={book.type === "hadith" && book.alias !== "index"}><BookShuruh book={book} /></Show></>} />
           <FilterSearch mobile label="Filter chapter table" placeholder="Search chapters" value={filter()} onChange={changeFilter} />

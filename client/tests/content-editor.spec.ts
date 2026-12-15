@@ -345,9 +345,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("editing a TOC title keeps its chapter expanded and its link in place", async ({
-  page,
-}) => {
+async function enableBookEditing(page: Page) {
   await page.addInitScript(() => {
     sessionStorage.setItem("sunnah-seen", "1");
     sessionStorage.setItem(
@@ -362,6 +360,57 @@ test("editing a TOC title keeps its chapter expanded and its link in place", asy
   await page.route("**/api/v1/account/admin-link", (r) =>
     r.fulfill({ json: { href: "/admin" } }),
   );
+}
+
+test("book pencils save each heading and short name independently", async ({ page }) => {
+  await enableBookEditing(page);
+  const response = await page.request.get("/api/v1/pages/hisn");
+  const data = await response.json();
+  const fields = data.book;
+  const fullTitle = fields.title_en;
+  const updates: string[] = [];
+  await page.route("**/api/v1/admin/content/intro-drafts/*", r => r.fulfill({ json: [] }));
+  await page.route("**/api/v1/**/hisn/**outline*", r => r.fulfill({ json: { items: [] } }));
+  await page.route("**/api/v1/pages/hisn*", r => r.fulfill({ response, json: data }));
+  await page.route("**/api/v1/admin/content/book/*", r => {
+    if (r.request().method() === "GET") return r.fulfill({ json: { fields } });
+    const { changes } = r.request().postDataJSON();
+    expect(changes).toHaveLength(1);
+    const { field, original, value } = changes[0];
+    expect(original).toBe(fields[field]);
+    fields[field] = value;
+    updates.push(field);
+    return r.fulfill({ json: { saved: true } });
+  });
+  await page.goto("/hisn");
+  await expect(page.getByRole("button", { name: "Edit English TOC title" })).toBeVisible();
+  await page.locator("#toc-details-toggle").click();
+  for (const [field, label, value] of [
+    ["name_en", "English TOC title", "Updated heading"],
+    ["name", "Arabic TOC title", "عنوان الكتاب"],
+    ["shortName_en", "English short name", "Short"],
+    ["shortName", "Arabic short name", "مختصر"],
+  ]) {
+    const name = "Edit " + label;
+    const button = page.getByRole("button", { name, exact: true });
+    await button.click();
+    const box = page.getByRole("textbox", { name, exact: true });
+    await expect(box).toHaveAttribute("dir", field.endsWith("_en") ? "ltr" : "rtl");
+    await box.fill(value);
+    await box.press("Control+Enter");
+    await expect(button.locator("..")).toContainText(value);
+    expect(updates.at(-1)).toBe(field);
+  }
+  await expect(page.locator("#book-details")).toContainText(fullTitle);
+  for (const label of ["Author’s death", "Publication year", "Publisher", "Aqidah", "Book size"]) {
+    await expect(page.getByRole("button", { name: "Edit " + label.toLowerCase(), exact: true })).toBeVisible();
+  }
+});
+
+test("editing a TOC title keeps its chapter expanded and its link in place", async ({
+  page,
+}) => {
+  await enableBookEditing(page);
   let saved = false;
   await page.route("**/api/v1/admin/content/heading/*", (r) => {
     if (r.request().method() === "GET")

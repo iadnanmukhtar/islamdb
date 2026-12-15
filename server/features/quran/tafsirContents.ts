@@ -62,10 +62,10 @@ export async function tafsirContents(alias: string) {
     title: tafsir.displayShortName(b, "en"),
   });
   const { name, name_en, title, title_en, author, author_en, death, size, publisher,
-    published_year, aqidah, description, shortName, shortName_en } = work;
+    published_year, aqidah, description, authorShortName, authorShortName_en, shortName, shortName_en } = work;
   return {
     book: { id: work.id, source:work.source, alias: work.alias, slug: work.slug, type: "tafsir", name, name_en, title, title_en, author, author_en,
-      death, size, publisher, published_year, aqidah, description, shortName, shortName_en, surah_dir: Number(work.surah_dir) || 0 },
+      death, size, publisher, published_year, aqidah, description, authorShortName, authorShortName_en, shortName, shortName_en, surah_dir: Number(work.surah_dir) || 0 },
     ranges, localSource: work.source === "local",
     introductions,
     previous: adjacent(works[index - 1]), next: adjacent(works[index + 1]),

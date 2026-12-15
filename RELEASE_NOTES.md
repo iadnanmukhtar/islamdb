@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Book description editor
+
+The description pencil and other book actions now open on Hadith and Sirah contents pages without a “Service unavailable” error. The same MySQL column fix lets the search worker check for virtual books after edits.
+
+Verified the editor response and stale-save protection for Hisn and Bukhari, and checked the virtual-book lookup for both. In Chrome, opened the Hisn description using the corrected response, simulated a save and confirmed the updated text appeared in place.
+
+### Editing book details
+
+Admins in edit mode can use the small pencils beside each English and Arabic contents heading. Expand **Book details** to edit the short names, full titles, authors, short author names, author’s death, publication year, publisher, aqidah, book size and description, even when a field is empty. Sharḥ pages use short names for their headings, so the longer names appear in the details editor. Tafsir pages now supply short author names and the canonical index supplies publication and author details. Entry totals remain calculated.
+
+Inspected the editor in Chrome on phone and desktop layouts and checked Hadith, Sharḥ, translation and Tafsir contents. A Playwright test simulates saving each heading and short name independently and checks that the full title stays intact.
+
+### Hisn al-Muslim names
+
+The [/hisn](https://hadithunlocked.com/hisn) contents page now reads **Hisn al-Muslim** and **حِصْنُ الْمُسْلِمِ**. The short names are **Hisn** and **حِصْن**. Both full titles remain in **Book details**.
+
+Verified the heading and expanded details in Chrome, all four names in the public API and the updated names on all 267 entries in the reader snapshot. Checked the JSON and EPUB titles and confirmed all 267 numbered search results use the new short name.
+
 ### Zero-count icons
 
 Hadiths and headings with no Shurūḥ now show a muted book icon and 0. An empty count cannot open a dialog. Reader likes and reflections, discussion votes, Community reactions and the search filter icon use the same muted style at zero and regain normal contrast when the count increases. These actions remain available at zero.

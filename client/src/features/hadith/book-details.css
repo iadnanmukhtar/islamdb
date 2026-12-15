@@ -19,6 +19,14 @@
   text-align: right;
 }
 
+.book-metadata-publication {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem 1rem;
+}
+
 .book-metadata-count {
   display: grid;
   grid-column: 1 / -1;

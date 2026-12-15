@@ -3,6 +3,7 @@ import { readerHref } from "../../shared/reader-link";
 import { agentPolicy } from "../../shared/agent-policy";
 import { Link, Meta } from "@solidjs/meta";
 import { getRequestEvent, isServer } from "solid-js/web";
+import { bookHeadingField } from "../reader/book-contents-heading";
 import { ActionMenu } from "../admin/action-menu";
 import { InlineText } from "../admin/inline-text";
 import { RecordAction } from "../admin/record-action";
@@ -16,6 +17,40 @@ import { For, Show, createEffect, createSignal, on, onMount } from "solid-js";
 import {json, type Row} from "../../shared/data";
 import { html, Markdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
+
+function BookMetadataEditor(p: { book: Row }) {
+  const names = () => [
+    bookHeadingField(p.book) === "shortName" ? ["name", "Book name"] : ["shortName", "Short name"],
+    ["title", "Full title"],
+    ["author", "Author"],
+    ["authorShortName", "Short author name"],
+  ];
+  return <>
+    <For each={names()}>{([field, label]) => <>
+      <div>
+        <strong>{label}</strong>{" "}
+        <InlineText kind="book" id={p.book.id} field={field + "_en"} label={"Edit English " + label.toLowerCase()}>
+          <span innerHTML={html(p.book[field + "_en"] || "")} />
+        </InlineText>
+      </div>
+      <div lang="ar" dir="rtl">
+        <InlineText kind="book" id={p.book.id} field={field} label={"Edit Arabic " + label.toLowerCase()}>
+          <span innerHTML={html(p.book[field] || "")} />
+        </InlineText>
+      </div>
+    </>}</For>
+    <div class="book-metadata-publication">
+      <For each={[["death", "Author’s death"], ["published_year", "Publication year"], ["publisher", "Publisher"], ["aqidah", "Aqidah"]]}>
+        {([field, label]) => <span>
+          {label} <InlineText kind="book" id={p.book.id} field={field} action={"book." + field} label={"Edit " + label.toLowerCase()}>
+            <bdi>{p.book[field]}</bdi>
+          </InlineText>
+        </span>}
+      </For>
+      <span>Book size {p.book.size} <ContentEditor kind="book" id={p.book.id} action="book.size" actionLabel="Edit book size" icon="pencil" /></span>
+    </div>
+  </>;
+}
 
 export function BookDetails(p: {
   book: Row;
@@ -44,8 +79,9 @@ export function BookDetails(p: {
       { defer: true },
     ),
   );
+  const editing = () => editorEnabled("book", p.book.id);
   const [drafts] = readerResource(
-    () => p.expanded && editorEnabled("book", p.book.id) && ["trans","tafsir","hadith"].includes(p.book.type) && "/admin/content/intro-drafts/" + p.book.id,
+    () => p.expanded && editing() && ["trans","tafsir","hadith"].includes(p.book.type) && "/admin/content/intro-drafts/" + p.book.id,
     async path => json(path) as Promise<Row[]>,
   );
   const death = () => String(p.book.type === "trans" && p.book.properties?.quran?.translationBibliography?.deathLabel || p.book.death || "").trim();
@@ -103,6 +139,7 @@ export function BookDetails(p: {
         <div id="book-details" class="toc-details-body">
           <Show
             when={
+              editing() ||
               p.book.title_en ||
               p.book.title ||
               author() ||
@@ -115,7 +152,7 @@ export function BookDetails(p: {
             <div
               class="tafsir-book-meta book-metadata"
               classList={{
-                "book-metadata-single": !(
+                "book-metadata-single": !editing() && !(
                   p.book.title ||
                   p.book.author ||
                   death() ||
@@ -123,29 +160,19 @@ export function BookDetails(p: {
                 ),
               }}
             >
-              <Show when={p.book.title_en}>
-                <div><InlineText kind="book" id={p.book.id} field="title_en"><span innerHTML={html(p.book.title_en)} /></InlineText></div>
-              </Show>
-              <Show when={p.book.title}>
-                <div lang="ar" dir="rtl"><InlineText kind="book" id={p.book.id} field="title"><span innerHTML={html(p.book.title)} /></InlineText></div>
-              </Show>
-              <Show when={author() || death()}>
-                <div>
-                  <InlineText kind="book" id={p.book.id} field={p.book.author_en ? "author_en" : "author"}><span innerHTML={html(p.book.author_en || p.book.author || "")}/></InlineText>
-                  {death() && ` (${englishDeath()})`}
-                </div>
-              </Show>
-              <Show when={p.book.author || death()}>
-                <div lang="ar" dir="rtl">
-                  <InlineText kind="book" id={p.book.id} field="author"><span innerHTML={html(p.book.author || "")}/></InlineText>
-                  {death() && ` (ت. ${arabicDeath()})`}
-                </div>
-              </Show>
-              <Show when={publication()}>
-                <div>{p.book.published_year && "Pub. "}<InlineText kind="book" id={p.book.id} field="published_year" action="book.published_year" label="Edit publication year">{p.book.published_year}</InlineText>{p.book.published_year && p.book.publisher && ", "}<InlineText kind="book" id={p.book.id} field="publisher" action="book.publisher" label="Edit publisher">{p.book.publisher}</InlineText></div>
-              </Show>
-              <Show when={p.book.aqidah}>
-                <div><InlineText kind="book" id={p.book.id} field="aqidah" action="book.aqidah" label="Edit aqidah"><span innerHTML={html(p.book.aqidah)}/></InlineText></div>
+              <Show when={editing()} fallback={<>
+                <Show when={p.book.title_en}><div innerHTML={html(p.book.title_en)} /></Show>
+                <Show when={p.book.title}><div lang="ar" dir="rtl" innerHTML={html(p.book.title)} /></Show>
+                <Show when={author() || death()}>
+                  <div><span innerHTML={html(author() || "")} />{death() && ` (${englishDeath()})`}</div>
+                </Show>
+                <Show when={p.book.author || death()}>
+                  <div lang="ar" dir="rtl"><span innerHTML={html(p.book.author || "")} />{death() && ` (ت. ${arabicDeath()})`}</div>
+                </Show>
+                <Show when={publication()}><div>{publication()}</div></Show>
+                <Show when={p.book.aqidah}><div innerHTML={html(p.book.aqidah)} /></Show>
+              </>}>
+                <BookMetadataEditor book={p.book} />
               </Show>
               <Show when={showCount()}>
                 <div class="book-metadata-count">

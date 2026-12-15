@@ -11,6 +11,7 @@ import { passage } from "../quran/passages.js";
 import { tafsirIntroduction } from "../quran/tafsirContents.js";
 import utils from "./services/Utils.js";
 
+const bookDetails = "b.title,b.title_en,b.author,b.author_en,b.size,b.death,b.publisher,b.published_year,b.description,b.aqidah";
 const authoredIntroduction = `${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')`;
 
 export async function contents(
@@ -46,7 +47,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     // book may have authored introductions without having a parallel TOC.
     const quran = await book("quran");
     if (!parts.length) {
-      const [details] = await rows("SELECT title,title_en,author,author_en,size,death,publisher,published_year,description,aqidah,source FROM books WHERE id=?", [owner.id]);
+      const [details] = await rows(`SELECT ${bookDetails},b.source FROM books b WHERE b.id=?`, [owner.id]);
       const introductions = await rows(`SELECT t.id,t.h2,t.title,t.title_en FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`, [owner.id]);
       return {
         book: { ...owner, ...details, type: role },
@@ -93,7 +94,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       return {canonicalHref: required(canonicalHeadings.find(h => h.code === code)).href};
     }
     const chapters = selectCanonicalHeadings(canonicalHeadings);
-    const [details] = await rows("SELECT title,title_en,description,size FROM books WHERE id=?", [owner.id]);
+    const [details] = await rows(`SELECT ${bookDetails} FROM books b WHERE b.id=?`, [owner.id]);
     const end = page.offset + page.size;
     return {
       book: {...owner, ...details, total: chapters.reduce((total, h) => total + h.count, 0)},
@@ -139,7 +140,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     const details: Record<string, unknown> = ["hadith", "sirah"].includes(owner.type)
       ? (
           await rows(
-            `SELECT b.title,b.title_en,b.author,b.author_en,b.size,b.death,b.publisher,b.published_year,b.description,b.aqidah,(SELECT COUNT(*) FROM ${owner.virtual ? "hadiths_virtual" : "hadiths"} h WHERE h.bookId=b.id) total FROM books b WHERE b.id=?`,
+            `SELECT ${bookDetails},(SELECT COUNT(*) FROM ${owner.virtual ? "hadiths_virtual" : "hadiths"} h WHERE h.bookId=b.id) total FROM books b WHERE b.id=?`,
             [owner.id],
           )
         )[0]

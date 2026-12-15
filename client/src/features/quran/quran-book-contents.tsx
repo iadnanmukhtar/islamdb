@@ -72,7 +72,7 @@ function Contents(p: {data: Row}) {
       description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
       path={base} previous={p.data.previous?.href} next={p.data.next?.href} />
     <section class="col-lg">
-      <BookContentsHeading title={book.name_en || book.shortName_en || book.alias} arabic={book.name || book.shortName}
+      <BookContentsHeading book={book} title={book.name_en || book.shortName_en || book.alias} arabic={book.name || book.shortName}
         indicator={<BookSizeIndicator size={book.size} unit={translation ? "translation" : "tafsir"} />} />
       <toc.MobileSearch/>
       <BookDetails book={book} expanded={details()} onExpandedChange={setDetails} start={toc.firstHref()}/>

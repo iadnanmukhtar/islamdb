@@ -167,7 +167,7 @@ async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: 
   // A virtual book can lose its final member. Refresh its empty snapshot too.
   for (const id of scope.books) {
     const [books] = await conn.execute<RowDataPacket[]>(
-      "SELECT id FROM books WHERE id=? AND virtual=1",
+      "SELECT id FROM books WHERE id=? AND books.virtual=1",
       [id],
     );
     if (books.length) virtualBooks.add(books[0].id);

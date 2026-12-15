@@ -91,7 +91,7 @@ export function SharhContents() {
     <PageMetadata entity={bookEntity(d().book, "/sharh/" + encodeURIComponent(d().book.alias))} title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
       path={"/sharh/" + encodeURIComponent(d().book.alias) + (params.book && d().source ? "?book=" + encodeURIComponent(d().source.alias) : "")} />
     <section class="col-lg">
-      <BookContentsHeading title={label(d().book)} arabic={d().book.shortName || d().book.name} />
+      <BookContentsHeading book={d().book} title={label(d().book)} arabic={d().book.shortName || d().book.name} />
       <FilterSearch mobile label="Search chapters and sections" placeholder="Search chapters" value={params.filter || ""} onChange={filter} />
       <Show when={d().book} keyed>{book =>
         <BookDetails book={book} expanded={details()} onExpandedChange={setDetails}

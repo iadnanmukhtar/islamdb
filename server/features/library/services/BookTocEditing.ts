@@ -19,7 +19,7 @@ function siblings(a: Heading, b: Heading) {
 }
 function revision(state: {headings: Heading[]; items: Entry[]}) { return crypto.createHash('sha256').update(JSON.stringify([state.headings,state.items])).digest('hex'); }
 async function read(query: EditQueries["rows"], bookId: unknown, lock = false) {
-  const [book] = await query('SELECT id,alias,type,virtual FROM books WHERE id=?' + (lock ? ' FOR UPDATE' : ''), [id(bookId)]);
+  const [book] = await query('SELECT id,alias,type,books.virtual FROM books WHERE id=?' + (lock ? ' FOR UPDATE' : ''), [id(bookId)]);
   if (!book) throw createError(404, 'Book not found');
   if (book.alias === 'quran' || !['hadith','sirah'].includes(book.type)) throw createError(400, 'Use the Quran or commentary heading editor for this book');
   const headings = await query<RowDataPacket & Heading>('SELECT id,ordinal,level,h1,h2,h3,title,title_en,lastmod,count,start,end,start0,end0 FROM toc WHERE bookId=? ORDER BY ordinal,id' + (lock ? ' FOR UPDATE' : ''), [book.id]);
