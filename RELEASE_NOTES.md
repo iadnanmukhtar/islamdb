@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Hisn al-Muslim
+
+- Removed the opening Hisn number and page line from all 267 blue notes. Compared every remaining note, Arabic passage and hadith link with the saved originals. Verified entries 1, 133 and 267 through the local reader API after refreshing the cache.
+- Added Majdi ibn Abd al-Wahhab Ahmad’s Arabic Sharh Hisn al-Muslim under `/sharh/sharh-hisn`. Verified all 267 numbered passages, printed starting pages and Hisn links after import from `96495.epub`. The reader service returned all 22 topic groups and the first commentary from printed page 56. The Sharh’s own introduction at `/sharh-hisn/introduction` includes 11 Arabic articles with footnotes and English headings. Verified all 11 article texts and their order through the reader service, including the end of “The Virtue of Remembering Allah” on page 56, and rechecked all 267 commentary links.
+
+### Sharh alignment
+
+- Moved 178 commentary passages to the hadiths they quote and removed 295 misplaced copies. The second pass ignored whitespace and equivalent Arabic honorifics when comparing passages and transferred three English translations to the correct entries. Verified all 473 corrections against saved text and source identifiers before and after each transaction. Rechecked Bukhari 3 and 4 and confirmed each now has one passage apiece from Ibn Hajar and al-Ayni.
+
 ### Staged reader readiness
 
 About, terms and privacy pages render without waiting for a book redirect lookup. Staged API and reader checks use a temporary cache so they test a cold render without competing with the live cache. Readiness failures now report the last HTTP status, unexpected content or request error. The deployment test checks for an unexpected catalog lookup.
