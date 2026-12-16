@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 process.env.ISLAMDB_MYSQL_URL ||= "mysql://test@127.0.0.1/islamdb_test";
-const { normalize, snippet, toDocument } =
+const { normalize, separateArabicTerms, snippet, toDocument } =
   await import("../server/features/search/searchService.js");
 const { publicArticle } = await import("../server/features/notebook/publicArticle.js");
 test("normalizes vocalized search while keeping the original text and escaped snippet", () => {
@@ -70,4 +70,29 @@ test("search flattens Markdown before cropping and highlighting the visible text
   const plain = searchText(source);
   assert.equal(plain, "A heading Find the phrase in code. English Arabic old الْعَرَبِيَّة A note and تفصيل. Explanation");
   assert.match(snippet(plain, "the phrase"), /<mark>the<\/mark> <mark>phrase<\/mark>/);
+});
+
+test("Quran search separates adjacent Arabic terms and preserves vocalized excerpts", () => {
+  const phrase = "مِنۢ بَعْدِ وَصِيَّةࣲ";
+  const query = "من بعد وصية";
+  assert.equal(normalize(phrase), normalize(query));
+  assert.equal(separateArabicTerms(normalize(query)), 'من "" بعد "" وصيه');
+  assert.equal(separateArabicTerms('book "من بعد"'), 'book "من بعد"');
+  assert.equal(separateArabicTerms("after a bequest"), "after a bequest");
+  const excerpt = snippet("من " + "كلمة ".repeat(80) + phrase, query);
+  assert.ok(excerpt.includes("<mark>مِنۢ</mark> <mark>بَعْدِ</mark> <mark>وَصِيَّةࣲ</mark>"));
+});
+
+test("Quran indexing uses alternate Arabic only for search and retains the reader script", () => {
+  const row = {
+    corpus: "quran", reader_body: "خَاصّ", reader_body_ar_alt: "بَدِيلٌ",
+    original: "خَاصّ\nTranslation\nNote", morphology: "جذر", readerStamp: "stamp",
+  };
+  const doc = toDocument("record", row);
+  assert.equal(doc.normalized_text, "بديل\ntranslation\nnote\nجذر");
+  assert.equal(doc.original, row.original);
+  assert.equal(JSON.parse(doc.readerPayload!).body, row.reader_body);
+  for (const override of [{ reader_body_ar_alt: " " }, { reader_body_ar_alt: null }, { corpus: "hadith" }]) {
+    assert.equal(toDocument("record", { ...row, ...override }).normalized_text, "خاص\ntranslation\nnote\nجذر");
+  }
 });

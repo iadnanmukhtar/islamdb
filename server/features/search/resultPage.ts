@@ -2,10 +2,8 @@ import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script
 import communityName from "../community/services/CommunityName.js";
 import quranMushaf from "../quran/services/QuranMushaf.js";
 import arabic from "../reader/services/Arabic.js";
-import booksModule from "../library/services/Books.js";
+import { catalogScope, matchingBooks, bookUrl } from "./catalogSuggestions.js";
 import surahsModule from "../quran/services/Surahs.js";
-import tafsirModule from "../quran/services/Tafsir.js";
-import runtime from "../../runtime.js";
 import { rows, type Page } from "../../db.js";
 import {
   corpusSearch,
@@ -298,11 +296,8 @@ async function catalogMatches(
   commentaries: string[],
 ) {
   await initialize();
-  const library = booksModule;
   const surahs = surahsModule;
-  const tafsir = tafsirModule;
   const lang = /\p{Script=Arabic}/u.test(q) ? "ar" : "en";
-  const catalog = runtime.books;
   const matches: Record<string, any>[] = [];
   function add(
     kind: string,
@@ -329,26 +324,7 @@ async function catalogMatches(
     });
   }
   if (filters.category || q.length < 2) return matches;
-  const selectedAliases = new Set([...books, ...commentaries]);
-  const specificTypes = new Set(
-    catalog
-      .filter((b) => b.alias !== b.type && selectedAliases.has(b.alias))
-      .map((b) => (b.type === "trans" ? "translations" : b.type)),
-  );
-  function allowed(alias: string, type: string) {
-    if (
-      (filters.book && filters.book !== alias) ||
-      (filters.corpus && filters.corpus !== type)
-    )
-      return false;
-    if (!books.length && !commentaries.length) return true;
-    const source = type === "translation" ? "translations" : type;
-    return (
-      books.includes(alias) ||
-      commentaries.includes(alias) ||
-      (books.includes(source) && !specificTypes.has(source))
-    );
-  }
+  const allowed = catalogScope(filters, books, commentaries);
   if (allowed("quran", "quran")) {
     for (const surah of surahs.matches(q))
       add(
@@ -360,19 +336,7 @@ async function catalogMatches(
         surah.revelation_ar,
       );
   }
-  for (const book of catalog) {
-    if (
-      (Number(book.hidden) && book.type !== "sharh") ||
-      !allowed(book.alias, book.type === "trans" ? "translation" : book.type) ||
-      !library.matchesQuery(book, q, lang)
-    )
-      continue;
-    const prefix =
-      book.type === "tafsir"
-        ? "/quran/tafsir/" + tafsir.tafsirSlug(book.alias)
-        : book.type === "trans"
-          ? "/quran/" + book.alias
-          : (book.type === "sharh" ? "/sharh/" : "/") + book.alias;
+  for (const book of matchingBooks(q, lang, allowed)) {
     add(
       (
         {
@@ -381,7 +345,7 @@ async function catalogMatches(
           sharh: "Sharh",
         } as Record<string, string>
       )[book.type] || "Book",
-      prefix,
+      bookUrl(book),
       book.name_en || book.shortName_en || book.alias,
       book.name || book.shortName,
       book.authorShortName_en || book.author_en,

@@ -2,7 +2,23 @@
 
 ## Unreleased
 
+### Reference suggestions
+
+- Type a book and number, a Quran reference by number or surah alias, or a juz, sipara, siparah, manzil or page number to jump directly from suggestions. A supplied surah name and number must agree. Updated the suggestion, Mushaf and result cache versions so older cached searches pick up the new lookup. Verified 89 local API queries covering all 12 stored Baqarah aliases and checked four Mushaf destinations. TypeScript and all 14 search and Meilisearch tests passed.
+
+### Book and author search
+
+- Suggestions and results now share a fast lookup for Arabic and English titles, short names, current and former book aliases, and full and short author names. Common spelling variants such as Bukhari and Bukhary match the same work. Exact matches appear ahead of partial book matches, and author searches can return more than three works. Verified with TypeScript and 13 search and Meilisearch tests, including filtered catalog fixtures across five collections.
+
+### Arabic search
+
+- Fixed missing matches in unquoted multiword Arabic searches and taught search to ignore three Quranic tanwin marks while preserving the original text in highlights. Checked the Quran text for all four occurrences of من بعد وصية and verified that suggestions and search rank 4:12 and 4:11 first against the existing index, including partial and vocalized input. Quran indexing now normalizes body_ar_alt for search, falling back to body when blank and preserving the reader script for snippets. Verified all 6,237 projected Quran records, including the four phrase occurrences, and passed all 12 search and Meilisearch tests. Refresh existing documents with `npm run reindex:search -- --book quran --source record` after deployment.
+
 ### Virtual hadith notes
+
+- All 512 Arabic notes in Riyad al-Salihin now have English translations. Added 420 translations and reviewed the previous 92 against their Arabic notes and linked hadiths. Standardized punctuation and paragraph breaks while preserving Arabic wording and vowel marks. Compared all 2,940 records with the backup, verified both note fields on all 512 live reader records, and checked mobile and desktop layouts in Chrome at 390px and 1280px.
+
+- Added 62 Arabic notes from Imam al-Nawawi’s Riyad al-Salihin, including 56 from chapter 0.33 onward. Checked all 2,940 collection records against the pre-import snapshot and confirmed the new notes on all 62 live detail pages. Chrome showed the navy styling in live chapter 0.33 and on local detail pages 267, 1511a and 1882b. Those live detail pages still use dark text.
 
 - Removed printed page and report numbers from 1,268 Al-Adhkar notes and 1,148 Yawm al-Laylah notes. Preserved commentary, repeated-number labels and parallel narration notes. Verified all 2,418 records against the expected notes, unchanged English notes, Arabic report text and linked hadith IDs after saving.
 

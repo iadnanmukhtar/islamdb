@@ -16,13 +16,21 @@ import { sources } from "./sources.js";
 export { indexName, searchClient } from "./client.js";
 export const maxSearchResults = 1000;
 
+// Meilisearch can lose adjacent Arabic hits when it processes terms together
+// (e.g. بعد وصيه in 4:11 and 4:12). Empty quotes separate terms without
+// requiring an exact match or disabling prefix search on the final word.
+export function separateArabicTerms(query: string) {
+  if (query.includes('"')) return query;
+  return query.replace(/(\p{Script=Arabic})\s+(?=\p{Script=Arabic})/gu, '$1 "" ');
+}
+
 export function corpusSearch(operation: string) {
   const index = searchClient().index<Document>(indexName);
   return async (query: string, options: SearchParams) => {
     const start = performance.now();
     let failed = true;
     try {
-      const result = await index.search(query, options);
+      const result = await index.search(separateArabicTerms(query), options);
       failed = false;
       return result;
     } finally {
@@ -35,7 +43,7 @@ export function normalize(text: string) {
   return text
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed]/gu, "")
+    .replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u08f0-\u08f2]/gu, "")
     .replace(/[أإآٱ]/gu, "ا")
     .replace(/ى/gu, "ي")
     .replace(/ة/gu, "ه");
@@ -136,17 +144,9 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
   const exact = ["book", "corpus", "category"].some(key => filters[key] !== undefined);
   const catalog = runtime.booksByAlias;
   const matches = new Map<string, Suggestion>();
-  if (part !== "index" && !exact) {
-    const options = { generalSearch: !quran, tafsirAliases: commentaries };
-    const aliases = scopes.filter(scope => scope === "hadith" || catalog.get(scope)?.type === "hadith");
-    const other = scopes.filter(scope => !aliases.includes(scope));
-    const groups = !quran && aliases.length && other.length ? [aliases, other] : [scopes];
-    const generated: Suggestion[] = groups.flatMap(group =>
-      source.catalogSuggestions(term, quran ? group : source.generalContentFilters(group), options));
-    const allowsTranslations = scopes.includes("translations") ||
-      commentaries.some(alias => catalog.get(alias)?.type === "trans");
+  if (part !== "index" && !filters.category) {
+    const generated = await source.catalogSuggestions(term, source.catalogScope(filters, books, commentaries));
     for (const row of generated) {
-      if (row.type === "Translation" && scopes.includes("quran") && !allowsTranslations) continue;
       matches.set(row.url, { ...row, fragment: snippet(row.label || "", term, true) });
     }
   }
@@ -204,6 +204,13 @@ export function toDocument(
         : String(row.original || ""),
     title = row.postKind === "note" ? contentIdentity.postTitle(row.title, original, "note") : String(row.title || ""),
     url = String(row.url);
+  // Keep the reader script in original for snippets. Only substitute the
+  // verse body in the search copy, leaving translations and notes intact.
+  const alternate = source === "record" && row.corpus === "quran"
+    ? String(row.reader_body_ar_alt ?? "").trim() : "";
+  const searchable = alternate && row.reader_body
+    ? original.replace(String(row.reader_body), () => alternate)
+    : original;
   const doc: Document = {
     id: source + "_" + row.sourceId,
     sourceId: String(row.sourceId),
@@ -214,7 +221,7 @@ export function toDocument(
     title,
     original,
     normalized_text: normalize(
-      [title, original, row.morphology, row.canonicalTitle, row.canonicalTitleEn].filter(Boolean).join("\n"),
+      [title, searchable, row.morphology, row.canonicalTitle, row.canonicalTitleEn].filter(Boolean).join("\n"),
     ),
   };
   if (row.canonicalTopic) {

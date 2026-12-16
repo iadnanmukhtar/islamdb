@@ -18,7 +18,7 @@ searchRoutes.get("/search", async (req, res) => {
       limit: filters.limit ?? String(settings.search.itemsPerPage),
       offset: filters.offset ?? filters.o,
     });
-    await sendCachedReader(res, ["search-results", filters, page], () => resultPage(req.query.q, filters, page));
+    await sendCachedReader(res, ["search-results", filters, page], () => resultPage(req.query.q, filters, page), searchModule.catalogResponseVersion);
     return;
   }
   await sendCachedReader(res, ["search", req.query], () => search(req.query.q, req.query, pageOf(req.query)));
@@ -40,5 +40,5 @@ searchRoutes.get("/search/suggestions", async (req, res) => {
   await sendCachedReader(res, ["suggestions", term, filters], async () => {
     const matches = await autocompleteSuggestions(term, filters, quran, req.query.part);
     return {items: quran && req.query.mode === "mushaf" ? await source.withQuranMushafPages(matches) : matches};
-  });
+  }, source.catalogResponseVersion);
 });

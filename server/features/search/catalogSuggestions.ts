@@ -1,3 +1,5 @@
+import { bookPath } from "../../../shared/book-path.js";
+import BookAliases from "../library/services/BookAliases.js";
 
 import Arabic from "../reader/services/Arabic.js";
 import Books from "../library/services/Books.js";
@@ -7,7 +9,7 @@ import Utils from "../reader/services/Utils.js";
 import Surahs from "../quran/services/Surahs.js";
 import Tafsir from "../quran/services/Tafsir.js";
 
-import BookGroups from "../library/services/BookGroups.js";
+import divisions from "../quran/services/QuranTocSubdivisions.js";
 
 import runtime from "../../runtime.js";
 
@@ -15,13 +17,11 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
+export const catalogResponseVersion = "catalog-references-v2";
+
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];
-interface CatalogOptions {
-	generalSearch: boolean;
-	tafsirAliases: string[];
-	excludeQuranAndTafsir?: boolean;
-}
+type Scope = ReturnType<typeof catalogScope>;
 
 export function truncateQuery(qs: string) {
 	qs = (qs || '').toString().trim();
@@ -30,20 +30,59 @@ export function truncateQuery(qs: string) {
 	return qs;
 }
 
-export function catalogSuggestions(qs: string, filters: string[], options: CatalogOptions) {
-	const selectedFilters = normalizeBookFilters(filters);
-	const suggestionLang: Lang = Arabic.isArabic(qs) ? 'ar' : 'en';
-	var generated = quranAutocompleteSuggestions(qs, suggestionLang, selectedFilters, options)
-		.concat(quranSurahAutocompleteSuggestions(qs, suggestionLang, selectedFilters, options))
-		.concat(bookReferenceAutocompleteSuggestions(qs, suggestionLang, selectedFilters, options))
-		.concat(tafsirAutocompleteSuggestions(qs, suggestionLang, selectedFilters, options))
-		.concat(translationAutocompleteSuggestions(qs, suggestionLang, selectedFilters, options))
-		.concat(bookAutocompleteSuggestions(qs, suggestionLang, selectedFilters, options));
-	return isSharhSearch(selectedFilters) ? [] : dedupeAutocompleteSuggestions(generated);
+export async function catalogSuggestions(query: string, allowed: Scope): Promise<Suggestion[]> {
+	const lang = Arabic.isArabic(query) ? "ar" : "en";
+	const text = Arabic.toLatinDigits(query).trim();
+	const quran = allowed("quran", "quran");
+	if (quran) {
+		const target = text.replace(/^qur['’]?an[\s:]+/i, "");
+		const division = target.match(/^(page|juz|siparah?|manzil)[\s:]+(\d+)$/i);
+		if (division) return divisionSuggestions(division[1].toLowerCase(), Number(division[2]));
+
+		const reference = target.match(/^(.+?)[\s:]+(\d+)(?:\s*-\s*(\d+))?$/u);
+		if (reference) {
+			const named = reference[1].match(/^(.+?)[\s:]+(\d+)$/u);
+			const surah = Surahs.find(named ? named[1] : reference[1]);
+			if (surah) {
+				const from = Number(reference[2]);
+				const to = Number(reference[3] ?? from);
+				if ((named && Number(named[2]) !== surah.num) || from < 1 || to < from || to > surah.ayahs)
+					return [];
+				return [formatQuranReferenceSuggestion(surah, from, to, lang)];
+			}
+		}
+	}
+	const books = bookReferenceAutocompleteSuggestions(text, lang, allowed);
+	if (books.length) return books;
+	const suggestions: Suggestion[] = quran ? inMemorySurahMatches(query, lang)
+		.slice(0, 3).map(surah => formatQuranSurahSuggestion(surah, lang)) : [];
+	return suggestions.concat(bookSuggestions(query, allowed));
+}
+
+async function divisionSuggestions(kind: string, num: number): Promise<Suggestion[]> {
+	if (!Number.isSafeInteger(num) || num < 1) return [];
+	if (kind === "page") {
+		if (num > (Number((await QuranMushaf.info())?.number_of_pages) || 604)) return [];
+		return [{type: "Page", label: "Page " + num, url: "/quran/page/" + num, is_quran: true, mushaf_page: num}];
+	}
+	const manzil = kind === "manzil";
+	if (num > (manzil ? 7 : 30)) return [];
+	const rows = await (manzil ? divisions.manzilRows() : divisions.juzRows());
+	const start = rows.find(row => Number(row.num) === num)?.start;
+	if (!start) return [];
+	const type = manzil ? "Manzil" : "Juz";
+	const ref = "quran:" + start;
+	return [{type, label: type + " " + num, ref, url: "/" + ref, is_quran: true}];
 }
 
 export async function withQuranMushafPages(suggestions: Suggestion[]) {
 	return Promise.all((suggestions || []).map(async function (suggestion) {
+		if (suggestion.type === "Page" && suggestion.mushaf_page) {
+			const page = suggestion.mushaf_page;
+			for (const [ref, span] of await QuranMushaf.referenceMappings()) {
+				if (span.first === page) return {...suggestion, ref: "quran:" + ref};
+			}
+		}
 		var ref = Utils.trimToEmpty(suggestion && suggestion.ref);
 		var match = ref.match(/^quran:(\d+):(\d+)(?:-\d+)?$/);
 		if (!suggestion || !suggestion.is_quran || !match)
@@ -59,79 +98,11 @@ export function isExpressionQuery(qs: string) {
 	return (qs || '').toString().trim().charAt(0) === '=';
 }
 
-function hadithContentFilters(filters: string[]) {
-	const selected = normalizeBookFilters(filters);
-	if (!selected.some(filter => ['hadith', 'sharh', 'toc'].includes(filter) || isSharhBookAlias(filter)))
-		return ['hadith', 'sharh', ...selected];
-	return selected;
-}
-
-export function generalContentFilters(filters: string[]): string[] {
-	const selected = normalizeBookFilters(filters);
-	if (!selected.length) return ['hadith', 'sharh', 'sirah', 'quran', 'commentaries', 'blog', 'community'];
-	const articleSources = selected.filter(filter => ['blog', 'community'].includes(filter));
-	if (articleSources.length) {
-		const librarySources = selected.filter(filter => !articleSources.includes(filter));
-		return librarySources.length ? [...generalContentFilters(librarySources), ...articleSources] : articleSources;
-	}
-	if (selected.some(isSirahBookAlias) && !selected.includes('sirah')) return ['sirah', ...selected];
-	if (selected.some(filter => ['hadith', 'sharh', 'sirah', 'quran', 'commentaries', 'translations', 'toc', 'blog', 'community'].includes(filter) || isSharhBookAlias(filter))) return selected;
-	return hadithContentFilters(selected);
-}
-
-function quranAutocompleteSuggestions(qs: string, lang: Lang, selectedFilters: string[], options: CatalogOptions): Suggestion[] {
-	if (options.generalSearch && !selectedFilters.includes('quran')) return [];
-	if (options.excludeQuranAndTafsir)
-		return [];
-	if (!allowsQuranSuggestions(selectedFilters))
-		return [];
-	var normalizedQuery = Arabic.toLatinDigits(qs).trim();
-	var reference = normalizedQuery.match(/^(.+?)[\s:]+(\d+)(?:\s*-\s*(\d+))?$/u);
-	if (reference) {
-		var surah = Surahs.find(reference[1]);
-		var ayahFrom = parseInt(reference[2], 10);
-		var ayahTo = reference[3] ? parseInt(reference[3], 10) : ayahFrom;
-		if (!surah || ayahFrom < 1 || ayahTo < ayahFrom || ayahTo > surah.ayahs)
-			return [];
-		return [formatQuranReferenceSuggestion(surah, ayahFrom, ayahTo, lang)];
-	}
-	return [];
-}
-
-function quranSurahAutocompleteSuggestions(qs: string, lang: Lang, selectedFilters: string[], options: CatalogOptions): Suggestion[] {
-	if (options.generalSearch && !selectedFilters.includes('quran')) return [];
-	if (options.excludeQuranAndTafsir)
-		return [];
-	if (!allowsQuranSuggestions(selectedFilters))
-		return [];
-	return inMemorySurahMatches(qs, lang)
-		.slice(0, 3)
-		.map(surah => formatQuranSurahSuggestion(surah, lang));
-}
-
-function allowsQuranSuggestions(selectedFilters: string[]) {
-	if (selectedFilters && isSharhSearch(selectedFilters)) return false;
-	if (!selectedFilters || selectedFilters.length < 1)
-		return true;
-	var bookFilters = expandBookFilters(selectedFilters.filter(filter => filter !== 'hadith' && filter !== 'toc' && filter !== 'commentaries' && filter !== 'translations' && filter !== 'sharh' && !isSharhBookAlias(filter)));
-	if (bookFilters.length > 0)
-		return bookFilters.indexOf('quran') >= 0;
-	return selectedFilters.indexOf('commentaries') < 0 && selectedFilters.indexOf('translations') < 0;
-}
-
-function bookReferenceAutocompleteSuggestions(qs: string, lang: Lang, selectedFilters: string[], options: CatalogOptions): Suggestion[] {
-	if (options.generalSearch) {
-		if (!selectedFilters.includes('hadith') && !selectedFilters.includes('sirah')) return [];
-		selectedFilters = selectedFilters.filter(filter => !['quran', 'commentaries', 'translations'].includes(filter));
-		options = { ...options, excludeQuranAndTafsir: true };
-	}
-	var reference = Books.findReference(qs, runtime.books);
-	if (!reference || !isVisibleBook(reference.book))
-		return [];
-	if (options.excludeQuranAndTafsir && reference.book.alias === 'quran')
-		return [];
-	if (!allowsBookReferenceSuggestion(reference.book.alias, selectedFilters))
-		return [];
+function bookReferenceAutocompleteSuggestions(qs: string, lang: Lang, allowed: Scope): Suggestion[] {
+	const reference = Books.findReference(qs, runtime.books);
+	if (!reference || Number(reference.book.hidden) ||
+		!["hadith", "sirah"].includes(reference.book.type) ||
+		!allowed(reference.book.alias, reference.book.type)) return [];
 	var titleEn = Utils.trimToEmpty(reference.book.name_en || reference.book.shortName_en || reference.book.alias);
 	var titleAr = Utils.trimToEmpty(reference.book.title || reference.book.shortName || reference.book.alias);
 	var title = lang === 'ar' ? titleAr : titleEn;
@@ -150,101 +121,87 @@ function bookReferenceAutocompleteSuggestions(qs: string, lang: Lang, selectedFi
 	}];
 }
 
-function allowsBookReferenceSuggestion(bookAlias: string, selectedFilters: string[]) {
-	if (selectedFilters?.includes('hadith') && !selectedFilters.includes('sirah') && isSirahBookAlias(bookAlias)) return false;
-	if (selectedFilters?.includes('sirah') && !selectedFilters.includes('hadith') && !isSirahBookAlias(bookAlias)) return false;
-	if (!selectedFilters || selectedFilters.length < 1)
-		return true;
-	if (selectedFilters.indexOf('commentaries') >= 0 || selectedFilters.indexOf('translations') >= 0 || selectedFilters.indexOf('toc') >= 0)
-		return false;
-	var bookFilters = expandBookFilters(selectedFilters);
-	return bookFilters.length < 1 || bookFilters.indexOf(bookAlias) >= 0;
+export function catalogScope(filters: Record<string, unknown>, books: string[], commentaries: string[]) {
+  const catalog = runtime.books;
+  const selectedAliases = new Set([...books, ...commentaries]);
+  const specificTypes = new Set(
+    catalog
+      .filter((b) => b.alias !== b.type && selectedAliases.has(b.alias))
+      .map((b) => (b.type === "trans" ? "translations" : b.type)),
+  );
+  function allowed(alias: string, type: string) {
+    if (
+      (filters.book && filters.book !== alias) ||
+      (filters.corpus && filters.corpus !== type)
+    )
+      return false;
+    if (!books.length && !commentaries.length) return true;
+    const source = type === "translation" ? "translations" : type;
+    return (
+      books.includes(alias) ||
+      commentaries.includes(alias) ||
+      (books.includes(source) && !specificTypes.has(source))
+    );
+  }
+  return allowed;
 }
 
-function isVisibleBook(book: CatalogRow) {
-	if (!book)
-		return false;
-	if (book.alias === 'quran')
-		return true;
-	return Number(book.hidden) !== 1;
+export function bookUrl(book: CatalogRow) {
+	return bookPath(book.type, book.type === "trans" ? book.quranBookSlug || book.alias : book.alias);
 }
 
-function bookAutocompleteSuggestions(qs: string, lang: Lang, selectedFilters: string[], options: CatalogOptions): Suggestion[] {
-	if (options.generalSearch) {
-		if (!selectedFilters.includes('hadith') && !selectedFilters.includes('sirah')) return [];
-		selectedFilters = selectedFilters.filter(filter => !['quran', 'commentaries', 'translations'].includes(filter));
-		options = { ...options, excludeQuranAndTafsir: true };
+function lookupKey(value: string, lang: Lang) {
+	const normalized = autocompleteNameNormalize(value, lang);
+	if (lang === "ar") return normalized.replace(/(^| )ال/g, "$1").replace(/\s/g, "");
+	return normalized.replace(/\b(?:al|an|ar|as|ash|at|ad|adh|az) /g, "")
+		.replace(/aa/g, "a").replace(/ee/g, "i").replace(/oo/g, "u")
+		.replace(/y$/, "i").replace(/\s/g, "");
+}
+
+// Catalog refreshes replace book rows, so cached names expire with the old rows.
+const nameCache = new WeakMap<CatalogRow, Map<Lang, string[]>>();
+function bookNames(book: CatalogRow, lang: Lang) {
+	let cache = nameCache.get(book);
+	if (!cache) nameCache.set(book, cache = new Map());
+	let names = cache.get(lang);
+	if (!names) {
+		const fields = [
+			...Books.searchAliases(book, lang),
+			...BookAliases.history({alias: book.alias, type: book.type, properties: book.properties}),
+			book.name, book.name_en, book.title, book.title_en,
+			book.author, book.author_en, book.authorShortName, book.authorShortName_en,
+			book.book_author, book.book_author_en, book.quranBookSlug];
+		names = uniqueStrings(fields).map(value => lookupKey(value, lang)).filter(Boolean);
+		cache.set(lang, names);
 	}
-	if (!Array.isArray(runtime.books))
-		return [];
-	return runtime.books
-		.filter(book => isVisibleBook(book))
-		.filter(book => !(options.excludeQuranAndTafsir && book.alias === 'quran'))
-		.filter(book => allowsBookAutocompleteSuggestion(book.alias, selectedFilters) && autocompleteNameMatches(book, qs, lang))
-		.slice(0, 3)
-		.map(book => formatBookAutocompleteSuggestion(book, lang));
+	return names;
 }
 
-function tafsirAutocompleteSuggestions(qs: string, lang: Lang, selectedFilters: string[], options: CatalogOptions): Suggestion[] {
-	if (options.generalSearch && !selectedFilters.includes('commentaries')) return [];
-	if (options.excludeQuranAndTafsir)
-		return [];
-	if (!allowsTafsirAutocompleteSuggestion(selectedFilters))
-		return [];
-	var tafsirAliases = options.tafsirAliases;
-	return cachedTafsirsForAutocomplete()
-		.filter(tafsir => !tafsirAliases.length || tafsirAliases.indexOf(tafsir.alias) >= 0)
-		.filter(tafsir => autocompleteNameMatches(tafsir, qs, lang))
-		.slice(0, 3)
-		.map(tafsir => commentarySuggestion(tafsir, lang, "Tafsir"));
+export function matchingBooks(query: string, lang: Lang, allowed: Scope) {
+	const key = lookupKey(query, lang);
+	if (key.length < 2) return [];
+	const tokens = autocompleteQueryTokenSets(query, lang)
+		.map(set => set.map(token => lookupKey(token, lang)).filter(Boolean));
+	const matches = [];
+	for (const book of runtime.books) {
+		if ((Number(book.hidden) && book.type !== "sharh") ||
+			!allowed(book.alias, book.type === "trans" ? "translation" : book.type)) continue;
+		const names = bookNames(book, lang);
+		const rank = names.includes(key) ? 0 : names.some(name => name.startsWith(key)) ? 1 :
+			names.some(name => name.includes(key)) ? 2 :
+			tokens.some((set, i) => (i === 0 ? set.length > 1 : book.type === "tafsir" && set.length > 0) &&
+				set.every(token => names.some(name => name.includes(token)))) ? 3 : -1;
+		if (rank >= 0) matches.push({book, rank});
+	}
+	return matches.sort((a,b) => a.rank - b.rank).map(match => match.book);
 }
 
-function translationAutocompleteSuggestions(qs: string, lang: Lang, selectedFilters: string[], options: CatalogOptions): Suggestion[] {
-	if (options.generalSearch && !selectedFilters.includes('quran') && !selectedFilters.includes('translations') && !options.tafsirAliases.length) return [];
-	if (options.excludeQuranAndTafsir)
-		return [];
-	if (!allowsTranslationAutocompleteSuggestion(selectedFilters) && !options.tafsirAliases.length)
-		return [];
-	var tafsirAliases = options.tafsirAliases;
-	return cachedTranslationsForAutocomplete()
-		.filter(translation => !tafsirAliases.length || tafsirAliases.indexOf(translation.alias) >= 0)
-		.filter(translation => autocompleteNameMatches(translation, qs, lang))
-		.slice(0, 3)
-		.map(translation => commentarySuggestion(translation, lang, "Translation"));
-}
-
-function cachedTafsirsForAutocomplete(): CatalogRow[] {
-	var rows = Tafsir.visibleTafsirsSync();
-	if (rows.length > 0)
-		return rows;
-	return cachedCommentaryBooksForAutocomplete('tafsir').map(row => ({
-		...row,
-		slug: row.slug || Tafsir.tafsirSlug(row.alias)
-	}));
-}
-
-function cachedTranslationsForAutocomplete(): CatalogRow[] {
-	var rows = Tafsir.visibleTranslationsSync();
-	if (rows.length > 0)
-		return rows;
-	return cachedCommentaryBooksForAutocomplete('trans');
-}
-
-function cachedCommentaryBooksForAutocomplete(type: string) {
-	var source = Array.isArray(runtime.bookCatalog) && runtime.bookCatalog.length > 0 ? runtime.bookCatalog : runtime.books;
-	if (!Array.isArray(source))
-		return [];
-	return source.filter(function (book) {
-		return Number(book.hidden) === 0 && Utils.trimToEmpty(book.type || book.book_model || book.book_type) === type;
-	});
-}
-
-function autocompleteNameMatches(data: CatalogRow, query: string, lang: Lang) {
-	var queryTokens = autocompleteQueryTokenSets(query, lang);
-	if (queryTokens.length < 1)
-		return false;
-	var aliases = autocompleteSearchAliases(data, lang);
-	return queryTokens.some(tokens => autocompleteTokensMatchAliases(tokens, aliases, lang));
+export function bookSuggestions(query: string, allowed: Scope) {
+	const lang = Arabic.isArabic(query) ? "ar" : "en";
+	return matchingBooks(query, lang, allowed).slice(0, 10).map(book =>
+		book.type === "tafsir" ? commentarySuggestion(book, lang, "Tafsir") :
+		book.type === "trans" ? commentarySuggestion(book, lang, "Translation") :
+		formatBookAutocompleteSuggestion(book, lang));
 }
 
 function autocompleteNameNormalize(value: string, lang: Lang) {
@@ -274,22 +231,6 @@ function removeTafsirSearchTokens(tokens: string[], lang: Lang) {
 		? new Set(['تفسير', 'التفسير'])
 		: new Set(['tafsir']);
 	return tokens.filter(token => !tafsirTokens.has(token));
-}
-
-function autocompleteSearchAliases(data: CatalogRow, lang: Lang) {
-	var aliases = Books.searchAliases(data, lang);
-	if (lang === 'ar') {
-		aliases = aliases.concat([
-			data.book_author || data.author,
-			data.book_author_en || data.author_en
-		]);
-	} else {
-		aliases = aliases.concat([
-			data.book_author_en || data.author_en,
-			data.book_author || data.author
-		]);
-	}
-	return uniqueStrings(aliases);
 }
 
 function autocompleteTokensMatchAliases(tokens: string[], aliases: string[], lang: Lang) {
@@ -327,34 +268,6 @@ function inMemorySurahMatches(query: string, lang: Lang) {
 
 function uniqueStrings(values: unknown[]) {
 	return Array.from(new Set((values || []).filter((value): value is string => typeof value === 'string' && value.trim() !== '')));
-}
-
-function allowsTafsirAutocompleteSuggestion(selectedFilters: string[]) {
-	if (selectedFilters && isSharhSearch(selectedFilters)) return false;
-	if (!selectedFilters || selectedFilters.length < 1)
-		return true;
-	if (selectedFilters.indexOf('commentaries') >= 0)
-		return true;
-	return false;
-}
-
-function allowsTranslationAutocompleteSuggestion(selectedFilters: string[]) {
-	if (selectedFilters && isSharhSearch(selectedFilters)) return false;
-	if (!selectedFilters || selectedFilters.length < 1)
-		return true;
-	return selectedFilters.indexOf('quran') >= 0 || selectedFilters.indexOf('translations') >= 0;
-}
-
-function allowsBookAutocompleteSuggestion(bookAlias: string, selectedFilters: string[]) {
-	if (selectedFilters?.includes('hadith') && !selectedFilters.includes('sirah') && isSirahBookAlias(bookAlias)) return false;
-	if (selectedFilters?.includes('sirah') && !selectedFilters.includes('hadith') && !isSirahBookAlias(bookAlias)) return false;
-	if (selectedFilters && isSharhSearch(selectedFilters)) return false;
-	if (!selectedFilters || selectedFilters.length < 1)
-		return true;
-	if (selectedFilters.indexOf('commentaries') >= 0 || selectedFilters.indexOf('translations') >= 0)
-		return false;
-	var bookFilters = expandBookFilters(selectedFilters.filter(filter => filter !== 'toc'));
-	return bookFilters.length < 1 || bookFilters.indexOf(bookAlias) >= 0;
 }
 
 function formatQuranReferenceSuggestion(surah: Surah, ayahFrom: number, ayahTo: number, lang: Lang) {
@@ -406,26 +319,13 @@ function formatQuranSurahSuggestion(surah: Surah, lang: Lang) {
 	};
 }
 
-function dedupeAutocompleteSuggestions(suggestions: Suggestion[]): Suggestion[] {
-	var seen = new Set();
-	return suggestions.filter(function (suggestion) {
-		var key = suggestion?.url;
-		if (!key || seen.has(key))
-			return false;
-		seen.add(key);
-		return true;
-	});
-}
-
-function formatBookAutocompleteSuggestion(doc: CatalogRow, lang: Lang) {
-	var bookAlias = doc.book_alias || doc.alias;
-	var book: CatalogRow = findLoadedBook(bookAlias) || {};
-	var shortNameEn = Utils.trimToEmpty(doc.book_name_en || doc.name_en || book.name_en || doc.book_shortName_en || doc.shortName_en || book.shortName_en || bookAlias);
-	var shortNameAr = Utils.trimToEmpty(doc.book_name || doc.title || book.title || doc.book_shortName || doc.shortName || book.shortName || bookAlias);
-	var aliasAr = Utils.trimToEmpty(doc.book_shortName || doc.shortName || book.shortName || shortNameAr);
-	var isLoadedBookDoc = Utils.trimToEmpty(doc.alias) === bookAlias && !doc.book_alias;
-	var fullNameEn = Utils.trimToEmpty(doc.book_title_en || book.title_en || (isLoadedBookDoc ? doc.title_en : '')) || extractBookFullName(doc.book_description || doc.description || book.description, 'en');
-	var fullNameAr = Utils.trimToEmpty(doc.book_title || book.title || (isLoadedBookDoc ? doc.title : '')) || extractBookFullName(doc.book_description || doc.description || book.description, 'ar');
+function formatBookAutocompleteSuggestion(book: CatalogRow, lang: Lang) {
+	const bookAlias = book.alias;
+	let shortNameEn = Utils.trimToEmpty(book.name_en || book.shortName_en || book.title_en || bookAlias);
+	let shortNameAr = Utils.trimToEmpty(book.name || book.title || book.shortName || bookAlias);
+	let aliasAr = Utils.trimToEmpty(book.shortName || shortNameAr);
+	let fullNameEn = Utils.trimToEmpty(book.title_en) || extractBookFullName(book.description, 'en');
+	let fullNameAr = Utils.trimToEmpty(book.title) || extractBookFullName(book.description, 'ar');
 	if (book.type === 'sharh') {
 		shortNameAr = Utils.trimToEmpty(book.shortName || book.name || book.title || book.alias);
 		fullNameAr = Utils.trimToEmpty(book.title || book.name);
@@ -435,11 +335,11 @@ function formatBookAutocompleteSuggestion(doc: CatalogRow, lang: Lang) {
 	}
 	var nameEn = Utils.trimToEmpty(fullNameEn || shortNameEn);
 	var nameAr = Utils.trimToEmpty(fullNameAr || shortNameAr);
-	var authorEn = Utils.trimToEmpty(doc.book_author_en || doc.author_en || doc.book_author || doc.author);
-	var authorAr = Utils.trimToEmpty(doc.book_author || doc.author);
-	var death = doc.book_author_death || doc.author_death || doc.death;
-	var chapterCount = firstPositiveInteger(doc.book_chapter_count, doc.chapter_count, doc.chapters_count, doc.numChapters, doc.chapterCount, book.chapter_count, book.chapters_count, book.numChapters, book.chapterCount);
-	var hadithCount = firstPositiveInteger(doc.book_hadith_count, doc.hadith_count, doc.hadiths_count, doc.numHadiths, doc.hadithCount, book.hadith_count, book.hadiths_count, book.numHadiths, book.hadithCount);
+	const authorEn = Utils.trimToEmpty(book.author_en || book.authorShortName_en || book.author);
+	const authorAr = Utils.trimToEmpty(book.author || book.authorShortName);
+	const death = book.author_death || book.death;
+	const chapterCount = firstPositiveInteger(book.chapter_count, book.chapters_count, book.numChapters, book.chapterCount);
+	const hadithCount = firstPositiveInteger(book.hadith_count, book.hadiths_count, book.numHadiths, book.hadithCount);
 	var title = lang === 'ar' ? shortNameAr : shortNameEn;
 	var metadata = bookSuggestionMetadata({
 		lang,
@@ -454,7 +354,7 @@ function formatBookAutocompleteSuggestion(doc: CatalogRow, lang: Lang) {
 	return {
 		label: title,
 		value: title,
-		url: `/${bookAlias}`,
+		url: bookUrl(book),
 		ref: bookAlias,
 		alias: bookAlias,
 		type: 'Book',
@@ -479,12 +379,6 @@ function formatBookAutocompleteSuggestion(doc: CatalogRow, lang: Lang) {
 		metadata_lines: metadata.lines,
 		fragment: escapeHtml(title)
 	};
-}
-
-function findLoadedBook(alias: string) {
-	if (!Array.isArray(runtime.books))
-		return null;
-	return runtime.books.find(book => book.alias === alias) || null;
 }
 
 function extractBookFullName(description: string, lang: Lang) {
@@ -519,7 +413,7 @@ function commentarySuggestion(book: CatalogRow, lang: Lang, type: "Tafsir" | "Tr
 	const metadata = bookSuggestionMetadata({ lang, shortNameEn, nameEn, authorEn, shortNameAr, nameAr, authorAr, death: book.death });
 	return {
 		label: title, value: title,
-		url: `/quran/${tafsir ? "tafsir/" : ""}${encodeURIComponent(alias)}`,
+		url: bookUrl(book),
 		ref: `${tafsir ? "tafsir" : "translation"}:${alias}`, alias, type,
 		is_quran: true, lang, title_en: shortNameEn, title_ar: shortNameAr,
 		shortName_en: shortNameEn, shortName: shortNameAr, name_en: nameEn, name: nameAr,
@@ -568,50 +462,3 @@ function deathLabel(death: string | number, lang: Lang) {
 		? `(ت ${Arabic.toArabicDigits(death)} هـ)`
 		: `(d. ${death} AH)`;
 }
-
-function selectedSharhBooks(filters: string[]) {
-	return (runtime.books || []).filter(book => book.type === 'sharh' && (filters || []).includes(book.alias));
-}
-
-function isSharhBookAlias(alias: string) {
-	return selectedSharhBooks([alias]).length > 0;
-}
-
-function isSharhSearch(filters: string[]) {
-	return !(filters || []).some(filter => ['hadith', 'sirah', 'quran', 'commentaries', 'translations'].includes(filter)) && ((filters || []).includes('sharh') || selectedSharhBooks(filters).length > 0);
-}
-
-function isSirahBookAlias(alias: string) {
-	return (runtime.books || []).some(book => isHistoryBook(book) && book.alias === alias);
-}
-
-function isHistoryBook(book: CatalogRow) {
-	return !!book && ['sirah', 'history'].includes(book.type);
-}
-
-function normalizeBookFilters(b: string[]) {
-	if (!b)
-		return [];
-	
-	return Array.from(new Set(b.map(normalizeBookFilter).filter(Boolean)));
-}
-
-function normalizeBookFilter(filter: string) {
-	filter = Utils.trimToEmpty(filter);
-	if (filter === 'tafsir')
-		return 'commentaries';
-	if (filter === 'translation')
-		return 'translations';
-	return filter;
-}
-
-function expandBookFilters(filters: string[]): string[] {
-	var expanded: string[] = [];
-	for (var i = 0; i < filters.length; i++) {
-		var filter = filters[i];
-		if (filter === 'hadith' || filter === 'sharh' || filter === 'sirah' || filter === 'translations' || isSharhBookAlias(filter)) continue;
-		expanded.push(...BookGroups.expand([filter], 'hadith'));
-	}
-	return Array.from(new Set(expanded));
-}
-
