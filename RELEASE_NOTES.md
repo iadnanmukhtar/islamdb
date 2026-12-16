@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Riyad al-Salihin chapter introductions
+
+- Formatted 183 chapter and section openings in Arabic and English using chapter 0.01 as the model. Added 141 missing English translations, restored incomplete passages from the supplied edition and linked 427 Quran references in each language. Corrected ten verse references and four quotations after checking the Quran corpus and the supplied text. Compared all 390 heading records with the backup, verified both fields on every updated live page and inspected four chapters in Chrome at 390px and 1280px.
+
 ### Reference suggestions
 
 - Type a book and number, a Quran reference by number or surah alias, or a juz, sipara, siparah, manzil or page number to jump directly from suggestions. A supplied surah name and number must agree. Updated the suggestion, Mushaf and result cache versions so older cached searches pick up the new lookup. Verified 89 local API queries covering all 12 stored Baqarah aliases and checked four Mushaf destinations. TypeScript and all 14 search and Meilisearch tests passed.
@@ -22,7 +26,7 @@
 
 - Removed printed page and report numbers from 1,268 Al-Adhkar notes and 1,148 Yawm al-Laylah notes. Preserved commentary, repeated-number labels and parallel narration notes. Verified all 2,418 records against the expected notes, unchanged English notes, Arabic report text and linked hadith IDs after saving.
 
-- Hadith detail pages now show Arabic and English virtual collection notes in the same navy as chapter and section pages, at the standard hadith footnote size with a 12px top margin. English notes use the standard 14px size. Nested citations stay grey. Verified on Riyad al-Salihin 77 and Hisn 190 in local Chrome at 1280px and 390px by inspecting the rendered notes and comparing computed margins, sizes and colors.
+- Hadith detail pages now show Arabic and English virtual collection notes in the same navy as chapter and section pages, at the standard hadith footnote size with a 12px margin above the whole note. Paragraphs inside the note keep the standard hadith spacing (0.25rem). English notes use the standard 14px size. Nested citations stay grey. Verified on Riyad al-Salihin 77, Riyad al-Salihin 273a and Hisn 190 in local Chrome at 1280px and 390px by inspecting the rendered notes and comparing computed margins, sizes and colors.
 
 ### Arabic honorifics
 
