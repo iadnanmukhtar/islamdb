@@ -27,8 +27,12 @@ export class EpubChapter {
 
   constructor(readonly group: string, readonly label: string, private readonly surah?: number) {}
 
+  addArticle(number: number, title: string, href: string) {
+    link(this.sections, number, title, href);
+  }
+
   addEntry(file: string, anchor: string, row: EpubEntry, headings: ReadonlyMap<string, string>, context: EpubEntryContext) {
-    const {sources, parent, passage, translation} = context;
+    const {sources, passage, translation} = context;
     const href = file + "#" + anchor;
     if (this.surah) {
       const surah = this.surah;
@@ -52,15 +56,14 @@ export class EpubChapter {
       }
       return;
     }
-    const source = row.kind === "heading" ? sources?.sourceHeadings?.get(Number(row.parentId)) : parent || row;
-    if (source?.h2 == null) return;
-    const key = this.group + "/" + Number(source.h2);
+    if (row.h2 == null) return;
+    const key = this.group + "/" + Number(row.h2);
     const title = headings.get(key);
     if (!title) return;
-    const children = link(this.sections, Number(source.h2), title, href);
-    if (source.h3 == null) return;
-    const subtitle = headings.get(key + "/" + Number(source.h3));
-    if (subtitle) link(children, Number(source.h3), subtitle, href);
+    const children = link(this.sections, Number(row.h2), title, href);
+    if (row.h3 == null) return;
+    const subtitle = headings.get(key + "/" + Number(row.h3));
+    if (subtitle) link(children, Number(row.h3), subtitle, href);
   }
 
   navigation() {

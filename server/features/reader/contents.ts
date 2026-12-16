@@ -4,19 +4,14 @@ import { HttpError, list, required, rows, type Page } from "../../db.js";
 import { chapterRedirectId, decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
-import { bookIntro, readingHeading } from "../search/sources.js";
+import { authoredIntroduction, readingHeading } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
 import { tafsirIntroduction } from "../quran/tafsirContents.js";
-import utils from "./services/Utils.js";
+import { introductionHref, introductionTitles, numberArticles } from "../library/introductions.js";
 
 const bookDetails = "b.title,b.title_en,b.author,b.author_en,b.size,b.death,b.publisher,b.published_year,b.description,b.aqidah";
-const authoredIntroduction = `${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')`;
-
-export function introductionTitles(bookId: number) {
-  return rows(`SELECT t.id,t.h2,t.title,t.title_en FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`, [bookId]);
-}
 
 export async function contents(
   alias: string,
@@ -30,19 +25,28 @@ export async function contents(
 
 async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: string, parts: string[], page: Page, role?: string) {
   if (parts[0] === "introduction") {
+    const article = parts[1];
+    if (parts.length > 2 || (article !== undefined && !/^[1-9]\d*$/.test(article)))
+      throw new HttpError(404, "Unknown introduction article");
+    const titles = article ? await introductionTitles(owner.id) : undefined;
+    const target = titles && required(titles[Number(article) - 1]);
     const result = await list(
-      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`,
-      [owner.id],
-      page,
+      `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${authoredIntroduction}
+       ${target ? "AND t.id=?" : ""} ORDER BY t.h2,t.ordinal,t.id`,
+      target ? [owner.id, target.id] : [owner.id],
+      article ? {...page, offset: 0, size: 1} : page,
     );
-    if (!result.items.length && !page.offset)
+    if (!result.items.length && (article || !page.offset))
       throw new HttpError(404, "No authored introduction");
+    result.items = numberArticles(result.items, target ? target.h2 - 1 : page.offset);
     const introduction = role === "tafsir" ? await tafsirIntroduction(alias) : undefined;
     if (introduction || ["hadith","sharh"].includes(owner.type))
       for (const row of result.items) renderPassageFields(row, ["intro"]);
     if (owner.type === "hadith") await attachHeadingExplanations(result.items);
-    if (introduction) return { book: owner, ...result, tafsirIntroduction: introduction, next: introduction.first?.href };
-    return { book: owner, ...result };
+    return { book: owner, ...result,
+      ...(titles && { articleTitles: titles }),
+      ...(introduction && { tafsirIntroduction: introduction, next: introduction.first?.href }),
+    };
   }
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
     throw new HttpError(404, "Unknown heading");
@@ -126,8 +130,10 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     : null;
   // A source link from a commentary can identify an authored article by its
   // section number. Such an article need not have a parent reading chapter.
-  if (heading && Number(heading.bookArticle) === 1)
-    return {canonicalHref: "/" + alias + "/introduction#article-" + utils.formatHadithHeadingNumber(heading.h2)};
+  if (heading && Number(heading.bookArticle) === 1) {
+    const article = required((await introductionTitles(owner.id)).find(row => row.id === heading.id));
+    return {canonicalHref: "/" + alias + "/introduction/" + article.h2};
+  }
   const checkIntroduction = chapterZero && parts.length === 1;
   const headings = await list(
     `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ${checkIntroduction ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id`,
@@ -135,11 +141,10 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     page,
   );
   if (!heading) {
-    const introductions = await rows(
+    const introductions = numberArticles(await rows(
       `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND ${authoredIntroduction}
-       ORDER BY t.h2,t.ordinal,t.id`,
-      [owner.id],
-    );
+       ORDER BY t.h2,t.ordinal,t.id`, [owner.id],
+    ));
     if (introductions[0] && ["hadith","sharh"].includes(owner.type)) renderPassageFields(introductions[0], ["intro"]);
     const details: Record<string, unknown> = ["hadith", "sirah"].includes(owner.type)
       ? (
@@ -153,12 +158,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       book: { ...owner, ...details },
       headings,
       introduction: introductions[0] ?? null,
-      introductions: introductions.map(({ id, h2, title, title_en }) => ({
-        id,
-        h2,
-        title,
-        title_en,
-      })),
+      introductions: introductions.map(({ id, h2, title, title_en }) => ({ id, h2, title, title_en })),
     };
   }
   const table = owner.virtual ? "hadiths_virtual" : "hadiths";
@@ -246,16 +246,9 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       for (const row of displayed) renderPassageFields(row, ["intro"]);
       await attachHeadingExplanations(displayed);
     }
-    const introduction =
-      (!previousHeading || !nextHeading) &&
-      (
-        await rows(
-          `SELECT 1 FROM toc t WHERE t.bookId=? AND ${authoredIntroduction} LIMIT 1`,
-          [owner.id],
-        )
-      ).length
-        ? "/" + alias + "/introduction"
-        : null;
+    const introduction = !previousHeading || !nextHeading
+      ? await introductionHref(owner.id, owner.type, alias)
+      : null;
     const url = current?.href || headingPath(alias, heading);
     const offsetLink = (href: string, offset: number) =>
       href + (href.includes("?") ? "&" : "?") + "o=" + offset;
@@ -297,11 +290,8 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     function navigationTitle(direction: string, path: string | null) {
       if (!path) return undefined;
       const [chapterNum, sectionNum] = path.split("?")[0].split("/").slice(2);
-      const ref = sectionNum
-        ? "§" + chapterNum + "." + sectionNum
-        : chapterNum === "introduction"
-          ? "0"
-          : chapterNum;
+      if (path === introduction) return "Introduction";
+      const ref = sectionNum ? "§" + chapterNum + "." + sectionNum : chapterNum;
       return (
         direction +
         (path.includes("?o=") ? " Page: " : ": ") +

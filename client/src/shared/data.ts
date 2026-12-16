@@ -235,16 +235,26 @@ function missingVirtualSource(data?: Row) {
 }
 // Revalidate just the older responses that predate book-aware navigation.
 function missingBookNavigation(path: string, data?: Row) {
+  if (data?.canonicalHref?.includes("/introduction#article-")) return true;
   if (!data?.book) return false;
+  const introduction = /\/introduction(?:\/\d+)?$/.test(path.split("?", 1)[0]);
+  if (introduction && data.items?.some((row: Row) => !("sourceH2" in row))) return true;
+  if (data.introductions?.some((row: Row, i: number) => row.h2 !== i + 1)) return true;
+  if (data.book.type === "sharh") {
+    if (path.startsWith("/reader/sharh/") && !Array.isArray(data.introductions)) return true;
+    if (data.navigation && !("prev" in data.navigation)) return true;
+  }
   if (data.book.type === "hadith") {
-    if (data.heading || /^\/pages\/[^/]+\/introduction(?:\?|$)/.test(path))
+    if (data.heading && ["previous", "next"].some(key =>
+      data[key]?.endsWith("/introduction") && data[key + "Title"] !== "Introduction")) return true;
+    if (data.heading || introduction)
       if (data.items?.some((item: Row) => !Array.isArray(item.explanations))) return true;
     if (data.item && data.explanations?.some((entry: Row) => entry.sourceBookId && !("authorShortName_en" in entry))) return true;
   }
   if (data.ranges) return data.book.surah_dir == null;
   if (data.tafsirReader && isLocalReverseTafsir(data.book))
     return data.sections?.some((heading: Row) => !heading.href);
-  if (/^\/pages\/quran\/tafsir\/[^/]+\/introduction(?:\?|$)/.test(path)) return !data.tafsirIntroduction;
+  if (introduction && path.startsWith("/pages/quran/tafsir/")) return !data.tafsirIntroduction;
   return data.book.type === "hadith" && data.heading?.level === 2 &&
     Number(data.heading.h1) === 0 && data.heading.bookArticle == null;
 }

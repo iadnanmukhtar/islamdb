@@ -1,4 +1,6 @@
-import { IntroductionArticles, introductionMetadata, IntroductionRail } from "./hadith-contents";
+import { headingAtLine } from "../../shared/track-visible-heading";
+import { introductionReadingLine } from "../reader/introduction-position";
+import { createIntroductionNavigation, IntroductionArticles, IntroductionMenu, introductionMetadata, IntroductionRail } from "../reader/book-introduction";
 import { readingOutline } from "./reading-outline";
 import { editorEnabled } from "../admin/content-editor";
 import { readerResource, segmentLoader } from "../admin/reader-refresh";
@@ -13,7 +15,7 @@ import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import { BookBreadcrumbs, ChapterHeading, chapterNumber } from "../reader/book-headings";
 import { HadithCard, passageHasLanguage } from "./hadith-card";
-import { LanguageColumns, type ColumnLanguage } from "./language-columns";
+import { createReaderLanguage, LanguageColumns, type ColumnLanguage } from "./language-columns";
 import { HadithDetails, metadataSections } from "./hadith-details";
 import { publishBookPagination } from "../reader/book-pagination";
 
@@ -212,21 +214,7 @@ function CanonicalChapter(p: { href: string }) {
 }
 function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sectionUrl?: string }) {
   type Segment = { url: string; data: Row };
-  const [language, setLanguage] = createSignal<ColumnLanguage>();
-  const languageKey = "hadithdb.readerLanguageColumns";
-  onMount(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(languageKey) || "{}");
-      if (saved?.english === false && saved.arabic !== false) setLanguage("ar");
-      if (saved?.arabic === false && saved.english !== false) setLanguage("en");
-    } catch { /* Keep both languages available when storage is unavailable. */ }
-  });
-  function changeLanguage(value?: ColumnLanguage) {
-    setLanguage(value);
-    try {
-      localStorage.setItem(languageKey, JSON.stringify({english: value !== "ar", arabic: value !== "en"}));
-    } catch { /* The current reader still uses the selection. */ }
-  }
+  const [language, changeLanguage] = createReaderLanguage();
   const [segments, setSegments] = createSignal<Segment[]>([
       { url: p.sectionUrl || p.url, get data(){return p.initial;} },
     ]),
@@ -306,14 +294,20 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       h.id
     );
   }
-  publishBookPagination(() => ({
+  const introNavigation = createIntroductionNavigation(bookPath,
+    () => segments().filter(s => !s.data.heading).flatMap(s => s.data.items),
+    activeId, () => {
+      const edge = segments().findLast(segment => !segment.data.heading);
+      return edge?.data.nextOffset != null
+        ? { href: nextPage(edge.data), title_en: "More introduction articles" }
+        : firstChapter();
+    });
+  const pagination = () => introduction() ? introNavigation.pagination() : {
     chapterReader: true,
-    previous: active().previous,
-    next: nextPage(active()),
-    previousTitle: active().previousTitle,
-    nextTitle: active().nextOffset != null && introduction() ? "More introduction articles"
-      : introduction() ? firstChapter()?.title_en || firstChapter()?.title : active().nextTitle,
-  }));
+    previous: active().previous, previousTitle: active().previousTitle,
+    next: nextPage(active()), nextTitle: active().nextTitle,
+  };
+  publishBookPagination(pagination);
   const readingTitle = () => {
     const { book, chapter, heading, offset, pageSize, nextOffset } = active();
     const pageNumber = Math.floor((offset || 0) / (pageSize || 50)) + 1;
@@ -542,7 +536,15 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         }
         setActiveId(headingId);
       }
-      const visibleUrl = current.url === p.sectionUrl ? p.url : current.url;
+      let visibleUrl = current.url === p.sectionUrl ? p.url : current.url;
+      if (!current.data.heading) {
+        const articles = nodeFor(current.url)?.querySelectorAll<HTMLElement>("[data-article-url]");
+        if (articles?.length) {
+          const article = headingAtLine(articles, introductionReadingLine(articles[0]));
+          setActiveId(Number(article.dataset.articleId));
+          if (scrollY > 0) visibleUrl = article.dataset.articleUrl!;
+        }
+      }
       if (entryUrl !== visibleUrl) {
         window.history.replaceState(window.history.state, "", visibleUrl);
         entryUrl = visibleUrl;
@@ -622,8 +624,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   });
   return (
     <>
-      <PageMetadata {...metadata()} path={canonicalSection()} previous={active().previous} next={nextPage(active())} modified={revision()} />
-      <Show when={!introduction()}>
+      <PageMetadata {...metadata()} path={canonicalSection()} previous={pagination().previous} next={pagination().next} modified={revision()} />
+      <Show when={!introduction()} fallback={<IntroductionMenu navigation={introNavigation} />}>
         <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
           href={railUrl} canOpen={p.initial.contentsHref ? () => true : undefined} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />
       </Show>
@@ -643,8 +645,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       <BookPage layout="reader" {...searchBookContext(active().book, "b")}
         class={p.initial.heading ? "chapter-stream" : "chapter-stream book-introduction"}
         ref={root}
-        data-active-previous={active().previous}
-        data-active-next={nextPage(active())}
+        data-active-previous={pagination().previous}
+        data-active-next={pagination().next}
       >
         <section class="col-lg">
           <Show when={!introduction()}><h1 class="visually-hidden">{metadata().title}</h1></Show>
@@ -675,7 +677,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
             {(segment, index) => (
               <Show when={segment.data.heading} fallback={
                 <div data-section-url={segment.url}>
-                  <IntroductionArticles data={segment.data} url={segment.url} continuation={index() > 0} />
+                  <IntroductionArticles language={language()} onLanguageChange={changeLanguage} data={segment.data} url={segment.url} continuation={index() > 0} />
                 </div>
               }>
                 <ChapterPage
@@ -725,7 +727,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         </section>
         <Show when={!introduction()} fallback={
           <IntroductionRail book={active().book} base={bookPath()} next={firstChapter()}
-            items={segments().filter(s => !s.data.heading).flatMap(s => s.data.items)} />
+            navigation={introNavigation} />
         }>
           <SourceHeadingRail book={active().book} bookHref={active().contentsHref} chapter={active().chapter} heading={active().trail ? selectedHeading() : active().heading}
             items={railItems()} activeId={activeId()} href={railUrl} flat={flat()} inPage={!active().contentsHref}

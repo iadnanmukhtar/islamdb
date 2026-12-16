@@ -75,12 +75,26 @@ test("Bukhari opens at the active heading and follows a subsection within its ta
 
 test("sharh lists only source sections with explanations and opens the matching printed page", async ({page}) => {
   const drawer = await contents(page, "arbain-ibndaqiq?page=3");
-  const section = drawer.getByRole("button", {name:/^To like for one's .* brother/});
+  const section = drawer.getByRole("button", {name:/^From the Signs of Perfection of Faith/});
   await expect(section).toBeVisible();
   await expect(drawer.locator('li[data-level="3"]')).toHaveCount(0);
   await section.click();
-  await expect(page).toHaveURL(/page=4$/);
+  await expect(page).toHaveURL(/page=14$/);
   await expect(page.locator(".epub-folio a").first()).toHaveText("p. 63");
+});
+
+test("Sharh Hisn continues from its introduction into the first Hisn chapter", async ({page}) => {
+  const drawer = await contents(page, "sharh-hisn?page=12");
+  await expect(drawer.locator(".epub-chapter")).toHaveCount(24); // Details, introduction and 22 chapters.
+  await expect(drawer.locator('[aria-current="location"]')).toHaveText("11. The Virtue of Remembering Allah");
+  await drawer.getByRole("button", {name:"Expand Waking and dressing"}).click();
+  await drawer.getByRole("button", {name:"Waking up", exact:true}).click();
+  await expect(page).toHaveURL(/page=13$/);
+  const folio = page.locator(".epub-folio a").first();
+  await expect(folio).toHaveText("p. 56");
+  await expect(folio).toHaveAttribute("href", "/sharh/sharh-hisn/bukhari:6314");
+  await contents(page);
+  await expect(drawer.locator('[aria-current="location"]')).toHaveText("Waking up");
 });
 
 test("tafsir subsection links preserve the commentator's own ayah range", async ({page}) => {
@@ -92,3 +106,18 @@ test("tafsir subsection links preserve the commentator's own ayah range", async 
   await contents(page);
   await expect(drawer.locator('[aria-current="location"]')).toContainText("2:17–20");
 });
+
+for (const [book, title, width] of [
+  ["hisn", "2. The Virtue of Remembering Allah", 1440],
+  ["sharh-hisn", "2. Commentator’s Introduction", 390],
+] as const) {
+  test(`${book} EPUB groups article links under Introduction`, async ({page}) => {
+    await page.setViewportSize({width, height:850});
+    const drawer = await contents(page, book);
+    await drawer.getByRole("button", {name:"Expand Introduction", exact:true}).click();
+    await drawer.getByRole("button", {name:title, exact:true}).click();
+    const article = page.locator(".epub-spread a").filter({hasText:title}).first();
+    await expect(article).toBeVisible();
+    await expect(article).toHaveAttribute("href", (book === "hisn" ? "/hisn" : "/sharh/sharh-hisn") + "/introduction/2");
+  });
+}

@@ -7,6 +7,26 @@ import { cacheCorpus, corpusKey, invalidateCorpus, invalidateCorpusTags } from "
 import { readerBodyTags, contentEditTags, readerResponseTags } from "../shared/reader-body-tags.js";
 import { bodyEditTags, bodyIndexScope, bodyOnly, isBodyRevision } from "../server/features/search/bodyEdit.js";
 
+test("article membership changes refresh introduction chapters, redirects and reader boundaries", () => {
+  const edit = contentEditTags(["heading:77"]);
+  const affected = (tags: string[]) => tags.some(tag => edit.includes(tag));
+  for (const book of ["hisn", "sharh/sharh-hisn", "quran/yusuf-ali", "quran/tafsir/easy-tajwid"]) {
+    const path = book + "/introduction";
+    const chapter = {items: [{id: 42, intro_en: "Preface"}]};
+    assert(affected(readerBodyTags(chapter, ["page", path.split("/")])));
+    assert(affected(readerResponseTags("/pages/" + path + "?offset=1", {items: []})));
+    assert(affected(readerBodyTags({canonicalHref: "/" + path + "/1"})));
+  }
+  for (const link of [null, "/hisn/introduction"]) {
+    assert(affected(readerBodyTags({heading: {}, previous: link, next: "/hisn/1/2"})));
+    assert(affected(readerBodyTags({heading: {}, previous: "/hisn/22/1", next: link})));
+  }
+  for (const prev of [null, "/sharh/sharh-hisn/introduction"])
+    assert(affected(readerBodyTags({kind: "hadith", navigation: {prev}})));
+  assert(!affected(readerBodyTags({heading: {}, previous: "/hisn/1/1", next: "/hisn/1/3"})));
+  assert(!affected(readerBodyTags({kind: "hadith", navigation: {prev: "/sharh/sharh-hisn/bukhari:6314"}})));
+});
+
 test("revising one hadith refreshes its cached pages and preserves unrelated pages", async t => {
   assert.equal(isBodyRevision("item", "hadith.revise"), true);
   assert.equal(isBodyRevision("item", "hadith.tocId"), false);

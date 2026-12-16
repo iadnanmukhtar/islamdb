@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Arabic honorifics
+
+- Shortened 1,611 honorifics in 58 Arabic articles, 199 book notes and 384 commentary passages across seven recent imports. Preserved examples that teach the wording of a blessing. Compared all 641 records with the planned replacements, checked hadith links and reader snapshots, and confirmed ﷺ and ؓ on the live Sharḥ Ḥiṣn page for Abu Dawud 30.
+
+### Book introductions
+
+- The Introduction chapter now expands, filters and highlights like the other chapters in Book contents. Back restores the filter and expanded rows. A genuine chapter zero stays separate. Checked Arabic, English and article number searches, title language controls and Back in Chrome across hadith, Sharḥ, Quran translations and tafsir, including al-Luʾluʾ wa-l-Marjān's chapter zero.
+
+- Full introductions and individual articles now use the chapter Headings menu and the sticky rail from 992 pixels up. Numbered headings, the selected article, address, keyboard arrows and reading dock follow each other. Scrolling adds no browser history entries. Returning to the top restores the chapter address and reloading a numbered link opens just that article. Footnotes keep the full chapter open, and Back restores the reading position. Checked all 11 Sharh Hisn articles on phone and desktop, landscape arrow navigation in both Hisn books and menu clearance below the Quran header.
+
+- Introductions share chapter language preferences and passage sizing. Titles, text and notes resize together without moving the current article. An article with only one language remains readable. Checked both languages at 100% and 125% at 390 and 1366 pixels, and verified Easy Tajwid stays visible with Arabic selected.
+
+- The first reading links back to Introduction in hadith and Sharḥ books. Cached articles, redirects and adjacent links refresh when article membership changes. Sitemaps and search indexing now include numbered links, including introductions in the separate Sharḥ catalog. Checked all 28 article links and IDs across 17 works against the reader, first and last article edit scopes, cached first passages and the four sitemap families. Refresh the affected introduction search documents on release to update existing results.
+
+- JSON, downloaded EPUBs and the EPUB reader now follow each virtual collection's chapter and section order while preserving the original reports and linking to the corresponding commentary. Downloads refresh when either source changes. Compared 20,528 placements across 10 works, checked Sharh Hisn's 11 introductory articles, 22 chapters, 132 sections and 267 commentaries, and verified that the first commentary starts on printed page 56. EPUBCheck and the browser reading tests passed.
+
+- Added English translations of both Hisn al-Muslim introductory articles and their 14 notes. Verified the Arabic was unchanged, checked both languages on the local chapter and individual article pages in Chrome, and compared the JSON and EPUB downloads with the saved texts and references.
+
+- Books with authored introductions now group them under one expandable Introduction chapter. Articles start at 1, even when the original chapter-zero sections start elsewhere. Each article has a separate numbered URL, previous and next navigation, and its own bookmark. Older article anchors and numeric source links still work. JSON downloads include the chapter, ordered article IDs, texts and links. Downloaded EPUBs and the EPUB reader use the same chapter and numbered sections. Updated cache versions so old outlines and downloads refresh. Checked all 28 article links and the outlines of all 17 books with introductions, compared JSON and EPUB with reader content for Hisn, its Sharh, Easy Tajwid and al-Luʾluʾ wa-l-Marjān, and tested mobile and desktop navigation in Chrome.
+
+- Arabic article titles now stand out above the body text. Bilingual titles have more breathing room, and Markdown subheadings use a muted color without underlines. Body text and footnotes retain their existing sizes. Verified by applying the local styles in Chrome at 390 and 1366 pixels on Sharh Hisn, Riyad al-Salihin and Al-Adab al-Mufrad, including sample Markdown headings. Checked Bukhari 1/1 for unintended changes.
+
 ### Book switchers
 
 - Standalone Sharḥ pages and hadith explanation menus now show the same short author names. Titles distinguish different works by one author and serve as a fallback when no short author name is available. Search still finds book titles. Sharḥ page responses use a new cache version. Verified Majdi al-Ahmad on Abu Dawud 30 in Chrome at 390 and 1440 pixels, including title search. All 22 switcher and Shurūḥ tests passed.

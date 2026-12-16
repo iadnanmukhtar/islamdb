@@ -124,7 +124,7 @@ test("Easy Tajwid keeps the introduction separate and links back to it from 114:
   await expect(first.locator(".footnotes li")).toHaveCount(6);
   await expect(first.getByRole("link", { name: "YouTube", exact: true })).toHaveAttribute("href", "https://www.youtube.com/watch?v=Loj4DmcjwVM");
   const introduction = book + "/introduction";
-  await expect(page.locator(".chapter-rail").getByRole("link", { name: "Introduction", exact: true })).toHaveAttribute("href", introduction);
+  await expect(page.locator(".chapter-rail").getByRole("link", { name: "Introduction", exact: true })).toHaveAttribute("href", introduction + "/1");
   await expect(page.locator(".tafsir-adjacent [rel=prev]")).toHaveAttribute("href", introduction);
   const previous = page.locator(".reading-dock [rel=prev]");
   await expect(previous).toHaveAttribute("href", introduction);

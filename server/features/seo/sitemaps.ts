@@ -10,6 +10,8 @@ import { historyPageUrls } from "../hadith/historySequence.js";
 import { initializeDomain } from "../study/studyGateway.js";
 import { chapterRedirectId, headingPath } from "../hadith/hadithNavigation.js";
 import { canonicalVirtualReport } from "../hadith/virtualReport.js";
+import { authoredIntroduction } from "../search/sources.js";
+import { bookPath } from "../../../shared/book-path.js";
 
 type Work = Record<string, any>;
 const blockSize = 25000;
@@ -41,12 +43,29 @@ async function index(tafsirs: Work[], sharhs: Work[]) {
   return [...new Set(keys)].map(key => "/sitemap-" + encodeURIComponent(key) + ".txt").concat("/sitemap-updates.xml");
 }
 
+// Each catalogue already applies its own visibility and language rules.
+// Use the public article sequence even when the source skips chapter-zero slots.
+async function bookUrls(books: Work[]) {
+  if (!books.length) return [];
+  const ids = [...new Set(books.map(book => book.id))];
+  const counts = await rows(`SELECT t.bookId,COUNT(*) total FROM toc t
+    WHERE t.bookId IN (${ids.map(() => "?").join(",")}) AND ${authoredIntroduction} GROUP BY t.bookId`, ids);
+  const articles = new Map(counts.map(row => [Number(row.bookId), Number(row.total)]));
+  return books.flatMap(book => {
+    const base = bookPath(book.type, book.alias);
+    const count = articles.get(Number(book.id));
+    if (!count) return [base];
+    const chapter = base + "/introduction";
+    return [base, chapter, ...Array.from({length: count}, (_, i) => chapter + "/" + (i + 1))];
+  });
+}
+
 async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
   if (key === "1") {
-    const books = await rows("SELECT alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history') ORDER BY id");
+    const books = await rows("SELECT id,type,alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history') ORDER BY id");
     return ["/", "/about", "/help", ...Object.values(helpGuides).map(guide => guide.path), "/terms", "/html/privacy.html", "/community", "/blog/", "/mcp-server",
       ...["hadith","translation","tafsir","sharh","history","mushaf"].map(type => "/books?" + type),
-      ...books.map(b => "/" + encodeURIComponent(b.alias))];
+      ...await bookUrls(books)];
   }
   if (key === "articles") return (await communitySitemap.entries()).map(entry => entry.path);
   if (key === "history") return [...(await historyPageUrls()).values()];
@@ -61,7 +80,7 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
       ...verses.flatMap(v => ["/quran/en-khattab/quran:" + v.num, "/quran/translations/quran:" + v.num]),
       ...sections.map(h => "/quran/en-khattab/" + Number(h.h1) + "/" + Number(h.h2)),
       ...pages.flatMap(p => ["/quran/page/" + p.page_number, "/quran/page/" + p.page_number + "?memorize"]),
-      ...tafsir.visibleTranslationsSync().map((b: Work) => "/quran/" + encodeURIComponent(b.alias))];
+      ...await bookUrls(tafsir.visibleTranslationsSync())];
   }
   const group = /^(records|virtual|sections)-(\d+)$/.exec(key);
   if (group) {
@@ -77,14 +96,14 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
   const work = tafsirs.find(b => "tafsir-" + b.slug === key);
   if (work) {
     const entries = await tafsir.publishedPassages(work);
-    return ["/quran/tafsir/" + encodeURIComponent(work.slug),
+    return [...await bookUrls([work]),
       ...entries.map((r: Work) => tafsir.passageUrl(work, r.surah, r.ayah, r.endAyah))];
   }
   const commentary = sharhs.find(b => "sharh-" + b.alias === key);
   if (commentary) {
     const sharh = sharhModule;
     const entries = await sharh.readerSequence(commentary);
-    return ["/sharh/" + encodeURIComponent(commentary.alias),
+    return [...await bookUrls([commentary]),
       ...entries.map((r: Work) => sharh.passageUrl(commentary, r.reference, r.kind))];
   }
   throw new HttpError(404, "Unknown sitemap");
@@ -94,6 +113,7 @@ export const sitemapRoutes = Router();
 sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
   const version = /^(?:history|updates)$/.test(key) ? "history-pages-" + settings.search.itemsPerPage
+    : /^(?:[12]$|tafsir-|sharh-)/.test(key) ? "introduction-articles-v1"
     : /^(?:index$|sections-|records-|virtual-)/.test(key) ? "readable-entries-v2" : undefined;
   await sendCachedReader(res, ["sitemap", key], () => sitemap(key), version);
 });

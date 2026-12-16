@@ -6,6 +6,9 @@ main.book-reader-layout.passage-layout.row {
   padding: 3.35rem 1.5rem 4rem;
 }
 main.book-reader-layout > .chapter-rail { display: none; }
+.book-reader-layout.book-introduction :is([data-article-url], .footnote-ref, .footnote-item) {
+  scroll-margin-top: max(8rem, var(--reading-start, 0px) + 1rem);
+}
 @media (min-width: 992px) {
   main.book-reader-layout.passage-layout.row {
     --column: 640px;
@@ -25,12 +28,13 @@ main.book-reader-layout > .chapter-rail { display: none; }
     grid-column: 4 / -1;
     justify-self: end;
     position: sticky;
-    top: 7rem;
+    --rail-top: max(7rem, var(--reading-start, 0px) + .5rem);
+    top: var(--rail-top);
     display: flex;
     flex-direction: column;
     width: var(--rail);
     margin-top: 1.15rem;
-    max-height: calc(100dvh - 7rem - var(--reading-dock-height) - 1rem);
+    max-height: calc(100dvh - var(--rail-top) - var(--reading-dock-height) - 1rem);
     overflow: hidden;
     padding: .15rem .35rem .75rem .25rem;
     border: 0;

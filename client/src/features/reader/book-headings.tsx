@@ -12,7 +12,7 @@ import type { ColumnLanguage } from "../hadith/language-columns";
 import { ReadingActions } from "./reading-actions";
 import { PassageText } from "./passage-text";
 
-const digits = (s: string) =>
+export const headingDigits = (s: string) =>
   s.replace(/\d/g, (c) => String.fromCharCode(1632 + Number(c)));
 export const headingLabel = (r: Row) =>
   r.title_en ||
@@ -26,7 +26,7 @@ export function BookBreadcrumbs(p: {book: Row; href: string; canonical?: boolean
       <For each={p.headings}>{h => {
         const part = () => chapterNumber(h).at(-1)!;
         return <> &gt; <a href={p.headingHref(h)} title={lang === "ar" ? h.title : h.title_en}>{lang === "ar"
-          ? (h.level === 1 ? "كتاب " : "باب ") + digits(part())
+          ? (h.level === 1 ? "كتاب " : "باب ") + headingDigits(part())
           : (h.level === 1 ? "Chapter " : h.level === 3 ? "Subsection " : "Section ") + part()}</a></>;
       }}</For>
     </div>}</For>
@@ -51,7 +51,7 @@ export function ChapterHeading(p: {
   const url = () => p.headingHref || (h().locationKey && h().href) || "/" + p.book.alias + "/" + numbers().join("/");
   const chapter = () => Number(h().level) === 1;
   const number = () => numbers().join(".");
-  const arabicNumber = () => digits(numbers().join("۔"));
+  const arabicNumber = () => headingDigits(numbers().join("۔"));
   const english = () =>
     h().title_en || (h().title ? "" : headingLabel(h()));
   const hasIntro = () =>

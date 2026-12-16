@@ -1,4 +1,44 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function legacyIntroductionCache(page: Page, target: string) {
+  await page.addInitScript(target => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const response = await nativeFetch(input, init);
+      if (new URL(response.url).pathname !== "/api/v1/pages" + target || init?.cache === "reload") return response;
+      const data = await response.json();
+      if (target.endsWith("/introduction")) {
+        for (const row of data.items) {
+          row.h2 = row.sourceH2;
+          delete row.sourceH2;
+        }
+      } else if (data.navigation) delete data.navigation.prev;
+      else data.previousTitle = "Prev: Hisn 0";
+      return Response.json(data);
+    };
+  }, target);
+}
+
+test("an older introduction response with source numbering is refreshed before navigation", async ({page}) => {
+  await legacyIntroductionCache(page, "/lulu-marjan/introduction");
+  await page.goto("/lulu-marjan");
+  await page.locator('#toc a[href="/lulu-marjan/introduction"]').first().click();
+  await expect(page.locator("article[data-article-url]").first()).toHaveAttribute("data-article-url", "/lulu-marjan/introduction/1");
+});
+
+for (const [lastArticle, firstPassage] of [
+  ["/hisn/introduction/2", "/hisn/1/1"],
+  ["/sharh/sharh-hisn/introduction/11", "/sharh/sharh-hisn/bukhari:6314"],
+]) test(`a cached first passage at ${firstPassage} refreshes its link back to Introduction`, async ({page}) => {
+  await legacyIntroductionCache(page, firstPassage);
+  await page.goto(lastArticle);
+  await page.locator("[data-reader-next]").click();
+  await expect(page).toHaveURL(firstPassage);
+  const previous = page.locator(".reading-dock [rel=prev]");
+  await expect(previous).toHaveAttribute("href", lastArticle.slice(0, lastArticle.lastIndexOf("/")));
+  await expect(previous).toHaveAttribute("title", "Introduction");
+});
 
 test("browser storage retains Quran metadata and the drawer while temporary hadith pages use the HTTP cache", async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));

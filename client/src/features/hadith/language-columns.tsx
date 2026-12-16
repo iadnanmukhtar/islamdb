@@ -1,7 +1,27 @@
-import { For } from "solid-js";
+import { For, createSignal, onMount } from "solid-js";
 import { Icon } from "../../shared/icon";
 
 export type ColumnLanguage = "en" | "ar";
+
+const languageKey = "hadithdb.readerLanguageColumns";
+
+export function createReaderLanguage() {
+  const [language, setLanguage] = createSignal<ColumnLanguage>();
+  onMount(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(languageKey) || "{}");
+      if (saved?.english === false && saved.arabic !== false) setLanguage("ar");
+      if (saved?.arabic === false && saved.english !== false) setLanguage("en");
+    } catch { /* Keep both languages available when storage is unavailable. */ }
+  });
+  function changeLanguage(value?: ColumnLanguage) {
+    setLanguage(value);
+    try {
+      localStorage.setItem(languageKey, JSON.stringify({english: value !== "ar", arabic: value !== "en"}));
+    } catch { /* The current reader still uses the selection. */ }
+  }
+  return [language, changeLanguage] as const;
+}
 
 export function LanguageColumnToggle(p: {
   language: ColumnLanguage;

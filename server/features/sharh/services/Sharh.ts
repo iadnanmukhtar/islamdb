@@ -1,6 +1,7 @@
 import mysql from "mysql";
 import SharhBooks from "./SharhBooks.js";
 import { cachedSharhSequence } from "../../../http/readerCache.js";
+import { introductionHref } from "../../library/introductions.js";
 
 
 import { sharhChoices } from "../../../../shared/sharh-choices.js";
@@ -104,7 +105,11 @@ async function readerNavigation({ book, owner, entry, kind }: {book: Book; owner
 	const rows = await readerSequence(book);
 	const position = rows.findIndex(row => (row.kind || 'hadith') === kind && Number(row.id) === Number(kind === 'heading' ? entry.id : owner.id));
 	if (position < 0) return {};
-	const navigation: Record<string,string> = {};
+	const navigation: Record<string,string | null> = {};
+	if (position === 0) {
+		navigation.prev = await introductionHref(book.id, "sharh", book.alias);
+		if (navigation.prev) navigation.prevTitle = "Introduction";
+	}
 	for (const [direction, row] of [['prev', rows[position - 1]], ['next', rows[position + 1]]] as const) {
 		if (!row) continue;
 		navigation[direction] = passageUrl(book, row.reference, row.kind || 'hadith');

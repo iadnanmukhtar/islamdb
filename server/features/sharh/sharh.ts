@@ -1,4 +1,4 @@
-import { introductionTitles } from "../reader/contents.js";
+import { introductionTitles } from "../library/introductions.js";
 import { renderPassageFields } from "../reader/renderedPassages.js";
 import sharhModule from "./services/Sharh.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";

@@ -141,10 +141,10 @@
 }
 .passage-columns .prose {
   margin: 0.5rem 0;
-  font-size: 0.92rem;
+  font-size: calc(0.92rem * var(--content-font-scale, 1));
 }
 .passage-columns .arabic {
-  font-size: 1.25rem;
+  font-size: calc(1.25rem * var(--content-font-scale, 1));
 }
 .passage-columns small,
 .passage-context {

@@ -13,6 +13,7 @@ for (const [alias, query, href] of [
     async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto("/" + alias);
+      await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
       const toggle = page.getByRole("button", {
         name: "Show sections for chapter 1",
         exact: true,
@@ -110,15 +111,17 @@ test("numeric links to authored introductions lead to the article and its first 
     ["mishkat", 0, "1/1"], ["riyad", 1, "0.01"], ["lulu-marjan", 2, "0/1"], ["shuab", 14, "0/1"],
   ]) {
     await page.goto(`/${alias}/0/${section}`);
-    await expect(page).toHaveURL(`/${alias}/introduction#article-${section}`);
-    await expect(page.locator(`main.book-introduction #article-${section}`)).toBeVisible();
+    await expect(page).toHaveURL(`/${alias}/introduction/1`);
+    await expect(page.locator(`main.book-introduction #article-1`)).toBeVisible();
     const href = `/${alias}/${target}`;
     const intro = page.locator("main.book-introduction");
     const chapter = intro.locator(`[data-section-url="${href}"]`);
     await expect(intro.getByLabel("Introduction headings").locator(`a[href="${href}"]`)).toBeAttached();
     await expect(page.getByRole("link", { name: "Next page", exact: true })).toHaveAttribute("href", href);
-    await page.mouse.move(350, 420);
-    await page.mouse.wheel(0, await page.evaluate(() => document.body.scrollHeight));
+    await page.goto(`/${alias}/introduction`);
+    await expect(intro.locator("[data-reader-next]")).toHaveAttribute("href", href);
+    await page.evaluate(() => document.fonts.ready);
+    await intro.locator("[data-reader-next]").evaluate(el => el.parentElement!.scrollIntoView({behavior:"instant"}));
     await expect(chapter).toBeAttached({ timeout: 10000 });
     await chapter.evaluate(el => el.scrollIntoView({ behavior: "instant" }));
     await expect(page).toHaveURL(href);
@@ -223,6 +226,7 @@ for (const width of [390, 1440]) {
   test(`book contents preserves filter dimensions and heading hierarchy at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height:900});
     await page.goto("/bukhari");
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
     const search = page.getByRole("searchbox", {name: width === 390 ? "Filter chapter table" : "Search chapters"});
     const rects = () => search.evaluate(input => [input.parentElement!, input].map(el => {
       const {width, height} = el.getBoundingClientRect();
@@ -259,7 +263,7 @@ for (const width of [390, 1440]) {
     const inset = (row: typeof chapter) => en(row).evaluate(el => parseFloat(getComputedStyle(el).paddingInlineStart));
     expect(await inset(sub)).toBeGreaterThan(await inset(section));
     await expect(page.getByRole("heading", {name:"Chapters", level:2,exact:true})).toBeVisible();
-    await expect(page.getByRole("heading", {name:/Hadith Reminder/,level:3})).toBeAttached();
+    await expect(page.locator("aside.book-heading-rail h2")).toHaveText("Book contents");
     const languages = page.getByRole("group",{name:"Chapter title languages"});
     await languages.getByRole("button",{name:"Hide Arabic"}).click();
     await expect(chapter.locator("[lang=ar]")).toHaveCount(0);
@@ -280,27 +284,32 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("chapter language selection and a numbered history reminder work independently", async ({ page, request }) => {
+test("chapter title languages and numbered history passage languages work independently", async ({ page, request }) => {
   const source = await (await request.get("/api/v1/pages/history/1/1?limit=1")).json();
-  const {alias, type, shortName, shortName_en} = source.book;
-  const item = {...source.items[0], alias, type, shortName, shortName_en};
-  await page.route("**/api/v1/library-reminder/history", route => route.fulfill({json: {item}}));
+  const item = source.items[0];
   await page.goto("/history");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const outline = page.getByRole("group", {name: "Chapter title languages"});
   await outline.getByRole("button", {name:"Hide English"}).click();
-  const reminder = page.locator(".book-contents-reminder");
-  await reminder.scrollIntoViewIfNeeded();
-  await expect(reminder.getByRole("link", {name:"history:1", exact:true})).toHaveAttribute("href", "/history:1");
-  const controls = reminder.getByRole("group");
+  const chapter = page.locator('#toc tr[data-chapter="1"]');
+  await expect(chapter.locator("[lang=en]")).toHaveCount(0);
+  await chapter.locator('td[lang=ar] a').click();
+  const passage = page.locator('article.hadith-record[id="1"]');
+  await expect(passage.getByRole("link", {name:"history:1", exact:true})).toHaveAttribute("href", "/history:1");
+  const controls = page.getByRole("group", {name:"Section text languages"});
   await controls.getByRole("button", {name:"Hide Arabic"}).press("Enter");
-  await expect(reminder.getByText(item.title_en, {exact:true})).toBeVisible();
-  await expect(reminder.getByText(item.title, {exact:true})).toHaveCount(0);
-  await expect(outline.getByRole("button", {name:"Show English"})).toHaveAttribute("aria-pressed","false");
+  await expect(passage.getByText(item.title_en, {exact:true})).toBeVisible();
+  await expect(passage.getByText(item.title, {exact:true})).toHaveCount(0);
+  await controls.getByRole("button", {name:"Show Arabic"}).click();
   await controls.getByRole("button", {name:"Hide English"}).click();
-  await expect(reminder.getByText(item.title, {exact:true})).toBeVisible();
-  await expect(reminder.getByText(item.title_en, {exact:true})).toHaveCount(0);
+  await expect(passage.getByText(item.title, {exact:true})).toBeVisible();
+  await expect(passage.getByText(item.title_en, {exact:true})).toHaveCount(0);
   await controls.getByRole("button", {name:"Show English"}).click();
-  await expect(reminder.getByText(item.title_en, {exact:true})).toBeVisible();
+  await expect(passage.getByText(item.title_en, {exact:true})).toBeVisible();
+  await page.goBack();
+  await expect(outline.getByRole("button", {name:"Show English"})).toHaveAttribute("aria-pressed","false");
+  await expect(chapter.locator("[lang=en]")).toHaveCount(0);
+  await expect(chapter.locator("[lang=ar]")).toBeVisible();
 });
 
 test("history chapter links start at the numbered passage listed in the outline", async ({page}) => {
@@ -602,7 +611,7 @@ test("a translation's authored introduction links back to the book and onward to
   await expect(page.locator("#toc-details-toggle")).toHaveAttribute("aria-expanded", "false");
   await page.locator('#toc-surahs a[href="' + base + '/introduction"]').first().click();
   const introduction = page.locator("main.book-introduction");
-  await expect(introduction.locator("article h2").first()).toHaveText("Preface");
+  await expect(introduction.locator("article h2").first()).toHaveText("1. Preface");
   await expect(introduction.getByLabel("Breadcrumb").getByRole("link")).toHaveAttribute("href", base);
   await introduction.locator("[data-reader-next]").click();
   await expect(page).toHaveURL(new RegExp(base + "/1/1$"));
@@ -634,3 +643,60 @@ test("opening Headings and prepending a section keep the current passage in plac
   await previous.evaluate(el => { el.style.paddingBottom = "160px"; });
   await expect.poll(async () => Math.abs(await position() - before)).toBeLessThan(1);
 });
+
+test("Hisn introduction has individual article pages and retains old anchors", async ({page}) => {
+  await page.goto("/hisn");
+  await page.getByRole("button", {name:"Show sections for Introduction"}).click();
+  const links = page.locator('#toc td[lang=en] a[href^="/hisn/introduction/"]');
+  await expect(links).toHaveCount(2);
+  await links.first().click();
+  await expect(page).toHaveURL("/hisn/introduction/1");
+  await expect(page.locator("main article")).toHaveCount(1);
+  await page.locator("[data-reader-next]").click();
+  await expect(page).toHaveURL("/hisn/introduction/2");
+  await expect(page.locator("#article-2 h2").first()).toHaveText(/The Virtue of Remembering Allah/);
+  await expect(page.locator(".reading-dock [rel=prev]")).toHaveAttribute("href","/hisn/introduction/1");
+  await page.goto("/hisn/introduction#article-2");
+  await expect(page.locator("#article-2 h2").first()).toBeInViewport();
+});
+
+test("Introduction headings use the chapter rail on the full introduction and individual articles", async ({ page }) => {
+  await page.setViewportSize({ width: 992, height: 844 });
+  await page.goto("/hisn/introduction");
+  const rail = page.locator('aside[aria-label="Introduction headings"]');
+  const checkRail = async () => {
+    await expect(rail).toBeVisible();
+    await expect(rail).toHaveCSS("position", "sticky");
+    expect(await rail.evaluate(el => el.clientWidth)).toBeGreaterThanOrEqual(240);
+  };
+  await checkRail();
+  await rail.locator('a[href="/hisn/introduction/2"]').click();
+  await expect(page).toHaveURL("/hisn/introduction/2");
+  await expect(page.locator("article[data-article-url]")).toHaveCount(1);
+  await checkRail();
+  await page.setViewportSize({ width: 991, height: 844 });
+  await expect(rail).toBeHidden();
+  await expect(page.locator("#article-2")).toBeVisible();
+});
+
+for (const [alias, last] of [["hisn", 2], ["sharh/sharh-hisn", 11]] as const) {
+  test(`${alias} introduction follows scrolling without adding history entries`, async ({page}) => {
+    const base = "/" + alias + "/introduction";
+    await page.goto(base);
+    await page.locator("#article-" + last).waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const length = await page.evaluate(() => history.length);
+    for (const n of [last, 1, 0, 2]) {
+      await page.evaluate(n => {
+        const top = n ? document.getElementById("article-" + n)!.getBoundingClientRect().top + scrollY - 100 : 0;
+        window.scrollTo({top,behavior:"instant"});
+      }, n);
+      await expect(page).toHaveURL(base + (n ? "/" + n : ""));
+      await expect(page.locator("article[data-article-url]")).toHaveCount(last);
+      expect(await page.evaluate(() => history.length)).toBe(length);
+    }
+    await page.reload();
+    await expect(page.locator("article[data-article-url]")).toHaveCount(1);
+    await expect(page.locator("#article-2")).toBeVisible();
+  });
+}

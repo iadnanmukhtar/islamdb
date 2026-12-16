@@ -9,24 +9,25 @@ for (const width of [390,1440]) {
     await page.setViewportSize({width, height:850});
     const base = "/sharh/sharh-hisn";
     await page.goto(base);
-    const intro = page.locator('#toc tr[data-chapter="0"]');
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    const intro = page.locator('#toc tr:has(button[aria-label$="sections for Introduction"])');
     const toggle = intro.getByRole("button");
-    await expect(intro).toContainText("Introduction (11 articles)");
+    await expect(intro).toContainText("Introduction");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
-    const links = page.locator('#toc td[lang=en] a[href*="#article-"]');
+    const links = page.locator('#toc td[lang=en] a[href*="/introduction/"]');
     await expect(links).toHaveCount(11);
     await toggle.click();
     await expect(links).toHaveCount(0);
     await page.locator('input[aria-label="Search chapters and sections"]:visible').fill("فوائد الذكر");
     await expect(links).toHaveCount(1);
     await links.click();
-    await expect(page).toHaveURL(base + "/introduction#article-3");
-    await expect(page.locator('article[id^="article-"]')).toHaveCount(11);
+    await expect(page).toHaveURL(base + "/introduction/3");
+    await expect(page.locator('article[id^="article-"]')).toHaveCount(1);
     await expect(page.locator("#article-3 h2").first()).toBeInViewport();
     await page.reload();
     await expect(page.locator("#article-3 h2").first()).toBeInViewport();
-    await expect(page.locator("[data-reader-next]")).toHaveAttribute("href", base + "/bukhari:6314");
+    await expect(page.locator("[data-reader-next]")).toHaveAttribute("href", base + "/introduction/4");
   });
 
   test(`Sharḥ source switching, heading breadcrumbs and history at ${width}px`,async ({page}) => {

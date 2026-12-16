@@ -1,0 +1,43 @@
+import { For, Show } from "solid-js";
+import type { Row } from "../../shared/data";
+import { ContentEditor } from "../admin/content-editor";
+import type { ColumnLanguage } from "../hadith/language-columns";
+import { formatHeadingNumber } from "./book-heading-number";
+import { BookOutlineRow, BookOutlineTitles, normalizeContentFilter } from "./book-outline-row";
+
+export const articleHref = (base: string, row: Row) =>
+  base + "/introduction/" + formatHeadingNumber(row.h2);
+
+export function matchingArticles(rows: Row[] = [], query: string) {
+  if (!query || normalizeContentFilter("Ci Introduction المقدمة").includes(query)) return rows;
+  return rows.filter(r => normalizeContentFilter([formatHeadingNumber(r.h2), r.title_en, r.title].join(" ")).includes(query));
+}
+
+export function IntroductionLink(p: { base: string; items: Row[]; active?: string }) {
+  return <Show when={p.items.length}>
+    <a href={p.base + "/introduction"} aria-current={p.active === "introduction" ? "location" : undefined}>Introduction</a>
+  </Show>;
+}
+
+export function IntroductionOutline(p: {
+  base: string;
+  items: Row[];
+  open: boolean;
+  toggle: () => void;
+  only?: ColumnLanguage;
+  compact?: boolean;
+}) {
+  return <Show when={p.items.length}>
+    <BookOutlineRow heading={{level: 1}} chapterId="introduction" compact={p.compact} code="Ci"
+      disclosureLabel="Introduction" open={p.open} toggle={p.toggle}>
+      <BookOutlineTitles english="Introduction" arabic="المقدمة" href={p.base + "/introduction"} only={p.only} />
+    </BookOutlineRow>
+    <Show when={p.open}><For each={p.items}>{r =>
+      <BookOutlineRow heading={{level: 2}} compact={p.compact} code={formatHeadingNumber(r.h2)}>
+        <BookOutlineTitles english={r.title_en || (!r.title ? "Introduction" : "")} arabic={r.title}
+          id={r.id} href={articleHref(p.base, r)} only={p.only}
+          tools={() => <ContentEditor kind="heading" id={r.id} label="introduction"/>} />
+      </BookOutlineRow>
+    }</For></Show>
+  </Show>;
+}

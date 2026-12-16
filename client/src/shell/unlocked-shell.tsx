@@ -155,26 +155,16 @@ export function Shell() {
   }
   function turn(direction: number, destination?: string) {
     const stream = document.querySelector<HTMLElement>(".chapter-stream");
-    if (stream) {
-      const url =
-        destination ||
-        (direction < 0
-          ? stream.dataset.activePrevious
-          : stream.dataset.activeNext);
-      if (!url) return;
-      const chunk = [
-        ...stream.querySelectorAll<HTMLElement>("[data-section-url]"),
-      ].find((el) => el.dataset.sectionUrl === url);
-      if (chunk) chunk.scrollIntoView({ behavior: "instant" });
+    const url = destination || (direction < 0 ? stream?.dataset.activePrevious : stream?.dataset.activeNext);
+    if (url) {
+      const page = (stream || document).querySelector<HTMLElement>(
+        `[data-section-url="${CSS.escape(url)}"], [data-passage-url="${CSS.escape(url)}"], [data-article-url="${CSS.escape(url)}"]`,
+      );
+      if (page) page.scrollIntoView({behavior:"instant"});
       else go(url);
       return;
     }
-    if (destination) {
-      const page = Array.from(document.querySelectorAll<HTMLElement>("[data-passage-url]")).find(el => el.dataset.passageUrl === destination);
-      if (page) page.scrollIntoView({behavior:"instant"});
-      else go(destination);
-      return;
-    }
+    if (stream) return;
     const dest = document.querySelector<HTMLAnchorElement>(
       direction < 0 ? "[data-reader-prev]" : "[data-reader-next]",
     );

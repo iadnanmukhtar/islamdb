@@ -32,7 +32,7 @@ import { auth, type Row } from "../../shared/data";
 import { script } from "../settings/reader-settings";
 import { TafsirBookSwitcher } from "./tafsir-book-switcher";
 import { ChapterHeading } from "../reader/book-headings";
-import { BookHeadingMenu } from "../reader/book-heading-menu";
+import { BookHeadingMenu, positionHeadingMenu } from "../reader/book-heading-menu";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { publishBookPagination } from "../reader/book-pagination";
 import { PassageText } from "../reader/passage-text";
@@ -387,14 +387,6 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     nextTitle: "Next tafsir passage",
   }));
   onMount(() => {
-    const masthead = document.querySelector(".unlocked-header");
-    if (masthead) {
-      const placeHeadings = () => bar()?.style.setProperty("--tafsir-masthead-height", masthead.getBoundingClientRect().height + "px");
-      const observer = new ResizeObserver(placeHeadings);
-      observer.observe(masthead);
-      placeHeadings();
-      onCleanup(() => observer.disconnect());
-    }
     lastY = scrollY;
     let frame = 0;
     function update() {
@@ -471,7 +463,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
   return (
     <>
       <BookHeadingMenu
-        navRef={setBar}
+        navRef={el => { setBar(el); positionHeadingMenu(el); }}
         current={current().title_en || current().title}
         activeId={Number(current().id)}
         items={d().sections}
@@ -545,12 +537,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
               <For each={d().introductions}>
                 {(article) => (
                   <a
-                    href={
-                      d().introductionHref +
-                      (d().introductions.length > 1
-                        ? "#article-" + article.h2
-                        : "")
-                    }
+                    href={d().introductionHref + "/" + Number(article.h2)}
                   >
                     {article.title || "Introduction"}
                   </a>

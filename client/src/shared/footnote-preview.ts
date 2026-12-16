@@ -98,8 +98,18 @@ export function installFootnotePreview() {
       show(marker);
       lastTouch = marker;
     } else if (marker || element(event)?.closest(".footnote-backref")) {
-      // Let the browser resolve the local fragment and :target. The SPA router
-      // otherwise treats the citation as a page navigation.
+      // In a scrolling introduction the address may already point at a single
+      // article. A native hash navigation would replace the mounted chapter.
+      const link = element(event)?.closest<HTMLAnchorElement>("a[href^='#']");
+      const article = link?.closest("[data-article-url]");
+      if (link && article && !event.button && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+        const target = document.getElementById(link.hash.slice(1));
+        if (target && article.contains(target)) {
+          event.preventDefault();
+          history.replaceState(history.state, "", link.hash);
+          target.scrollIntoView({behavior: "instant"});
+        }
+      }
       event.stopPropagation();
       hide();
     }

@@ -1,0 +1,220 @@
+import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { useBeforeLeave, useLocation } from "@solidjs/router";
+import { trackVisibleHeading } from "../../shared/track-visible-heading";
+import { bookEntity } from "../../shared/structured-data";
+import { PageMetadata } from "../../shared/page-metadata";
+import { load, type Row } from "../../shared/data";
+import { Icon } from "../../shared/icon";
+import { ActionMenu } from "../admin/action-menu";
+import { ContentEditor } from "../admin/content-editor";
+import { readerResource } from "../admin/reader-refresh";
+import { InlineText } from "../admin/inline-text";
+import { RecordAction } from "../admin/record-action";
+import { ShuruhButton } from "../hadith/shuruh";
+import { createLocationBookmarks } from "../account/location-bookmark";
+import { searchBookContext } from "../search/search-book-context";
+import { BookPage } from "./book-page";
+import { SourceHeadingRail } from "./source-heading-rail";
+import { BookHeadingMenu, positionHeadingMenu } from "./book-heading-menu";
+import { createReaderLanguage, type ColumnLanguage } from "../hadith/language-columns";
+import { IntroductionColumns } from "./introduction-columns";
+import { headingDigits } from "./book-headings";
+import { formatHeadingNumber as number } from "./book-heading-number";
+import { publishBookPagination } from "./book-pagination";
+import { articleHref } from "./introduction-outline";
+import { introductionArticle, introductionReadingLine } from "./introduction-position";
+
+export function introductionMetadata(book: Row, base: string) {
+  return {
+    entity: { "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book, base) },
+    title: book.name_en + " | Introduction",
+    description: "Read the introduction to " + book.name_en + ".",
+  };
+}
+
+export function IntroductionArticles(p: {
+  data: Row;
+  url: string;
+  continuation?: boolean;
+  language?: ColumnLanguage;
+  onLanguageChange: (language?: ColumnLanguage) => void;
+}) {
+  const IntroductionBookmark = createLocationBookmarks(() => true);
+  // A scrolled chapter has a numbered address. Back restores the article's
+  // position relative to its own heading, even if it now opens on its own.
+  useBeforeLeave(() => {
+    const url = window.location.pathname;
+    if (p.continuation) return;
+    const article = introductionArticle(url);
+    if (article) {
+      const top = article.getBoundingClientRect().top;
+      history.replaceState({ ...history.state, articlePosition: { url, top } }, "");
+    }
+  });
+  createEffect(() => {
+    if (!p.data.articleTitles || !p.data.items.length) return;
+    const saved = history.state?.articlePosition;
+    if (!saved || saved.url !== p.url || location.hash) return;
+    const frame = requestAnimationFrame(() => {
+      if (location.pathname !== saved.url) return;
+      const article = introductionArticle(saved.url);
+      if (article) scrollBy({ top: article.getBoundingClientRect().top - saved.top, behavior: "instant" });
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
+  });
+  const book = () => p.data.book;
+  const base = () => p.url.split("?")[0].split("/introduction")[0];
+  return <>
+    <Show when={!p.continuation}>
+      <header class="passage-heading">
+        <h1>
+          <a href={base()}>{book().name_en}</a>
+        </h1>
+        <p lang="ar" dir="rtl">
+          <a href={base()}>{book().title || book().shortName}</a>
+        </p>
+      </header>
+      <nav aria-label="Breadcrumb">
+        <a href={base()}>{book().shortName_en}</a> <Icon name="chevron-right" /> <Show when={p.data.articleTitles} fallback="Introduction"><a href={base() + "/introduction"}>Introduction</a></Show>
+        <Show when={p.data.tafsirIntroduction && !p.data.tafsirIntroduction.navigationSlug}>
+          <a class="ms-3" href={"/notebook?cite=" + encodeURIComponent(p.url.split("?")[0])}>Add to notebook</a>
+        </Show>
+      </nav>
+      <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
+    </Show>
+    <For each={p.data.items}>
+      {(r) => (
+        <article data-article-id={r.id} data-article-url={articleHref(base(), r)} id={"article-" + number(p.data.articleTitles ? r.h2 : r.sourceH2 ?? r.h2)}>
+          <ActionMenu label="Introduction actions" edge>
+            <ContentEditor kind="heading" id={r.id} label="introduction"/>
+            <RecordAction kind="heading" id={r.id} op="toc.revise" label="Revise introduction" icon="arrow-repeat"/>
+            <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" label="Delete introduction article" icon="trash"/>
+          </ActionMenu>
+          <div class="passage-heading">
+            <h2>
+              <Show when={r.title_en}>{number(r.h2)}. </Show>
+              <InlineText kind="heading" id={r.id} field="title_en">{r.title_en}</InlineText>
+              <ShuruhButton entries={r.explanations} heading reference={book().shortName_en + " · Introduction · Article " + number(r.h2)} />
+            </h2>
+            <h2 lang="ar" dir="rtl">
+              <Show when={r.title}>{headingDigits(number(r.h2))}۔ </Show>
+              <InlineText kind="heading" id={r.id} field="title">{r.title}</InlineText>
+            </h2>
+          </div>
+          <IntroductionColumns row={r} language={p.language} onLanguageChange={p.onLanguageChange} />
+          <IntroductionBookmark label="Bookmark this introduction" location={{key:"intro:" + r.id, metadata:{
+            type:"intro", title:r.title_en || "Introduction", titleAr:r.title, ref:book().shortName_en,
+            url:articleHref(base(), r),
+          }}} />
+        </article>
+      )}
+    </For>
+  </>;
+}
+
+const title = (row?: Row) => row?.title_en || row?.title;
+
+export function createIntroductionNavigation(
+  base: () => string,
+  rows: () => Row[],
+  activeId: () => number,
+  following: () => Row | undefined,
+) {
+  const items = createMemo(() => rows().map(row => ({
+    id: Number(row.id), level: 2, h2: row.h2, title_en: row.title_en, title: row.title,
+    href: articleHref(base(), row),
+  })));
+  const index = createMemo(() => Math.max(0, items().findIndex(row => row.id === activeId())));
+  const current = () => items()[index()];
+  const previous = () => items()[index() - 1];
+  const next = () => items()[index() + 1] || following();
+  const pagination = () => ({
+    chapterReader: true,
+    previous: previous()?.href, previousTitle: title(previous()),
+    next: next()?.href, nextTitle: title(next()),
+  });
+  return { items, current, next, pagination };
+}
+
+type IntroductionNavigation = ReturnType<typeof createIntroductionNavigation>;
+
+export function IntroductionMenu(p: { navigation: IntroductionNavigation }) {
+  return <Show when={p.navigation.current()}>{current =>
+    <BookHeadingMenu navRef={positionHeadingMenu} activeId={current().id} items={p.navigation.items()} canOpen={() => true}
+      current={number(current().h2) + " " + (title(current()) || "Introduction")}
+      reference={row => number(row.h2)} href={row => row.href} />
+  }</Show>;
+}
+
+export function IntroductionRail(p: { book: Row; base: string; navigation: IntroductionNavigation; next?: Row }) {
+  return <Show when={p.navigation.current()}>{current =>
+    <SourceHeadingRail book={p.book} bookHref={p.base} label="Introduction headings"
+      chapter={{title_en: "Introduction"}} heading={current()} activeId={current().id}
+      items={p.navigation.items()} href={row => row.href} next={p.next && { ...p.next, path: p.next.href }}
+      bookLinks={<ContentEditor kind="book" id={p.book.id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>} />
+  }</Show>;
+}
+
+export function BookIntroduction(p: { data: Row }) {
+  const location = useLocation();
+  const [language, changeLanguage] = createReaderLanguage();
+  const book = () => p.data.book;
+  const base = () => location.pathname.split("/introduction")[0];
+  const quran = () => base().startsWith("/quran/");
+  const tafsir = () => p.data.tafsirIntroduction;
+  const sharh = () => book().type === "sharh";
+  const [outline] = readerResource(
+    () => sharh() ? "/reader" + base() + "/outline" : tafsir() ? false : quran() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
+    load,
+  );
+  const firstChapter = () => sharh() ? outline()?.chapters?.[0] : tafsir() ? tafsir().first
+    : quran() && outline()?.chapter ? { ...outline()!.chapter, href: base() + "/1/1" } : outline()?.items?.find((r: Row) => r.href && r.hasReaderTarget !== false);
+  const [visibleId, setVisibleId] = createSignal(0);
+  const article = () => p.data.articleTitles && p.data.items[0];
+  const more = () => p.data.nextOffset != null
+    ? { href: base() + "/introduction?offset=" + p.data.nextOffset, title_en: "More introduction articles" }
+    : firstChapter();
+  const navigation = createIntroductionNavigation(base, () => p.data.articleTitles || p.data.items || [],
+    () => article() ? Number(article().id) : visibleId(), more);
+  let content!: HTMLElement;
+  createEffect(() => {
+    if (p.data.articleTitles || !p.data.items?.length) return;
+    const chapter = location.pathname + location.search;
+    let entry = chapter;
+    const depth = history.state?._depth;
+    onCleanup(trackVisibleHeading(
+      () => content.querySelectorAll<HTMLElement>("[data-article-url]"),
+      article => {
+        if (window.location.pathname + window.location.search !== entry || history.state?._depth !== depth) return;
+        setVisibleId(Number(article.dataset.articleId));
+        const url = window.scrollY > 0 ? article.dataset.articleUrl! : chapter;
+        if (url === entry) return;
+        history.replaceState(history.state, "", url);
+        entry = url;
+      },
+      introductionReadingLine,
+      content,
+    ));
+  });
+  publishBookPagination(navigation.pagination);
+  return <>
+    <IntroductionMenu navigation={navigation} />
+    <BookPage layout="reader" {...searchBookContext(book(), quran() ? "tafsir" : "b")}
+      class="book-introduction" data-tafsir-navigation={tafsir()?.navigationSlug}>
+      <PageMetadata {...introductionMetadata(book(), base())}
+        title={[article() && number(article().h2) + ". " + (title(article()) || "Introduction"), book().name_en, "Introduction"].filter(Boolean).join(" | ")}
+        previous={navigation.pagination().previous} next={navigation.pagination().next} />
+      <section class="col-lg" ref={content}>
+        <IntroductionArticles language={language()} onLanguageChange={changeLanguage} data={p.data} url={location.pathname + location.search} />
+        <Show when={article() ? navigation.next() : more()}>
+          {(h) => (
+            <a data-reader-next href={h().href}>
+              Next · {h().title_en || h().title}
+            </a>
+          )}
+        </Show>
+      </section>
+      <IntroductionRail book={book()} base={base()} navigation={navigation} next={firstChapter()} />
+    </BookPage>
+  </>;
+}

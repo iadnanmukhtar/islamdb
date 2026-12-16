@@ -138,7 +138,7 @@ test("books, authored introductions, tafsir headings and Community articles reop
     ["/quran/tafsir/mokhtasar/quran:2:143","Bookmark this subsection"],
     ["/community/p/084dac3f-9dc8-4a5a-ace3-68cb11a7bbf7","Bookmark this article"],
   ]) {
-    await page.goto(url);
+    await Promise.all([page.waitForResponse("**/api/v1/login/session"), page.goto(url)]);
     if (url === "/bukhari") await page.getByRole("button",{name:"Book details",exact:true}).click();
     const mark = page.getByRole("button",{name:label,exact:true}).first();
     await mark.click();
@@ -149,6 +149,6 @@ test("books, authored introductions, tafsir headings and Community articles reop
     await expect(page.locator(".bookmarks-section").filter({has:page.getByRole("heading",{name:heading,exact:true})}).locator("li")).toHaveCount(1);
   const intro = page.locator(".bookmarks-section").filter({has:page.getByRole("heading",{name:"Introductions",exact:true})}).getByRole("link");
   await intro.click();
-  await expect(page).toHaveURL(/\/adab\/introduction#article-/);
+  await expect(page).toHaveURL(/\/adab\/introduction\/1$/);
   await expect(page.getByRole("button",{name:"Bookmark this introduction"}).first()).toHaveAttribute("aria-pressed","true");
 });

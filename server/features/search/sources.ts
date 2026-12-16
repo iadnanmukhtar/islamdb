@@ -17,7 +17,10 @@ export const bookIntro = `t.level=2 AND t.h1=0
   AND NOT EXISTS (SELECT 1 FROM toc e JOIN hadiths h ON h.tocId=e.id WHERE e.bookId=t.bookId AND e.ordinal<t.ordinal)
   AND NOT EXISTS (SELECT 1 FROM toc e JOIN hadiths_virtual h ON h.tocId=e.id WHERE e.bookId=t.bookId AND e.ordinal<t.ordinal)`;
 // An authored introduction may share chapter zero with numbered reports.
-export const readingHeading = `NOT (${bookIntro} AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>''))`;
+export const authoredIntroduction = `${bookIntro} AND (TRIM(COALESCE(t.intro,''))<>'' OR TRIM(COALESCE(t.intro_en,''))<>'')`;
+export const readingHeading = `NOT (${authoredIntroduction})`;
+const articleNumber = `(SELECT COUNT(*) FROM toc a WHERE a.bookId=t.bookId AND ${authoredIntroduction.replaceAll("t.", "a.")}
+  AND (a.h2,a.ordinal,a.id)<=(t.h2,t.ordinal,t.id))`;
 export const tafsirSlug = "REGEXP_REPLACE(b.alias,'^((en|ar)-)?(tafsir-)?','')";
 export const bookPrefix = `CASE b.type WHEN 'tafsir' THEN CONCAT('/quran/tafsir/',${tafsirSlug})
   WHEN 'trans' THEN CONCAT('/quran/',b.alias) WHEN 'sharh' THEN CONCAT('/sharh/',b.alias) ELSE CONCAT('/',b.alias) END`;
@@ -81,9 +84,10 @@ export const sources: Record<string, Source> = {
     id: "t.id",
     from: `toc t JOIN books b ON b.id=t.bookId LEFT JOIN hadith_toc_canonical m ON m.toc_id=t.id
       LEFT JOIN hadith_canonical_topics ct ON ct.id=m.topic_id`,
-    where:
-      `b.hidden=0 AND (m.topic_id IS NOT NULL OR COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'' OR ${editionNoteText} IS NOT NULL)`,
-    fields: `IF(COALESCE(t.intro,'')='' AND COALESCE(t.intro_en,'')='', 'toc', 'intro') corpus,b.alias book,CONCAT(${bookPrefix},IF((COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'') AND ${bookIntro},'/introduction',CONCAT(${headingPath}))) url,
+    // Sharh books have their own public catalog even when hidden from the main shelf.
+    where: `((b.hidden=0 AND (m.topic_id IS NOT NULL OR COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'' OR ${editionNoteText} IS NOT NULL))
+      OR (b.type='sharh' AND ${authoredIntroduction}))`,
+    fields: `IF(COALESCE(t.intro,'')='' AND COALESCE(t.intro_en,'')='', 'toc', 'intro') corpus,b.alias book,CONCAT(${bookPrefix},IF(${authoredIntroduction},CONCAT('/introduction/',${articleNumber}),CONCAT(${headingPath}))) url,
       m.topic_id canonicalTopic,m.topic_id category,ct.title canonicalTitle,ct.title_en canonicalTitleEn,
       CONCAT_WS(' ',t.title,t.title_en) title,CONCAT_WS('\n',t.intro,t.intro_en,${editionNoteText}) original`,
   },

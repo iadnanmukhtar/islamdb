@@ -1,5 +1,23 @@
 import { expect, test } from "@playwright/test";
 
+test("book sitemaps list the introduction chapter and its numbered articles in reading order", async ({ request }) => {
+  for (const [key, base, count] of [
+    ["1", "/hisn", 2],
+    ["1", "/lulu-marjan", 1],
+    ["2", "/quran/yusuf-ali", 1],
+    ["tafsir-easy-tajwid", "/quran/tafsir/easy-tajwid", 1],
+    ["sharh-sharh-hisn", "/sharh/sharh-hisn", 11],
+  ] as const) {
+    const response = await request.get("/sitemap-" + key + ".txt");
+    expect(response.status()).toBe(200);
+    const paths = (await response.text()).trim().split("\n").map(line => new URL(line).pathname);
+    const chapter = base + "/introduction";
+    expect(paths.filter(path => path.startsWith(chapter))).toEqual([
+      chapter, ...Array.from({ length: count }, (_, i) => chapter + "/" + (i + 1)),
+    ]);
+  }
+});
+
 test("section and virtual sitemaps list each readable destination once", async ({ request }) => {
   const index = await request.get("/sitemap.xml");
   expect(index.status()).toBe(200);

@@ -15,14 +15,20 @@ export function contentEditTags(tags: readonly string[]) {
   return result;
 }
 
+// A book's first authored article adds a link to a previously empty boundary.
+function introductionBoundary(link: unknown) {
+  return link == null || typeof link === "string" && link.endsWith("/introduction");
+}
+
 // Identify the source rows whose editable text is embedded in a public reader payload.
 // Link-only outlines and navigation entries do not depend on the destination's body.
 export function readerBodyTags(data: unknown, identity: unknown[] = []): string[] {
   const tags = new Set<string>();
   const kind = String(identity[0]);
-  if (kind === "sharh-sequence" || kind === "sharh-outline" || kind === "page" && Array.isArray(identity[1]) && identity[1][0] === "sharh")
+  const page = kind === "page" && Array.isArray(identity[1]) ? identity[1] : undefined;
+  if (kind === "sharh-sequence" || kind === "sharh-outline" || page?.[0] === "sharh")
     tags.add("reader:sharh-membership");
-  if (kind === "tafsir-introductions") tags.add("reader:introductions");
+  if (kind === "tafsir-introductions" || page?.includes("introduction")) tags.add("reader:introductions");
   if (kind === "tafsir-ranges" || kind === "tafsir-drawer") tags.add("reader:tafsir-coverage");
   const search = usesSearchIndex(kind);
   if (search) tags.add(searchIndexTag);
@@ -43,12 +49,17 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       return;
     }
     const row = value as Record<string, unknown>;
-    if (row.tafsirIntroduction || Array.isArray(row.introductions) ||
-        typeof row.canonicalHref === "string" && row.canonicalHref.includes("/introduction#article-"))
+    const sharh = row.kind === "heading" || row.kind === "hadith";
+    const navigation = sharh ? row.navigation as {prev?: string | null} | undefined : undefined;
+    const chapterBoundary = row.heading && "previous" in row && "next" in row &&
+      (introductionBoundary(row.previous) || introductionBoundary(row.next));
+    if (row.tafsirIntroduction || Array.isArray(row.articleTitles) || Array.isArray(row.introductions) ||
+        chapterBoundary || navigation && introductionBoundary(navigation.prev) ||
+        typeof row.canonicalHref === "string" && /\/introduction(?:#article-|\/)\d+/.test(row.canonicalHref))
       tags.add("reader:introductions");
     if (row.tafsirIntroduction || ((row.ranges || row.tafsirReader) && row.book && isReverseSurahOrder(row.book as Record<string, unknown>)))
       tags.add("reader:tafsir-coverage");
-    if ((row.kind === "heading" || row.kind === "hadith") && Array.isArray(row.choices)) tags.add("reader:sharh-membership");
+    if (sharh && Array.isArray(row.choices)) tags.add("reader:sharh-membership");
     if ("body" in row || "body_en" in row) add("item", row.id);
     if ("note" in row || "note_en" in row) add("virtual", row.virtualId);
     if ("intro" in row || "intro_en" in row) add("heading", row.id);
@@ -77,11 +88,11 @@ export function readerResponseTags(path: string, data: unknown) {
   const name = path.split("?")[0];
   if (name.startsWith("/reader/quran/drawer/")) return readerBodyTags(data, ["tafsir-drawer"]);
   if (/^\/reader\/sharh\/[^/]+\/outline$/.test(name)) return readerBodyTags(data, ["sharh-outline"]);
-  if (name.startsWith("/pages/sharh/")) return readerBodyTags(data, ["page", ["sharh"]]);
   if (["/search", "/reader/autocomplete", "/search/suggestions"].includes(name)) return readerBodyTags(data, ["search"]);
   if (name === "/library/articles") return readerBodyTags(data, ["latest-articles"]);
   if (name === "/blog/archive/cards") return readerBodyTags(data, ["blog-archive"]);
   if (name === "/pages/books") return readerBodyTags(data, ["catalog-rows"]);
+  if (name.startsWith("/pages/")) return readerBodyTags(data, ["page", name.slice("/pages/".length).split("/")]);
   if (/^\/reader\/quran\/(?:script|text)\//.test(name)) return readerBodyTags(data, ["edition-text"]);
   if (name === "/sunnah" && data && typeof data === "object" && "id" in data && /^\d+$/.test(String(data.id)))
     return ["virtual:" + data.id, "reader:content-edit"];

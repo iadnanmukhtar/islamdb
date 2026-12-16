@@ -1,5 +1,6 @@
 import { createEffect, createSignal, createUniqueId, onCleanup } from "solid-js";
 import { useBookPagination } from "../features/reader/book-pagination";
+import { introductionReadingAnchor, keepIntroductionPosition } from "../features/reader/introduction-position";
 import { createTextSize, type TextSize } from "../features/reader/text-size";
 import { Icon } from "../shared/icon";
 import "./reading-text-size.css";
@@ -15,7 +16,9 @@ export function createReadingTextSize() {
     storedAsScale: true,
   });
   createEffect(() => document.documentElement.style.setProperty("--site-font-scale", String(site.scale())));
-  createEffect(() => document.documentElement.style.setProperty("--chapter-font-scale", String(passage.scale())));
+  createEffect(() => keepIntroductionPosition(introductionReadingAnchor(), () => {
+    document.documentElement.style.setProperty("--chapter-font-scale", String(passage.scale()));
+  }));
   return () => {
     const page = pagination?.page();
     return page?.textSize ?? (page?.chapterReader ? passage : site);

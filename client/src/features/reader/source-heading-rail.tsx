@@ -4,8 +4,8 @@ import type { Row } from "../../shared/data";
 import { formatHeadingNumber } from "./book-heading-number";
 const label = (h: Row) => h.level === 1 ? "Chapter" : h.level === 3 ? "Subsection" : "Section";
 
-export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JSX.Element; chapter?: Row;heading: Row;items: Row[];activeId: number;href:(h:Row)=>string;previous?: Row;next?: Row;flat?: boolean;inPage?:boolean}) {
-  return <BookHeadingRail class="col-lg-3 chapter-rail" label="Chapter headings" listClass="book-heading-list ux-menu-list chapter-rail-list" header={<>
+export function SourceHeadingRail(p: {book: Row;label?:string;bookHref?:string; bookLinks?: JSX.Element; chapter?: Row;heading: Row;items: Row[];activeId: number;href:(h:Row)=>string;previous?: Row;next?: Row;flat?: boolean;inPage?:boolean}) {
+  return <BookHeadingRail class="col-lg-3 chapter-rail" label={p.label || "Chapter headings"} listClass="book-heading-list ux-menu-list chapter-rail-list" header={<>
           <a class={p.flat ? "book-heading-group" : "book-heading-kicker"} href={p.bookHref || "/" + p.book.alias}>
             {p.book.shortName_en}
           </a>
@@ -19,7 +19,7 @@ export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JS
               )}
             </Show>
             <strong class="book-heading-group" aria-current={p.chapter?.locationKey && Number(p.chapter.id) === p.activeId ? "location" : undefined}>
-              {formatHeadingNumber(p.heading.h1)}{" "}
+              <Show when={p.heading.h1 != null}>{formatHeadingNumber(p.heading.h1)} </Show>
               {p.chapter?.title_en || p.chapter?.title}
             </strong>
           </Show>
@@ -54,7 +54,7 @@ export function SourceHeadingRail(p: {book: Row;bookHref?:string; bookLinks?: JS
           <Show when={!p.flat && p.next}>
             {(h) => (
               <a rel="next" href={h().path}>
-                {formatHeadingNumber(h().h1)} {h().title_en || h().title}
+                <Show when={h().h1 != null && !h().invocation}>{formatHeadingNumber(h().h1)} </Show>{h().title_en || h().title}
               </a>
             )}
           </Show>

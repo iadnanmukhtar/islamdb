@@ -5,9 +5,12 @@ import { canonicalTopics } from "./canonicalHadithLocation.js";
 import { indexSourceRows, indexOrder } from "./hadithIndex.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { isReverseSurahOrder } from "../../../shared/tafsir-order.js";
-import { bookIntro, sharhJoin } from "../search/sources.js";
+import { numberArticles } from "./introductions.js";
+import { bookPath } from "../../../shared/book-path.js";
+import { authoredIntroduction, sharhJoin } from "../search/sources.js";
+import sharh from "../sharh/services/Sharh.js";
 
-interface ExportIntroduction extends RowDataPacket {
+interface ArticleRow extends RowDataPacket {
   id: number; h2: string; title: string | null; title_en: string | null;
   intro: string | null; intro_en: string | null;
 }
@@ -15,7 +18,7 @@ interface ExportIntroduction extends RowDataPacket {
 export interface ExportBook extends RowDataPacket {
   id: number; alias: string; type: string; name: string; name_en: string;
   author: string; author_en: string; virtual: number; revision: string;
-  introductions?: ExportIntroduction[];
+  introductions?: Awaited<ReturnType<typeof exportIntroductions>>;
 }
 
 export const exportableBook = "((hidden=0 AND type IN ('hadith','sirah','trans','tafsir')) OR type='sharh')";
@@ -25,6 +28,8 @@ export async function exportBook(conn: PoolConnection, alias: string) {
     COALESCE(CAST(content_lastmod AS CHAR),'') revision FROM books b
     WHERE alias=? AND ${exportableBook} LIMIT 1`, [alias]);
   if (!books.length) throw new HttpError(404, "Book not found");
+  books[0].revision += ":introduction-chapter-v1";
+  if (books[0].type === "sharh") books[0].revision += ":sharh-placement-v1";
   // EPUB chapters and their contents follow the cached JSON entry stream.
   if (isReverseSurahOrder(books[0])) books[0].revision += ":descending-surahs-v2";
   if (alias === "index") {
@@ -40,11 +45,12 @@ export async function exportBook(conn: PoolConnection, alias: string) {
 }
 
 export async function exportIntroductions(conn: PoolConnection, book: ExportBook) {
-  if (book.type !== "tafsir" || !isReverseSurahOrder(book)) return;
-  const [articles] = await conn.execute<ExportIntroduction[]>(
+  const [articles] = await conn.execute<ArticleRow[]>(
     `SELECT t.id,t.h2,t.title,t.title_en,t.intro,t.intro_en FROM toc t
-     WHERE t.bookId=? AND ${bookIntro} ORDER BY t.h2,t.ordinal,t.id`, [book.id]);
-  return articles.filter(article => article.intro?.trim() || article.intro_en?.trim());
+     WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`, [book.id]);
+  const base = bookPath(book.type, book.alias) + "/introduction/";
+  return numberArticles(articles.filter(article => article.intro?.trim() || article.intro_en?.trim()))
+    .map(row => ({ ...row, level: 2, h1: 0, href: base + row.h2 }));
 }
 
 export async function sourceRevisions(conn: PoolConnection, ids: number[]) {
@@ -75,15 +81,26 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
     sql = `SELECT id,surah,ayahFrom,ayahTo,passageNum,text,text_en,text_ur,footnotes,footnotes_en,footnotes_ur
       FROM hadiths_commentary WHERE bookId=? ORDER BY surah ${isReverseSurahOrder(book) ? "DESC" : "ASC"},ayahFrom,passageNum,id`;
   } else if (book.type === "sharh") {
-    const sources = ["heading", "hadith"].map(kind => {
-      const heading = kind === "heading";
-      const field = heading ? "toc_id" : "hadith_id";
-      return `SELECT s.id,'${kind}' kind,s.${field} parentId,p.bookId sourceBookId,p.h1,p.ordinal parentOrdinal,
-        ${heading ? "NULL" : "p.num"} num,s.ordinal,s.title,s.title_en,s.page_num,s.text,s.text_en
-        FROM ${heading ? "hdith_toc_sharh" : "hdith_hadith_sharh"} s ${sharhJoin}
-        JOIN ${heading ? "toc" : "hadiths"} p ON p.id=s.${field} WHERE b.id=?`;
-    });
-    sql = sources.join(" UNION ALL ") + " ORDER BY sourceBookId,h1,parentOrdinal,kind,ordinal,id";
+    // The reader follows the collection's placement, but the quotation and
+    // passage URL belong to the original report. Keep repeated placements.
+    const fields = "s.id,s.ordinal,s.title,s.title_en,s.page_num,s.text,s.text_en";
+    sql = `SELECT e.id,e.kind,e.parentId,e.sourceBookId,hb.alias sourceAlias,e.parentOrdinal,e.num,
+        v.id virtualId,v.bookId virtualBookId,v.num virtualNumber,t.h1,t.h2,t.h3,
+        e.ordinal,e.title,e.title_en,e.page_num,e.text,e.text_en
+      FROM (
+        SELECT ${fields},'heading' kind,p.id parentId,p.bookId sourceBookId,p.ordinal parentOrdinal,
+          NULL num,p.id tocId,COALESCE(s.ordinal,0) numberOrder
+        FROM hdith_toc_sharh s ${sharhJoin} JOIN toc p ON p.id=s.toc_id WHERE b.id=?
+        UNION ALL
+        SELECT ${fields},'hadith',h.id,h.bookId,h.ordinal,h.num,h.tocId,h.num0
+        FROM hdith_hadith_sharh s ${sharhJoin} JOIN hadiths h ON h.id=s.hadith_id WHERE b.id=?
+      ) e JOIN books hb ON hb.id=e.sourceBookId
+      LEFT JOIN hdith_virtual_sharh_links vl ON e.kind='hadith' AND vl.sharh_id=e.id
+      LEFT JOIN hadiths_virtual v ON v.id=vl.virtual_id AND v.hadithId=e.parentId
+      JOIN books src ON src.id=COALESCE(v.bookId,e.sourceBookId)
+      LEFT JOIN toc t ON t.id=COALESCE(v.tocId,e.tocId)
+      ORDER BY src.ordinal,src.id,t.h1,COALESCE(t.h2,0),COALESCE(t.h3,0),e.kind DESC,
+        COALESCE(v.num0,e.numberOrder),e.ordinal,e.id`;
     args = [book.id, book.id];
   } else if (book.alias === "index") {
     const source = indexSourceRows();
@@ -111,5 +128,12 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
   // mysql2 exposes the callback connection behind its promise wrapper for row streaming.
   const raw = conn.connection as unknown as Connection;
   const stream = raw.query(sql, args).stream({highWaterMark: 8});
-  for await (const row of stream) yield row as Record<string, any>;
+  for await (const entry of stream) {
+    const row = entry as Record<string, any>;
+    if (book.type === "sharh") {
+      const ref = row.kind === "heading" ? row.id : row.sourceAlias + ":" + row.num;
+      row.href = sharh.passageUrl(book, ref, row.kind);
+    }
+    yield row;
+  }
 }

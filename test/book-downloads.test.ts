@@ -15,6 +15,7 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
   const owner = {id:17, alias, type, virtual:Number(type === "hadith"), name_en:"Test", description:"Fixture description", revision:"1", surah_dir:0};
   const source = {
     revision:1, scans:0, quranReads:0, parentReads:0, basmalahReads:0,
+    revisions:new Map<number, number>(), headingBooks:[] as number[],
     introductions:[] as Row[], introductionReads:0, entriesSql:"",
     verses:[] as Row[], parents:[] as Row[], headings:[] as Row[], passages:[] as Row[],
   };
@@ -35,8 +36,12 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
     query: async (sql: string, args: number[][]) => {
       if (sql.includes("GET_LOCK")) return [[{acquired:1}]];
       if (sql.includes("membership")) return [[]];
-      if (sql.includes("content_lastmod")) return [args[0].map(id => ({id,revision:source.revision}))];
-      if (sql.includes("FROM toc")) return [sql.includes("level IN (2,3)") ? source.passages : source.headings];
+      if (sql.includes("content_lastmod")) return [args[0].map(id => ({id,revision:source.revisions.get(id) ?? source.revision}))];
+      if (sql.includes("FROM toc")) {
+        if (sql.includes("level IN (2,3)")) return [source.passages];
+        source.headingBooks = args[0];
+        return [source.headings];
+      }
       if (sql.includes("FROM hadiths WHERE bookId=0")) {
         source.quranReads++;
         return [source.verses];
@@ -45,7 +50,6 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
         source.parentReads++;
         return [source.parents.filter(p => args[0].includes(Number(p.id)))];
       }
-      if (sql.includes("SELECT id,alias FROM books")) return [[{id:2,alias:"muslim"}]];
       return [[]];
     },
     commit: async () => {}, rollback: async () => {}, release: () => {},
@@ -65,7 +69,7 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
   async function get(format: "json" | "epub") {
     const {file, digest, edition} = await bookDownload(owner.alias, format);
     try {
-      assert.equal(edition, format === "json" ? "json" : "reader9");
+      assert.equal(edition, format === "json" ? "json" : "reader10");
       return {digest, inode:(await file.stat()).ino, data:await file.readFile()};
     } finally { await file.close(); }
   }
@@ -86,6 +90,22 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
   }
   return {source, owner, get, epub};
 }
+
+test("JSON and EPUB number only authored articles, independent of chapter-zero slots", async t => {
+  const {source, get, epub} = await fixture(t, "hadith", [{id:1, num:"1", body:"First report"}], "hisn");
+  source.introductions = [
+    {id:40, h2:"0.00", title_en:"Preface", intro:"المقدمة"},
+    {id:43, h2:"14.00", title_en:"Remembrance", intro:"الذكر"},
+  ];
+  const data = JSON.parse((await get("json")).data.toString());
+  assert.deepEqual(data.introductionChapter.sections, [40,43]);
+  assert.deepEqual(data.introductions.map((a:Row) => [a.h2,a.href]), [[1,"/hisn/introduction/1"],[2,"/hisn/introduction/2"]]);
+  const {nav,chapter} = await epub();
+  assert.deepEqual(nav('[data-chapter="introduction"]').first().parent().find('a[data-level="2"]')
+    .map((_, el) => nav(el).text()).get(), ["1. Preface","2. Remembrance"]);
+  assert.equal(chapter(2)("#intro-43 h2 a").attr("href"), "https://hadithunlocked.com/hisn/introduction/2");
+  assert.equal(chapter(3)("article").attr("data-ref"), "1");
+});
 
 test("book files survive revalidation, share cold work and follow virtual source edits", async t => {
   const records: Row[] = [{id:1, num:"1a", sourceBookId:2, body:"سلام ﴿قُلْ *هُوَ* اللَّهُ أَحَدٌ﴾",
@@ -371,7 +391,7 @@ test("tafsir EPUBs quote the full range once per passage and publish references 
   assert.equal(nav("[data-level='2']").last().attr("href"), "1.xhtml#entry-3");
   const $ = chapter();
   assert.equal($("article").length, 3, "commentary entries keep their own boundaries");
-  assert.equal(source.introductionReads, 0);
+  assert.equal(source.introductionReads, 1);
   assert.equal(source.basmalahReads, 0);
   assert.equal($(".epub-opening").length, 1);
   assert.equal($("#entry-1 h2 a").attr("href"), "https://quran.islamunlocked.com/quran/tafsir/iji/quran:73:1-19");
@@ -395,16 +415,17 @@ test("descending tafsir exports keep a book introduction separate from the first
   const json = await get("json");
   const data = JSON.parse(json.data.toString());
   assert.match(source.entriesSql, /ORDER BY surah DESC,ayahFrom,passageNum,id/);
-  assert.deepEqual(data.introductions, [article]);
+  assert.deepEqual(data.introductions, [{...article, h1:0, h2:1, level:2, sourceH2:"1.00", href:"/quran/tafsir/easy-tajwid/introduction/1"}]);
+  assert.deepEqual(data.introductionChapter.sections, [article.id]);
   assert.deepEqual(data.entries, entries);
   assert.equal(data.book.introductions, undefined);
   const first = await epub();
   assert.deepEqual(first.nav("nav a").map((_, a) => first.nav(a).text()).get(),
-    ["Book details", "Introduction", "al-Nās", "al-Falaq"]);
+    ["Book details", "Introduction", "1. Introduction", "al-Nās", "al-Falaq"]);
   assert.equal(first.nav('[data-chapter="114"]').attr("data-items"), "entry-1 entry-2");
   assert.match(first.zip.readAsText("book/details.xhtml"), /<dt>Entries<\/dt><dd>3<\/dd>/);
   const intro = first.chapter();
-  assert.equal(intro("#intro-1 h2 a").attr("href"), "https://quran.islamunlocked.com/quran/tafsir/easy-tajwid/introduction");
+  assert.equal(intro("#intro-1 h2 a").attr("href"), "https://quran.islamunlocked.com/quran/tafsir/easy-tajwid/introduction/1");
   assert.equal(intro(".epub-body h1").text(), "A Different Approach to Learning Tajwīd");
   assert.equal(intro(".epub-opening, .epub-source").length, 0);
   assert.equal(first.chapter(2)("#entry-1").attr("data-ref"), "114:1");
@@ -421,12 +442,49 @@ test("descending tafsir exports keep a book introduction separate from the first
   assert.match(revised.chapter()(".epub-body").text(), /Revised introduction/);
 });
 
+test("virtual sharh follows the collection's headings but links and quotes the original reports", async t => {
+  const shared = {kind:"hadith", sourceBookId:2, sourceAlias:"muslim", parentId:11, num:"10a",
+    virtualBookId:8, h1:"1.00", text:"شرح"};
+  const {source, get, epub} = await fixture(t, "sharh", [
+    {...shared, id:33, virtualId:901, virtualNumber:"1", h2:"1.00", page_num:56},
+    {...shared, id:17, virtualId:902, virtualNumber:"2", h2:"2.00", page_num:58},
+  ], "sharh-hisn");
+  source.introductions = [{id:75, h2:1, title_en:"Preface", intro:"المقدمة"}];
+  source.headings = [
+    {bookId:8, level:1, h1:1, title_en:"Waking and dressing"},
+    {bookId:8, level:2, h1:1, h2:1, title_en:"Waking up"},
+    {bookId:8, level:2, h1:1, h2:2, title_en:"Getting dressed"},
+  ];
+  source.parents = [{id:11,bookId:2,name_en:"Sahih Muslim",body:"حديث"}];
+  const json = await get("json");
+  assert.match(source.entriesSql, /hdith_virtual_sharh_links/);
+  assert.match(source.entriesSql, /v\.hadithId=e\.parentId/);
+  assert.match(source.entriesSql, /ORDER BY src\.ordinal,src\.id,t\.h1/);
+  const href = "/sharh/sharh-hisn/muslim:10a";
+  const entries = JSON.parse(json.data.toString()).entries;
+  assert.deepEqual(entries.map((r: Row) => [r.id,r.virtualNumber,r.href]), [[33,"1",href],[17,"2",href]]);
+  const first = await epub();
+  assert.deepEqual(source.headingBooks, [8]);
+  assert.deepEqual(first.nav("nav a").map((_, el) => first.nav(el).text()).get(),
+    ["Book details", "Introduction", "1. Preface", "Waking and dressing", "Waking up", "Getting dressed"]);
+  const $ = first.chapter(2);
+  assert.equal($("#hadith-33").attr("data-page"), "56");
+  assert.equal($("#hadith-33 h2 a").attr("href"), "https://hadithunlocked.com" + href);
+  assert.equal($('[data-parent="Sahih Muslim"] .epub-source').length, 2);
+  source.revisions.set(8, 2);
+  source.headings[1].title_en = "Updated heading";
+  const changed = await epub();
+  assert.notEqual(changed.digest, first.digest);
+  assert.match(changed.nav("nav").text(), /Updated heading/);
+  assert.equal((await get("json")).inode, json.inode);
+});
+
 test("sharh quotes only linked parents, batches lookups and tracks changes to the quoted text", async t => {
-  const shared = {sourceBookId:2, h1:"1.00", parentId:11, text:"شرح", text_en:"Explanation"};
+  const shared = {sourceBookId:2, sourceAlias:"muslim", h1:"1.00", h2:1, parentId:11, text:"شرح", text_en:"Explanation"};
   const {source, get, epub} = await fixture(t, "sharh", [
     {...shared,kind:"heading",id:1},
     {...shared,kind:"hadith",id:1,num:"10a",page_num:30,text:null},
-    {...shared,kind:"hadith",id:2,num:"11",parentId:12},
+    {...shared,kind:"hadith",id:2,num:"11",parentId:12,h3:1},
     {...shared,kind:"hadith",id:3,num:"12",parentId:13},
   ]);
   source.headings = [
@@ -436,7 +494,7 @@ test("sharh quotes only linked parents, batches lookups and tracks changes to th
   ];
   source.parents = [
     {id:11,bookId:2,name_en:"Sahih Muslim",body_en:"Report[^1]",footnote_en:"[^1]: Note",body:"حديث"},
-    {id:12,bookId:2,h2:1,h3:1,name_en:"Sahih Muslim",body_en:"Next"},
+    {id:12,bookId:2,name_en:"Sahih Muslim",body_en:"Next"},
     {id:13,bookId:8,name_en:"Other book",body_en:"Wrong report"},
   ];
   const first = await epub();
@@ -446,6 +504,8 @@ test("sharh quotes only linked parents, batches lookups and tracks changes to th
   assert.equal(first.nav("[data-level='2']").attr("href"), "1.xhtml#heading-1");
   assert.equal(first.nav("[data-level='3']").attr("href"), "1.xhtml#hadith-2");
   assert.equal($("#heading-1 .epub-source").length, 0);
+  assert.equal($("#heading-1 h2 a").attr("href"), "https://hadithunlocked.com/sharh/test-book/heading/1");
+  assert.equal($("#hadith-1 h2 a").attr("href"), "https://hadithunlocked.com/sharh/test-book/muslim:10a");
   assert.equal($("#hadith-1").attr("data-page"), "30");
   assert.equal($("#hadith-1").attr("data-parent"), "Sahih Muslim");
   assert.match($("#hadith-1 .epub-source").text(), /حديث/);

@@ -1,8 +1,17 @@
+export function headingAtLine(rows: NodeListOf<HTMLElement>, line: number) {
+  let current = rows[0];
+  for (const row of rows) {
+    if (row.getBoundingClientRect().top > line) break;
+    current = row;
+  }
+  return current;
+}
+
 // Read positions once per animation frame so the rail follows both wheel scrolling and anchor jumps.
 export function trackVisibleHeading(
   headings: () => NodeListOf<HTMLElement> | undefined,
   select: (heading: HTMLElement) => void,
-  readingLine: () => number,
+  readingLine: (first: HTMLElement) => number,
   content?: HTMLElement,
 ) {
   let frame = 0;
@@ -10,13 +19,7 @@ export function trackVisibleHeading(
     frame = 0;
     const rows = headings();
     if (!rows?.length) return;
-    const line = readingLine();
-    let current = rows[0];
-    for (const row of rows) {
-      if (row.getBoundingClientRect().top > line) break;
-      current = row;
-    }
-    select(current);
+    select(headingAtLine(rows, readingLine(rows[0])));
   }
   function schedule() {
     if (!frame) frame = requestAnimationFrame(update);

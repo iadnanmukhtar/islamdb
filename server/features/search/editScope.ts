@@ -1,5 +1,5 @@
 import { rows } from "../../db.js";
-import { sources } from "./sources.js";
+import { authoredIntroduction, sources } from "./sources.js";
 
 export type EditScope = Record<
   | "record"
@@ -117,6 +117,11 @@ export async function editScope(
         ["virtual", "hadiths_virtual"],
       ] as const)
         await collect(key, `SELECT id FROM ${t} WHERE ${where}`, args);
+      // Publishing or clearing a chapter-zero article renumbers the following
+      // article URLs. Structural edits already include this entire chapter.
+      if (!structural && Number(h.level) === 2 && Number(h.h1) === 0)
+        await collect("intro", `SELECT t.id FROM toc t WHERE t.bookId=? AND ${authoredIntroduction}
+          AND (t.h2,t.ordinal,t.id)>(?,?,?)`, [h.bookId,h.h2,h.ordinal,h.id]);
       if (Number(h.bookId) === 0)
         await collect(
           "commentary",

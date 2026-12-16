@@ -1,3 +1,6 @@
+import { IntroductionLink, IntroductionOutline, matchingArticles } from "../reader/introduction-outline";
+import { normalizeContentFilter, type OutlineKey } from "../reader/book-outline-row";
+import { trackVisibleHeading } from "../../shared/track-visible-heading";
 import { BookContentsTabs } from "../reader/book-contents-tabs";
 import { readerResource } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
@@ -16,24 +19,11 @@ const keys = Object.keys(modes) as Mode[];
 export type TocView = {
   mode: Mode;
   filter: string;
-  expanded: number[];
-  collapsedMatches: number[];
+  expanded: OutlineKey[];
+  collapsedMatches: OutlineKey[];
 };
 
-export function normalizeContentFilter(value: string) {
-	return (value || '')
-		.toString()
-		.normalize('NFKD')
-		.toLocaleLowerCase()
-		.replace(/[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed\u0640]/gu, '')
-		.replace(/\p{M}/gu, '')
-		.replace(/[أإآٱ]/gu, 'ا')
-		.replace(/ى/gu, 'ي')
-		.replace(/[ʿʾʻʼ'’`]/gu, '')
-		.replace(/[^\p{L}\p{N}]+/gu, ' ')
-		.replace(/\s+/g, ' ')
-		.trim();
-}
+export { normalizeContentFilter };
 
 function truncate(text: string, limit: number) {
   return text?.length > limit ? text.slice(0, limit) + "…" : text;
@@ -82,11 +72,11 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
     return passageHref(n, start || 1, 1);
   }
   const [filter, setFilter] = createSignal("");
-  const [expanded, setExpanded] = createSignal(new Set<number>());
-  const [collapsedMatches, setCollapsedMatches] = createSignal(new Set<number>());
+  const [expanded, setExpanded] = createSignal(new Set<OutlineKey>());
+  const [collapsedMatches, setCollapsedMatches] = createSignal(new Set<OutlineKey>());
   function changeFilter(value: string) {
     setFilter(value);
-    setCollapsedMatches(new Set<number>());
+    setCollapsedMatches(new Set<OutlineKey>());
   }
   const needle = () => normalizeContentFilter(filter());
   const rows = createMemo(() => {
@@ -123,50 +113,26 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
   const matchingPassages = (r: Row) => headingMatches(r) ? r.passages : r.passages.filter((s: Row) =>
     normalizeContentFilter([s.title_en, s.title, "P" + s.section + (s.subsection ? "." + s.subsection : ""), r.n + ":" + s.start + "-" + s.end].join(" ")).includes(needle()));
   const visible = createMemo<Row[]>(() => rows().filter((r: Row) => headingMatches(r) || matchingPassages(r).length));
-  const intros = () => mode() === "surahs" ? (work?.introductions || []).filter((r: Row) =>
-    normalizeContentFilter(["Ci", r.title_en || "Introduction by the author", r.title || "مقدمة المؤلف"].join(" ")).includes(needle())) : [];
-  const introHref = (r: Row) => base + "/introduction" + (work!.introductions.length > 1 ? "#article-" + r.h2 : "");
-  const [current, setCurrent] = createSignal(1);
+  const intros = () => mode() === "surahs" ? matchingArticles(work?.introductions, needle()) : [];
+  const [current, setCurrent] = createSignal<string>();
   createEffect(() => {
-    if (!enabled() || !visible().length) return;
+    if (!enabled() || (!visible().length && !intros().length)) return;
     const table = document.getElementById("toc-" + mode());
     if (!table) return;
-    let frame = 0;
-    let lastChapter: number | undefined;
-    const update = () => {
-      frame = 0;
-      const headings = Array.from(table.querySelectorAll<HTMLElement>("[data-chapter]"));
-      const focus = Math.max(96, window.innerHeight * .28);
-      let selected = headings[0];
-      for (const heading of headings) {
-        if (heading.getBoundingClientRect().top > focus) break;
-        selected = heading;
-      }
-      if (!selected) return;
-      const chapter = Number(selected.dataset.chapter);
-      if (chapter === lastChapter) return;
-      setCurrent(chapter);
-      lastChapter = chapter;
-
-    };
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
-    schedule();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    onCleanup(() => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-    });
+    onCleanup(trackVisibleHeading(
+      () => table.querySelectorAll<HTMLElement>("[data-chapter]"),
+      row => setCurrent(row.dataset.chapter),
+      () => Math.max(96, window.innerHeight * .28),
+      table,
+    ));
   });
   const search = () => (
     <FilterSearch label={"Search " + mode()}
       placeholder={"Search " + mode()} value={filter()} onChange={changeFilter} />
   );
-  const open = (r: Row) => needle()
-    ? matchingPassages(r).length > 0 && !collapsedMatches().has(r.n)
-    : expanded().has(r.n);
-  function toggle(n: number) {
+  const isOpen = (n: OutlineKey) => needle() ? !collapsedMatches().has(n) : expanded().has(n);
+  const open = (r: Row) => isOpen(r.n) && (!needle() || matchingPassages(r).length > 0);
+  function toggle(n: OutlineKey) {
     const filtered = !!needle();
     const next = new Set(filtered ? collapsedMatches() : expanded());
     if (next.has(n)) next.delete(n); else next.add(n);
@@ -195,10 +161,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
         <h2 class="ux-section-title">{modes[mode()]}</h2>
         <Show when={!work}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
         <table class="table ux-toc-table" id={"toc-" + mode()}><tbody>
-          <For each={intros()}>{(r: Row) => <tr class="chapter">
-            <td>Ci</td><td><InlineText kind="heading" id={r.id} field="title_en"><a href={introHref(r)}>{r.title_en || "Introduction by the author"}</a></InlineText> <ContentEditor kind="heading" id={r.id} label="introduction"/></td>
-            <td lang="ar" dir="rtl"><InlineText kind="heading" id={r.id} field="title"><a href={introHref(r)}>{r.title || "مقدمة المؤلف"}</a></InlineText></td>
-          </tr>}</For>
+          <IntroductionOutline compact base={base} items={intros()} open={isOpen("introduction")} toggle={() => toggle("introduction")} />
           <For each={visible()}>{r => <>
             <tr class="chapter" data-chapter={r.n}>
               <td><Show when={mode() === "surahs"} fallback={<a href={r.href}>{r.label}</a>}>
@@ -235,9 +198,9 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
     </>,
     Rail: () => <BookHeadingRail class={"quran-toc-rail col-lg-3" + (work ? "" : " book-rail d-none d-lg-block")} contents label="Book contents" listClass={work ? undefined : "ux-menu-list d-block"}
       title="Book contents" header={search()}>
-      <For each={intros()}>{(r: Row) => <a href={introHref(r)}>{r.title_en || r.title || "Introduction by the author"}</a>}</For>
+      <IntroductionLink base={base} items={intros()} active={current()} />
       <For each={visible()}>{r =>
-        <a href={r.href} aria-current={current() === r.n ? "location" : undefined}>{work && mode() === "surahs" ? r.n : r.label}{mode() === "surahs" && " " + r.links[0].title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span></a>
+        <a href={r.href} aria-current={current() === String(r.n) ? "location" : undefined}>{work && mode() === "surahs" ? r.n : r.label}{mode() === "surahs" && " " + r.links[0].title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span></a>
       }</For>
     </BookHeadingRail>
   };

@@ -22,7 +22,7 @@ import { AyahStudy, AyahDialog, ayahAudioUrl } from "../quran/ayah-study";
 import { devicePreferences } from "../settings/preferences";
 import { QuranShare } from "../quran/quran-share";
 import { MushafReader } from "../quran/mushaf-reader";
-import { BookIntroduction } from "../hadith/hadith-contents";
+import { BookIntroduction } from "./book-introduction";
 import { HadithToc, HadithDetail, HadithChapter } from "../hadith/hadith-pages";
 import { PassageField, PassageText } from "./passage-text";
 import {
@@ -294,7 +294,7 @@ export function Reader() {
     const turn = (e: KeyboardEvent) => {
       const direction = pageTurnDirection(e);
       if (!direction) return;
-      if (document.querySelector(".chapter-stream")) {
+      if (document.querySelector(".chapter-stream, .book-introduction")) {
         e.preventDefault();
         document
           .querySelector<HTMLButtonElement>(
@@ -472,9 +472,9 @@ export function Reader() {
         when={
           (book()?.type === "hadith" || book()?.type === "sirah" ||
             book() && result()?.pageUrl === path() + loc.search &&
-              (data().tafsirIntroduction || (book()?.type === "sharh" && path().endsWith("/introduction")) || /^\/quran\/[^/]+\/introduction$/.test(path()))) &&
+              (data().articleTitles || data().tafsirIntroduction || (book()?.type === "sharh" && path().endsWith("/introduction")) || /^\/quran\/[^/]+\/introduction$/.test(path()))) &&
           !study() &&
-          (selected() || data().heading || data().headings || path().endsWith("/introduction"))
+          (selected() || data().heading || data().headings || data().articleTitles || path().endsWith("/introduction"))
         }
         fallback={
           <Show
@@ -864,7 +864,7 @@ export function Reader() {
           fallback={
             <Show
               when={data().heading || data().readingPage || (path().endsWith("/introduction") && book()?.type === "hadith")}
-              fallback={<Show when={path().endsWith("/introduction")} fallback={<HadithToc data={data()} />}><BookIntroduction data={data()}/></Show>}
+              fallback={<Show when={data().articleTitles || path().endsWith("/introduction")} fallback={<HadithToc data={data()} />}><BookIntroduction data={data()}/></Show>}
             >
               <HadithChapter data={data().readingPage || data()} focusNumber={data().readingPage && String(selected().num)} sectionUrl={data().readingPageUrl} url={result()?.pageUrl || path() + loc.search} />
             </Show>

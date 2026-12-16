@@ -42,7 +42,7 @@ test("Easy Tajwid opens its introduction as a book article before the first less
   const reader = page.locator("main.book-introduction");
   await expect(reader.getByLabel("Breadcrumb").getByRole("link")).toHaveAttribute("href", book);
   const article = reader.locator("article");
-  await expect(article.getByRole("heading", { name: "Introduction", exact: true })).toBeVisible();
+  await expect(article.getByRole("heading", { name: "1. Introduction", exact: true })).toBeVisible();
   await expect(article.getByRole("heading", { name: "A Different Approach to Learning Tajwīd" })).toBeVisible();
   await expect(article).toContainText("All praise is due to Allah");
   await expect(article).toContainText("Adnan Mukhtar");
@@ -76,7 +76,8 @@ for (const width of [390, 1440]) {
     await expect(page.getByRole("link", { name: "Start reading" })).toHaveAttribute("href", book + "/quran:114:1");
     await expect(page.locator("#toc-tab-surahs")).toHaveAttribute("aria-selected", "true");
     await expect(page.locator("#toc-surahs tr").first().getByText("Introduction", { exact: true })).toHaveAttribute("href", introduction);
-    await expect(page.locator("#toc-surahs tr[data-chapter]")).toHaveCount(chapters.length);
+    await expect(page.locator('#toc-surahs tr[data-chapter="introduction"]')).toHaveCount(1);
+    await expect(page.locator('#toc-surahs tr[data-chapter]:not([data-chapter="introduction"])')).toHaveCount(chapters.length);
     expect(await hrefs("#toc-surahs .quran-juz-surah-link a")).toEqual(links);
     expect(await hrefs(".quran-toc-rail nav a")).toEqual([introduction, ...links]);
     await page.getByRole("button", { name: "Show sections for Surah 114" }).click();

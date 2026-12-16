@@ -1,5 +1,5 @@
 import tafsirModule from "./services/Tafsir.js";
-import commentaryHeadings from "./services/CommentaryHeadings.js";
+import { introductionTitles } from "../library/introductions.js";
 import { HttpError } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 import { cachedReader } from "../../http/readerCache.js";
@@ -15,12 +15,7 @@ export async function resolveReaderTafsir(alias: string) {
 }
 
 export function tafsirArticles(bookId: number) {
-  return cachedReader(["tafsir-introductions", bookId], async () =>
-    (await commentaryHeadings.introductionArticles(bookId))
-      .filter(row => row.intro?.trim() || row.intro_en?.trim())
-      .map(row => ({ id: row.id, h2: Number(row.h2), title: row.title, title_en: row.title_en })),
-    "introduction-membership-v3",
-  );
+  return cachedReader(["tafsir-introductions", bookId], () => introductionTitles(bookId), "introduction-membership-v4");
 }
 
 export function tafsirRanges(work: Work) {

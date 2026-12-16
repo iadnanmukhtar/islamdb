@@ -1,3 +1,4 @@
+import { bookPath } from "../../../shared/book-path.js";
 import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
@@ -10,8 +11,8 @@ import { writeBookEpub } from "./bookEpub.js";
 import { epubContent, usesQuran } from "./epub-sources.js";
 
 type Format = "json" | "epub";
-type Manifest = {digest: string; revision: string; sources: number[]; sourceRevision: string};
-const epubEdition = "reader9";
+type Manifest = {digest: string; revision: string; sources: number[]; sourceRevision: string; headingBooks?: number[]};
+const epubEdition = "reader10";
 const cache = () => join(settings.publication.stateDir, "cache", "book-downloads", "v1");
 const pending = new Map<string, Promise<void>>();
 let queue = Promise.resolve();
@@ -42,18 +43,26 @@ function cachePath(dir: string, digest: string, edition: string) {
 async function writeJson(conn: PoolConnection, book: ExportBook, dir: string, temp: string) {
   const hash = createHash("sha256");
   const sources = new Set<number>();
+  const headingBooks = new Set<number>();
   const {revision, virtual, surah_dir, introductions, ...metadata} = book;
   function chunk(text: string) {
     hash.update(text);
     return text;
   }
   async function* document() {
-    const articles = introductions?.length ? ',"introductions":' + JSON.stringify(introductions) : "";
-    yield chunk('{"book":' + JSON.stringify(metadata) + articles + ',"entries":[\n');
+    const chapter = introductions?.length ? {
+      introductionChapter: {level:1, h1:0, title:"المقدمة", title_en:"Introduction",
+        href:bookPath(book.type, book.alias) + "/introduction",
+        sections:introductions.map(article => article.id)},
+      introductions,
+    } : {};
+    const header = JSON.stringify({book:metadata, ...chapter});
+    yield chunk(header.slice(0, -1) + ',"entries":[\n');
     let first = true;
     for await (const row of exportEntries(conn, book)) {
       const entry = JSON.stringify(row);
       if (row.sourceBookId != null) sources.add(Number(row.sourceBookId));
+      if (book.type === "sharh") headingBooks.add(Number(row.virtualBookId ?? row.sourceBookId));
       yield chunk((first ? "" : ",\n") + "  " + entry);
       first = false;
     }
@@ -67,8 +76,11 @@ async function writeJson(conn: PoolConnection, book: ExportBook, dir: string, te
     if (!missing(error)) throw error;
     await rename(temp, json);
   }
+  // A virtual collection can change headings independently of the quoted books.
+  for (const id of headingBooks) sources.add(id);
   const ids = [...sources];
-  return {digest, revision, sources:ids, sourceRevision:await sourceRevisions(conn, ids)};
+  return {digest, revision, sources:ids, sourceRevision:await sourceRevisions(conn, ids),
+    headingBooks:headingBooks.size ? [...headingBooks] : undefined};
 }
 
 async function generate(alias: string, format: Format) {
@@ -104,13 +116,13 @@ async function generate(alias: string, format: Format) {
       epub = cachePath(dir, await epubDigest(conn, book, saved), epubEdition);
       try { await stat(epub); } catch (error) {
         if (!missing(error)) throw error;
-        const {metadata, headings, parentAliases, sources} = await epubContent(conn, book, saved.sources);
+        const {metadata, headings, sources} = await epubContent(conn, book, saved.headingBooks ?? saved.sources);
         // Only sharh needs further database reads during rendering.
         if (!sources.parents) {
           await conn.commit();
           transaction = false;
         }
-        await writeBookEpub(temp, cachePath(dir, saved.digest, "json"), metadata, headings, parentAliases, sources);
+        await writeBookEpub(temp, cachePath(dir, saved.digest, "json"), metadata, headings, sources);
         await rename(temp, epub);
       }
     }

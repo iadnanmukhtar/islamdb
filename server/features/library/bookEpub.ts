@@ -4,7 +4,6 @@ import { setImmediate as yieldToReaders } from "node:timers/promises";
 import { Readable } from "node:stream";
 import { finished, pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
-import { bookPath } from "../../../shared/book-path.js";
 import { inlineArabicHtml } from "../../../shared/markdown-inline-arabic.js";
 import { readerLink } from "../../../shared/reader-host.js";
 import { addEpubFonts } from "./epub-fonts.js";
@@ -20,7 +19,7 @@ function page(title: string, body: string) {
 }
 
 export async function writeBookEpub(path: string, json: string, book: ExportBook,
-  headings = new Map<string,string>(), parentAliases = new Map<number,string>(), sources?: EpubSources) {
+  headings = new Map<string,string>(), sources?: EpubSources) {
   const zip = new ZipFile();
   const output = createWriteStream(path, {flags:"wx"});
   const written = pipeline(zip.outputStream, output);
@@ -61,15 +60,14 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
     add("mimetype", "application/epub+zip", false);
     add("META-INF/container.xml", '<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
     const fontManifest = await addEpubFonts(zip);
-    // Each introduction is independently addressable, without a verse or an entry number.
-    const introductions = book.introductions ?? [];
-    for (const article of introductions) {
+    const introduction = new EpubChapter("introduction", "Introduction");
+    if (book.introductions?.length) chapters.push(introduction);
+    for (const article of book.introductions ?? []) {
       const group = "intro-" + article.id;
       ids.push(group);
-      const label = article.title_en || article.title || "Introduction";
-      chapters.push(new EpubChapter(group, label));
-      const fragment = introductions.length > 1 ? "#article-" + Number(article.h2) : "";
-      const href = publicUrl(bookPath(book.type, book.alias) + "/introduction" + fragment);
+      const label = article.h2 + ". " + (article.title_en || article.title || "Introduction");
+      introduction.addArticle(article.h2, label, nextFile() + "#" + group);
+      const href = publicUrl(article.href);
       chunk = renderEntry({body:article.intro, body_en:article.intro_en},
         {id:group, type:book.type, ref:"", href, reference:label, languages});
       await flush();
@@ -78,7 +76,7 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
     for await (const {rows, parent, passage} of epubGroups(lines, book.type, sources)) {
       const r = rows[0], last = rows[rows.length - 1];
       const chapter = r.surah ?? r.h1;
-      const key = epubChapterKey(chapter, book.type === "sharh" ? r.sourceBookId : undefined);
+      const key = epubChapterKey(chapter, book.type === "sharh" ? r.virtualBookId ?? r.sourceBookId : undefined);
       const range = r.surah ? quranRange(r.surah, r.ayahFrom, last.ayahTo) : undefined;
       const ref = range?.ref ?? String(r.num || r.parentId || r.id);
       let current = chapters.at(-1);
@@ -101,8 +99,7 @@ export async function writeBookEpub(path: string, json: string, book: ExportBook
       let path = "/" + alias + ":" + encodeURIComponent(ref);
       if (book.type === "tafsir") path = tafsir.passageUrl({alias:book.alias} as Parameters<typeof tafsir.passageUrl>[0], r.surah, r.ayahFrom, r.ayahTo);
       if (translation) path = passage ? "/quran/" + alias + "/" + r.surah + "/" + passage.number : ayahPath(r.surah, r.ayahFrom);
-      if (book.type === "sharh") path = r.kind === "heading" ? "/sharh/" + alias + "/heading/" + r.id :
-        "/" + encodeURIComponent(parentAliases.get(Number(r.sourceBookId))!) + ":" + encodeURIComponent(ref);
+      if (book.type === "sharh") path = r.href;
       const reference = title + " " + ref;
       const href = publicUrl(path);
       const opening = range?.from === 1 && openedSurah !== Number(r.surah);
