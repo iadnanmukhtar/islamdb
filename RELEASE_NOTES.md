@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Virtual hadith notes
+
+- Removed printed page and report numbers from 1,268 Al-Adhkar notes and 1,148 Yawm al-Laylah notes. Preserved commentary, repeated-number labels and parallel narration notes. Verified all 2,418 records against the expected notes, unchanged English notes, Arabic report text and linked hadith IDs after saving.
+
+- Hadith detail pages now show Arabic and English virtual collection notes in the same navy as chapter and section pages, at the standard hadith footnote size with a 12px top margin. English notes use the standard 14px size. Nested citations stay grey. Verified on Riyad al-Salihin 77 and Hisn 190 in local Chrome at 1280px and 390px by inspecting the rendered notes and comparing computed margins, sizes and colors.
+
 ### Arabic honorifics
 
 - Shortened 1,611 honorifics in 58 Arabic articles, 199 book notes and 384 commentary passages across seven recent imports. Preserved examples that teach the wording of a blessing. Compared all 641 records with the planned replacements, checked hadith links and reader snapshots, and confirmed ﷺ and ؓ on the live Sharḥ Ḥiṣn page for Abu Dawud 30.

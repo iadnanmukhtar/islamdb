@@ -53,3 +53,5 @@
 
 .hadith-virtual-reference { color: var(--ink); }
 .hadith-virtual-reference + a { text-decoration: underline; }
+.hadith-record .hadith-virtual-note { color: #004a9f; }
+.hadith-reading-record footer.hadith-virtual-note { margin-block-start: 12px; }

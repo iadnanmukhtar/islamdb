@@ -64,6 +64,12 @@ export function HadithCard(p: {
     const sourceReference = () => (p.chapter || p.full) && r().virtualId && r().sourceAlias
       ? r().sourceAlias + ":" + r().num
       : undefined;
+    const virtualNote = () => (
+      <InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>
+        <PassageField row={r()} field={"note"+suffix} preserveLines={p.chapter}
+          prefix={p.chapter ? `virtual-${r().virtualId}-${lang}-note` : "note-" + (r().virtualId || r().id) + lang} />
+      </InlineText>
+    );
     const sourceNote = () => r()["footnote" + suffix];
     const plainChapterNote = () => p.chapter && !historyBook() && sourceNote()?.trim()
       && !/\[\^|\^\[/.test(sourceNote());
@@ -134,15 +140,13 @@ export function HadithCard(p: {
             </InlineText>
           </footer>
         </Show>
-        <Show when={p.chapter} fallback={<InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>
-          <PassageField row={r()} field={"note"+suffix} prefix={"note-" + (r().virtualId || r().id) + lang} />
-        </InlineText>}>
+        <Show when={p.chapter} fallback={
+          <Show when={p.full && !p.embedded && r().virtualId && r()["note" + suffix]?.trim()} fallback={virtualNote()}>
+            <footer class="footnote hadith-virtual-note" lang={lang} title="Ḥadīth Note">{virtualNote()}</footer>
+          </Show>
+        }>
           <Show when={r().virtualId && r()["note" + suffix]?.trim()}>
-            <aside class="chapter-virtual-note" lang={lang} title="Ḥadīth Note">
-              <InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>
-                <PassageField row={r()} field={"note"+suffix} prefix={`virtual-${r().virtualId}-${lang}-note`} preserveLines />
-              </InlineText>
-            </aside>
+            <aside class="hadith-virtual-note" lang={lang} title="Ḥadīth Note">{virtualNote()}</aside>
           </Show>
         </Show>
         <div class="hadith-card-footer">

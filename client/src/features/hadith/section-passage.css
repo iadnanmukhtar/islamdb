@@ -83,12 +83,11 @@
 .chapter-stream .hadith-record .passage-columns > [lang="ar"] { font: 400 calc(1.3rem * var(--chapter-font-scale, 1))/1.58 Kitab, serif; }
 .chapter-stream .hadith-record .passage-columns :is(.prose, .prose p, .hadith-narrator) { font: inherit; }
 .chapter-stream .hadith-record .prose p { margin: 0 0 1rem; text-indent: 2em; }
-.chapter-stream .chapter-virtual-note {
-  color: #004a9f;
+.chapter-stream .hadith-virtual-note {
   font-size: calc(13.5375px * var(--chapter-font-scale, 1));
   line-height: var(--section-body-leading);
 }
-.chapter-stream .chapter-virtual-note[lang="ar"] {
+.chapter-stream .hadith-virtual-note[lang="ar"] {
   font-size: calc(1.15rem * var(--chapter-font-scale, 1));
   line-height: 1.8;
 }
