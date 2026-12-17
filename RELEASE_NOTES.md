@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+### Book descriptions
+
+- Book descriptions use ordinary italics for titles and terms, simplified Arabic transliteration without diacritics, and Arabic terms followed by their English meanings in parentheses. Original Arabic script, honorifics and links are preserved.
+- Backed up all 156 populated descriptions, updated 147 in the shared database, and verified every saved value. Checked 432 italic spans in the revised descriptions and confirmed that numbers, Arabic text and link destinations were unchanged. Compared all 148 public descriptions with the live catalogs and verified italics in Chrome on Bukhari, Shamail, Tafsir Ibn Kathir and Fath al-Bari.
+
 ### The Hadith Index follows original source headings
 
 - The canonical contents, reader and downloads include al-Nasa’i’s al-Sunan al-Kubra and al-Matalib al-Aliyah. A new final chapter, **Merits of lands and cities** (فَضَائِلُ الْبُلْدَانِ), preserves existing chapter numbers. Only visible original hadith collections with their own mapped headings contribute entries. Future imports join as their mappings are applied.
+- Book details now explain in English and Arabic how to compare narrations on one topic and link to all 18 source collections. Replaced the original placeholder in the shared database, refreshed the affected pages and verified the live Index and catalog responses. Confirmed all 36 links in Chrome at 390px and 1200px. The registration SQL preserves subsequent editorial changes.
 - Apply the updated mappings with `npx tsx scripts/check-hadith-toc.ts --apply` during release. The shared canonical revision refreshes reader and download caches.
 - Verified all 5,847 heading IDs and source digests. A read-only query with the proposed mappings returned 115,386 distinct original IDs from 18 books, including all 11,446 and 5,544 reports respectively. TypeScript and 16 index and download tests passed, including a simulated import and virtual-reference exclusion.
 
