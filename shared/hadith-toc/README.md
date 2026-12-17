@@ -1,6 +1,6 @@
 # Canonical hadith table of contents
 
-[Read the hierarchy](outline.md). The alternative index covers the native TOCs of 24 collections. Each source heading has one primary destination. A destination can be a broad subject when the source heading itself is broad. The Arabic and English source labels, original coordinates, and source order are available in the crosswalk.
+[Read the hierarchy](outline.md). The alternative index covers the native TOCs of 25 collections. Each source heading has one primary destination. A destination can be a broad subject when the source heading itself is broad. The Arabic and English source labels, original coordinates, and source order are available in the crosswalk.
 
 Canonical Arabic titles include tashkīl. Arabic source headings govern topic names and assignments. Read a heading with its parent when a short term has several meanings. English titles serve as a secondary aid. Shared subjects have concise editorial Arabic labels, and the surah names in the tafsir branch follow Bukhari’s Arabic TOC, including its use of opening words as titles.
 
@@ -26,7 +26,7 @@ The library API exposes three read-only views.
 
 Lulu Marjan follows Muslim’s canonical assignments by Arabic heading. Shortened titles and repeated labels are resolved using their surrounding headings. Its unqualified باب under صفات المنافقين وأحكامهم inherits the topic of Muslim’s corresponding book.
 
-Riyad, Mishkat, Lulu Marjan, al-Mujtaba min ʿAmal al-Yawm wa-l-Laylah, al-Nawawi’s Adhkar and al-Nasai’s ʿAmal al-Yawm wa-l-Laylah have their own mapped TOCs and are marked virtual in IslamDB. A virtual reference uses its collection’s mapped heading first, then the linked physical hadith’s mapped heading. An entry without either link appears under `unmapped`. In the shadow reader, each exact canonical topic forms one group. A parent’s own reports come first, followed by its descendants in TOC order. Within each group, physical entries retain source order and virtual entries retain virtual-number order.
+Riyad, Mishkat, Lulu Marjan, al-Mujtaba min ʿAmal al-Yawm wa-l-Laylah, al-Nawawi’s Adhkar al-Nasai’s ʿAmal al-Yawm wa-l-Laylah and al-Saati’s topical Musnad Ahmad have their own mapped TOCs and are marked virtual in IslamDB. A virtual reference uses its collection’s mapped heading first, then the linked physical hadith’s mapped heading. An entry without either link appears under `unmapped`. In the shadow reader, each exact canonical topic forms one group. A parent’s own reports come first, followed by its descendants in TOC order. Within each group, physical entries retain source order and virtual entries retain virtual-number order.
 
 Edition-specific findings are stored in the collection’s `books.properties.tocEditionNotes`, keyed by native TOC ID. The headings API and crosswalk include the note and its two source links. Search indexes the note with its local heading. The source Arabic title stays empty when the cited edition has no separate heading.
 
@@ -56,6 +56,6 @@ Update the shared TOC revision when changing assignments or the hierarchy so cac
 
 ## The Hadith Index
 
-Register the virtual book with `server/sql/hadith-index.sql`. Its catalog alias is `index`. The catalog stores the title and description. The reader generates membership from live canonical mappings and lists each original hadith ID once. Only an original's own mapped source heading qualifies it for the index. Virtual references cannot add unmapped originals. New visible, non-virtual hadith collections join automatically when their source mappings are applied. Within each heading, original book ordinal, alias and source reading order determine the sequence. Exports use the same originals.
+Register the virtual book with `server/sql/hadith-index.sql`. Its catalog alias is `index`. The catalog stores the title and description. The reader generates membership from live canonical mappings and lists each original hadith ID once. An original’s own canonical heading takes precedence. For Musnad Ahmad alone, the first mapped reference in the visible `ahmad-topical` collection (by ordinal, then ID) supplies the topic when the original lacks one. Only links to `ahmad` qualify. The topical collection retains every occurrence under its own mapped heading, including entries that refer to `misc`. New visible, non-virtual hadith collections join automatically when their source mappings are applied. Within each heading, original book ordinal, alias and source reading order determine the sequence. Exports use the same originals.
 
 For al-Sunan al-Kubra and al-Matalib al-Aliyah, broad source headings supply the subject where a narrower match is unavailable. Combined surah headings stay under Tafsir. The merits of lands and cities have their own chapter.

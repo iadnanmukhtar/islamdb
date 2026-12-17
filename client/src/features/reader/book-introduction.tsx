@@ -4,7 +4,6 @@ import { trackVisibleHeading } from "../../shared/track-visible-heading";
 import { bookEntity } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
 import { load, type Row } from "../../shared/data";
-import { Icon } from "../../shared/icon";
 import { ActionMenu } from "../admin/action-menu";
 import { ContentEditor } from "../admin/content-editor";
 import { readerResource } from "../admin/reader-refresh";
@@ -18,7 +17,7 @@ import { SourceHeadingRail } from "./source-heading-rail";
 import { BookHeadingMenu, positionHeadingMenu } from "./book-heading-menu";
 import { createReaderLanguage, type ColumnLanguage } from "../hadith/language-columns";
 import { IntroductionColumns } from "./introduction-columns";
-import { headingDigits } from "./book-headings";
+import { BookBreadcrumbs, headingDigits } from "./book-headings";
 import { formatHeadingNumber as number } from "./book-heading-number";
 import { publishBookPagination } from "./book-pagination";
 import { articleHref } from "./introduction-outline";
@@ -64,22 +63,21 @@ export function IntroductionArticles(p: {
   });
   const book = () => p.data.book;
   const base = () => p.url.split("?")[0].split("/introduction")[0];
+  const introduction = createMemo(() => ({ href: base() + "/introduction", en: "Introduction", ar: "المقدمة" }));
   return <>
     <Show when={!p.continuation}>
-      <header class="passage-heading">
-        <h1>
-          <a href={base()}>{book().name_en}</a>
-        </h1>
-        <p lang="ar" dir="rtl">
-          <a href={base()}>{book().title || book().shortName}</a>
-        </p>
+      <h1 class="visually-hidden">{book().name_en} | Introduction</h1>
+      <BookBreadcrumbs book={book()} href={base()} location={introduction()} />
+      <header class="passage-heading passage-section-heading">
+        <For each={["en", "ar"] as const}>{lang => (
+          <div class="chapter-heading-title" lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+            <h2><a href={introduction().href}>{introduction()[lang]}</a></h2>
+          </div>
+        )}</For>
       </header>
-      <nav aria-label="Breadcrumb">
-        <a href={base()}>{book().shortName_en}</a> <Icon name="chevron-right" /> <Show when={p.data.articleTitles} fallback="Introduction"><a href={base() + "/introduction"}>Introduction</a></Show>
-        <Show when={p.data.tafsirIntroduction && !p.data.tafsirIntroduction.navigationSlug}>
-          <a class="ms-3" href={"/notebook?cite=" + encodeURIComponent(p.url.split("?")[0])}>Add to notebook</a>
-        </Show>
-      </nav>
+      <Show when={p.data.tafsirIntroduction && !p.data.tafsirIntroduction.navigationSlug}>
+        <a class="ms-3" href={"/notebook?cite=" + encodeURIComponent(p.url.split("?")[0])}>Add to notebook</a>
+      </Show>
       <ContentEditor kind="book" id={book().id} action="toc.commentaryArticleAdd" actionLabel="Add introduction article" icon="plus"/>
     </Show>
     <For each={p.data.items}>

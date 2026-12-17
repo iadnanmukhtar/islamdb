@@ -10,6 +10,13 @@ for (const [base, count] of [["/hisn/introduction", 2], ["/sharh/sharh-hisn/intr
     await page.goto(base);
     await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
     await page.evaluate(() => document.fonts.ready);
+    const breadcrumbs = page.locator(".chapter-breadcrumbs");
+    for (const [lang, label] of [["en", "Introduction"], ["ar", "المقدمة"]]) {
+      const title = page.locator(`.passage-section-heading .chapter-heading-title[lang="${lang}"] h2 a`).first();
+      await expect(title).toHaveText(label);
+      await expect(title).toHaveAttribute("href", base);
+      await expect(breadcrumbs.locator(`[lang="${lang}"] a`).last()).toHaveAttribute("href", base);
+    }
     const menu = page.getByRole("navigation", {name: "Book navigation"});
     const rail = page.locator("aside.chapter-rail");
     const articles = page.locator("article[data-article-url]");

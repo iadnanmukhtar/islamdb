@@ -47,7 +47,7 @@ async function checkTypography(root: Locator) {
     expect(style.ratio).toBeCloseTo(1.3);
     expect(style.family).toContain("Kitab");
   }
-  expect(styles.slice(0, 5).map((s) => s.weight)).toEqual(["900", "900", "400", "400", "700"]);
+  expect(styles.slice(0, 5).map((s) => s.weight)).toEqual(["700", "700", "400", "400", "700"]);
   expect(styles.slice(5, 7).map((s) => s.style)).toEqual(["italic", "normal"]);
 }
 
@@ -119,6 +119,6 @@ test("the formatting guide uses the shared emphasis and heading weights", async 
   );
   await expect(page.locator(".notebook-format-preview [data-example-heading]").first()).toHaveCSS(
     "font-weight",
-    "900",
+    "700",
   );
 });

@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Topical Musnad Ahmad
+
+- Mapped all 2,735 headings in `ahmad-topical` to 286 canonical topics, adding 14 subjects including Witr, intercession and īlāʾ. The Hadith Index and its downloads now use each linked Musnad Ahmad original once, taking the first mapped topical occurrence when there is no native mapping. The topical book retains repeat references. Also mapped Abu Dawud’s introductory letter so the full mapping import can run. Checked source identities and digests across 25 collections. A read-only MySQL preview returned 10,437 distinct Ahmad originals from 11,514 links and excluded all 1,005 miscellaneous references. Tested filtered chapters, visibility and native mapping precedence.
+
+- Added Arabic vowel marks and concise English titles to all 2,735 headings in `/ahmad-topical`. Preserved the source spelling and left four unclear expressions unvowelled, including a damaged quotation identified in English as Quran 7:172. Verified every saved title against the original Arabic after removing vowel marks, compared both languages across all 2,732 live outline entries and checked all three introduction pages.
+
+### Midnight Markdown headings
+
+- Markdown headings now use the Abu Dawud introduction’s Midnight color (#435876), weight 700 and no underline. Dark backgrounds use a lighter shade, and printed headings keep the dark ink. Inline bold stays at 700. Inspected the introduction in Chrome at 390px and 1280px, checked all six heading levels across shared screen and print styles, and passed seven tests covering Notes, print, Community, Easy Tajwid and the formatting guide.
+
+### Book introduction headers
+
+Book introductions now use the same bilingual breadcrumbs and heading styles as chapters. The book links open the contents, and Introduction and المقدمة link to the full introduction. Verified Sunan Abu Dawud at 390 and 1500 pixels and checked both language links in the Hisn and Sharh Hisn navigation tests.
+
+### أحمد للساعاتي
+
+Readers can browse al-Saati’s 24-volume topical arrangement of Musnad Ahmad in 88 main sections at `/ahmad-topical`. Of 12,519 entries, 11,917 link to Musnad Ahmad and 602 retain the edition’s Arabic while their references remain uncertain. The notes preserve the original wording and label shared commentary. Five entries have no separate footnote in the EPUB. Entries 10 and 13 cite additional narrations in their notes.
+
+Matching ignores honorifics and uses narrator chains, shared footnotes and excerpts within longer reports. The fifth pass added 919 links. For 340 entries with multiple qualifying versions from the same narrator, the reader links to the first in Musnad order. The sixth pass linked 403 more entries using Companion headings and earlier named narrators, excluding embedded metadata from comparisons. Entry 11233 preserves the edition’s wording and al-Saati’s note about the missing negation.
+
+Verified the production catalog, the imported text and notes, and all 12,519 reader references. Backed up and removed 5,239 unused placeholders and their empty default grade rows across the matching passes. Confirmed that all remaining placeholders are linked and match the imported Arabic. Checked fifth-pass links on live entries 250, 276, 301, 1242, 4993 and 6322. Confirmed all 919 fifth-pass search updates and 12,522 indexed documents including three articles. Verified all 403 sixth-pass links, Arabic texts, notes and chapter assignments after saving. Matched all 403 indexed URLs and notes against the database and checked live entries 16, 49, 4010, 5668, 6637, 9903 and 11233.
+
+### Abū Dāwūd’s letter to the people of Makkah
+
+Sunan Abu Dawud now opens with a bilingual introduction containing the letter, its chain of transmission and the source edition. Verified both saved texts against the import, checked all 23 section headings in both languages and confirmed the local contents link and article page.
+
 ### Book contents in edit mode
 
 - Opening a book with edit mode enabled keeps its chapter links visible when the admin session finishes loading. Fixed a shared heading renderer that could trigger a browser `replaceChild` error.

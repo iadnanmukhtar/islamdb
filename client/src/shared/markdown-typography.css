@@ -1,10 +1,17 @@
 /* The displayed tag may sit one level below a page title. Use the
    original Markdown level for screen, editor examples and printed notes. */
 :root {
+  --markdown-heading-light: #435876;
+  --markdown-heading-dark: #e3e6ff;
   --inline-arabic-size: 1.3em;
   --markdown-footnote-scale: .84;
   --markdown-footnote-size: calc(var(--markdown-footnote-scale) * 1em);
   --markdown-leading: 1.58;
+}
+/* Notebook paper can stay light independently of the site theme. */
+@media screen {
+  [data-bs-theme="dark"], [data-note-theme="quiet"] { --markdown-heading-color: var(--markdown-heading-dark); }
+  [data-note-theme]:not([data-note-theme="quiet"], [data-note-theme="note"]) { --markdown-heading-color: var(--markdown-heading-light); }
 }
 @media (max-width: 767.98px) {
   :root { --markdown-leading: 1.55; }
@@ -12,14 +19,11 @@
 
 body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose, .epub-body, .epub-commentary) {
   & :is(h1,h2,h3,h4,h5,h6,[data-example-heading]) {
-    --markdown-bold-weight: 900;
-    font-weight: var(--markdown-bold-weight);
-    color: inherit;
+    color: var(--markdown-heading-color, var(--markdown-heading-light));
     font-family: inherit;
     line-height: 1.35;
     margin-block: .65em .34em;
-    text-decoration: underline 1px var(--note-edge, var(--markdown-heading-underline, #d5d7da));
-    text-underline-offset: .16em;
+    text-decoration: none;
   }
   & > :is(h1,h2,h3,h4,h5,h6,[data-example-heading]):first-child { margin-block-start: 0; }
   & :is(h1:not([data-note-heading-level]), [data-note-heading-level="1"],
@@ -34,7 +38,7 @@ body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose,
         [data-example-heading="5"], .notebook-quote-size-5) { font-size: 1.06em; }
   & :is(h6:not([data-note-heading-level]), [data-note-heading-level="6"],
         [data-example-heading="6"], .notebook-quote-size-6) { font-size: 1em; }
-  & :is(strong,b) { font-weight: var(--markdown-bold-weight, 700); }
+  & :is(h1,h2,h3,h4,h5,h6,[data-example-heading],strong,b) { font-weight: 700; }
 }
 
 /* Paragraph and list spacing in reflowable books belongs to the book layout. */

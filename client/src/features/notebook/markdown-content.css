@@ -179,6 +179,5 @@ main .hadith-sharh-body.content-markdown:lang(en) {
 /* Two or more blank source lines add one deliberate reading pause. */
 :is(.notebook-markdown, .content-markdown) .markdown-spacer { min-height: 1.8em; margin-block: 0; }
 
-[data-bs-theme="dark"] :is(.notebook-markdown, .content-markdown) { --markdown-heading-underline: #565c64; }
 
 .notebook-markdown img.notebook-mermaid { display:block; max-width:100%; height:auto; }

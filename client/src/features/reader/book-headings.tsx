@@ -19,13 +19,18 @@ export const headingLabel = (r: Row) =>
   { 1: "Chapter", 2: "Section", 3: "Subsection" }[Number(r.level)] ||
   "Section";
 
-export function BookBreadcrumbs(p: {book: Row; href: string; canonical?: boolean; headings: Row[]; headingHref: (heading: Row) => string}) {
+type BreadcrumbTrail =
+  | { headings: Row[]; headingHref: (heading: Row) => string; location?: never }
+  | { location: { href: string; en: string; ar: string }; headings?: never; headingHref?: never };
+
+export function BookBreadcrumbs(p: { book: Row; href: string; canonical?: boolean } & BreadcrumbTrail) {
   return <nav class="passage-context chapter-breadcrumbs" aria-label="Reading location">
-    <For each={["en","ar"]}>{lang => <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
+    <For each={["en", "ar"] as const}>{lang => <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
       <a href={p.href} title={lang === "ar" ? p.book.breadcrumbTitle : p.book.name_en}>{lang === "ar" ? p.book.shortName : p.book.shortName_en}{p.canonical && (lang === "ar" ? " · الفهرس الموحّد" : " · Canonical")}</a>
+      <Show when={p.location}>{location => <> &gt; <a href={location().href}>{location()[lang]}</a></>}</Show>
       <For each={p.headings}>{h => {
         const part = () => chapterNumber(h).at(-1)!;
-        return <> &gt; <a href={p.headingHref(h)} title={lang === "ar" ? h.title : h.title_en}>{lang === "ar"
+        return <> &gt; <a href={p.headingHref?.(h)} title={lang === "ar" ? h.title : h.title_en}>{lang === "ar"
           ? (h.level === 1 ? "كتاب " : "باب ") + headingDigits(part())
           : (h.level === 1 ? "Chapter " : h.level === 3 ? "Subsection " : "Section ") + part()}</a></>;
       }}</For>

@@ -746,7 +746,7 @@ test("nested numbers and bullets align without changing Markdown", async ({page}
   expect(await copySource(editor)).toBe(source);
 });
 
-test("Markdown keeps headings black and body emphasis bold in edit and preview", async ({page}) => {
+test("Markdown uses Midnight headings and bold emphasis in edit and preview", async ({page}) => {
   await page.goto("/notebook?title=Weights");
   const editor = page.getByLabel("Live Markdown note");
   await editor.fill("## Historical **accounts**\n\n- **Performed hijrah** to Madinah\n\nTail");
@@ -754,8 +754,10 @@ test("Markdown keeps headings black and body emphasis bold in edit and preview",
   for (const surface of [editor, page.getByLabel("Note preview", {exact:true})]) {
     if (surface !== editor) await page.getByLabel("Save note", {exact:true}).click();
     const heading = surface.locator("h1,h2,h3,h4,h5,h6").first();
-    await expect(heading).toHaveCSS("font-weight", "900");
-    await expect(heading.locator("strong")).toHaveCSS("font-weight", "900");
+    await expect(heading).toHaveCSS("color", "rgb(67, 88, 118)");
+    await expect(heading).toHaveCSS("text-decoration-line", "none");
+    await expect(heading).toHaveCSS("font-weight", "700");
+    await expect(heading.locator("strong")).toHaveCSS("font-weight", "700");
     await expect(surface.locator("strong").filter({hasText:"Performed hijrah"})).toHaveCSS("font-weight", "700");
   }
 });

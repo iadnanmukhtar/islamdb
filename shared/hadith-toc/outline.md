@@ -6,6 +6,10 @@ Faith and the unseen
 
 Faith and its branches
 
+## فَضَائِلُ هَذِهِ الْأُمَّةِ
+
+Merits of this community
+
 ### الْكُفْرُ وَالنِّفَاقُ
 
 Disbelief and hypocrisy
@@ -41,6 +45,14 @@ Tribulations and signs of the Hour
 ## الْبَعْثُ وَالْحَشْرُ وَالْحِسَابُ
 
 Resurrection, gathering and judgment
+
+### الشَّفَاعَةُ
+
+Intercession
+
+### الْكَوْثَرُ وَالْحَوْضُ
+
+Al-Kawthar and the Basin
 
 ## الْجَنَّةُ
 
@@ -225,6 +237,10 @@ Ramadan night prayer
 ### سُجُودُ التِّلَاوَةِ
 
 Prostration during Quran recitation
+
+### صَلَاةُ الْوِتْرِ
+
+Witr prayer
 
 # الزَّكَاةُ وَالصَّدَقَةُ
 
@@ -858,6 +874,22 @@ Renunciation and contentment
 
 Love of Allah and His Messenger ﷺ
 
+### الِاعْتِدَالُ
+
+Moderation
+
+### فَضْلُ الْأَعْمَالِ الصَّالِحَةِ
+
+Merit of righteous deeds
+
+### الْفَقْرُ وَالْغِنَى
+
+Poverty and wealth
+
+### الْكَبَائِرُ وَالْمَعَاصِي
+
+Major sins and disobedience
+
 # الْجِهَادُ وَالسِّيَرُ
 
 Jihad
@@ -961,6 +993,14 @@ Separation by khul‘
 ### الْإِيلَاءُ وَالظِّهَارُ
 
 Ila’ and zihar
+
+### الرَّجْعَةُ
+
+Resuming marriage after revocable divorce
+
+### الْإِيلَاءُ
+
+Oaths of abstinence
 
 ## الْأَوْلَادُ وَالْعِيَالُ
 
@@ -1314,6 +1354,10 @@ Generosity and selflessness
 
 Justice and avoidance of oppression
 
+### اللَّهْوُ وَاللَّعِبُ
+
+Recreation and play
+
 ## الْحُقُوقُ وَالصُّحْبَةُ
 
 Social duties and companionship
@@ -1346,6 +1390,10 @@ Kind treatment of animals
 
 Sneezing, responding to a sneeze and yawning
 
+### الْأَمْرُ بِالْمَعْرُوفِ وَالنَّهْيُ عَنِ الْمُنْكَرِ
+
+Enjoining right and forbidding wrong
+
 ## الْكَلَامُ وَآدَابُهُ
 
 Speech and expression
@@ -1365,6 +1413,10 @@ Names and forms of address
 ### الشِّعْرُ وَالْمُكَاتَبَةُ
 
 Poetry and correspondence
+
+### الْمَدْحُ وَالذَّمُّ
+
+Praise and blame
 
 # قَصَصُ الْأَنْبِيَاءِ وَأَخْبَارُ الْأُمَمِ قَبْلَنَا
 
@@ -1457,6 +1509,10 @@ Yahya
 ## عِيسَى
 
 Isa
+
+## أَخْبَارُ الْأُمَمِ السَّابِقَةِ
+
+Accounts of earlier peoples
 
 # السِّيرَةُ وَالْمَغَازِي
 
