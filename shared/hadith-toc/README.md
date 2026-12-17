@@ -1,6 +1,6 @@
 # Canonical hadith table of contents
 
-[Read the hierarchy](outline.md). The alternative index covers the native TOCs of 22 collections. Each source heading has one primary destination. A destination can be a broad subject when the source heading itself is broad. The Arabic and English source labels, original coordinates, and source order are available in the crosswalk.
+[Read the hierarchy](outline.md). The alternative index covers the native TOCs of 24 collections. Each source heading has one primary destination. A destination can be a broad subject when the source heading itself is broad. The Arabic and English source labels, original coordinates, and source order are available in the crosswalk.
 
 Canonical Arabic titles include tashkīl. Arabic source headings govern topic names and assignments. Read a heading with its parent when a short term has several meanings. English titles serve as a secondary aid. Shared subjects have concise editorial Arabic labels, and the surah names in the tafsir branch follow Bukhari’s Arabic TOC, including its use of opening words as titles.
 
@@ -56,4 +56,6 @@ Update the shared TOC revision when changing assignments or the hierarchy so cac
 
 ## The Hadith Index
 
-Register the virtual book with `server/sql/hadith-index.sql`. Its catalog alias is `index`. The catalog stores the title and description. The reader generates membership from live canonical mappings and lists each original hadith ID once. Its own heading determines its topic when mapped. Otherwise the first mapped reference in virtual book ordinal and reading order supplies the topic. Entries without a linked original are omitted. Within each heading, original book ordinal, alias and source reading order determine the sequence. Exports follow canonical topic order and use the same originals.
+Register the virtual book with `server/sql/hadith-index.sql`. Its catalog alias is `index`. The catalog stores the title and description. The reader generates membership from live canonical mappings and lists each original hadith ID once. Only an original's own mapped source heading qualifies it for the index. Virtual references cannot add unmapped originals. New visible, non-virtual hadith collections join automatically when their source mappings are applied. Within each heading, original book ordinal, alias and source reading order determine the sequence. Exports use the same originals.
+
+For al-Sunan al-Kubra and al-Matalib al-Aliyah, broad source headings supply the subject where a narrower match is unavailable. Combined surah headings stay under Tafsir. The merits of lands and cities have their own chapter.

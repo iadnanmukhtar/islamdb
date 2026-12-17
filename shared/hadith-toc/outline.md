@@ -1565,3 +1565,7 @@ Thursday
 ### يَوْمُ الْجُمُعَةِ
 
 Friday
+
+# فَضَائِلُ الْبُلْدَانِ
+
+Merits of lands and cities

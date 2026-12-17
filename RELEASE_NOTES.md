@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### The Hadith Index follows original source headings
+
+- The canonical contents, reader and downloads include al-Nasa’i’s al-Sunan al-Kubra and al-Matalib al-Aliyah. A new final chapter, **Merits of lands and cities** (فَضَائِلُ الْبُلْدَانِ), preserves existing chapter numbers. Only visible original hadith collections with their own mapped headings contribute entries. Future imports join as their mappings are applied.
+- Apply the updated mappings with `npx tsx scripts/check-hadith-toc.ts --apply` during release. The shared canonical revision refreshes reader and download caches.
+- Verified all 5,847 heading IDs and source digests. A read-only query with the proposed mappings returned 115,386 distinct original IDs from 18 books, including all 11,446 and 5,544 reports respectively. TypeScript and 16 index and download tests passed, including a simulated import and virtual-reference exclusion.
+
 ### Consistent Markdown typography
 
 - Notes, print, Community, tafsir, hadith, commentary, introductions, history and formatting examples now share six heading sizes, even under a page title. Lists, paragraph spacing, quotes, callouts, highlights and tables follow the same styles. Captions use 80% and English footnotes use 84% of the local text size, respecting reader settings. Arabic paragraphs keep the same line spacing in tafsir and sharḥ pages and dialogs.
