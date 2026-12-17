@@ -1,3 +1,4 @@
+import type { NotebookSearch } from "../notebook/note-search";
 import type { MarkdownControls } from "./editor";
 import { noteFootnoteChanges, applyFootnoteChanges } from "../notebook/note-footnotes";
 import { createEffect, on, onCleanup, onMount } from "solid-js";
@@ -22,6 +23,7 @@ export default function LiveMarkdownEditor(p: {
   caret?: NoteCaret;
   paper?: HTMLElement;
   publishing?: boolean;
+  notebook?: NotebookSearch;
   openWiki?: (title: string) => void;
   plainText?: boolean;
   numbered?: boolean;
@@ -409,6 +411,7 @@ export default function LiveMarkdownEditor(p: {
         if (files.length) void attach(files,from,to);
       }} />
       <NoteFindReplace
+        notebook={p.notebook}
         view={() => view}
         body={p.body}
         register={(open) => {

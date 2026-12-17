@@ -69,7 +69,7 @@ async function fixture(t: TestContext, type: string, records: Row[], alias = "te
   async function get(format: "json" | "epub") {
     const {file, digest, edition} = await bookDownload(owner.alias, format);
     try {
-      assert.equal(edition, format === "json" ? "json" : "reader10");
+      assert.equal(edition, format === "json" ? "json" : "reader12");
       return {digest, inode:(await file.stat()).ino, data:await file.readFile()};
     } finally { await file.close(); }
   }
@@ -124,6 +124,11 @@ test("book files survive revalidation, share cold work and follow virtual source
   assert.match($(".epub-body").text(), /One7 and again7/);
   assert.match($(".epub-grade").text(), /Grade/);
   assert.match(chapter, /سلام/);
+  const typography = zip.readAsText("book/typography.css");
+  assert.match(typography, /\.epub-body h1, \.epub-commentary h1 \{ font-size: 1\.55em;/);
+  assert.match(typography, /\.epub-body h6, \.epub-commentary h6 \{ font-size: 1em;/);
+  assert.match(typography, /aside \{ border-top: [^}]*font-size: \.84em;/);
+  assert.match(typography, /\.markdown-inline-arabic \{ font-size: 1\.3em;/);
   assert.match(chapter, /class="quran-ayah" lang="ar">﴿قُلْ/);
   assert.match(chapter, /<em><span class="quran-ayah" lang="ar">هُوَ/);
   assert.ok(zip.getEntry("book/fonts/kitab-base.woff2"));

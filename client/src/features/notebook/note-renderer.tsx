@@ -155,7 +155,7 @@ export function renderNoteFragment(source: string, underTitle = false, sharePref
     const runs: Text[] = [];
     while (walker.nextNode()) {
       const n = walker.currentNode as Text;
-      if (/\p{Script_Extensions=Arabic}/u.test(n.data) && !n.parentElement?.closest(".notebook-arabic,code,pre")) runs.push(n);
+      if (/\p{Script_Extensions=Arabic}/u.test(n.data) && !n.parentElement?.closest(".notebook-arabic,.markdown-inline-arabic,code,pre")) runs.push(n);
     }
     for (const n of runs) {
       const fragment = document.createElement("template");

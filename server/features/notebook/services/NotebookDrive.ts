@@ -563,8 +563,8 @@ async function prepareFrontmatter(body: NoteInput, previous: Partial<Note>) {
     JSON.stringify(Notebook.parseTags(body.tags)) !==
       JSON.stringify(previous.tags || []);
   const editable = { ...body };
-  if (!titleChanged && Object.hasOwn(data.attributes, "title"))
-    editable.title = data.attributes.title;
+  if (!titleChanged)
+    editable.title = Frontmatter.resolveTitle(data.attributes, body.title, previous.title);
   if (!tagsChanged && Object.hasOwn(data.attributes, "tags"))
     editable.tags = data.attributes.tags;
   let note = validate(editable, previous);

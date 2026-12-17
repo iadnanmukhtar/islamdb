@@ -65,7 +65,7 @@ export function html(value: string, article = false, privateNote = false, underT
       },
       // Saved previews from the previous renderer wrap Arabic runs in inline code.
       code: (tagName, attribs) => attribs.class === "notebook-arabic"
-        ? {tagName: "span", attribs: {dir: "auto"}}
+        ? {tagName: "span", attribs: {class: "markdown-inline-arabic", lang: "ar", dir: "rtl"}}
         : {tagName, attribs},
       ...(prefix && {"*": (tagName: string, attribs: Record<string,string>) => {
         // Locally generated anchors can recur in a feed, a print dialog, or
@@ -78,7 +78,7 @@ export function html(value: string, article = false, privateNote = false, underT
       }}),
       ...(article && {input: sanitize.simpleTransform("input", {disabled:"disabled"})}),
       ...(underTitle && /<h1(?:\s|>)/i.test(value) ? Object.fromEntries(
-        [1,2,3,4,5].map(level => ["h"+level, sanitize.simpleTransform("h"+(level+1),privateNote ? {"data-note-heading-level":String(level)} : {})]),
+        [1,2,3,4,5].map(level => ["h"+level, sanitize.simpleTransform("h"+(level+1),{"data-note-heading-level":String(level)})]),
       ) : {}),
       img: (tagName, attribs) => {
         const attrs = {...attribs, loading: "lazy"};
@@ -96,7 +96,7 @@ export function html(value: string, article = false, privateNote = false, underT
         em: [{ name: "class", values: ["source-prophetic-speech"] }],
         i: [{ name: "class", values: ["source-italic"] }],
       }),
-      ...(privateNote && Object.fromEntries(["h2","h3","h4","h5","h6"].map(tag => [tag,["data-note-heading-level"]]))),
+      ...(underTitle && Object.fromEntries(["h2","h3","h4","h5","h6"].map(tag => [tag,["data-note-heading-level"]]))),
       ...(privateNote && {button:["type","aria-label","title","data-notebook-reference"], span:["data-notebook-overline"]}),
       ...(article && {
         input: ["type","disabled","checked"], td: ["colspan","rowspan"], th: ["colspan","rowspan","scope"],
@@ -117,7 +117,7 @@ export const sourceMarkdown = new Marked({
     },
     text(token) {
       if (("tokens" in token && token.tokens) || !/\p{Script_Extensions=Arabic}/u.test(token.text)) return false;
-      return Renderer.prototype.text.call(this, token).replace(arabicRuns, '<span lang="ar">$&</span>');
+      return inlineArabicHtml(Renderer.prototype.text.call(this, token), value => value);
     },
     em({ raw, tokens }) {
       const tag = raw.startsWith("_") ? "i" : "em";

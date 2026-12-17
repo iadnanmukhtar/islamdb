@@ -1,6 +1,6 @@
 .notebook-live-editor .cm-editor { font:inherit; font-size:calc(var(--ux-body-size,1rem) * var(--notebook-scale)); min-height:35vh; }
 .notebook-live-editor .cm-editor.cm-focused { outline:none; }
-.notebook-live-editor .cm-scroller { font:inherit; overflow:visible; line-height:1.58; }
+.notebook-live-editor .cm-scroller { font:inherit; overflow:visible; line-height:var(--markdown-leading); }
 .notebook-live-editor .cm-content { caret-color:var(--note-ink); min-width:0; }
 .notebook-live-editor .cm-line { unicode-bidi:plaintext; text-align:start; }
 .notebook-live-editor .cm-line[dir="rtl"] { unicode-bidi:isolate; text-align:right; }
@@ -44,7 +44,7 @@
   grid-template-columns:minmax(1.5em,max-content) minmax(0,1fr);
   align-items:baseline;
   column-gap:.4em;
-  font-size:calc(var(--reader-note-size) * var(--shared-note-scale,1));
+  font-size:var(--markdown-footnote-size);
   line-height:1.5;
 }
 .notebook-live-editor .community-edit-footnote:has(> .community-footnote-body > :first-child:dir(rtl)) { direction:rtl; }
@@ -64,3 +64,20 @@
 .publishing-markdown .cm-placeholder [data-placeholder]::before { content:attr(data-placeholder); }
 .inline-source-surface .cm-editor { min-height:1lh; }
 .inline-source-surface .cm-content { outline:none; }
+
+.notebook-find-all { justify-self:end; }
+.notebook-find-all + .notebook-find-status { grid-column:1/-1; text-align:start; }
+.notebook-find-all + .notebook-find-status:empty { display:none; }
+.notebook-search-content { display:flex; flex-direction:column; max-height:calc(90dvh - 6rem); }
+.notebook-search-content .ux-view-selector { align-self:flex-start; }
+.notebook-find-results { min-height:4rem; overflow-y:auto; overscroll-behavior:contain; max-height:14rem; margin-top:.5rem; }
+.notebook-find-results button {
+  width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:.5rem;
+  background:transparent; border:0; border-top:1px solid var(--note-edge); color:inherit;
+  border-radius:0; padding:.45rem .25rem; text-align:start; font-size:.9rem;
+}
+.notebook-find-results button span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ux-accent); }
+.notebook-find-results button[aria-current=true] span:first-child { font-weight:700; }
+.notebook-find-results button:hover { background:var(--note-edge); }
+.notebook-find-results button small { text-transform:none; letter-spacing:normal; grid-column:1/-1; overflow-wrap:anywhere; }
+.notebook-search-content footer { flex-wrap:wrap; }

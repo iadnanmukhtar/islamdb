@@ -20,17 +20,7 @@
     400 calc(1.3rem * var(--chapter-font-scale, 1))/1.8 Kitab,
     serif;
 }
-.reader-commentary .prose p {
-  font: inherit;
-  margin-block: 0 1rem;
-}
-.reader-commentary .prose :is(h3, h4) {
-  font-family: inherit;
-  font-size: 1.15em;
-}
-.reader-commentary .footnotes {
-  font-size: 0.9em;
-}
+.reader-commentary .prose.arabic p { line-height: inherit; }
 .reader-commentary [id] {
   scroll-margin-top: 14rem;
 }

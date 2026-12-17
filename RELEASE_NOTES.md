@@ -2,6 +2,47 @@
 
 ## Unreleased
 
+### Consistent Markdown typography
+
+- Notes, print, Community, tafsir, hadith, commentary, introductions, history and formatting examples now share six heading sizes, even under a page title. Lists, paragraph spacing, quotes, callouts, highlights and tables follow the same styles. Captions use 80% and English footnotes use 84% of the local text size, respecting reader settings. Arabic paragraphs keep the same line spacing in tafsir and sharḥ pages and dialogs.
+- EPUB passages use the same heading scale, table borders and proportional footnotes while keeping book layouts and dedicated Quran and Arabic fonts. Downloads refresh on demand.
+- Compared Chrome rendering at 390px and 1280px, including Easy Tajwid, the live editors, saved Notes, print and EPUB. Added checks for all heading sizes, captions and footnotes and inspected the generated EPUB stylesheet. Stabilized the mobile quotation and footnote tests by setting the viewport before editing and waiting for the reader and fonts before tapping.
+
+### Arabic in Markdown
+
+- Plain Arabic and Arabic in backticks now use Kitab at 130% of the surrounding English text size, including headings, lists, tables and footnotes. The shared styles cover Notes editing, preview and print, tafsir, hadith and commentary, history, Community, excerpts and Markdown help. Standalone Arabic and Quran text keep their own scales. The formatting guide now uses the same heading and bold weights as the editor. The EPUB reader retains inline emphasis and downloads regenerate on demand with the new typography.
+- Measured Easy Tajwid and Notes in Chrome at 390px and 1280px, including 19.5px Arabic in 15px paragraphs. Checked mixed-script samples across reader and article layouts, compared editing, preview and print, and tested Community publishing, formatting examples, bilingual commentary, EPUB layout and generated EPUB styles. Updated the signed-in blog test fixture and matched the EPUB layout test to the current passage.
+
+
+### Note controls and metadata
+
+- Header and footer action icons now use 20px sizing. The Links reference form uses compact 13px controls on one line, with the label above the field when space is tight. FM opens a resizable three-line editor with 12px monospace text. Checked both panels and toolbar sizing in Chrome at 320, 390, 768 and 1120px, submitted a reference with a simulated account and attachment response, and verified frontmatter preservation across editor mounts.
+
+### Find and replace across all notes
+
+- Check **All notes** on either search tab to search note bodies, including local drafts. The scrollable list shows counts and a highlighted excerpt. Find opens the selected match. Replace changes one occurrence, and Replace all asks for confirmation with match and note counts, including offscreen results. Titles and frontmatter stay intact. Signed-in searches require a complete online notebook listing. Changes save together on the device before individual notes sync.
+- Verified in Chrome with 1,001 matching notes at 390px and 1280px, including wraparound navigation, cancellation and full replacement. Tested case sensitivity and repeat saves with a simulated account, and verified that a newer draft in another tab blocks the entire local batch. Rechecked single-note search and undo and ran the client type check.
+
+### Markdown headings and bold text
+
+- Markdown headings use Black (900) and bold text in paragraphs and lists uses Bold (700). Bold words inside headings keep the heading weight. Checked the live editor and preview in Chrome on phone and desktop layouts, tested nested emphasis, and verified computed weights in screen and print samples for notes, publishing, Community and reader content.
+
+### Nested Markdown lists
+
+- Nested numbers and bullets now align in the shared live editor. Wrapped lines stay indented under the item text. Checked the layout in Chrome at 390px and 940px and tested mixed lists, Tab indentation and copying the original Markdown.
+
+### Adhkar book group
+
+- The Adhkar search group brings together yawm-laylah, adhkar, mujtaba and hisn. Verified all four memberships in the database and with the catalog grouping service. Hisn moved from Spirituality to Personal Development. Verified that no books remain in Spirituality and that Hisn retains Beginner Books and Adhkar.
+
+### Find text in a note
+
+- Ctrl+F or ⌘F in the note editor now opens the Find tab. Choose Find to return to the selected match without editing the note. Switching to Replace keeps the search text and current match. Both tabs use the table of contents controls. Verified selection, keyboard navigation, replacement and undo in Chrome, inspected both tabs at 390px and 1280px, and passed the client type check and Easy Tajwid contents tests at 390px and 1440px.
+
+### Notebook saves
+
+- Saving, switching or closing a note now syncs that note independently. An untitled draft stays on the device without blocking another note or showing its title error there. Background retries continue past invalid or duplicate titles, and tag renames sync only affected notes. Late responses no longer mark newer edits as synced. A blank YAML title preserves the populated title field. Loading the editor keeps focus in the title if you started typing there. Server tests checked blank and explicit YAML titles. Reproduced the blocked save in Chrome with a simulated notebook account, then verified that item 96794 synced and the untitled draft remained editable. Also checked title focus during loading, overlapping saves, reconnecting with a duplicate title, and sampler saves at phone and desktop widths.
+
 ### Riyad al-Salihin chapter introductions
 
 - Formatted 183 chapter and section openings in Arabic and English using chapter 0.01 as the model. Added 141 missing English translations, restored incomplete passages from the supplied edition and linked 427 Quran references in each language. Corrected ten verse references and four quotations after checking the Quran corpus and the supplied text. Compared all 390 heading records with the backup, verified both fields on every updated live page and inspected four chapters in Chrome at 390px and 1280px.

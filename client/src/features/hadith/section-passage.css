@@ -81,8 +81,8 @@
   font: var(--ux-body-weight) var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
 }
 .chapter-stream .hadith-record .passage-columns > [lang="ar"] { font: 400 calc(1.3rem * var(--chapter-font-scale, 1))/1.58 Kitab, serif; }
-.chapter-stream .hadith-record .passage-columns :is(.prose, .prose p, .hadith-narrator) { font: inherit; }
-.chapter-stream .hadith-record .prose p { margin: 0 0 1rem; text-indent: 2em; }
+.chapter-stream .hadith-record .passage-columns :is(.prose, .hadith-narrator) { font: inherit; }
+.chapter-stream .hadith-record .prose > p { text-indent: 2em; }
 .chapter-stream .hadith-virtual-note {
   font-size: calc(13.5375px * var(--chapter-font-scale, 1));
   line-height: var(--section-body-leading);
@@ -113,25 +113,7 @@
 /* Historical sources can quote another language within either narrative column. */
 .hadith-narrator .content-markdown,
 .hadith-narrator .content-markdown > p:only-child { display:inline; margin:0; }
-.history-passage-text .passage-arabic {
-  font-family: Kitab, serif;
-  font-size: 1.2em;
-}
-.history-passage-text[lang="ar"] .passage-arabic { font-size: inherit; }
 .history-passage-text [dir] { text-align: start; }
-.history-passage-text blockquote {
-  margin: 1rem 0;
-  padding: 0;
-  padding-inline-start: 1rem;
-  border: 0;
-  border-inline-start: 3px solid #2c9be5;
-  text-indent: 0;
-}
-.chapter-stream .hadith-record .history-passage-text blockquote p,
-.history-passage-text blockquote p {
-  margin: 0;
-  text-indent: 0;
-}
 .history-passage-text a { text-decoration: underline; }
 .history-passage-text .footnote-ref {
   direction: ltr;
@@ -154,7 +136,6 @@
   font: var(--ux-body-weight) calc(.84rem * var(--chapter-font-scale, 1))/1.5 var(--ux-font-ui);
   text-indent: 0;
 }
-.history-passage-text .footnotes-list { margin: 0; padding-inline-start: 1.35em; list-style-type: decimal; }
 .chapter-stream .hadith-record .history-passage-text .footnotes p,
 .chapter-stream .hadith-record .history-passage-text.passage-endnote p {
   font: inherit;
@@ -162,9 +143,6 @@
   text-indent: 0;
 }
 .history-passage-text .footnote-item + .footnote-item { margin-block-start: .35em; }
-.history-passage-text .footnotes .passage-arabic {
-  font: 400 calc(1rem * var(--chapter-font-scale, 1))/1.6 Kitab, serif;
-}
 :is(.history-passage-text, .community-reading-body, .tafsir-commentary) .markdown-video-previews {
   padding: 0;
   border: 0;

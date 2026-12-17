@@ -249,6 +249,17 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
         );
       if (!prefix) return;
       const marker = line.from + prefix[1].length;
+      if (depth > 0) {
+        // Keep the authored whitespace. Numbers lack the bullet widget’s marker width.
+        const indent = depth + (list.ordered && prefix[4] === undefined ? 0.4 : 0);
+        const hanging = 1.9 + (depth - 1) * 0.5;
+        const inset = Decoration.line({
+          attributes: {
+            style: `margin-inline-start:${indent}em; padding-inline-start:calc(6px + ${hanging}em); text-indent:-${hanging}em`,
+          },
+        }).range(line.from);
+        pieces.push({ from: line.from, to: marker, decorations: [inset], active: [inset] });
+      }
       if (prefix[4] !== undefined || !list.ordered) {
         const task = prefix[4] !== undefined;
         const end = task

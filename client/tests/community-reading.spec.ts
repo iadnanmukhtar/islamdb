@@ -42,8 +42,11 @@ for (const width of [390, 1440]) {
       await prompt.getByRole("button", { name: "Dismiss" }).click();
       await expect(prompt).toHaveCount(0);
       await expect(page.locator("#comments")).not.toHaveAttribute("open","");
-      await page.evaluate(()=>sessionStorage.setItem("islamdb-session",JSON.stringify({uid:"reader",token:"fixture"})));
+      await page.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"reader"}}}));
+      await page.evaluate(()=>localStorage.setItem("islamdb-session",JSON.stringify({uid:"reader",token:"fixture"})));
+      const session = page.waitForResponse("**/api/v1/login/session");
       await page.reload();
+      await session;
       const threadRequest = page.waitForRequest((r) =>
         new URL(r.url()).pathname.includes("/api/v1/blog-comments/Iddah"),
       );
@@ -202,6 +205,9 @@ test("published article footnotes preview on touch and follow the link on a seco
     await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
     await page.goto("/blog/yajuj-majuj-gog-and-magog-part-1-yasir-qadhi");
     const marker = page.locator(".community-reading-body .footnote-ref a").first();
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    await page.evaluate(() => document.fonts.ready);
+    await marker.evaluate(el => el.scrollIntoView({block:"center", behavior:"instant"}));
     await marker.tap();
     const tip = page.getByRole("tooltip");
     await expect(tip).toBeVisible();

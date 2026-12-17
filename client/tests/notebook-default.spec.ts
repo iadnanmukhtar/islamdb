@@ -100,3 +100,66 @@ test("the starter note previews its formatting examples", async ({page}) => {
   await expect(preview.locator("details summary")).toHaveText("Edition details");
   await expect(preview.getByAltText("Open notebook")).toBeAttached();
 });
+
+test("an untitled draft cannot block item:96794 or receive its save", async ({page}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    localStorage.setItem("islamdb-session", JSON.stringify({uid: "fixture", token: "fixture"}));
+  });
+  const error = "Enter a title for this note.";
+  let synced = "";
+  let retry = false;
+  const attempts: string[] = [];
+  await page.route("**/api/v1/login/session", r => r.fulfill({json: {user: {uid: "fixture"}}}));
+  await page.route("**/api/v1/study/notes**", r => {
+    const source_key = new URL(r.request().url()).searchParams.get("source");
+    if (r.request().method() !== "PUT")
+      return r.fulfill({json: {note: {source_key, title: "Original", markdown: "Body", version: "1"}}});
+    const note = r.request().postDataJSON();
+    attempts.push(note.source_key);
+    if (!note.title) return r.fulfill({status: 400, json: {error}});
+    if (note.title === "Duplicate")
+      return r.fulfill({status: 409, json: {error: "You already have a note with this title."}});
+    if (note.title === "Retry" && !retry)
+      return r.fulfill({status: 503, json: {error: "Temporarily offline"}});
+    synced = note.source_key;
+    return r.fulfill({json: {note: {source_key: note.source_key, title: note.title, markdown: note.markdown, version: "2"}}});
+  });
+  const title = page.getByRole("textbox", {name: "Title", exact: true});
+  await page.goto("/notebook?note_source=item:123");
+  await title.fill("");
+  await expect(page.getByText(error, {exact:false}).first()).toBeVisible();
+  await page.goto("/notebook?note_source=item:96794");
+  await title.fill("Sa’d ibn Abi Waqqas");
+  await expect.poll(() => synced).toBe("item:96794");
+  await expect(page.getByText(error, {exact:false})).toHaveCount(0);
+  await page.goto("/notebook?note_source=item:123");
+  await expect(title).toHaveValue("");
+  await title.fill("Duplicate");
+  await expect(page.getByText(/already have a note with this title/).first()).toBeVisible();
+  await page.goto("/notebook?note_source=item:96794");
+  await title.fill("Retry");
+  await expect(page.getByText(/Temporarily offline/).first()).toBeVisible();
+  attempts.length = 0;
+  retry = true;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("Synced to your notebook.", {exact: true}).first()).toBeVisible();
+  expect(attempts).toEqual(["item:123", "item:96794"]);
+  await expect(page.getByText(/already have a note with this title/)).toHaveCount(0);
+});
+
+test("loading the Markdown editor preserves focus in the note title", async ({page}) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    const observer = new MutationObserver(() => {
+      const title = document.querySelector<HTMLInputElement>(".notebook-title-input");
+      if (!title) return;
+      observer.disconnect();
+      title.focus();
+    });
+    observer.observe(document, {childList: true, subtree: true});
+  });
+  await page.goto("/notebook?title=Original");
+  await expect(page.getByLabel("Live Markdown note")).toBeVisible();
+  await expect(page.getByRole("textbox", {name: "Title", exact: true})).toBeFocused();
+});

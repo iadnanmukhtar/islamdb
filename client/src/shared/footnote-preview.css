@@ -18,5 +18,4 @@
 .reading-footnote-preview a { color: inherit; text-decoration: underline; }
 
 .reading-footnote-preview p { font:inherit; margin:0; }
-.reading-footnote-preview :is(.notebook-arabic,.passage-arabic) { font:400 var(--reader-note-arabic-size,1rem)/1.6 Kitab,serif; }
 @media print { .reading-footnote-preview { display:none!important; } }

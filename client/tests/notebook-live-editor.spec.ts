@@ -353,6 +353,9 @@ test("find and replace searches literal Markdown and supports undo", async ({
   await expect(modal.getByRole("status")).toHaveText("1 of 2");
   await find.press("Enter");
   await expect(modal.getByRole("status")).toHaveText("2 of 2");
+  await modal.getByRole("tab", { name: "Replace" }).click();
+  await expect(find).toHaveValue("a.b");
+  await expect(modal.getByRole("status")).toHaveText("2 of 2");
   await modal.getByLabel("Match case").check();
   await expect(modal.getByRole("status")).toHaveText("1 of 1");
   await modal.getByLabel("Match case").uncheck();
@@ -365,7 +368,19 @@ test("find and replace searches literal Markdown and supports undo", async ({
   await expect(editor).toHaveText("A.b a.b axb");
   await editor.press("ControlOrMeta+f");
   await expect(find).toBeFocused();
+  await expect(modal.getByRole("tab", { name: "Find" })).toHaveAttribute("aria-selected", "true");
+  await expect(modal.getByLabel("Replace with")).toBeHidden();
+  const go = modal.getByRole("button", { name: "Find", exact: true });
+  await find.fill("missing");
+  await expect(go).toBeDisabled();
   await find.fill("axb");
+  await go.click();
+  await expect(editor).toBeFocused();
+  await expect(editor).toHaveText("A.b a.b axb");
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe("axb");
+  await editor.press("ControlOrMeta+f");
+  await expect(find).toHaveValue("axb");
+  await modal.getByRole("tab", { name: "Find" }).press("ArrowRight");
   await modal.getByLabel("Replace with").fill("");
   await modal.getByRole("button", { name: "Replace", exact: true }).click();
   await expect(modal.getByRole("status")).toHaveText("No matches");
@@ -422,9 +437,9 @@ test("blockquotes retain their side border in rendered and editable lines", asyn
 
     sessionStorage.setItem("sunnah-seen", "1");
   });
+  await page.setViewportSize({width:390, height:850});
   await page.goto("/notebook?title=Quotes");
   const editor = page.getByLabel("Live Markdown note");
-  await page.setViewportSize({width:390, height:850});
   await editor.fill("> First line " + "long quotation ".repeat(5) +
     "\n> Second line\n>\n> > Nested line\n\n> العربية\n\n---\n\nEnd");
   await editor.press("ControlOrMeta+End");
@@ -707,4 +722,40 @@ test("backlinks point to distinct referring notes and exclude self-links and lit
   await expect(page.getByLabel("Note preview")).toBeVisible();
   await page.goto("/notebook?title=Target");
   await expect(back.getByRole("button")).toHaveText(["Sources"]);
+});
+
+test("nested numbers and bullets align without changing Markdown", async ({page}) => {
+  await page.goto("/notebook?title=Mixed%20lists");
+  const editor = page.getByLabel("Live Markdown note");
+  const source = "- Parent\n  1. First\n  2. Second\n- Other\n  - Child\n\nTail";
+  await editor.fill(source);
+  await editor.press("ControlOrMeta+End");
+  const lines = editor.locator(".cm-line");
+  await expect(lines.nth(4).locator(".notebook-live-bullet")).toHaveText("◦");
+  const offsets = await lines.evaluateAll(rows => rows.slice(0,5).map(row => {
+    const node = row.lastChild!;
+    const range = document.createRange();
+    range.setStart(node, node.textContent!.search(/[A-Z]/));
+    range.collapse(true);
+    return range.getBoundingClientRect().left;
+  }));
+  expect(offsets[1] - offsets[0]).toBeGreaterThan(16);
+  expect(Math.abs(offsets[1] - offsets[4])).toBeLessThan(3);
+  expect(offsets[0]).toEqual(offsets[3]);
+  await lines.nth(1).click();
+  expect(await copySource(editor)).toBe(source);
+});
+
+test("Markdown keeps headings black and body emphasis bold in edit and preview", async ({page}) => {
+  await page.goto("/notebook?title=Weights");
+  const editor = page.getByLabel("Live Markdown note");
+  await editor.fill("## Historical **accounts**\n\n- **Performed hijrah** to Madinah\n\nTail");
+  await editor.press("ControlOrMeta+End");
+  for (const surface of [editor, page.getByLabel("Note preview", {exact:true})]) {
+    if (surface !== editor) await page.getByLabel("Save note", {exact:true}).click();
+    const heading = surface.locator("h1,h2,h3,h4,h5,h6").first();
+    await expect(heading).toHaveCSS("font-weight", "900");
+    await expect(heading.locator("strong")).toHaveCSS("font-weight", "900");
+    await expect(surface.locator("strong").filter({hasText:"Performed hijrah"})).toHaveCSS("font-weight", "700");
+  }
 });

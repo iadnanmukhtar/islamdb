@@ -321,8 +321,8 @@ test("sharh and history give each language its own page and stack on phones", as
     await expect(flow.first().locator(".epub-entry > [lang=en]")).toHaveCount(1);
     await expect(flow.last().locator(".epub-entry > [lang=ar]")).toHaveAttribute("dir","rtl");
     if (kind === "sharh") {
-      await expect(flow.first().locator(".epub-source")).toContainText("Prophet");
-      await expect(flow.first().locator(".epub-commentary")).toContainText("Muslim");
+      await expect(flow.first().locator(".epub-source")).toContainText("Islam is based on");
+      await expect(flow.first().locator(".epub-commentary")).toContainText("foundation of Islam");
     } else {
       await expect(flow.first().locator(".epub-lead")).toHaveCount(1);
     }

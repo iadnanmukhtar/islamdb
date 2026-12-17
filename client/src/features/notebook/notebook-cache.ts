@@ -1,3 +1,7 @@
+import { noteFingerprint } from "./note-version";
+import { noteBodyTags } from "./note-renderer";
+import { splitNoteFrontmatter } from "./note-frontmatter";
+import type { NoteChange } from "./note-search";
 import { notebookSampler } from "../../../../shared/notebook-sampler";
 import { auth, db, type Row } from "../../shared/data";
 import { notebookJson } from "./notebook-request";
@@ -55,4 +59,29 @@ export async function syncNotebookCards(owner: string) {
     }
   });
   return Number(result.skipped) || 0;
+}
+
+// Commit the entire reviewed set locally or none of it. Sync uses the normal
+// revision checks for each note, including edits queued before the search.
+export async function saveReplacements(owner: string, changes: NoteChange[]) {
+  const hashes = await Promise.all(changes.map(({note}) => note.baseHash ||
+    (!note.dirty && note.version ? noteFingerprint(note) : undefined)));
+  return db.transaction("rw", db.notes, async () => {
+    const originals = await db.notes.bulkGet(changes.map(({note}) => [owner, note.source_key]));
+    if (owner !== "device" && auth()?.uid !== owner) throw Error("Your notebook account changed.");
+    const updated = changes.map(({note, markdown}, i) => {
+      const saved = originals[i];
+      if (!saved || note.owner !== owner || saved.markdown !== note.markdown ||
+          saved.edit !== note.edit ||
+          ((saved.version !== note.version || saved.revision !== note.revision) &&
+           (!note.edit || saved.acknowledgedEdit !== note.edit)) ||
+          saved.conflict)
+        throw Error("A note changed or has a conflict. Reopen the search before replacing.");
+      const body = splitNoteFrontmatter(markdown).body;
+      return {...saved, markdown, html: undefined, hashtags: noteBodyTags(body, saved.tags || []),
+        baseHash: saved.baseHash || hashes[i], dirty: true, edit: crypto.randomUUID()};
+    });
+    await db.notes.bulkPut(updated);
+    return updated;
+  });
 }

@@ -614,7 +614,7 @@ body :is(.footnotes, footer.footnote, .community-footnote-body, .quran-tafsir-fo
   text-indent: 0;
 }
 body :is(.footnotes, footer.footnote, .community-footnote-body, .quran-tafsir-footnotes, .quran-tafsir-footnote-popup):lang(ar),
-body :is(.footnotes, footer.footnote, .community-footnote-body, .quran-tafsir-footnote-popup) :is(.notebook-arabic, .blog-arabic, [lang="ar"]) {
+body :is(.footnotes, footer.footnote, .community-footnote-body, .quran-tafsir-footnote-popup) :is(.blog-arabic, [lang="ar"]):not(.markdown-inline-arabic, .notebook-arabic) {
   font-family: var(--content-language-arabic-font, Kitab, serif);
   font-size: calc(var(--reader-note-arabic-size) * var(--shared-note-scale, var(--content-font-scale, 1))) !important;
   line-height: 1.6;

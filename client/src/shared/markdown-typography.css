@@ -1,0 +1,117 @@
+/* The displayed tag may sit one level below a page title. Use the
+   original Markdown level for screen, editor examples and printed notes. */
+:root {
+  --inline-arabic-size: 1.3em;
+  --markdown-footnote-scale: .84;
+  --markdown-footnote-size: calc(var(--markdown-footnote-scale) * 1em);
+  --markdown-leading: 1.58;
+}
+@media (max-width: 767.98px) {
+  :root { --markdown-leading: 1.55; }
+}
+
+body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose, .epub-body, .epub-commentary) {
+  & :is(h1,h2,h3,h4,h5,h6,[data-example-heading]) {
+    --markdown-bold-weight: 900;
+    font-weight: var(--markdown-bold-weight);
+    color: inherit;
+    font-family: inherit;
+    line-height: 1.35;
+    margin-block: .65em .34em;
+    text-decoration: underline 1px var(--note-edge, var(--markdown-heading-underline, #d5d7da));
+    text-underline-offset: .16em;
+  }
+  & > :is(h1,h2,h3,h4,h5,h6,[data-example-heading]):first-child { margin-block-start: 0; }
+  & :is(h1:not([data-note-heading-level]), [data-note-heading-level="1"],
+        [data-example-heading="1"], .notebook-quote-size-1) { font-size: 1.55em; }
+  & :is(h2:not([data-note-heading-level]), [data-note-heading-level="2"],
+        [data-example-heading="2"], .notebook-quote-size-2) { font-size: 1.36em; }
+  & :is(h3:not([data-note-heading-level]), [data-note-heading-level="3"],
+        [data-example-heading="3"], .notebook-quote-size-3) { font-size: 1.22em; }
+  & :is(h4:not([data-note-heading-level]), [data-note-heading-level="4"],
+        [data-example-heading="4"], .notebook-quote-size-4) { font-size: 1.12em; }
+  & :is(h5:not([data-note-heading-level]), [data-note-heading-level="5"],
+        [data-example-heading="5"], .notebook-quote-size-5) { font-size: 1.06em; }
+  & :is(h6:not([data-note-heading-level]), [data-note-heading-level="6"],
+        [data-example-heading="6"], .notebook-quote-size-6) { font-size: 1em; }
+  & :is(strong,b) { font-weight: var(--markdown-bold-weight, 700); }
+}
+
+/* Paragraph and list spacing in reflowable books belongs to the book layout. */
+body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose) {
+  & hr { margin-block: 2rem; }
+  & :is(p,li):not(:lang(ar),[dir="rtl"]) { line-height: var(--markdown-leading); }
+  & p { margin-block: 0 1rem; }
+  & mark { background: #ffe680; color: #302a1b; padding: .05em 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  & .notebook-underline { text-decoration: underline; text-underline-offset: .15em; }
+  & :is(ul, ol) { padding-inline: 0; margin-block: 0 1rem; }
+  & li { margin-block: 0; margin-inline-start: 1.6em; }
+  & li > :is(p,ul,ol) { margin-block: 0; }
+  & li > p + p { margin-block-start: 1rem; }
+  & blockquote {
+    margin: 1rem 0;
+    padding: 0;
+    padding-inline-start: 1rem;
+    border: 0;
+    border-inline-start: 3px solid var(--c-accent, #2c9be5);
+    text-indent: 0;
+  }
+  & :is(blockquote,li) p { text-indent: 0; }
+  & blockquote > :first-child { margin-top: 0; }
+  & blockquote > :last-child { margin-bottom: 0; }
+  & .markdown-callout {
+    --callout-color: #3974a8;
+    background: color-mix(in srgb, var(--callout-color) 7%, transparent);
+    border-inline-start: 3px solid color-mix(in srgb, var(--callout-color) 65%, transparent);
+    padding: .55em .8em;
+    color: inherit;
+    text-indent: 0;
+    &:is(.markdown-callout-warning, .markdown-callout-caution) { --callout-color: #b47a13; }
+    &:is(.markdown-callout-danger, .markdown-callout-error) { --callout-color: #c54a4a; }
+    &:is(.markdown-callout-tip, .markdown-callout-success) { --callout-color: #30865a; }
+    &.markdown-callout-important { --callout-color: #8656b3; }
+    & > .markdown-callout-title {
+      font-weight: 700;
+      margin-block: 0 .35em;
+      color: color-mix(in srgb, var(--callout-color) 60%, currentColor);
+    }
+  }
+}
+
+/* Use the actual passage size, including zoom, rather than the root rem.
+   Quran translation size preferences and Arabic columns have their own scales. */
+body :is(.prose, .notebook-markdown, .content-markdown, .community-reading-body)
+  .footnotes:not(:lang(ar), .quran-footnotes-size-md *, .quran-footnotes-size-lg *),
+body .history-passage-text.passage-endnote:lang(en) {
+  font-size: var(--markdown-footnote-size) !important;
+}
+body .community-edit-footnote > .community-footnote-body { font-size: inherit !important; }
+
+/* Resolve once against the local prose size, including headings, captions,
+   reader zoom and print. Arabic-only columns own their scale. */
+:is(.prose, .notebook-markdown, .content-markdown, .community-reading-body,
+    .community-article-excerpt, .notebook-tile-preview, .reading-footnote-preview,
+    .community-footnote-body, .quran-tafsir-footnote-popup, .quran-tafsir-footnotes, .footnotes, footer.footnote)
+  :is(.notebook-arabic, .markdown-inline-arabic, .passage-arabic) {
+  font-family: Kitab, serif;
+  font-size: var(--inline-arabic-size);
+  font-synthesis: style;
+  line-height: 1lh;
+}
+
+/* Preserve the larger standalone Arabic lines in notes and articles. */
+:is(.notebook-markdown, .community-reading-body)
+  :is(p, li, .cm-line, h1, h2, h3, h4, h5, h6):dir(rtl) {
+  --inline-arabic-size: 1.4em;
+}
+
+:is(.content-markdown:lang(ar), .prose:lang(ar), .prose.arabic, .quran-tafsir-arabic-only,
+    .quran-tafsir-local-pair > [lang="ar"], .notebook-arabic, .markdown-inline-arabic, .passage-arabic)
+  :is(.notebook-arabic, .markdown-inline-arabic, .passage-arabic) {
+  font-size: inherit;
+}
+
+:is(.prose, .notebook-markdown, .content-markdown, .community-reading-body) [dir="ltr"]
+  :is(.notebook-arabic, .markdown-inline-arabic, .passage-arabic) {
+  vertical-align: top;
+}

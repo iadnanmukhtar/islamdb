@@ -24,13 +24,14 @@ import { NoteTagInput } from "./note-tag-input";
 import { LinkedNotes } from "./note-links";
 import { NoteRailSize } from "./note-rail-size";
 import { NumberedNoteBody } from "./note-lines";
-import type { EditorView } from "@codemirror/view";
+import type { NotebookSearch } from "./note-search";
+import { EditorView } from "@codemirror/view";
 import { noteOutline } from "./note-outline";
 import { followCurrentHeading } from "../../shared/follow-current-heading";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
-import type { Row } from "../../shared/data";
+import { auth, db, type Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
 import { LinkedText, noteBodyTags, sourceOutline } from "./note-renderer";
 import { savePreference } from "../settings/preferences";
@@ -39,6 +40,8 @@ import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 
 
 type Props = {
+  searchNotes: NotebookSearch["load"];
+  replaceNotes: NotebookSearch["save"];
   note?: Row;
   notes: Row[];
   backlinks: Row[];
@@ -68,6 +71,20 @@ export function NoteDialog(p: Props) {
     preview!: HTMLDivElement;
   let mountedEditor: MarkdownControls | undefined;
   const [liveView, setLiveView] = createSignal<EditorView>();
+  let pendingMatch: {anchor: number; head: number} | undefined;
+  const notebookSearch: NotebookSearch = {
+    get current() { return key(); },
+    load: p.searchNotes,
+    save: p.replaceNotes,
+    async jump(note, anchor, head) {
+      const latest = await db.notes.get([note.owner, note.source_key]);
+      if (!dialog.open || !latest || latest.markdown !== note.markdown ||
+          (note.owner !== "device" && note.owner !== auth()?.uid))
+        throw Error("The note changed. Reopen the search to see current matches.");
+      pendingMatch = {anchor, head};
+      p.open(latest);
+    },
+  };
   let clickedCaret: NoteCaret | undefined;
   const [edit, setEdit] = createSignal(false),
     [locked, lock] = createSignal(false),
@@ -577,7 +594,7 @@ export function NoteDialog(p: Props) {
 
             </div>
             <Show when={panel() === "links"}>
-              <section class="notebook-note-panel">
+              <section class="notebook-note-panel notebook-links-panel">
                 <Show when={p.note?.source_url && p.note.source_url !== "/notebook" && !p.note.attachments?.some((n: Row) => n.source_key === key())}>
                   <a href={p.note?.source_url}>{p.note?.source_title}</a>
                 </Show>
@@ -646,7 +663,7 @@ export function NoteDialog(p: Props) {
                 Frontmatter
                 <textarea
                   class="form-control"
-                  rows="6"
+                  rows="3"
                   dir="ltr"
                   readOnly={locked()}
                   value={frontmatter().fields}
@@ -664,8 +681,17 @@ export function NoteDialog(p: Props) {
               <Show when={edit()}>
                 <Show when={key()} keyed>{(_key) =>
                   <Suspense>
-                    <LiveMarkdownEditor numbered upload={uploadNoteFile} discardUpload={discardNoteUpload} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
-                      change={changeBody} ready={(editor, _root, view) => { mountedEditor = editor; setLiveView(view); clickedCaret = undefined; }} />
+                    <LiveMarkdownEditor notebook={notebookSearch} numbered autofocus={!dialog?.querySelector(".notebook-title-input:focus")} upload={uploadNoteFile} discardUpload={discardNoteUpload} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
+                      change={changeBody} ready={(editor, _root, view) => {
+                        mountedEditor = editor;
+                        setLiveView(view);
+                        clickedCaret = undefined;
+                        if (view && pendingMatch) {
+                          view.dispatch({selection: pendingMatch, effects: EditorView.scrollIntoView(pendingMatch.anchor, {y:"center"})});
+                          pendingMatch = undefined;
+                          view.focus();
+                        }
+                      }} />
                   </Suspense>
                 }</Show>
               </Show>

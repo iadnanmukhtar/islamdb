@@ -20,12 +20,11 @@
 .hadith-reading-record .passage-columns > section[lang="en"] {
   font: var(--ux-body-weight) 15px/1.58 var(--ux-font-ui);
 }
-.hadith-reading-record .passage-columns :is(.prose, .prose p, .hadith-narrator) {
+.hadith-reading-record .passage-columns :is(.prose, .hadith-narrator) {
   font: inherit;
 }
 .hadith-reading-record .passage-columns .prose { margin: 0; }
-.hadith-reading-record .prose p { text-indent: 2em; }
-.hadith-reading-record .prose p,
+.hadith-reading-record .prose > p { text-indent: 2em; }
 .hadith-reading-record .hadith-virtual-note .prose > p:not(:last-child) { margin: 0 0 .25rem; }
 :is(.chapter-stream, .hadith-reading-record) .hadith-narrator { color: var(--c-footnote-muted, var(--ux-muted)); }
 .hadith-reading-record .hadith-card-footer {

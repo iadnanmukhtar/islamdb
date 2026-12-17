@@ -1,8 +1,6 @@
 @page { margin:16mm; }
 html,body:has(.notebook-print-body) { height:auto!important; overflow:visible!important; }
 .book-printout .notebook-print-body { color:#151515; font-size:11pt; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-.book-printout .notebook-print-body .notebook-arabic { font-size:1.45em; }
-.book-printout .notebook-print-body .notebook-arabic .notebook-arabic { font-size:inherit; }
 .book-printout .notebook-print-body table { display:table; table-layout:fixed; width:100%; overflow:visible; }
 .book-printout .notebook-print-body :is(td,th) { min-width:0; overflow-wrap:anywhere; }
 .book-printout .notebook-print-body pre { white-space:pre-wrap; overflow-wrap:anywhere; overflow:visible; }

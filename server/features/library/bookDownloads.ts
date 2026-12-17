@@ -12,7 +12,7 @@ import { epubContent, usesQuran } from "./epub-sources.js";
 
 type Format = "json" | "epub";
 type Manifest = {digest: string; revision: string; sources: number[]; sourceRevision: string; headingBooks?: number[]};
-const epubEdition = "reader10";
+const epubEdition = "reader12";
 const cache = () => join(settings.publication.stateDir, "cache", "book-downloads", "v1");
 const pending = new Map<string, Promise<void>>();
 let queue = Promise.resolve();

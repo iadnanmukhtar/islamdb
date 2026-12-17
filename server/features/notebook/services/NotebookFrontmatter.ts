@@ -11,6 +11,15 @@ interface NoteLinks {
   source_url?: string;
   source_title?: string;
 }
+// Empty template fields cannot erase a populated title control.
+function resolveTitle(fields: Fields, control: unknown, previous: unknown) {
+  if (!Object.hasOwn(fields, "title")) return control;
+  const value = fields.title;
+  const fallback = control === undefined ? previous : control;
+  if ((value === null || (typeof value === "string" && !value.trim())) &&
+      typeof fallback === "string" && fallback.trim()) return fallback;
+  return value;
+}
 function isFields(value: unknown): value is Fields {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -88,4 +97,4 @@ function attachmentValues(entries: Attachment[]) {
     return /^\/(?:quran:\d+:\d+|[a-z][a-z0-9_-]*:\d+[a-z]?)$/i.test(path) ? path.slice(1) : entry;
   });
 }
-export default { linkFields, linkedItems, assertEditable, withMetadata, exportFields, serialize, parse, withAttachments, attachmentValues };
+export default { resolveTitle, linkFields, linkedItems, assertEditable, withMetadata, exportFields, serialize, parse, withAttachments, attachmentValues };

@@ -15,6 +15,8 @@ article > h2, .epub-grade { font-size: .9em; font-weight: normal; }
 article > h2 a, .epub-verse, .epub-subpassage > h4 a { color: #8e6224; text-decoration: none; }
 p { margin: .5em 0; widows: 2; orphans: 2; }
 [lang="ar"], [lang="ur"] { font-family: Kitab, serif; }
+.markdown-inline-arabic { font-size: 1.3em; }
+[lang="ar"] .markdown-inline-arabic { font-size: inherit; }
 div[lang="ar"], div[lang="ur"] { font-size: 1.25em; line-height: 1.8; }
 .epub-title, .epub-opening h3 { font-size: 1.25em; font-weight: bold; }
 .epub-chain, .epub-part, .epub-grade { color: #655f53; font-size: .9em; }
@@ -32,8 +34,13 @@ div[lang="ar"], div[lang="ur"] { font-size: 1.25em; line-height: 1.8; }
 .epub-tafsir .epub-commentary .quran-ayah { color: #19573e; }
 .epub-sirah .epub-body > p + p { margin-top: 0; text-indent: 1.5em; }
 .epub-sirah blockquote { margin: 1em 1.5em; }
-aside { border-top: 1px solid #d5c6a6; margin-top: 1em; padding-top: .5em; font-size: .8em; }
-.epub-hadith aside { font-size: .88em; } /* 80% of the 1.1em hadith text. */
+.epub-body table, .epub-commentary table { border-collapse: collapse; max-width: 100%; }
+td, th { border: 1px solid #d5c6a6; padding: .32em .65em; }
+${[1.55, 1.36, 1.22, 1.12, 1.06, 1].map((scale, i) =>
+  `.epub-body h${i+1}, .epub-commentary h${i+1} { font-size: ${scale}em; font-weight: 900; line-height: 1.35; margin: .65em 0 .34em; }`
+).join("\n")}
+aside { border-top: 1px solid #d5c6a6; margin-top: 1em; padding-top: .5em; font-size: .84em; }
+.epub-hadith aside { font-size: .924em; } /* 84% of the 1.1em hadith text. */
 aside + aside { border-top: none; margin-top: 0; }
 aside > sup + p { display: inline; }
 @media (prefers-color-scheme: dark) {
