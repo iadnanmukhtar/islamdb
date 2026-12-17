@@ -252,6 +252,48 @@ function validateQuery(q: unknown) {
     throw new HttpError(400, "Provide a query of 1–300 characters");
 }
 
+// Virtual documents repeat the source text. In broad searches keep one only
+// when its note supplies a match missing from the source itself.
+type NoteMatch = { id: string; reportId: string; notes: string; source: string };
+
+export function filterNoteHits<T extends { id: string }>(
+  hits: T[], query: string, candidates: NoteMatch[], seen: Set<string>,
+) {
+  const words = (text: string) => normalize(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const terms = (normalize(query).match(/"[^"]+"|[\p{L}\p{N}]+/gu) || [])
+    .map(words).filter(Boolean).map(term => " " + term);
+  const matches = new Map<string, string>();
+  for (const row of candidates) {
+    const notes = " " + words(row.notes);
+    if (!terms.some(term => notes.includes(term))) continue;
+    const source = " " + words(row.source);
+    const missing = terms.filter(term => !source.includes(term));
+    if (missing.length && missing.every(term => notes.includes(term)))
+      matches.set("virtual_" + row.id, "record_" + row.reportId);
+  }
+  return hits.filter(hit => {
+    if (!hit.id.startsWith("record_") && !hit.id.startsWith("virtual_")) return true;
+    const key = hit.id.startsWith("virtual_") ? matches.get(hit.id) : hit.id;
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export async function uniqueHadithHits(hits: Document[], query: string, general: boolean, seen = new Set<string>()) {
+  if (!general) return hits;
+  const ids = hits.filter(hit => hit.id.startsWith("virtual_")).map(hit => hit.sourceId);
+  if (!ids.length) return filterNoteHits(hits, query, [], seen);
+  const data = await rows(
+    `SELECT v.id,v.hadithId reportId,CONCAT_WS(' ',v.note,v.note_en) notes,
+       CONCAT_WS(' ',h.title,h.title_en,h.chain,h.body,h.chain_en,h.body_en,h.footnote,h.footnote_en) source
+     FROM hadiths_virtual v JOIN books b ON b.id=v.bookId JOIN hadiths h ON h.id=v.hadithId
+     WHERE b.hidden=0 AND v.id IN (${ids.map(() => "?")})
+       AND (v.note<>'' OR v.note_en<>'')`, ids);
+  return filterNoteHits(hits, query, data.map(({ id, reportId, notes, source }) =>
+    ({ id, reportId, notes, source })), seen);
+}
+
 export async function searchFilters(q: unknown, filters: Record<string, unknown>) {
   validateQuery(q);
   const filter: string[] = [];
@@ -265,6 +307,7 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
   let articleScope = "";
   const { books, commentaries } = filters.b !== undefined || filters.tafsir !== undefined
     ? await expandModalFilters(filters) : { books: [], commentaries: [] };
+  const general = !filters.book && (!filters.corpus || filters.corpus === "hadith") && !books.some(alias => runtime.booksByAlias.get(alias)?.virtual);
   if (books.length || commentaries.length) {
     const clauses = new Set<string>();
     const corpora = [
@@ -308,13 +351,16 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
     if (books.includes("blog") !== books.includes("community"))
       articleScope = books.includes("blog") ? "blog" : "community";
   }
-  return { filter, articleScope, books, commentaries };
+  return { filter, articleScope, books, commentaries, general };
 }
 
 export async function search(q: unknown, filters: Record<string, unknown>, page: Page, mode?: "suggestions") {
-  const { filter, articleScope } = await searchFilters(q, filters);
+  const { filter, articleScope, general } = await searchFilters(q, filters);
   const searchIndex = corpusSearch(mode || "search");
-  const batchSize = mode ? page.size : page.size + 1;
+  const start = general ? 0 : page.offset;
+  const end = page.offset - start + page.size;
+  const target = end + (mode ? 0 : 1);
+  let batchSize = Math.min(maxSearchResults, target);
   const fetchHits = (offset: number) =>
     searchIndex(normalize(q as string), {
       matchingStrategy: mode ? "all" : undefined,
@@ -335,29 +381,23 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
         "isBlog",
       ],
     });
-  let result = await fetchHits(page.offset);
-  const hits: Document[] = [];
-  let nextOffset: number | null = null;
-  let offset = page.offset;
-  // Blog imports and Community articles share the existing index corpus.
+  // Rebuild the ranked prefix so a note and its source cannot straddle pages.
+  let offset = start;
+  let result = await fetchHits(offset);
+  const seen = new Set<string>();
+  const eligible: Document[] = [];
   for (;;) {
-    for (const hit of result.hits) {
-      if (
-        !articleScope ||
-        hit.corpus !== "community" ||
-        (hit.isBlog ?? hit.url.startsWith("/blog/")) === (articleScope === "blog")
-      ) {
-        if (hits.length === page.size) {
-          nextOffset = offset;
-          break;
-        }
-        hits.push(hit);
-      }
-      offset++;
-    }
-    if ((mode && hits.length === page.size) || nextOffset !== null || offset >= maxSearchResults || result.hits.length < batchSize) break;
+    const batch = await uniqueHadithHits(result.hits, String(q), general, seen);
+    eligible.push(...batch.filter(hit =>
+      !articleScope || hit.corpus !== "community" ||
+      (hit.isBlog ?? hit.url.startsWith("/blog/")) === (articleScope === "blog")));
+    offset += result.hits.length;
+    if (eligible.length >= target || offset >= maxSearchResults || result.hits.length < batchSize) break;
+    batchSize = Math.min(maxSearchResults - offset, batchSize * 2);
     result = await fetchHits(offset);
   }
+  const hits = eligible.slice(end - page.size, end);
+  const nextOffset = eligible.length > end ? start + end : null;
   // An article can be edited or withdrawn between index generations.
   const articles = hits.filter((hit) => hit.corpus === "community");
   const current = new Map<string, string | undefined>();

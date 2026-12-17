@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Hadith search
+
+- General search, suggestions and autocomplete now search Arabic and English virtual collection notes. A note-only match opens the collection entry. Matches in the shared hadith text keep the original, with one result per report across pages. Explicit collection searches retain their own entries. Refreshed search cache keys without rebuilding the index. Verified both languages on Riyad 99, the Bukhari 4949 and Riyad 945a duplicate, collection filters and pagination locally. All 15 search tests and TypeScript checks passed.
+
 ### Topical Musnad Ahmad
 
 - Mapped all 2,735 headings in `ahmad-topical` to 286 canonical topics, adding 14 subjects including Witr, intercession and īlāʾ. The Hadith Index and its downloads now use each linked Musnad Ahmad original once, taking the first mapped topical occurrence when there is no native mapping. The topical book retains repeat references. Also mapped Abu Dawud’s introductory letter so the full mapping import can run. Checked source identities and digests across 25 collections. A read-only MySQL preview returned 10,437 distinct Ahmad originals from 11,514 links and excluded all 1,005 miscellaneous references. Tested filtered chapters, visibility and native mapping precedence.
@@ -22,7 +26,7 @@ Readers can browse al-Saati’s 24-volume topical arrangement of Musnad Ahmad in
 
 Matching ignores honorifics and uses narrator chains, shared footnotes and excerpts within longer reports. The fifth pass added 919 links. For 340 entries with multiple qualifying versions from the same narrator, the reader links to the first in Musnad order. The sixth pass linked 403 more entries using Companion headings and earlier named narrators, excluding embedded metadata from comparisons. The seventh pass added 210 links, checking short variants against earlier reports and matching separate narrations within an entry. Notes for 35 entries now link to an additional Musnad report. Entry 11233 preserves the edition’s wording and al-Saati’s note about the missing negation.
 
-Verified the production catalog, the imported text and notes, and all 12,519 reader references. Backed up and removed 5,449 unused placeholders and their empty default grade rows across the matching passes. Confirmed that all remaining placeholders are linked and match the imported Arabic. Checked fifth-pass links on live entries 250, 276, 301, 1242, 4993 and 6322. Confirmed all 919 fifth-pass search updates and 12,522 indexed documents including three articles. Verified all 403 sixth-pass links, Arabic texts, notes and chapter assignments after saving. Matched all 403 indexed URLs and notes against the database and checked live entries 16, 49, 4010, 5668, 6637, 9903 and 11233.
+Verified the production catalog, the imported text and notes, and all 12,519 reader references. Backed up and removed 5,449 unused placeholders and their empty default grade rows across the matching passes. Confirmed that all remaining placeholders are linked and match the imported Arabic. Checked fifth-pass links on live entries 250, 276, 301, 1242, 4993 and 6322. Confirmed all 919 fifth-pass search updates and 12,522 indexed documents including three articles. Verified all 403 sixth-pass links, Arabic texts, notes and chapter assignments after saving. Matched all 403 indexed URLs and notes against the database and checked live entries 16, 49, 4010, 5668, 6637, 9903 and 11233. Verified the seventh pass against all 210 saved entries and indexed notes, checked live entries 2989, 4652, 5542, 8537, 10394 and 10786, and confirmed the additional links on 2989 and 10786.
 
 ### Abū Dāwūd’s letter to the people of Makkah
 

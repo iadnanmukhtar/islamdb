@@ -17,7 +17,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v2";
+export const catalogResponseVersion = "catalog-references-v4";
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];

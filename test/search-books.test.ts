@@ -69,3 +69,19 @@ test("fast catalog resolves book, ayah, division and page references without the
   assert.deepEqual(await paths("bukhari:100", catalogScope({}, ["quran"], [])), []);
   assert.deepEqual(await paths("2:255-256"), ["/quran:2:255-256"]);
 });
+
+test("general search keeps a note-only hit once across collections and pages", async () => {
+  const { filterNoteHits } = await import("../server/features/search/searchService.js");
+  const notes = ["1", "2"].map(id => ({
+    id, reportId: "42", notes: "Rolling up his sleeves. اعْتِزَالِ النِّسَاءِ", source: "The last ten nights",
+  }));
+  const hits = [{ id: "virtual_1" }, { id: "virtual_2" }, { id: "record_42" }];
+  const run = (query: string) => filterNoteHits(hits, query, notes, new Set());
+  assert.deepEqual(run("اعتزال النساء"), [hits[0]]);
+  assert.deepEqual(run('"rolling up his sleeves"'), [hits[0]]);
+  assert.deepEqual(run("last ten nights"), [hits[2]]);
+  const seen = new Set<string>();
+  assert.deepEqual(filterNoteHits(hits.slice(0, 1), "sleeves", notes, seen), [hits[0]]);
+  assert.deepEqual(filterNoteHits(hits.slice(1), "sleeves", notes, seen), []);
+  assert.deepEqual(filterNoteHits([{id: "virtual_3"}], "nights", [], new Set()), []);
+});

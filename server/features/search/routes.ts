@@ -21,10 +21,10 @@ searchRoutes.get("/search", async (req, res) => {
     await sendCachedReader(res, ["search-results", filters, page], () => resultPage(req.query.q, filters, page), searchModule.catalogResponseVersion);
     return;
   }
-  await sendCachedReader(res, ["search", req.query], () => search(req.query.q, req.query, pageOf(req.query)));
+  await sendCachedReader(res, ["search", req.query], () => search(req.query.q, req.query, pageOf(req.query)), searchModule.catalogResponseVersion);
 });
 searchRoutes.get("/reader/autocomplete", async (req, res) => {
-  await sendCachedReader(res, ["autocomplete", req.query], () => search(req.query.q, req.query, { size: 8, offset: 0 }));
+  await sendCachedReader(res, ["autocomplete", req.query], () => search(req.query.q, req.query, { size: 8, offset: 0 }), searchModule.catalogResponseVersion);
 });
 
 searchRoutes.get("/search/filters", async (_req, res) =>

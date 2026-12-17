@@ -7,6 +7,7 @@ import surahsModule from "../quran/services/Surahs.js";
 import { rows, type Page } from "../../db.js";
 import {
   corpusSearch,
+  uniqueHadithHits,
   maxSearchResults,
   normalize,
   searchFilters,
@@ -360,7 +361,7 @@ export async function resultPage(
   filters: Record<string, unknown>,
   page: Page,
 ) {
-  const { filter, articleScope, books, commentaries } = await searchFilters(
+  const { filter, articleScope, books, commentaries, general } = await searchFilters(
     q,
     filters,
   );
@@ -411,7 +412,7 @@ export async function resultPage(
      AND NOT (${supportedCommentary})`, commentaryIds,
   ) : [];
   const excludedIds = new Set(excluded.map(row => "commentary_" + row.id));
-  const hits = candidates.filter(
+  const hits = (await uniqueHadithHits(candidates, query, general)).filter(
     (hit) =>
       !excludedIds.has(hit.id) && (!articleScope ||
       hit.corpus !== "community" ||
