@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+### Book contents in edit mode
+
+- Opening a book with edit mode enabled keeps its chapter links visible when the admin session finishes loading. Fixed a shared heading renderer that could trigger a browser `replaceChild` error.
+- Reproduced the failure on Riyad’s first chapter in Chrome. Verified the chapter link stays visible and appears once with immediate and delayed admin sessions at 1280px and 900px.
+
 ### Book descriptions
+
+- Readers can follow references to other books from Book details. Riyad al-Salihin now names and links al-Nawawi’s al-Adhkar and Sharh Sahih Muslim. Reviewed same-title works by author and left unavailable destinations unlinked.
+- Added 241 links across 120 descriptions. Verified all 54 destinations, compared all 156 saved descriptions and 148 public catalog entries, and checked the rendered links on seven live book pages, including Riyad.
 
 - Book descriptions use ordinary italics for titles and terms, simplified Arabic transliteration without diacritics, and Arabic terms followed by their English meanings in parentheses. Original Arabic script, honorifics and links are preserved.
 - Backed up all 156 populated descriptions, updated 147 in the shared database, and verified every saved value. Checked 432 italic spans in the revised descriptions and confirmed that numbers, Arabic text and link destinations were unchanged. Compared all 148 public descriptions with the live catalogs and verified italics in Chrome on Bukhari, Shamail, Tafsir Ibn Kathir and Fath al-Bari.

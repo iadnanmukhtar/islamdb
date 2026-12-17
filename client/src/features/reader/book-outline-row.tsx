@@ -38,8 +38,10 @@ export function BookOutlineTitles(p: {
   const both = () => !!(p.english && p.arabic) && !p.only;
   const title = (value: string, field: "title_en" | "title", max: number) => {
     const text = value.length > max ? value.slice(0, max) + "…" : value;
-    const link = p.href ? <a href={p.href} title={value}>{text}</a> : <span title={value}>{text}</span>;
-    return p.id == null ? link : <InlineText kind="heading" id={p.id} field={field}>{link}</InlineText>;
+    // Edit mode can turn on after hydration. Each branch needs its own node
+    // so the editor never moves the link before Solid replaces it.
+    const renderTitle = () => p.href ? <a href={p.href} title={value}>{text}</a> : <span title={value}>{text}</span>;
+    return p.id == null ? renderTitle() : <InlineText kind="heading" id={p.id} field={field}>{renderTitle()}</InlineText>;
   };
   return <>
     <Show when={p.english && (!p.arabic || p.only !== "ar")}>
