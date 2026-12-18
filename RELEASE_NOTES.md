@@ -2,9 +2,33 @@
 
 ## Unreleased
 
+### Retired action URLs
+
+- The reader returns HTTP 410 Gone for `/do` and `/quran/do`, with or without a numeric item ID. Verified GET, HEAD and POST against the local reader and checked that unrelated paths bypass the rule.
+
+### Short Quran links
+
+- Valid short references such as `/6:125`, `/6%3A125` and `/quran/3:133-135` now return HTTP 301 directly to the translation-neutral Quran Study URL, such as `/quran:6:125`, with reader options preserved. Invalid ayahs and reversed ranges still fall through. Verified GET and HEAD redirects locally, including cross-domain routing from the Hadith host, with four routing and alias tests and a local replay of seven days of production 404 paths. All 3,382 matching requests resolved to 454 distinct passages whose endpoints were present in the Quran translation sitemap.
+
+### Al-Adhkar narration variants
+
+- Linked Al-Adhkar 225, 243, 286, 351, 359, 517, 590, 606 and 974 to eight source reports. Bilingual notes preserve the imported readings and explain differences in wording and narrator names. The Friday chapter introduction now includes al-Nawawi’s explanation formerly numbered 493. Verified all ten changes on the live site, 17 search documents, the 1,260 remaining placements, all seven affected commentary links, translations and source grades. Backed up and removed ten orphaned Misc records and their empty grade rows. The other 281 Misc records were unchanged.
+
+### Al-Adhkar source links and chapter introductions
+
+- Linked 64 Al-Adhkar entries to 61 source reports, including parallel narrations and repeated prayers. The notes retain al-Nawawi’s wording, translations, citations and grading remarks. Eight passages of author commentary now appear in six bilingual chapter introductions. The remaining entries keep their numbers and chapter positions. Corrected the English citations in 645 and 648. Verified the 64 live entries, six chapter introductions, all 1,261 placements, 38 commentary links, source texts, grades and 108 search documents. Backed up and removed 72 orphaned Misc records and their empty grade rows. The other 291 Misc records were unchanged.
+
 ### Virtual hadith notes
 
 - Chapter and hadith detail pages now show **Note** or **ملاحظة** on the same line as the virtual collection note preview. Expanding or collapsing either language does the same for the other language within that hadith. Notes on neighboring hadiths stay unchanged. Regular footnotes are unchanged. Verified keyboard and click controls in Chrome on Riyad 273a and its chapter at 390 px and 1280 px. Client TypeScript checks passed.
+
+### Hisn and Mujtaba sources
+
+- Hisn 98, 204 and 225 now link to Suyuti 22120a, al-Nasai’s al-Sunan al-Kubra 10062 and Ibn Abi Shaybah 31080. Hisn 145 links to Al-Adhkar 853 and explains the different attributions. Mujtaba 365 shares the source of Al-Adhkar 281 and preserves the full report from Aisha. Verified all five live pages, the reader references, four commentaries, nine indexed documents and unchanged Al-Adhkar entries. Backed up and removed four unused Misc records and their empty grade rows.
+
+### Mishkat and Al-Adhkar sources
+
+- Mishkat 4176, 4295, 4297 and 4298 now link to Muslim or Bukhari. Al-Adhkar 634 and 894 link to parallel reports in al-Nasai’s al-Sunan al-Kubra. The notes retain the imported wording, translations and source citations. Mishkat 31, 264, 321, 458 and 2360 retain their page references after cleanup, including the restored Arabic for 31. Verified all 11 live pages, reader references, 10 commentary links, 21 indexed documents and unchanged source texts. Backed up and removed 11 unused Misc records and their empty grades. Confirmed that the other 367 Misc records were unchanged.
 
 ### Hadith contents
 
@@ -30,11 +54,11 @@ Book introductions now use the same bilingual breadcrumbs and heading styles as 
 
 ### أحمد للساعاتي
 
-Readers can browse al-Saati’s 24-volume topical arrangement of Musnad Ahmad in 88 main sections at `/ahmad-topical`. Of 12,495 entries, 12,312 link to Musnad Ahmad and 183 retain the edition’s Arabic while their references remain uncertain. The notes preserve the original wording and label shared commentary. Five entries have no separate footnote in the EPUB. Entries 10 and 13 cite additional narrations in their notes.
+Readers can browse al-Saati’s 24-volume topical arrangement of Musnad Ahmad in 88 main sections at `/ahmad-topical`. Of 12,504 entries, 12,462 link to Musnad Ahmad. The remaining 42 topical placements share 39 Arabic source records in `misc`. The notes preserve the original wording and label shared commentary. Five entries have no separate footnote in the EPUB. Entries 10 and 13 cite additional narrations in their notes.
 
 Matching ignores honorifics and uses narrator chains, shared footnotes and excerpts within longer reports. The fifth pass added 919 links. For 340 entries with multiple qualifying versions from the same narrator, the reader links to the first in Musnad order. The sixth pass linked 403 more entries using Companion headings and earlier named narrators, excluding embedded metadata from comparisons. The seventh pass added 210 links, checking short variants against earlier reports and matching separate narrations within an entry. In that pass, notes for 35 entries gained links to an additional Musnad report. Entry 11233 preserves the edition’s wording and al-Saati’s note about the missing negation. The eighth pass linked 96 entries using chains continued from preceding reports, minor transcription variants, compound reports and distinctive excerpts. Entry 1726 links to Ahmad 24027 and cites 25972 in its note. Reports with conflicting transmission routes remain separate.
 
-Verified the production catalog, the imported text and notes, and all 12,519 original reader references. Backed up and removed 5,658 unused placeholders and their empty default grade rows across the matching passes. Confirmed that all remaining placeholders are linked and match the imported Arabic. Checked fifth-pass links on live entries 250, 276, 301, 1242, 4993 and 6322. Confirmed all 919 fifth-pass search updates and 12,522 indexed documents including three articles. Verified all 403 sixth-pass links, Arabic texts, notes and chapter assignments after saving. Matched all 403 indexed URLs and notes against the database and checked live entries 16, 49, 4010, 5668, 6637, 9903 and 11233. Verified the seventh pass against all 210 saved entries and indexed notes, checked live entries 2989, 4652, 5542, 8537, 10394 and 10786, and confirmed the additional links on 2989 and 10786. Verified all 96 eighth-pass references, notes, source texts and chapter assignments after saving. Confirmed that 10594 remained among the 296 placeholders after that pass. Checked all 96 indexed URLs and notes against the database and confirmed the live links on 144, 1726, 3446, 4786, 10803 and 11460.
+Verified the production catalog, the imported text and notes, and all 12,519 original reader references. Backed up and removed 5,802 unused placeholders and their empty default grade rows across the matching passes. Confirmed that each remaining placeholder is linked and matches the Arabic of its source entry. Checked fifth-pass links on live entries 250, 276, 301, 1242, 4993 and 6322. Confirmed all 919 fifth-pass search updates and 12,522 indexed documents including three articles. Verified all 403 sixth-pass links, Arabic texts, notes and chapter assignments after saving. Matched all 403 indexed URLs and notes against the database and checked live entries 16, 49, 4010, 5668, 6637, 9903 and 11233. Verified the seventh pass against all 210 saved entries and indexed notes, checked live entries 2989, 4652, 5542, 8537, 10394 and 10786, and confirmed the additional links on 2989 and 10786. Verified all 96 eighth-pass references, notes, source texts and chapter assignments after saving. Confirmed that 10594 remained among the 296 placeholders after that pass. Checked all 96 indexed URLs and notes against the database and confirmed the live links on 144, 1726, 3446, 4786, 10803 and 11460.
 
 The ninth pass linked 20 more entries while preserving al-Saati’s Arabic and notes. Entries 2401 and 11651 cite Ahmad 2383 and 20499 respectively as additional reports. Entry 11203 links to Ahmad 7078, which includes أصدق لهجة من أبي ذر. Verified all 20 live pages, their indexed URLs and notes, both additional links, the full reader snapshot and the Arabic of all 276 remaining placeholders. That pass left 1757 and 10594 unlinked because the proposed transmission routes differed. The canonical heading import was pending at the time of that pass.
 
@@ -45,6 +69,32 @@ The eleventh pass restored headings from 337, 2569 and 3051 under water, rain an
 The twelfth pass linked 24 more entries and joined fragments 2027, 2945 and 8270 to 2028, 2946 and 8271 respectively, retaining the original Arabic and notes. Entry 1757 now links to Ahmad 7201 and cites 7376 for its second chain. Cross-references in the edition helped identify 9165 and 10132. Verified all 12,497 reader references, the 213 remaining placeholders and the original Musnad numbers and texts. Verified all 27 live pages and indexed notes.
 
 The thirteenth pass linked 28 more reports using the edition’s references to full narrations and its footnote chains. It moved the text of 2137 and 3899 into the notes for 2138 and 3900. Checked the EPUB section boundaries and canonical topics for water (338), rain (2570–2571), charity recipients (3052–3063), Safa and Marwah (3835–3836), prayer posture (2138–2141) and al-Mashar al-Haram (3900–3906). Verified the full snapshot, all 30 updated pages and indexed notes, and the 183 remaining placeholders.
+
+The fourteenth pass linked 14 reports and restored 2888 and 2889 as footnotes to 2886 and 2887, including the missing end of 2887. Verified all 16 live pages and indexed notes.
+
+Passes 15 and 17 restored 52 headings and placed 197 reports under them in EPUB order. These include the wording of the tashahhud, prostration, the Prophet’s scribes and biographies previously grouped under Umm Waraqa. Eight prayer headings no longer repeat part of the first report. Checked the assignments and unchanged Arabic, notes and references in the database. The canonical check passed for all 25 collections, including all 2,790 Ahmad Topical headings. Verified each of the 52 live section pages against the EPUB and checked all 197 indexed notes.
+
+Pass 16 linked 18 reports and kept the three narrations in 9946 together with links to Musnad Ahmad 13208, 12976 and 12472. Verified the 18 live links and indexed notes, checked all 12,493 source references in the reader snapshot and checked that the 149 remaining placeholders match the imported Arabic.
+
+Pass 18 restored 15 subsections for 53 reports, including the tashahhud reports of Ibn Abbas and Abu Musa and the exceptions to the prohibition of lying. Checked the boundaries against the EPUB and verified all 2,805 canonical assignments. Passes 19 and 20 linked 9214, 12000, 1624, 1959 and 2186 to Musnad Ahmad. The notes for 1624 and 2186 now include the portions that continued on the next page. Verified both continuations, all 12,493 reader references and the original Arabic for all 144 remaining placeholders. Checked all 15 live sections, the five new links and 57 indexed notes.
+
+Pass 21 moved Abdullah ibn Ahmad’s comments at 7834 and 9884 into the notes for 7833 and 9883 and linked 4739 to Musnad Ahmad 14168. Pass 22 restored the two subsections on the Prophet’s household at 10613–10617 and 10618–10622. Pass 23 restored the continuation of each footnote across a page break and linked 1579, 1621 and 10617. Verified the six live report pages, both section pages, all 2,807 canonical assignments and all 138 remaining placeholders.
+
+Pass 24 used the full reports at 2725, 9343 and 10208 to link the abbreviated reports at 7224, 8327 and 10511 to Musnad Ahmad 2219, 22075 and 7068. Verified the three live links, the reader snapshot and all 135 remaining Arabic placeholders. Checked all 18 updated search documents from passes 21–24 and confirmed both retired documents were removed.
+
+Pass 25 linked ten excerpts to their longer reports and returned the commentary in 2988 to the notes for page 244. Pass 26 restored the poem in 9527 and recovered two reports from the same page. Readers can open 9527a and 9527b under the creation of Paradise and Hell without changes to later numbers. Verified the 13 live links, both reports in the new section, all 2,808 canonical assignments, the reader snapshot and all 124 remaining placeholders.
+
+Passes 27–30 separated 12 reports previously folded into 10998, 8079, 10178 and 7958. Lettered references preserve the numbering of later entries. Six restored headings cover Zahir, al-Zubayr, Surat Fussilat, Hunayn, Awtas and the repentance of Kab ibn Malik. Verified the 22 affected entries in the reader snapshot and search index, the report order on all six live section pages, and all 2,814 canonical assignments.
+
+Passes 31 and 32 linked 33 more reports, including 592 with a likely transcription error and 48, 4945 and 9201 with passages missing from the linked Musnad text. The notes preserve al-Saati’s wording, link 25 entries to related reports in the topical edition and reunite the split footnote for 6487. Verified all 33 live pages, indexed notes and chapter assignments, all 32 distinct Musnad texts and the full reader snapshot. The 91 remaining entries, including 1056 and 1414, retained their Arabic, notes and references.
+
+Pass 33 linked entries 3725, 5223, 6374 and 6671 to Musnad Ahmad 1850, 937, 13575 and 16818 respectively. The note on 3725 records both readings, «ملبّيًا» and «ملبّدًا». Verified all four live links, indexed URLs and notes, chapter assignments and unchanged Musnad texts, the full reader snapshot and the unchanged Arabic, notes and references of the 87 remaining entries.
+
+Pass 34 linked 35 reports to Musnad Ahmad, including alternate routes from the same Companion. Readers can compare the original wording in the notes. Entry 10336 links to the longer passage distinguishing the age of revelation from the age at death. Entries 8238 and 10594 now include their missing EPUB footnotes. Entries 6210 and 11802 remain unlinked because the similar Musnad reports name a different Companion. Verified all 35 live pages, indexed URLs and notes, chapter assignments, 32 distinct Musnad texts, the full reader snapshot and the 52 unchanged entries. Backed up and removed the 35 unused placeholders.
+
+Pass 35 linked five more reports. The notes compare the readings of Amin in 1414, identify the explicit prophetic attribution in Ahmad 24120 for 1702, and distinguish the well dispute in 5769 from the shorter report in its footnote. Entries 5843 and 11374 preserve the differences in attribution between the two editions. Verified the five live pages, six cross-references, indexed URLs and notes, chapter assignments, unchanged Musnad texts, the full reader snapshot and all 47 unchanged entries. Backed up and removed five unused placeholders.
+
+Pass 36 linked 4095, 8504 and 9971 to the surviving portions of longer reports. Their notes preserve the passages absent from the linked Musnad text. Entry 5498 links to Ibn Abbas’s report and cites Ali’s separate report in its notes. The pairs 5686 and 10241, 6210 and 11802, and 7847 and 10924 now share a source within each pair while keeping both chapter placements and their original wording. The explanation and footnotes from 1754 now appear under 1753. The separate 1754 entry was removed without renumbering later entries. Verified the 11 live pages, cross-references, indexed URLs and notes, removal of 1754 from the reader and search, updated chapter counts, unchanged Musnad texts and the full reader snapshot. Backed up and removed eight unused placeholders.
 
 ### Abū Dāwūd’s letter to the people of Makkah
 

@@ -1,3 +1,5 @@
+import { parseRef, quranStudyPath } from "@hadithdb/quran-review-core";
+
 // These documents are served from the reader bundle, independently of the catalog.
 export function isPublicPage(path: string) {
   return ["/about", "/terms", "/html/terms.html", "/html/privacy.html"].includes(path);
@@ -14,6 +16,13 @@ export function bookRedirectHref(target: string, incoming: URLSearchParams, hash
 // Resolve old reader URLs before choosing the host for the destination.
 export function readerAlias(pathname: string, search: string) {
   const path = pathname.replace(/\/+$/, "");
+  const passage = /^\/(?:quran\/)?([1-9]\d{0,2})(?::|%3[Aa])([1-9]\d{0,2})(?:-([1-9]\d{0,2}))?$/.exec(path);
+  if (passage) {
+    const [, surah, start, end] = passage;
+    const target = quranStudyPath(surah + ":" + start);
+    if (target && (!end || (Number(end) >= Number(start) && parseRef(surah, end))))
+      return { path: target + (end ? "-" + end : "") + search, status: 301 };
+  }
   if (path === "/quran/review" || path === "/mudhakkir") {
     if (new URLSearchParams(search).has("help")) return { path: "/help/mudhakkir", status: 301 };
     if (path === "/mudhakkir") return { path: "/quran/review" + search, status: 302 };

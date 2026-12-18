@@ -10,7 +10,7 @@ const xml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;"
 
 function pageRedirect(target: URL, status = 301) {
   const otherHost = readerHostRedirect(target);
-  return Response.redirect(otherHost || target, otherHost ? 302 : status);
+  return Response.redirect(otherHost || target, otherHost && !target.pathname.startsWith("/quran:") ? 302 : status);
 }
 
 export default createMiddleware({
@@ -18,6 +18,9 @@ export default createMiddleware({
     const { request } = event;
     const url = new URL(request.url);
     const path = url.pathname;
+    // The retired action endpoint accepted both query and form commands.
+    if (/^\/(?:quran\/)?do(?:\/\d+)?\/?$/.test(path))
+      return new Response(request.method === "HEAD" ? null : "Gone", { status: 410 });
     if (path.startsWith("/quran/api/")) return;
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!["GET", "HEAD"].includes(request.method)) return;

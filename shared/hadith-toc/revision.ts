@@ -1,2 +1,2 @@
 // Change when topic order, labels, or source assignments change.
-export const canonicalTocRevision = "source-headings-v10";
+export const canonicalTocRevision = "source-headings-v11";
