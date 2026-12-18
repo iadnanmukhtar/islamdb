@@ -233,7 +233,7 @@ function BookContents(p: { data: Row }) {
           disclosureLabel={root && c.firstSection != null ? "chapter " + id : undefined}
           toggle={() => toggle(id)}>
           <BookOutlineTitles english={r.title_en || (!r.title ? (root ? "Chapter" : "Passage") : "")} arabic={r.title}
-            id={r.id} href={href} only={outlineLanguage()} tools={() => headingTools(r)} />
+            id={r.id} href={href} count={book.type === "hadith" ? r.count : undefined} only={outlineLanguage()} tools={() => headingTools(r)} />
         </BookOutlineRow>
       );
     }

@@ -1,6 +1,15 @@
 /* A zero is informational. Only the action itself decides whether it is disabled. */
 [data-action-count="0"] { opacity: .55; }
 
+.badge.count-pill-soft {
+  padding: 0 5px;
+  border-radius: 1em;
+  background: #edf0f2;
+  color: #59616b;
+  font: 400 calc(11px * var(--site-font-scale, 1))/1.36 var(--ux-font-ui);
+  vertical-align: middle;
+}
+
 :root {
   color-scheme: light;
   font: calc(18px * var(--site-font-scale, 1))/1.5 var(--ux-font-ui);

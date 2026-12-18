@@ -1,5 +1,6 @@
 import { For, Show, createMemo } from "solid-js";
 import { useLocation } from "@solidjs/router";
+import { BookOutlineTitles } from "../reader/book-outline-row";
 import { Icon } from "../../shared/icon";
 import type { Row } from "../../shared/data";
 import { normalizeContentFilter } from "../quran/quran-toc";
@@ -31,8 +32,7 @@ export function CanonicalOutline(p: {alias: string; topics: Row[]; term: string;
             </button>
           </Show><span>{t.code}</span>
         </span></td>
-        <Show when={p.only !== "ar"}><td lang="en"><a href={href}>{t.title_en}</a></td></Show>
-        <Show when={p.only !== "en"}><td lang="ar" dir="rtl"><a href={href}>{t.title}</a></td></Show>
+        <BookOutlineTitles english={t.title_en} arabic={t.title} href={href} only={p.only} count={t.count} fullTitle />
       </tr>
       <Show when={children() && open(t)}>{render(t.id)}</Show>
     </>;

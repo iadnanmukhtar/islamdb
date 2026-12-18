@@ -1,5 +1,6 @@
 import { Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
+import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
 import { InlineText } from "../admin/inline-text";
 import type { ColumnLanguage } from "../hadith/language-columns";
@@ -32,23 +33,31 @@ export function BookOutlineTitles(p: {
   id?: unknown;
   href?: string;
   only?: ColumnLanguage;
+  count?: number;
+  fullTitle?: boolean;
   tools?: () => JSX.Element;
 }) {
   // A row with only one translation stays readable in every column view.
   const both = () => !!(p.english && p.arabic) && !p.only;
   const title = (value: string, field: "title_en" | "title", max: number) => {
-    const text = value.length > max ? value.slice(0, max) + "…" : value;
+    const text = !p.fullTitle && value.length > max ? value.slice(0, max) + "…" : value;
     // Edit mode can turn on after hydration. Each branch needs its own node
     // so the editor never moves the link before Solid replaces it.
     const renderTitle = () => p.href ? <a href={p.href} title={value}>{text}</a> : <span title={value}>{text}</span>;
     return p.id == null ? renderTitle() : <InlineText kind="heading" id={p.id} field={field}>{renderTitle()}</InlineText>;
   };
+  const suffix = () => <>
+    <Show when={p.count != null}>
+      {"\u00a0"}<CountPill variant="soft" label={p.count === 1 ? "1 entry" : p.count + " entries"}>{p.count}</CountPill>
+    </Show>
+    {p.tools?.()}
+  </>;
   return <>
     <Show when={p.english && (!p.arabic || p.only !== "ar")}>
-      <td class="toc-outline-cell" lang="en" colSpan={both() ? 1 : 2}>{title(p.english!, "title_en", 75)}{p.tools?.()}</td>
+      <td class="toc-outline-cell" lang="en" colSpan={both() ? 1 : 2}>{title(p.english!, "title_en", 75)}{suffix()}</td>
     </Show>
     <Show when={p.arabic && (!p.english || p.only !== "en")}>
-      <td lang="ar" dir="rtl" colSpan={both() ? 1 : 2}>{title(p.arabic!, "title", 150)}{(!p.english || p.only === "ar") && p.tools?.()}</td>
+      <td lang="ar" dir="rtl" colSpan={both() ? 1 : 2}>{title(p.arabic!, "title", 150)}{(!p.english || p.only === "ar") && suffix()}</td>
     </Show>
   </>;
 }

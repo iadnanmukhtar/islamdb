@@ -6,6 +6,7 @@ import { ContentEditor, editorEnabled } from "../admin/content-editor";
 import { For, Show, createSignal, type JSX } from "solid-js";
 import { type Row } from "../../shared/data";
 import { FormattedBody } from "../../shared/formatted-body";
+import { plainMarkdownLine } from "../markdown-editor/markdown-tokens";
 import { PassageField } from "../reader/passage-text";
 import { ReadingActions } from "../reader/reading-actions";
 import { HadithDetailLink } from "./hadith-detail-link";
@@ -32,6 +33,7 @@ export function HadithCard(p: {
   context?: Row[];
   canonicalBook?: Row;
 }) {
+  const [noteOpen, setNoteOpen] = createSignal(false);
   const [only, setOnly] = createSignal<ColumnLanguage>();
   const language = () => p.chapter ? p.sectionLanguage : only();
   const en = () => language() !== "ar" || (p.chapter && !available("")),
@@ -69,6 +71,17 @@ export function HadithCard(p: {
         <PassageField row={r()} field={"note"+suffix} preserveLines={p.chapter}
           prefix={p.chapter ? `virtual-${r().virtualId}-${lang}-note` : "note-" + (r().virtualId || r().id) + lang} />
       </InlineText>
+    );
+    const collapsibleNote = () => (
+      <details open={noteOpen()} onToggle={event => setNoteOpen(event.currentTarget.open)}>
+        <summary>
+          {arabic ? "ملاحظة" : "Note"}
+          <span class="virtual-note-preview" aria-hidden="true">
+            {plainMarkdownLine(r()["note" + suffix].trim().split(/\r?\n/, 1)[0])}
+          </span>
+        </summary>
+        {virtualNote()}
+      </details>
     );
     const sourceNote = () => r()["footnote" + suffix];
     const plainChapterNote = () => p.chapter && !historyBook() && sourceNote()?.trim()
@@ -142,11 +155,11 @@ export function HadithCard(p: {
         </Show>
         <Show when={p.chapter} fallback={
           <Show when={p.full && !p.embedded && r().virtualId && r()["note" + suffix]?.trim()} fallback={virtualNote()}>
-            <footer class="footnote hadith-virtual-note" lang={lang} title="Ḥadīth Note">{virtualNote()}</footer>
+            <footer class="footnote hadith-virtual-note" lang={lang}>{collapsibleNote()}</footer>
           </Show>
         }>
           <Show when={r().virtualId && r()["note" + suffix]?.trim()}>
-            <aside class="hadith-virtual-note" lang={lang} title="Ḥadīth Note">{virtualNote()}</aside>
+            <aside class="hadith-virtual-note" lang={lang}>{collapsibleNote()}</aside>
           </Show>
         </Show>
         <div class="hadith-card-footer">

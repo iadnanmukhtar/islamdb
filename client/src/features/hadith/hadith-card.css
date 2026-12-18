@@ -56,3 +56,36 @@
 .hadith-virtual-reference + a { text-decoration: underline; }
 .hadith-record .hadith-virtual-note { color: #004a9f; }
 .hadith-reading-record footer.hadith-virtual-note { margin-block-start: 12px; }
+
+.hadith-virtual-note > details > summary {
+  display: flex;
+  align-items: baseline;
+  list-style: none;
+  font-weight: 600;
+  line-height: 2;
+}
+.hadith-virtual-note > details > summary::-webkit-details-marker { display: none; }
+.hadith-virtual-note > details > summary::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: .35em;
+  height: .35em;
+  margin-inline: .15em .7em;
+  border-block-start: 2px solid;
+  border-inline-end: 2px solid;
+  transform: rotate(45deg);
+}
+.hadith-virtual-note[lang="ar"] > details > summary::before { transform: rotate(-45deg); }
+.hadith-virtual-note > details[open] > summary::before { transform: rotate(135deg); }
+.hadith-virtual-note[lang="ar"] > details[open] > summary::before { transform: rotate(-135deg); }
+.virtual-note-preview {
+  min-width: 0;
+  margin-inline-start: .55em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 400;
+  line-height: 1.7;
+}
+.hadith-virtual-note > details[open] .virtual-note-preview { display: none; }
