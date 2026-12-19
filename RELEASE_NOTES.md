@@ -10,7 +10,7 @@
 
 ### Quran tafsir
 
-- Imported **maani / معاني الكلمات** from [e-Quran](https://e-quran.com/w1.html). Each covered ayah groups its Arabic words and meanings in source order. Verified all 5,972 pairs across 114 surahs against the 3,659 saved passages and their Quran verse IDs after import.
+- Imported **maani / معاني الكلمات** from [e-Quran](https://e-quran.com/w1.html). Tagged it under **Language** and **Study Aids** and verified both saved memberships. Each covered ayah groups its Arabic words and meanings in source order. Verified all 5,972 pairs across 114 surahs against the 3,659 saved passages and their Quran verse IDs after import.
 
 ### Canonical heading checks
 
