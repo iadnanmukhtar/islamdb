@@ -49,8 +49,21 @@ test("section and virtual sitemaps list each readable destination once", async (
     expect(paths.has(path), path).toBe(true);
     expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   }
-  for (const path of ["/ibnrajab50:441", "/riyad:139a1", "/riyad:2171", "/riyad:1691", "/riyad:254"])
+  for (const path of ["/ibnrajab50:441", "/riyad:2171", "/riyad:1691", "/riyad:254"])
     expect(paths.has(path), path).toBe(false);
+
+  // Each printed number has two wordings, in the order given in Riyad.
+  for (const [num, source] of [["139a", "1417"], ["139b", "7512"], ["264a", "4539"], ["264b", "1479"]]) {
+    const path = "/riyad:" + num;
+    expect(paths.has(path), path).toBe(true);
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(await response.text(), path).toContain('href="/bukhari:' + source + '"');
+  }
+  for (const path of ["/riyad:139a1", "/riyad:264b1"]) {
+    expect(paths.has(path), path).toBe(false);
+    expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(404);
+  }
 });
 
 test("virtual report navigation skips empty aliases and repeated numbers in both directions", async ({ request }) => {
@@ -58,6 +71,9 @@ test("virtual report navigation skips empty aliases and repeated numbers in both
     ["riyad:111", "riyad:112"],
     ["riyad:217", "riyad:218"],
     ["riyad:139a", "riyad:139b"],
+    ["riyad:139b", "riyad:140"],
+    ["riyad:264a", "riyad:264b"],
+    ["riyad:264b", "riyad:265"],
     ["riyad:253", "riyad:254a"],
     ["ibnrajab50:43-2", "ibnrajab50:44a"],
   ]) {

@@ -17,7 +17,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v4";
+export const catalogResponseVersion = "catalog-references-v6";
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];
@@ -103,6 +103,9 @@ function bookReferenceAutocompleteSuggestions(qs: string, lang: Lang, allowed: S
 	if (!reference || Number(reference.book.hidden) ||
 		!["hadith", "sirah"].includes(reference.book.type) ||
 		!allowed(reference.book.alias, reference.book.type)) return [];
+	// A digit after a variant letter can be an import artifact. Only suggest
+	// such a number when the index confirms an actual placement.
+	if (reference.book.type === "hadith" && /\d[a-z]+\d/.test(reference.num)) return [];
 	var titleEn = Utils.trimToEmpty(reference.book.name_en || reference.book.shortName_en || reference.book.alias);
 	var titleAr = Utils.trimToEmpty(reference.book.title || reference.book.shortName || reference.book.alias);
 	var title = lang === 'ar' ? titleAr : titleEn;

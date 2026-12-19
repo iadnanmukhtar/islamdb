@@ -22,16 +22,25 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   const statements: string[] = [];
   const writes: {path: string; body: unknown}[] = [];
   let failed = false;
+  const placements = [
+    { hadithId: 21, id: 7, book: "riyad", num: "1", title: "Riyad 1", note: "نصّ\nثان", note_en: "Original" },
+    { hadithId: 21, id: 8, book: "riyad", num: "264b", title: "Riyad 264b", note: null, note_en: "" },
+    { hadithId: 21, id: 9, book: "nawawi40", num: "1-2", title: "Nawawi 1-2", note: "شرح", note_en: null },
+  ];
+  let previousOwner = "21", original = "Text", grade = "Sound";
   const conn = {
     async execute(sql: string) {
       statements.push(sql);
       if (sql.includes("GET_LOCK")) return [[{ ok: 1 }]];
       if (sql.startsWith("SELECT scope")) return [[{ scope: JSON.stringify(payload) }]];
+      if (sql.includes("SELECT DISTINCT bookId,hadithId")) return [[{ bookId: 8, hadithId: 21 }]];
+      if (sql.includes("FROM hadiths_virtual v JOIN books vb") && !sql.includes("sourceId"))
+        return [placements];
       if (sql.includes("sourceId")) return [[{
-        sourceId: "21", reportId: "21", book: "bukhari", url: "/bukhari:1", title: "Report", corpus: "hadith", original: "Text",
+        sourceId: "21", reportId: "21", book: "bukhari", url: "/bukhari:1", title: "Report", corpus: "hadith", original,
       }]];
       if (sql.includes("FROM hadiths_grades hg")) return [[{
-        hadithId: "21", grade: "صحيح", grade_en: "Sound", shortName: null, shortName_en: null,
+        hadithId: "21", grade: "صحيح", grade_en: grade, shortName: null, shortName_en: null,
       }]];
       return [[]];
     },
@@ -48,6 +57,10 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
     assert.equal(url.hostname, "meili.test");
     if (url.pathname.startsWith("/tasks/")) {
       return Response.json({ uid: Number(url.pathname.split("/").pop()), status: failed ? "failed" : "succeeded" });
+    }
+    if (url.pathname.endsWith("/documents/fetch")) {
+      assert.equal((await request.json()).filter, 'virtualReferences.id IN ["7"]');
+      return Response.json({ results: [{ sourceId: previousOwner }], total: 1 });
     }
     writes.push({ path: url.pathname, body: await request.json() });
     return Response.json({taskUid: writes.length, status: "enqueued"}, {status: 202});
@@ -80,6 +93,57 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
     assert.equal(await cachedReader([kind, "query"], async () => "updated index"), "updated index");
   assert.ok(!statements.some(sql => /CALL |FROM hadiths_virtual/.test(sql)));
   assert.deepEqual(await cachedReader(["translated-page"], async () => { throw Error("index evicted page"); }), page());
+
+  // A virtual note edit rewrites its owner once and still refreshes the reader snapshot.
+  const { default: snapshots } = await import("../server/features/hadith/services/VirtualHadithSnapshot.js");
+  const refreshed = t.mock.method(snapshots, "refreshBook", async () => {});
+  payload = {before: emptyEditScope(), selector: {kind:"virtual",id:"7",bodyOnly:true},cachePublished:1};
+  statements.length = writes.length = 0;
+  placements[0].note_en = "Revised";
+  assert.equal(await runEditIndex("note"), true);
+  assert.equal(writes.length, 1);
+  const [updated] = writes[0].body as import("../server/features/search/searchService.js").Document[];
+  assert.equal(updated.id, "record_21");
+  assert.deepEqual(updated.references, ["bukhari:1", "riyad:1", "riyad:264b", "nawawi40:1-2"]);
+  assert.deepEqual(updated.virtualReferences!.map(entry => entry.notes), [
+    { ar: "نصّ\nثان", en: "Revised" }, { ar: null, en: "" }, { ar: "شرح", en: null },
+  ]);
+  assert.doesNotMatch(updated.virtualText!.riyad[0], /original/);
+  assert.match(updated.virtualText!.riyad[0], /revised/);
+  assert.deepEqual(refreshed.mock.calls.map(call => call.arguments), [[8]]);
+
+  // A queued note edit may run after a move. Clear the stale owner too.
+  previousOwner = "22";
+  writes.length = 0;
+  assert.equal(await runEditIndex("moved"), true);
+  assert.deepEqual(writes[0].body, [updated]);
+  assert.deepEqual(writes[1].body, ["record_22"]);
+
+  t.mock.method(pool, "execute", async (sql: string) => {
+    assert.match(sql, /SELECT id FROM hadiths_virtual WHERE hadithId=/);
+    return [placements.map(({id}) => ({id}))];
+  });
+  payload = {before: emptyEditScope(), selector: {kind:"item",id:"21",bodyOnly:true},cachePublished:1};
+  original = "New report text";
+  writes.length = 0;
+  assert.equal(await runEditIndex("item"), true);
+  assert.equal(writes.length, 1);
+  const [revised] = writes[0].body as typeof updated[];
+  assert.equal(revised.original, original);
+  assert.deepEqual(revised.references, updated.references);
+  assert.deepEqual(revised.virtualReferences, updated.virtualReferences);
+  assert.deepEqual(revised.virtualText, updated.virtualText);
+
+  payload = {before: emptyEditScope(), selector: {kind:"grades",id:"21"},cachePublished:1};
+  grade = "Updated grade";
+  writes.length = 0;
+  assert.equal(await runEditIndex("grades"), true);
+  assert.equal(writes.length, 1);
+  const [graded] = writes[0].body as typeof updated[];
+  assert.equal(graded.primaryGrade?.grade_en, grade);
+  assert.deepEqual(graded.virtualReferences, updated.virtualReferences);
+  assert.deepEqual(graded.references, updated.references);
+  assert.deepEqual(graded.virtualText, updated.virtualText);
 
   // A completed scan can change both ends of a relationship, including an empty list.
   let scanPayload = "";
@@ -222,12 +286,12 @@ test("an indexed report with no opinions skips SQL, and a pre-upgrade report use
   assert.equal(sql.mock.callCount(), 0);
 
   // Overlapping jobs must both finish before an affected document can be read from search.
-  await publishReaderEdit("first", undefined, ["record_21", "virtual_7"]);
+  await publishReaderEdit("first", undefined, ["record_21", "record_7"]);
   await publishReaderEdit("second", undefined, ["record_21"]);
-  assert.deepEqual(await pendingGradeDocuments(["record_22", "virtual_7"]), new Set(["virtual_7"]));
+  assert.deepEqual(await pendingGradeDocuments(["record_22", "record_7"]), new Set(["record_7"]));
   assert.equal((await reportGradeData("21")).legacy[0].grade_en, "Sound");
   await forgetReaderEdit("first");
-  assert.deepEqual(await pendingGradeDocuments(["record_21", "virtual_7"]), new Set(["record_21"]));
+  assert.deepEqual(await pendingGradeDocuments(["record_21", "record_7"]), new Set(["record_21"]));
   await forgetReaderEdit("second");
   assert.deepEqual(await reportGradeData("21"), empty);
   sql.mock.resetCalls();
@@ -264,4 +328,67 @@ test("indexed reader rows retain SQL order and fall back for an incomplete or st
   documents.pop();
   await read();
   assert.equal(sql, 2);
+});
+
+test("general hadith pagination requests only the current page and needs no SQL deduplication", async t => {
+  const { search, toDocument } = await import("../server/features/search/searchService.js");
+  const previous = settings.search.meilisearch;
+  settings.search.meilisearch = {...previous, host: "http://meili.test", searchKey: "fixture"};
+  t.after(() => { settings.search.meilisearch = previous; });
+  const sql = t.mock.method(pool, "execute", async () => { throw Error("Unexpected SQL"); });
+  const get = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = await new Request(input, init).json();
+    assert.equal(body.offset, 100);
+    assert.equal(body.limit, 2);
+    return Response.json({hits: [21, 22].map(id => toDocument("record", {
+      sourceId: id, book: "bukhari", url: "/bukhari:" + id, corpus: "hadith", original: "Report",
+      virtualReferences: [{ id: String(id + 10), book: "riyad", num: String(id), title: "Riyad " + id, notes: { ar: null, en: "Explanation" } }],
+    }))});
+  });
+  const result = await search("explanation", {corpus: "hadith"}, {size: 1, offset: 100});
+  assert.deepEqual(result.items.map(hit => hit.url), ["/riyad:21"]);
+  assert.deepEqual(result.items[0].references, ["bukhari:21","riyad:21"]);
+  assert.equal(result.nextOffset, 101);
+  assert.equal(get.mock.callCount(), 1);
+  assert.equal(sql.mock.callCount(), 0);
+});
+
+test("a typo in the second Arabic note selects that entry using the indexed byte offsets", async t => {
+  const { search, toDocument } = await import("../server/features/search/searchService.js");
+  const previous = settings.search.meilisearch;
+  settings.search.meilisearch = { ...previous, host: "http://meili.test", searchKey: "fixture" };
+  t.after(() => { settings.search.meilisearch = previous; });
+  const doc = toDocument("record", {
+    sourceId: 9, corpus: "hadith", book: "bukhari", original: "Report", url: "/bukhari:2",
+    virtualReferences: ["الشرح", "الاختلاط"].map((ar, i) => ({
+      book: "riyad", num: String(i + 1), title: "الرياض", id: String(i + 7), notes: { ar, en: null },
+    })),
+  });
+  const needle = "الاختلاط";
+  const start = Buffer.from(doc.virtualText!.riyad[1]).indexOf(needle);
+  const request = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = await new Request(input, init).json();
+    if (!body.showMatchesPosition) return Response.json({ hits: [doc] });
+    assert.deepEqual(body.filter, ['virtualReferences.id IN ["7","8"]']);
+    assert.equal(body.limit, 1);
+    return Response.json({ hits: [{ id: doc.id, _matchesPosition: {
+      "virtualText.riyad": [{ indices: [1], start, length: Buffer.byteLength(needle) }],
+    } }] });
+  });
+  const result = await search("الاختلاطز", {}, { size: 1, offset: 0 });
+  assert.equal(request.mock.callCount(), 2);
+  assert.equal(result.items[0].url, "/riyad:2");
+  assert.match(result.items[0].snippet, /الاختلاط/);
+});
+
+test("a citation in a commentary-only search stays a full text query", async t => {
+  const { default: runtime } = await import("../server/runtime.js");
+  const { searchFilters } = await import("../server/features/search/searchService.js");
+  const previousBooks = runtime.books;
+  t.after(() => { runtime.books = previousBooks; });
+  runtime.books = [{ alias: "bukhari", type: "hadith" }];
+  const { hadith } = await searchFilters("Bukhari 1", { corpus: "sharh" });
+  assert.equal(hadith.reference, undefined);
+  assert.equal(hadith.query, "bukhari 1");
+  assert.deepEqual(hadith.filter, ['corpus = "sharh"']);
 });

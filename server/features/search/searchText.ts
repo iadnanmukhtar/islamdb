@@ -9,6 +9,16 @@ markdown.use(notebookFormatting);
 markdown.use(markdownHidden);
 const { load } = cheerioModule;
 
+export function normalize(text: string) {
+  return text
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u08f0-\u08f2]/gu, "")
+    .replace(/[أإآٱ]/gu, "ا")
+    .replace(/ى/gu, "ي")
+    .replace(/ة/gu, "ه");
+}
+
 export function searchText(source: string): string {
   const text: string = tafsir.stripPageMarkers(source)
     // Commentary imports also use escaped double brackets around inline notes.

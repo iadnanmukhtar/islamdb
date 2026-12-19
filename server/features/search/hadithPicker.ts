@@ -1,6 +1,7 @@
 import booksModule from "../library/services/Books.js";
 import runtime from "../../runtime.js";
 import { rows } from "../../db.js";
+import { hadithAttributes } from "./hadithIndex.js";
 import { corpusSearch, normalize, snippet } from "./searchService.js";
 
 export async function hadithPicker(query: string, books: string[], grade: string, exclude: string) {
@@ -54,8 +55,11 @@ export async function hadithPicker(query: string, books: string[], grade: string
     const filter = ['corpus = "hadith"'];
     if (books.length) filter.push("book IN " + JSON.stringify(books));
     const searchIndex = corpusSearch("hadith_picker");
+    const attributesToSearchOn = hadithAttributes(runtime.books.filter(book =>
+      !Number(book.virtual) && (!books.length || books.includes(book.alias))));
     for (let offset = 0; result.size < 12; offset += 100) {
       const { hits } = await searchIndex(normalize(term), {
+        attributesToSearchOn,
         filter, matchingStrategy: "all", limit: 100, offset, attributesToRetrieve: ["id", "sourceId"],
       });
       const ids = hits.filter(hit => hit.id.startsWith("record_")).map(hit => String(hit.sourceId));

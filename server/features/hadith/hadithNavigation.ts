@@ -166,7 +166,7 @@ export async function decorateHadiths(items: Record<string, any>[], known = new 
     slots = ids.map(() => "?").join(",");
   async function primaryGrades() {
     const missing = new Map(items.filter(item => !known.has(String(item.id)))
-      .map(item => [String(item.id), gradeDocumentId(item.id, item.virtualId)]));
+      .map(item => [String(item.id), gradeDocumentId(item.id)]));
     const indexed = await indexedGradeFields([...missing.values()], "primaryGrade");
     const grades = new Map(known);
     for (const [id, docId] of missing) {

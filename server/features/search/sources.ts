@@ -55,22 +55,28 @@ export const supportedCommentary = ["c.text", "c.text_en", "c.footnotes", "c.foo
 // Editorial edition notes belong to the TOC row and are indexed alongside authored introductions.
 export const editionNote = `JSON_EXTRACT(b.properties,CONCAT('$.tocEditionNotes."',t.id,'"'))`;
 const editionNoteText = `JSON_UNQUOTE(JSON_EXTRACT(${editionNote},'$.note'))`;
-export const sources: Record<string, Source> = {
+const reportText = "h.chain,h.body,h.chain_en,h.body_en";
+const visibleRecord = "b.hidden=0 AND b.type IN ('quran','hadith','sirah')";
+export const reportBody = `CONCAT_WS('\n',${reportText})`;
+export const reportNotes = `IF(b.type='hadith' AND b.hidden=0,CONCAT_WS('\n',h.footnote,h.footnote_en),'')`;
+const reportOriginal = `CONCAT_WS('\n',${reportText},IF(b.hidden=0,h.footnote,NULL),IF(b.hidden=0,h.footnote_en,NULL))`;
+export const reportTitle = "CONCAT_WS(' ',h.title,h.title_en,IF(b.hidden=0,b.shortName_en,NULL),IF(b.hidden=0,h.num,NULL))";
+
+// A public compilation can be the only public location of a report (e.g. Misc).
+// Keep the ordinary reader visibility predicate separate from index eligibility.
+export const indexSources: Record<string, Source> = {
   record: {
     id: "h.id",
     from: "hadiths h JOIN books b ON b.id=h.bookId",
-    where: "b.hidden=0 AND b.type IN ('quran','hadith','sirah')",
-    fields: `${readerProjection(verseFields, true)},IF(b.type='quran',${verseStamp},NULL) readerStamp,h.id reportId,b.type corpus,b.alias book,CONCAT('/',b.alias,':',h.num) url,CONCAT_WS(' ',h.title,h.title_en,b.shortName_en,h.num) title,
-      CONCAT_WS('\n',h.chain,h.body,h.chain_en,h.body_en,h.footnote,h.footnote_en) original,
+    where: `(${visibleRecord}) OR
+      (b.hidden=1 AND b.type='hadith' AND EXISTS (
+        SELECT 1 FROM hadiths_virtual v JOIN books vb ON vb.id=v.bookId
+        WHERE v.hadithId=h.id AND vb.hidden=0))`,
+    fields: `${readerProjection(verseFields, true)},IF(b.type='quran',${verseStamp},NULL) readerStamp,h.id reportId,b.type corpus,b.hidden,b.alias book,CONCAT('/',b.alias,':',h.num) url,${reportTitle} title,
+      IF(b.type='hadith',${reportBody},${reportOriginal}) original,
+      ${reportNotes} sourceNotes,
       IF(b.type='quran',(SELECT GROUP_CONCAT(CONCAT_WS(' ',w.lemma,w.root,w.stem) SEPARATOR ' ')
         FROM quran_corpus_words w WHERE w.surah=h.h1 AND w.ayah=h.numInChapter),'') morphology`,
-  },
-  virtual: {
-    id: "v.id",
-    from: "hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId JOIN books b ON b.id=v.bookId",
-    where: "b.hidden=0",
-    fields: `h.id reportId,'hadith' corpus,b.alias book,CONCAT('/',b.alias,':',v.num) url,CONCAT_WS(' ',b.shortName_en,v.num,h.title,h.title_en) title,
-      CONCAT_WS('\n',h.chain,h.body,h.chain_en,h.body_en,v.note,v.note_en) original`,
   },
   commentary: {
     id: "c.id",
@@ -100,5 +106,16 @@ export const sources: Record<string, Source> = {
     fields: `'community' corpus,'community' book,${postPath} url,
     EXISTS(SELECT 1 FROM community_blog_posts featured WHERE featured.post_id=p.id) isBlog,
     p.kind postKind,p.public_title title,p.public_subtitle subtitle,p.public_markdown original,p.public_category category`,
+  },
+};
+
+// SQL hydration still addresses a specific placement, including its own TOC and notes.
+export const sources: Record<string, Omit<Source, "fields"> & { fields?: string }> = {
+  ...indexSources,
+  record: { ...indexSources.record, where: visibleRecord },
+  virtual: {
+    id: "v.id",
+    from: "hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId JOIN books b ON b.id=v.bookId",
+    where: "b.hidden=0",
   },
 };

@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Canonical heading checks
+
+- Fixed a test that still expected 2,735 headings in Topical Musnad Ahmad. It now checks all 2,814 headings, including the 79 restored since the original mapping, and verifies the assignments to “Kind treatment of animals” and “41. Surat Fussilat”. Count and duplicate errors now name the collection. The read-only canonical audit passed for all 25 collections, and all 107 tests passed.
+
+### Riyad al-Salihin
+
+- Corrected the numbering of [Riyad 139](/riyad:139a) and [Riyad 264](/riyad:264a). The reader keeps **a** and **b** for the two wordings given under each number on pages 65 and 107 of the al-Faḥl edition. Removed two empty 139a1 entries and the 264b1 duplicate of 264a, corrected both chapter counts and removed the stale search result. Autocomplete now relies on an exact index match for numbers with digits after a variant letter.
+
+  Verified the Arabic against the EPUB, compared all 2,937 surviving collection entries and six commentary links with the backup, and matched the 2,915 published entries across JSON and EPUB. Checked the live sitemap, navigation, source links, search suggestions and both retired URLs. The build and all 24 search tests passed.
+
+- Added [Taṭrīz Riyāḍ al-Ṣāliḥīn](/sharh/riyad-tatriz) by Fayṣal Āl Mubārak. The Arabic commentary retains the EPUB’s printed numbers. Verified all 1,896 report passages and 392 introductory and heading passages against the parsed text and checked their database links. The EPUB repeats Riyad 157 and has no separate numbered passage for Riyad 855.
+
+### Arabic honorifics in imported notes and hadiths
+
+- Shortened 103,770 honorifics across 20,099 entries in Bulugh al-Maram, Topical Musnad Ahmad, Al-Adhkar, Yawm wa Laylah and Hisn, plus 44 imported Misc reports. The count includes repeated wording in notes and hadith text. Preserved the teaching examples in Al-Adhkar 535 and extended blessings mentioning the Prophet’s family. Compared saved text and source links with the planned changes, verified the reader snapshots and checked [Bulugh 1a](/bulugh:1a) and [Topical Musnad Ahmad 1](/ahmad-topical:1) live.
+
+### Al-Adhkar source comparisons and pilgrimage prayers
+
+- Linked 14 Al-Adhkar entries to source texts. Bilingual notes identify the shared wording and explain differences in attribution, occasion and conditions. The pilgrimage chapters now include the prayers formerly numbered 564, 566 and 572 with their three scholarly annotations. Verified all 17 changes in the live reader, three annotation pages, 24 search documents, all 1,240 remaining placements, five linked commentaries, translations, source grades and the shared references from Hisn and Mujtaba. Backed up and removed 17 orphaned Misc records and their empty grade rows. The other 250 Misc records were unchanged.
+
+### Bulugh al-Maram
+
+- Added [Bulugh al-Maram](/bulugh) to Compilations. Its 17 books contain 1,577 Arabic entries from the supplied edition. Related reports use lettered references such as 1a and 1b. Nine paired entries use the first printed number for navigation. Arabic notes now open directly with the text, without the repeated book name and number. The notes distinguish Ibn Hajar’s wording from the editor’s footnotes and explain collection abbreviations and exceptions in Arabic and English.
+
+  Reviewed 68 entries previously in Misc and 267 with possible additional sources. Linked 59 of the former to source reports and expanded 107 of the latter. Added bilingual notes for the original 68, including differences in wording, grading and edition numbering. The 6,191 reader entries now include 6,185 links across 26 collections and six reports retained in Misc. Each of the last 32 had its own number. For 23 of these, the notes identify a source or parallel account and explain wording differences. Entry 51 also points to 49k. Additional mentions without a confirmed match remain in the notes.
+
+  Moved Ibn Hajar’s comments and the accompanying editorial footnotes from 437 to 436, 1295 to 1294 and 1403 to 1402a–d. Entry 436 now includes the citation of Saʿid ibn al-Musayyib’s abridged mursal report. The notes retain the printed numbers and distinguish Ibn Hajar’s assessment of al-Uqayli’s chain from the editor’s judgment. Backed up and removed the three standalone Misc records. Verified all three corrections on the live pages, checked the affected counts for 436 and confirmed that 438, 1296a and 1404a still open. Compared all 6,191 reader references with the snapshot. Verified all reader URLs in search, the merged notes and removal of all three standalone search results.
+
+  Verified all 115 headings, reader numbers, source assignments and chapter counts against the database and reader snapshot. Before merging 1403, compared all 6,194 notes with the backup after removing the headings and checked eight live pages, including 270 and its variants. Backed up and removed 59 unreferenced Misc records and their empty grade rows. Rechecked all 6,194 reader source IDs and references against the snapshot and verified the links and Arabic notes on all 23 newly matched live pages. Checked 52 changed pages on the live site, including the two routes for 79 and 125, the wording difference at 289 and the continuation in Ahmad 16095 at 1079. The original URLs for 79 and 125 still open their first variants. Confirmed the introduction and verified the original 6,194 search documents before merging 1403.
+
+### Al-Adhkar parallel accounts and scholarly annotations
+
+- Linked 19 entries to source reports and added bilingual notes distinguishing narrators and wording. Seven explanatory passages now appear in their chapters, five in introductions and two with the notes they continue. Eight scholarly annotations moved to chapter commentary with their original text and references. Verified all 26 changes on the live site, the eight public commentary pages, 44 search documents, all 1,243 remaining placements, ten other commentary links, translations and source grades. Backed up and removed 26 unused Misc records and their empty grade rows. The other 199 Misc records were unchanged.
+
+### Al-Adhkar sources and commentary
+
+- Linked 46 more Al-Adhkar entries to source reports. The notes preserve the imported Arabic and English and explain differences such as the age reported in 691. Three passages of commentary now appear in chapter introductions, including 661 on saying Bismillah before eating. Seven others follow the notes they continue in the same chapters. Verified all 56 changes on the live site, 81 search documents, 1,250 remaining placements, 25 commentary links, source grades and the bilingual narrator information for 310. Backed up and removed 56 orphaned Misc records and their empty grading rows. The remaining 225 Misc records retain their content.
+
 ### Retired action URLs
 
 - The reader returns HTTP 410 Gone for `/do` and `/quran/do`, with or without a numeric item ID. Verified GET, HEAD and POST against the local reader and checked that unrelated paths bypass the rule.
@@ -33,10 +71,6 @@
 ### Hadith contents
 
 - Original and Canonical tables of contents now show a small, regular-weight entry count on a light grey background beside each heading, including expanded sections. Both views use the shared count pill’s soft style and existing outline data without extra requests or database queries. Verified on Ahmad Topical in Chrome at 390 px and 1280 px, including Arabic-only and English-only mobile views. Client TypeScript checks passed.
-
-### Hadith search
-
-- General search, suggestions and autocomplete now search Arabic and English virtual collection notes. A note-only match opens the collection entry. Matches in the shared hadith text keep the original, with one result per report across pages. Explicit collection searches retain their own entries. Refreshed search cache keys without rebuilding the index. Verified both languages on Riyad 99, the Bukhari 4949 and Riyad 945a duplicate, collection filters and pagination locally. All 15 search tests and TypeScript checks passed.
 
 ### Topical Musnad Ahmad
 
@@ -388,6 +422,22 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-19 · Unified hadith search (`3b65e36d623a`)
+
+Deployed the search code to the production API and reader. The full index rebuild is a separate operator step and was still pending at deployment. All 26 search tests passed on the release candidate. Verified both running revisions and checked the public health endpoint, reader, Riyad 1 and catalog suggestions.
+
+- The rebuilt Meilisearch index stores each source report and its grades once, with every public collection number. [Bukhari 1](/bukhari:1) and [Riyad 1](/riyad:1) open their own reader pages from the same search document. Shared text leads to the source. A match in an Arabic or English note leads to its collection entry, including when Meilisearch corrects a spelling mistake. Mixed book filters search only the selected books’ notes. Hidden Misc sources retain only their public links. The admin source picker still finds original footnotes.
+
+  Search, autocomplete and MCP recognize lettered and hyphenated numbers and Arabic digits. An exact number takes priority. If the printed number has no standalone entry, search follows the reader to the first variant, such as [Riyad 945a](/riyad:945a). Autocomplete shows one suggestion for that destination. Searches restricted to commentary or articles can still find citations in the text.
+
+  When upgrading, run a full `npm run sync:search` and switch the API and writers together. Bulk builds, manual reindexing and admin saves reload every public placement of an affected report. Each number keeps its own Arabic and English fields, formatting and blank values. Collection refreshes clear deleted links. Reindexing a moved placement updates both source reports. Grade backfills change only grades. Search caches use new keys and pagination no longer fetches earlier pages to remove duplicates.
+
+  Compared all 33,412 linked placements and both note fields with MySQL after a local Meilisearch build. The affected subset used 26.8% less index space, with 25,586 documents instead of 58,813. A manual Riyad scan matched all 2,575 source documents. Verified a sample index swap, moved and deleted links, grade backfill and simulated admin edits to notes, text and grades. Checked reader grades, bilingual searches for Riyad 99, Bukhari 4949 and Riyad 945a, mixed filters, pagination, typo correction and the source picker. The build and all 24 search tests passed.
+
+- Full rebuilds report confirmed document counts and show the task ID during long waits. On a volume with limited space, `npm run sync:search -- --drop-first islamdb_v1` checks the configured name, rebuild lock and first staged batch before deleting the serving index. Search can be down until publication. The default rebuild keeps the old index until the swap. Verified both modes and a sample build on a disposable Meilisearch instance. Empty input and a failed first batch preserved the serving copy. Tested rejection of a mismatched name, a busy lock and a failed readback.
+
+  `npm run sync:search -- --status` identifies an admin job holding the index lock. Add `--wait-for-edits` before the rebuild options to wait for that job. Other writers still block a second rebuild. Confirmed the live lock owner for the Riyad commentary update and tested status, waiting, lock acquisition and refusal to queue behind another writer.
 
 ## 2026-12-14 · Embedded reader API URLs (`014e2f6`)
 

@@ -232,14 +232,19 @@ function matchesQuery(data: CatalogRow, query: string, lang: string) {
 	return searchAliases(data, lang).some(alias => normalize(alias, lang).startsWith(normalizedQuery));
 }
 
+// Includes introduction numbers (i001), variants (264b) and multipart numbers (1-373b-2).
+export function referenceParts(query: string) {
+	return Arabic.toLatinDigits(query || '').trim().match(/^(.+?)[\s:]+((?:ir?)?\d[\da-z-]*)$/iu);
+}
+
 function findReference(query: string, books: CatalogRow[]) {
-	var reference = Arabic.toLatinDigits(query || '').trim().match(/^(.+?)[\s:]+(\d+[a-z]*)$/iu);
+	var reference = referenceParts(query);
 	if (!reference || !Array.isArray(books))
 		return null;
 	var bookQuery = reference[1];
 	var lang = Arabic.isArabic(bookQuery) ? 'ar' : 'en';
 	var normalizedQuery = normalize(bookQuery, lang);
-	var book = books.find(function (candidate) {
+	var book = books.find(candidate => candidate?.alias === bookQuery.toLowerCase() && candidate.alias !== 'quran') || books.find(function (candidate) {
 		return candidate?.alias !== 'quran' && searchAliases(candidate, lang).some(alias => normalize(alias, lang) === normalizedQuery);
 	});
 	if (!book)

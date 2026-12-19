@@ -15,6 +15,7 @@ import { articles, importedArticleId } from "../community/articles.js";
 import { similarHadithCards } from "../hadith/hadith.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
 import { book, bookIdentity, canonicalBookPath, catalog } from "../library/books.js";
+import { catalogResponseVersion } from "../search/catalogSuggestions.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
@@ -93,7 +94,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   ) {
     const filters = parts[0] === "quran" && !req.query.b && !req.query.tafsir && !req.query.corpus && !req.query.book
       ? { ...req.query, b: ["quran", "tafsir"] } : req.query;
-    await sendCachedReader(res, ["search", filters, page], () => search(req.query.q, filters, page));
+    await sendCachedReader(res, ["search", filters, page], () => search(req.query.q, filters, page), catalogResponseVersion);
     return;
   }
   if (parts.join("/") === "books" && req.query.type !== undefined) {

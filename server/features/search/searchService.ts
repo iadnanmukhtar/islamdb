@@ -3,51 +3,20 @@ import * as searchModule from "./catalogSuggestions.js";
 import surahs from "../quran/services/Surahs.js";
 import contentIdentity from "../notebook/services/ContentIdentity.js";
 import runtime from "../../runtime.js";
-import { logSlowQuery } from "../../slowQuery.js";
-import type { SearchParams } from "meilisearch";
 import { createHash } from "node:crypto";
-import { indexName, searchClient } from "./client.js";
 import { HttpError, rows, type Page } from "../../db.js";
 import { publicArticle } from "../notebook/publicArticle.js";
+import { referenceParts } from "../library/services/Books.js";
 import { expandModalFilters } from "./modal.js";
-import { searchText } from "./searchText.js";
+import { searchText, normalize } from "./searchText.js";
 import { sources } from "./sources.js";
+import { indexHadith, type HadithFields } from "./hadithIndex.js";
+import { hadithSearchScope, projectSearchHits, scopedSearch } from "./hadithSearch.js";
 
-export { indexName, searchClient } from "./client.js";
+export { indexName, searchClient, corpusSearch, separateArabicTerms } from "./client.js";
 export const maxSearchResults = 1000;
 
-// Meilisearch can lose adjacent Arabic hits when it processes terms together
-// (e.g. بعد وصيه in 4:11 and 4:12). Empty quotes separate terms without
-// requiring an exact match or disabling prefix search on the final word.
-export function separateArabicTerms(query: string) {
-  if (query.includes('"')) return query;
-  return query.replace(/(\p{Script=Arabic})\s+(?=\p{Script=Arabic})/gu, '$1 "" ');
-}
-
-export function corpusSearch(operation: string) {
-  const index = searchClient().index<Document>(indexName);
-  return async (query: string, options: SearchParams) => {
-    const start = performance.now();
-    let failed = true;
-    try {
-      const result = await index.search(separateArabicTerms(query), options);
-      failed = false;
-      return result;
-    } finally {
-      logSlowQuery(start, failed, () => ({ engine: "meilisearch", operation, index: indexName }));
-    }
-  };
-}
-
-export function normalize(text: string) {
-  return text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[\u0610-\u061a\u0640\u064b-\u065f\u0670\u06d6-\u06ed\u08f0-\u08f2]/gu, "")
-    .replace(/[أإآٱ]/gu, "ا")
-    .replace(/ى/gu, "ي")
-    .replace(/ة/gu, "ه");
-}
+export { normalize };
 export function snippet(text: string, query: string, full = false) {
   const terms: string[] = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
   const findPhrase = !full && terms.length > 1;
@@ -172,11 +141,11 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
   }
   return [...matches.values()].slice(0, page.size);
 }
-export interface Document {
+export interface Document extends HadithFields {
   id: string;
   sourceId: string;
   corpus: string;
-  book: string;
+  book: string | string[];
   category: string;
   url: string;
   title: string;
@@ -196,6 +165,7 @@ export function toDocument(
   source: string,
   row: Record<string, unknown>,
 ): Document {
+  if (source === "virtual") throw Error("Index the owning hadith record instead");
   const original =
       source === "article"
         ? [row.subtitle, publicArticle(String(row.original || "")).text]
@@ -221,9 +191,12 @@ export function toDocument(
     title,
     original,
     normalized_text: normalize(
-      [title, searchable, row.morphology, row.canonicalTitle, row.canonicalTitleEn].filter(Boolean).join("\n"),
+      Array.isArray(row.virtualReferences) && row.virtualReferences.length
+        ? searchable
+        : [title, searchable, row.morphology, row.canonicalTitle, row.canonicalTitleEn].filter(Boolean).join("\n"),
     ),
   };
+  if (source === "record" && row.corpus === "hadith") indexHadith(doc, row);
   if (row.canonicalTopic) {
     doc.canonicalTopic = String(row.canonicalTopic);
     doc.canonicalTitle = String(row.canonicalTitle);
@@ -252,48 +225,6 @@ function validateQuery(q: unknown) {
     throw new HttpError(400, "Provide a query of 1–300 characters");
 }
 
-// Virtual documents repeat the source text. In broad searches keep one only
-// when its note supplies a match missing from the source itself.
-type NoteMatch = { id: string; reportId: string; notes: string; source: string };
-
-export function filterNoteHits<T extends { id: string }>(
-  hits: T[], query: string, candidates: NoteMatch[], seen: Set<string>,
-) {
-  const words = (text: string) => normalize(text).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-  const terms = (normalize(query).match(/"[^"]+"|[\p{L}\p{N}]+/gu) || [])
-    .map(words).filter(Boolean).map(term => " " + term);
-  const matches = new Map<string, string>();
-  for (const row of candidates) {
-    const notes = " " + words(row.notes);
-    if (!terms.some(term => notes.includes(term))) continue;
-    const source = " " + words(row.source);
-    const missing = terms.filter(term => !source.includes(term));
-    if (missing.length && missing.every(term => notes.includes(term)))
-      matches.set("virtual_" + row.id, "record_" + row.reportId);
-  }
-  return hits.filter(hit => {
-    if (!hit.id.startsWith("record_") && !hit.id.startsWith("virtual_")) return true;
-    const key = hit.id.startsWith("virtual_") ? matches.get(hit.id) : hit.id;
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-export async function uniqueHadithHits(hits: Document[], query: string, general: boolean, seen = new Set<string>()) {
-  if (!general) return hits;
-  const ids = hits.filter(hit => hit.id.startsWith("virtual_")).map(hit => hit.sourceId);
-  if (!ids.length) return filterNoteHits(hits, query, [], seen);
-  const data = await rows(
-    `SELECT v.id,v.hadithId reportId,CONCAT_WS(' ',v.note,v.note_en) notes,
-       CONCAT_WS(' ',h.title,h.title_en,h.chain,h.body,h.chain_en,h.body_en,h.footnote,h.footnote_en) source
-     FROM hadiths_virtual v JOIN books b ON b.id=v.bookId JOIN hadiths h ON h.id=v.hadithId
-     WHERE b.hidden=0 AND v.id IN (${ids.map(() => "?")})
-       AND (v.note<>'' OR v.note_en<>'')`, ids);
-  return filterNoteHits(hits, query, data.map(({ id, reportId, notes, source }) =>
-    ({ id, reportId, notes, source })), seen);
-}
-
 export async function searchFilters(q: unknown, filters: Record<string, unknown>) {
   validateQuery(q);
   const filter: string[] = [];
@@ -305,9 +236,12 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
     filter.push(field + " = " + JSON.stringify(value));
   }
   let articleScope = "";
-  const { books, commentaries } = filters.b !== undefined || filters.tafsir !== undefined
+  const allowHadith = (!filters.corpus || filters.corpus === "hadith") && !filters.category;
+  const needsCatalog = filters.b !== undefined || filters.tafsir !== undefined ||
+    filters.book !== undefined || (allowHadith && referenceParts(String(q)));
+  const { books, commentaries } = needsCatalog
     ? await expandModalFilters(filters) : { books: [], commentaries: [] };
-  const general = !filters.book && (!filters.corpus || filters.corpus === "hadith") && !books.some(alias => runtime.booksByAlias.get(alias)?.virtual);
+  const aliases: string[] = [];
   if (books.length || commentaries.length) {
     const clauses = new Set<string>();
     const corpora = [
@@ -339,6 +273,7 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
           : value === "blog"
             ? "community"
             : value;
+      if (!corpora.includes(value) && catalog.get(value)?.type === "hadith") aliases.push(value);
       clauses.add(
         corpora.includes(value)
           ? "corpus = " + JSON.stringify(corpus)
@@ -351,20 +286,28 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
     if (books.includes("blog") !== books.includes("community"))
       articleScope = books.includes("blog") ? "blog" : "community";
   }
-  return { filter, articleScope, books, commentaries, general };
+  const exactBook = typeof filters.book === "string" ? filters.book : undefined;
+  const includeHadith = allowHadith &&
+    (!exactBook || runtime.booksByAlias.get(exactBook)?.type === "hadith") &&
+    ((!books.length && !commentaries.length) || books.includes("hadith") || aliases.length > 0);
+  // Different placements must not satisfy two disjoint collection filters.
+  if (includeHadith && exactBook && aliases.length && !aliases.includes(exactBook))
+    filter.push("book IN []");
+  const selected = exactBook ? [exactBook] : aliases;
+  const hadith = hadithSearchScope(String(q), includeHadith ? selected : null, filter);
+  return { articleScope, books, commentaries, hadith };
 }
 
 export async function search(q: unknown, filters: Record<string, unknown>, page: Page, mode?: "suggestions") {
-  const { filter, articleScope, general } = await searchFilters(q, filters);
-  const searchIndex = corpusSearch(mode || "search");
-  const start = general ? 0 : page.offset;
+  const { articleScope, hadith } = await searchFilters(q, filters);
+  const searchIndex = scopedSearch(mode || "search", hadith);
+  const start = articleScope ? 0 : page.offset;
   const end = page.offset - start + page.size;
   const target = end + (mode ? 0 : 1);
   let batchSize = Math.min(maxSearchResults, target);
   const fetchHits = (offset: number) =>
-    searchIndex(normalize(q as string), {
+    searchIndex({
       matchingStrategy: mode ? "all" : undefined,
-      filter,
       facets: mode ? undefined : ["corpus", "book", "category"],
       limit: Math.min(batchSize, Math.max(0, maxSearchResults - offset)),
       offset,
@@ -377,18 +320,19 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
         "title",
         "url",
         "original",
+        "references",
+        "virtualReferences",
+        "bodyLength",
         "revision",
         "isBlog",
       ],
     });
-  // Rebuild the ranked prefix so a note and its source cannot straddle pages.
+  // Only the blog/community split still filters ranked hits in the application.
   let offset = start;
   let result = await fetchHits(offset);
-  const seen = new Set<string>();
   const eligible: Document[] = [];
   for (;;) {
-    const batch = await uniqueHadithHits(result.hits, String(q), general, seen);
-    eligible.push(...batch.filter(hit =>
+    eligible.push(...result.hits.filter(hit =>
       !articleScope || hit.corpus !== "community" ||
       (hit.isBlog ?? hit.url.startsWith("/blog/")) === (articleScope === "blog")));
     offset += result.hits.length;
@@ -396,7 +340,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
     batchSize = Math.min(maxSearchResults - offset, batchSize * 2);
     result = await fetchHits(offset);
   }
-  const hits = eligible.slice(end - page.size, end);
+  const hits = await projectSearchHits(eligible.slice(end - page.size, end), hadith);
   const nextOffset = eligible.length > end ? start + end : null;
   // An article can be edited or withdrawn between index generations.
   const articles = hits.filter((hit) => hit.corpus === "community");
@@ -423,7 +367,10 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
         corpus: h.corpus,
         book: h.book,
         category: h.category,
-        url: h.url,
+        // Catalog and index suggestions use the same reader URL for a
+        // printed number, even if the reader resolves it to a lettered entry.
+        url: mode && hadith.reference ? "/" + hadith.reference : h.url,
+        references: h.references,
         title: searchText(h.title),
         snippet: snippet(searchText(h.original), String(q)),
       })),

@@ -50,12 +50,12 @@ test("the index follows new original heading mappings without borrowing virtual 
 
 test("each new source heading has one known canonical destination", () => {
   const topics = new Set(data.topics.map(topic => topic.id));
-  for (const [alias, count] of [["nasai-kubra", 4467], ["matalib", 1380], ["ahmad-topical", 2735]] as const) {
+  for (const [alias, count] of [["nasai-kubra", 4467], ["matalib", 1380], ["ahmad-topical", 2814]] as const) {
     const groups = data.sources[alias];
     for (const id of Object.keys(groups)) assert.ok(topics.has(id), id);
     const headings = Object.values(groups).flat();
-    assert.equal(headings.length, count);
-    assert.equal(new Set(headings).size, count);
+    assert.equal(headings.length, count, `Unexpected heading count for ${alias}`);
+    assert.equal(new Set(headings).size, count, `Duplicate heading assignment in ${alias}`);
   }
 });
 
@@ -64,4 +64,6 @@ test("topical Ahmad maps specific headings to new and existing subjects", () => 
   assert.ok(groups.witr.includes(178543));
   assert.ok(groups.ila.includes(179521));
   assert.ok(groups["surah-2"].includes(179768));
+  assert.ok(groups.animals.includes(181083));
+  assert.ok(groups["surah-41"].includes(181095));
 });

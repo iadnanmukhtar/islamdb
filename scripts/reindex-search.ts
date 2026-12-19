@@ -1,4 +1,4 @@
-import { attachIndexGrades } from "../server/features/hadith/gradeIndex.js";
+import { documentBatches, indexDocumentsById, indexedVirtualOwners } from "../server/features/search/indexDocuments.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import type { RowDataPacket } from "mysql2/promise";
@@ -7,16 +7,15 @@ import { acquirePublicationLock } from "../server/features/community/communityIn
 import {
   indexName,
   searchClient,
-  toDocument,
   type Document,
 } from "../server/features/search/searchService.js";
-import { sources } from "../server/features/search/sources.js";
+import { indexSources } from "../server/features/search/sources.js";
 
 // Select candidates before applying the full indexer's visibility/content rules.
 // This also picks up virtual reports and explanations affected by a parent edit.
 const changed: Record<string, { from: string; dates: string[] }> = {
   record: {
-    from: sources.record.from,
+    from: indexSources.record.from,
     dates: ["h.lastfixed", "h.lastmod", "b.lastmod", "b.created"],
   },
   virtual: {
@@ -31,11 +30,11 @@ const changed: Record<string, { from: string; dates: string[] }> = {
     ],
   },
   commentary: {
-    from: sources.commentary.from,
+    from: indexSources.commentary.from,
     dates: ["c.created", "c.lastmod", "b.lastmod", "b.created"],
   },
   intro: {
-    from: sources.intro.from,
+    from: indexSources.intro.from,
     dates: ["t.lastfixed", "t.lastmod", "b.lastmod", "b.created"],
   },
   article: {
@@ -75,7 +74,7 @@ const usage = [
   "npm run reindex:search -- --canonical-toc [--dry-run]",
   "npm run reindex:search -- [--days N [--until ISO_TIMESTAMP] | --book ALIAS] [--source SOURCE] [--dry-run]",
   "npm run reindex:search -- --source SOURCE --id ID [--dry-run]",
-  "Sources: " + Object.keys(sources).join(", "),
+  "Sources: " + [...Object.keys(indexSources), "virtual"].join(", "),
 ].join("\n");
 
 async function main() {
@@ -103,7 +102,7 @@ async function main() {
         ) ||
         !Number.isFinite(Date.parse(values.until)))) ||
     !/^[1-9]\d{0,3}$/.test(days) ||
-    (values.source !== undefined && !Object.hasOwn(sources, values.source)) ||
+    (values.source !== undefined && values.source !== "virtual" && !Object.hasOwn(indexSources, values.source)) ||
     (values.book !== undefined &&
       (!values.book.trim() ||
         values.days !== undefined ||
@@ -164,12 +163,41 @@ async function main() {
       // Small TOC documents can share a larger Meilisearch indexing batch.
       if (pending.length >= (values["canonical-toc"] ? 96 : 16)) await drain();
     }
-    for (const name of values["canonical-toc"] ? ["intro"] : values.source ? [values.source] : Object.keys(sources)) {
-      const s = sources[name],
+    const recent = (name: string) => changed[name].dates
+      .map(d => `${d} BETWEEN @since AND @until`).join(" OR ");
+
+    // A moved or deleted placement may no longer name its old owner in SQL.
+    // Include both owners and coalesce them with physical edits before writing.
+    async function includeVirtualOwners() {
+      const where = values.id ? "v.id=?" : values.book ? "b.alias=?" : recent("virtual");
+      const [placements] = await conn.execute<RowDataPacket[]>(
+        `SELECT v.id,v.hadithId FROM ${changed.virtual.from} WHERE ${where}`,
+        values.id ? [values.id] : values.book ? [values.book] : [],
+      );
+      const ids = values.id ? [values.id] : placements.map(row => String(row.id));
+      const owners = await indexedVirtualOwners(index, { ids });
+      for (const row of placements)
+        if (row.hadithId != null) owners.add(String(row.hadithId));
+      // A whole-book refresh must also remove links no longer present in SQL.
+      if (values.book) {
+        const prior = await indexedVirtualOwners(index, { book: values.book });
+        for (const id of prior) owners.add(id);
+      }
+      const keys = [...owners];
+      for (let i = 0; i < keys.length; i += 500) {
+        const batch = keys.slice(i, i + 500);
+        await conn.execute(`INSERT IGNORE INTO recent_search_ids VALUES ${batch.map(() => "(?)")}`, batch);
+      }
+    }
+    const source = values.source === "virtual" ? "record" : values.source;
+    for (const name of values["canonical-toc"] ? ["intro"] : source ? [source] : Object.keys(indexSources)) {
+      const s = indexSources[name],
         revision = changed[name];
       if (name === "article") await acquirePublicationLock(conn, indexName);
       await conn.query("TRUNCATE TABLE recent_search_ids");
-      if (values["canonical-toc"]) {
+      if (values.source === "virtual") {
+        await includeVirtualOwners();
+      } else if (values["canonical-toc"]) {
         await conn.query("INSERT INTO recent_search_ids SELECT toc_id FROM hadith_toc_canonical");
       } else if (values.id) {
         await conn.execute("INSERT INTO recent_search_ids VALUES (?)", [
@@ -182,11 +210,8 @@ async function main() {
           [values.book],
         );
       } else {
-        const recent = revision.dates
-          .map((d) => `${d} BETWEEN @since AND @until`)
-          .join(" OR ");
         await conn.query(
-          `INSERT INTO recent_search_ids SELECT DISTINCT ${s.id} FROM ${revision.from} WHERE ${recent}`,
+          `INSERT INTO recent_search_ids SELECT DISTINCT ${s.id} FROM ${revision.from} WHERE ${recent(name)}`,
         );
         if (name === "record") {
           await conn.query(`INSERT IGNORE INTO recent_search_ids
@@ -208,6 +233,8 @@ async function main() {
             WHERE t.level=2 AND t.h1=0 AND (COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'')`);
         }
       }
+      if (name === "record" && !values.id && values.source !== "virtual")
+        await includeVirtualOwners();
       const [[count]] = await conn.query<RowDataPacket[]>(
         "SELECT COUNT(*) total FROM recent_search_ids",
       );
@@ -226,10 +253,7 @@ async function main() {
         );
         if (!ids.length) break;
         const batch = ids.map((r) => String(r.id));
-        const [data] = await conn.execute<RowDataPacket[]>(
-          `SELECT ${s.id} sourceId,${s.fields} FROM ${s.from} WHERE ${s.id} IN (${batch.map(() => "?").join(",")}) AND (${s.where})`,
-          batch,
-        );
+        const documents = await indexDocumentsById(conn, name, batch);
         // A book's aggregate modification date advances on individual edits.
         // Compare the projected documents so an edit need not rewrite the entire book.
         const stored = (
@@ -243,10 +267,8 @@ async function main() {
         if (stored.some((doc) => !requested.has(doc.id)))
           throw Error("Unexpected document in batch lookup");
         const existing = new Map(stored.map((doc) => [doc.id, doc]));
-        await attachIndexGrades(data, async (sql, params = []) => (await conn.execute<RowDataPacket[]>(sql, params))[0]);
         const changedDocs = [];
-        for (const row of data) {
-          const doc = toDocument(name, row);
+        for (const doc of documents) {
           const previous = existing.get(doc.id);
           existing.delete(doc.id);
           if (isDeepStrictEqual(doc, previous)) unchanged++;
@@ -254,19 +276,7 @@ async function main() {
         }
         const deletes = [...existing.keys()];
         if (!values["dry-run"]) {
-          let docs: Document[] = [],
-            bytes = 0;
-          for (const doc of changedDocs) {
-            const length = Buffer.byteLength(JSON.stringify(doc));
-            if (docs.length && bytes + length > 4 * 1024 * 1024) {
-              await enqueue(await index.addDocuments(docs));
-              docs = [];
-              bytes = 0;
-            }
-            docs.push(doc);
-            bytes += length;
-          }
-          if (docs.length) await enqueue(await index.addDocuments(docs));
+          for (const docs of documentBatches(changedDocs)) await enqueue(await index.addDocuments(docs));
           if (deletes.length)
             await enqueue(await index.deleteDocuments(deletes));
         }

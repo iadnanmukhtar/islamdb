@@ -4,14 +4,14 @@ import { bodyIndexScope, bodyEditTags } from "./bodyEdit.js";
 import virtualHadithSnapshot from "../hadith/services/VirtualHadithSnapshot.js";
 import sharhBooks from "../sharh/services/SharhBooks.js";
 import model from "../library/services/Model.js";
-import { attachIndexGrades } from "../hadith/gradeIndex.js";
+import { documentBatches, indexDocumentsById, indexedVirtualOwners } from "./indexDocuments.js";
+import { gradeDocumentId } from "../hadith/gradeIndex.js";
 import { forgetReaderEdit, invalidateReaderCache, publishReaderEdit } from "../../http/readerCache.js";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { logFailure } from "../../logFailure.js";
 import { pool, rows } from "../../db.js";
-import { indexName, searchClient, toDocument } from "./searchService.js";
-import { sources } from "./sources.js";
+import { indexName, searchClient, type Document } from "./searchService.js";
 import { editScope, combineScopes, type EditScope } from "./editScope.js";
 
 let ready: Promise<unknown> | undefined;
@@ -85,10 +85,7 @@ async function publishJob(conn: PoolConnection, job: string) {
         await surahs.load();
       }
       const grades = selector?.kind === "grades" ? payload.before as EditScope : undefined;
-      const documents = grades && [
-        ...grades.record.map(id => "record_" + id),
-        ...grades.virtual.map(id => "virtual_" + id),
-      ];
+      const documents = grades?.record.map(gradeDocumentId);
       const tags = payload.cacheTags ?? (selector?.bodyOnly ? contentEditTags(bodyEditTags(selector.kind, selector.id)) : undefined);
       await publishReaderEdit(job, tags, documents);
       await conn.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [job]);
@@ -111,9 +108,28 @@ export async function publishCommittedEdit(job: string) {
 
 async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: boolean, bodyOnly: boolean) {
   const client = searchClient("write"),
-    index = client.index(indexName);
+    index = client.index<Document>(indexName);
   const snapshots = virtualHadithSnapshot;
-  const virtualBooks = new Set();
+  const virtualBooks = new Set<number>();
+  // Structural edits retain both owners in scope.record. A note-only edit
+  // starts with just the placement ID, so resolve its current owner here.
+  const reports = new Set(scope.record);
+  if (!gradesOnly) {
+    // A queued placement-only job may run after its link has moved or disappeared.
+    if (!reports.size && scope.virtual.length) {
+      const prior = await indexedVirtualOwners(index, { ids: scope.virtual });
+      for (const id of prior) reports.add(id);
+    }
+    for (let i = 0; i < scope.virtual.length; i += 500) {
+      const ids = scope.virtual.slice(i, i + 500);
+      const [placements] = await conn.execute<RowDataPacket[]>(
+        `SELECT DISTINCT bookId,hadithId FROM hadiths_virtual WHERE id IN (${ids.map(() => "?")})`, ids);
+      for (const row of placements) {
+        virtualBooks.add(row.bookId);
+        if (row.hadithId != null) reports.add(String(row.hadithId));
+      }
+    }
+  }
   if (!bodyOnly && (scope.sharh.length || scope.headingSharh.length)) {
     const catalog = await sharhBooks.sync();
     if (catalog.created) await model.Library.reloadBooks();
@@ -121,32 +137,19 @@ async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: 
   for (const name of [
     "intro",
     "record",
-    "virtual",
     "commentary",
     "sharh",
     "headingSharh",
   ] as const) {
-    const s = sources[name],
-      keys = scope[name];
+    const keys = name === "record" ? [...reports] : scope[name];
     for (let i = 0; i < keys.length; i += 100) {
-      const batch = keys.slice(i, i + 100),
-        slots = batch.map(() => "?").join(",");
-      const query = async (sql: string) =>
-        (await conn.execute<RowDataPacket[]>(sql, batch))[0];
-      const data = await query(
-        `SELECT ${s.id} sourceId,${s.fields} FROM ${s.from} WHERE ${s.id} IN (${slots}) AND (${s.where})`,
-      );
-      await attachIndexGrades(data, async (sql, params = []) => (await conn.execute<RowDataPacket[]>(sql, params))[0]);
-      const present = new Set(data.map((r) => String(r.sourceId)));
-      const removed = batch.filter((id) => !present.has(id));
+      const batch = keys.slice(i, i + 100);
+      const documents = await indexDocumentsById(conn, name, batch);
+      const present = new Set(documents.map(doc => doc.sourceId));
+      const removed = batch.filter(id => !present.has(id));
       const tasks = [];
-      if (data.length)
-        tasks.push(
-          await index.addDocuments(
-            data.map((r) => toDocument(name, r)),
-            { primaryKey: "id" },
-          ),
-        );
+      for (const docs of documentBatches(documents))
+        tasks.push(await index.addDocuments(docs, { primaryKey: "id" }));
       if (removed.length)
         tasks.push(
           await index.deleteDocuments(removed.map((id) => name + "_" + id)),
@@ -155,12 +158,6 @@ async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: 
         const done = await client.tasks.waitForTask(task, { timeout: 120000 });
         if (done.status !== "succeeded")
           throw Error("Content search update failed");
-      }
-      if (name === "virtual" && !gradesOnly) {
-        for (const r of await query(
-          `SELECT DISTINCT bookId FROM hadiths_virtual WHERE id IN (${slots})`,
-        ))
-          virtualBooks.add(r.bookId);
       }
     }
   }

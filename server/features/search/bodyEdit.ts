@@ -21,8 +21,10 @@ export async function bodyIndexScope(kind: string, id: string) {
   const scope = emptyEditScope();
   switch (kind) {
     case "item":
+      // Refresh reader snapshots for each compilation that uses this text.
       scope.virtual = (await rows("SELECT id FROM hadiths_virtual WHERE hadithId=?", [id])).map(row => String(row.id));
-      // Virtual search documents embed the original report's text.
+      scope.record = [id];
+      break;
     case "ayah": scope.record = [id]; break;
     case "heading": scope.intro = [id]; break;
     case "sharh": case "headingSharh": case "commentary": case "virtual": scope[kind] = [id]; break;

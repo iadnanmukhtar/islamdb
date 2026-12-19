@@ -6,8 +6,6 @@ import { catalogScope, matchingBooks, bookUrl } from "./catalogSuggestions.js";
 import surahsModule from "../quran/services/Surahs.js";
 import { rows, type Page } from "../../db.js";
 import {
-  corpusSearch,
-  uniqueHadithHits,
   maxSearchResults,
   normalize,
   searchFilters,
@@ -15,6 +13,7 @@ import {
   toDocument,
   type Document,
 } from "./searchService.js";
+import { projectSearchHits, scopedSearch, type SearchHit } from "./hadithSearch.js";
 import { initialize } from "../study/studyGateway.js";
 import { decorateHadiths, headingPath } from "../hadith/hadithNavigation.js";
 import { searchText } from "./searchText.js";
@@ -80,7 +79,7 @@ function sourcePreview(
 }
 
 async function hydrate(
-  hits: Document[],
+  hits: SearchHit[],
   q: string,
   filters: Record<string, unknown>,
 ) {
@@ -261,6 +260,7 @@ async function hydrate(
           id: hit.id,
           corpus: hit.corpus,
           url,
+          references: hit.references,
           book: row.bookName || hit.book,
           bookAr: row.bookAr,
           name: row.name, name_en: row.name_en,
@@ -361,49 +361,48 @@ export async function resultPage(
   filters: Record<string, unknown>,
   page: Page,
 ) {
-  const { filter, articleScope, books, commentaries, general } = await searchFilters(
+  const { articleScope, books, commentaries, hadith } = await searchFilters(
     q,
     filters,
   );
-  const searchIndex = corpusSearch("result_page");
-  const query = normalize(String(q));
+  const searchIndex = scopedSearch("result_page", hadith);
   const attributesToRetrieve = [
     "id",
     "sourceId",
     "corpus",
     "book",
+    "references",
     "url",
     "revision",
     "primaryGrade",
     "isBlog",
   ];
-  async function identities(scope: string[]) {
+  async function identities(extra?: string) {
     const hits: Document[] = [];
     // Search keys can read hits but cannot read the index's pagination settings.
     for (let offset = 0; ; offset += 1001) {
-      const batch = await searchIndex(query, {
-        filter: scope,
+      const batch = await searchIndex({
         attributesToRetrieve,
         offset,
         limit: 1001,
-      });
+      }, extra);
       hits.push(...batch.hits);
       if (batch.hits.length < 1001) return hits;
     }
   }
   const selections = [filters.b].flat();
   const quranFirst =
-    filters.area === "quran" &&
+    !hadith.reference && filters.area === "quran" &&
     selections.includes("quran") &&
     selections.length > 1;
   const candidates = quranFirst
     ? (
         await Promise.all([
-          identities([...filter, 'corpus = "quran"']),
-          identities([...filter, 'corpus != "quran"']),
+          identities('corpus = "quran"'),
+          identities('corpus != "quran"'),
         ])
       ).flat()
-    : await identities(filter);
+    : await identities();
   // Older index generations can contain commentary available only in Urdu.
   // Exclude those records before counting or slicing a results page.
   const commentaryIds = candidates.filter(hit => hit.id.startsWith("commentary_")).map(hit => hit.sourceId);
@@ -412,7 +411,7 @@ export async function resultPage(
      AND NOT (${supportedCommentary})`, commentaryIds,
   ) : [];
   const excludedIds = new Set(excluded.map(row => "commentary_" + row.id));
-  const hits = (await uniqueHadithHits(candidates, query, general)).filter(
+  const hits = candidates.filter(
     (hit) =>
       !excludedIds.has(hit.id) && (!articleScope ||
       hit.corpus !== "community" ||
@@ -428,7 +427,7 @@ export async function resultPage(
       (a, b) =>
         address(a) - address(b) ||
         kinds.indexOf(a.corpus) - kinds.indexOf(b.corpus) ||
-        a.book.localeCompare(b.book) ||
+        String(a.book).localeCompare(String(b.book)) ||
         Number(a.sourceId) - Number(b.sourceId),
     );
   }
@@ -437,7 +436,7 @@ export async function resultPage(
   const end = Math.min(page.offset + page.size, total);
   const prefix = catalog.slice(page.offset, end);
   const start = Math.max(0, page.offset - catalog.length);
-  const pageHits = hits.slice(start, Math.max(0, end - catalog.length));
+  const pageHits = await projectSearchHits(hits.slice(start, Math.max(0, end - catalog.length)), hadith);
   return {
     items: [...prefix, ...(await hydrate(pageHits, String(q), filters))],
     total,

@@ -33,7 +33,7 @@ async function scriptureItems(owner: NonNullable<ReturnType<typeof runtime.books
   const items = await rows(
     `SELECT h.id,h.part,h.gradeId,h.title,h.title_en,h.chain,h.chain_en,
     ${alias === "quran" ? "COALESCE(NULLIF(h.body_ar_alt,''),h.body)" : "h.body"} body,h.body_en,
-    ${virtual ? "v.note footnote,v.note_en footnote_en,v.id gradeVirtualId" : "h.footnote,h.footnote_en"},
+    ${virtual ? "v.note footnote,v.note_en footnote_en" : "h.footnote,h.footnote_en"},
     ${entry}.num,${entry}.numInChapter,${entry}.h1,${entry}.h2,${entry}.h3
     FROM ${source.from} WHERE ${entry}.bookId=? AND ${entry}.num=? ORDER BY ${entry}.ordinal,${entry}.id`,
     [owner.id, number],
@@ -79,8 +79,7 @@ async function scriptureItems(owner: NonNullable<ReturnType<typeof runtime.books
     }
     if (owner.type === "hadith") {
       const metadata = hdithmetadataModule;
-      const grades = await reportGradeData(item.id, true, item.gradeVirtualId);
-      delete item.gradeVirtualId;
+      const grades = await reportGradeData(item.id);
       const [detail, similar] = await Promise.all([
         metadata.forHadith(item.id, { opinions: grades.opinions }),
         relatedHadiths({ id: item.id, part: item.part }),

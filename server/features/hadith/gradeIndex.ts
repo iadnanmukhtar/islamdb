@@ -1,7 +1,7 @@
 import { pendingGradeDocuments } from "../../http/readerCache.js";
 import hdithMetadata from "./services/HdithMetadata.js";
 import { rows } from "../../db.js";
-import { indexName, searchClient } from "../search/searchService.js";
+import { indexName, searchClient } from "../search/client.js";
 import { logSlowQuery, queryRequest } from "../../slowQuery.js";
 
 type Row = Record<string, any>;
@@ -97,7 +97,7 @@ export async function indexedGradeFields<K extends keyof GradeFields>(
   if (!ids.length || queryRequest.getStore()?.freshReader) return result;
   try {
     // These indexed fields have no source stamp. Read changed reports from SQL
-    // until every job affecting their physical or virtual document has finished.
+    // until every job affecting the shared document has finished.
     const pending = await pendingGradeDocuments(ids);
     const current = ids.filter(id => !pending.has(id));
     const index = searchClient("write").index(indexName);
@@ -129,21 +129,17 @@ export async function indexedGradeFields<K extends keyof GradeFields>(
   return result;
 }
 
-export function gradeDocumentId(
-  id: string | number,
-  virtualId?: string | number,
-) {
-  return virtualId == null ? "record_" + id : "virtual_" + virtualId;
+export function gradeDocumentId(id: string | number) {
+  return "record_" + id;
 }
 
 export async function reportGradeData(
   id: string,
   isHadith = true,
-  virtualId?: string | number,
 ): Promise<ReportGrades> {
   const key = String(id);
   if (!isHadith) return (await loadGradeData([key], rows, false)).get(key)!;
-  const docId = gradeDocumentId(id, virtualId);
+  const docId = gradeDocumentId(id);
   return (
     (await indexedGradeFields([docId], "reportGrades")).get(docId) ??
     (await loadGradeData([key])).get(key)!

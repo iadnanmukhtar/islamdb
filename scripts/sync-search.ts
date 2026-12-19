@@ -1,71 +1,143 @@
-import { attachIndexGrades } from "../server/features/hadith/gradeIndex.js";
+import { buildIndexDocuments, documentBatches } from "../server/features/search/indexDocuments.js";
+import { searchIndexSettings } from "../server/features/search/hadithIndex.js";
 import { settings } from "./config.js";
 import { randomUUID, createHash } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { pool, rows } from "../server/db.js";
+import { hasDatabaseCode } from "../server/dbErrors.js";
 import {
   indexName,
   searchClient,
-  toDocument,
   type Document,
 } from "../server/features/search/searchService.js";
 import { acquirePublicationLock } from "../server/features/community/communityIndex.js";
-import { sources } from "../server/features/search/sources.js";
+import { indexSources } from "../server/features/search/sources.js";
 
-const meili = searchClient("write");
-const sample = process.argv.includes("--sample");
-if (process.argv.slice(2).some((v) => v !== "--sample"))
-  throw new Error("Usage: npm run sync:search -- [--sample]");
-const target = sample ? indexName + "_sample" : indexName;
-const staging = target + "_build_" + randomUUID().replaceAll("-", "");
-const batchSize = settings.search.batchSize;
-async function done(task: PromiseLike<{ taskUid: number }>) {
-  const t = await meili.tasks.waitForTask((await task).taskUid, {
-    timeout: 3600000,
-    interval: 100,
-  });
-  if (t.status !== "succeeded") throw new Error(t.error?.message || t.status);
+// Admin edits hold their own job lock and the index lock on the same
+// connection. A pending job alone doesn't identify the active writer.
+async function indexWriter(conn: PoolConnection, key: string) {
+  const [[{ owner }]] = await conn.query<RowDataPacket[]>("SELECT IS_USED_LOCK(?) owner", [key]);
+  if (owner == null) return;
+  try {
+    const [[job]] = await conn.query<RowDataPacket[]>(
+      `SELECT id,JSON_UNQUOTE(JSON_EXTRACT(scope,'$.selector.kind')) kind,
+        JSON_UNQUOTE(JSON_EXTRACT(scope,'$.selector.id')) item
+       FROM islamdb_content_index_jobs WHERE IS_USED_LOCK(id)=? LIMIT 1`, [owner]);
+    if (job) {
+      const label = [job.kind, job.item].filter(Boolean).join(" ");
+      return { edit: true, description: `admin update ${label} (job ${job.id})` };
+    }
+  } catch (error) {
+    if (!hasDatabaseCode(error, "ER_NO_SUCH_TABLE")) throw error;
+  }
+  return { edit: false, description: `another index operation (connection ${owner})` };
 }
-async function main() {
+
+async function acquireRebuildLock(conn: PoolConnection, key: string, target: string, wait: boolean) {
+  let timeout = 0;
+  for (;;) {
+    const [[{ ok }]] = await conn.query<RowDataPacket[]>("SELECT GET_LOCK(?,?) ok", [key, timeout]);
+    if (Number(ok) === 1) return;
+    if (ok == null) throw new Error("Could not acquire the search lock for " + target);
+    const writer = await indexWriter(conn, key);
+    if (!writer) continue; // Released between the attempt and the status query.
+    if (!writer.edit || !wait) {
+      const hint = writer.edit ? " Use --wait-for-edits to wait." : "";
+      throw new Error(`${target} is busy with ${writer.description}.${hint} No rebuild started.`);
+    }
+    console.log(new Date().toISOString(), target, "waiting for", writer.description);
+    timeout = 15;
+  }
+}
+
+export async function syncSearch(args: string[]) {
+  const wait = args[0] === "--wait-for-edits";
+  if (wait) args = args.slice(1);
+  const status = !wait && args.length === 1 && args[0] === "--status";
+  const sample = !wait && args.length === 1 && args[0] === "--sample";
+  const dropFirst = args.length === 2 && args[0] === "--drop-first" && args[1] === indexName;
+  if (args.length && !status && !sample && !dropFirst)
+    throw new Error("Usage: npm run sync:search -- [--status | --sample | [--wait-for-edits] [--drop-first <configured index name>]]");
+  const target = sample ? indexName + "_sample" : indexName;
+  const key = createHash("sha256").update("islamdb/search/" + target).digest("hex");
+  if (status) {
+    const conn = await pool.getConnection();
+    try {
+      const writer = await indexWriter(conn, key);
+      console.log(target, writer ? "busy with " + writer.description : "index lock is free");
+    } finally {
+      conn.release();
+    }
+    return;
+  }
+  const meili = searchClient("write");
+  const staging = target + "_build_" + randomUUID().replaceAll("-", "");
+  const batchSize = settings.search.batchSize;
+  async function done(task: PromiseLike<{ taskUid: number }>) {
+    const t = await meili.tasks.waitForTask((await task).taskUid, {
+      timeout: 3600000,
+      interval: 500,
+    });
+    if (t.status !== "succeeded") throw new Error(t.error?.message || t.status);
+  }
+  async function targetExists() {
+    try {
+      await meili.getIndex(target);
+      return true;
+    } catch (e) {
+      if ((e as { cause?: { code?: string } }).cause?.code !== "index_not_found") throw e;
+      return false;
+    }
+  }
   const lock = await pool.getConnection();
-  const key = createHash("sha256")
-    .update("islamdb/search/" + target)
-    .digest("hex");
   let created = false,
     swapSubmitted = false;
   try {
-    const [acquired] = await lock.query<import("mysql2").RowDataPacket[]>(
-      "SELECT GET_LOCK(?,0) ok",
-      [key],
-    );
-    if (!acquired[0].ok)
-      throw new Error("A rebuild is already running for this index");
+    await acquireRebuildLock(lock, key, target, wait);
+    const retireTarget = dropFirst && await targetExists();
+    console.log("Building", staging);
+    if (retireTarget) console.log("Will delete", target, "after verifying the first batch.");
     await done(meili.createIndex(staging, { primaryKey: "id" }));
     created = true;
     const index = meili.index<Document>(staging);
-    await done(
-      index.updateSettings({
-        searchableAttributes: ["title", "normalized_text"],
-        filterableAttributes: ["corpus", "book", "category"],
-        displayedAttributes: ["*"],
-      }),
-    );
-    let pending: number[] = [];
-    async function drain() {
+    await done(index.updateSettings(await searchIndexSettings()));
+    const pending: number[] = [];
+    let total = 0;
+    async function drain(name: string, count: number) {
       if (!pending.length) return;
       const last = pending.pop()!;
-      await done(Promise.resolve({ taskUid: last }));
-      for (const id of pending) {
-        const task = await meili.tasks.getTask(id);
-        if (task.status !== "succeeded")
-          throw new Error(task.error?.message || task.status);
+      const waiting = setInterval(() => {
+        console.log(new Date().toISOString(), name, "waiting for Meilisearch task", last);
+      }, 30000);
+      try {
+        await done(Promise.resolve({ taskUid: last }));
+        for (const id of pending) {
+          const task = await meili.tasks.getTask(id);
+          if (task.status !== "succeeded")
+            throw new Error(task.error?.message || task.status);
+        }
+      } finally {
+        clearInterval(waiting);
       }
-      pending = [];
+      pending.length = 0;
+      console.log(new Date().toISOString(), name, count, "indexed,", total, "total");
     }
-    async function enqueue(docs: Document[]) {
+    async function enqueue(name: string, count: number, docs: Document[]) {
+      const firstBatch = retireTarget && total === 0;
       pending.push((await index.addDocuments(docs)).taskUid);
-      if (pending.length >= 16) await drain();
+      total += docs.length;
+      if (firstBatch || pending.length >= 16) await drain(name, count);
+      if (firstBatch) {
+        // Verify a staged document before giving up the serving copy. Hold
+        // the same rebuild lock from the initial read through publication.
+        const first = await index.getDocument(docs[0].id);
+        if (first.id !== docs[0].id) throw new Error("Could not verify the first staging document");
+        console.log("Deleting", target, "to free space. Search will be unavailable until publication.");
+        await done(meili.deleteIndex(target));
+      }
     }
-    for (const [name, s] of Object.entries(sources)) {
+    for (const [name, s] of Object.entries(indexSources)) {
       // Articles are the final source. Hold the publication lock through the swap,
       // so a concurrent publish reaches the generation that will serve queries.
       if (name === "article") await acquirePublicationLock(lock, target);
@@ -86,36 +158,20 @@ async function main() {
             [cursor],
           );
           if (!batch.length) break;
-          await attachIndexGrades(batch);
-          let docs: Document[] = [],
-            bytes = 0;
-          for (const row of batch) {
-            const doc = toDocument(name, row),
-              size = Buffer.byteLength(JSON.stringify(doc));
-            if (bytes + size > 4 * 1024 * 1024 && docs.length) {
-              await enqueue(docs);
-              docs = [];
-              bytes = 0;
-            }
-            docs.push(doc);
-            bytes += size;
+          const documents = await buildIndexDocuments(name, batch);
+          for (const docs of documentBatches(documents)) {
+            count += docs.length;
+            await enqueue(name, count, docs);
           }
-          await enqueue(docs);
-          count += batch.length;
           cursor = String(batch.at(-1)!.sourceId);
           if (batch.length < limit) break;
         } while (!sample);
       }
-      await drain();
-      console.log(name, count);
+      if (name === "record" && !count) throw new Error("No source records found. Refusing to replace " + target);
+      await drain(name, count);
+      console.log(name, count, "complete");
     }
-    try {
-      await meili.getIndex(target);
-    } catch (e) {
-      if (
-        (e as { cause?: { code?: string } }).cause?.code !== "index_not_found"
-      )
-        throw e;
+    if (!await targetExists()) {
       await done(meili.createIndex(target, { primaryKey: "id" }));
     }
     const marker = "generation_" + randomUUID().replaceAll("-", "");
@@ -147,11 +203,13 @@ async function main() {
     }
   }
 }
-try {
-  await main();
-} catch (e) {
-  console.error(e instanceof Error ? e.message : e);
-  process.exitCode = 1;
-} finally {
-  await pool.end();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  try {
+    await syncSearch(process.argv.slice(2));
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e);
+    process.exitCode = 1;
+  } finally {
+    await pool.end();
+  }
 }

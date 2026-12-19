@@ -186,6 +186,26 @@ Change these keys under `logging` and restart the affected service.
 
 Check the configured index before running a command that writes to it. For the first build or a full refresh, `npm run sync:search` builds a staging index and swaps it into place. Use `npm run sync:search -- --sample` for a separate sample index.
 
+When upgrading from separate `virtual_*` documents, run a full sync with the new code. Incremental runs alone leave old copies and the previous search settings in place. If space permits, build under a fresh `ISLAMDB_SEARCH_INDEX` and switch the API and index writers to that name together.
+
+Check the current index lock with `npm run sync:search -- --status`. This only reads MySQL. If an admin update has the lock, put `--wait-for-edits` first to wait in the terminal. The command reports the job every 15 seconds and proceeds when it acquires the lock. It exits if another rebuild or an unidentified writer holds the lock.
+
+To reuse the existing name on a volume with limited space, deploy the matching API and writers together during a maintenance window. Run the following command with the exact configured index name.
+
+```sh
+npm run sync:search -- --wait-for-edits --drop-first islamdb_v1
+```
+
+**This deletes the serving index.** The command acquires the rebuild lock, applies settings to a staging index, waits for its first batch and reads back a document before deleting the old index. Search can be unavailable for the rest of the build. MySQL stays intact, but there is no immediate rollback after deletion. If the build fails before the swap, fix the reported error and rerun the command. If a swap was already submitted, inspect its outcome first.
+
+The terminal shows counts by source and overall after Meilisearch confirms each group of batches. Long waits show the pending task ID every 30 seconds. Wait for `Published islamdb_v1` before checking search.
+
+A hadith uses `record_<hadithId>` for its text and grades. For example, `bukhari:1` and `riyad:1` both identify `record_95542`. Linked records carry the public aliases in `book` and exact references in `references`. Each entry in `virtualReferences` has its own `id`, `book`, `num`, `title`, `notes.ar` and `notes.en`. Numbers are strings, including suffixes and ranges. Multiple entries in one book stay separate. Notes retain their original formatting, including the distinction between null and empty text. A hidden source contributes only its public collection locations.
+
+Search uses `normalized_text` for the shared body of a linked report. Its original title, reference and notes are searchable through `sourceText.<alias>`, and each compilation has its own `virtualText.<alias>` array. A mixed book selection searches only those books’ annotations. Exact references use the indexed numbers first. If a bare number is missing, search uses the same lettered or hyphenated fallback as the reader.
+
+Bulk builds, targeted updates and admin saves reload every public placement of each affected report from SQL before replacing the document. For maintenance scripts use `indexDocumentsById` in `server/features/search/indexDocuments.ts` with the source IDs, or `buildIndexDocuments` for complete rows from `indexSources`. Calling `toDocument` directly with a hadith that lacks a placement lookup will fail. The grade backfill patches only grade fields.
+
 For an existing index, `npm run reindex:search` runs a single scan of the last seven days of timestamped SQL changes. It updates changed documents and checks that the submitted tasks finish successfully. Even a dry run needs the configured write key to compare documents. Choose the scope you need.
 
 ```sh
@@ -194,9 +214,10 @@ npm run reindex:search -- --source commentary --days 2
 npm run reindex:search -- --book bukhari
 npm run reindex:search -- --source article --book community
 npm run reindex:search -- --source record --id 12345
+npm run reindex:search -- --source virtual --id 14323
 ```
 
-`--book` takes a database alias. The Community example checks published articles and eligible short posts. `--id` takes a SQL primary key and can remove a deleted or ineligible record from the index. Use a full refresh after bulk deletions or changes without timestamps. For older indexes, `npx tsx scripts/backfill-hadith-grades.ts` adds grades to existing hadith documents that lack `primaryGrade` and skips completed documents on rerun.
+`--book` takes a database alias. The Community example checks published articles and eligible short posts. `--id` takes a SQL primary key and can remove a deleted or ineligible record from the index. `--source virtual --id` takes the placement’s SQL ID and refreshes its previous and current source documents. Use `--source virtual --book riyad` to reconcile a whole collection, including removed placements. A timestamp scan cannot discover a deleted row on its own. For bulk changes without timestamps, refresh the affected books or run a full sync. For older indexes, `npx tsx scripts/backfill-hadith-grades.ts` adds grades to existing hadith documents that lack `primaryGrade` and skips completed documents on rerun.
 
 ## Source layout
 

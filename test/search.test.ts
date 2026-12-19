@@ -92,7 +92,7 @@ test("Quran indexing uses alternate Arabic only for search and retains the reade
   assert.equal(doc.normalized_text, "بديل\ntranslation\nnote\nجذر");
   assert.equal(doc.original, row.original);
   assert.equal(JSON.parse(doc.readerPayload!).body, row.reader_body);
-  for (const override of [{ reader_body_ar_alt: " " }, { reader_body_ar_alt: null }, { corpus: "hadith" }]) {
+  for (const override of [{ reader_body_ar_alt: " " }, { reader_body_ar_alt: null }, { corpus: "hadith", virtualReferences: [] }]) {
     assert.equal(toDocument("record", { ...row, ...override }).normalized_text, "خاص\ntranslation\nnote\nجذر");
   }
 });

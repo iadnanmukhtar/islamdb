@@ -1,11 +1,12 @@
 import hadithMcpResearch from "./services/HadithMcpResearch.js";
 import bookGroups from "../library/services/BookGroups.js";
 import { rows } from "../../db.js";
+import runtime from "../../runtime.js";
 import {
-  corpusSearch,
   maxSearchResults,
   normalize,
 } from "../search/searchService.js";
+import { hadithSearchScope, projectSearchHits, scopedSearch } from "../search/hadithSearch.js";
 import { sources } from "../search/sources.js";
 import { decorateHadiths } from "../hadith/hadithNavigation.js";
 
@@ -115,11 +116,12 @@ export async function mcpSearch(
   }
   if (options.tafsirAliases?.length)
     filter.push("book IN " + JSON.stringify(options.tafsirAliases));
-  const searchIndex = corpusSearch("mcp_search");
-  const { hits } = await searchIndex(normalize(query), {
-    filter,
+  const aliases = expanded.filter(alias => runtime.booksByAlias.get(alias)?.type === "hadith");
+  const selected = expanded.includes("hadith") ? [] : aliases.length ? aliases : null;
+  const hadith = hadithSearchScope(query, selected, filter);
+  const { hits } = await scopedSearch("mcp_search", hadith)({
     limit: maxSearchResults,
-    attributesToRetrieve: ["id", "sourceId", "url", "corpus", "primaryGrade"],
+    attributesToRetrieve: ["id", "sourceId", "url", "book", "corpus", "primaryGrade"],
   });
   const matched = hits.filter((hit) =>
     Object.hasOwn(fields, hit.id.split("_")[0]),
@@ -130,7 +132,7 @@ export async function mcpSearch(
       ref(a.url).localeCompare(ref(b.url), "en", { numeric: true }),
     );
   }
-  const page = matched.slice(offset, offset + options.resultSize);
+  const page = await projectSearchHits(matched.slice(offset, offset + options.resultSize), hadith);
   const data = new Map<string, Record<string, any>>();
   await Promise.all(
     Object.keys(fields).map(async (type) => {

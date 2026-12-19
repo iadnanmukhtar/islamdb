@@ -111,7 +111,7 @@ export async function loadHadithDetail(alias: string, num: string) {
   }
   const item = required(match);
   const [gradeData, narrators, sharh] = await Promise.all([
-    reportGradeData(item.id, owner.type === "hadith", item.virtualId),
+    reportGradeData(item.id, owner.type === "hadith"),
     rows(
       "SELECT n.id,n.name,n.fullname,n.reliability,n.death_text,n.generation_name,n.name_tashkil,n.source_url,hn.ordinal,hn.formula FROM hdith_hadith_narrators hn JOIN hdith_narrators n ON n.id=hn.narrator_id WHERE hn.hadith_id=? ORDER BY hn.ordinal",
       [item.id],
