@@ -35,6 +35,7 @@ export function BookOutlineTitles(p: {
   only?: ColumnLanguage;
   count?: number;
   fullTitle?: boolean;
+  englishPrefix?: JSX.Element;
   tools?: () => JSX.Element;
 }) {
   // A row with only one translation stays readable in every column view.
@@ -54,7 +55,7 @@ export function BookOutlineTitles(p: {
   </>;
   return <>
     <Show when={p.english && (!p.arabic || p.only !== "ar")}>
-      <td class="toc-outline-cell" lang="en" colSpan={both() ? 1 : 2}>{title(p.english!, "title_en", 75)}{suffix()}</td>
+      <td class="toc-outline-cell" lang="en" colSpan={both() ? 1 : 2}>{p.englishPrefix}{title(p.english!, "title_en", 75)}{suffix()}</td>
     </Show>
     <Show when={p.arabic && (!p.english || p.only !== "en")}>
       <td lang="ar" dir="rtl" colSpan={both() ? 1 : 2}>{title(p.arabic!, "title", 150)}{(!p.english || p.only === "ar") && suffix()}</td>

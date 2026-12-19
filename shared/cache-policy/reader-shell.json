@@ -47,6 +47,11 @@
       "group": "Read & study",
       "items": [
         [
+          "All Books",
+          "/books",
+          "bookshelf"
+        ],
+        [
           "Quran",
           "/quran",
           "quran-icon.svg"

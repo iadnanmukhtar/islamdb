@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { ContentEditor } from "../admin/content-editor";
 import type { ColumnLanguage } from "../hadith/language-columns";
@@ -21,11 +21,11 @@ export function IntroductionLink(p: { base: string; items: Row[]; active?: strin
 
 type ArticleRows = { base: string; items: Row[]; only?: ColumnLanguage; compact?: boolean };
 
-export function IntroductionArticleRows(p: ArticleRows & { trackArticles?: boolean }) {
+export function IntroductionArticleRows(p: ArticleRows & { trackArticles?: boolean; englishPrefix?: (article: Row) => JSX.Element }) {
   return <For each={p.items}>{r =>
     <BookOutlineRow heading={{level: 2}} chapterId={p.trackArticles ? Number(r.h2) : undefined} compact={p.compact} code={formatHeadingNumber(r.h2)}>
       <BookOutlineTitles english={r.title_en || (!r.title ? "Introduction" : "")} arabic={r.title}
-        id={r.id} href={articleHref(p.base, r)} only={p.only}
+        englishPrefix={p.englishPrefix?.(r)} id={r.id} href={articleHref(p.base, r)} only={p.only}
         tools={() => <ContentEditor kind="heading" id={r.id} label="introduction"/>} />
     </BookOutlineRow>
   }</For>;

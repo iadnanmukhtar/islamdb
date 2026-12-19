@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### Navigation
+
+- **All Books** now appears above Quran under Read & study in the left menu and opens the book catalog. The menu highlights All Books for catalog tabs without a dedicated link. Verified placement, navigation, menu dismissal and the change from Tafsir to All Books highlighting in Chrome at 390 and 1440 pixels.
+
 ### Quran introductions
+
+- **Surah Intros** now shows the same Makki and Madani outline icons as Juz/Siparas, Surahs and Manzils. Compared all 114 classifications with the Surahs tab, checked icon size, color and spacing on desktop and mobile, and tested Quran, translation and tafsir contents.
 
 - **Study** beside each surah name opens its first passage in Quran Study. Verified all 114 destinations, inspected desktop and mobile layouts, and passed the reader type check and 10 browser tests covering navigation and language controls.
 
@@ -10,7 +16,7 @@
 
 ### Quran tafsir
 
-- Imported **maani / معاني الكلمات** from [e-Quran](https://e-quran.com/w1.html). Tagged it under **Language** and **Study Aids** and verified both saved memberships. Each covered ayah groups its Arabic words and meanings in source order. Verified all 5,972 pairs across 114 surahs against the 3,659 saved passages and their Quran verse IDs after import.
+- Imported **maani / معاني الكلمات** from [e-Quran](https://e-quran.com/w1.html). Added and verified a brief glossary description linking to the source index. Tagged it under **Language** and **Study Aids** and verified both saved memberships. Each covered ayah groups its Arabic words and meanings in source order. Verified all 5,972 pairs across 114 surahs against the 3,659 saved passages and their Quran verse IDs after import.
 
 ### Canonical heading checks
 

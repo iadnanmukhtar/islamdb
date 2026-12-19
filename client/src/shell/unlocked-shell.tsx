@@ -61,7 +61,9 @@ export function Shell() {
   const [signedIn, setSignedIn] = createSignal(false);
   function menuCurrent(url: string) {
     if (url === "/settings") return ["/settings", "/quran/settings"].includes(loc.pathname);
-    return loc.pathname === "/books" && url === "/books?" + activeCollection(loc.search)[0];
+    if (loc.pathname !== "/books") return false;
+    const tab = "/books?" + activeCollection(loc.search)[0];
+    return url === tab || (url === "/books" && !menu().some(group => group.items.some(item => item[1] === tab)));
   }
   useBeforeLeave(() => {
     document.querySelectorAll<HTMLButtonElement>(

@@ -215,6 +215,7 @@
 .bi-skip-forward-fill { --glyph:url("./icons/skip-forward-fill.svg"); }
 .bi-repeat { --glyph:url("./icons/repeat.svg"); }
 .bi-text-paragraph { --glyph:url("./icons/text-paragraph.svg"); }
+.bi-bookshelf { --glyph:url("./icons/bookshelf.svg"); }
 .bi-book-half { --glyph:url("./icons/book-half.svg"); }
 .bi-intersect { --glyph:url("./icons/intersect.svg"); }
 .bi-subtract { --glyph:url("./icons/subtract.svg"); }

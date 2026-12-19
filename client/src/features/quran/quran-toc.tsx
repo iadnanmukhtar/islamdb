@@ -13,6 +13,13 @@ import { json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { coveredSurahs, coveredDivisions, firstCoveredRange, isReverseSurahOrder, type TafsirRanges } from "../../../../shared/tafsir-order";
 
+function RevelationIcon(p: { revelation?: string }) {
+  return <Show when={p.revelation}>
+    <span class={"quran-revelation-icon quran-revelation-icon-before quran-revelation-icon-" + p.revelation}
+      role="img" aria-label={p.revelation === "madani" ? "Madani" : "Makki"} />
+  </Show>;
+}
+
 const modes = { juz: "Juz/Siparas", surahs: "Surahs", manzils: "Manzils", intros: "Surah Intros" };
 type Mode = keyof typeof modes;
 const keys = Object.keys(modes) as Mode[];
@@ -114,6 +121,10 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
     normalizeContentFilter([s.title_en, s.title, "P" + s.section + (s.subsection ? "." + s.subsection : ""), r.n + ":" + s.start + "-" + s.end].join(" ")).includes(needle()));
   const visible = createMemo<Row[]>(() => rows().filter((r: Row) => headingMatches(r) || matchingPassages(r).length));
   const intros = () => mode() === "surahs" ? matchingArticles(work?.introductions, needle()) : [];
+  // Introductions cover the whole Quran, even in a commentary with partial coverage.
+  const revelationBySurah = createMemo(() => new Map<number, string>(
+    (data()?.surahs || []).map((s: Row) => [Number(s.number), s.revelation]),
+  ));
   const articles = createMemo<Row[]>(() => mode() === "intros"
     ? matchingArticles(data()?.introductions, needle()) : []);
   const [current, setCurrent] = createSignal<string>();
@@ -164,7 +175,8 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
         <h2 class="ux-section-title">{modes[mode()]}</h2>
         <Show when={!work}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
         <table class="table ux-toc-table" id={"toc-" + mode()}><tbody>
-          <IntroductionArticleRows compact trackArticles base="/quran" items={articles()} />
+          <IntroductionArticleRows compact trackArticles base="/quran" items={articles()}
+            englishPrefix={r => <RevelationIcon revelation={revelationBySurah().get(Number(r.sourceH2 ?? r.h2))} />} />
           <IntroductionOutline compact base={base} items={intros()} open={isOpen("introduction")} toggle={() => toggle("introduction")} />
           <For each={visible()}>{r => <>
             <tr class="chapter" data-chapter={r.n}>
@@ -181,7 +193,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
                   }}} /></Show>
                 <For each={r.links}>{(s: Row, i) => <>
                 {i() > 0 && <span class="text-body-secondary fw-normal"> · </span>}
-                <span class="quran-juz-surah-link"><span class={"quran-revelation-icon quran-revelation-icon-" + s.revelation} role="img" aria-label={s.revelation === "madani" ? "Madani" : "Makki"}/>
+                <span class="quran-juz-surah-link"><RevelationIcon revelation={s.revelation} />
                   <InlineText kind="heading" id={s.id} field="title_en"><a href={s.href}>{s.title_en}</a></InlineText></span>
               </>}</For><ContentEditor kind="heading" id={mode() === "surahs" ? r.links[0]?.id : r.division?.editingId} label={r.label}/></td>
               <td lang="ar" dir="rtl"><InlineText kind="heading" id={mode() === "surahs" ? r.links[0]?.id : r.division?.editingId} field="title"><a href={r.href}>{r.title}</a></InlineText></td>

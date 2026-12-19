@@ -16,6 +16,10 @@ for (const [path, width] of [
     const toc = page.locator("#toc-intros");
     await page.getByRole("tab", { name: "Surah Intros" }).click();
     await expect(toc.locator("tr")).toHaveCount(114);
+    const icons = toc.locator(".quran-revelation-icon");
+    await expect(icons).toHaveCount(114);
+    await expect(icons.first()).toHaveAccessibleName("Makki");
+    await expect(icons.nth(1)).toHaveAccessibleName("Madani");
     await expect(toc.locator(".toc-expand-btn")).toHaveCount(0);
     const links = await toc.locator("a").evaluateAll(nodes => nodes.map(a => a.getAttribute("href")));
     expect(links).toEqual(Array.from({ length: 114 }, (_, i) => Array(2).fill("/quran/introduction/" + (i + 1))).flat());
