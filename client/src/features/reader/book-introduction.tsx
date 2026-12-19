@@ -2,6 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup } from "so
 import { useBeforeLeave, useLocation } from "@solidjs/router";
 import { trackVisibleHeading } from "../../shared/track-visible-heading";
 import { bookEntity } from "../../shared/structured-data";
+import { Icon } from "../../shared/icon";
 import { PageMetadata } from "../../shared/page-metadata";
 import { load, type Row } from "../../shared/data";
 import { ActionMenu } from "../admin/action-menu";
@@ -92,6 +93,12 @@ export function IntroductionArticles(p: {
             <h2>
               <Show when={r.title_en}>{number(r.h2)}. </Show>
               <InlineText kind="heading" id={r.id} field="title_en">{r.title_en}</InlineText>
+              <Show when={book().alias === "quran"}>
+                <a class="btn btn-sm btn-secondary d-inline-flex align-items-center gap-1 ms-2 fw-semibold rounded-2"
+                  href={"/quran/" + number(r.sourceH2 ?? r.h2) + "/1"}>
+                  <Icon name="study" /> Study
+                </a>
+              </Show>
               <ShuruhButton entries={r.explanations} heading reference={book().shortName_en + " · Introduction · Article " + number(r.h2)} />
             </h2>
             <h2 lang="ar" dir="rtl">
@@ -159,14 +166,15 @@ export function BookIntroduction(p: { data: Row }) {
   const book = () => p.data.book;
   const base = () => location.pathname.split("/introduction")[0];
   const quran = () => base().startsWith("/quran/");
+  const usesQuranOutline = () => book().type === "quran" || quran();
   const tafsir = () => p.data.tafsirIntroduction;
   const sharh = () => book().type === "sharh";
   const [outline] = readerResource(
-    () => sharh() ? "/reader" + base() + "/outline" : tafsir() ? false : quran() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
+    () => sharh() ? "/reader" + base() + "/outline" : tafsir() ? false : usesQuranOutline() ? "/reader/quran/study-outline/1" : "/reader/hadith/" + encodeURIComponent(book().alias) + "/outline",
     load,
   );
   const firstChapter = () => sharh() ? outline()?.chapters?.[0] : tafsir() ? tafsir().first
-    : quran() && outline()?.chapter ? { ...outline()!.chapter, href: base() + "/1/1" } : outline()?.items?.find((r: Row) => r.href && r.hasReaderTarget !== false);
+    : usesQuranOutline() && outline()?.chapter ? { ...outline()!.chapter, href: base() + "/1/1" } : outline()?.items?.find((r: Row) => r.href && r.hasReaderTarget !== false);
   const [visibleId, setVisibleId] = createSignal(0);
   const article = () => p.data.articleTitles && p.data.items[0];
   const more = () => p.data.nextOffset != null

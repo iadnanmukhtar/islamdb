@@ -170,7 +170,8 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     else if (alias && runtime.booksByAlias.has(alias))
       traceReaderKeys(context.flushKeys, bookIdentity(alias));
   }
-  const responseVersion = parts.includes("introduction") ? "book-introduction-articles-v3"
+  const responseVersion = parts[0] === "quran" && parts[1] === "introduction" ? "quran-book-introduction-v1"
+    : parts.includes("introduction") ? "book-introduction-articles-v3"
     : parts[0] === "sharh" ? "sharh-introduction-navigation-v4"
     : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-order-v5" : parts.length === 2 ? "quran-book-details-v2" : "public-markdown")
     : bookHeading && parts[1] !== "canonical" ? "book-heading-introductions-v4-" + canonicalTocRevision

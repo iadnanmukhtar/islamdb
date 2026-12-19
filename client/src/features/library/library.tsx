@@ -87,7 +87,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
         : "/library/" + (p.quran ? "quran" : "hadith"),
     jsonGet,
   );
-  const toc = createQuranToc(() => !!p.quran);
+  const toc = createQuranToc(() => !!p.quran, undefined, new URLSearchParams(loc.search).get("toc"));
   // The HTML renderer waits for server resources. Load the rotating card once
   // the shelves are mounted so a cold card cannot hold the whole document.
   const [mounted, setMounted] = createSignal(false);

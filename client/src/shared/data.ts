@@ -235,6 +235,7 @@ function missingVirtualSource(data?: Row) {
 }
 // Revalidate just the older responses that predate book-aware navigation.
 function missingBookNavigation(path: string, data?: Row) {
+  if (path === "/reader/quran/contents") return !Array.isArray(data?.introductions);
   if (data?.canonicalHref?.includes("/introduction#article-")) return true;
   if (!data?.book) return false;
   const introduction = /\/introduction(?:\/\d+)?$/.test(path.split("?", 1)[0]);

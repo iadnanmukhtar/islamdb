@@ -1,4 +1,4 @@
-import { IntroductionLink, IntroductionOutline, matchingArticles } from "../reader/introduction-outline";
+import { articleHref, IntroductionArticleRows, IntroductionLink, IntroductionOutline, matchingArticles } from "../reader/introduction-outline";
 import { normalizeContentFilter, type OutlineKey } from "../reader/book-outline-row";
 import { trackVisibleHeading } from "../../shared/track-visible-heading";
 import { BookContentsTabs } from "../reader/book-contents-tabs";
@@ -13,7 +13,7 @@ import { json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { coveredSurahs, coveredDivisions, firstCoveredRange, isReverseSurahOrder, type TafsirRanges } from "../../../../shared/tafsir-order";
 
-const modes = { juz: "Juz/Siparas", surahs: "Surahs", manzils: "Manzils" };
+const modes = { juz: "Juz/Siparas", surahs: "Surahs", manzils: "Manzils", intros: "Surah Intros" };
 type Mode = keyof typeof modes;
 const keys = Object.keys(modes) as Mode[];
 export type TocView = {
@@ -81,7 +81,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
   const needle = () => normalizeContentFilter(filter());
   const rows = createMemo(() => {
     const d = data();
-    if (!d) return [];
+    if (!d || mode() === "intros") return [];
     if (mode() === "surahs") return surahs().map(s => {
       const n = Number(s.number);
       const passages: Row[] = (d.sections[n] || []).flatMap((section: Row) =>
@@ -114,9 +114,11 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
     normalizeContentFilter([s.title_en, s.title, "P" + s.section + (s.subsection ? "." + s.subsection : ""), r.n + ":" + s.start + "-" + s.end].join(" ")).includes(needle()));
   const visible = createMemo<Row[]>(() => rows().filter((r: Row) => headingMatches(r) || matchingPassages(r).length));
   const intros = () => mode() === "surahs" ? matchingArticles(work?.introductions, needle()) : [];
+  const articles = createMemo<Row[]>(() => mode() === "intros"
+    ? matchingArticles(data()?.introductions, needle()) : []);
   const [current, setCurrent] = createSignal<string>();
   createEffect(() => {
-    if (!enabled() || (!visible().length && !intros().length)) return;
+    if (!enabled() || (!visible().length && !intros().length && !articles().length)) return;
     const table = document.getElementById("toc-" + mode());
     if (!table) return;
     onCleanup(trackVisibleHeading(
@@ -126,9 +128,10 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
       table,
     ));
   });
+  const searchLabel = () => "Search " + (mode() === "intros" ? "surahs" : mode());
   const search = () => (
-    <FilterSearch label={"Search " + mode()}
-      placeholder={"Search " + mode()} value={filter()} onChange={changeFilter} />
+    <FilterSearch label={searchLabel()}
+      placeholder={searchLabel()} value={filter()} onChange={changeFilter} />
   );
   const isOpen = (n: OutlineKey) => needle() ? !collapsedMatches().has(n) : expanded().has(n);
   const open = (r: Row) => isOpen(r.n) && (!needle() || matchingPassages(r).length > 0);
@@ -161,6 +164,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
         <h2 class="ux-section-title">{modes[mode()]}</h2>
         <Show when={!work}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
         <table class="table ux-toc-table" id={"toc-" + mode()}><tbody>
+          <IntroductionArticleRows compact trackArticles base="/quran" items={articles()} />
           <IntroductionOutline compact base={base} items={intros()} open={isOpen("introduction")} toggle={() => toggle("introduction")} />
           <For each={visible()}>{r => <>
             <tr class="chapter" data-chapter={r.n}>
@@ -193,11 +197,16 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
             }}</For></Show>
           </>}</For>
         </tbody></table>
-        <Show when={needle() && !visible().length && !intros().length}><p role="status">No matching entries.</p></Show>
+        <Show when={needle() && !visible().length && !intros().length && !articles().length}><p role="status">No matching entries.</p></Show>
       </section>
     </>,
     Rail: () => <BookHeadingRail class={"quran-toc-rail col-lg-3" + (work ? "" : " book-rail d-none d-lg-block")} contents label="Book contents" listClass={work ? undefined : "ux-menu-list d-block"}
       title="Book contents" header={search()}>
+      <For each={articles()}>{r =>
+        <a href={articleHref("/quran", r)} aria-current={current() === String(r.h2) ? "location" : undefined}>
+          {r.h2} {r.title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span>
+        </a>
+      }</For>
       <IntroductionLink base={base} items={intros()} active={current()} />
       <For each={visible()}>{r =>
         <a href={r.href} aria-current={current() === String(r.n) ? "location" : undefined}>{work && mode() === "surahs" ? r.n : r.label}{mode() === "surahs" && " " + r.links[0].title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span></a>

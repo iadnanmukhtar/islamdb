@@ -109,7 +109,7 @@ export default function Page() {
         <Match when={!new URLSearchParams(loc.search).has("q") && path().match(/^\/quran\/translations\/(?:quran:|passage:)?(\d+)[:/](\d+)\/?$/)}>
           {match => <QuranTranslations reference={match()[1] + ":" + match()[2]}/>}
         </Match>
-        <Match when={path().match(/^\/quran\/(?:(?!page\/|juz\/|manzil\/|tafsir\/|translations\/)([a-z][a-z0-9_-]*)\/)?(\d+)$/)}>
+        <Match when={path().match(/^\/quran\/(?:(?!introduction\/|page\/|juz\/|manzil\/|tafsir\/|translations\/)([a-z][a-z0-9_-]*)\/)?(\d+)$/)}>
           {match => {
             const chapter = Number(match()[2]);
             if (chapter < 1 || chapter > 114)

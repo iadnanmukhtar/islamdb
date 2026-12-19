@@ -5,6 +5,8 @@ import quranMushaf from "./services/QuranMushaf.js";
 import quranHeadingOutlines from "./services/QuranHeadingOutlines.js";
 import quranTocSubdivisions from "./services/QuranTocSubdivisions.js";
 import { autocompleteSuggestions } from "../search/searchService.js";
+import { numberArticles } from "../library/introductions.js";
+import { authoredIntroduction } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { studyOutline } from "./studyOutline.js";
 import { quranSubdivisions } from "./quranSubdivisions.js";
@@ -178,7 +180,7 @@ export async function quranResource(req: Request) {
     case "study-index":
       return list(
         `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.start,t.end,t.title,t.title_en,t.intro,t.intro_en,t.count
-        FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.quran_subdivision IS NULL
+        FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.h1>0 AND t.quran_subdivision IS NULL
         ORDER BY t.ordinal,t.id`,
         [],
         page,
@@ -190,11 +192,16 @@ export async function quranResource(req: Request) {
         source.juzRows(), source.manzilRows(),
         rows(`SELECT t.id,t.bookId,t.h1,t.h2,t.h3,t.level,t.start,t.count,t.title,t.title_en,
           t.surah_revelation revelation,t.quran_subdivision division FROM toc t JOIN books b ON b.id=t.bookId
-          WHERE b.alias='quran' ORDER BY t.h1,t.h2,t.h3,t.ordinal,t.id`),
+          WHERE b.alias='quran' AND (t.h1<>0 OR (${authoredIntroduction})) ORDER BY t.h1,t.h2,t.h3,t.ordinal,t.id`),
       ]);
+      const articles = [];
       const surahs = [], sections: Record<number, object[]> = {}, subsections: Record<number, object[]> = {};
       for (const h of headings) {
         if (h.division) continue;
+        if (Number(h.h1) === 0) {
+          articles.push({id:h.id, h2:h.h2, title:h.title, title_en:h.title_en});
+          continue;
+        }
         if (h.level === 1) {
           surahs.push({id:h.id, number:h.h1, title:h.title, title_en:h.title_en, revelation:h.revelation});
           continue;
@@ -208,7 +215,7 @@ export async function quranResource(req: Request) {
       const divisionRows = (items: Record<string, any>[], kind: string) => items.map(item => ({
         ...item, editingId: headings.find((h:Record<string,any>) => h.division === kind && Number(h.h1) === Number(item.num))?.id,
       }));
-      return { bookId: headings[0]?.bookId, juz: divisionRows(juz, "juz"), manzil: divisionRows(manzil, "manzil"), sections, subsections, surahs };
+      return { bookId: headings[0]?.bookId, juz: divisionRows(juz, "juz"), manzil: divisionRows(manzil, "manzil"), sections, subsections, surahs, introductions: numberArticles(articles) };
     }
     case "navigation": {
       const surahs =

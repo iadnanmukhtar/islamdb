@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Quran introductions
+
+- **Study** beside each surah name opens its first passage in Quran Study. Verified all 114 destinations, inspected desktop and mobile layouts, and passed the reader type check and 10 browser tests covering navigation and language controls.
+
+- **Surah Intros** lists the Quran’s 114 numbered book introduction articles in the Quran, translation and tafsir contents. Each link opens the standard book reader at `/quran/introduction/{number}`. The chapter starts at `/quran/introduction`. Switching to Surah Intros keeps the page in place because the contents response now includes the article titles. Verified repeated tab switches at the same scroll position without a separate book request, including the first click. The articles combine the Arabic overview, outline and revelation reports from three e-Quran sources per surah. Removed 672 external source links and updated the importer to omit them. Inclusion does not establish a report’s authenticity. The importer stores the articles in the Quran’s own TOC and leaves the study index starting at Surah 1. Verified all 114 stored and rendered articles contain no e-Quran links and retain their text and titles, checked desktop and mobile rendering, and passed both TypeScript checks and 11 browser tests covering the three contents views, numbered routes and existing book navigation.
+
+### Quran tafsir
+
+- Imported **maani / معاني الكلمات** from [e-Quran](https://e-quran.com/w1.html). Each covered ayah groups its Arabic words and meanings in source order. Verified all 5,972 pairs across 114 surahs against the 3,659 saved passages and their Quran verse IDs after import.
+
 ### Canonical heading checks
 
 - Fixed a test that still expected 2,735 headings in Topical Musnad Ahmad. It now checks all 2,814 headings, including the 79 restored since the original mapping, and verifies the assignments to “Kind treatment of animals” and “41. Surat Fussilat”. Count and duplicate errors now name the collection. The read-only canonical audit passed for all 25 collections, and all 107 tests passed.

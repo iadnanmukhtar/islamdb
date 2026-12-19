@@ -19,25 +19,27 @@ export function IntroductionLink(p: { base: string; items: Row[]; active?: strin
   </Show>;
 }
 
-export function IntroductionOutline(p: {
-  base: string;
-  items: Row[];
+type ArticleRows = { base: string; items: Row[]; only?: ColumnLanguage; compact?: boolean };
+
+export function IntroductionArticleRows(p: ArticleRows & { trackArticles?: boolean }) {
+  return <For each={p.items}>{r =>
+    <BookOutlineRow heading={{level: 2}} chapterId={p.trackArticles ? Number(r.h2) : undefined} compact={p.compact} code={formatHeadingNumber(r.h2)}>
+      <BookOutlineTitles english={r.title_en || (!r.title ? "Introduction" : "")} arabic={r.title}
+        id={r.id} href={articleHref(p.base, r)} only={p.only}
+        tools={() => <ContentEditor kind="heading" id={r.id} label="introduction"/>} />
+    </BookOutlineRow>
+  }</For>;
+}
+
+export function IntroductionOutline(p: ArticleRows & {
   open: boolean;
   toggle: () => void;
-  only?: ColumnLanguage;
-  compact?: boolean;
 }) {
   return <Show when={p.items.length}>
     <BookOutlineRow heading={{level: 1}} chapterId="introduction" compact={p.compact} code="Ci"
       disclosureLabel="Introduction" open={p.open} toggle={p.toggle}>
       <BookOutlineTitles english="Introduction" arabic="المقدمة" href={p.base + "/introduction"} only={p.only} />
     </BookOutlineRow>
-    <Show when={p.open}><For each={p.items}>{r =>
-      <BookOutlineRow heading={{level: 2}} compact={p.compact} code={formatHeadingNumber(r.h2)}>
-        <BookOutlineTitles english={r.title_en || (!r.title ? "Introduction" : "")} arabic={r.title}
-          id={r.id} href={articleHref(p.base, r)} only={p.only}
-          tools={() => <ContentEditor kind="heading" id={r.id} label="introduction"/>} />
-      </BookOutlineRow>
-    }</For></Show>
+    <Show when={p.open}><IntroductionArticleRows base={p.base} items={p.items} compact={p.compact} only={p.only} /></Show>
   </Show>;
 }

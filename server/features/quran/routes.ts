@@ -69,7 +69,8 @@ quranRoutes.use("/reader/quran", async (req, res) => {
     throw new HttpError(405, "Read-only resource");
   pageOf(req.query);
   if (/^\/(study-outline|study-words|page-outlines|page-for-ref|contents|navigation)(?:\/|$)/.test(req.path)) {
-    await sendCachedReader(res, ["quran", req.path], () => quranResource(req));
+    await sendCachedReader(res, ["quran", req.path], () => quranResource(req),
+      req.path === "/contents" ? "surah-introduction-titles-v1" : undefined);
   } else {
     const [kind, name, part] = req.path.slice(1).split("/");
     const build = () => quranResource(req);

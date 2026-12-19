@@ -40,7 +40,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       throw new HttpError(404, "No authored introduction");
     result.items = numberArticles(result.items, target ? target.h2 - 1 : page.offset);
     const introduction = role === "tafsir" ? await tafsirIntroduction(alias) : undefined;
-    if (introduction || ["hadith","sharh"].includes(owner.type))
+    if (introduction || ["hadith","sharh","quran"].includes(owner.type))
       for (const row of result.items) renderPassageFields(row, ["intro"]);
     if (owner.type === "hadith") await attachHeadingExplanations(result.items);
     return { book: owner, ...result,

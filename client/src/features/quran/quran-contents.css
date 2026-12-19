@@ -13,12 +13,12 @@
 	width: 100%;
 }
 
-#toc-surahs {
+:is(#toc-surahs, #toc-intros) {
 	table-layout: fixed;
 	width: 100%;
 }
 
-#toc-surahs td:first-child {
+:is(#toc-surahs, #toc-intros) td:first-child {
 	width: 6.5em;
 }
 
@@ -49,7 +49,7 @@
 	margin-right: 0.3em;
 }
 
-#toc-surahs td:nth-child(2) {
+:is(#toc-surahs, #toc-intros) td:nth-child(2) {
 	width: auto;
 	padding-left: 0.75em;
 	white-space: normal !important;
@@ -57,7 +57,7 @@
 	word-break: normal;
 }
 
-#toc-surahs td:nth-child(3) {
+:is(#toc-surahs, #toc-intros) td:nth-child(3) {
 	width: 8rem;
 }
 
@@ -83,8 +83,8 @@
 	padding-left: 0.75em;
 }
 
-#toc-surahs td:first-child,
-#toc-surahs td:last-child,
+:is(#toc-surahs, #toc-intros) td:first-child,
+:is(#toc-surahs, #toc-intros) td:last-child,
 #toc-juz td:first-child,
 #toc-juz td:last-child,
 #toc-manzils td:first-child,
@@ -108,7 +108,7 @@
 .ux-book-toc .ux-toc-table a { text-decoration: none; }
 .ux-book-toc .ux-toc-table a:hover { text-decoration: underline; }
 .ux-book-toc .ux-toc-table [lang="ar"] { font-family: Kitab, serif; font-size: 1.3rem; line-height: 1.5; text-align: right; }
-.ux-book-toc #quran-toc-view-tabs { margin-top: calc(1.25rem + 2px); }
+.ux-book-toc #quran-toc-view-tabs { margin-top: calc(1.25rem + 2px); scroll-margin-top: max(8rem, var(--reading-start, 0px) + 1rem); }
 @media (min-width: 992px) {
   .quran-library.ux-book-toc {
     margin-inline: 6.6667vw .9vw;
@@ -141,6 +141,6 @@ main.quran-library.ux-book-toc { margin-block-start: calc(1rem + 1px); }
 .quran-toc-rail .ux-menu-list a span[lang="ar"] { font: 1.2rem/1.5 Kitab, serif; }
 
 /* Use the division list sizes for references and titles at every outline depth. */
-.ux-book-toc #toc-surahs .toc-section-row td:first-child { font-size: inherit; }
-.ux-book-toc #toc-surahs tr td:nth-child(2) { font-size: .9rem; }
-.ux-book-toc #toc-surahs tr td[lang="ar"] { font-size: 1.3rem; }
+.ux-book-toc :is(#toc-surahs, #toc-intros) .toc-section-row td:first-child { font-size: inherit; }
+.ux-book-toc :is(#toc-surahs, #toc-intros) tr td:nth-child(2) { font-size: .9rem; }
+.ux-book-toc :is(#toc-surahs, #toc-intros) tr td[lang="ar"] { font-size: 1.3rem; }

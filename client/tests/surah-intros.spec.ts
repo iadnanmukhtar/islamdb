@@ -1,0 +1,79 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+});
+
+for (const [path, width] of [
+  ["/quran", 1320],
+  ["/quran/en-khattab", 390],
+  ["/quran/tafsir/saadi", 360],
+] as const) {
+  test("Quran introduction articles from " + path, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto(path);
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    const toc = page.locator("#toc-intros");
+    await page.getByRole("tab", { name: "Surah Intros" }).click();
+    await expect(toc.locator("tr")).toHaveCount(114);
+    await expect(toc.locator(".toc-expand-btn")).toHaveCount(0);
+    const links = await toc.locator("a").evaluateAll(nodes => nodes.map(a => a.getAttribute("href")));
+    expect(links).toEqual(Array.from({ length: 114 }, (_, i) => Array(2).fill("/quran/introduction/" + (i + 1))).flat());
+    await toc.locator("a").nth(1).click();
+    await expect(page).toHaveURL("/quran/introduction/1");
+    await expect(page.locator(".book-introduction article")).toHaveCount(1);
+    await expect(page.locator(".chapter-heading-title")).toHaveText(["Introduction", "المقدمة"]);
+    await expect(page.locator("article .passage-heading h2").first()).toContainText("1. al-Fātiḥah");
+    await expect(page.locator("article h2").getByRole("link", { name: "Study", exact: true })).toHaveAttribute("href", "/quran/1/1");
+    await expect(page.locator("article .passage-columns")).toContainText("لماذا سميت سورة الفاتحة");
+    await expect(page.locator('article a[href*="e-quran.com"]')).toHaveCount(0);
+    await page.goBack();
+    await expect(toc.locator("tr")).toHaveCount(114);
+  });
+}
+
+test("Quran introduction chapter and numbered articles use the book reader", async ({ page }) => {
+  await page.goto("/quran/introduction");
+  await expect(page.locator(".book-introduction article").nth(1)).toHaveAttribute("data-article-url", "/quran/introduction/2");
+  await page.locator("aside.chapter-rail nav a").nth(1).click();
+  await expect(page).toHaveURL("/quran/introduction/2");
+  await expect(page.locator("article")).toHaveCount(1);
+  await expect(page.locator('aside.chapter-rail nav a[href^="/quran/introduction/"]')).toHaveCount(114);
+  await expect(page.locator(".reading-dock [rel=prev]")).toHaveAttribute("href", "/quran/introduction/1");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL("/quran/introduction/1");
+});
+
+test("Surah Intros switches in place with the other contents tabs", async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 850 });
+  await page.goto("/quran");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await page.evaluate(() => document.fonts.ready);
+  const tabs = page.locator("#quran-toc-view-tabs");
+  await tabs.evaluate(el => window.scrollBy({ top: el.getBoundingClientRect().top - 165, behavior: "instant" }));
+  const start = await page.evaluate(() => scrollY);
+  expect(start).toBeGreaterThan(0);
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/v1/pages/quran") requests.push(request.url());
+  });
+  for (const mode of ["surahs", "manzils", "juz", "intros", "surahs", "intros"]) {
+    await page.locator("#toc-tab-" + mode).click();
+    await expect(page.locator("#toc-" + mode + " tr").first()).toBeVisible();
+    expect(await page.evaluate(() => scrollY)).toBe(start);
+  }
+  expect(requests).toEqual([]);
+});
+
+test("Study opens the surah belonging to each introduction article", async ({ page }) => {
+  await page.goto("/quran/introduction");
+  const study = page.locator("article .passage-heading").getByRole("link", { name: "Study", exact: true });
+  await expect(study.first()).toHaveAttribute("href", "/quran/1/1");
+  await expect(study.nth(1)).toHaveAttribute("href", "/quran/2/1");
+  await study.nth(1).click();
+  await expect(page).toHaveURL("/quran/2/1");
+  await expect(page.getByRole("button", { name: "Choose surah: al-Baqarah" })).toBeVisible();
+  await page.goto("/hisn/introduction/1");
+  await expect(page.locator("article .passage-heading")).toBeVisible();
+  await expect(study).toHaveCount(0);
+});
