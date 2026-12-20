@@ -12,6 +12,24 @@ const mushafArabicNames: Record<string, string> = {
   warsh: "مُصْحَفُ وَرْشٍ",
 };
 
+// A reference book in the catalog, with its own reader instead of ayah passages.
+const quranDictionary = {
+  alias: "quran-dictionary",
+  type: "dictionary",
+  href: "/quran/dictionary",
+  name_en: "Quran Dictionary",
+  name: "معجم كلمات القرآن الكريم",
+  author: "Virtual book · Quran",
+  language: "en-ar",
+  description: "Browse Quranic words alphabetically or search by word, root or English meaning. Explore Arabic definitions, morphology and usage in context, with links to the āyāt.",
+};
+const dictionaryMembership = {
+  alias: quranDictionary.alias,
+  properties: {
+    searchGroups: [{ scope: "tafsir", id: "tafsir-language-rhetoric", label: "Language" }],
+  },
+};
+
 export async function bookCatalog(collection: string) {
   await initialize();
   const tafsir = tafsirModule;
@@ -38,11 +56,12 @@ export async function bookCatalog(collection: string) {
                 FROM books b WHERE b.hidden=0 AND b.type=? AND b.alias<>'quran' ORDER BY b.ordinal,b.id`,
                 [type],
               );
+  const members = type === "tafsir" ? [...entries, dictionaryMembership] : entries;
   const classifications: { id: string; label: string; aliases: string[] }[] =
     type === "trans"
       ? groups.translationGroups(entries)
       : ["hadith", "sharh", "tafsir"].includes(type)
-        ? groups.list(type, entries, { membershipOrder: true })
+        ? groups.list(type, members, { membershipOrder: true })
         : [];
   const books = entries.map((b) => ({
     id: type === "mushaf" ? undefined : b.id,
@@ -104,7 +123,7 @@ export async function bookCatalog(collection: string) {
               ]
             : books.map((b) => b.alias);
   return {
-    books,
+    books: type === "tafsir" ? [...books, quranDictionary] : books,
     groups: classifications,
     shelves: [
       {

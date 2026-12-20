@@ -21,15 +21,17 @@ async function active(page: Page, ref: string, prev: string, next: string) {
   await expect(page.locator(".reading-dock [rel=next]")).toHaveAttribute("href", path(next));
 }
 
-async function prepend(page: Page, ref: string, prev: string, next: string, gesture: () => Promise<void>) {
+async function checkStart(page: Page, ref: string, prev: string, next: string, gesture: () => Promise<void>) {
   await open(page, ref);
   const ayah = passage(page, ref).locator(":scope > .tafsir-source-ayahs");
   const top = () => ayah.evaluate(el => el.getBoundingClientRect().top);
   const before = await top();
+  const requests: string[] = [];
+  page.on("request", request => requests.push(request.url()));
   await gesture();
-  await expect(passage(page, prev)).toBeAttached();
-  // Let layout and the scroll event caused by the prepend settle before checking the dock.
-  await page.evaluate(() => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  await page.waitForLoadState("networkidle");
+  expect(requests.some(url => url.includes("/pages" + path(prev)))).toBe(false);
+  await expect(passage(page, prev)).toHaveCount(0);
   await active(page, ref, prev, next);
   await expect(passage(page, next)).toHaveCount(0);
   await expect.poll(async () => Math.abs(await top() - before)).toBeLessThan(2);
@@ -40,11 +42,13 @@ async function prepend(page: Page, ref: string, prev: string, next: string, gest
   });
   await active(page, ref, prev, next);
   await page.evaluate(() => window.scrollBy({ top: -600, behavior: "instant" }));
+  await active(page, ref, prev, next);
+  await page.locator(".reading-dock [rel=prev]").click();
   await expect(page).toHaveURL(path(prev));
 }
 
-test("prepending within al-Falaq keeps the ayah and dock in place when the duplicate heading disappears", async ({ page }) => {
-  await prepend(page, "113:4", "113:3", "113:5", async () => {
+test("scrolling up within al-Falaq keeps the ayah and dock in place", async ({ page }) => {
+  await checkStart(page, "113:4", "113:3", "113:5", async () => {
     await page.mouse.move(480, 450);
     await page.mouse.wheel(0, -300);
   });
@@ -87,8 +91,8 @@ test.describe("phone", () => {
     await active(page, "113:1", "114:6", "113:2");
   });
 
-  test("pulling down at the top of 113:1 prepends 114:6 without changing the active ayah", async ({ page }) => {
-    await prepend(page, "113:1", "114:6", "113:2", async () => {
+  test("pulling down at the top of 113:1 keeps 113:1 until Previous is selected", async ({ page }) => {
+    await checkStart(page, "113:1", "114:6", "113:2", async () => {
       const touch = await page.context().newCDPSession(page);
       await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 180, y: 300 }] });
       await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 180, y: 365 }] });

@@ -320,8 +320,14 @@ for (const mobile of [true, false]) {
       await expect(modal.getByRole("link", { name: "Open full page" })).toHaveAttribute(
         "href", new RegExp("/quran/dictionary/" + encodeURIComponent("نصارى") + "$"),
       );
-      const close = modal.getByRole("button", { name: "Close", exact: true });
-      await expect(close).toHaveCSS("width", "44px");
+      const controls = modal.getByRole("navigation", { name: "Dictionary controls" });
+      const close = controls.getByRole("button", { name: "Close", exact: true });
+      const expand = controls.getByRole("link", { name: "Open full page" });
+      await expect(close).toBeFocused();
+      const expandBox = (await expand.boundingBox())!;
+      const closeBox = (await close.boundingBox())!;
+      expect(closeBox).toMatchObject({ width: expandBox.width, height: expandBox.height, y: expandBox.y });
+      expect(closeBox.x).toBeGreaterThan(expandBox.x);
       await expect(modal.locator("#lookup-meaning")).toBeVisible();
       const before = await close.boundingBox();
       await modal.locator(".dictionary-modal-body").evaluate(el => el.scrollTop = el.scrollHeight);

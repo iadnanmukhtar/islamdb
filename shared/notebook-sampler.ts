@@ -13,7 +13,7 @@ Use this sampler to see how a format looks before using it in your own note. Ope
 Start a heading with \`#\` and a space. Add another \`#\` for each level below it. The title above is level one, and “Shape the page” is level two. The four headings below show how the remaining levels fit together.
 
 ### Reading collection
-#### Al-Fātiḥah
+#### al-Fātiḥah
 ##### Vocabulary
 ###### A word in context
 
@@ -41,7 +41,7 @@ Write \`@[toc]\` on a line of its own to build this contents list from your head
 | To show | Write | Result |
 | :--- | :--- | :--- |
 | A key term | \`**translation**\` | **translation** |
-| Ordinary italics | \`_Al-Fātiḥah_\` | _Al-Fātiḥah_ |
+| Ordinary italics | \`_al-Fātiḥah_\` | _al-Fātiḥah_ |
 | The Notebook’s prophetic speech style | \`*speech*\` | *speech* |
 | A revision | \`~~earlier~~ revised\` | ~~earlier~~ revised |
 | A highlight | \`==compare==\` | ==compare== |
@@ -110,7 +110,7 @@ Separate two passages with \`||\` on the same line. The Notebook places Arabic o
 
 ## Link to a passage, a page, or another note
 
-For a link with your own label, write \`[Al-Fātiḥah](/quran/1/1 "Open the surah")\`: [Al-Fātiḥah](/quran/1/1 "Open the surah"). A plain address such as https://quran.islamunlocked.com also becomes a link. Angle brackets work for web addresses and email, for example <https://hadithunlocked.com> and <reader@example.org>.
+For a link with your own label, write \`[al-Fātiḥah](/quran/1/1 "Open the surah")\`: [al-Fātiḥah](/quran/1/1 "Open the surah"). A plain address such as https://quran.islamunlocked.com also becomes a link. Angle brackets work for web addresses and email, for example <https://hadithunlocked.com> and <reader@example.org>.
 
 When several links share a destination, define it once. These three forms use the same definition: [browse the collection][Library], [Library][], and [Library].
 

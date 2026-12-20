@@ -47,6 +47,24 @@ test("forum posts keep their author, publication date and body with only an auth
   }
 });
 
+test("dictionary word titles include the headword, gloss and brand in HTML and after navigation", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  const title = "يُحْيِيكُمْ — He will give you life | Quran Dictionary · Quran Unlocked";
+  const response = await page.goto("/quran/dictionary/يحييكم");
+  const html = await response!.text();
+  expect(html.match(/<title\b[^>]*>(.*?)<\/title>/)?.[1]).toBe(title);
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await expect(page).toHaveTitle(title);
+  await page.getByRole("searchbox", { name: "Search a word or root" }).fill("طغى");
+  await expect(page).toHaveTitle(title);
+  await page.locator('a.dictionary-result[href$="/' + encodeURIComponent("طغى") + '"]').click();
+  await expect(page).toHaveTitle("طَغَى — (has) transgressed | Quran Dictionary · Quran Unlocked");
+  await page.goBack();
+  await expect(page).toHaveTitle(title);
+  await page.locator(".dictionary-page h1 a").click();
+  await expect(page).toHaveTitle("Quran Dictionary");
+});
+
 test("crawler HTML identifies the selected Quran translation before hydration", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   await page.goto("/quran:2:255?utm_source=reader");
@@ -63,6 +81,7 @@ test("crawler HTML identifies the selected Quran translation before hydration", 
 test("the tab title, canonical and sharing fields follow catalog navigation and Back", async ({ page, baseURL }) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/books?tafsir");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const catalogId = async () => {
     const json = await page.locator('head script[type="application/ld+json"]').textContent();
     return JSON.parse(json!)["@graph"][1].mainEntity["@id"];

@@ -82,7 +82,7 @@ export async function bookSuggestion(alias: string, suffix: string, groups: read
   if (!/^[a-z][\w-]{2,79}$/i.test(alias)) return;
   const catalogs = await Promise.all(groups.map(key => load(catalogPath(key)).catch(() => undefined)));
   if (catalogs.some(c => !c)) return;
-  const choices: Candidate[] = catalogs.flatMap(c => c!.books.map((b: Row) => ({
+  const choices: Candidate[] = catalogs.flatMap(c => c!.books.filter((b: Row) => !epub || b.type !== "dictionary").map((b: Row) => ({
     href: epub ? "/epub/" + encodeURIComponent(b.alias) : b.href,
     label: b.shortName_en || b.name_en || b.alias,
     keys: [b.alias, ...(b.type === "mushaf" ? [] : [b.href.split("/").at(-1)])],

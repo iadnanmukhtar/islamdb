@@ -10,8 +10,9 @@ import {
   Suspense,
 } from "solid-js";
 import { Portal } from "solid-js/web";
-import { defaultTafsir, selectedTafsir, rememberTafsir } from "./tafsir-choice";
+import { defaultTafsir, selectedTafsir, rememberTafsir, tafsirPassageBooks } from "./tafsir-choice";
 import { Icon } from "../../shared/icon";
+import { DialogPageControls } from "../../shared/dialog-heading";
 import { readerHref } from "../../shared/reader-link";
 import { load, type Row } from "../../shared/data";
 import { tafsirPreferenceRank, devicePreferences } from "../settings/preferences";
@@ -25,7 +26,7 @@ import { ExplanationActions } from "../hadith/explanation-actions";
 import { CommentaryBody } from "./tafsir-passage";
 import { TafsirBasmalah } from "./quran-surah-heading";
 import { ArabicVerse } from "./quran-verse-words";
-import { ayahNumber, type StudyPage } from "./quran-study-data";
+import { ayahNumber, loadStudyWords, type StudyPage } from "./quran-study-data";
 import { shareRows } from "./share-rows";
 import "./ayah-dialog.css";
 
@@ -35,12 +36,14 @@ export function AyahDialog(p: {
   bindOpen?: (open: OpenAyahDialog) => void;
   refNum: string;
   markerOnly?: boolean;
+  allTranslations?: boolean;
   translationAlias?: string;
   tafsirTrigger?: boolean;
   separateTriggers?: boolean;
   hero?: boolean;
   references?: string[];
   studyPage?: StudyPage;
+  chapter?: { h1: number; title_en: string; end: string };
 }) {
   let dialog!: HTMLDialogElement, body!: HTMLElement;
   const id = createUniqueId();
@@ -50,6 +53,7 @@ export function AyahDialog(p: {
   const [work, setWork] = createSignal(defaultTafsir);
   const {preferred, setPreferred, saving, error, setError, prefer} = translationPreference();
   const reference = () => chosen() || p.refNum;
+  const chapter = () => p.studyPage?.chapter || p.chapter;
   const translations = () => tab() === "translations";
   const tafsirPath = (alias: string) =>
     "/quran/tafsir/" + encodeURIComponent(alias) + "/quran:" + reference();
@@ -73,11 +77,12 @@ export function AyahDialog(p: {
     const index = p.references?.indexOf(reference()) ?? -1;
     if (index >= 0 && p.references?.[index + delta])
       return p.references[index + delta];
-    if (p.studyPage && p.studyPage.address.surah === s) {
+    const current = chapter();
+    if (current && Number(current.h1) === s) {
       const next = n + delta;
       if (
         next >= (s === 1 ? 0 : 1) &&
-        next <= ayahNumber(p.studyPage.chapter.end)
+        next <= ayahNumber(current.end)
       )
         return s + ":" + next;
     }
@@ -103,13 +108,7 @@ export function AyahDialog(p: {
   }
   const [catalog, { refetch: retryCatalog }] = createResource(
     () => opened() && !translations(),
-    async () => {
-      try {
-        return (await load("/catalog/tafsir")).books as Row[];
-      } catch {
-        return null;
-      }
-    },
+    tafsirPassageBooks,
   );
   const choices = createMemo<CommentaryChoice[]>(() =>
     (catalog.state === "ready" ? catalog() || [] : [])
@@ -129,7 +128,7 @@ export function AyahDialog(p: {
       .sort(
         (a, b) =>
           tafsirPreferenceRank(a,devicePreferences().tafsirs?.order) - tafsirPreferenceRank(b,devicePreferences().tafsirs?.order) ||
-          Number(b.alias === "mokhtasar") - Number(a.alias === "mokhtasar") ||
+          Number(b.alias === defaultTafsir) - Number(a.alias === defaultTafsir) ||
           a.label.localeCompare(b.label),
       ),
   );
@@ -157,6 +156,13 @@ export function AyahDialog(p: {
           ? await load("/pages" + page.canonicalHref)
           : page;
       } catch (e) {
+        // A saved book may have been withdrawn since the last visit. Only
+        // recover the current request, never a later selection or a network error.
+        if ((e as { status?: number }).status === 410 && opened() && !translations()
+          && path === fullPath() && work() !== defaultTafsir) {
+          selectWork(defaultTafsir);
+          return;
+        }
         return { error: (e as Error).message } as Row;
       }
     },
@@ -166,12 +172,12 @@ export function AyahDialog(p: {
   const [external] = createResource(
     () => opened() && !localVerse() && reference(),
     async (ref) => {
-      const [s, a] = ref.split(":");
+      const [surah, ayah] = ref.split(":").map(Number);
       const [verses, words] = await Promise.all([
-        load("/pages/quran:" + ref),
-        load("/reader/quran/study-words/" + s + "/" + a + "/" + a),
-      ]).catch(() => [{ items: [] }, { items: [] }]);
-      return { verse: verses.items[0], words: words.items };
+        load("/pages/quran:" + ref).catch(() => ({ items: [] })),
+        loadStudyWords(surah, ayah, ayah),
+      ]);
+      return { verse: verses.items[0], words: words[ayah] };
     },
   );
   const source = () => localVerse() || external()?.verse;
@@ -184,11 +190,12 @@ export function AyahDialog(p: {
     entries()?.items?.find(
       (r: Row) => r.alias === translationAlias(),
     ) || entries()?.items?.[0];
-  const visibleTranslations = () =>
-    (entries()?.items || []).filter(
-      (r: Row) =>
-        !devicePreferences().translations?.disabledAliases?.includes(r.alias),
-    );
+  const visibleTranslations = () => {
+    const items = entries()?.items || [];
+    if (p.allTranslations) return items;
+    const disabled = devicePreferences().translations?.disabledAliases;
+    return items.filter((r: Row) => !disabled?.includes(r.alias));
+  };
   function tool(
     label: string,
     icon: string,
@@ -268,7 +275,17 @@ export function AyahDialog(p: {
           >
             <header class="ayah-dialog-header">
               <h2 id={id + "-title"}>{title()}</h2>
-              <nav aria-label="Ayah dialog controls">
+              <DialogPageControls
+                label="Ayah dialog controls"
+                href={readerHref(fullPath())}
+                onClose={() => dialog.close()}
+                afterLink={
+                  <a class="btn btn-sm btn-outline-secondary" href={readerHref("/quran/settings")}
+                    aria-label="Quran settings" title="Quran settings">
+                    <Icon name="gear" />
+                  </a>
+                }
+              >
                 {tool(
                   "Previous ayah",
                   "arrow-left-short",
@@ -295,24 +312,7 @@ export function AyahDialog(p: {
                     !otherWork(1),
                   )}
                 </Show>
-                <a
-                  class="btn btn-sm btn-outline-secondary"
-                  href={readerHref(fullPath())}
-                  aria-label="Open full page"
-                  title="Open full page"
-                >
-                  <Icon name="arrows-fullscreen" />
-                </a>
-                <a
-                  class="btn btn-sm btn-outline-secondary"
-                  href={readerHref("/quran/settings")}
-                  aria-label="Quran settings"
-                  title="Quran settings"
-                >
-                  <Icon name="gear" />
-                </a>
-                {tool("Close", "x-lg", () => dialog.close())}
-              </nav>
+              </DialogPageControls>
             </header>
             <Show when={!translations()}>
               <div class="ayah-dialog-tafsir-switcher">
@@ -365,7 +365,7 @@ export function AyahDialog(p: {
                   </Show>
                   <header class="quran-study-section-header ayah-dialog-heading">
                     <strong>
-                      {reference()} {p.studyPage?.chapter.title_en}
+                      {reference()} {chapter()?.title_en}
                     </strong>
                     <div role="group" aria-label="Ayah view" class="btn-group">
                       <For each={["tafsir", "translations"]}>

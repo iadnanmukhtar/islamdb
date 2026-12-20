@@ -3,9 +3,9 @@ import { dictionaryKey } from "../../../shared/dictionary-key.js";
 import { digits } from "../../../shared/verse-script.js";
 
 export const referenceQuery =
-  "SELECT h1 AS num, title, surah_ayahs AS ayahs FROM toc WHERE bookId=0 AND level=1 ORDER BY h1";
+  "SELECT h1 AS num, title, title_en, surah_ayahs AS ayahs FROM toc WHERE bookId=0 AND level=1 ORDER BY h1";
 
-type Chapter = { num: number; title: string; ayahs: number };
+type Chapter = { num: number; title: string; title_en?: string; ayahs: number };
 const nameKey = (s: string) => dictionaryKey(s).replace(/[إأ]/g, "ا");
 
 export function dictionaryReferences(rows: Chapter[]) {
@@ -124,5 +124,9 @@ export function dictionaryReferences(rows: Chapter[]) {
       );
     return entry;
   }
-  return { label, normalize, normalizeEntry };
+  function chapter(ref: string) {
+    const row = byNumber.get(Number(ref.split(":")[0]));
+    if (row) return { h1: row.num, title_en: row.title_en, end: row.num + ":" + row.ayahs };
+  }
+  return { label, chapter, normalize, normalizeEntry };
 }

@@ -23,3 +23,26 @@ test("guest activity filters require sign-in before database work", async t => {
   await community.feed({ tag: "fasting", category: "Hadith" }, { uid: "reader" });
   assert.ok(queries.some(sql => sql.includes("p.public_tags) REGEXP") && sql.includes("p.public_category=?")));
 });
+
+test("reflections preserve the commentary reader path and note anchor", async () => {
+  const { sourceUrl } = await import("../server/features/community/services/reflectionContent.js");
+  const url = "/sharh/adab-salahi/adab:660#note-sharh-77108";
+  assert.equal(sourceUrl({ type: "content", hadithId: 66790, ref_num: "items/66790", source_url: url }, "hadiths_comments"), url);
+  assert.equal(sourceUrl({ ref_num: "adab:660" }, "hadiths_comments"), "/adab:660#comments");
+  assert.equal(sourceUrl({ post_slug: "example" }, "blog_comments"), "/blog/example#blog-comments");
+});
+
+test("reflection links use the chapter topic and a readable source citation", async () => {
+  const { reflectionLink } = await import("../server/features/community/services/reflectionContent.js");
+  const row = {
+    type: "content", ref_num: "items/66790", hadithId: 66790,
+    topic: "Allah is angry with the person who does not ask",
+    book_name: "al-Adab al-Mufrad", report_number: "660", content_title: "Adil Salahi",
+    source_url: "/sharh/adab-salahi/adab:660#note-sharh-77108",
+  };
+  assert.deepEqual(reflectionLink(row, "hadiths_comments"), {
+    title: row.topic, citation: "al-Adab al-Mufrad 660 · Adil Salahi", url: row.source_url,
+  });
+  assert.equal(reflectionLink({ ...row, topic: null }, "hadiths_comments").title, "al-Adab al-Mufrad 660");
+  assert.equal(reflectionLink({ type: "content", content_title: "Tafsir — Quran 2:255" }, "hadiths_comments").title, "Tafsir — Quran 2:255");
+});

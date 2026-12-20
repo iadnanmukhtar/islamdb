@@ -15,15 +15,32 @@ function percent(value: number) {
   return (Number.isInteger(n) ? n : n.toFixed(2)) + "%";
 }
 
-export function RelatedAyah(p: { verse: Row; prefix?: string; similar?: boolean; referenceLabel?: string }) {
+export function RelatedAyah(p: {
+  verse: Row;
+  prefix?: string;
+  similar?: boolean;
+  referenceLabel?: string;
+  onTranslations?: (verse: Row) => void;
+}) {
   const v = () => p.verse;
   const translation = () => v().text_en || v().text_ur || v().text || "";
   return (
     <article class="quran-related-ayah">
+      <Show when={p.onTranslations}>
+        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none"
+          aria-haspopup="dialog" aria-label={"View translations of Quran " + v().ref}
+          onClick={() => p.onTranslations?.(v())}>
+          <Icon name="translate" /> Translations
+        </button>
+      </Show>
       <a href={(p.prefix || "") + "/quran:" + v().ref} aria-label={"Quran " + v().ref}>{p.referenceLabel ? <bdi lang="ar" dir="rtl">{p.referenceLabel}</bdi> : v().ref}</a>
       <div class="quran-related-arabic" lang="ar" dir="rtl"><ArabicVerse verse={v()} marker highlights={v().highlights} /></div>
-      <div class="quran-related-translation" dir="auto" lang={v().text_en ? "en" : v().text_ur ? "ur" : "ar"}
-        innerHTML={passageFragments(translation().replace(/\[\^[^\]]+\]/g, ""), "", "related-" + v().ref).body} />
+      <div class="quran-related-translation" dir="auto" lang={v().text_en ? "en" : v().text_ur ? "ur" : "ar"}>
+        <div innerHTML={passageFragments(translation().replace(/\[\^[^\]]+\]/g, ""), "", "related-" + v().ref).body} />
+        <Show when={v().translator}>
+          <span class="quran-study-attribution"> — {v().translator}</span>
+        </Show>
+      </div>
       <Show when={p.similar}>
         <footer>Match: {quantity(v().matched_words_count, "word")} · Coverage: {percent(v().coverage)} · Similarity: {percent(v().similarity_score)}</footer>
       </Show>

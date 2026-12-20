@@ -9,6 +9,15 @@ export function dictionaryKey(s: string) {
 export const dictionaryPath = (word: string) =>
   "/quran/dictionary/" + encodeURIComponent(word);
 
+export const dictionaryAlphabet = "ءابتثجحخدذرزسشصضطظعغفقكلمنهوي";
+
+// Keep hamzah (including maddah) separate from plain alif and alif waṣl.
+export function dictionaryInitial(word: string) {
+  const initial = word.normalize("NFC").charAt(0);
+  if (/[أإآ]/u.test(initial)) return "ء";
+  return initial === "ٱ" ? "ا" : initial;
+}
+
 type CorpusToken = { text: string; simple?: string };
 const vocalizedForm = (text: string) => text.trim().normalize("NFC");
 

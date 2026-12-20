@@ -165,8 +165,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       { url: p.sectionUrl || p.url, get data(){return p.initial;} },
     ]),
     [active, setActive] = createSignal(p.initial),
-    [failed, setFailed] = createSignal<"previous" | "next">(),
-    [loading, setLoading] = createSignal<"previous" | "next">();
+    [failed, setFailed] = createSignal(false),
+    [loading, setLoading] = createSignal(false);
   let root!: HTMLElement,
     sentinel!: HTMLDivElement,
     disposed = false;
@@ -324,18 +324,9 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   };
   const nodeFor = (url: string) =>
     root.querySelector<HTMLElement>(`[data-section-url="${CSS.escape(url)}"]`);
-  let prependResize: ResizeObserver | undefined;
-  const releasePrepend = () => {
-    prependResize?.disconnect();
-    prependResize = undefined;
-  };
-  const loadSegment=segmentLoader();
-  async function extend(direction: "previous" | "next", navigate = false) {
-    const previous = direction === "previous";
-    const edge = previous ? segments()[0] : segments().at(-1)!;
-    let dest = previous
-      ? (!navigate && edge.data.previousStream) || edge.data.previous
-      : streamNext();
+  const loadSegment = segmentLoader();
+  async function extend(navigate = false) {
+    let dest = streamNext();
     if (dest?.endsWith("/introduction")) return;
     if (
       !ownsEntry() ||
@@ -344,8 +335,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       segments().some((s) => pageKey(s.url) === pageKey(dest))
     )
       return;
-    setLoading(direction);
-    setFailed(undefined);
+    setLoading(true);
+    setFailed(false);
     try {
       let data = await loadSegment("/pages" + dest);
       if (data.canonical) {
@@ -354,35 +345,12 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         data = await loadSegment("/pages" + dest);
       }
       if (!ownsEntry()) return;
-      // A prepend can remove the repeated chapter title above the old section.
-      // Measure a heading or passage that survives that change.
-      const chunk = previous && !navigate ? nodeFor(edge.url) : null;
-      const anchor = chunk?.querySelector<HTMLElement>(
-        ':scope > .chapter-heading-block:not([data-reading-level="1"]), :scope > .hadith-record',
-      ) || chunk;
-      const top = anchor?.getBoundingClientRect().top;
-      const next = { url: dest, data };
-      setSegments((s) => (previous ? [next, ...s] : [...s, next]));
+      setSegments((s) => [...s, { url: dest, data }]);
       if (navigate) nodeFor(dest)?.scrollIntoView({ behavior: "instant" });
-      else if (anchor && top != null) {
-        const restore = () => {
-          if (!ownsEntry()) return;
-          const delta = anchor.getBoundingClientRect().top - top;
-          if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: "instant" });
-        };
-        restore();
-        // Actions and introductions can finish rendering after the insertion.
-        const inserted = nodeFor(dest);
-        releasePrepend();
-        if (inserted) {
-          prependResize = new ResizeObserver(restore);
-          prependResize.observe(inserted);
-        }
-      }
     } catch {
-      if (!disposed) setFailed(direction);
+      if (!disposed) setFailed(true);
     } finally {
-      if (!disposed) setLoading(undefined);
+      if (!disposed) setLoading(false);
     }
   }
   function rememberPosition() {
@@ -413,7 +381,6 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     const readingGestures = ["wheel", "pointerdown", "keydown", "touchstart", "touchmove"];
     const releasePosition = () => {
       fragment = null;
-      releasePrepend();
     };
     const alignFragment = () => {
       if (ownsEntry())
@@ -443,7 +410,6 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     bindEntry();
     if (!bound) bindFrame = requestAnimationFrame(bindEntry);
     const pop = () => {
-      releasePrepend();
       // Same-document footnote navigation can add a history entry while this reader is mounted.
       if (browserPath() === entryUrl && window.location.hash) {
         entryDepth = window.history.state?._depth;
@@ -497,35 +463,17 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       }
       if (
         sentinel.getBoundingClientRect().top < innerHeight + 500 &&
-        failed() !== "next"
+        !failed()
       )
-        void extend("next");
+        void extend();
     };
     const scroll = () => {
       if (!frame) frame = requestAnimationFrame(track);
     };
-    // Only an upward reading gesture loads pages above this entry. Browser restoration,
-    // following a footnote and the page arrows also scroll, and must keep their exact target.
-    const nearStart = () => window.scrollY < 200 && failed() !== "previous";
-    const wheel = (event: WheelEvent) => {
-      if (event.deltaY < 0 && nearStart()) void extend("previous");
-    };
-    let touchY = 0;
-    const touchStart = (event: TouchEvent) => {
-      touchY = event.touches[0]?.clientY || 0;
-    };
-    const touchMove = (event: TouchEvent) => {
-      const y = event.touches[0]?.clientY || 0;
-      if (y > touchY && nearStart()) void extend("previous");
-      touchY = y;
-    };
-    root.addEventListener("wheel", wheel, { passive: true });
-    root.addEventListener("touchstart", touchStart, { passive: true });
-    root.addEventListener("touchmove", touchMove, { passive: true });
     const obs = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && failed() !== "next")
-          void extend("next");
+        if (entries[0].isIntersecting && !failed())
+          void extend();
       },
       { rootMargin: "500px" },
     );
@@ -552,15 +500,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     window.addEventListener("scroll", scroll, { passive: true });
     onCleanup(() => {
       disposed = true;
-      releasePrepend();
       obs.disconnect();
       cancelAnimationFrame(bindFrame);
       resize.disconnect();
       for (const type of readingGestures)
         window.removeEventListener(type, releasePosition);
-      root.removeEventListener("wheel", wheel);
-      root.removeEventListener("touchstart", touchStart);
-      root.removeEventListener("touchmove", touchMove);
       window.removeEventListener("popstate", pop);
       window.removeEventListener("hashchange", pop);
       window.removeEventListener("pagehide", rememberPosition);
@@ -598,25 +542,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
           <Show when={!introduction()}><h1 class="visually-hidden">{metadata().title}</h1></Show>
           <Show when={segments()[0].data.previous}>
             <a
-              classList={{ "visually-hidden-focusable chapter-stream-continuation": failed() !== "previous" }}
+              class="visually-hidden-focusable chapter-stream-continuation"
               data-reader-prev
               href={segments()[0].data.previous}
-              onClick={(e) => {
-                if (
-                  e.metaKey ||
-                  e.ctrlKey ||
-                  e.shiftKey ||
-                  e.altKey ||
-                  e.currentTarget.pathname.endsWith("/introduction")
-                )
-                  return;
-                e.preventDefault();
-                void extend("previous", true);
-              }}
             >
-              {failed() === "previous"
-                ? "Retry loading the previous page"
-                : <><Icon name="chevron-left" /> Previous</>}
+              <Icon name="chevron-left" /> Previous
             </a>
           </Show>
           <For each={segments()}>
@@ -643,11 +573,11 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
           </For>
           <div ref={sentinel}>
             <Show when={loading()}>
-              <span role="status">Loading {loading()} page… </span>
+              <span role="status">Loading next page… </span>
             </Show>
             <Show when={streamNext()}>
               <a
-                classList={{ "visually-hidden-focusable chapter-stream-continuation": failed() !== "next" }}
+                classList={{ "visually-hidden-focusable chapter-stream-continuation": !failed() }}
                 data-reader-next
                 href={streamNext()}
                 onClick={(e) => {
@@ -660,10 +590,10 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
                   )
                     return;
                   e.preventDefault();
-                  void extend("next", true);
+                  void extend(true);
                 }}
               >
-                {failed() === "next"
+                {failed()
                   ? "Retry loading the next section"
                   : "Next"}
               </a>

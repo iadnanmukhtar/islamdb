@@ -1,5 +1,6 @@
-import { dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key.js";
-import { dictionary, dictionarySamples } from "./dictionary.js";
+import { recitations, recording } from "./recitations.js";
+import { dictionaryAlphabet, dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key.js";
+import { browseDictionary, dictionary, dictionarySamples } from "./dictionary.js";
 import { catalogResponseVersion } from "../search/catalogSuggestions.js";
 import { scriptPassage, scriptRefs, scriptSlug } from "./scriptText.js";
 import tafsirModule from "./services/Tafsir.js";
@@ -9,26 +10,33 @@ import { Router } from "express";
 import { HttpError, integer, pageOf, rows } from "../../db.js";
 import { initialize, initializeDomain } from "../study/studyGateway.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
-import { mushaf, mushafCacheEntry, passage } from "./passages.js";
+import { mushaf, mushafCacheEntry, passage, surahLength } from "./passages.js";
 import { dictionaryVerses, quranResource } from "./quran.js";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 
 export const quranRoutes = Router();
 quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], async (req, res) => {
   const offset = req.query.offset === undefined ? 0 : integer(String(req.query.offset), 0, 100000);
+  if (!req.params.word && req.query.letter !== undefined) {
+    const letter = String(req.query.letter);
+    if (letter.length !== 1 || !dictionaryAlphabet.includes(letter))
+      throw new HttpError(400, "Invalid dictionary letter");
+    res.json(await browseDictionary(letter, offset));
+    return;
+  }
   res.json(await dictionary(String(req.params.word || req.query.q || ""), !!req.params.word,
     req.query.match === "contains", offset));
 });
 
 quranRoutes.get("/reader/quran/dictionary/:word/verses", async (req, res) => {
   const offset = integer(String(req.query.offset ?? 0), 0, 6236);
-  const {page,positions,nextOffset,referenceLabel}=await dictionarySamples(req.params.word, offset);
+  const {page,positions,nextOffset,referenceLabel,chapter}=await dictionarySamples(req.params.word, offset);
   const verses = await dictionaryVerses(page, String(req.query.work || "en-khattab"));
   res.json({ items: verses.map(v=>{
     const highlights = positions.get(v.ref);
     // Warsh omits هو at 57:24 and reads وأن instead of أو أن at 40:26. Use the corpus reading when that word is requested.
     if ((v.ref === "57:24" && highlights?.[9]) || (v.ref === "40:26" && highlights?.[12])) v.body_warsh = null;
-    return {...v, highlights, referenceLabel:referenceLabel(v.ref)};
+    return {...v, highlights, referenceLabel:referenceLabel(v.ref), chapter:chapter(v.ref)};
   }), nextOffset });
 });
 
@@ -63,6 +71,18 @@ quranRoutes.get("/reader/quran/page-batch/:pages", async (req, res) => {
   setReaderPolicy(res, "quran.page");
   sendPublic(res, sheets);
 });
+quranRoutes.get("/reader/quran/recitations/:surah/:ayah{/:id}", async (req, res) => {
+  const surah = integer(req.params.surah, 1, 114);
+  const ayah = integer(req.params.ayah, 1, await surahLength(surah));
+  const key = ["quran-audio", "riwayat", surah, ayah];
+  const data = await cachedReader(key, () => recitations(surah, ayah));
+  if (!req.params.id) return res.json(data);
+  const id = integer(req.params.id, 1, 99);
+  const entry = data.entries.find(row => row.id === id);
+  if (!entry) throw new HttpError(404, "Recitation unavailable.");
+  res.json(await cachedReader([...key, id], () => recording(surah, entry)));
+});
+
 quranRoutes.get("/reader/quran/audio/:surah/:ayah", async (req, res) => {
   const s = integer(req.params.surah, 1, 114),
     a = integer(req.params.ayah, 0, 286);

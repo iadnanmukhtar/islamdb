@@ -1,5 +1,5 @@
 import { textColorStyles } from "../../../../shared/markdown-color";
-import { digits, verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
+import { digits } from "../../../../shared/verse-script";
 import { isLocalReverseTafsir } from "../../../../shared/tafsir-order";
 import { useQuranReadingKeys } from "./quran-reading-keys";
 import { onSessionReady } from "../account/google-sign-in";
@@ -14,7 +14,8 @@ import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { devicePreferences } from "../settings/preferences";
-import { portableAyah } from "./quran-selection-copy";
+import { ArabicVerse, verseEnding, verseField } from "./quran-verse-words";
+import { loadStudyWords } from "./quran-study-data";
 import { TafsirBasmalah, QuranSurahHeading } from "./quran-surah-heading";
 import {
   createMemo,
@@ -30,7 +31,6 @@ import { isServer } from "solid-js/web";
 
 import sanitize from "sanitize-html";
 import { auth, type Row } from "../../shared/data";
-import { script } from "../settings/reader-settings";
 import { TafsirBookSwitcher } from "./tafsir-book-switcher";
 import { ChapterHeading } from "../reader/book-headings";
 import { BookHeadingMenu, positionHeadingMenu } from "../reader/book-heading-menu";
@@ -72,15 +72,19 @@ function closestSection(d: Row, verse: number) {
   return section(d, verse, 3) || section(d, verse);
 }
 
-function SourceAyah(p: { verse: Row; current: boolean }) {
-  const edition = () => p.verse[script()] ? script() : "body";
-  const text = () => verseScriptBody(p.verse[edition()] || "", edition());
+function SourceAyah(p: { verse: Row; current: boolean; words?: Row[] }) {
+  const href = "/quran:" + p.verse.num;
+  const label = "Read Quran " + p.verse.num;
   return (
-    <a href={"/quran:" + p.verse.num} title={"Read Quran " + p.verse.num}
-      data-script={edition()} aria-current={p.current ? "location" : undefined}>
-      <bdi dir="ltr">{p.verse.num}</bdi>{" "}<span data-quran-copy={portableAyah(p.verse)}>{text()}</span>{" "}
-      <span class="tafsir-ayah-ending" dir="rtl">{verseScriptEnding(Number(p.verse.numInChapter), edition())}</span>
-    </a>
+    <span class="tafsir-source-ayah" data-script={verseField(p.verse)}>
+      <a href={href} title={label} aria-current={p.current ? "location" : undefined}>
+        <bdi dir="ltr">{p.verse.num}</bdi>
+      </a>{" "}
+      <ArabicVerse verse={p.verse} words={p.words} />{" "}
+      <a href={href} title={label} aria-label={label} tabIndex={-1} class="tafsir-ayah-ending" dir="rtl">
+        {verseEnding(p.verse)}
+      </a>
+    </span>
   );
 }
 
@@ -135,6 +139,11 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
     d.chapter.title_en;
   const Tools = createTafsirTools(d, title);
   const first = d.verses[0];
+  // Keep the passage readable while the optional word translations load.
+  const [words, setWords] = createSignal<Record<number, Row[]>>({});
+  onMount(() => {
+    if (first) void loadStudyWords(d.surah, d.start, d.end).then(setWords);
+  });
   // Hydrate the server's translation. On a client-side jump, start the
   // resource after mount so the route transition cannot discard its result.
   const defaultTranslation = "en-khattab";
@@ -231,7 +240,8 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
       </Suspense>
       <div class="tafsir-source-ayahs" lang="ar" dir="rtl">
         <For each={d.verses}>
-          {(v) => <SourceAyah verse={v} current={d.end > d.start && Number(v.numInChapter) === verse} />}
+          {(v) => <SourceAyah verse={v} words={words()[Number(v.numInChapter)]}
+            current={d.end > d.start && Number(v.numInChapter) === verse} />}
         </For>
       </div>
       <For
@@ -308,7 +318,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
   const [pages, setPages] = createSignal([initial]),
     [active, setActive] = createSignal(initial);
   const [busy, setBusy] = createSignal(false),
-    [failed, setFailed] = createSignal<"prev" | "next">();
+    [failed, setFailed] = createSignal(false);
   const [bar, setBar] = createSignal<HTMLElement>();
   let main!: HTMLElement,
     disposed = false;
@@ -323,19 +333,11 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     const number = passage ? " §" + d().surah + "." + Number(passage.h2) : "";
     return "Tafsir " + (d().book.shortName_en || d().book.name_en) + number + " | Ayat " + range(d());
   };
-  const neighbor = (direction: "next" | "prev") =>
-    (direction === "prev" ? pages()[0] : pages().at(-1)!).data.navigation[
-      direction
-    ];
+  const nextUrl = () => pages().at(-1)!.data.navigation.next;
   const loadSegment = segmentLoader();
   let lastY = 0;
-  let prependResize: ResizeObserver | undefined;
-  function releasePrepend() {
-    prependResize?.disconnect();
-    prependResize = undefined;
-  }
-  async function extend(direction: "next" | "prev") {
-    const url = neighbor(direction);
+  async function extend() {
+    const url = nextUrl();
     if (
       !url ||
       busy() ||
@@ -343,7 +345,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
       pages().some((p) => p.data.canonicalHref === url)
     )
       return;
-    setFailed(undefined);
+    setFailed(false);
     setBusy(true);
     try {
       const data = await loadSegment("/pages" + url);
@@ -353,29 +355,9 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         pages().some((p) => p.data.canonicalHref === data.canonicalHref)
       )
         return;
-      // A prepend can remove both contextual headings above the current ayah.
-      // The source ayah survives, even when a basmalah precedes it.
-      const anchor = direction === "prev" ? main.querySelector<HTMLElement>(".tafsir-passage > .tafsir-source-ayahs") : null;
-      const top = anchor?.getBoundingClientRect().top;
-      const page = { data, url: data.canonicalHref };
-      setPages(direction === "prev" ? [page, ...pages()] : [...pages(), page]);
-      if (anchor && top != null) {
-        releasePrepend();
-        const restore = () => {
-          const delta = anchor.getBoundingClientRect().top - top;
-          if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: "instant" });
-          // Our own correction must not activate another passage or fetch forward.
-          lastY = scrollY;
-        };
-        restore();
-        const inserted = main.querySelector(".tafsir-passage");
-        if (inserted) {
-          prependResize = new ResizeObserver(restore);
-          prependResize.observe(inserted);
-        }
-      }
+      setPages((pages) => [...pages, { data, url: data.canonicalHref }]);
     } catch {
-      if (!disposed) setFailed(direction);
+      if (!disposed) setFailed(true);
     } finally {
       if (!disposed) setBusy(false);
     }
@@ -394,7 +376,6 @@ export function TafsirPassage(p: { data: Row; url: string }) {
     function update() {
       frame = 0;
       if (scrollY === lastY) return;
-      releasePrepend();
       const nodes = Array.from(
         main.querySelectorAll<HTMLElement>("[data-passage-url]"),
       );
@@ -402,9 +383,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
       let index = 0;
       while (index + 1 < nodes.length && nodes[index + 1].getBoundingClientRect().top <= focus)
         index++;
-      const atEnd = !neighbor("next") && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-      // Removing repeated headings can leave the anchored passage just below
-      // the focus line. A small forward scroll must never select its predecessor.
+      const atEnd = !nextUrl() && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
       const currentIndex = pages().indexOf(active());
       const forward = scrollY > lastY;
       const target = forward ? Math.max(index, currentIndex) : Math.min(index, currentIndex);
@@ -414,29 +393,22 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         history.replaceState(history.state, "", page.url);
       }
       if (!failed()) {
-        if (!forward && nodes[0]?.getBoundingClientRect().top > -350)
-          void extend("prev");
         if (
           forward &&
           nodes.at(-1)!.getBoundingClientRect().bottom < innerHeight + 400
         )
-          void extend("next");
+          void extend();
       }
       lastY = scrollY;
     }
     const scroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
-    // At either edge a wheel or touch gesture may produce no scroll event.
+    // At the bottom, a wheel or touch gesture may produce no scroll event.
     const edge = (delta: number, gesture: WheelEvent | TouchEvent) => {
-      if (failed() || gesture.ctrlKey || (delta < 0 && scrollY >= 10)) return;
+      if (failed() || gesture.ctrlKey || delta <= 0) return;
       if (document.querySelector("dialog[open], .offcanvas.show, .book-switch-picker[open], .reader-section-nav details[open]")) return;
-      if (delta < 0 && neighbor("prev")?.includes("/quran:")) {
-        // At the top, native momentum can otherwise carry this gesture into
-        // the newly inserted passage as soon as it arrives.
-        if (scrollY <= 0 && gesture.cancelable) gesture.preventDefault();
-        void extend("prev");
-      } else if (delta > 0 && main.getBoundingClientRect().bottom < innerHeight + 100) void extend("next");
+      if (main.getBoundingClientRect().bottom < innerHeight + 100) void extend();
     };
     const wheel = (e: WheelEvent) => edge(e.deltaY, e);
     let touchY = 0;
@@ -449,12 +421,11 @@ export function TafsirPassage(p: { data: Row; url: string }) {
       }
     };
     window.addEventListener("scroll", scroll, { passive: true });
-    window.addEventListener("wheel", wheel, { passive: false });
+    window.addEventListener("wheel", wheel, { passive: true });
     main.addEventListener("touchstart", touchStart, { passive: true });
-    main.addEventListener("touchmove", touchMove, { passive: false });
+    main.addEventListener("touchmove", touchMove, { passive: true });
     onCleanup(() => {
       disposed = true;
-      releasePrepend();
       cancelAnimationFrame(frame);
       window.removeEventListener("scroll", scroll);
       window.removeEventListener("wheel", wheel);
@@ -499,12 +470,10 @@ export function TafsirPassage(p: { data: Row; url: string }) {
             <p role="status">Loading tafsir passage…</p>
           </Show>
           <Show when={failed()}>
-            {(direction) => (
-              <p role="alert">
-                The passage could not load.{" "}
-                <button onClick={() => extend(direction())}>Retry</button>
-              </p>
-            )}
+            <p role="alert">
+              The passage could not load.{" "}
+              <button onClick={extend}>Retry</button>
+            </p>
           </Show>
           <nav class="tafsir-adjacent" aria-label="Adjacent tafsir passages">
             <Show when={d().navigation.prev}>

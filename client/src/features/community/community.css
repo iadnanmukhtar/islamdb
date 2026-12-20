@@ -51,7 +51,7 @@
 .community-wall-entry { margin: 0; padding: 1.1rem 0; border: 0; border-bottom: 1px solid var(--community-line); overflow-wrap: anywhere; }
 .community-wall-entry a, .community-wall-rail a, .community-dialog .community-person { color: inherit; text-decoration: none; }
 .community-wall-entry a:hover, .community-wall-rail a:hover, .community-dialog .community-person:hover { text-decoration: underline; }
-.community-wall-entry > header { margin-bottom: .7rem; }
+.community-wall-entry > .community-reflection-citation, .community-wall-entry > header { margin-bottom: .7rem; }
 .community-wall-entry header a, .community-person a, .community-cover-byline a { font-weight: var(--ux-heading-weight); }
 .community-wall-entry small, .community-person small, .community-cover-byline small { display: block; font: var(--ux-light-weight) var(--ux-caption-size)/1.45 var(--ux-font-ui); color: var(--community-muted); }
 .community-wall-page .community-wall-entry h2 { font-size: 1.4rem; margin: .4rem 0; }

@@ -15,7 +15,6 @@
 }
 .ayah-dialog-header,
 .ayah-dialog-heading,
-.ayah-dialog-header nav,
 .ayah-dialog-heading [role="group"] {
   display: flex;
   align-items: center;
@@ -41,12 +40,7 @@
   overflow: auto;
   overscroll-behavior: contain;
 }
-.ayah-dialog-header nav :is(button, a) {
-  display: inline-grid;
-  place-items: center;
-  min-width: 2rem;
-  min-height: 2rem;
-}
+.ayah-dialog-header nav { flex-wrap: wrap; }
 .ayah-dialog-heading {
   padding: 0.5rem 0.65rem;
   margin-block: 0.75rem;

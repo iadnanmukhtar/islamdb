@@ -11,11 +11,15 @@ import { dictionaryReferences } from "../server/features/quran/dictionary-refere
 import { alignDictionaryVerse } from "../shared/dictionary-alignment.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { rankDictionary } from "../server/features/quran/dictionary.js";
+import {
+  createDictionaryIndex,
+  rankDictionary,
+} from "../server/features/quran/dictionary.js";
 import {
   corpusAliases,
   corpusKey,
   dictionaryResource,
+  dictionaryInitial,
   dictionaryKey,
   dictionaryPath,
 } from "../shared/dictionary-key.js";
@@ -31,6 +35,55 @@ test("dictionary entries use a single encoded path segment", () => {
     "/quran/dictionary/الرحيم",
   );
   assert.equal(dictionaryPath("a/b?c"), "/quran/dictionary/a%2Fb%3Fc");
+});
+test("the Arabic index lists hamzah and maddah before plain alif and alif waṣl", () => {
+  for (const form of ["ء", "أ", "إ", "آ", "آ".normalize("NFD")])
+    assert.equal(dictionaryInitial(form), "ء");
+  for (const form of ["ا", "ٱ"]) assert.equal(dictionaryInitial(form), "ا");
+  const words = ["يوم", "برتقال", "إلى", "أكل", "آدم", "بيت", "اسم", "باب"];
+  const rows = words.map((word) => ({
+    word,
+    headword: word,
+    gloss: "meaning",
+  }));
+  const browse = createDictionaryIndex(rows);
+  const all = browse("ء", 0).items;
+  assert.deepEqual(
+    all.flatMap((r) => r.initial ?? []),
+    ["ء", "ا", "ب", "ي"],
+  );
+  assert.deepEqual(
+    new Set(all.slice(0, 3).map((r) => r.word)),
+    new Set(["أكل", "إلى", "آدم"]),
+  );
+  assert.equal(browse("ا", 0).items[0].word, "اسم");
+  assert.deepEqual(new Set(all.map((r) => r.word)), new Set(words));
+  const fromBa = browse("ب", 0);
+  assert.deepEqual(
+    fromBa.items.map((r) => r.word),
+    ["باب", "برتقال", "بيت", "يوم"],
+  );
+  assert.equal(fromBa.nextOffset, null);
+  assert.equal(browse("ي", 0).items[0].gloss, "meaning");
+});
+test("index pages resume inside a letter without repeating a heading or a word", () => {
+  const rows = Array.from({ length: 75 }, (_, i) => ({
+    word: "با" + i,
+    headword: "بَا" + i,
+    gloss: String(i),
+  }));
+  const browse = createDictionaryIndex(rows);
+  const first = browse("ب", 0);
+  assert.equal(first.nextOffset, 60);
+  const rest = browse("ب", first.nextOffset!);
+  assert.equal(rest.nextOffset, null);
+  assert.equal(rest.items[0].initial, undefined);
+  const all = [...first.items, ...rest.items];
+  assert.equal(all.length, rows.length);
+  assert.deepEqual(
+    new Set(all.map((r) => r.word)),
+    new Set(rows.map((r) => r.word)),
+  );
 });
 test("landing search includes infixed spellings after exact and prefix results", () => {
   const words = ["الصراط", "صراطك", "صراط", "كتب"].map((word) => ({

@@ -50,7 +50,7 @@ for (const [alias, query, href] of [
     },
   );
 }
-test("history pagination appends the correct records and prepends without duplicates", async ({
+test("history pagination appends the correct records after explicit Previous navigation", async ({
   page,
 }) => {
   const first = "/history/2/1",
@@ -618,7 +618,7 @@ test("a translation's authored introduction links back to the book and onward to
   await expect(page.locator("main.quran-study-layout")).toBeVisible();
 });
 
-test("opening Headings and prepending a section keep the current passage in place", async ({page}) => {
+test("opening Headings and scrolling upward keep the current passage in place", async ({page}) => {
   await page.setViewportSize({width: 390, height: 850});
   await page.goto("/bukhari/2/3");
   await expect(page.locator("dialog.book-print-dialog")).toBeAttached();
@@ -638,9 +638,8 @@ test("opening Headings and prepending a section keep the current passage in plac
   expect(Math.abs(await position() - before)).toBeLessThan(1);
   await page.locator(".chapter-stream").dispatchEvent("wheel", {deltaY: -1});
   const previous = page.locator('[data-section-url="/bukhari/2/2"]');
-  await expect(previous).toBeAttached();
-  // Model content finishing layout after the network response has been mounted.
-  await previous.evaluate(el => { el.style.paddingBottom = "160px"; });
+  await page.waitForLoadState("networkidle");
+  await expect(previous).toHaveCount(0);
   await expect.poll(async () => Math.abs(await position() - before)).toBeLessThan(1);
 });
 

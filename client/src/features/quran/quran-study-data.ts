@@ -30,6 +30,14 @@ export const headingPath = (h: Row) =>
 export const verseRange = (start: string, end: string) =>
   start === end ? start : start + "-" + ayahNumber(end);
 
+export async function loadStudyWords(surah: number, first: number, last: number) {
+  const words: Record<number, Row[]> = {};
+  const corpus = await load(`/reader/quran/study-words/${surah}/${first}/${last}`)
+    .catch(() => ({ items: [] }));
+  for (const row of corpus.items) (words[row.ayah] ??= []).push(row);
+  return words;
+}
+
 export async function loadStudy(path: string, alias: string) {
   const address = studyAddress(path)!;
   const { surah, work } = address;
@@ -59,20 +67,11 @@ export async function loadStudy(path: string, alias: string) {
   const start = heading.start;
   const end = surah + ":" + Math.max(ayahNumber(heading.end), address.end ?? 0);
   const range = verseRange(start, end);
-  const [source, translations, corpus] = await Promise.all([
+  const [source, translations, words] = await Promise.all([
     shareRows("/pages/quran:" + range),
     shareRows("/pages/quran/" + encodeURIComponent(alias) + "/quran:" + range),
-    load(
-      "/reader/quran/study-words/" +
-        surah +
-        "/" +
-        ayahNumber(start) +
-        "/" +
-        ayahNumber(end),
-    ).catch(() => ({ items: [] })),
+    loadStudyWords(surah, ayahNumber(start), ayahNumber(end)),
   ]);
-  const words: Record<number, Row[]> = {};
-  for (const row of corpus.items) (words[row.ayah] ??= []).push(row);
   const { previousChapter, nextChapter } = outline;
   const chapterLink = (chapter: Row | undefined) =>
     chapter && { ...chapter, path: sectionUrl(Number(chapter.h1) + "/1") };

@@ -1,7 +1,7 @@
 import { createMemo, createResource, createSignal, onMount, Show } from "solid-js";
-import { rememberTafsir } from "./tafsir-choice";
+import { rememberTafsir, tafsirPassageBooks } from "./tafsir-choice";
 import { devicePreferences, readPreferences, tafsirPreferenceRank } from "../settings/preferences";
-import { load, type Row } from "../../shared/data";
+import type { Row } from "../../shared/data";
 import { CommentaryBookSwitcher, type CommentaryChoice } from "../reader/commentary-book-switcher";
 
 export function TafsirBookSwitcher(p: {book: Row; passage: string; search: string; headingsBar?: HTMLElement; focus?: string}) {
@@ -13,10 +13,7 @@ export function TafsirBookSwitcher(p: {book: Row; passage: string; search: strin
     setOrder(preferences.tafsirs?.order || {});
     setDisabled(preferences.tafsirs?.disabledAliases || []);
   });
-  const [catalog, { refetch }] = createResource(async () => {
-    try { return (await load("/catalog/tafsir")).books as Row[]; }
-    catch { return null; }
-  });
+  const [catalog, { refetch }] = createResource(tafsirPassageBooks);
   const choices = createMemo<CommentaryChoice[]>(() => {
     const verse = p.passage.match(/quran:(\d+):(\d+)(?:-(\d+))?$/);
     if (!verse) return [];

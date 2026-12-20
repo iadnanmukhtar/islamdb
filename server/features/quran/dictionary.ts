@@ -2,6 +2,8 @@ import { readFile, stat } from "node:fs/promises";
 import { root } from "../../../scripts/config.js";
 import {
   dictionaryKey as key,
+  dictionaryAlphabet,
+  dictionaryInitial,
   corpusAliases,
   corpusKey,
 } from "../../../shared/dictionary-key.js";
@@ -31,6 +33,15 @@ type Token = {
   meaning_en: string;
   root: string;
 };
+// Maʿānī indexes these components separately. The corpus translates the
+// whole vocative (e.g. يا ويلنا = "O woe to us!"), not its two parts.
+const vocativeGlosses = new Map([
+  ["يا", "O (vocative)"],
+  ["أسفى", "my grief"],
+  ["ويلتنا", "woe to us"],
+  ["ويلنا", "woe to us"],
+]);
+
 async function optional(file: string) {
   try {
     return JSON.parse(await readFile(dir + file + ".json", "utf8"));
@@ -78,6 +89,7 @@ async function build() {
     (await rows(referenceQuery)).map((r) => ({
       num: Number(r.num),
       title: r.title,
+      title_en: r.title_en,
       ayahs: Number(r.ayahs),
     })),
   );
@@ -94,7 +106,7 @@ async function build() {
         word,
         headword: word,
         root: "",
-        gloss: "",
+        gloss: vocativeGlosses.get(word) ?? "",
         refs: [],
       };
       const items = (entry.maani ??= []);
@@ -123,6 +135,7 @@ export async function dictionaryVersion() {
 let version = -1;
 let imported = new Set<string>();
 let catalog = new Map<string, Entry>();
+let browseIndex: ReturnType<typeof createDictionaryIndex> | undefined;
 async function entries() {
   const {
     words: base,
@@ -150,6 +163,7 @@ async function entries() {
     }
     imported = files;
     catalog = next;
+    browseIndex = undefined;
     version = stamp;
   }
   const words = catalog;
@@ -164,6 +178,46 @@ async function entries() {
 export async function dictionaryCatalog() {
   const { catalog, imported, resolve } = await entries();
   return { catalog, imported, resolve };
+}
+
+type IndexWord = Pick<Entry, "word" | "headword" | "gloss">;
+
+// Offsets are relative to the chosen letter. Each initial appears once,
+// even if a page starts midway through a group or crosses a boundary.
+export function createDictionaryIndex(source: Iterable<IndexWord>) {
+  const groups = new Map<string, IndexWord[]>();
+  for (const { word, headword, gloss } of source) {
+    const initial = dictionaryInitial(word);
+    const group = groups.get(initial) ?? [];
+    group.push({ word, headword, gloss });
+    groups.set(initial, group);
+  }
+  const { compare } = new Intl.Collator("ar");
+  const starts = new Map<string, number>();
+  const words: (IndexWord & { initial?: string })[] = [];
+  for (const letter of dictionaryAlphabet) {
+    starts.set(letter, words.length);
+    const group = groups.get(letter) ?? [];
+    group.sort((a, b) => compare(a.word, b.word));
+    if (group.length) {
+      words.push({ ...group[0], initial: letter }, ...group.slice(1));
+    }
+  }
+  return (letter: string, offset: number) => {
+    const start = (starts.get(letter) ?? words.length) + offset;
+    const items = words.slice(start, start + 60);
+    return {
+      items,
+      nextOffset:
+        start + items.length < words.length ? offset + items.length : null,
+    };
+  };
+}
+
+export async function browseDictionary(letter: string, offset: number) {
+  const { catalog } = await entries();
+  browseIndex ??= createDictionaryIndex(catalog.values());
+  return browseIndex(letter, offset);
 }
 
 export type WordDetail = Entry & {
@@ -203,6 +257,7 @@ export async function dictionarySamples(word: string, offset: number) {
     page,
     positions,
     referenceLabel: references.label,
+    chapter: references.chapter,
     nextOffset:
       offset + page.length < refs.length ? offset + page.length : null,
   };

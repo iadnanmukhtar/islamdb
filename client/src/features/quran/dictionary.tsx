@@ -14,8 +14,7 @@ import { BookPage } from "../reader/book-page";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import { createDetailSection } from "../reader/detail-section";
 import { FilterSearch } from "../../shared/filter-search";
-import { DialogHeading } from "../../shared/dialog-heading";
-import { Icon } from "../../shared/icon";
+import { DialogPageControls } from "../../shared/dialog-heading";
 import { CountPill } from "../../shared/count-pill";
 import {
   For,
@@ -32,12 +31,16 @@ import { useLocation } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { json, type Row } from "../../shared/data";
 import { readerHref } from "../../shared/reader-link";
+import { siteBrand } from "../../shared/site-brand";
 import {
   LanguageColumns,
   createReaderLanguage,
 } from "../hadith/language-columns";
 import { dictionaryPath, dictionarySearch } from "./dictionary-data";
+import { DictionaryIndex, DictionaryWordLink } from "./dictionary-index";
+import { DictionaryPages } from "./dictionary-pages";
 import { RelatedAyah } from "./ayah-study";
+import { AyahDialog, type OpenAyahDialog } from "./ayah-dialog";
 import { devicePreferences } from "../settings/preferences";
 import "./dictionary.css";
 
@@ -66,6 +69,14 @@ export function DictionaryPage() {
     ({ q, offset }) => dictionarySearch(q, offset),
   );
   const entry = createDictionaryEntry(word);
+  const pageTitle = () => {
+    if (!word()) return "Quran Dictionary";
+    const row = entry.loading || entry.error ? undefined : entry()?.row;
+    const label = [row?.headword || word(), row?.gloss?.trim()]
+      .filter(Boolean)
+      .join(" — ");
+    return label + " | Quran Dictionary · " + siteBrand(loc.pathname).name;
+  };
   const railEntry = () =>
     !term().trim() && !entry.loading && !entry.error && entry();
   const Search = (props: { mobile?: boolean }) => (
@@ -80,7 +91,7 @@ export function DictionaryPage() {
   );
   const Content = () => (
     <>
-      <Title>{word() ? word() + " · " : ""}Quran Dictionary</Title>
+      <Title>{pageTitle()}</Title>
       <h1 class="ux-page-title">
         <a href={readerHref("/quran/dictionary")}>Quran Dictionary</a>
       </h1>
@@ -106,21 +117,10 @@ export function DictionaryPage() {
           <DictionaryDetail entry={entry} />
         </div>
       </Show>
-      <Show when={!word() && !term().trim()}>
-        <p>
-          Explore{" "}
-          <For each={["الرحيم", "الحمد", "العالمين", "الصراط"]}>
-            {(w) => (
-              <a
-                class="dictionary-example"
-                lang="ar"
-                href={readerHref(dictionaryPath(w))}
-              >
-                {w}
-              </a>
-            )}
-          </For>
-        </p>
+      <Show when={!word()}>
+        <div hidden={!!term().trim()}>
+          <DictionaryIndex />
+        </div>
       </Show>
       <Show when={term().trim()}>
         <Show
@@ -132,13 +132,11 @@ export function DictionaryPage() {
             >
               <For each={matches()?.items} fallback="No matching words.">
                 {(row) => (
-                  <a
-                    class="dictionary-result"
-                    href={readerHref(dictionaryPath(row.word))}
-                  >
-                    <span>{row.gloss}</span>
-                    <span lang="ar">{row.headword}</span>
-                  </a>
+                  <DictionaryWordLink
+                    word={row.word}
+                    headword={row.headword}
+                    gloss={row.gloss}
+                  />
                 )}
               </For>
               <Show when={offset() > 0 || (matches()?.total || 0) > 40}>
@@ -250,22 +248,15 @@ export function DictionaryModal(p: { word: string; close: () => void }) {
         onClick={dismissDialogBackdrop}
         onClose={p.close}
       >
-        <DialogHeading
-          autofocus
-          onClose={() => dialog.close()}
-          customHeading={
-            <h2>
-              <span id={titleId}>Quran Dictionary</span>
-              <a
-                href={readerHref(dictionaryPath(canonicalWord()))}
-                aria-label="Open full page"
-                title="Open full page"
-              >
-                <Icon name="arrows-fullscreen" />
-              </a>
-            </h2>
-          }
-        />
+        <header class="ui-dialog-heading">
+          <h2 id={titleId}>Quran Dictionary</h2>
+          <DialogPageControls
+            label="Dictionary controls"
+            href={readerHref(dictionaryPath(canonicalWord()))}
+            autofocus
+            onClose={() => dialog.close()}
+          />
+        </header>
         <div class="dictionary-modal-body">
           <DictionaryDetail entry={entry} modal />
         </div>
@@ -328,79 +319,44 @@ function DictionaryList(p: {
   );
 }
 
-// Mount a new sentinel after each batch so short lists can fill the viewport.
-function NextAyat(p: { load: () => void }) {
-  let marker!: HTMLDivElement;
-  onMount(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && marker.isConnected) {
-          observer.disconnect();
-          p.load();
-        }
-      },
-      {
-        root: marker.closest(".dictionary-modal-body"),
-        rootMargin: "0px 0px 180px 0px",
-      },
-    );
-    observer.observe(marker);
-    onCleanup(() => observer.disconnect());
-  });
-  return <div ref={marker} aria-hidden="true" />;
-}
-
 function DictionaryVerses(p: { word: string }) {
-  const [offset, setOffset] = createSignal(0);
   const [work, setWork] = createSignal("en-khattab");
+  const [selected, setSelected] = createSignal<Row>();
+  let openAyah!: OpenAyahDialog;
+  function showTranslations(verse: Row) {
+    setSelected(verse);
+    openAyah(verse.ref, "translations");
+  }
   onMount(() =>
     setWork(devicePreferences().translations?.preferredAlias || "en-khattab"),
   );
-  type Batch = { items: Row[]; nextOffset: number | null; failed?: boolean };
-  const [page, { refetch }] = createResource(
-    () => ({ start: offset(), work: work() }),
-    async ({ start, work }, { value }: { value?: Batch }): Promise<Batch> => {
-      const params = new URLSearchParams({ offset: String(start), work });
-      const items = start ? value?.items || [] : [];
-      try {
-        const data = await json(
-          "/reader" + dictionaryPath(p.word) + "/verses?" + params,
-        );
-        return {
-          items: [...items, ...data.items],
-          nextOffset: data.nextOffset > start ? data.nextOffset : null,
-        };
-      } catch {
-        return { items, nextOffset: start, failed: true };
-      }
-    },
-  );
   return (
     <div class="quran-related-list">
-      <For each={page.latest?.items}>
-        {(v) => <RelatedAyah verse={v} referenceLabel={v.referenceLabel} />}
-      </For>
-      <Show
-        when={!page.loading}
-        fallback={
-          <span class="dictionary-ayat-loading" role="status">
-            Loading āyāt…
-          </span>
+      <DictionaryPages
+        path={
+          "/reader" +
+          dictionaryPath(p.word) +
+          "/verses?work=" +
+          encodeURIComponent(work())
         }
+        label="āyāt"
       >
-        <Show
-          when={!page()?.failed}
-          fallback={
-            <button class="btn btn-link" onClick={() => refetch()}>
-              Retry loading āyāt
-            </button>
-          }
-        >
-          <Show when={page()?.nextOffset} keyed>
-            {(next) => <NextAyat load={() => setOffset(next)} />}
-          </Show>
-        </Show>
-      </Show>
+        {(v) => (
+          <RelatedAyah
+            verse={v}
+            referenceLabel={v.referenceLabel}
+            onTranslations={showTranslations}
+          />
+        )}
+      </DictionaryPages>
+      <AyahDialog
+        markerOnly
+        allTranslations
+        refNum={selected()?.ref}
+        chapter={selected()?.chapter}
+        translationAlias={selected()?.translationAlias}
+        bindOpen={(open) => (openAyah = open)}
+      />
     </div>
   );
 }
@@ -410,7 +366,7 @@ type DictionarySection = [
   english: string,
   arabic: string,
   items: string[],
-  gloss?: string,
+  translation?: string,
 ];
 type DictionaryEntry = {
   row: Row;
@@ -431,7 +387,9 @@ function createDictionaryEntry(word: () => string) {
       const { linguistic, quranic, commentary, scholars, benefits, contexts } =
         dictionaryCommentary(row);
       const sections: DictionarySection[] = [
-        ["meaning", "Meaning", "المعنى", [row.arabic], row.gloss],
+        // The word gloss belongs to the headword. Only a translation of
+        // the full definition can occupy the English column here.
+        ["meaning", "Meaning", "المعنى", [row.arabic], row.definition_en],
         ["morphology", "Morphology", "التحليل الصرفي", [row.morphology]],
         ["linguistic", "Linguistic Meaning", linguisticHeading, linguistic],
         ["quranic", "Quranic Meaning", quranHeading, quranic],
@@ -469,7 +427,10 @@ function DictionaryDetail(p: {
             return (
               <div class="dictionary-layout">
                 <div class="hadith-details">
-                  <header>
+                  <header dir="ltr">
+                    <Show when={row.gloss}>
+                      <span lang="en">{row.gloss}</span>
+                    </Show>
                     <strong lang="ar" dir="rtl">
                       {row.headword}
                     </strong>
@@ -495,7 +456,7 @@ function DictionaryDetail(p: {
                       }}
                     </For>
                   </div>
-                  <Show when={row.arabic && row.gloss}>
+                  <Show when={row.arabic && row.definition_en}>
                     <LanguageColumns
                       label="Meaning languages"
                       controls={id("meaning")}
@@ -504,7 +465,7 @@ function DictionaryDetail(p: {
                     />
                   </Show>
                   <For each={available}>
-                    {([slug, en, ar, texts, gloss]) => (
+                    {([slug, en, ar, texts, translation]) => (
                       <section id={id(slug)} class="hadith-metadata">
                         <div class="passage-heading">
                           <h2>{en}</h2>
@@ -517,12 +478,18 @@ function DictionaryDetail(p: {
                           fallback={
                             <div class="dictionary-columns">
                               <Show
-                                when={gloss && (!texts?.[0] || only() !== "ar")}
+                                when={
+                                  translation &&
+                                  (!texts?.[0] || only() !== "ar")
+                                }
                               >
-                                <p>{gloss}</p>
+                                <p lang="en">{translation}</p>
                               </Show>
                               <Show
-                                when={texts?.[0] && (!gloss || only() !== "en")}
+                                when={
+                                  texts?.[0] &&
+                                  (!translation || only() !== "en")
+                                }
                               >
                                 <div lang="ar" dir="rtl">
                                   {slug === "scholars" || slug === "context" ? (

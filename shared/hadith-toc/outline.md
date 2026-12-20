@@ -52,7 +52,7 @@ Intercession
 
 ### الْكَوْثَرُ وَالْحَوْضُ
 
-Al-Kawthar and the Basin
+al-Kawthar and the Basin
 
 ## الْجَنَّةُ
 

@@ -1,3 +1,4 @@
+import { readerArticleCase } from "./shared/article-prefix.server";
 import { communityFilterConcurrency, communityFiltersBusy } from "../../shared/community-filter-capacity";
 import unauthorizedPage from "../public/access-errors/401.html?raw";
 import forbiddenPage from "../public/access-errors/403.html?raw";
@@ -92,6 +93,7 @@ export default eventHandler(async event => {
   if (res.statusCode === 401 || res.statusCode === 403) return accessPage(res.statusCode);
   if (typeof html !== "string" || !html.startsWith("<!DOCTYPE html>") && !html.startsWith("<!doctype html>")) return html;
 
+  html = readerArticleCase(html);
   // Generate timing in the current request, including when the HTML came from cache.
   const agent = globalThis as typeof globalThis & { islamdbBrowserTimingHeader?: () => string };
   const header = agent.islamdbBrowserTimingHeader?.();

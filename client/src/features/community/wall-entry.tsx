@@ -174,6 +174,9 @@ export function WallEntry(p: {
           <a href={href}>{r.title}</a>
         </h2>
       </Show>
+      <Show when={r.citation}>
+        <small class="community-reflection-citation" dir="auto"><a href={href}>{r.citation}</a></small>
+      </Show>
       <Show when={r.subtitle}>{excerpt(r.subtitle)}</Show>
       <Show
         when={

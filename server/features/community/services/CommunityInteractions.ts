@@ -1,3 +1,4 @@
+import { reflectionDetails, reflectionLink } from "./reflectionContent.js";
 import {reflectionTables as sources, scopeWhere, type CommunityQuery, type Member, type FeedScope, type FeedParameters, type VoteTarget, type ActivityId} from "./activityFeed.js";
 import communityName from "./CommunityName.js";
 import error from "http-errors";
@@ -17,7 +18,8 @@ async function target(q: CommunityQuery,source: string,id: ActivityId,lock=false
   validate(source);
   let row;
   if(sources.includes(source)) {
-    row=(await q(`SELECT * FROM ${source} WHERE id=? AND COALESCE(deleted,0)=0 AND text IS NOT NULL AND TRIM(text)<>''${lock?' FOR UPDATE':''}`,[id]))[0];
+    const content = reflectionDetails(lock ? '' : source);
+    row=(await q(`SELECT c.*${content.fields} FROM ${source} c ${content.join} WHERE c.id=? AND COALESCE(c.deleted,0)=0 AND c.text IS NOT NULL AND TRIM(c.text)<>''${lock?' FOR UPDATE':''}`,[id]))[0];
   } else if(source==='post') row=(await q(`SELECT * FROM community_posts WHERE id=? AND status='published'${lock?' FOR UPDATE':''}`,[id]))[0];
   else row=(await q(`SELECT c.* FROM community_comments c JOIN community_posts p ON p.id=c.post_id WHERE c.id=? AND c.deleted=0 AND p.status='published'${lock?' FOR UPDATE':''}`,[id]))[0];
   if(!row) throw error(404,'This contribution is no longer public.');
@@ -135,7 +137,12 @@ async function feed(q: CommunityQuery,{scope,user,author,limit,selection,hiddenO
         const post=await community.post(targetRow.post_id);
         const author=(await q('SELECT handle,name FROM community_authors WHERE uid=?',[targetRow.author_uid]))[0];
         original={kind:'comment',author:{handle:author.handle,name:author.name},title:post.title,html:community.content(targetRow.markdown).html,url:post.url+'#comment-'+targetRow.id};
-      } else original={kind:'comment',author:await communityReflections.authorFor(q,{...targetRow,id:targetRow.id,user_uid:targetRow.user_uid},row.source),title:row.source==='blog_comments'?'Discussion on '+targetRow.post_slug:'Reflection on '+(targetRow.ref_num||targetRow.hadithId),html:community.content(targetRow.text).html,url:communityReflections.sourceUrl(targetRow,row.source)};
+      } else original = {
+        kind: 'comment',
+        author: await communityReflections.authorFor(q, {...targetRow, id: targetRow.id, user_uid: targetRow.user_uid}, row.source),
+        ...reflectionLink(targetRow, row.source),
+        html: community.content(targetRow.text).html
+      };
     } catch(e) {if(error.isHttpError(e) && e.status===404)continue;throw e;}
     if(kind!=='all'&&original.kind!==kind)continue;
     items.push({...original,...(original.kind!=='comment'?{mediaHtml:communityMedia.extract(original.html||'')}:{}),id:row.id,activity:'repost',activityAt:row.created_at,likeSource:row.source,likeId:row.target_id,canDeleteRepost:!!user && row.user_uid===user.uid,repostedBy:{handle:row.handle,name: communityName(row.name, row.custom_name)}});

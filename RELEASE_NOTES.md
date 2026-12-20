@@ -2,8 +2,26 @@
 
 ## Unreleased
 
+### Reader scrolling
+
+- Hadith and book chapters, Quran Study, and Tafsir now stop at the page you opened when you scroll up. Scrolling down still loads more content, and the existing Previous controls open earlier pages. This prevents earlier content from shifting your reading position.
+- Verified with the client TypeScript check, eight Chrome tests covering scroll boundaries, touch gestures, forward loading and manual navigation, and mobile-width visual checks in all three readers.
+
+### Ayah recitations
+
+- Single-ayah Study and Translations heroes now open a Recitations dialog with expanded Arabic scripts, bilingual transmission names and individual play/pause controls. Scripts and audio come from NQuran. The reader uses each transmission’s own numbering, queues split recordings and stops playback when switching or closing. Verified all 21 audio responses for 2:3, inspected desktop and mobile Chrome layouts, tested playback, pause, switching and close, and confirmed Warsh 253 continued into 254 for 2:255. Parser tests cover mismatched references and missing segments.
+
+### English text
+
+- The reader displays the Arabic article as lowercase `al-` in rendered text and dynamically loaded labels. Settings, notebook examples and the canonical hadith outline use the same spelling. Verified server rendering, preservation of links and editable source, and dynamic dialog labels with Playwright.
+
+### Community reflections
+
+- Community reflections and reposts on commentary now show the chapter topic above the book, hadith number and commentator when available. Both links open the saved reader page at its passage anchor. Inspected the mobile card and both links in Chrome, verified the feed query for item 66790 against Adil Salahi’s commentary on al-Adab al-Mufrad 660, confirmed the live page and anchor, and tested commentary, hadith and blog links.
+
 ### Quran navigation
 
+- The Read & study menu now starts with All Books, Hadith, Quran and Study by passage. The renamed Study link keeps the current passage when switching from Tafsir. Verified the menu order and Hadith destination in desktop and mobile Chrome. Four Playwright checks passed, including opening Quran Dictionary and following al-Baqarah 2:143 from Tafsir to Study.
 - The Go to bookmark row above the navigation tabs opens the saved Mushaf page. It refreshes when the drawer opens and stays hidden without a saved page. Verified changes, removal and navigation in Playwright and inspected desktop and mobile layouts in Chrome.
 - The Surah tab now has an info icon beside each English name. It opens the surah introduction while the name still opens the passage. Verified all 114 article URLs in Chrome, inspected desktop and mobile layouts, and checked search and both destinations with al-Baqarah.
 
@@ -12,6 +30,17 @@
 - Use `{text}{blue}` or `{text}{#ff0000}` on one line in notes, Community posts, articles and reader text. Named colors and three- or six-digit RGB values stay exact across themes. The live editor, Markdown guide and Markdown passages in EPUB exports support the syntax. Plain-text excerpts, search and shares keep the words without the color markers. Tafsir, Community media previews and the built-in EPUB reader retain the selected color, including on nested links. Verified the guide, editor and reading views in Chromium with sample content, including an EPUB fixture. Both type checks, nine server tests and two Playwright tests passed.
 
 ### Quran Dictionary
+
+- Switching from Translations to Tafsir on an āyah card now opens Mokhtasar for the same āyah if the saved book was Maʿānī, the dictionary or another withdrawn work. Temporary errors keep the selected book for Retry. Verified recovery on the word page and inside a lookup, switching to Ibn Kathir, and retrying Tabari after a simulated outage. Eight desktop and mobile browser tests passed.
+- Word lookups in Mushaf, Study and Tafsir now group Open full page and Close at the top right, matching the Translations dialog. Hover or tap a word in a Tafsir heading āyah to see its meaning and open the dictionary. The reference and āyah ending still open Study. Verified with 18 Chrome tests covering desktop, touch, keyboard, script changes and scrolling. A delayed word request left all eight āyāt of 77:8–15 readable and closing the lookup returned focus to the word in 77:11.
+- Word pages now show the vocalized Arabic word and its short English meaning in the browser title, followed by “Quran Dictionary · Quran Unlocked”. When no meaning is available, the title omits it. Verified the initial HTML, Chrome tab titles, search, back navigation and the unchanged dictionary index title.
+- Āyāt cards on word pages and in lookup dialogs now credit the translator inline. If a preferred English translation is unavailable, the card uses Khattab when available. Translations beside the reference opens the Study dialog with every available translation, including those hidden in Study settings. Verified all 22 translations for Ṭā Hā 20:24, chapter navigation, preferred and fallback credits, and focus returning to the same card in desktop and mobile Chrome.
+- English meanings in the alphabetical index now use lowercase with normal letter spacing. Search results keep their original capitalization. Verified the first 60 entries and a صراط search in desktop and mobile Chrome. Both Playwright grid tests passed.
+- The short English gloss now appears to the left of the Arabic headword on word pages and in lookup dialogs, at about 24 px on desktop. The Arabic Meaning fills the section until a full English definition is available. Only a translated definition enables the language controls. Checked يُحْيِيكُمْ at 320, 390 and 1240 px, tested a sample translated definition and verified long glosses. All 14 dictionary and Mushaf browser checks passed.
+
+- Find Quran Dictionary under Books → Tafsir → Language or immediately after Tafsir in the Read & study menu. The bilingual virtual book opens /quran/dictionary from the catalog, rail and book details. The menu highlights it on both the index and word pages. The dictionary stays out of āyah commentary pickers and EPUB suggestions. Refreshed the catalog cache version and verified the served menu, book metadata, filtering, links and navigation on desktop and mobile. Nine browser tests passed.
+
+- Browse /quran/dictionary by Arabic letter below the search box. The bilingual grid loads 60 words at a time and continues into the next letter. The alphabet stays in view and highlights the current letter. Hamzah (ء) comes first and includes أ، إ and آ. Alif (ا) follows with ا and ٱ. Back returns to the start of the opened word’s letter. Four Maʿānī components (يا، أسفى، ويلتنا، ويلنا) now have short English glosses drawn from their combined corpus phrases. Checked all 29 letter jumps and 14,922 unique entries across 249 batches. Verified scrolling from ء to ا and returning from آباء in Chrome. Verified scrolling, search, Back and lookup dialogs in desktop and mobile Chrome. All 30 dictionary and search unit tests and 10 browser tests passed.
 
 - Hovering over a word translation or its info icon in Study and Mushaf now gives the browser hint “View word details”. Verified the native title on both targets in Chrome and confirmed that the accessible label still includes the translation. All eight word lookup browser tests passed.
 

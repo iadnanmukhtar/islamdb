@@ -1,3 +1,4 @@
+import { watchArticleCase } from "./shared/article-prefix";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
 import { canStartReader } from "./shared/reader-startup";
 import { mount, StartClient } from "@solidjs/start/client";
@@ -35,6 +36,8 @@ function startReader() {
     if (event.storageArea === localStorage && (event.key === "islamdb-session" || event.key === null)) location.reload();
   });
   mount(() => <StartClient />, document.getElementById("app")!);
+  const disconnect = watchArticleCase();
+  import.meta.hot?.dispose(disconnect);
   const paths = document.getElementById("reader-static-paths");
   const warm = () => void import("./shared/data").then(({warmStaticReader}) =>
     warmStaticReader(JSON.parse(paths?.textContent || "[]")));

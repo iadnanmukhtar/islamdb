@@ -60,11 +60,7 @@ export async function passage(
 ) {
   if (+s < 1 || +s > 114 || +start > +end || (+start === 0 && +s !== 1))
     throw new HttpError(416, "Invalid Quran range");
-  const lastAyah = await cachedReader(["quran-ayah-count", +s], async () =>
-    Number(required((await rows(
-      "SELECT t.surah_ayahs n FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=1 AND t.h1=? LIMIT 1",
-      [s],
-    ))[0]).n));
+  const lastAyah = await surahLength(+s);
   if (+end > lastAyah) throw new HttpError(416, "Ayah outside surah");
   if (alias || role === "compare") {
     const selected = alias ? await book(alias, role) : null;
@@ -95,4 +91,12 @@ export async function passage(
     LIMIT ${page.size} OFFSET ${missing ? 0 : page.offset}`,
     [s,start,end, ...(missing ?? [])]));
   return {items,nextOffset:page.offset+page.size<members.length ? page.offset+page.size : null,lastAyah};
+}
+
+export function surahLength(s: number) {
+  return cachedReader(["quran-ayah-count", s], async () =>
+    Number(required((await rows(
+      "SELECT t.surah_ayahs n FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=1 AND t.h1=? LIMIT 1",
+      [s],
+    ))[0]).n));
 }

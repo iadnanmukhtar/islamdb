@@ -38,7 +38,19 @@ export async function dictionaryVerses(refs: string[], alias: string):Promise<Re
     FROM hadiths d ${translationJoin}
     WHERE d.bookId=0 AND d.num IN (${refs.map(() => "?").join(",")})
     ORDER BY d.h1,d.numInChapter`, [work.id, ...refs]);
-  return verses.map(v => ({ ...v, body:dictionaryVerseBody(v.ref,v.body), text_en: v.text_en?.trim() || v.body_en }));
+  // A partial translation may have no entry covering a particular ayah.
+  // Only attribute text we actually obtained from a translation book.
+  for (const verse of verses) verse.text_en = verse.text_en?.trim();
+  const missing = verses.filter(v => !v.text_en).map(v => v.ref);
+  const fallback = work.alias !== "en-khattab" && missing.length
+    ? await dictionaryVerses(missing, "en-khattab") : [];
+  return verses.map(v => fallback.find(row => row.ref === v.ref) ?? {
+    ...v,
+    body: dictionaryVerseBody(v.ref, v.body),
+    text_en: v.text_en || v.body_en,
+    translator: v.text_en ? work.shortName_en : undefined,
+    translationAlias: v.text_en ? work.alias : undefined,
+  });
 }
 
 export async function quranResource(req: Request) {

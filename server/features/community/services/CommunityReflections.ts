@@ -3,7 +3,7 @@ import type {RowDataPacket} from "mysql2";
 interface Reflection extends RowDataPacket { user_uid: string; id: number | string; user_email?: string; user_photo?: string; avatarFallback?: string; avatarPhoto?: string }
 import communityName from "./CommunityName.js";
 import crypto from "crypto";
-import { excerpt, sourceUrl } from "./reflectionContent.js";
+import { excerpt, reflectionDetails, reflectionLink, sourceUrl } from "./reflectionContent.js";
 import userAvatar from "../../account/services/UserAvatar.js";
 import community from "./Community.js";
 
@@ -31,16 +31,17 @@ async function feed(q: CommunityQuery, { scope, user, author, limit, selection }
     const params: FeedParameters = [];
     where += scopeWhere(scope, user, author, identity, params);
     if (selection) { where += ' AND c.id IN (?)'; params.push(selection[source]); }
-    const rows = await q<Reflection>(`SELECT c.*, a.handle, a.name, a.custom_name FROM ${source} c LEFT JOIN community_authors a ON a.uid=${identity}
+    const content = reflectionDetails(source);
+    const rows = await q<Reflection>(`SELECT c.*${content.fields}, a.handle, a.name, a.custom_name FROM ${source} c ${content.join} LEFT JOIN community_authors a ON a.uid=${identity}
       WHERE ${where} ORDER BY c.createdAt DESC, c.id DESC LIMIT ?`, [...params, limit]);
     await userAvatar.decorateRows(rows);
     for (const row of rows) {
       const writer = row.handle ? { handle: row.handle, name: communityName(row.name, row.custom_name) } : await authorFor(q, row, source);
       Object.assign(writer, {photo:row.avatarPhoto,avatarFallback:row.avatarFallback});
       items.push({ id: row.id, activity: source, kind: 'comment', author: writer,
-        title: source === 'blog_comments' ? 'Discussion on ' + row.post_slug : 'Reflection on ' + (row.ref_num || row.hadithId),
+        ...reflectionLink(row, source),
         excerpt: excerpt(row.text), html: community.content(row.text).html,
-        activityAt: row.createdAt || new Date(0), url: sourceUrl(row, source) });
+        activityAt: row.createdAt || new Date(0) });
     }
   }
   return items;

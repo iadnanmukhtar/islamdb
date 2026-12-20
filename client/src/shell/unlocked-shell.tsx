@@ -60,6 +60,7 @@ export function Shell() {
   let menuClose!: HTMLButtonElement;
   const [signedIn, setSignedIn] = createSignal(false);
   function menuCurrent(url: string) {
+    if (url === "/quran/dictionary") return loc.pathname === url || loc.pathname.startsWith(url + "/");
     if (url === "/settings") return ["/settings", "/quran/settings"].includes(loc.pathname);
     if (loc.pathname !== "/books") return false;
     const tab = "/books?" + activeCollection(loc.search)[0];
@@ -91,11 +92,15 @@ export function Shell() {
   const audio = useQuranAudio();
   const pagination = useBookPagination();
   const modeHref = useQuranModeHref();
+  function menuMode(url: string) {
+    if (url === "/quran/1") return "Study";
+    if (url === "/quran/page") return "Mushaf";
+    if (url === "/quran/page?memorize") return "Practice";
+  }
   function menuHref(label: string, url: string) {
     if (label === "Settings" && quran()) return "/quran/settings";
-    if (label === "Study by ayah" || label === "Practice" || label === "Mushaf")
-      return readerHref(modeHref(label === "Study by ayah" ? "Study" : label, url));
-    return readerHref(url);
+    const mode = menuMode(url);
+    return readerHref(mode ? modeHref(mode, url) : url);
   }
   function pageControl(direction: -1 | 1) {
     const prev = direction === -1;
@@ -271,7 +276,7 @@ export function Shell() {
                 </Show>
                 <For each={items}>{([label, url, icon]) => (
                 <li hidden={!signedIn() && (label === "Profile" || label === "My Notebook")}>
-                  <a href={menuHref(label, url)} rel={["Study by ayah", "Practice", "Mushaf"].includes(label) ? "external" : undefined}
+                  <a href={menuHref(label, url)} rel={menuMode(url) ? "external" : undefined}
                     aria-current={menuCurrent(url) ? "page" : undefined}
                     onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) menuClose.click(); }}>
                     {icon.endsWith(".svg")

@@ -19,7 +19,7 @@ const wikidata = (id: string) => "https://www.wikidata.org/entity/" + id;
 
 export function bookEntity(book: Row, url: string): Entity {
   const registry = authorities[url];
-  const name = book.fullAuthor || book.author_en || book.authorShortName_en || book.fullAuthorAr || book.authorShortName || (book.type !== "mushaf" && book.author);
+  const name = book.fullAuthor || book.author_en || book.authorShortName_en || book.fullAuthorAr || book.authorShortName || (!["mushaf", "dictionary"].includes(book.type) && book.author);
   return {
     "@type": "Book", "@id": url + "#book", url,
     name: book.name_en || book.shortName_en || book.name || book.alias,

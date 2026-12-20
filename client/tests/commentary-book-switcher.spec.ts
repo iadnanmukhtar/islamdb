@@ -47,6 +47,7 @@ for (const width of [390, 1440]) {
     for (const [alias, title] of [["tabari", "Tabari"], ["mokhtasar", "Mokhtasar"]]) {
       await page.evaluate(() => scrollTo({top: 1100, behavior: "instant"}));
       await picker.locator("summary").click();
+      await expect(picker.locator('a[href^="/quran/dictionary"]')).toHaveCount(0);
       await picker.getByRole("searchbox").fill(alias);
       await picker.locator('a[href="/quran/tafsir/' + alias + '/quran:2:143"]').click();
       await expect(picker.locator("summary")).toContainText(title);

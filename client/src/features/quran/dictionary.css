@@ -25,9 +25,68 @@ div.dictionary-page input {
 .dictionary-search.ux-rail-search :is(input, button) {
   margin: 0;
 }
-.dictionary-example {
-  display: inline-block;
-  margin: 0.3rem 0.65rem;
+.dictionary-alphabet {
+  position: sticky;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(29, minmax(0, 1fr));
+  gap: 2px;
+  background: var(--bs-body-bg);
+  border-block: 1px solid var(--line);
+  padding-block: .4rem;
+}
+[data-bs-theme="dark"] .dictionary-alphabet {
+  background: var(--ux-secondary-fill);
+}
+.dictionary-alphabet button {
+  color: var(--ux-secondary-ink);
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.dictionary-alphabet button:hover {
+  background: color-mix(in srgb, var(--ux-secondary-ink) 10%, transparent);
+}
+.dictionary-alphabet button[aria-current] {
+  background: var(--ux-secondary-ink);
+  color: var(--ux-secondary-fill);
+}
+.dictionary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2.5rem;
+}
+.dictionary-grid > :not(.dictionary-result) {
+  grid-column: 1 / -1;
+  direction: ltr;
+}
+.dictionary-grid h2[lang="ar"] {
+  text-align: right;
+  margin: 1.1rem 0 .2rem;
+}
+.dictionary-grid .dictionary-result {
+  padding: .45rem .25rem;
+  gap: 1rem;
+  scroll-margin-top: calc(var(--reading-start, 0px) + .5rem);
+}
+.dictionary-grid [lang="en"] {
+  color: var(--bs-secondary-color);
+  font-size: .87rem;
+  text-transform: lowercase;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 940px) {
+  .dictionary-alphabet {
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .dictionary-alphabet {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .dictionary-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 :is(.dictionary-page, .dictionary-modal) [lang="ar"]:where(:not(.quran-related-arabic, .language-column-letter)) {
   font:
@@ -35,6 +94,8 @@ div.dictionary-page input {
     serif;
 }
 .dictionary-layout strong[lang="ar"] {
+  margin-left: auto;
+  max-width: 100%;
   font-family: Hafs, Kitab, serif;
   font-size: min(3.6rem, 16vw);
   line-height: 1.5;
@@ -46,8 +107,27 @@ div.dictionary-page input {
   gap: 1.5rem;
 }
 .dictionary-layout header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
   text-align: right;
   padding-bottom: 1rem;
+}
+.dictionary-layout header [lang="en"] {
+  flex: 1 0 min(38%, 8em);
+  min-width: 0;
+  font-size: min(1.35rem, 5.4vw);
+  font-weight: var(--ux-emphasis-weight);
+  line-height: 1.35;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 991px) {
+  .dictionary-page .dictionary-layout header {
+    padding-top: .75rem;
+  }
 }
 .dictionary-layout .book-language-controls {
   margin-block: 0.5rem;
@@ -85,18 +165,6 @@ body:has(.dictionary-modal[open]) {
   padding: .6rem 1rem;
   margin: 0;
   border-bottom: 1px solid var(--line);
-}
-.dictionary-modal .ui-dialog-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-}
-.dictionary-modal .ui-dialog-heading a {
-  color: inherit;
-  display: inline-grid;
-  place-items: center;
-  min-width: 2rem;
-  min-height: 2rem;
 }
 .dictionary-modal-body {
   padding: 1rem;
@@ -140,6 +208,20 @@ body:has(.dictionary-modal[open]) {
   font-size: 16px;
   font-weight: 400;
 }
+.dictionary-layout .quran-related-ayah {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: .5rem;
+  align-items: baseline;
+}
+.dictionary-layout .quran-related-ayah > div {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.dictionary-layout .quran-related-translation > div,
+.dictionary-layout .quran-related-translation > div > p:last-child {
+  display: inline;
+}
 .dictionary-layout .quran-related-ayah > a {
   display: block;
   width: fit-content;
@@ -170,7 +252,7 @@ body:has(.dictionary-modal[open]) {
   white-space: nowrap;
   unicode-bidi: isolate;
 }
-.dictionary-ayat-loading {
+.dictionary-loading {
   text-align: center;
   color: var(--bs-secondary-color);
   font-size: 0.85rem;

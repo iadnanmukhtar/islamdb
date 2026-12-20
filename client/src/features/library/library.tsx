@@ -44,7 +44,7 @@ async function jsonGet(path: string) {
   }
   return json(path);
 }
-const volumeIcons: Record<string, string> = { sharh: "book", mushaf: "book", trans: "translate", tafsir: "tafsir", hadith: "book", history: "clock-history", sirah: "clock-history" };
+const volumeIcons: Record<string, string> = { sharh: "book", mushaf: "book", trans: "translate", tafsir: "tafsir", dictionary: "journal-bookmark", hadith: "book", history: "clock-history", sirah: "clock-history" };
 function catalogRailName(book: Row): string {
   return book.railName || book.shortName_en || book.name_en || book.shortName || book.name || book.alias || "";
 }

@@ -640,7 +640,7 @@ test("paginated sections expose every report once and link later subheadings to 
   await expect(first.locator(".hadith-record")).toHaveCount(50);
 });
 
-test("scrolling backward across a section boundary joins the final page of the previous section", async ({
+test("scrolling upward stops at the opening section", async ({
   page,
 }) => {
   await page.goto("/history/2/2");
@@ -656,10 +656,8 @@ test("scrolling backward across a section boundary joins the final page of the p
   await current.locator("h2").first().hover();
   await page.mouse.wheel(0, -400);
   const previous = page.locator('[data-section-url="/history/2/1?o=200"]');
-  await expect(previous.locator(".hadith-record").last()).toHaveAttribute(
-    "id",
-    "632",
-  );
+  await page.waitForLoadState("networkidle");
+  await expect(previous).toHaveCount(0);
   await expect(current.locator(".hadith-record").first()).toHaveAttribute(
     "id",
     "633",
@@ -860,4 +858,19 @@ test("similar hadiths load on selection, retry a failure and reuse the opened re
   await button.click();
   await expect(section.locator(".hadith-similar-record").first()).toBeVisible();
   expect(requests).toBe(2);
+});
+
+test("Quran Study scrolling appends passages and stops at the original passage", async ({ page }) => {
+  await page.goto("/quran/2/2");
+  const passages = page.locator(".quran-study-passage");
+  const previous = page.locator(".reading-dock [rel=prev]");
+  await expect(previous).toHaveAttribute("href", "/quran/2/1");
+  await page.mouse.wheel(0, -500);
+  await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await expect(passages.nth(1)).toHaveAttribute("data-passage-url", "/quran/2/3");
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect(page).toHaveURL("/quran/2/2");
+  await expect(passages.first()).toHaveAttribute("data-passage-url", "/quran/2/2");
+  await previous.click();
+  await expect(page).toHaveURL("/quran/2/1");
 });

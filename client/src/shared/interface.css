@@ -127,6 +127,17 @@ aside {
 .ui-dialog::backdrop {
   background: #0007;
 }
+.ui-dialog-page-controls {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.ui-dialog-page-controls :is(button, a) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2rem;
+  min-height: 2rem;
+}
 .ui-dialog-heading {
   display: flex;
   align-items: center;

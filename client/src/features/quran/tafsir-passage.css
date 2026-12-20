@@ -31,15 +31,15 @@
   margin-block: .25rem .65rem;
   color: var(--bs-emphasis-color, #000);
 }
-.tafsir-source-ayahs a + a {
+.tafsir-source-ayah + .tafsir-source-ayah {
   margin-inline-start: .35em;
 }
 /* Paint the glyphs above all inline highlight fragments, including those on adjacent lines. */
-.tafsir-source-ayahs a > :is(bdi, span) {
+.tafsir-source-ayah > :is(a, span) {
   position: relative;
   z-index: 1;
 }
-.tafsir-source-ayahs a[aria-current] {
+.tafsir-source-ayah:has(> a[aria-current]) {
   background: linear-gradient(var(--bs-tertiary-bg) 0 0) center / 100% 1lh no-repeat;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -73,8 +73,8 @@ main.tafsir-passage-layout.book-reader-layout.row {
   src: url("/static/fonts/warsh.woff2") format("woff2");
   font-display: swap;
 }
-.tafsir-source-ayahs a[data-script="body_indopak"] { font-family: QuranIndoPak, serif; }
-.tafsir-source-ayahs a[data-script="body_warsh"] { font-family: QuranWarsh, serif; }
+.tafsir-source-ayah[data-script="body_indopak"] { font-family: QuranIndoPak, serif; }
+.tafsir-source-ayah[data-script="body_warsh"] { font-family: QuranWarsh, serif; }
 .tafsir-ayah-ending { display: inline-block; font-weight: 400; white-space: nowrap; }
 @media (min-width: 992px) {
   .reader-section-nav:has(+ .tafsir-passage-layout) { display: none; }

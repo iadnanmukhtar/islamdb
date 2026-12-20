@@ -52,12 +52,17 @@
           "bookshelf"
         ],
         [
+          "Hadith",
+          "/",
+          "hadith"
+        ],
+        [
           "Quran",
           "/quran",
           "quran-icon.svg"
         ],
         [
-          "Study by ayah",
+          "Study by passage",
           "/quran/1",
           "study"
         ],
@@ -77,9 +82,9 @@
           "tafsir"
         ],
         [
-          "Hadith",
-          "/",
-          "hadith"
+          "Quran Dictionary",
+          "/quran/dictionary",
+          "journal-bookmark"
         ],
         [
           "Sirah",

@@ -1,6 +1,268 @@
 import { expect, test } from "@playwright/test";
 
+test("dictionary cards replace a retired Tafsir and keep the chosen replacement", async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem("quranTafsirAlias", "maani");
+  });
+  const requests: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes("/pages/quran/tafsir/")) requests.push(path);
+  });
+  await page.goto("/quran/dictionary/طغى");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  const dialog = page.locator("dialog.ayah-dialog[open]");
+  const tafsir = dialog.getByRole("button", { name: "Tafsir", exact: true });
+  const picker = dialog.locator(".book-switch-picker");
+  await page.getByRole("button", { name: "View translations of Quran 20:24" }).click();
+  await tafsir.click();
+  await expect(dialog.locator(".tafsir-commentary").first()).toBeVisible();
+  await expect(picker.locator("summary")).toContainText("Mokhtasar");
+  await expect(dialog.getByLabel("Open full page")).toHaveAttribute("href", "/quran/tafsir/mokhtasar/quran:20:24");
+  expect(requests.some(path => path.includes("/maani/"))).toBe(false);
+  await picker.locator("summary").click();
+  await picker.getByRole("link", { name: /Ibn Kathir/ }).click();
+  await expect(picker.locator("summary")).toContainText("Ibn Kathir");
+  await dialog.getByLabel("Close", { exact: true }).click();
+  await page.getByRole("button", { name: "View translations of Quran 20:43" }).click();
+  await tafsir.click();
+  await expect(dialog.locator(".tafsir-commentary").first()).toBeVisible();
+  await expect(dialog.getByLabel("Open full page")).toHaveAttribute("href", "/quran/tafsir/ibn-kathir/quran:20:43");
+});
+
+test("a withdrawn Tafsir recovers inside a word lookup without leaving the ayah", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen", "1");
+    sessionStorage.setItem("hadithdb_quran_tafsir_alias", "retired-work");
+  });
+  await page.route("**/pages/quran/tafsir/retired-work/**", route =>
+    route.fulfill({ status: 410, json: { error: "Tafsir not found" } }),
+  );
+  await page.goto("/quran:20:24");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await page.locator('.quran-study-hero [data-dictionary-word="طغى"]').first().press("Enter");
+  const lookup = page.getByRole("dialog", { name: "Quran Dictionary" });
+  await lookup.getByRole("button", { name: "View translations of Quran 20:24" }).click();
+  const dialog = page.locator("dialog.ayah-dialog[open]");
+  await dialog.getByRole("button", { name: "Tafsir", exact: true }).click();
+  await expect(dialog.locator(".tafsir-commentary").first()).toBeVisible();
+  await expect(dialog.getByLabel("Open full page")).toHaveAttribute("href", "/quran/tafsir/mokhtasar/quran:20:24");
+  expect(await page.evaluate(() => sessionStorage.getItem("hadithdb_quran_tafsir_alias"))).toBe("mokhtasar");
+  await dialog.getByLabel("Close", { exact: true }).click();
+  await expect(lookup).toBeVisible();
+  await expect(page).toHaveURL(/\/quran:20:24$/);
+});
+
 for (const width of [1240, 390]) {
+  test(`dictionary āyāt credit the displayed text and compare translations at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.addInitScript(() => {
+      sessionStorage.setItem("sunnah-seen", "1");
+      localStorage.setItem("islamdb-reader-preferences", JSON.stringify({
+        translations: { preferredAlias: "en-bridges", disabledAliases: ["en-saheeh-intl"] },
+      }));
+    });
+    await page.goto("/quran/dictionary/طغى");
+    const card = page.locator("#dictionary-verses article").first();
+    const translation = card.locator(".quran-related-translation");
+    await expect(translation).toContainText("exceeded all limits");
+    await expect(translation.locator(".quran-study-attribution")).toHaveText("— Bridges");
+    const button = card.getByRole("button", { name: "View translations of Quran 20:24" });
+    const reference = card.getByRole("link", { name: "Quran 20:24" });
+    await expect(reference).toHaveAttribute("href", "/quran:20:24");
+    expect((await button.boundingBox())!.x).toBeLessThan((await reference.boundingBox())!.x);
+    const url = page.url();
+    await button.click();
+    const dialog = page.locator("dialog.ayah-dialog[open]");
+    await expect(dialog).toHaveAccessibleName("Translations of Quran 20:24");
+    await expect(dialog.locator(".ayah-dialog-heading")).toContainText("20:24 Ṭā Hā");
+    await expect(dialog.locator(".ayah-dialog-hero-translation")).toContainText("Bridges");
+    const names = dialog.locator(".ayah-translation-entry summary strong");
+    await expect(names).toContainText(["Khattab", "Saheeh Int'l", "Bridges"]);
+    await dialog.getByLabel("Next ayah").click();
+    await expect(dialog).toHaveAccessibleName("Translations of Quran 20:25");
+    await expect(dialog.getByLabel("Open full page")).toHaveAttribute("href", "/quran/translations/quran:20:25");
+    await dialog.getByLabel("Close", { exact: true }).click();
+    await expect(button).toBeFocused();
+    await expect(page).toHaveURL(url);
+    await page.getByRole("button", { name: "View translations of Quran 20:43" }).click();
+    await expect(dialog).toHaveAccessibleName("Translations of Quran 20:43");
+    await expect(dialog.locator(".ayah-dialog-hero-translation")).toContainText("Bridges");
+  });
+
+  test(`the English gloss sits beside the headword on the page and in the modal at ${width}px`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/quran:2:28");
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-reader-starting",
+    );
+    await page
+      .locator('.quran-study-hero [data-dictionary-word="يحييكم"]')
+      .first()
+      .press("Enter");
+    for (const prefix of ["lookup", "dictionary"]) {
+      const layout = page.locator(".dictionary-layout:visible");
+      const gloss = layout.locator('header [lang="en"]');
+      const meaning = layout.locator("#" + prefix + "-meaning");
+      await expect(gloss).toHaveText("He will give you life");
+      await expect(gloss).toHaveCSS("font-weight", "500");
+      await expect(meaning).toContainText("الحياة");
+      await expect(meaning).not.toContainText("He will give you life");
+      await expect(
+        layout.getByRole("group", { name: "Meaning languages" }),
+      ).toHaveCount(0);
+      await page.evaluate(() => document.fonts.ready);
+      // Measure one visible render, after lazy āyāt have settled.
+      const { left, right, content, arabic } = await layout.evaluate((el) => {
+        const bounds = (selector: string) =>
+          el.querySelector(selector)!.getBoundingClientRect().toJSON();
+        return {
+          left: bounds('header [lang="en"]'),
+          right: bounds("header strong"),
+          content: bounds(".dictionary-columns"),
+          arabic: bounds('.dictionary-columns > [lang="ar"]'),
+        };
+      });
+      expect(left.right).toBeLessThan(right.x);
+      expect(
+        Math.abs(left.y + left.height / 2 - right.y - right.height / 2),
+      ).toBeLessThan(1);
+      expect(arabic.width).toBeCloseTo(content.width, 0);
+      if (prefix === "lookup") {
+        await page.getByRole("link", { name: "Open full page" }).click();
+        await expect(page.locator("#dictionary-meaning")).toBeVisible();
+      }
+    }
+  });
+
+  test(`Language book and Read & study menu open the dictionary at ${width}px`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/books?tafsir");
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-reader-starting",
+    );
+    const path = "/quran/dictionary";
+    const category = page.locator(".book-catalog-category").filter({
+      has: page.getByRole("heading", { name: "Language", exact: true }),
+    });
+    const link = category.locator('a[href="/quran/dictionary"]');
+    await expect(link).toContainText("Quran Dictionary");
+    await expect(link).toContainText("معجم كلمات القرآن الكريم");
+    if (width >= 992) {
+      await expect(
+        page.locator('.book-catalog-rail a[href="/quran/dictionary"]'),
+      ).toBeVisible();
+    }
+    await page
+      .getByRole("button", { name: "Book details: Quran Dictionary" })
+      .click();
+    const dialog = page.locator(".book-catalog-dialog");
+    await expect(
+      dialog.getByRole("link", { name: "Open book" }),
+    ).toHaveAttribute("href", path);
+    await dialog.getByRole("link", { name: "Language", exact: true }).click();
+    await expect(page).toHaveURL(/group=tafsir-language-rhetoric/);
+    await link.click();
+    await expect(page).toHaveURL(/\/quran\/dictionary$/);
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-reader-starting",
+    );
+    await page.locator(".dictionary-grid a").first().click();
+    await expect(page.locator(".dictionary-layout")).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-reader-starting",
+    );
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    const menu = page.locator("#offcanvas-topnav");
+    await expect(menu).toHaveClass(/\bshow\b/);
+    const current = menu.locator("li:has(a[href='/books?tafsir']) + li a");
+    await expect(current).toHaveText("Quran Dictionary");
+    await expect(current).toHaveAttribute("aria-current", "page");
+    await current.click();
+    await expect(menu).toBeHidden();
+    await expect(page).toHaveURL(/\/quran\/dictionary$/);
+    await expect(page.locator(".dictionary-grid a").first()).toBeVisible();
+  });
+
+  test(`dictionary grid jumps, scrolls into the next letter and preserves search at ${width}px`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/quran/dictionary");
+    await expect(page.locator("html")).not.toHaveAttribute(
+      "data-reader-starting",
+    );
+    const alphabet = page.getByRole("navigation", { name: "Browse by letter" });
+    const letters = alphabet.getByRole("button");
+    const grid = page.locator(".dictionary-grid");
+    const links = grid.getByRole("link");
+    await expect(letters).toHaveCount(29);
+    await expect(letters.first()).toHaveText("ء");
+    await expect(letters.nth(1)).toHaveText("ا");
+    await expect(grid.locator("h2").first()).toHaveText("ء");
+    await expect(letters.first()).toHaveAttribute("aria-current", "location");
+    const gloss = links.first().locator('[lang="en"]');
+    await expect(gloss).toHaveText(/\S/);
+    await expect(gloss).toHaveCSS("text-transform", "lowercase");
+    await expect(gloss).toHaveCSS("letter-spacing", "normal");
+    await expect(links.first().locator('[lang="ar"]')).toHaveText(/\S/);
+    const right = (await links.first().boundingBox())!;
+    const next = (await links.nth(1).boundingBox())!;
+    if (width > 680) {
+      expect(right.x).toBeGreaterThan(next.x);
+      expect(right.y).toBe(next.y);
+    } else {
+      expect(right.x).toBe(next.x);
+      expect(right.y).toBeLessThan(next.y);
+    }
+    await letters.nth(1).click();
+    await expect(grid.locator("h2").first()).toHaveText("ا");
+    await expect(links.first().locator('[lang="ar"]')).toHaveText(/^[اٱ]/u);
+    await alphabet.getByRole("button", { name: "ز" }).click();
+    await expect(grid.locator("h2")).toHaveText(["ز"]);
+    const top = links.first();
+    const href = await top.getAttribute("href");
+    await links.last().scrollIntoViewIfNeeded();
+    await expect(grid.locator("h2")).toHaveText(["ز", "س"]);
+    await expect(top).toHaveAttribute("href", href!);
+    await grid
+      .locator("h2")
+      .last()
+      .evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+    await expect(alphabet.locator("[aria-current]")).toHaveText("س");
+    await expect(alphabet).toBeInViewport();
+    await alphabet.getByRole("button", { name: "ب" }).click();
+    await expect(grid.locator("h2").first()).toHaveText("ب");
+    const input = page.getByRole("searchbox", {
+      name: "Search a word or root",
+    });
+    await input.fill("صراط");
+    await expect(grid).toBeHidden();
+    await expect(
+      page.locator(
+        'a.dictionary-result[href$="' + encodeURIComponent("الصراط") + '"]',
+      ),
+    ).toBeVisible();
+    await input.clear();
+    await expect(alphabet.locator("[aria-current]")).toHaveText("ب");
+    const path = await top.getAttribute("href");
+    await top.click();
+    await expect(page).toHaveURL(new URL(path!, page.url()).href);
+    await expect(page.locator("#dictionary-meaning")).toBeVisible();
+    await page.goBack();
+    await expect(alphabet.locator("[aria-current]")).toHaveText("ب");
+    await expect(top).toHaveAttribute("href", path!);
+  });
+
   test(`dictionary search stays compact and focused after clearing at ${width}px`, async ({
     page,
   }) => {
@@ -67,6 +329,17 @@ test("a keyboard lookup scrolls independently, restores focus and opens the cano
   const top = await page.evaluate(() => window.scrollY);
   await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(ayat.nth(5)).toBeAttached();
+  const later = ayat.nth(5);
+  await expect(later.locator(".quran-study-attribution")).toHaveText("— Khattab");
+  const translations = later.getByRole("button", { name: /View translations/ });
+  const ref = (await later.getByRole("link", { name: /^Quran / }).getAttribute("href"))!.split("quran:")[1];
+  await translations.click();
+  const compare = page.getByRole("dialog", { name: "Translations of Quran " + ref, exact: true });
+  await expect(compare.locator(".ayah-translation-entry").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(compare).toHaveCount(0);
+  await expect(translations).toBeFocused();
+  await expect(translations).toBeInViewport();
   await expect(
     dialog.getByRole("button", { name: "Close", exact: true }),
   ).toBeInViewport();

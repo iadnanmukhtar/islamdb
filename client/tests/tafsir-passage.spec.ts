@@ -4,7 +4,74 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
 });
 
+test("Tafsir words open the dictionary without following the ayah link", async ({ page }) => {
+  const path = "/quran/tafsir/mokhtasar/quran:20:24";
+  await page.goto(path);
+  const ayah = page.locator(`[data-passage-url="${path}"] .tafsir-source-ayah`);
+  const word = ayah.locator('[data-dictionary-word="طغى"]');
+  await word.hover();
+  const tip = page.getByRole("button", { name: "Look up word: (has) transgressed" });
+  await expect(tip).toHaveAttribute("title", "View word details");
+  await tip.click();
+  const lookup = page.getByRole("dialog", { name: "Quran Dictionary" });
+  await expect(lookup.locator("#lookup-meaning")).toBeVisible();
+  const controls = lookup.getByRole("navigation", { name: "Dictionary controls" });
+  await expect(controls.getByRole("link", { name: "Open full page" })).toHaveAttribute(
+    "href", "/quran/dictionary/" + encodeURIComponent("طغى"),
+  );
+  await controls.getByRole("button", { name: "Close" }).click();
+  await expect(word).toBeFocused();
+  await expect(page).toHaveURL(path);
+  await word.press("Enter");
+  await expect(lookup).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(word).toBeFocused();
+  await ayah.locator(".tafsir-ayah-ending").click();
+  await expect(page).toHaveURL(/\/quran:20:24$/);
+});
+
+test.describe("touch Tafsir", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test("each ayah in a range has its own word lookups and linked reference", async ({ page }) => {
+    const path = "/quran/tafsir/maududi/quran:77:8-15";
+    await page.goto(path + "?ayah=77%3A11");
+    const passage = page.locator(`[data-passage-url="${path}"]`);
+    const ayat = passage.locator(".tafsir-source-ayah");
+    await expect(ayat.filter({ has: page.locator(".quran-corpus-word") })).toHaveCount(8);
+    await expect(ayat.locator(".tafsir-ayah-ending")).toHaveCount(8);
+    const selected = ayat.filter({ has: page.locator("a[aria-current]") });
+    await expect(selected.locator("a[aria-current]")).toHaveAttribute("href", "/quran:77:11");
+    const word = selected.locator('[data-dictionary-word="وإذا"]');
+    await word.tap();
+    await page.getByRole("button", { name: "Look up word: And when" }).tap();
+    const lookup = page.getByRole("dialog", { name: "Quran Dictionary" });
+    await expect(lookup.locator("#lookup-meaning")).toBeVisible();
+    await lookup.getByRole("button", { name: "Close", exact: true }).tap();
+    await expect(word).toBeFocused();
+    await expect(word).toBeInViewport();
+    await expect(page.getByRole("button", { name: /^Look up word:/ })).toHaveCount(0);
+  });
+});
+
 for (const width of [390, 1440]) {
+  test(`Read & study lists Hadith after All Books and keeps the current passage at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/quran/tafsir/mokhtasar/quran:2:143");
+    await expect(page.locator(".tafsir-passage").first()).toBeVisible();
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    await page.getByRole("button", { name: "Open menu", exact: true }).click();
+    const links = page.locator("#offcanvas-topnav .ux-menu-group").first().getByRole("link");
+    await expect(links.nth(0)).toHaveText("All Books");
+    await expect(links.nth(1)).toHaveText("Hadith");
+    await expect(links.nth(1)).toHaveAttribute("href", "/");
+    await expect(links.nth(2)).toHaveText("Quran");
+    const study = links.nth(3);
+    await expect(study).toHaveText("Study by passage");
+    await expect(study).toHaveAttribute("href", "/quran:2:143");
+    await study.click();
+    await expect(page).toHaveURL(/\/quran:2:143$/);
+  });
+
   test(`Easy Tajwid shows the linked video thumbnail beside its caption before the notes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     const path = "/quran/tafsir/easy-tajwid/quran:114:1";
@@ -35,7 +102,7 @@ for (const width of [390, 1440]) {
       const path = "/quran/tafsir/" + work + "/quran:1:1";
       await page.goto(path);
       const passage = page.locator(`.tafsir-passage[data-passage-url="${path}"]`);
-      await expect(passage.locator(".tafsir-source-ayahs > a")).toHaveAttribute(
+      await expect(passage.locator(".tafsir-source-ayah > a:first-child")).toHaveAttribute(
         "href",
         "/quran:1:1",
       );
@@ -67,7 +134,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("the Tafsir stream appends authored ranges, updates the switcher, and prepends without losing the current passage", async ({
+test("the Tafsir stream appends authored ranges, updates the switcher, and stops at the opening passage", async ({
   page,
 }) => {
   await page.goto("/quran/tafsir/mokhtasar/quran:1:2");
@@ -76,7 +143,7 @@ test("the Tafsir stream appends authored ranges, updates the switcher, and prepe
   await expect(page.locator(".reading-dock a[rel=prev]")).toBeVisible();
   await page.mouse.wheel(0, -600);
   const previous = page.locator('[data-passage-url$="quran:1:1"]');
-  await expect(previous).toBeAttached();
+  await expect(previous).toHaveCount(0);
   await original.scrollIntoViewIfNeeded();
   await page.evaluate(() =>
     scrollTo({
@@ -86,6 +153,7 @@ test("the Tafsir stream appends authored ranges, updates the switcher, and prepe
   );
   const next = page.locator('[data-passage-url$="quran:1:3"]');
   await expect(next).toBeAttached();
+  await expect(previous).toHaveCount(0);
   await next.evaluate((e) =>
     e.scrollIntoView({ block: "start", behavior: "instant" }),
   );
@@ -105,7 +173,7 @@ test("empty commentary keeps the verse, reading context and work navigation", as
     page.getByText("No tafsir text is available for this passage."),
   ).toBeVisible();
   await expect(
-    page.locator(".tafsir-source-ayahs > a").first(),
+    page.locator(".tafsir-source-ayah > a:first-child").first(),
   ).toHaveAttribute("href", "/quran:1:1");
   await expect(page.locator(".commentary-book-switcher summary")).toBeVisible();
 });
@@ -216,6 +284,7 @@ for (const width of [390, 1440]) {
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
     const next = page.locator('[data-passage-url$="quran:2:144"]');
     await expect(next).toBeAttached();
+    await expect(next.locator(".tafsir-source-ayah .quran-corpus-word").first()).toBeAttached();
     await expect(next.locator(".quran-surah-heading")).toHaveCount(0);
     await expect(passage.locator(".chapter-heading-block")).toHaveCount(1);
     await expect(passage.locator('[data-reading-level="3"] h3')).toContainText("2.10.1");
@@ -232,7 +301,7 @@ for (const width of [390, 1440]) {
 
 test("Tafsir script changes load the selected typeface and display one verse ending", async ({ page }) => {
   await page.goto("/quran/tafsir/mokhtasar/quran:2:143", { waitUntil: "networkidle" });
-  const ayah = page.locator(".tafsir-source-ayahs a").first();
+  const ayah = page.locator(".tafsir-source-ayah").first();
   const selector = page.locator('select:has(option[value="body_indopak"])').first();
   for (const [script, font, marker] of [
     ["body_indopak", "QuranIndoPak", "۝١٤٣"],

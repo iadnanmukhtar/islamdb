@@ -1,3 +1,4 @@
+import { AyahRecitations } from "./ayah-recitations";
 import { NotFound } from "../../shared/not-found";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource, segmentLoader } from "../admin/reader-refresh";
@@ -224,6 +225,7 @@ function StudyPassage(p: {
                 references={(range ? focusRows : d.source).map(row => row.num)} separateTriggers hero/>,
             }}/>
           <Show when={!range}>
+            <AyahRecitations reference={first.num} chapter={d.chapter.title_en} stop={audio.stop}/>
             <AyahStudy refNum={first.num} arabic={first.body_ar_alt || first.body} work={p.alias} versePrefix={d.prefix} related />
           </Show>
         </AyahHero>
@@ -454,7 +456,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
     Number(p.initial.focusHeading.id),
   );
   const [bar, setBar] = createSignal<HTMLElement>(),
-    [failure, setFailure] = createSignal<"previous" | "next">(),
+    [failure, setFailure] = createSignal(false),
     [busy, setBusy] = createSignal(false);
   let main!: HTMLElement,
     disposed = false;
@@ -560,27 +562,17 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
   function locationSearch() {
     return p.initial.path === current().path ? query : "";
   }
-  async function extend(direction: "previous" | "next") {
-    const url =
-      direction === "next" ? pages().at(-1)?.nextUrl : pages()[0].previousUrl;
+  async function extend() {
+    const url = pages().at(-1)?.nextUrl;
     if (!url || busy() || pages().some((page) => page.path === url)) return;
     setBusy(true);
-    setFailure(undefined);
+    setFailure(false);
     try {
       const page = await loadSegment(url);
       if (disposed) return;
-      const anchor = main.querySelector(".quran-study-passage"),
-        before = anchor?.getBoundingClientRect().top;
-      setPages(
-        direction === "previous" ? [page, ...pages()] : [...pages(), page],
-      );
-      if (direction === "previous" && before != null && anchor)
-        window.scrollBy({
-          top: anchor.getBoundingClientRect().top - before,
-          behavior: "instant",
-        });
+      setPages((pages) => [...pages, page]);
     } catch {
-      if (!disposed) setFailure(direction);
+      if (!disposed) setFailure(true);
     } finally {
       if (!disposed) setBusy(false);
     }
@@ -634,13 +626,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
         scrollY > lastY &&
         nodes.at(-1)!.getBoundingClientRect().bottom < innerHeight + 280
       )
-        void extend("next");
-      if (
-        !failure() &&
-        scrollY < lastY &&
-        nodes[0].getBoundingClientRect().top > -250
-      )
-        void extend("previous");
+        void extend();
       lastY = scrollY;
     }
     const update = () => {
@@ -648,12 +634,11 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
     };
     const wheel = (e: WheelEvent) => {
       if (failure()) return;
-      if (e.deltaY < 0 && scrollY < 5) void extend("previous");
       if (
         e.deltaY > 0 &&
         main.getBoundingClientRect().bottom < innerHeight + 100
       )
-        void extend("next");
+        void extend();
     };
     const arrivalFrame = requestAnimationFrame(() => {
       if (pendingHeroPath !== p.initial.path) return;
@@ -728,11 +713,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
             <p role="status">Loading passage…</p>
           </Show>
           <Show when={failure()}>
-            {(direction) => (
-              <button onClick={() => extend(direction())}>
-                Retry loading passage
-              </button>
-            )}
+            <button onClick={extend}>Retry loading passage</button>
           </Show>
           <nav aria-label="Adjacent passages" class="tafsir-adjacent">
             <Show when={current().previous}>

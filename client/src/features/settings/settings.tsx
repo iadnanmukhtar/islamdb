@@ -36,7 +36,7 @@ const groups = [
         "Quran script",
         "Script used in the reader",
         "quran reading mushaf font typeface",
-        "Uthmani Indo-Pak Warsh Al-Ikhlas 112:1",
+        "Uthmani Indo-Pak Warsh al-Ikhlas 112:1",
       ],
       [
         "audio",
@@ -431,7 +431,7 @@ export function Settings() {
                                           : "Sign in to choose your Quran script."}
                                       </p>
                                       <fieldset disabled={locked()}>
-                                        <legend>Al-Ikhlas 112:1</legend>
+                                        <legend>al-Ikhlas 112:1</legend>
                                         <div class="settings-script-grid">
                                           <For each={scripts}>
                                             {([id, name, sample]) => (

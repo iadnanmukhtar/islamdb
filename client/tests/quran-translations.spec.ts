@@ -8,6 +8,7 @@ for (const width of [390, 1280]) {
   test("compare Quran 6:82 from Study at " + width, async ({page}) => {
     await page.setViewportSize({width, height:850});
     await page.goto("/quran:6:82");
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
     await page.locator(".quran-study-hero").getByLabel("View translations").click();
     await page.getByRole("dialog").getByLabel("Open full page").click();
     const reader = page.locator(".quran-translations");

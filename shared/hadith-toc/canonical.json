@@ -13,7 +13,7 @@
 {"id": "trials", "title": "الْفِتَنُ وَأَشْرَاطُ السَّاعَةِ", "parent": "last", "title_en": "Tribulations and signs of the Hour"},
 {"id": "rising", "title": "الْبَعْثُ وَالْحَشْرُ وَالْحِسَابُ", "parent": "last", "title_en": "Resurrection, gathering and judgment"},
 {"id": "intercession", "title": "الشَّفَاعَةُ", "parent": "rising", "title_en": "Intercession"},
-{"id": "basin", "title": "الْكَوْثَرُ وَالْحَوْضُ", "parent": "rising", "title_en": "Al-Kawthar and the Basin"},
+{"id": "basin", "title": "الْكَوْثَرُ وَالْحَوْضُ", "parent": "rising", "title_en": "al-Kawthar and the Basin"},
 {"id": "garden", "title": "الْجَنَّةُ", "parent": "last", "title_en": "Paradise"},
 {"id": "fire", "title": "النَّارُ", "parent": "last", "title_en": "Hellfire"},
 {"id": "decree", "title": "الْإِيمَانُ بِالْقَدَرِ خَيْرِهِ وَشَرِّهِ", "parent": null, "title_en": "Belief in divine decree"},

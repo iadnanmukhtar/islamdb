@@ -1,3 +1,4 @@
+import { reflectionSource } from "./reflectionContent.js";
 import {reflectionTables as sourceTables, scopeWhere, type ActivityId, type FeedScope, type FeedParameters, type Member, type CommunityQuery, type VoteTarget} from "./activityFeed.js";
 import communityName from "./CommunityName.js";
 import createError from "http-errors";
@@ -90,9 +91,10 @@ async function feed(q: CommunityQuery, {scope,user,author,limit,selection,hidden
     filter += ' AND '+communityVisibility.predicate("'"+source+"_like'",'v.id',"CONVERT(v.user_uid USING utf8mb4) COLLATE utf8mb4_bin",user?.uid,params);
     if(hiddenOnly)filter += ' AND '+communityVisibility.hiddenPredicate("'"+source+"_like'",'v.id');
     if (selection) { filter += " AND v.id IN (?)"; params.push(selection[source+"_like"]); }
-    const rows=await q(`SELECT v.id,v.commentId,v.user_uid,c.text,${source==='blog_comments'?'c.post_slug':'c.ref_num,c.hadithId,c.type'},l.created_at,a.handle,a.name, a.custom_name${source==='hadiths_comments' ? ',ci.url AS source_url' : ''}
+    const metadata = reflectionSource(source);
+    const rows=await q(`SELECT v.id,v.commentId,v.user_uid,c.text,${source==='blog_comments'?'c.post_slug':'c.ref_num,c.hadithId,c.type'},l.created_at,a.handle,a.name, a.custom_name${metadata.fields}
       FROM ${source}_votes v JOIN ${source} c ON c.id=v.commentId
-      ${source==='hadiths_comments' ? "LEFT JOIN content_items ci ON c.type='content' AND ci.id=c.hadithId" : ''}
+      ${metadata.join}
       LEFT JOIN community_authors a ON a.uid=CONVERT(v.user_uid USING utf8mb4) COLLATE utf8mb4_bin
       LEFT JOIN community_likes l ON l.source=? AND l.target_id=v.commentId AND l.user_uid=CONVERT(v.user_uid USING utf8mb4) COLLATE utf8mb4_bin
       WHERE v.direction='up' AND COALESCE(c.deleted,0)=0 AND v.user_uid IS NOT NULL AND v.user_uid<>'' ${filter}
