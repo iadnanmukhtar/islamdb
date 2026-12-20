@@ -1,3 +1,5 @@
+import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
+import {dictionaryPath} from "../../../shared/dictionary-key.js";
 import * as search from "../search/catalogSuggestions.js";
 import * as cheerioModule from "cheerio";
 import { editionPart } from "./scriptText.js";
@@ -13,6 +15,31 @@ import { quranSubdivisions } from "./quranSubdivisions.js";
 import { HttpError, integer, list, pageOf, required, rows, settings } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 import type { Request } from "express";
+
+const corpusFrom=" FROM quran_corpus_words w LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=w.id ";
+function corpusLinks<T extends {items:Record<string,any>[]}>(page:T){
+ for(const item of page.items)if(item.dictionary_word)item.dictionary_url=dictionaryPath(item.dictionary_word);
+ return page;
+}
+const verseFields = `d.id,c.id commentaryId,d.num ref,d.num,COALESCE(NULLIF(d.body_ar_alt,''),d.body) body,
+  d.body_indopak,d.body_warsh,d.body_en,c.text,c.text_en,c.text_ur`;
+const translationJoin = `LEFT JOIN hadiths_commentary c ON c.id=(
+  SELECT t.id FROM hadiths_commentary t WHERE t.bookId=? AND t.surah=d.h1
+  AND t.ayahFrom<=d.numInChapter AND t.ayahTo>=d.numInChapter ORDER BY t.ayahFrom,t.passageNum,t.id LIMIT 1)`;
+
+export async function dictionaryVerses(refs: string[], alias: string):Promise<Record<string,any>[]> {
+  if (!refs.length) return [];
+  const preferred = await book(alias, "trans").catch(error => {
+    if (error instanceof HttpError && error.status === 404) return undefined;
+    throw error;
+  });
+  const work = preferred?.lang === "en" ? preferred : await book("en-khattab", "trans");
+  const verses = await rows(`SELECT ${verseFields}
+    FROM hadiths d ${translationJoin}
+    WHERE d.bookId=0 AND d.num IN (${refs.map(() => "?").join(",")})
+    ORDER BY d.h1,d.numInChapter`, [work.id, ...refs]);
+  return verses.map(v => ({ ...v, body:dictionaryVerseBody(v.ref,v.body), text_en: v.text_en?.trim() || v.body_en }));
+}
 
 export async function quranResource(req: Request) {
   const [resource, ...parts] = req.path.split("/").filter(Boolean);
@@ -69,10 +96,10 @@ export async function quranResource(req: Request) {
       const surah = integer(parts[0], 1, 114);
       const first = integer(parts[1], 0, 286);
       const last = integer(parts[2], first, 286);
-      return {items: await rows(
-        "SELECT ayah,word,text,meaning_en FROM quran_corpus_words WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah,word,id",
+      return corpusLinks({items: await rows(
+        "SELECT ayah,word,text,meaning_en,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah,word,id",
         [surah,first,last],
-      )};
+      )});
     }
     case "corpus-chapter":
     case "corpus": {
@@ -93,12 +120,12 @@ export async function quranResource(req: Request) {
         first = Number(h.start.split(":")[1]);
         last = Number(h.end.split(":")[1]);
       }
-      return list(
-        `SELECT id,surah,ayah,word,text,simple_text,meaning_en,lemma,root,stem,pos FROM quran_corpus_words
+      return corpusLinks(await list(
+        `SELECT id,surah,ayah,word,text,simple_text,meaning_en,lemma,root,stem,pos,dictionary_word${corpusFrom}
         WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah,word,id`,
         [chapter, first, last],
         page,
-      );
+      ));
     }
     case "page-for-ref": {
       if (parts.length !== 2) break;
@@ -122,7 +149,7 @@ export async function quranResource(req: Request) {
     case "ayah-study": {
       if(parts.length!==3)break;
       const surah=integer(parts[0],1,114), ayah=integer(parts[1],0,286), kind=parts[2];
-      if(kind==="words") return list("SELECT word,text,meaning_en,root,lemma FROM quran_corpus_words WHERE surah=? AND ayah=? ORDER BY word,id",[surah,ayah],page);
+      if(kind==="words") return corpusLinks(await list("SELECT word,text,meaning_en,root,lemma,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah=? ORDER BY word,id",[surah,ayah],page));
       const ref=surah+":"+ayah;
       if(kind==="counts") return required((await rows(`
         SELECT (SELECT COUNT(*) FROM hadiths_sim s WHERE s.hadithId1=h.id AND s.similarity_source='qul_similar_ayah') AS similar,
@@ -131,11 +158,6 @@ export async function quranResource(req: Request) {
         FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref]))[0]);
       if (kind === "similar" || kind === "phrase-groups") {
         const work = await book(String(req.query.work || "en-khattab"), "trans");
-        const verseFields = `d.id,c.id commentaryId,d.num ref,d.num,COALESCE(NULLIF(d.body_ar_alt,''),d.body) body,
-          d.body_indopak,d.body_warsh,d.body_en,c.text,c.text_en,c.text_ur`;
-        const translationJoin = `LEFT JOIN hadiths_commentary c ON c.id=(
-          SELECT t.id FROM hadiths_commentary t WHERE t.bookId=? AND t.surah=d.h1
-          AND t.ayahFrom<=d.numInChapter AND t.ayahTo>=d.numInChapter ORDER BY t.ayahFrom,t.passageNum,t.id LIMIT 1)`;
         if (kind === "similar")
           return list(`SELECT ${verseFields},s.matched_words_count,s.coverage,s.similarity_score
             FROM hadiths h JOIN books b ON h.bookId=b.id JOIN hadiths_sim s ON s.hadithId1=h.id

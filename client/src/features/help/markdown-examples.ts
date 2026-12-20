@@ -11,6 +11,7 @@ export interface FormatTopic {
 export const formatTopics: FormatTopic[] = [
   {name:"Text styles", examples:[
     {name:"Bold, italic and prophetic speech", source:"**Key term** · _Book title_ · *Prophetic speech*"},
+    {name:"Text color", source:"{**Important**}{blue}\n{الصبر}{#ff0000}", hint:"Use {text}{color} on one line with a CSS color name or a three- or six-digit RGB hex code. Colors stay the same in light and dark themes. Inline formatting works inside the first pair of braces."},
     {name:"Highlight and combine styles", source:"==Passage== and ==**key passage**=="},
     {name:"Underline and Arabic overline", source:"__English__ · __النَّصُّ العَرَبِيُّ__", hint:"The same markers underline English and place a line above Arabic letters. You can also use <u>…</u>."},
     {name:"Strikethrough", source:"~~Earlier wording~~ Revised wording"},

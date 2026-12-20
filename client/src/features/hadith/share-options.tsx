@@ -1,10 +1,9 @@
+import { containDialogArrowKey, dismissDialogBackdrop } from "../reader/dialog-events";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { For, Show, createSignal, onMount } from "solid-js";
 import { Icon } from "../../shared/icon";
 import {
   ShareComposer,
-  containShareArrowKey,
-  dismissShareBackdrop,
   type ShareDraft,
 } from "./share-composer";
 
@@ -100,9 +99,9 @@ export function ShareOptions(p: {
       <dialog
         ref={dialog}
         class="ui-dialog hadith-share-options"
-        on:keydown={containShareArrowKey}
+        on:keydown={containDialogArrowKey}
         aria-label="Share"
-        onClick={dismissShareBackdrop}
+        onClick={dismissDialogBackdrop}
         onClose={() => {
           if (!composing()) p.close();
         }}

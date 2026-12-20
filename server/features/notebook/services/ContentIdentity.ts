@@ -1,8 +1,9 @@
+import { installTextColor } from "../../../../shared/markdown-color.js";
 import markdownIt from "markdown-it";
 import * as cheerioModule from "cheerio";
 import runtime from "../../../runtime.js";
 
-const markdown = new markdownIt({ html: true });
+const markdown = new markdownIt({ html: true }).use(installTextColor);
 const { load } = cheerioModule;
 
 function plain(value: unknown) {

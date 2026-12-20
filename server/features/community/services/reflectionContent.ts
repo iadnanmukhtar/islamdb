@@ -1,9 +1,10 @@
+import { installTextColor } from "../../../../shared/markdown-color.js";
 import type { RowDataPacket } from "mysql2";
 import * as cheerioModule from "cheerio";
 import markdownIt from "markdown-it";
 
 const { load } = cheerioModule;
-const md = markdownIt({ html: false, linkify: true, breaks: true });
+const md = markdownIt({ html: false, linkify: true, breaks: true }).use(installTextColor);
 
 export function excerpt(text: string) { return load(md.render(text || ''), null, false).text().trim().replace(/\s+/g, ' ').slice(0, 280); }
 export function sourceUrl(row: Omit<RowDataPacket,"constructor">, source: string) {

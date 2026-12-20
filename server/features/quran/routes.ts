@@ -1,3 +1,5 @@
+import { dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key.js";
+import { dictionary, dictionarySamples } from "./dictionary.js";
 import { catalogResponseVersion } from "../search/catalogSuggestions.js";
 import { scriptPassage, scriptRefs, scriptSlug } from "./scriptText.js";
 import tafsirModule from "./services/Tafsir.js";
@@ -8,10 +10,27 @@ import { HttpError, integer, pageOf, rows } from "../../db.js";
 import { initialize, initializeDomain } from "../study/studyGateway.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import { mushaf, mushafCacheEntry, passage } from "./passages.js";
-import { quranResource } from "./quran.js";
+import { dictionaryVerses, quranResource } from "./quran.js";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 
 export const quranRoutes = Router();
+quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], async (req, res) => {
+  const offset = req.query.offset === undefined ? 0 : integer(String(req.query.offset), 0, 100000);
+  res.json(await dictionary(String(req.params.word || req.query.q || ""), !!req.params.word,
+    req.query.match === "contains", offset));
+});
+
+quranRoutes.get("/reader/quran/dictionary/:word/verses", async (req, res) => {
+  const offset = integer(String(req.query.offset ?? 0), 0, 6236);
+  const {page,positions,nextOffset,referenceLabel}=await dictionarySamples(req.params.word, offset);
+  const verses = await dictionaryVerses(page, String(req.query.work || "en-khattab"));
+  res.json({ items: verses.map(v=>{
+    const highlights = positions.get(v.ref);
+    // Warsh omits هو at 57:24 and reads وأن instead of أو أن at 40:26. Use the corpus reading when that word is requested.
+    if ((v.ref === "57:24" && highlights?.[9]) || (v.ref === "40:26" && highlights?.[12])) v.body_warsh = null;
+    return {...v, highlights, referenceLabel:referenceLabel(v.ref)};
+  }), nextOffset });
+});
 
 quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (req, res) => {
   const tafsir = tafsirModule;
@@ -23,7 +42,7 @@ quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (r
     const fields = ["alias", "slug", "lang", "languages", "shortName_en", "name_en", "name", "author_en", "author", "death", "published_year", "publisher", "ordinal", "size"];
     return books.map((book: Record<string, unknown>) =>
       Object.fromEntries(fields.map(field => [field, book[field]])));
-  });
+  }, collection === "tafsirs" ? dictionaryRevision : undefined);
 });
 quranRoutes.get("/reader/quran/drawer", initializeDomain, (_req,res) => sendCachedReader(res, ["quran", "/drawer"], quranNavigationRail.data));
 quranRoutes.get("/reader/quran/drawer/:slug", initializeDomain, async (req, res) => {
@@ -34,7 +53,7 @@ quranRoutes.get("/reader/quran/drawer/:slug", initializeDomain, async (req, res)
 });
 quranRoutes.get("/reader/quran/navigate", initializeDomain, quranNavigationRail.navigate);
 quranRoutes.get("/reader/quran/page-data/:page", async (req, res) => {
-  await sendCachedReader(res, ...mushafCacheEntry(req.params.page));
+  await sendCachedReader(res, ...mushafCacheEntry(req.params.page), dictionaryRevision);
 });
 quranRoutes.get("/reader/quran/page-batch/:pages", async (req, res) => {
   const pages = req.params.pages.split(",");
@@ -68,9 +87,10 @@ quranRoutes.use("/reader/quran", async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD")
     throw new HttpError(405, "Read-only resource");
   pageOf(req.query);
+  const revision = dictionaryResource("/reader/quran" + req.path) ? dictionaryRevision : undefined;
   if (/^\/(study-outline|study-words|page-outlines|page-for-ref|contents|navigation)(?:\/|$)/.test(req.path)) {
     await sendCachedReader(res, ["quran", req.path], () => quranResource(req),
-      req.path === "/contents" ? "surah-introduction-titles-v1" : undefined);
+      req.path === "/contents" ? "surah-introduction-titles-v1" : revision);
   } else {
     const [kind, name, part] = req.path.slice(1).split("/");
     const build = () => quranResource(req);
@@ -97,6 +117,6 @@ quranRoutes.use("/reader/quran", async (req, res) => {
       return sendPublic(res, {script: data[0].script, ayahsByRef: select(data.map(row => row.ayahsByRef)),
         wordsByAyah: select(data.map(row => row.wordsByAyah))});
     }
-    await sendCachedReader(res, ["quran-lookup", req.path, req.query], build);
+    await sendCachedReader(res, ["quran-lookup", req.path, req.query], build, revision);
   }
 });

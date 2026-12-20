@@ -1,3 +1,4 @@
+import { installTextColor } from "../../../shared/markdown-color.js";
 import MarkdownIt from "markdown-it";
 import footnotes from "markdown-it-footnote";
 import { inlineArabicHtml, installInlineArabic } from "../../../shared/markdown-inline-arabic.js";
@@ -8,6 +9,7 @@ import type { EpubEntry, EpubParent, EpubPassage, EpubSources } from "./epub-sou
 
 const markdown = new MarkdownIt({xhtmlOut: true}).use(footnotes);
 installInlineArabic(markdown);
+installTextColor(markdown);
 installHistoryMarkdown(markdown, {inline:false});
 // Preserve quotation scope across inline emphasis and links without wrapping markup itself.
 markdown.renderer.rules.text = (tokens, i, _options, env) => {

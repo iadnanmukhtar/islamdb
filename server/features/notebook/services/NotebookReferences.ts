@@ -1,3 +1,4 @@
+import { installTextColor } from "../../../../shared/markdown-color.js";
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script.js";
 interface Edit { start: number; end: number; text: string }
 import createError from "http-errors";
@@ -11,7 +12,7 @@ import runtime from "../../../runtime.js";
 import { Item } from "../../library/services/Model.js";
 const { load } = cheerioModule;
 const REF = /^(?:quran:(?:\d{1,3}|[a-z][a-z0-9_-]*):\d{1,3}(?:-\d{1,3})?|[a-z][a-z0-9_-]*:\d+[a-z]?)$/i;
-const sourceMarkdown = new (markdownIt)({ html: false, breaks: true });
+const sourceMarkdown = new (markdownIt)({ html: false, breaks: true }).use(installTextColor);
 function reference(value: unknown) {
   const ref = typeof value === 'string' ? value.toLowerCase() : '';
   if (!REF.test(ref)) throw createError(400, 'Use an exact reference such as bukhari:100 or quran:2:255.');

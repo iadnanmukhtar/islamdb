@@ -1,3 +1,4 @@
+import { dismissDialogBackdrop } from "../reader/dialog-events";
 import { readerApiPath } from "../../shared/api-path";
 import { writePublishedContent } from "../admin/published-content-write";
 import { PublishingMarkdown, type MarkdownControls } from "../../shared/publishing-markdown";
@@ -22,25 +23,6 @@ export type ShareDraft = {
   image?: Blob;
   description?: string;
 };
-
-export function containShareArrowKey(event: KeyboardEvent) {
-  if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key))
-    event.stopPropagation();
-}
-
-export function dismissShareBackdrop(
-  event: MouseEvent & { currentTarget: HTMLDialogElement },
-) {
-  if (event.target !== event.currentTarget) return;
-  const box = event.currentTarget.getBoundingClientRect();
-  if (
-    event.clientX < box.left ||
-    event.clientX > box.right ||
-    event.clientY < box.top ||
-    event.clientY > box.bottom
-  )
-    event.currentTarget.close();
-}
 
 let lastCaption: { url: string; uid?: string; value: string } | undefined;
 
@@ -158,7 +140,7 @@ export function ShareComposer(p: { draft: ShareDraft; close: () => void }) {
       aria-label="Share a Community post"
       onClose={p.close}
       onClick={(e) => {
-        if (!busy()) dismissShareBackdrop(e);
+        if (!busy()) dismissDialogBackdrop(e);
       }}
       onCancel={(e) => {
         if (busy()) e.preventDefault();

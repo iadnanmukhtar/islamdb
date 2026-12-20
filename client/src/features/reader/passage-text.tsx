@@ -1,3 +1,4 @@
+import { installTextColor, textColorStyles } from "../../../../shared/markdown-color.js";
 import { installInlineArabic } from "../../../../shared/markdown-inline-arabic";
 import { configureFootnotes } from "../../shared/markdown-footnotes";
 import MarkdownIt from "markdown-it";
@@ -8,7 +9,7 @@ import footnote from "markdown-it-footnote";
 import { Show } from "solid-js";
 import { FormattedBody } from "../../shared/formatted-body";
 import { Markdown } from "../../shared/text";
-const md = new MarkdownIt({ breaks: true, html: false }).use(footnote).use(installInlineArabic);
+const md = new MarkdownIt({ breaks: true, html: false }).use(footnote).use(installInlineArabic).use(installTextColor);
 installHistoryMarkdown(md);
 installHistoryVideoPreview(md);
 const rules = md.renderer.rules;
@@ -19,13 +20,14 @@ for (const type of ["em_open", "em_close"] as const) {
   };
 }
 configureFootnotes(md);
-const translationMarkdown = new MarkdownIt({ html: true, breaks: true }).use(footnote).use(installInlineArabic);
+const translationMarkdown = new MarkdownIt({ html: true, breaks: true }).use(footnote).use(installInlineArabic).use(installTextColor);
 configureFootnotes(translationMarkdown);
 // Split the inline reading text from its endnotes while keeping paired marker IDs.
 export function passageFragments(body: string, notes: string, prefix: string) {
   const markup = sanitize(translationMarkdown.render([body, notes].filter(Boolean).join("\n\n"), {prefix}), {
     allowedTags: [...sanitize.defaults.allowedTags, "sup", "sub", "mark"],
-    allowedAttributes: { "*": ["lang", "dir", "class", "id"], a: ["href", "title", "aria-label"], li: ["value"], ol: ["start"] },
+    allowedStyles: textColorStyles,
+    allowedAttributes: { span: ["style"], "*": ["lang", "dir", "class", "id"], a: ["href", "title", "aria-label"], li: ["value"], ol: ["start"] },
   });
   const boundary = markup.indexOf('<hr class="footnotes-sep"');
   return { body: boundary < 0 ? markup : markup.slice(0, boundary),

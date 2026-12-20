@@ -152,3 +152,25 @@ test("books, authored introductions, tafsir headings and Community articles reop
   await expect(page).toHaveURL(/\/adab\/introduction\/1$/);
   await expect(page.getByRole("button",{name:"Bookmark this introduction"}).first()).toHaveAttribute("aria-pressed","true");
 });
+
+test("Quran navigation follows the current Mushaf bookmark", async ({ page }) => {
+  const settings = await account(page, { bookmarks: { mushafPage: 42 } });
+  await page.goto("/quran");
+  const open = page.getByRole("button", { name: "Navigate Quran" });
+  const close = page.getByRole("button", { name: "Close Quran navigation" });
+  const link = page.getByRole("link", { name: /Go to bookmark/ });
+  await open.click();
+  await expect(link).toHaveAttribute("href", "/quran/page/42");
+  await close.click();
+  settings().bookmarks.mushafPage = null;
+  const response = page.waitForResponse("**/api/v1/user-settings");
+  await open.click();
+  await response;
+  await expect(link).toHaveCount(0);
+  await close.click();
+  settings().bookmarks.mushafPage = 7;
+  await open.click();
+  await expect(link).toContainText("Page 7");
+  await link.click();
+  await expect(page).toHaveURL("/quran/page/7");
+});

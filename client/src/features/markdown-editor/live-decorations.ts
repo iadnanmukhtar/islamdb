@@ -442,6 +442,7 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
         strong: raw.startsWith("__") ? "u" : "strong",
         em: "em",
         highlight: "mark",
+        textColor: "span",
         del: "s",
         codespan: hasInlineArabic(t.text || "") ? "span" : "code",
         superscript: "sup",
@@ -478,8 +479,9 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
             : href
               ? "notebook-live-link"
               : "";
+      const colorStyle = t.type === "textColor" ? {attributes: {style: "color:" + t.color}} : {};
       const decorations = [
-        Decoration.mark({ tagName: href ? "a" : tag, class: cls,
+        Decoration.mark({ ...colorStyle, tagName: href ? "a" : tag, class: cls,
           ...(href && {attributes: {href, title: (t.title ? t.title + " · " : "") + "⌘/Ctrl-click to follow link",
             ...(noteLink && {"data-notebook-wiki": t.target})}}),
         }).range(start, end),
@@ -507,7 +509,7 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
         to,
         decorations,
         active: [
-          Decoration.mark({ tagName: tag, class: cls }).range(from, to),
+          Decoration.mark({ ...colorStyle, tagName: tag, class: cls }).range(from, to),
           ...decorations.filter(
             (d) =>
               d.value.spec.class === "notebook-live-overline" ||

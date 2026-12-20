@@ -1,0 +1,222 @@
+import { logFailure } from "../../logFailure.js";
+import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
+import {
+  dictionaryKey,
+  dictionaryPath,
+} from "../../../shared/dictionary-key.js";
+import {
+  dictionaryCatalog,
+  dictionaryDetail,
+  type WordDetail,
+} from "../quran/dictionary.js";
+import { maxSearchResults, normalize, snippet } from "./searchService.js";
+
+function terms(value: string): string[] {
+  return normalize(value).match(/[\p{L}\p{N}]+/gu) ?? [];
+}
+
+// A quoted phrase must stay within a single field, even between two glosses.
+function searchableFields(fields: string[]) {
+  return " " + fields.map((s) => terms(s).join(" ")).join(" | ") + " ";
+}
+
+// Start the scan at a letter instead of matching a space at every word.
+// The needle includes the trailing space. Check the leading boundary here.
+function containsTerm(text: string, needle: string) {
+  for (let i = text.indexOf(needle); i !== -1; i = text.indexOf(needle, i + 1))
+    if (text[i - 1] === " ") return true;
+  return false;
+}
+
+export function dictionaryDocument(item: WordDetail) {
+  const parts = dictionaryCommentary(item);
+  const details = [
+    ...parts.contexts.map((q) =>
+      [q.phrase, q.text, q.attribution].filter(Boolean).join(" "),
+    ),
+    ...parts.linguistic,
+    ...parts.quranic,
+    item.morphology,
+    ...parts.commentary,
+    ...parts.scholars.map((q) =>
+      [q.text, q.attribution].filter(Boolean).join(" "),
+    ),
+    ...parts.benefits,
+    ...(item.statistics ?? []),
+  ].filter((s): s is string => !!s);
+  const english = [
+    ...new Set([item.gloss, ...(item.glosses ?? [])].filter(Boolean)),
+  ];
+  return {
+    word: item.word,
+    headword: item.headword,
+    root: item.root,
+    english,
+    arabic: item.arabic ? [item.arabic, ...details] : details,
+    glosses: english.map((value) => value.toLowerCase()),
+    primary: searchableFields([
+      item.word,
+      item.headword,
+      item.root,
+      ...english,
+      item.arabic || "",
+    ]),
+    details: searchableFields(details),
+  };
+}
+type WordDocument = ReturnType<typeof dictionaryDocument>;
+
+// Reuse the local import checkpoints. Only the newly published word files
+// need reading when the bulk importer advances.
+let documents = new Map<string, WordDocument>();
+type Catalog = Awaited<ReturnType<typeof dictionaryCatalog>>;
+let snapshot: Catalog | undefined;
+const alphabet = new Intl.Collator("ar");
+let updating: Promise<void> | undefined;
+async function refresh() {
+  const latest = await dictionaryCatalog();
+  const { catalog, imported } = latest;
+  if (snapshot?.catalog === catalog) return;
+  const next = new Map<string, WordDocument>();
+  const pending = [];
+  for (const item of catalog.values()) {
+    const prev = documents.get(item.word);
+    if (prev && snapshot?.imported.has(item.word) === imported.has(item.word))
+      next.set(item.word, prev);
+    else if (imported.has(item.word)) pending.push(item);
+    else next.set(item.word, dictionaryDocument(item));
+  }
+  for (let i = 0; i < pending.length; i += 48) {
+    const batch = await Promise.all(
+      pending.slice(i, i + 48).map(dictionaryDetail),
+    );
+    for (const item of batch) next.set(item.word, dictionaryDocument(item));
+  }
+  // Stable alphabetical ties only need sorting once per import checkpoint.
+  documents = new Map([...next].sort(([a], [b]) => alphabet.compare(a, b)));
+  snapshot = latest;
+}
+
+export function dictionaryQuery(query: string, resolve?: Catalog["resolve"]) {
+  const literal = query.replaceAll('"', "");
+  const word = literal.length <= 100 && resolve?.(literal)?.word;
+  if (!word) return query;
+  return query.includes('"') ? '"' + word + '"' : word;
+}
+
+export function rankWordDocuments(
+  input: Iterable<WordDocument>,
+  query: string,
+) {
+  const tokens = terms(query);
+  if (!tokens.length || !/\p{L}/u.test(query)) return [];
+  const literal = dictionaryKey(query.replaceAll('"', ""));
+  const phrase = tokens.join(" ") + " ";
+  const words = [...new Set(tokens)].map((t) => t + " ");
+  const quoted = query.includes('"');
+  const contains =
+    !quoted &&
+    tokens.length === 1 &&
+    literal.length >= 2 &&
+    /\p{Script=Arabic}/u.test(literal);
+  const english = /[a-z]/.test(literal);
+  const buckets: WordDocument[][] = Array.from({ length: 7 }, () => []);
+  for (const doc of input) {
+    let rank: number;
+    if (doc.word === literal) rank = 0;
+    else if (doc.root === literal || (english && doc.glosses.includes(literal)))
+      rank = 1;
+    else if (contains && doc.word.startsWith(literal)) rank = 2;
+    else if (contains && doc.word.includes(literal)) rank = 3;
+    else if (containsTerm(doc.primary, phrase)) rank = 4;
+    else if (containsTerm(doc.details, phrase)) rank = 5;
+    else if (
+      !quoted &&
+      tokens.length > 1 &&
+      words.every(
+        (w) => containsTerm(doc.primary, w) || containsTerm(doc.details, w),
+      )
+    )
+      rank = 6;
+    else continue;
+    if (buckets[rank].length < maxSearchResults) buckets[rank].push(doc);
+  }
+  return buckets.flat().slice(0, maxSearchResults);
+}
+
+export async function dictionaryResults(query: string) {
+  if (!/\p{L}/u.test(query)) return { query, words: [] };
+  await (updating ??= refresh()
+    .catch((error) => {
+      // Keep the last successful snapshot available during a failed import.
+      logFailure("Dictionary search refresh failed", error);
+    })
+    .finally(() => {
+      updating = undefined;
+    }));
+  const resolved = dictionaryQuery(query, snapshot?.resolve);
+  return {
+    query: resolved,
+    words: rankWordDocuments(documents.values(), resolved),
+  };
+}
+
+export function wordResult(doc: WordDocument, query: string) {
+  const url = dictionaryPath(doc.word);
+  const words = terms(query);
+  const phrase = words.join(" ") + " ";
+  function excerpt(lines: string[]) {
+    let best = "",
+      score = 0;
+    for (const line of lines) {
+      const tokens = terms(line);
+      if (
+        words.length > 1 &&
+        containsTerm(" " + tokens.join(" ") + " ", phrase)
+      )
+        return line;
+      const weight = words.filter((w) => tokens.includes(w)).length;
+      if (weight > score) {
+        best = line;
+        score = weight;
+      }
+      if (words.length === 1 && weight) break;
+    }
+    return best;
+  }
+  const literal = dictionaryKey(query.replaceAll('"', ""));
+  const en =
+    doc.english[doc.glosses.indexOf(literal)] ||
+    excerpt(doc.english) ||
+    doc.english[0] ||
+    "";
+  const definition =
+    doc.word === literal ? doc.arabic[0] : excerpt(doc.arabic) || doc.arabic[0];
+  const ar = [doc.root === literal ? doc.root : "", definition]
+    .filter(Boolean)
+    .join(" · ");
+  return {
+    id: "dictionary:" + doc.word,
+    corpus: "catalog",
+    kind: "Quran Dictionary",
+    url,
+    ayahs: [],
+    titleAr: snippet(doc.headword, query, true),
+    titleEn: snippet(en || "Quran Dictionary", query, true),
+    fragments: ar ? [{ lang: "ar", html: snippet(ar, query) }] : [],
+  };
+}
+
+// Place the first word on the first page without letting common dictionary
+// terms displace all scripture hits. Merge before pagination for stable offsets.
+export function interleaveWords<T, U>(hits: T[], words: U[]) {
+  const result: ({ hit: T } | { word: U })[] = [];
+  let i = 0;
+  for (const hit of hits) {
+    if (result.length % 10 === 0 && i < words.length)
+      result.push({ word: words[i++] });
+    result.push({ hit });
+  }
+  for (; i < words.length; i++) result.push({ word: words[i] });
+  return result;
+}

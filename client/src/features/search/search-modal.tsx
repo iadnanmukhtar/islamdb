@@ -1,3 +1,4 @@
+import { dictionaryPath, dictionarySearch } from "../quran/dictionary-data";
 import { readerHref } from "../../shared/reader-link";
 import { RecentSearches } from "./recent-searches";
 import { CountPill } from "../../shared/count-pill";
@@ -81,12 +82,31 @@ export function SearchModal(p: {
     (await json(url + "&part=" + part)).items as Row[];
   const [catalogMatches] = createResource(suggestionUrl, url => loadPart(url, "catalog"));
   const [indexMatches] = createResource(suggestionUrl, url => loadPart(url, "index"));
+  const dictionaryTerm = () => {
+    // Full-screen search selects a Mushaf page. Other scopes must include
+    // Quran text for a dictionary entry to be a valid result.
+    const filters = selected();
+    if (bookMode() || filters.some(f => f.field === "category" ||
+        (["book", "corpus"].includes(f.field) && f.value !== "quran"))) return false;
+    const sources = filters.filter(f => f.field === "b" || f.field === "tafsir");
+    if (sources.length && !sources.some(f => f.field === "b" && f.value === "quran")) return false;
+    const q = term().trim();
+    return query() && /^[\p{L}\p{M}]+$/u.test(q) ? q : false;
+  };
+  const [dictionary] = createResource(dictionaryTerm, async q => {
+    const [match] = (await dictionarySearch(q)).items;
+    return match && { label: match.headword, url: dictionaryPath(match.word),
+      lang: "ar", type: "Dictionary", metadata_en: ["Quran Dictionary", match.gloss].filter(Boolean).join(" · ") };
+  });
   const items = createMemo(() => {
-    if (!query() || catalogMatches.loading) return [];
+    if (!query()) return [];
+    const word = dictionaryTerm() && !dictionary.loading && !dictionary.error && dictionary();
+    const first: Row[] = word ? [word] : [];
+    if (catalogMatches.loading) return first;
     const catalogRows = catalogMatches.error ? [] : catalogMatches() || [];
     const indexRows = indexMatches.loading || indexMatches.error ? [] : indexMatches() || [];
     const unique = new Map<string, Row>();
-    for (const row of [...catalogRows, ...indexRows]) {
+    for (const row of [...first, ...catalogRows, ...indexRows]) {
       const href = destination(row);
       if (!unique.has(href)) unique.set(href, row);
     }

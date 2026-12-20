@@ -1,3 +1,4 @@
+import { DictionaryPage } from "../features/quran/dictionary";
 import { NotFound } from "../shared/not-found";
 import { isPublicPage, readerAlias } from "../shared/book-redirect";
 import { SearchResults } from "../features/search/search-results";
@@ -74,7 +75,7 @@ export default function Page() {
   const loc = useLocation(),
     path = () => loc.pathname;
   // Middleware handles document requests. Router navigation stays in the browser.
-  const scopedBook = createMemo(() => !isServer && /^\/quran\/[a-z][a-z0-9_-]*(?:[:/.]|$)/.test(path()) && !sharedConfig.context && path());
+  const scopedBook = createMemo(() => !isServer && !path().startsWith("/quran/dictionary") && /^\/quran\/[a-z][a-z0-9_-]*(?:[:/.]|$)/.test(path()) && !sharedConfig.context && path());
   const [bookRedirect] = createResource(scopedBook,
     async pathname => {
       const result = await json("/reader/book-redirect?path=" + encodeURIComponent(pathname)).catch(() => undefined);
@@ -95,6 +96,7 @@ export default function Page() {
       <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<CatalogRoute/>}>
         <Navigate href={"/" + loc.search}/>
       </Show>}>
+        <Match when={/^\/quran\/dictionary(?:\/[^/]+)?$/.test(path())}><DictionaryPage/></Match>
         <Match when={scopedBook() && bookRedirect()?.pathname !== path()}><PagePending /></Match>
         <Match when={bookRedirect()?.pathname === path() && bookRedirect()?.target}>
           {target => <Navigate href={target() + loc.search + loc.hash} />}

@@ -1,3 +1,4 @@
+import { dictionaryResults, interleaveWords, wordResult } from "./dictionaryResults.js";
 import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
 import communityName from "../community/services/CommunityName.js";
 import quranMushaf from "../quran/services/QuranMushaf.js";
@@ -431,14 +432,30 @@ export async function resultPage(
         Number(a.sourceId) - Number(b.sourceId),
     );
   }
-  const catalog = await catalogMatches(String(q), filters, books, commentaries);
-  const total = Math.min(maxSearchResults, catalog.length + hits.length);
+  const query = String(q);
+  const includeWords = !hadith.reference && !filters.category &&
+    catalogScope(filters, books, commentaries)("quran", "quran");
+  const [catalog, dictionary] = await Promise.all([
+    catalogMatches(query, filters, books, commentaries),
+    includeWords ? dictionaryResults(query) : { query, words: [] },
+  ]);
+  const merged = interleaveWords(hits, dictionary.words);
+  const total = Math.min(maxSearchResults, catalog.length + merged.length);
   const end = Math.min(page.offset + page.size, total);
   const prefix = catalog.slice(page.offset, end);
   const start = Math.max(0, page.offset - catalog.length);
-  const pageHits = await projectSearchHits(hits.slice(start, Math.max(0, end - catalog.length)), hadith);
+  const visible = merged.slice(start, Math.max(0, end - catalog.length));
+  const pageHits = await projectSearchHits(
+    visible.flatMap(item => "hit" in item ? [item.hit] : []), hadith,
+  );
+  // Projection can change record IDs for virtual books. Consume the hydrated
+  // rows in their original order instead of joining on the pre-projection ID.
+  const rowsInOrder = (await hydrate(pageHits, query, filters)).values();
+  const items = visible.map(item =>
+    "word" in item ? wordResult(item.word, dictionary.query) : rowsInOrder.next().value,
+  ).filter(Boolean);
   return {
-    items: [...prefix, ...(await hydrate(pageHits, String(q), filters))],
+    items: [...prefix, ...items],
     total,
     previousOffset: page.offset ? Math.max(0, Math.min(page.offset, total) - page.size) : null,
     nextOffset: end < total ? end : null,

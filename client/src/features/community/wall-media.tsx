@@ -1,3 +1,4 @@
+import { textColorStyles } from "../../../../shared/markdown-color";
 import {
   createEffect,
   createSignal,
@@ -71,7 +72,9 @@ export function wallMedia(cover: string, markup: string) {
   let previewDepth = 0;
   const rest = sanitize(markup || "", {
     allowedTags: ["p", "div", "a", "span", "strong", "small", "img"],
+    allowedStyles: textColorStyles,
     allowedAttributes: {
+      span: ["style"],
       a: ["href", "data-preview-url"],
       div: ["data-preview-url"],
       img: ["src", "alt"],

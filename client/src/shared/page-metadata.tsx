@@ -1,3 +1,4 @@
+import { installTextColor } from "../../../shared/markdown-color.js";
 import { BelowContentAd } from "./below-content-ad";
 import { isQuranPath, siteBrand } from "./site-brand";
 import { serializePage, type Entity } from "./structured-data";
@@ -8,7 +9,7 @@ import { getRequestEvent, isServer } from "solid-js/web";
 import MarkdownIt from "markdown-it";
 import sanitize from "sanitize-html";
 
-const markdown = new MarkdownIt({ html: true });
+const markdown = new MarkdownIt({ html: true }).use(installTextColor);
 export function renderedText(markup: string, onImage?: (src: string) => void) {
   return sanitize(markup.replace(/<\/(p|div|li|h[1-6])>|<br\s*\/?>/gi, " "), {
     allowedTags: [], allowedAttributes: {},

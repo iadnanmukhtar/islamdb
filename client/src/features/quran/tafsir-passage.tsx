@@ -1,3 +1,4 @@
+import { textColorStyles } from "../../../../shared/markdown-color";
 import { digits, verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { isLocalReverseTafsir } from "../../../../shared/tafsir-order";
 import { useQuranReadingKeys } from "./quran-reading-keys";
@@ -87,12 +88,13 @@ export function CommentaryBody(p: { entry: Row; lang: string }) {
   const markup = createMemo(() =>
     sanitize(p.entry["html_" + p.lang] || "", {
       allowedTags: [...sanitize.defaults.allowedTags, "img", "sup", "sub", "mark"],
+      allowedStyles: textColorStyles,
       allowedAttributes: {
         "*": ["id", "lang", "dir", "class"],
         a: ["href", "title", "aria-label", "target", "rel"],
         img: ["src", "alt", "width", "height", "loading"],
         aside: ["aria-label"],
-        span: ["aria-hidden"],
+        span: ["aria-hidden", "style"],
         li: ["value"],
         ol: ["start"],
       },

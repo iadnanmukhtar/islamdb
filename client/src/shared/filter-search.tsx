@@ -3,6 +3,7 @@ import { Icon } from "./icon";
 export function FilterSearch(p: {
   class?: string;
   inputClass?: string;
+  icon?: "funnel" | "search";
   clearLabel?: string;
   disabled?: boolean;
   mobile?: boolean;
@@ -18,7 +19,7 @@ export function FilterSearch(p: {
       classList={{ "d-lg-none": p.mobile }}
       role="search"
     >
-      <Icon name="funnel" />
+      <Icon name={p.icon ?? "funnel"} />
       <input
         ref={input}
         disabled={p.disabled}

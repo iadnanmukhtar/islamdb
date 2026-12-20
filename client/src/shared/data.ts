@@ -1,3 +1,4 @@
+import { dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key";
 import { readerCachePolicy } from "../../../shared/reader-cache-policy";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order";
 import { catalogPath } from "../features/library/collections";
@@ -312,7 +313,8 @@ async function readPage(path: string): Promise<Row> {
   const cacheable = !isServer && !readerEditMode() && sharedRead;
   const revision = cacheable ? await pageRevision().catch(() => undefined) : undefined;
   const cached = revision !== undefined ? await db.pages.get(path).catch(() => undefined) : undefined;
-  const current = cached?.readerRevision === readerRevision &&
+  const expectedRevision = dictionaryResource(path) ? readerRevision + dictionaryRevision : readerRevision;
+  const current = cached?.readerRevision === expectedRevision &&
     (cached.retention === "static" || cached.retention === "daily" && cached.day === sunnahDay());
   async function forgetCachedResponse() {
     if (!cached) return;
@@ -330,7 +332,7 @@ async function readPage(path: string): Promise<Row> {
     // so temporary responses can expire in the browser's own cache.
     const options: Pick<RequestInit, "cache" | "headers"> | undefined = current && cached.etag
       ? { cache: "no-store", headers: { "If-None-Match": cached.etag, "Cache-Control": "max-age=0" } }
-      : undefined;
+      : dictionaryResource(path) ? {cache: "no-store"} : undefined;
     response = await request(path, "GET", undefined, options);
     if (response.notModified && current && response.retention !== "lru" && !response.cache.includes("no-store")) {
       await db.transaction("rw", db.pages, db.pageEpoch, async () => {
@@ -367,7 +369,7 @@ async function readPage(path: string): Promise<Row> {
           contentPolicy: response.contentPolicy,
           retention: response.retention,
           day: path === "/sunnah" ? response.data.day : response.retention === "daily" ? sunnahDay() : undefined,
-          readerRevision,
+          readerRevision: expectedRevision,
           etag: response.etag,
           data: response.data,
           used: now,

@@ -119,3 +119,9 @@ body .community-edit-footnote > .community-footnote-body { font-size: inherit !i
   :is(.notebook-arabic, .markdown-inline-arabic, .passage-arabic) {
   vertical-align: top;
 }
+
+/* Keep the author's foreground when nested inline styles supply their own ink. */
+:is(.notebook-markdown, .content-markdown, .prose, .epub-text, .epub-note-preview, .notebook-live-editor)
+  span[style^="color:"] :is(a, .notebook-live-link, .source-prophetic-speech, mark, code, .quran-ayah) {
+  color: inherit !important;
+}

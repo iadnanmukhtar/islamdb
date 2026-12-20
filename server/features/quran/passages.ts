@@ -1,3 +1,4 @@
+import { dictionaryRevision } from "../../../shared/dictionary-key.js";
 import quranTocSubdivisions from "./services/QuranTocSubdivisions.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
@@ -14,7 +15,7 @@ export function mushafCacheEntry(number: string): [unknown[], () => ReturnType<t
   return [["mushaf", Number(number)], () => buildMushaf(number)];
 }
 export async function mushaf(number: string) {
-  return cachedReader(...mushafCacheEntry(number));
+  return cachedReader(...mushafCacheEntry(number), dictionaryRevision);
 }
 async function buildMushaf(number: string) {
   const lines = await rows(
@@ -23,8 +24,9 @@ async function buildMushaf(number: string) {
   );
   required(lines[0]);
   const words = await rows(
-    `SELECT w.*,v.id verseId,c.text,c.text_alt,c.meaning_en,c.lemma,c.root FROM quran_mushaf_pages l JOIN quran_mushaf_words w
+    `SELECT w.*,v.id verseId,c.text,c.text_alt,c.meaning_en,c.lemma,c.root,d.dictionary_word FROM quran_mushaf_pages l JOIN quran_mushaf_words w
     ON w.global_word_id BETWEEN l.first_word_id AND l.last_word_id LEFT JOIN quran_corpus_words c ON c.id=w.corpus_word_id
+    LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=c.id
     LEFT JOIN books qb ON qb.alias='quran' LEFT JOIN hadiths v ON v.bookId=qb.id AND v.num=CONCAT(w.surah,':',w.ayah)
     WHERE l.page_number=? ORDER BY w.global_word_id`,
     [number],

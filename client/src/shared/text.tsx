@@ -1,3 +1,5 @@
+import { markedColor } from "./marked-color";
+import { textColorStyles } from "../../../shared/markdown-color";
 import { readerHref } from "./reader-link";
 import { communityMediaUrl } from "./api-path";
 import { hasInlineArabic, inlineArabicHtml } from "../../../shared/markdown-inline-arabic";
@@ -46,6 +48,7 @@ export function html(value: string, article = false, privateNote = false, underT
       "details",
       "summary",
     ],
+    ...(!article && {allowedStyles: textColorStyles}),
     ...(article && {
       allowedStyles: {"*": {
         color: [/^(?:#[\da-f]{3,8}|[a-z]+|rgba?\([\d.,%\s]+\))$/i],
@@ -92,7 +95,7 @@ export function html(value: string, article = false, privateNote = false, underT
     },
     allowedAttributes: {
       ...(!article && {
-        span: [{name: "class", values: ["markdown-inline-arabic"]}],
+        span: ["style", {name: "class", values: ["markdown-inline-arabic"]}],
         em: [{ name: "class", values: ["source-prophetic-speech"] }],
         i: [{ name: "class", values: ["source-italic"] }],
       }),
@@ -111,6 +114,7 @@ export function html(value: string, article = false, privateNote = false, underT
 }
 // Match the emphasis convention used by Community and notebook Markdown.
 export const sourceMarkdown = new Marked({
+  extensions: [markedColor],
   renderer: {
     codespan({text}) {
       return hasInlineArabic(text) ? inlineArabicHtml(text, escapeHtml) : false;

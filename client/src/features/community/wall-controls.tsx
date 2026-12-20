@@ -3,7 +3,7 @@ import { DialogHeading } from "../../shared/dialog-heading";
 import { createSignal, onMount, Show, type JSX } from "solid-js";
 import { Icon } from "../../shared/icon";
 import { auth, json, type Row } from "../../shared/data";
-import { dismissShareBackdrop } from "../hadith/share-composer";
+import { dismissDialogBackdrop } from "../reader/dialog-events";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 
 export { mediaUrl };
@@ -58,17 +58,7 @@ export function WallDialog(p: {
         if (p.busy || p.allowClose?.() === false) e.preventDefault();
       }}
       onClick={(e) => {
-        if (!p.busy && e.target === dialog) {
-          const r = dialog.getBoundingClientRect();
-          if (
-            (e.clientX < r.left ||
-              e.clientX > r.right ||
-              e.clientY < r.top ||
-              e.clientY > r.bottom) &&
-            p.allowClose?.() !== false
-          )
-            dismissShareBackdrop(e);
-        }
+        if (!p.busy) dismissDialogBackdrop(e, p.allowClose);
       }}
     >
       <DialogHeading customHeading={p.heading} disabled={p.busy} onClose={() => {

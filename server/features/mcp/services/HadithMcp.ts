@@ -14,6 +14,7 @@ import {
 import type { Metadata } from "../../hadith/services/researchInventory.js";
 import type { RowDataPacket } from "mysql2";
 import type { toolProviders } from "../providers.js";
+import { lookupWord } from "../word.js";
 import { HttpError } from "../../../db.js";
 type CorpusRow = Omit<RowDataPacket, "constructor">;
 type Fields = Record<string, unknown>;
@@ -23,6 +24,8 @@ type Context = Partial<ReturnType<typeof toolProviders>> & {
 };
 type Args = Parameters<typeof Research.research>[1] &
   Parameters<typeof BookCatalog.call>[1] & {
+    word?: string;
+    offset?: number;
     max_chars?: number;
     books?: string[];
     sort?: string;
@@ -1097,6 +1100,19 @@ async function callTool(
     );
   }
   if (name === "get_quran_audio") return quranAudio(args, urls, fetchOptions);
+  if (name === "lookup_quran_word") {
+    validateToolArguments(name, args);
+    const data = await lookupWord(
+      requiredString(args.word, "word"),
+      urls.quran,
+      args.offset ?? 0,
+      args.limit ?? DEFAULT_LIMIT,
+    );
+    return {
+      structuredContent: data,
+      content: [{ type: "text", text: JSON.stringify(data) }],
+    };
+  }
   if (name === "lookup_quran_ayah") {
     return lookupAyah(args, urls, fetchOptions);
   }

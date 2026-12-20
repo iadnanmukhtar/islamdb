@@ -222,8 +222,12 @@ test("Unlocked libraries retain their shelves, branding and navigation", async (
   await page.getByRole("button", { name: "Navigate Quran" }).click();
   await page.getByRole("searchbox", { name: "Search Surah" }).fill("baqarah");
   await expect(
-    page.getByRole("dialog").getByRole("link", { name: /al-Baqarah/ }),
+    page.getByRole("dialog").getByRole("link", { name: /^2\. al-Baqarah/ }),
   ).toHaveAttribute("href", /navigate\?ref=2%3A1&mode=study&destination=passage$/);
+  const intro = page.getByRole("link", { name: "Introduction to al-Baqarah" });
+  await expect(intro).toHaveAttribute("href", "/quran/introduction/2");
+  await intro.click();
+  await expect(page).toHaveURL("/quran/introduction/2");
 });
 
 test("Bukhari contents, expansion, canonical chapter and scrolling in both directions", async ({

@@ -457,7 +457,7 @@
   display: block;
   margin-top: 0.45rem;
 }
-.ayah-marker-menu {
+.ayah-marker-menu, .quran-word-translation {
   --body-icon-ink: white;
   --body-icon-hover: #3a444d;
   --body-icon-surface-ink: white;
@@ -468,7 +468,20 @@
 .quran-corpus-word:is(:hover,:focus-visible) {background:#ffd66647;border-radius:3px;cursor:help;}
 .quran-corpus-word:focus-visible {outline:1px solid currentColor;outline-offset:2px;}
 .quran-word-translation:popover-open {
-  position:fixed;inset:auto;margin:0;max-width:min(14rem,80vw);pointer-events:none;
-  padding:.42rem .58rem;border:1px solid #ffffff29;border-radius:4px;background:#1f2933;
+  position:fixed;inset:auto;margin:0;max-width:min(14rem,80vw);pointer-events:auto;
+  overflow:visible;
+  display:flex;align-items:center;gap:.7rem;cursor:pointer;min-height:44px;
+  padding:.42rem 1rem .42rem .58rem;border:1px solid #ffffff29;border-radius:4px;background:#1f2933;
   color:white;font:var(--ux-body-weight) .82rem/1.25 var(--ux-font-ui);text-align:left;box-shadow:0 8px 22px #0003;
 }
+/* Keep the gap between the word and popup inside the hover target.
+   The absolute positioning area starts just inside the 1px border. */
+.quran-word-translation:popover-open::after {
+  content:"";
+  position:absolute;
+  inset-inline:-1px;
+  height:calc(var(--word-gap) + 1px);
+}
+.quran-word-translation[data-placement="above"]::after { top:100%; }
+.quran-word-translation[data-placement="below"]::after { bottom:100%; }
+.quran-word-translation .bi { flex:none; }

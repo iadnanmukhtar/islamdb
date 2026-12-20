@@ -1,6 +1,14 @@
 .quran-navigation-rail { --bs-offcanvas-width: min(26rem, 100vw); --drawer-pad: clamp(.75rem, 3vw, 1.15rem); }
 .quran-navigation-rail .offcanvas-header { padding: .8rem var(--drawer-pad); border-bottom: 1px solid var(--ux-border); }
 .quran-navigation-rail .ux-rail-title { display: block; margin: 0; }
+.quran-navigation-rail .quran-navigation-bookmark {
+  display: flex; align-items: center; gap: .45rem; flex-shrink: 0;
+  margin: .8rem var(--drawer-pad) 0; padding: .5rem .75rem; min-height: 44px;
+  font-size: var(--ux-local-nav-size); font-weight: var(--ux-emphasis-weight);
+  background: var(--bs-tertiary-bg); color: var(--ivory-heading, var(--ux-midnight-deep));
+  border-radius: .4rem; text-decoration: none;
+}
+.quran-navigation-bookmark:is(:hover, :focus-visible) { background: var(--ux-midnight-deep); color: white; }
 .quran-navigation-rail .quran-navigation-tabs { display: flex; margin: .85rem var(--drawer-pad); }
 .quran-navigation-tabs .ux-view-option { flex: 1; min-width: 0; padding-inline: .25rem; font-size: var(--ux-local-nav-size); }
 .quran-navigation-status:not(:empty) { padding: 0 var(--drawer-pad) .65rem; }
@@ -11,6 +19,19 @@
 .quran-navigation-list .quran-navigation-item { justify-content: space-between; }
 .quran-navigation-list .quran-navigation-item[hidden] { display: none; }
 .quran-navigation-item [lang="ar"] { text-align: end; }
+/* Share the name column so the independent intro link follows its text. */
+.quran-surah-row { display: grid; grid-template-columns: auto 1.65rem 1fr; }
+.quran-surah-row:has([hidden]) { display: none; }
+.quran-navigation-list .quran-surah-row .quran-navigation-item {
+  display: grid; grid-area: 1 / 1 / 2 / -1; grid-template-columns: subgrid; gap: 0;
+}
+.quran-surah-row .quran-navigation-item > :first-child { grid-column: 1; }
+.quran-surah-row [lang="ar"] { grid-column: 3; justify-self: end; }
+.quran-navigation-list .quran-surah-row .quran-surah-intro {
+  grid-area: 1 / 2; z-index: 1; justify-content: center; padding: 0;
+  min-height: 0; font-size: .85rem; color: #36776f;
+}
+.quran-surah-row .quran-navigation-item:is(:hover, :focus-visible) + a { color: white; }
 .has-ayahs .quran-navigation-ayahs { flex: 0 0 max(5.7rem, 27%); }
 @media (max-width: 389px) {
   .quran-navigation-content.has-ayahs { gap: .35rem; padding-inline: .5rem; }

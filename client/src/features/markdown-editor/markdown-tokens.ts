@@ -1,3 +1,4 @@
+import { markedColor, plainTextMarkdown } from "../../shared/marked-color";
 import { parseWikiLink } from "../../../../shared/notebook-links";
 import * as marked from "marked";
 import { parallelSeparator as split } from "../../shared/markdown-parallel";
@@ -25,7 +26,7 @@ export function plainMarkdownLine(line: string) {
         t.type === "html" ? "" : t.tokens ? read(t.tokens) : t.text || "",
       )
       .join("");
-  let text = read(marked.Lexer.lexInline(line));
+  let text = read(plainTextMarkdown.Lexer.lexInline(line, plainTextMarkdown.defaults));
   for (let n = 0; n < 3; n++)
     text = text.replace(/(==|__|\*\*|~~|[*_~^`])([^\n]+?)\1/g, "$2");
   return text
@@ -37,6 +38,7 @@ export function createNoteParser() {
   const parser = new marked.Marked({ breaks: true });
   parser.use({
     extensions: [
+      markedColor,
       {
         name: "hiddenNote",
         level: "block",
@@ -234,6 +236,7 @@ export function createNoteParser() {
   });
   parser.use({
       extensions: [
+      markedColor,
         {
           name: "parallel",
           level: "block",

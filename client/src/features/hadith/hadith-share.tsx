@@ -1,3 +1,4 @@
+import { containDialogArrowKey, dismissDialogBackdrop } from "../reader/dialog-events";
 import { Dynamic } from "solid-js/web";
 import { SourceLocation } from "./canonical-location";
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
@@ -18,7 +19,7 @@ import { renderNoteFragment } from "../notebook/note-renderer";
 import { Icon } from "../../shared/icon";
 import { shareRows, shareVerseText } from "../quran/share-rows";
 import { devicePreferences } from "../settings/preferences";
-import { containShareArrowKey, dismissShareBackdrop, ShareComposer } from "./share-composer";
+import { ShareComposer } from "./share-composer";
 
 function EditableBody(p: { source: string; editing: boolean; label: string; prefix: string; verse?: boolean }) {
   const incoming = createMemo(() => p.source);
@@ -499,7 +500,7 @@ export default function HadithShare(p: {
     <dialog
       ref={dialog}
       class="ui-dialog hadith-share-dialog"
-      on:keydown={containShareArrowKey}
+      on:keydown={containDialogArrowKey}
       aria-label={
         quran()
           ? (num().includes("-") ? "Share selected ayahs" : "Share selected ayah")
@@ -507,9 +508,7 @@ export default function HadithShare(p: {
             ? "Share passage"
             : "Share hadith"
       }
-      onClick={(e) => {
-        if (e.target === dialog) dismissShareBackdrop(e);
-      }}
+      onClick={dismissDialogBackdrop}
       onClose={(e) => {
         if (e.target === dialog) close();
       }}

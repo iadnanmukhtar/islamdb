@@ -47,6 +47,7 @@ aside > sup + p { display: inline; }
   article > h2 a, .epub-verse, .epub-subpassage > h4 a, .epub-chain, .epub-part, .epub-grade { color: #d5c6a6; }
   .epub-hadith .epub-body, .epub-sharh .epub-source, .epub-tafsir .epub-commentary .quran-ayah { color: #a5dabb; }
 }
+span[style^="color:"] a, .epub-tafsir .epub-commentary span[style^="color:"] .quran-ayah { color: inherit; }
 `;
 
 // Use the reader's exact faces, weight mappings and Arabic phrase subset offline.

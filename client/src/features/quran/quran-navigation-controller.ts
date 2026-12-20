@@ -58,7 +58,7 @@ export function attachQuranNavigation(rail: HTMLElement) {
     return url.href;
   }
   function link(label: string, destination: string, active: boolean, arabic?: string) {
-    const a: HTMLAnchorElement & { navigationSearchNames?: string[] } = document.createElement('a');
+    const a: HTMLAnchorElement & { navigationSearchNames?: string[], intro?: HTMLAnchorElement } = document.createElement('a');
     a.rel = 'external'; a.className = 'quran-navigation-item'; a.href = destination;
     var name = document.createElement('span'); name.textContent = label; a.append(name);
     if (arabic) { var ar = document.createElement('span'); ar.lang = 'ar'; ar.dir = 'rtl'; ar.textContent = arabic; a.append(ar); }
@@ -78,7 +78,13 @@ export function attachQuranNavigation(rail: HTMLElement) {
     var list = document.createElement('nav'); list.className = 'quran-navigation-list ux-menu-list'; list.setAttribute('aria-label', label.replace('Search ', ''));
     var empty = document.createElement('p'); empty.className = 'ux-rail-status p-2'; empty.textContent = 'No matches'; empty.hidden = items.length > 0;
     if (groups.length) list.append(...groups);
-    else list.append(...items);
+    else for (const item of items) {
+      if (!item.intro) { list.append(item); continue; }
+      const row = document.createElement('div');
+      row.className = 'quran-surah-row';
+      row.append(item, item.intro);
+      list.append(row);
+    }
     list.append(empty);
     input.addEventListener('input', function () {
       var term = normalize(input.value), count = 0;
@@ -114,7 +120,15 @@ export function attachQuranNavigation(rail: HTMLElement) {
       content.append(column('Search Surah', data.surahs.map(s => {
         var a = link(s.num + '. ' + s.name, href(s.num + ':' + (s.coveredAyahs?.[0] ?? 1)), s.num === surah, s.arabic);
         a.navigationSearchNames = [String(s.num), s.name, s.arabic].concat(s.aliases || []);
-        if (tab === 'ayah') {
+        if (tab === 'surah') {
+          const intro = document.createElement('a');
+          intro.className = 'quran-surah-intro bi bi-info-circle';
+          intro.rel = 'external';
+          intro.href = '/quran/introduction/' + s.num;
+          intro.title = 'Introduction to ' + s.name;
+          intro.setAttribute('aria-label', intro.title);
+          a.intro = intro;
+        } else {
           a.setAttribute('role', 'button'); a.setAttribute('aria-label', 'Select ' + s.name + ' ayahs');
           a.addEventListener('click', event => {
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

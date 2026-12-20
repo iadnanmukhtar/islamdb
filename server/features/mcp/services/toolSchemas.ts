@@ -502,6 +502,30 @@ const OUTPUT_SCHEMAS: Readonly<Record<string, Fields>> = Object.freeze({
       "segments",
     ],
   ),
+  lookup_quran_word: errorAwareOutputSchema(
+    {
+      word: { type: "string" },
+      entry: {
+        type: ["object", "null"],
+        description:
+          "Exact dictionary entry with Arabic explanations, English glosses, root, morphology, contextual meanings, canonical URL and a page of corpus occurrences.",
+      },
+      matches: {
+        type: "array",
+        items: { type: "object" },
+        description:
+          "Candidate headwords for a non-exact spelling, root or English gloss.",
+      },
+      offset: { type: "integer" },
+      next_offset: { type: ["integer", "null"] },
+      total: {
+        type: "integer",
+        description:
+          "Number of occurrences for an exact match, otherwise number of candidate words.",
+      },
+    },
+    ["word", "entry", "matches", "offset", "next_offset", "total"],
+  ),
   lookup_quran_ayah: errorAwareOutputSchema({ ayah: SCRIPTURE_ITEM_SCHEMA }, [
     "ayah",
   ]),
@@ -657,6 +681,37 @@ export const TOOLS = Object.freeze([
         },
       },
       required: ["surah", "ayah_from"],
+      additionalProperties: false,
+    },
+  ),
+  tool(
+    "lookup_quran_word",
+    "Look up a Quran word",
+    "Look up an Arabic Quran word with or without vowel marks. Returns dictionary meanings, morphology, context and corpus occurrences. For an English gloss, root or spelling without an exact entry, choose a candidate and look up its Arabic word. Use lookup_quran_ayah for the full verse.",
+    {
+      type: "object",
+      properties: {
+        word: {
+          type: "string",
+          minLength: 1,
+          maxLength: 100,
+          description: "Arabic word or English gloss.",
+        },
+        offset: {
+          type: "integer",
+          minimum: 0,
+          default: 0,
+          description:
+            "Use the previous next_offset for more occurrences or candidate words.",
+        },
+        limit: {
+          type: "integer",
+          minimum: 1,
+          maximum: MAX_LIMIT,
+          default: DEFAULT_LIMIT,
+        },
+      },
+      required: ["word"],
       additionalProperties: false,
     },
   ),

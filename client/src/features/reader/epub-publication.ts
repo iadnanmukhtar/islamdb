@@ -1,3 +1,4 @@
+import { textColorStyles } from "../../../../shared/markdown-color";
 import { readerApiPath } from "../../shared/api-path";
 import { readerHref } from "../../shared/reader-link";
 import { hasInlineArabic } from "../../../../shared/markdown-inline-arabic";
@@ -24,8 +25,9 @@ function passageBody(article: Element) {
     allowedTags: [...sanitize.defaults.allowedTags, "h1", "h2", "aside"],
     allowedClasses: {span:["quran-ayah", "epub-invocation", "markdown-inline-arabic"], div:classes,
       h3:["epub-passage-title"], section:["epub-subpassage"], a:["epub-verse"]},
+    allowedStyles: textColorStyles,
     allowedAttributes: {
-      span:["class","id"], div:["class"], h3:["class"], section:["class"],
+      span:["class","id","style"], div:["class"], h3:["class"], section:["class"],
       a:["class","href","id","role","aria-label","epub:type"],
       aside:["id","role","epub:type"], "*":["lang","dir"],
     },

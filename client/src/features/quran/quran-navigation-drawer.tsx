@@ -1,4 +1,5 @@
-import { For, onMount, onCleanup } from "solid-js";
+import { auth, json } from "../../shared/data";
+import { createSignal, Show, For, onMount, onCleanup } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { attachQuranNavigation } from "./quran-navigation-controller";
 import "./quran-navigation.css";
@@ -8,7 +9,21 @@ const tabs = ["Surah", "Ayah", "Manzil", "Juz", "Page"];
 export function QuranNavigationDrawer() {
   const loc = useLocation();
   let rail!: HTMLElement;
+  const [bookmark, setBookmark] = createSignal<number>();
+  let request = 0;
+  function refreshBookmark() {
+    const id = ++request;
+    setBookmark(undefined);
+    const uid = auth()?.uid;
+    if (!uid) return;
+    void json("/user-settings").then(({ settings }) => {
+      const page = Number(settings?.bookmarks?.mushafPage);
+      if (id === request && auth()?.uid === uid && Number.isInteger(page) && page >= 1 && page <= 604)
+        setBookmark(page);
+    }).catch(() => undefined);
+  }
   function context() {
+    refreshBookmark();
     const path = loc.pathname;
     const query = new URLSearchParams(loc.search);
     const mushaf = path.startsWith("/quran/page");
@@ -35,6 +50,13 @@ export function QuranNavigationDrawer() {
       <h2 class="offcanvas-title ux-rail-title" id="quran-navigation-title"><i class="bi bi-compass" aria-hidden="true" /> Navigate Quran</h2>
       <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close Quran navigation" />
     </div>
+    <Show when={bookmark()}>{page =>
+      <a class="quran-navigation-bookmark" href={"/quran/page/" + page()} rel="external">
+        <i class="bi bi-bookmark-fill" aria-hidden="true" /> Go to bookmark
+        <span class="ms-auto">Page {page()}</span>
+        <i class="bi bi-chevron-right" aria-hidden="true" />
+      </a>
+    }</Show>
     <div class="quran-navigation-tabs ux-view-selector" role="tablist" aria-label="Navigate by">
       <For each={tabs}>{label => <button type="button" class="ux-view-option" classList={{ active: label === "Surah" }}
         role="tab" id={"quran-navigation-tab-" + label.toLowerCase()} data-navigation-tab={label.toLowerCase()}

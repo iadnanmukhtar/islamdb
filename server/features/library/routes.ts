@@ -1,3 +1,4 @@
+import { dictionaryRevision } from "../../../shared/dictionary-key.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import { pipeline } from "node:stream/promises";
@@ -53,7 +54,7 @@ libraryRoutes.get("/catalog/:collection", async (req, res) => {
   if (!["hadith", "history", "sharh", "tafsir", "translation", "mushaf"].includes(req.params.collection))
     throw new HttpError(404, "Unknown collection");
   await sendCachedReader(res, ["book-catalog", req.params.collection], () => bookCatalog(req.params.collection),
-    req.params.collection === "translation" ? translationShelfRevision : undefined);
+    req.params.collection === "translation" ? translationShelfRevision : req.params.collection === "tafsir" ? dictionaryRevision : undefined);
 });
 libraryRoutes.get("/library/shelves", (_req, res) =>
   sendCachedReader(res, ["library-home", "hadith"], () => libraryShelves(false)));

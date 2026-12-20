@@ -61,6 +61,7 @@ test("a virtual report keeps its own link, social destinations and bilingual pos
 
 test("sharing contains reader arrows and preserves native image editing keys", async ({ page }) => {
   await page.goto("/bukhari:2");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await page.locator(".hadith-source-record").getByRole("button", { name: "Share", exact: true }).click();
   const share = chooser(page);
   await expect(share).toBeVisible();

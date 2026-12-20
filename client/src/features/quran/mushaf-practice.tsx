@@ -343,7 +343,7 @@ export function MushafPage(p: {
       function outside(e: PointerEvent) {
         if (
           !(e.target as Element).closest(
-            ".quran-mushaf-word,.ayah-marker,.quran-mushaf-marquee,.quran-mushaf-header,.reading-dock,.ui-dialog,.offcanvas",
+            ".quran-mushaf-word,.quran-word-translation,.ayah-marker,.quran-mushaf-marquee,.quran-mushaf-header,.reading-dock,.ui-dialog,.offcanvas",
           )
         )
           clear();
@@ -758,7 +758,7 @@ export function MushafPage(p: {
                               }}
                               onPointerLeave={() => {
                                 setHover("");
-                                tip.hide();
+                                tip.leave();
                               }}
                               onFocus={(e) => {
                                 if (e.currentTarget.matches(":focus-visible") && (w.source_meaning_en || w.meaning_en))
@@ -767,7 +767,8 @@ export function MushafPage(p: {
                                     w.source_meaning_en || w.meaning_en,
                                   );
                               }}
-                              onBlur={tip.hide}
+                              onBlur={tip.leave}
+                              data-dictionary-word={w.dictionary_word || w.text || w.source_text}
                               class="quran-mushaf-word quran-practice-word"
                               aria-label={"Select word in Quran " + ref(w)}
                               onClick={(e) => {
@@ -887,6 +888,7 @@ export function MushafPage(p: {
                             <button
                               data-ayah={ref(w)}
                               class="quran-practice-word"
+                              data-dictionary-word={w.dictionary_word || w.text || w.source_text}
                               data-quran-copy={visible(w) ? w.text_alt || w.source_text : undefined}
                               data-memorization-state={assessment?.record(ref(w))?.lifecycle_state}
                               classList={{

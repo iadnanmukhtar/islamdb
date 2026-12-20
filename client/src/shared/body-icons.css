@@ -1,11 +1,11 @@
-/* The book print dialog is mounted in a portal outside the route's page body. */
-:is(.page-body, .book-print-dialog) {
+/* Portaled reader controls live outside the route’s page body. */
+:is(.page-body, .book-print-dialog, :where(.dictionary-modal) .book-language-controls) {
   --body-icon-ink: #5e6068;
   --body-icon-hover: #eaeaf5;
   --body-icon-on-dark: #dedee4;
 }
 
-:is(.page-body, .book-print-dialog) :is(.bi, .language-column-letter, .community-parallel-icon, .community-script-icon) {
+:is(.page-body, .book-print-dialog, :where(.dictionary-modal) .book-language-controls) :is(.bi, .language-column-letter, .community-parallel-icon, .community-script-icon) {
   /* Bootstrap utilities and local selected states can also set icon ink. */
   color: var(--body-icon-surface-ink, var(--body-icon-ink)) !important;
 }
@@ -29,16 +29,16 @@
   background-color: var(--body-icon-ink);
 }
 
-:is(.page-body, .book-print-dialog) select::picker-icon,
-:is(.page-body, .book-print-dialog) select option::checkmark {
+:is(.page-body, .book-print-dialog, :where(.dictionary-modal) .book-language-controls) select::picker-icon,
+:is(.page-body, .book-print-dialog, :where(.dictionary-modal) .book-language-controls) select option::checkmark {
   color: var(--body-icon-ink);
 }
 
 @media (hover: hover) {
-  :is(.page-body, .book-print-dialog)
+  :is(.page-body, .book-print-dialog, :where(.dictionary-modal) .book-language-controls)
     :is(a[href], button, summary, [role="button"]):is(:has(.bi, .community-parallel-icon, .community-script-icon, .library-support-cup, .quran-revelation-icon, .quran-mushaf-navigation-chevron),
       .bi, .ui-disclosure-summary, .accordion-button, .quran-surah-navigation-title, .book-switch-item):not(:disabled, [aria-disabled="true"]):hover,
-  :is(.page-body, .book-print-dialog) select:not([multiple], :disabled):hover {
+  :is(.page-body, .book-print-dialog, :where(.dictionary-modal) .book-language-controls) select:not([multiple], :disabled):hover {
     --body-icon-surface-ink: var(--body-icon-ink);
     background-color: var(--body-icon-hover) !important;
     background-image: none !important;
@@ -51,7 +51,7 @@
 }
 
 @media (forced-colors: active) {
-  :is(.page-body, .book-print-dialog) .bi::before {
+  :is(.page-body, .book-print-dialog, :where(.dictionary-modal) .book-language-controls) .bi::before {
     background-color: CanvasText;
   }
 }

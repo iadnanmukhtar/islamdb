@@ -41,3 +41,30 @@ test("Arabic backticks use the Arabic text font across public Markdown and tafsi
     assert.ok($("p").text().includes("word قال <img>"));
   }
 });
+
+test("inline colors preserve formatting and Arabic direction without coloring literal syntax", async () => {
+  const source = "{**Key**}{RoyalBlue}{word}{#Fa0}\n\n{الصبر}{#ff0000}";
+  const $ = load(markdown.renderPublic(source, "passage"), null, false);
+  assert.equal($("strong").parent().attr("style"), "color:royalblue");
+  assert.equal($("span[style]").eq(1).attr("style"), "color:#fa0");
+  assert.equal($('p[dir="rtl"] span[style]').attr("style"), "color:#ff0000");
+  const literal = "{two\nlines}{red} {x}{unknown} {x}{#abcd} {x}{red;background:black} \\{x}{red} `{x}{red}`";
+  const invalid = load(markdown.renderPublic(literal, "passage"), null, false);
+  assert.equal(invalid("[style]").length, 0);
+  assert.equal(invalid("code").text(), "{x}{red}");
+  const {default: identity} = await import("../server/features/notebook/services/ContentIdentity.js");
+  assert.equal(identity.excerpt(source), "Keyword الصبر");
+});
+
+test("Tafsir, EPUB, notes and public passages agree on inline colors", async () => {
+  const {default: tafsir} = await import("../server/features/quran/services/Tafsir.js");
+  const {description} = await import("../server/features/library/epub-passages.js");
+  const source = "{[Read](https://example.org)}{Teal} {**قال**}{#AbC} {x}{inherit}";
+  for (const output of [tafsir.renderCommentaryText(source, "", "md"), description(source),
+    markdown.render(source), markdown.renderPublic(source)]) {
+    const $ = load(output, null, false);
+    assert.equal($('span[style="color:teal"] a').text(), "Read");
+    assert.equal($('span[style="color:#abc"] strong').text(), "قال");
+    assert.ok($.text().includes("{x}{inherit}"));
+  }
+});

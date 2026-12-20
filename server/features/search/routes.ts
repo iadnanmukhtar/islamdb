@@ -1,3 +1,4 @@
+import { dictionaryVersion } from "../quran/dictionary.js";
 import * as searchModule from "./catalogSuggestions.js";
 import { modalCatalog } from "./modal.js";
 import { sendCachedReader } from "../../http/readerCache.js";
@@ -18,7 +19,8 @@ searchRoutes.get("/search", async (req, res) => {
       limit: filters.limit ?? String(settings.search.itemsPerPage),
       offset: filters.offset ?? filters.o,
     });
-    await sendCachedReader(res, ["search-results", filters, page], () => resultPage(req.query.q, filters, page), searchModule.catalogResponseVersion);
+    const revision = searchModule.catalogResponseVersion + "-dictionary-" + await dictionaryVersion();
+    await sendCachedReader(res, ["search-results", filters, page], () => resultPage(req.query.q, filters, page), revision);
     return;
   }
   await sendCachedReader(res, ["search", req.query], () => search(req.query.q, req.query, pageOf(req.query)), searchModule.catalogResponseVersion);
