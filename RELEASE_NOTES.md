@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-### Quran Dictionary definitions across releases
+### Quran Dictionary imports
 
-- Word pages, lookup dialogs, search and MCP now read published definitions from MySQL in production. This restores the missing explanations, morphology and commentary for وهن and other words on clean releases. Search reads details in batches, and refreshed cache versions replace earlier partial results.
-- Run `node --import tsx scripts/publish-quran-dictionary.mjs` to validate a completed local import. Use `--save` to insert missing entries and verify the transaction or `--verify` to compare without writing. Existing entries are preserved. The production deployment check rejects a corpus-only response for وهن.
-- Verified all 14,871 published entries against their downloads and checked both āyāt, five scholarly views and the benefit for وهن. Of 14,911 distinct corpus forms, 47 retain corpus-only or Maʿānī data. All 35 focused tests passed, along with TypeScript and simulated complete and incomplete release checks.
+- The importer now requests the exact joined keys used for lookup, prioritizes missing corpus forms after saved entries, and recognizes decomposed filenames on macOS. Twelve alternate spellings require matching occurrence counts and āyah references during import and publication.
+- Verified the full import against all 77,429 corpus positions. The publisher compared all 14,915 saved entries without writing changes, and the reference checks rejected deliberately mismatched āyāt.
 
 ### Sources and credits
 
@@ -550,6 +549,15 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-20 · Quran Dictionary (`12a1ebc2d86c`)
+
+### Quran Dictionary definitions across releases
+
+- Word pages, lookup dialogs, search and MCP now read published definitions from MySQL in production. This restores the missing explanations, morphology and commentary for وهن and other words on clean releases. Search reads details in batches, and refreshed cache versions replace earlier partial results.
+- Run `node --import tsx scripts/publish-quran-dictionary.mjs` to validate a completed local import. Use `--save` to insert missing entries and verify the transaction or `--verify` to compare without writing. Existing entries are preserved. The production deployment check rejects a corpus-only response for وهن.
+- Verified both production services, the public page for وهن with both āyāt, five scholarly views and the benefit, and ten other live definitions. All 35 focused tests passed, along with TypeScript and simulated complete and incomplete release checks.
+- The data backfill added 32 joined forms and 12 forms matched by spelling and āyah. Verified 14,915 published records against their downloads, including alternate spellings. Of 14,911 distinct corpus forms, 14,908 now have detailed entries. The phrases ما سمعه, ما تبين and ما جاءك retain their corpus glosses and references. Checked all 47 previously incomplete forms on the public API.
 
 ## 2026-12-20 · Qiraat Rules (`ed60cc2804ba`)
 

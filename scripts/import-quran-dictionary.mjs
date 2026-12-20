@@ -9,8 +9,13 @@ import { connection, root } from "./config.ts";
 import { mkdir, readdir, readFile, writeFile, rename } from "node:fs/promises";
 import { setTimeout as wait } from "node:timers/promises";
 import assert from "node:assert/strict";
-import { dictionaryKey as key } from "../shared/dictionary-key.ts";
+import {
+  corpusAliases,
+  corpusKey,
+  dictionaryKey as key,
+} from "../shared/dictionary-key.ts";
 import { alignDictionaryVerse } from "../shared/dictionary-alignment.ts";
+import { sourceWord, verifySourceReferences } from "./dictionary-source.mjs";
 const origin = "https://surahquran.com",
   dir = root + "/var/dictionary";
 await mkdir(dir, { recursive: true });
@@ -82,7 +87,7 @@ if (backfill) {
   process.exit();
 }
 async function fetchWord(w) {
-  const path = "/Word-Meaning-" + encodeURIComponent(w) + ".html";
+  const path = "/Word-Meaning-" + encodeURIComponent(sourceWord(w)) + ".html";
   return cached("word-" + w, path, ($) => {
     const text = (s) => clean($(s).first().text());
     const headword = text(".qw-word");
@@ -99,7 +104,7 @@ async function fetchWord(w) {
         .toArray()
         .map((el) => clean($(el).text()))
         .filter(Boolean);
-    return references.normalizeEntry({
+    const entry = references.normalizeEntry({
       headword,
       url: origin + path,
       root: text(".qw-root__t"),
@@ -117,6 +122,8 @@ async function fetchWord(w) {
       sources: list(".qw-src"),
       statistics: list(".qw-mizan div"),
     });
+    verifySourceReferences(w, entry.statistics);
+    return entry;
   });
 }
 
@@ -191,13 +198,22 @@ for (const row of rows.filter((row) =>
 ))
   for (const w of key(row.text).split(/\s+/))
     if (/^[\p{Script=Arabic}]+$/u.test(w)) words.add(w);
-// Load saved entries first so restarting never publishes a smaller partial index.
-const saved = new Set(await readdir(dir));
-const ordered = [...words].sort(
-  (a, b) =>
-    Number(saved.has("word-" + b + ".json")) -
-    Number(saved.has("word-" + a + ".json")),
+// Alignment can join tokens (يا صالح → ياصالح). Request the exact lookup
+// keys even when the source alphabet lists only the individual components.
+const aliases = corpusAliases(rows);
+const mapped = new Set(rows.map((row) => corpusKey(row, aliases)));
+for (const word of mapped) {
+  assert(/^[\p{Script=Arabic} ]+$/u.test(word), word);
+  words.add(word);
+}
+// Include saved entries before publishing any checkpoint, then prioritize
+// missing corpus forms over alternate spellings. macOS may return NFD names.
+const saved = new Set(
+  (await readdir(dir)).map((file) => file.normalize("NFC")),
 );
+const priority = (word) =>
+  saved.has("word-" + word + ".json") ? 0 : mapped.has(word) ? 1 : 2;
+const ordered = [...words].sort((a, b) => priority(a) - priority(b));
 const index = [],
   missing = [];
 let checked = 0;

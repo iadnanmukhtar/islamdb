@@ -5,6 +5,7 @@ import { join } from "node:path";
 import mysql from "mysql2/promise";
 import { connection, root } from "./config.ts";
 import { dictionaryKey } from "../shared/dictionary-key.ts";
+import { sourceWord, verifySourceReferences } from "./dictionary-source.mjs";
 
 const mode = process.argv[2];
 assert(
@@ -24,9 +25,10 @@ for (const { word, headword, gloss, root } of index) {
   const { url, ...detail } = await read("word-" + word);
   assert.equal(
     decodeURIComponent(new URL(url).pathname),
-    "/Word-Meaning-" + word + ".html",
+    "/Word-Meaning-" + sourceWord(word) + ".html",
   );
   assert(headword && gloss && detail.arabic?.trim(), word);
+  verifySourceReferences(word, detail.statistics);
   assert.deepEqual(
     { headword, gloss, root },
     {
@@ -40,7 +42,7 @@ for (const { word, headword, gloss, root } of index) {
 }
 // A bulk import writes partial checkpoints. Never publish one as the full dictionary.
 assert(
-  expected.size >= 14871 && expected.get("وهن")?.commentary?.length,
+  expected.size >= 14915 && expected.get("وهن")?.commentary?.length,
   "Incomplete dictionary",
 );
 console.log({ validated: expected.size });
