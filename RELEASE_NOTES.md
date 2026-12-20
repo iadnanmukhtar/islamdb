@@ -8,12 +8,6 @@
 - Run `node --import tsx scripts/publish-quran-dictionary.mjs` to validate a completed local import. Use `--save` to insert missing entries and verify the transaction or `--verify` to compare without writing. Existing entries are preserved. The production deployment check rejects a corpus-only response for وهن.
 - Verified all 14,871 published entries against their downloads and checked both āyāt, five scholarly views and the benefit for وهن. Of 14,911 distinct corpus forms, 47 retain corpus-only or Maʿānī data. All 35 focused tests passed, along with TypeScript and simulated complete and incomplete release checks.
 
-### Qiraat Rules in Study and Translations
-
-- Restored the missing Qiraat Rules tab on 2:44 and other ayat with readings. Each range now loads from MySQL in one ordered query with a fresh cache version. The reader no longer depends on per-ayah files in the release directory. Ayat with no recorded variants still omit the tab.
-- Run `node --import tsx scripts/import-quran-qiraat.mjs` to import SurahQuran into `quran_qiraat_rules`, or append `--from-json var/qiraat` to migrate the previous export. The importer checks canonical references and verifies every saved reading before committing.
-- Verified a clean build without the old files against all 6,236 ayat and 29,673 word readings across 114 surahs. All 28 Quran tests passed, including ordered ranges, empty ayat and missing rows.
-
 ### Sources and credits
 
 - Adnan Mukhtar and IslamDB share one contributor entry and the same inline credit for Easy Tajwid, hadith notes, the Hadith Index and report links in two compilations.
@@ -556,6 +550,14 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-20 · Qiraat Rules (`ed60cc2804ba`)
+
+### Qiraat Rules in Study and Translations
+
+- Restored the missing Qiraat Rules tab on 2:44 and other ayat with readings. Each range now loads from MySQL in one ordered query with a fresh cache version. The reader no longer depends on per-ayah files in the release directory. Ayat with no recorded variants still omit the tab.
+- Run `node --import tsx scripts/import-quran-qiraat.mjs` to import SurahQuran into `quran_qiraat_rules`, or append `--from-json var/qiraat` to migrate the previous export. The importer checks canonical references and verifies every saved reading before committing.
+- Verified a clean build without the old files against all 6,236 ayat and 29,673 word readings across 114 surahs. All 28 Quran tests passed, including ordered ranges, empty ayat and missing rows. Verified all three 2:44 readings in Chrome on the live Study and Translations pages and confirmed the running API had no per-ayah files.
 
 ## 2026-12-19 · Unified hadith search (`3b65e36d623a`)
 
