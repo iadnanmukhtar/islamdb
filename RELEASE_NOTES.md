@@ -2,18 +2,6 @@
 
 ## Unreleased
 
-### Quran Dictionary word forms and grammar
-
-- Forms with the same Quranic Arabic Corpus lemma and part of speech now share one dictionary page. For example, بجهنم opens جهنم with 77 occurrences across 39 surahs. Distinct definitions and notes appear inline under their respective forms. Counts, highlighted āyāt and linked examples follow the selected reading.
-- Search, suggestions and the alphabetical index identify grammatical readings. Tabs on the page and in the lookup dialog switch between readings such as the noun and verb وهن. Study, Tafsir and Mushaf links use the corpus position to select a reading. The compact analysis credits the Quranic Arabic Corpus and shows the stem, lemma, root, grammatical features and example āyāt. MCP word lookups also return the source, forms, analysis and canonical links.
-- Corrected three dictionary mappings so ما سمعه, ما تبين and ما جاءك resolve through the verbs. The Quran text and corpus records are unchanged. Updated the reader cache revision and staged release check.
-- Verified all 77,429 positions and 5,254 dictionary destinations, both TypeScript checks, 33 automated dictionary tests and 18 Chrome tests. Inspected the pages, suggestions, tabs and modal at desktop and mobile widths.
-
-### Quran Dictionary imports
-
-- The importer now requests the exact joined keys used for lookup, prioritizes missing corpus forms after saved entries, and recognizes decomposed filenames on macOS. Twelve alternate spellings require matching occurrence counts and āyah references during import and publication.
-- Verified the full import against all 77,429 corpus positions. The publisher compared all 14,915 saved entries without writing changes, and the reference checks rejected deliberately mismatched āyāt.
-
 ### Sources and credits
 
 - Adnan Mukhtar and IslamDB share one contributor entry and the same inline credit for Easy Tajwid, hadith notes, the Hadith Index and report links in two compilations.
@@ -556,6 +544,20 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-20 · Quran Dictionary (`4180aedd67f6`)
+
+### Quran Dictionary word forms and grammar
+
+- Forms with the same Quranic Arabic Corpus lemma and part of speech now share one dictionary page. For example, بجهنم opens جهنم with 77 occurrences across 39 surahs. Distinct definitions and notes appear inline under their respective forms. Counts, highlighted āyāt and linked examples follow the selected reading.
+- Search, suggestions and the alphabetical index identify grammatical readings. Tabs on the page and in the lookup dialog switch between readings such as the noun and verb وهن. Study, Tafsir and Mushaf links use the corpus position to select a reading. The compact analysis credits the Quranic Arabic Corpus and shows the stem, lemma, root, grammatical features and example āyāt. MCP word lookups also return the source, forms, analysis and canonical links.
+- Corrected three dictionary mappings so ما سمعه, ما تبين and ما جاءك resolve through the verbs. The Quran text and corpus records are unchanged. Updated the reader cache revision and staged release check.
+- Verified all 77,429 positions and 5,254 dictionary destinations, both TypeScript checks, 33 automated dictionary tests and 18 Chrome tests. Inspected the pages, suggestions, tabs and modal at desktop and mobile widths. The dialog test waits for pointer input before clicking and passed ten consecutive runs. Verified the public redirects, highlights, Study and Mushaf links and tab switching in desktop and mobile Chrome after deployment.
+
+### Quran Dictionary imports
+
+- The importer now requests the exact joined keys used for lookup, prioritizes missing corpus forms after saved entries, and recognizes decomposed filenames on macOS. Twelve alternate spellings require matching occurrence counts and āyah references during import and publication.
+- Verified the full import against all 77,429 corpus positions. The publisher compared all 14,915 saved entries without writing changes, and the reference checks rejected deliberately mismatched āyāt.
 
 ## 2026-12-20 · Quran Dictionary (`12a1ebc2d86c`)
 

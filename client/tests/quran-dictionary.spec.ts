@@ -530,10 +530,13 @@ test("search, tabs and verse lookups distinguish the noun and verb وهن", asyn
   await expect(
     page.locator('.dictionary-tabs [aria-pressed="true"]'),
   ).toHaveText("Verb");
-  await page
-    .locator(".dictionary-tabs button")
-    .filter({ hasText: "Noun" })
-    .click();
+  // Wait for the newly opened native dialog to receive pointer events.
+  const noun = page.getByRole("button", { name: "Noun", exact: true });
+  await expect(async () => {
+    await noun.hover();
+    await expect(page.locator(".dictionary-tabs button:hover")).toHaveText("Noun", { timeout: 250 });
+  }).toPass({ timeout: 5000 });
+  await noun.click();
   await expect(page.locator("#lookup-corpus")).toContainText("Genitive");
   await expect(
     page.getByRole("link", { name: "Open full page" }),
