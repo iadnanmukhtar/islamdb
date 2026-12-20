@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { root } from "../../../scripts/config.js";
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
 import {dictionaryPath} from "../../../shared/dictionary-key.js";
 import * as search from "../search/catalogSuggestions.js";
@@ -171,17 +169,13 @@ export async function quranResource(req: Request) {
       const surah = integer(parts[0], 1, 114);
       const start = integer(parts[1], 1, 286);
       const end = integer(parts[2], start, 286);
-      const items = [];
-      for (let ayah = start; ayah <= end; ayah++) {
-        const file = root + "/var/qiraat/" + surah + "-" + ayah + ".json";
-        const raw = await readFile(file, "utf8").catch(error => {
-          if (error.code === "ENOENT") throw new HttpError(404, "Qira’at unavailable");
-          throw error;
-        });
-        const entries = JSON.parse(raw);
-        for (const entry of entries) items.push({ ...entry, ayah });
-      }
-      return { items };
+      const rules = await rows(
+        "SELECT ayah, readings FROM quran_qiraat_rules WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah",
+        [surah, start, end],
+      );
+      if (rules.length !== end - start + 1) throw new HttpError(404, "Qira’at unavailable");
+      return { items: rules.flatMap(({ ayah, readings }) =>
+        readings.map((entry: Record<string, unknown>) => ({ ...entry, ayah }))) };
     }
     case "ayah-study": {
       if(parts.length!==3)break;

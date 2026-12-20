@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Qiraat Rules in Study and Translations
+
+- Restored the missing Qiraat Rules tab on 2:44 and other ayat with readings. Each range now loads from MySQL in one ordered query with a fresh cache version. The reader no longer depends on per-ayah files in the release directory. Ayat with no recorded variants still omit the tab.
+- Run `node --import tsx scripts/import-quran-qiraat.mjs` to import SurahQuran into `quran_qiraat_rules`, or append `--from-json var/qiraat` to migrate the previous export. The importer checks canonical references and verifies every saved reading before committing.
+- Verified a clean build without the old files against all 6,236 ayat and 29,673 word readings across 114 surahs. All 28 Quran tests passed, including ordered ranges, empty ayat and missing rows.
+
 ### Sources and credits
 
 - Adnan Mukhtar and IslamDB share one contributor entry and the same inline credit for Easy Tajwid, hadith notes, the Hadith Index and report links in two compilations.
@@ -17,7 +23,7 @@
 
 ### Quran Qira’at
 
-- Ayah heroes show available tools as segmented tabs with icons, ordered Similar ayat, Mutashabihat, Qiraat Audio and Qiraat Rules. Study retains match counts. Study and Translations open audio and scripts inline, and switching tabs stops playback. Select a word in Rules to see Arabic readings, connection rules and any explanation without a visible source link. Missing labels use the source word number. Operators can run `node scripts/import-quran-qiraat.mjs` to scrape SurahQuran HTML into `var/qiraat` before serving the feature. The reader serves local files and requires no upstream API. Verified all 6,236 ayat across 662 pages, 29,673 distinct word positions in 5,956 ayat, range and empty API responses, and word switching on 104:9 in Chrome at desktop and mobile widths, including with SurahQuran blocked in the browser. Both TypeScript checks and 22 Quran dictionary tests passed. Verified the desktop and mobile layouts on 2:3 and passed all three recitations browser tests covering inline loading, tab order, icons and keyboard navigation.
+- Ayah heroes show available tools as segmented tabs with icons, ordered Similar ayat, Mutashabihat, Qiraat Audio and Qiraat Rules. Study retains match counts. Study and Translations open audio and scripts inline, and switching tabs stops playback. Select a word in Rules to see Arabic readings, connection rules and any explanation without a visible source link. Missing labels use the source word number. The imported SurahQuran readings require no upstream API at reading time. Verified all 6,236 ayat across 662 pages, 29,673 distinct word positions in 5,956 ayat, range and empty API responses, and word switching on 104:9 in Chrome at desktop and mobile widths, including with SurahQuran blocked in the browser. Both TypeScript checks and 22 Quran dictionary tests passed. Verified the desktop and mobile layouts on 2:3 and passed all three recitations browser tests covering inline loading, tab order, icons and keyboard navigation.
 
 ### Reader scrolling
 

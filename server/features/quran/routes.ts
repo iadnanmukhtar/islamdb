@@ -137,6 +137,7 @@ quranRoutes.use("/reader/quran", async (req, res) => {
       return sendPublic(res, {script: data[0].script, ayahsByRef: select(data.map(row => row.ayahsByRef)),
         wordsByAyah: select(data.map(row => row.wordsByAyah))});
     }
-    await sendCachedReader(res, ["quran-lookup", req.path, req.query], build, revision);
+    await sendCachedReader(res, ["quran-lookup", req.path, req.query], build,
+      kind === "qiraat" ? "qiraat-mysql-v1" : revision);
   }
 });
