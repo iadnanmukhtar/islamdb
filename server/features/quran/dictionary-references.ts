@@ -8,6 +8,12 @@ export const referenceQuery =
 type Chapter = { num: number; title: string; title_en?: string; ayahs: number };
 const nameKey = (s: string) => dictionaryKey(s).replace(/[إأ]/g, "ا");
 
+// The source includes its section title in the morphology text. Keep the
+// vocalized headword and the colon that introduces its analysis.
+export function morphologyBody(text: string) {
+  return text.replace(/^\s*التحليل\s+الصرفي\s*:\s*/u, "");
+}
+
 export function dictionaryReferences(rows: Chapter[]) {
   const chapters = rows.map((r) => ({
     ...r,
@@ -110,6 +116,7 @@ export function dictionaryReferences(rows: Chapter[]) {
     );
   }
   function normalizeEntry(entry: Record<string, any>) {
+    if (entry.morphology) entry.morphology = morphologyBody(entry.morphology);
     for (const k of ["arabic", "morphology", "gloss"])
       if (entry[k]) entry[k] = normalize(entry[k]);
     for (const k of ["contexts", "commentary", "sources"])

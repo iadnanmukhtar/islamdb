@@ -17,6 +17,7 @@ import {
 } from "../../../shared/dictionary-key.js";
 import {
   dictionaryReferences,
+  morphologyBody,
   referenceQuery,
 } from "./dictionary-references.js";
 import type { MaaniMeaning } from "../../../shared/dictionary-commentary.js";
@@ -377,6 +378,7 @@ function withDetail(
   detail?: Partial<WordDetail> & { url?: string },
 ): WordDetail {
   const { url: _sourceUrl, ...source } = detail ?? {};
+  if (source.morphology) source.morphology = morphologyBody(source.morphology);
   return {
     ...entry,
     ...source,

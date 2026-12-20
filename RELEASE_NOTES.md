@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Quran Dictionary morphology
+
+- The Morphology section keeps التحليل الصرفي as its heading. Each analysis now starts with the Arabic word itself, including all forms on merged entries. Existing lookups and new imports strip only the leading source label.
+- Verified all 14,820 nonempty analyses in both the local import and the published data. The rest of each analysis was unchanged. Checked all 11 analyses for جنة in Chrome on the word page and in the جنات lookup from 2:25. The server TypeScript check and 41 dictionary tests passed.
+
+### Stable Quran Dictionary search
+
+- The dictionary reserves scrollbar space so the page and mini search stay the same width as results change. The footer stays below the viewport during searches, even while loading or when there are no matches. Starting a search partway through an entry brings the first results into view without moving the search field.
+- Reproduced a 15 px sideways jump in Chrome with visible scrollbars. Checked desktop and mobile frames while typing and clearing, and tested delayed responses from the top of the page and 1,500 px down. The reader TypeScript check and all 31 dictionary browser tests passed.
+
 ### Quran Dictionary navigation and counts
 
 - Choosing a search result for the open entry clears the mini search and reveals the word again, including when بالله points to الله. Following a reference to the current āyah from the lookup dialog closes it and restores focus to the original word. The selected tab and the expand link now agree while a new sense loads.

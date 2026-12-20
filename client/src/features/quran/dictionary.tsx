@@ -62,6 +62,7 @@ export function DictionaryPage() {
   const loc = useLocation();
   const word = () => decodeURIComponent(loc.pathname.split("/")[3] || "");
   const [term, setTerm] = createSignal("");
+  const filtering = createMemo(() => !!term().trim());
   const [search, setSearch] = createSignal("");
   createEffect(() => {
     word();
@@ -117,7 +118,20 @@ export function DictionaryPage() {
     return label + " | Quran Dictionary · " + siteBrand(loc.pathname).name;
   };
   const railEntry = () =>
-    !term().trim() && !entry.loading && !entry.error && entry();
+    !filtering() && !entry.loading && !entry.error && entry();
+  function filterWord(value: string) {
+    // Align the results with the sticky rail before hiding a long entry.
+    // Scrolling all the way to zero would shift the focused field down.
+    if (value.trim() && window.scrollY) {
+      const reading = document.getElementById("reading");
+      const rail = reading?.parentElement?.querySelector(".hadith-detail-rail");
+      if (reading && rail?.getClientRects().length) {
+        const top = reading.getBoundingClientRect().top - rail.getBoundingClientRect().top;
+        if (top < 0) window.scrollBy({ top, behavior: "instant" });
+      }
+    }
+    setTerm(value);
+  }
   const Search = (props: { mobile?: boolean }) => (
     <FilterSearch
       mobile={props.mobile}
@@ -125,7 +139,7 @@ export function DictionaryPage() {
       class={props.mobile ? "dictionary-search" : "dictionary-search mb-2"}
       label="Search a word or root"
       value={term()}
-      onChange={setTerm}
+      onChange={filterWord}
     />
   );
   const Content = () => (
@@ -163,16 +177,16 @@ export function DictionaryPage() {
       </Show>
       {/* Keep the loaded entry and its āyāt mounted while filtering. */}
       <Show when={word()}>
-        <div hidden={!!term().trim()}>
+        <div hidden={filtering()}>
           <DictionaryDetail entry={entry} />
         </div>
       </Show>
       <Show when={!word()}>
-        <div hidden={!!term().trim()}>
+        <div hidden={filtering()}>
           <DictionaryIndex />
         </div>
       </Show>
-      <Show when={term().trim()}>
+      <Show when={filtering()}>
         <Show
           when={matches.error}
           fallback={
@@ -226,13 +240,13 @@ export function DictionaryPage() {
     <Show
       when={word()}
       fallback={
-        <div class="dictionary-page">
+        <div class="dictionary-page" classList={{ "dictionary-searching": filtering() }}>
           <Content />
         </div>
       }
     >
       <BookPage layout="detail" class="detail">
-        <section id="reading" class="col-lg dictionary-page">
+        <section id="reading" class="col-lg dictionary-page" classList={{ "dictionary-searching": filtering() }}>
           <Content />
         </section>
         <BookHeadingRail

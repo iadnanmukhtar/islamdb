@@ -415,6 +415,19 @@ test("dictionary imports validate and normalize references without changing book
   });
 });
 
+test("dictionary imports remove only the introductory morphology heading", () => {
+  const { normalizeEntry } = dictionaryReferences([{ num: 2, title: "البقرة", ayahs: 286 }]);
+  const body = "جَنَّةٍ: اسْمٌ، مُؤَنَّثٌ، مُفْرَدٌ";
+  for (const prefix of ["التحليل الصرفي: ", " التحليل الصرفي : ", ""]) {
+    const entry = normalizeEntry({ morphology: prefix + body });
+    assert.equal(entry.morphology, body);
+    assert.equal(normalizeEntry(entry).morphology, body);
+  }
+  const sentence = "شرح التحليل الصرفي: مثال";
+  assert.equal(normalizeEntry({ morphology: sentence }).morphology, sentence);
+  assert.equal(normalizeEntry({ morphology: "" }).morphology, "");
+});
+
 test("named prose, compact lists and reversed brackets keep correct ayah destinations", () => {
   const r = dictionaryReferences([
     { num: 2, title: "البقرة", ayahs: 286 },

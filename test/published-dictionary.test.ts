@@ -21,6 +21,7 @@ test("a release without local files serves the published dictionary with corpus 
     {
       ...index[0],
       arabic: "الوَهْن هو الضعف",
+      morphology: "التحليل الصرفي: وَهَنَ: فِعْلٌ مَاضٍ",
       commentary: ["في اللغة — ضعف القوة"],
       url: "private",
     },
@@ -95,6 +96,8 @@ test("a release without local files serves the published dictionary with corpus 
   assert.ok("maani" in entry);
   assert.deepEqual(entry.maani?.[0].references, ["مريم ١٩:٤"]);
   const lookup = await lookupWord("وهن", "https://example.org", 0, 10);
+  assert.equal(lookup.entry?.morphology, "وَهَنَ: فِعْلٌ مَاضٍ");
+  assert.deepEqual(lookup.entry?.forms?.[0].morphology, ["وَهَنَ: فِعْلٌ مَاضٍ"]);
   assert.equal(lookup.entry?.arabic, details[0].arabic);
   assert.equal(lookup.entry?.occurrences[0].ref, "19:4:4");
   assert.equal(lookup.entry?.corpus?.[0].label, "مريم ١٩:٤");

@@ -1,3 +1,10 @@
+/* Keep the reading column and search rail aligned as the result count changes. */
+:root:has(.dictionary-page) {
+  scrollbar-gutter: stable;
+}
+.dictionary-page.dictionary-searching {
+  min-height: 100dvh;
+}
 div.dictionary-page {
   max-width: 68rem;
   margin: 2rem auto;
