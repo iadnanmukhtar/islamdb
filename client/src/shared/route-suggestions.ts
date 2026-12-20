@@ -34,7 +34,7 @@ function unique(input: string, choices: Candidate[]) {
 const named = [
   ["/help", "Help"], ["/community", "Community"], ["/blog", "Articles"],
   ["/settings", "Settings"], ["/bookmarks", "Bookmarks"], ["/notebook", "My Notebook"],
-  ["/about", "About"], ["/terms", "Terms"], ["/quran", "Quran"], ["/books", "Books"],
+  ["/about", "About"], ["/credits", "Sources and credits"], ["/terms", "Terms"], ["/quran", "Quran"], ["/books", "Books"],
   ["/mudhakkir", "Mudhakkir"], ["/sharh", "Hadith explanations"],
   ["/community/following", "Following"], ["/community/mine", "My profile"],
   ["/community/write", "Write a post"], ["/community/email-preferences", "Email preferences"],

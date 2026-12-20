@@ -437,8 +437,8 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
   transform: translate(-50%, -50%);
   object-fit: contain;
 }
-.quran-mushaf-leaf .quran-mushaf-header {
-  min-height: 1.8rem;
+.quran-mushaf-leaf .quran-icon-picker {
+  margin: 0;
 }
 .quran-mushaf-leaf .quran-mushaf-ayah-line {
   height: calc(var(--mushaf-size) * 1.78);
@@ -468,6 +468,18 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
   align-self: start;
   min-height: 0;
   margin: 0;
+  row-gap: .15rem;
+}
+/* Leave room for the page tools and surah name on both sides of a narrow spread. */
+@media (max-width: 820px), (min-width: 1050px) and (max-height: 800px),
+  (min-width: 1050px) and (max-width: 1100px) {
+  .quran-mushaf-spread > .quran-mushaf-leaf {
+    --mushaf-header-height: 3.8rem;
+  }
+  .quran-mushaf-leaf .quran-mushaf-meta {
+    width: 100%;
+    justify-content: end;
+  }
 }
 .quran-mushaf-leaf .quran-mushaf-line {
   height: 100%;
@@ -531,4 +543,32 @@ main.quran-mushaf-layout.book-reader-layout > .chapter-rail {
 
 .quran-mushaf-sheet .quran-mushaf-tone .quran-study-ending {
   color: inherit;
+}
+
+dialog.mushaf-qiraat {
+  width: min(46rem, 96vw);
+  max-height: min(76dvh, 670px);
+  background: var(--bs-body-bg);
+  color: var(--bs-body-color);
+  padding-block: 0;
+  overscroll-behavior: contain;
+  user-select: text;
+}
+.mushaf-qiraat::backdrop {
+  background: #11192b42;
+}
+.mushaf-qiraat .ui-dialog-heading {
+  position: sticky;
+  top: 0;
+  padding-block: .6rem;
+  background: inherit;
+  border-bottom: 1px solid var(--bs-border-color);
+  margin-bottom: .75rem;
+}
+.mushaf-qiraat-text {
+  font: 400 22px/1.76 Kitab, serif;
+  text-align: right;
+}
+.mushaf-qiraat-text > div {
+  font-size: 19px;
 }

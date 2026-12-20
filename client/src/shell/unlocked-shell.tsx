@@ -33,7 +33,8 @@ import { chooseScript } from "../features/settings/reader-settings";
 function shellPart<K extends keyof typeof shell>(name: K) {
   const [part, setPart] = createSignal(shell[name]);
   onMount(() => {
-    void json("/reader/shell/" + name).then(value => setPart(() => value as typeof shell[K])).catch(() => {});
+    const path = "/reader/shell/" + name + (name === "footer" ? "?v=2" : "");
+    void json(path).then(value => setPart(() => value as typeof shell[K])).catch(() => {});
   });
   return part;
 }

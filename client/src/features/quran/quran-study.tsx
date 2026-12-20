@@ -1,4 +1,4 @@
-import { AyahRecitations } from "./ayah-recitations";
+import { AyahTabs } from "./ayah-tabs";
 import { NotFound } from "../../shared/not-found";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource, segmentLoader } from "../admin/reader-refresh";
@@ -42,7 +42,7 @@ import {
   type ColumnLanguage,
 } from "../hadith/language-columns";
 import { devicePreferences } from "../settings/preferences";
-import { AyahDialog, AyahStudy } from "./ayah-study";
+import { AyahDialog } from "./ayah-study";
 import { QuranShare } from "./quran-share";
 import { digits, BasmalahTranslation, QuranBasmalah, QuranSurahHeading } from "./quran-surah-heading";
 import {
@@ -224,10 +224,8 @@ function StudyPassage(p: {
               study: () => <AyahDialog refNum={first.num} studyPage={d}
                 references={(range ? focusRows : d.source).map(row => row.num)} separateTriggers hero/>,
             }}/>
-          <Show when={!range}>
-            <AyahRecitations reference={first.num} chapter={d.chapter.title_en} stop={audio.stop}/>
-            <AyahStudy refNum={first.num} arabic={first.body_ar_alt || first.body} work={p.alias} versePrefix={d.prefix} related />
-          </Show>
+          <AyahTabs verses={focusRows} stop={range ? undefined : audio.stop}
+            work={p.alias} versePrefix={d.prefix}/>
         </AyahHero>
       </Show>
       <div class="quran-study-section-header">

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Sources and credits
+
+- Adnan Mukhtar and IslamDB share one contributor entry and the same inline credit for Easy Tajwid, hadith notes, the Hadith Index and report links in two compilations.
+- Open [Sources and credits](/credits) from the footer or book details to see digital libraries, Quran study resources, recitations and original contributions. The reader and catalog share an inline credit beneath each description. Credits distinguish the text from contributions such as chapter headings, grades and introductions. Books without a confirmed source show “Digital source under review.” Existing descriptions are unchanged.
+- Reserved the credits route, added it to page suggestions and the sitemap, and refreshed the footer and sitemap cache versions. The [source inventory](docs/CONTENT_SOURCES.md) covers 159 distinct entries across six shelves, with 74 sourced, 20 partially attributed and 65 open. The displayed Ibn Khuzaymah link uses HDITH book 11.
+- Verified catalog coverage, contributor links, the footer and sitemap, and compared 126 nonempty passages with QuranEnc. Both TypeScript checks and nine Chrome tests passed. Visually inspected the page, section navigation, book details and inline credits at 390 and 1240 pixels.
+
+### Mushaf Qira’at notes
+
+- Select the regular-weight “10” button on a single Mushaf page or either page of a spread to open its Arabic Qira’at notes in a centered, scrollable dialog. The reader loads one page on demand and preserves the original farsh and usul text. The title فرش القراءات العشر من طريق الشاطبية والدرة, author and PDF page number appear as plain text without external links.
+- Narrow spreads keep the toolbar clear of the first line of Quran text. Translation and reciter pickers stay within their icons so adjacent buttons remain clickable.
+- Verified all 604 page responses against the supplied JSON and PDF page mapping (9–612). Both TypeScript checks, 26 Quran tests and seven Chrome tests passed. Visually checked mobile and desktop layouts, both sides of the spread and narrow-screen alignment.
+
+### Quran Qira’at
+
+- Ayah heroes show available tools as segmented tabs with icons, ordered Similar ayat, Mutashabihat, Qiraat Audio and Qiraat Rules. Study retains match counts. Study and Translations open audio and scripts inline, and switching tabs stops playback. Select a word in Rules to see Arabic readings, connection rules and any explanation without a visible source link. Missing labels use the source word number. Operators can run `node scripts/import-quran-qiraat.mjs` to scrape SurahQuran HTML into `var/qiraat` before serving the feature. The reader serves local files and requires no upstream API. Verified all 6,236 ayat across 662 pages, 29,673 distinct word positions in 5,956 ayat, range and empty API responses, and word switching on 104:9 in Chrome at desktop and mobile widths, including with SurahQuran blocked in the browser. Both TypeScript checks and 22 Quran dictionary tests passed. Verified the desktop and mobile layouts on 2:3 and passed all three recitations browser tests covering inline loading, tab order, icons and keyboard navigation.
+
 ### Reader scrolling
 
 - Hadith and book chapters, Quran Study, and Tafsir now stop at the page you opened when you scroll up. Scrolling down still loads more content, and the existing Previous controls open earlier pages. This prevents earlier content from shifting your reading position.

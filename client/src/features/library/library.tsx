@@ -34,6 +34,7 @@ import {
 import { json, type Row } from "../../shared/data";
 import { Markdown } from "../../shared/text";
 import { Icon } from "../../shared/icon";
+import { BookDescription } from "./book-description";
 import { LibrarySupport } from "./library-support";
 import { createQuranToc, normalizeContentFilter, type TocView } from "../quran/quran-toc";
 async function jsonGet(path: string) {
@@ -498,7 +499,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 <div>{metadata(b(),"author_en",b().fullAuthor || b().author)} {metadata(b(),"death",b().deathLabel,"book.death")}</div>
                 <div lang="ar" dir="rtl">{metadata(b(),"author",b().fullAuthorAr || b().authorAr)}</div>
                 <Show when={b().publication}><p>{b().publication}</p></Show>
-                <Show when={b().description}><InlineText block kind="book" id={b().id} field="description" action="book.description" label="Edit description"><Markdown text={b().description}/></InlineText></Show>
+                <BookDescription book={b()}/>
               </div>
               <footer><BookBookmark book={b()} href={volumePath(b())} /><a class="ux-primary-action" href={volumeHref(b())}>Open book</a></footer>
             </>}</Show>

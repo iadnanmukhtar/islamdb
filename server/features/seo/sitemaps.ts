@@ -63,7 +63,7 @@ async function bookUrls(books: Work[]) {
 async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
   if (key === "1") {
     const books = await rows("SELECT id,type,alias FROM books WHERE hidden=0 AND type IN ('hadith','sirah','history') ORDER BY id");
-    return ["/", "/about", "/help", ...Object.values(helpGuides).map(guide => guide.path), "/terms", "/html/privacy.html", "/community", "/blog/", "/mcp-server",
+    return ["/", "/about", "/credits", "/help", ...Object.values(helpGuides).map(guide => guide.path), "/terms", "/html/privacy.html", "/community", "/blog/", "/mcp-server",
       ...["hadith","translation","tafsir","sharh","history","mushaf"].map(type => "/books?" + type),
       ...await bookUrls(books)];
   }
@@ -113,7 +113,8 @@ export const sitemapRoutes = Router();
 sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
   const version = /^(?:history|updates)$/.test(key) ? "history-pages-" + settings.search.itemsPerPage
-    : /^(?:[12]$|tafsir-|sharh-)/.test(key) ? "introduction-articles-v1"
+    : key === "1" ? "public-pages-v2"
+    : /^(?:2$|tafsir-|sharh-)/.test(key) ? "introduction-articles-v1"
     : /^(?:index$|sections-|records-|virtual-)/.test(key) ? "readable-entries-v2" : undefined;
   await sendCachedReader(res, ["sitemap", key], () => sitemap(key), version);
 });

@@ -1,4 +1,4 @@
-import { AyahRecitations } from "./ayah-recitations";
+import { AyahTabs } from "./ayah-tabs";
 import { NotFound } from "../../shared/not-found";
 import { readerHref } from "../../shared/reader-link";
 import { readerResource } from "../admin/reader-refresh";
@@ -146,7 +146,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
             <span class="quran-study-attribution"> — {entry.shortName_en}</span>
           </div>}</Show>
           {toolbar()}
-          <AyahRecitations reference={reference} chapter={study.chapter.title_en} stop={audio.stop}/>
+          <AyahTabs verses={[verse]} stop={audio.stop}/>
         </AyahHero></section>
         <header class="quran-study-section-header ayah-dialog-heading">
           <strong>{reference} {study.chapter.title_en}</strong>

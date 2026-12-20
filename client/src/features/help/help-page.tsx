@@ -10,12 +10,14 @@ import "./help.css";
 
 export function HelpPage(p: {
   guide?: keyof typeof helpGuides;
+  page?: { title: string; path: string; description: string };
   topics?: { id: string; name: string }[];
   children: JSX.Element;
 }) {
   const guide = () => p.guide && helpGuides[p.guide];
-  const title = () => guide()?.title ?? "Help";
-  const description = () => guide()?.description ?? "Find guides to studying the Quran and hadith, reviewing your memorization, writing notes, and taking part in Community.";
+  const page = () => p.page ?? guide();
+  const title = () => page()?.title ?? "Help";
+  const description = () => page()?.description ?? "Find guides to studying the Quran and hadith, reviewing your memorization, writing notes, and taking part in Community.";
   let content!: HTMLDivElement;
   const [active, setActive] = createSignal(p.topics?.[0]?.id);
   onMount(() => {
@@ -39,13 +41,13 @@ export function HelpPage(p: {
   }));
   return <>
     <Show when={p.topics}>
-      <SectionNavigation class="help-navigation section-picker" label="Guide sections" caption="Topic"
-        pickerLabel="Guide topic" placeholder="Choose topic" locationLinks items={destinations()}
+      <SectionNavigation class="help-navigation section-picker" label={p.page ? "Page sections" : "Guide sections"} caption="Topic"
+        pickerLabel={p.page ? "Page topic" : "Guide topic"} placeholder="Choose topic" locationLinks items={destinations()}
         onSelect={id => { location.hash = id; }} />
     </Show>
     <main class="ux-system help-page" classList={{ "ui-narrow-page": !p.topics, "ui-sidebar-page section-rail-layout": !!p.topics }}>
       <PageMetadata title={title() + " | Hadith Unlocked"} description={description()}
-        path={guide()?.path ?? "/help"} pageType={guide() ? "WebPage" : "CollectionPage"} />
+        path={page()?.path ?? "/help"} pageType={page() ? "WebPage" : "CollectionPage"} />
       <header class="ux-page-heading">
         <Show when={guide()}><nav class="help-breadcrumb" aria-label="Breadcrumb">
           <a href="/help">Help</a> <Icon name="chevron-right" /> <span aria-current="page">{title()}</span>
@@ -53,7 +55,7 @@ export function HelpPage(p: {
         <h1 class="ux-page-title">{title()}</h1><p>{description()}</p>
       </header>
       <Show when={p.topics}>
-        <BookHeadingRail class="section-right-rail help-rail" label="Guide topics" title="In this guide">
+        <BookHeadingRail class="section-right-rail help-rail" label={p.page ? "Page topics" : "Guide topics"} title={p.page ? "On this page" : "In this guide"}>
           <For each={destinations()}>{topic =>
             <a href={topic.href} aria-current={topic.current ? "location" : undefined}>{topic.label}</a>
           }</For>

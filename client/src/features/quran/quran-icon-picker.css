@@ -1,6 +1,7 @@
 .quran-icon-picker {
   position: relative;
   display: inline-grid;
+  overflow: clip;
   place-items: center;
   font: 0.8rem/1.4 var(--ux-font-ui);
 }
@@ -8,6 +9,7 @@
   position: absolute;
   inset: 0;
   width: 100%;
+  padding: 0;
   opacity: 0;
   cursor: pointer;
 }

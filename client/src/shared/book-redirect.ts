@@ -2,7 +2,7 @@ import { parseRef, quranStudyPath } from "@hadithdb/quran-review-core";
 
 // These documents are served from the reader bundle, independently of the catalog.
 export function isPublicPage(path: string) {
-  return ["/about", "/terms", "/html/terms.html", "/html/privacy.html"].includes(path);
+  return ["/about", "/credits", "/terms", "/html/terms.html", "/html/privacy.html"].includes(path);
 }
 
 // An edition's script is part of its destination. Carry other reader options through.

@@ -32,6 +32,7 @@ import {
 } from "solid-js";
 import type { Row } from "../../shared/data";
 import { MushafMarquee } from "./mushaf-marquee";
+import { MushafQiraatDialog } from "./mushaf-qiraat";
 import { createWordTranslation } from "./quran-verse-words";
 import { Suspense } from "solid-js";
 import { Icon } from "../../shared/icon";
@@ -137,6 +138,7 @@ export function MushafPage(p: {
     p.onSelect?.(w);
   }
   let dialog!: HTMLDialogElement;
+  const [notesOpen, setNotesOpen] = createSignal(false);
   let openAyah!: OpenAyahDialog;
   const [alternate] = readerResource(
     () => {
@@ -603,6 +605,14 @@ export function MushafPage(p: {
                   containsAyah={key => audioWords().some(w => ref(w) === key)}
                 />
               </Show>
+              <button
+                type="button"
+                class="fw-normal"
+                title="Qira’at notes"
+                aria-label={"10 Qira’at notes for page " + p.page}
+                aria-haspopup="dialog"
+                onClick={() => setNotesOpen(true)}
+              >10</button>
             </Show>
           </div>
           <div class="quran-mushaf-meta">
@@ -1056,6 +1066,9 @@ export function MushafPage(p: {
         />
       </Show>
       <Show when={p.leaf}>{passages()}</Show>
+      <Show when={notesOpen()}>
+        <MushafQiraatDialog page={p.page} onClose={() => setNotesOpen(false)} />
+      </Show>
       <Show when={!p.practice && !p.leaf}>
         <AyahDialog
           markerOnly

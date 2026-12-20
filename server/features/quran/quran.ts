@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { root } from "../../../scripts/config.js";
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
 import {dictionaryPath} from "../../../shared/dictionary-key.js";
 import * as search from "../search/catalogSuggestions.js";
@@ -157,6 +159,29 @@ export async function quranResource(req: Request) {
         [chapter],
         headings,
       );
+    }
+    case "mushaf-qiraat": {
+      if (parts.length !== 1) break;
+      const page = integer(parts[0], 1, 604);
+      const { default: notes } = await import("./qiraat-notes.json", { with: { type: "json" } });
+      return { meta: notes.meta, ...notes.pages[page - 1] };
+    }
+    case "qiraat": {
+      if (parts.length !== 3) break;
+      const surah = integer(parts[0], 1, 114);
+      const start = integer(parts[1], 1, 286);
+      const end = integer(parts[2], start, 286);
+      const items = [];
+      for (let ayah = start; ayah <= end; ayah++) {
+        const file = root + "/var/qiraat/" + surah + "-" + ayah + ".json";
+        const raw = await readFile(file, "utf8").catch(error => {
+          if (error.code === "ENOENT") throw new HttpError(404, "Qira’at unavailable");
+          throw error;
+        });
+        const entries = JSON.parse(raw);
+        for (const entry of entries) items.push({ ...entry, ayah });
+      }
+      return { items };
     }
     case "ayah-study": {
       if(parts.length!==3)break;

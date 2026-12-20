@@ -15,7 +15,8 @@ import "./book-details.css";
 
 import { For, Show, createEffect, createSignal, on, onMount } from "solid-js";
 import {json, type Row} from "../../shared/data";
-import { html, Markdown } from "../../shared/text";
+import { BookDescription } from "../library/book-description";
+import { html } from "../../shared/text";
 import { Icon } from "../../shared/icon";
 
 function BookMetadataEditor(p: { book: Row }) {
@@ -184,7 +185,7 @@ export function BookDetails(p: {
               </Show>
             </div>
           </Show>
-          <InlineText block kind="book" id={p.book.id} field="description" action="book.description" label="Edit description"><Markdown text={p.book.description}/></InlineText>
+          <BookDescription book={p.book} editableWhenEmpty/>
           <For each={drafts.error ? [] : drafts()}>{r => <div>
             {r.title_en || r.title} <ActionMenu label="Draft actions"><ContentEditor kind="heading" id={r.id} label="introduction draft"/>
             <RecordAction kind="heading" id={r.id} op="toc.commentaryArticleDelete" label="Delete introduction draft" icon="trash"/></ActionMenu>
