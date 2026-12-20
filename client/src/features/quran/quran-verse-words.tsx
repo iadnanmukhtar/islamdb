@@ -5,6 +5,7 @@ import {
 } from "../../../../shared/dictionary-key";
 import {
   verseHighlights,
+  verseTokens,
   versePositions,
 } from "../../../../shared/dictionary-verse";
 import { Icon } from "../../shared/icon";
@@ -80,7 +81,7 @@ export function ArabicVerse(p: {
     const highlights =
       p.highlights && verseHighlights(p.verse.num, field(), p.highlights);
     let index = 0;
-    return body.split(/(\s+)/).map((text) => {
+    return verseTokens(p.verse.num, body).map((text) => {
       const position = /\p{Letter}/u.test(text) ? index++ : -1;
       return { text, word: words[position], highlight: highlights?.[position] };
     });

@@ -32,6 +32,7 @@ export function positionAyahMenu(menu: HTMLElement, anchor: HTMLElement) {
 
 export function AyahMarker(p: {
   openDialog: OpenAyahDialog;
+  onStudy?: (event: MouseEvent) => void;
   onSelect?:(caret: boolean)=>void;
   reference: string;
   verseId?: number;
@@ -167,7 +168,8 @@ export function AyahMarker(p: {
         >
           <Icon name="play" /> Play
         </button>
-        <a role="menuitem" aria-haspopup="dialog" href={p.href} onClick={e => openDialog(e, "translations")}>
+        <a role="menuitem" aria-haspopup={p.onStudy ? undefined : "dialog"} href={p.href}
+          onClick={e => p.onStudy ? p.onStudy(e) : openDialog(e, "translations")}>
           <Icon name="study" /> Study
         </a>
         <a role="menuitem" aria-haspopup="dialog" href={"/quran/translations/quran:" + p.reference} onClick={e => openDialog(e, "translations")}>

@@ -9,6 +9,7 @@ import { createPracticeAssessment } from "../memorization/practice-assessment";
 import { ReviewLauncher } from "../memorization/review-launcher";
 import reviewCore from "@hadithdb/quran-review-core";
 import { AyahMarker, positionAyahMenu } from "./ayah-marker";
+import { studyHeroLinkHandler, useStudyHeroNavigation } from "./study-hero-navigation";
 import { AyahDialog, type OpenAyahDialog } from "./ayah-dialog";
 import { QuranIconPicker } from "./quran-icon-picker";
 import { QuranAudioControls, useQuranAudio } from "./quran-study-audio";
@@ -57,6 +58,7 @@ export function MushafPage(p: {
   const loc = useLocation();
   const audio = useQuranAudio();
   const ref = (w: Row) => w.surah + ":" + w.ayah;
+  const studyAyah = studyHeroLinkHandler(useStudyHeroNavigation());
 
   const edition = () =>
     new URLSearchParams(loc.search).get("script") ||
@@ -735,6 +737,7 @@ export function MushafPage(p: {
                               >
                                 <AyahMarker
                                   openDialog={(r, v) => openAyah(r, v)}
+                                  onStudy={studyAyah}
                                   onSelect={(caret) => {
                                     if (!caret) pick(w);
                                   }}
@@ -1143,7 +1146,7 @@ export function MushafPage(p: {
                         : "body"
                   }
                 />
-                <a href={"/quran:" + ref(w())}>Study by ayah</a>
+                <a href={"/quran:" + ref(w())} onClick={studyAyah}>Study by ayah</a>
                 <a
                   href={
                     "/notebook?cite=" + encodeURIComponent("/quran:" + ref(w()))

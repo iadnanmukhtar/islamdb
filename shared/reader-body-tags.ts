@@ -25,6 +25,15 @@ function introductionBoundary(link: unknown) {
 export function readerBodyTags(data: unknown, identity: unknown[] = []): string[] {
   const tags = new Set<string>();
   const kind = String(identity[0]);
+  if (kind === "quran-lookup") {
+    const [resource, first, start, end] = String(identity[1]).split("/").filter(Boolean);
+    if (resource === "mushaf-qiraat") return ["qiraat:page:" + Number(first)];
+    if (resource === "qiraat") {
+      for (let ayah = Number(start); ayah >= 1 && ayah <= Number(end) && ayah <= 286; ayah++)
+        tags.add("qiraat:" + Number(first) + ":" + ayah);
+      return [...tags];
+    }
+  }
   const page = kind === "page" && Array.isArray(identity[1]) ? identity[1] : undefined;
   if (kind === "sharh-sequence" || kind === "sharh-outline" || page?.[0] === "sharh")
     tags.add("reader:sharh-membership");
@@ -86,6 +95,8 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
 // Composite HTTP responses omit internal row IDs or wrap several cached sources.
 export function readerResponseTags(path: string, data: unknown) {
   const name = path.split("?")[0];
+  if (/^\/reader\/quran\/(?:mushaf-)?qiraat\//.test(name))
+    return readerBodyTags(data, ["quran-lookup", name.slice("/reader/quran".length)]);
   if (name.startsWith("/reader/quran/drawer/")) return readerBodyTags(data, ["tafsir-drawer"]);
   if (/^\/reader\/sharh\/[^/]+\/outline$/.test(name)) return readerBodyTags(data, ["sharh-outline"]);
   if (["/search", "/reader/autocomplete", "/search/suggestions"].includes(name)) return readerBodyTags(data, ["search"]);

@@ -569,6 +569,6 @@ dialog.mushaf-qiraat {
   font: 400 22px/1.76 Kitab, serif;
   text-align: right;
 }
-.mushaf-qiraat-text > div {
+.mushaf-qiraat-text > .text-body-secondary {
   font-size: 19px;
 }

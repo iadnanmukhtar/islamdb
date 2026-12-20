@@ -2,6 +2,7 @@ import { logFailure } from "../../logFailure.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
 import {
   dictionaryKey,
+  foldHamzah,
   dictionaryPath,
 } from "../../../shared/dictionary-key.js";
 import {
@@ -12,7 +13,7 @@ import {
 import { maxSearchResults, normalize, snippet } from "./searchService.js";
 
 function terms(value: string): string[] {
-  return normalize(value).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return foldHamzah(normalize(value)).match(/[\p{L}\p{N}]+/gu) ?? [];
 }
 
 // A quoted phrase must stay within a single field, even between two glosses.
@@ -49,6 +50,8 @@ export function dictionaryDocument(item: WordDetail) {
   ];
   return {
     word: item.word,
+    spelling: foldHamzah(item.word),
+    foldedRoot: foldHamzah(item.root),
     path: item.path,
     part: item.part,
     headword: item.headword,
@@ -111,6 +114,7 @@ export function rankWordDocuments(
   const tokens = terms(query);
   if (!tokens.length || !/\p{L}/u.test(query)) return [];
   const literal = dictionaryKey(query.replaceAll('"', ""));
+  const spelling = foldHamzah(literal);
   const phrase = tokens.join(" ") + " ";
   const words = [...new Set(tokens)].map((t) => t + " ");
   const quoted = query.includes('"');
@@ -120,16 +124,20 @@ export function rankWordDocuments(
     literal.length >= 2 &&
     /\p{Script=Arabic}/u.test(literal);
   const english = /[a-z]/.test(literal);
-  const buckets: WordDocument[][] = Array.from({ length: 7 }, () => []);
+  const buckets: WordDocument[][] = Array.from({ length: 8 }, () => []);
   for (const doc of input) {
     let rank: number;
     if (doc.word === literal) rank = 0;
-    else if (doc.root === literal || (english && doc.glosses.includes(literal)))
-      rank = 1;
-    else if (contains && doc.word.startsWith(literal)) rank = 2;
-    else if (contains && doc.word.includes(literal)) rank = 3;
-    else if (containsTerm(doc.primary, phrase)) rank = 4;
-    else if (containsTerm(doc.details, phrase)) rank = 5;
+    else if (doc.spelling === spelling) rank = 1;
+    else if (
+      doc.foldedRoot === spelling ||
+      (english && doc.glosses.includes(literal))
+    )
+      rank = 2;
+    else if (contains && doc.spelling.startsWith(spelling)) rank = 3;
+    else if (contains && doc.spelling.includes(spelling)) rank = 4;
+    else if (containsTerm(doc.primary, phrase)) rank = 5;
+    else if (containsTerm(doc.details, phrase)) rank = 6;
     else if (
       !quoted &&
       tokens.length > 1 &&
@@ -137,7 +145,7 @@ export function rankWordDocuments(
         (w) => containsTerm(doc.primary, w) || containsTerm(doc.details, w),
       )
     )
-      rank = 6;
+      rank = 7;
     else continue;
     if (buckets[rank].length < maxSearchResults) buckets[rank].push(doc);
   }

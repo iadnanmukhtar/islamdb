@@ -1,0 +1,10 @@
+/* Keep inline edit controls clear of word buttons and the source credit. */
+:is(.ayah-qiraat, .mushaf-qiraat-text) > .inline-source {
+  margin-top: 1.5rem;
+}
+:is(.ayah-qiraat, .mushaf-qiraat-text) .inline-source-error {
+  position: static;
+}
+.mushaf-qiraat .ui-dialog-heading {
+  z-index: 3;
+}

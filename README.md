@@ -166,7 +166,9 @@ npm run start:all
 
 Open [the local reader](http://127.0.0.1:3006). The launcher builds and starts both services in the background and writes to `var/services/servers.log`. If both services are already running under the launcher, `start:all` keeps the existing build. Use `npm run restart:all` to rebuild and restart, or `npm run stop:all` to stop both.
 
-For development in separate terminals, run `npm run dev` at the root for the API and `npm --prefix client run dev` for the reader. Stop the background services first if they use the same ports.
+For development in separate terminals, run `npm run dev` at the root for the API and `npm --prefix client run dev` for the reader. The development API restarts when its source files change. Stop the background services first if they use the same ports.
+
+Run `npm run check:dictionary` to compare the Quran Dictionary’s canonical links, paginated āyāt and highlights with the configured corpus. This check reads the database without modifying it.
 
 `GET /api/v1/health` checks that the API process responds. Open a passage to check the corpus and submit a search to check Meilisearch.
 

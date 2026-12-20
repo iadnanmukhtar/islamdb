@@ -63,7 +63,7 @@ export function AyahTabs(p: {
                 {stop => <AyahRecitations reference={first().num} stop={stop()}/>}
               </Match>
               <Match when={tab.kind === "rules" && rules()}>
-                {items => <AyahQiraat items={items()} range={p.verses.length > 1}/>}
+                {items => <AyahQiraat surah={first().num.split(":")[0]} items={items()} range={p.verses.length > 1}/>}
               </Match>
               <Match when={tab.kind === "similar" || tab.kind === "phrases"}>
                 <StudyEntries refNum={first().num} kind={tab.kind} label={tab.label}

@@ -78,6 +78,50 @@ for (const width of [390, 800, 1440]) {
   );
 }
 
+for (const source of ["ayah number", "caret", "full-screen word details"]) {
+  test(`Mushaf Study from the ${source} lands on the selected hero ayah`, async ({ page }) => {
+    await page.setViewportSize({ width: source === "ayah number" ? 390 : 1280, height: 844 });
+    await openMushafPage(page, "/quran/page/21");
+    if (source === "full-screen word details") {
+      await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
+      const book = page.getByRole("dialog", { name: "Full-screen Mushaf" });
+      await book.locator('button[data-ayah="2:137"]').first().click();
+      await book.getByRole("button", { name: "Word details" }).click();
+      await book.getByRole("link", { name: "Study by ayah" }).click();
+    } else {
+      const trigger = source === "caret" ? "More" : "Ayah";
+      await page.getByLabel(trigger + " actions for Quran 2:137", { exact: true }).click();
+      const study = page.getByRole("menuitem", { name: "Study", exact: true });
+      await expect(study).toHaveAttribute("href", "/quran:2:137");
+      await expect(study).not.toHaveAttribute("aria-haspopup", "dialog");
+      if (source === "caret") await study.press("Enter");
+      else await study.click();
+    }
+    await expect(page).toHaveURL(/\/quran:2:137$/);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const hero = page.locator(".quran-study-hero");
+    await expect(hero.locator(".quran-study-hero-translation sup").first()).toHaveText("2:137");
+    const heroGap = () => hero.evaluate(el => {
+      const controls = document.querySelector(".quran-study-layout .commentary-book-switcher")!;
+      return Math.round(el.getBoundingClientRect().top - controls.getBoundingClientRect().bottom);
+    });
+    await expect.poll(heroGap).toBe(8);
+    if (source === "caret") {
+      await hero.getByRole("link", { name: "Next ayah" }).click();
+      await expect(page).toHaveURL(/\/quran:2:138$/);
+      await expect.poll(heroGap).toBe(8);
+    }
+  });
+}
+
+test("Mushaf Translations still opens the selected ayah in a dialog", async ({ page }) => {
+  await openMushafPage(page, "/quran/page/21");
+  await page.getByLabel("More actions for Quran 2:137", { exact: true }).click();
+  await page.getByRole("menuitem", { name: "Translations" }).click();
+  await expect(page.getByRole("dialog", { name: "Translations of Quran 2:137" })).toBeVisible();
+  await expect(page).toHaveURL(/\/quran\/page\/21$/);
+});
+
 test("Scrolling updates the Mushaf URL and preserves passage ink on appended sheets", async ({ page }) => {
   await openMushafPage(page, "/quran/page/2?script=uthmani&ayah=2:2");
   const historyLength = await page.evaluate(() => history.length);

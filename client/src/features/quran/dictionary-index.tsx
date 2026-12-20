@@ -14,7 +14,7 @@ export function DictionaryWordLink(p: {
   gloss: string;
   part?: string;
   path?: string;
-  onOpen?: () => void;
+  onOpen?: (event: MouseEvent) => void;
 }) {
   return (
     <a

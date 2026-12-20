@@ -103,7 +103,9 @@
 .ux-book-toc .ux-toc-table a { text-decoration: none; }
 .ux-book-toc .ux-toc-table a:hover { text-decoration: underline; }
 .ux-book-toc .ux-toc-table [lang="ar"] { font-family: Kitab, serif; font-size: 1.3rem; line-height: 1.5; text-align: right; }
-.ux-book-toc #quran-toc-view-tabs { margin-top: calc(1.25rem + 2px); scroll-margin-top: max(8rem, var(--reading-start, 0px) + 1rem); }
+.ux-book-toc #quran-toc-view-tabs,
+.dictionary-layout > .book-contents-tabs { margin-top: calc(1.25rem + 2px); }
+.ux-book-toc #quran-toc-view-tabs { scroll-margin-top: max(8rem, var(--reading-start, 0px) + 1rem); }
 @media (min-width: 992px) {
   .quran-library.ux-book-toc {
     margin-inline: 6.6667vw .9vw;

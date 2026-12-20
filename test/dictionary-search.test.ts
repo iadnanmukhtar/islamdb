@@ -180,3 +180,21 @@ test("MCP advertises one bounded dictionary lookup tool", () => {
   ])
     assert.throws(() => validateToolArguments(name, args));
 });
+
+test("dictionary search ranks exact spelling before hamzah equivalents and infixes", () => {
+  const docs = ["إن", "أن", "مؤمن", "الملائكة", "بإبراهيم", "إبراهيم"].map(
+    (word) =>
+      dictionaryDocument({
+        word,
+        headword: word,
+        root: "",
+        gloss: "",
+        refs: [],
+      }),
+  );
+  const matches = (q: string) => rankWordDocuments(docs, q).map((d) => d.word);
+  assert.deepEqual(matches("أن").slice(0, 2), ["أن", "إن"]);
+  assert.deepEqual(matches("مومن"), ["مؤمن"]);
+  assert.deepEqual(matches("ملايكة"), ["الملائكة"]);
+  assert.deepEqual(matches("ابراهيم"), ["إبراهيم", "بإبراهيم"]);
+});

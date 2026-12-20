@@ -78,7 +78,7 @@ export async function sendCachedReader<T>(res: Response, identity: unknown[], bu
     return;
   }
   if (!request?.freshReader) setReaderPolicy(res, content);
-  if (usesSearchIndex(identity[0])) res.locals.revalidateSearch = true;
+  if (usesSearchIndex(identity[0])) res.locals.revalidateReader = true;
   if (res.req.get("If-None-Match") && !request?.freshReader && !request?.flushKeys) {
     const key = corpusKey(readerAddress(identity, bucket, responseVersion), true);
     const etag = await currentCorpusETag(directory(), key)

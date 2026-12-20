@@ -2,6 +2,7 @@ import {
   dictionaryHeadword,
   dictionaryKey,
   dictionaryPath,
+  ilYasin,
 } from "../../../shared/dictionary-key.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
 import {
@@ -24,6 +25,7 @@ export type Token = {
   pos: string;
   grammar_stem: string;
   parts_of_speech: string;
+  vocative?: string | null;
 };
 
 type Form = { word: string; headword: string; gloss: string; count: number };
@@ -34,6 +36,7 @@ export type Family = {
   slug: string;
   path: string;
   forms: Map<string, Form>;
+  sources?: string[];
   primary: string;
   refs: string[];
   occurrences: { ref: string; meaning_en: string; word: string }[];
@@ -101,8 +104,11 @@ export function createFamilies() {
       word,
     });
     if (t.stem && pos) {
-      const stem = clean(t.stem),
-        segments = clean(t.parts_of_speech || t.stem);
+      // At 37:130 the source parser left the second part in grammar_stem
+      // ("yaAsiyna PN GEN"). The unprefixed proper name spans both parts.
+      const joined = word === ilYasin && t.grammar_stem.startsWith("yaAsiyna ");
+      const stem = joined ? headword : clean(t.stem);
+      const segments = joined ? stem : clean(t.parts_of_speech || t.stem);
       const key = JSON.stringify([stem, t.root, t.grammar_stem, segments]);
       const prev = group.analyses.get(key);
       if (prev) prev.count++;
@@ -156,6 +162,23 @@ export function createFamilies() {
           dictionaryPath(word) + (group.slug ? "/" + group.slug : "");
       }
     }
+    // Alternate dictionary spellings and Maʿānī components of fused
+    // vocatives. Share the existing sense without counting another token.
+    for (const [alias, target] of Object.entries({
+      لمحي: "لمحيي",
+      يحي: "يحيي",
+      وألو: "وأن لو",
+      يبنؤم: "ياابنأم",
+      ياويلتا: "ياويلتى",
+      أسفى: "ياأسفى",
+      ويلتنا: "ياويلتنا",
+      ويلنا: "ياويلنا",
+    })) {
+      const list = byWord.get(target);
+      if (byWord.has(alias) || list?.length !== 1) continue;
+      byWord.set(alias, list);
+      (list[0].sources ??= []).push(alias);
+    }
   }
   function choose(word: string, query: string, slug?: string) {
     const choices = byWord.get(word);
@@ -166,7 +189,15 @@ export function createFamilies() {
     const match = vocalized.get(clean(query));
     return match && choices.includes(match) ? match : choices[0];
   }
-  return { add, finish, byWord, byId, names, choose };
+  function linkExisting(t: Token) {
+    if (t.id == null || !t.simple || !t.lemma || !t.pos) return;
+    const lemma = t.lemma.normalize("NFC");
+    const group = byWord.get(t.simple)?.find(
+      (g) => g.lemma === lemma && g.pos === t.pos,
+    );
+    if (group) byId.set(t.id, group);
+  }
+  return { add, finish, byWord, byId, names, choose, linkExisting };
 }
 
 // Remove duplicate passages only within the same section. Two quotations

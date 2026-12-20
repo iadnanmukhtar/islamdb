@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import mysql from "mysql2/promise";
 import { connection, root } from "./config.ts";
-import { dictionaryKey as key } from "../shared/dictionary-key.ts";
+import { dictionaryKey as key, ilYasin, ilYasinRef } from "../shared/dictionary-key.ts";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 
 // Original text and verse numbers remain untouched. These are lookup keys
@@ -158,7 +158,7 @@ try {
             "هذه",
           ].includes(w),
       );
-      const keys = [...new Set(significant.length ? significant : hits)];
+      const keys = ref === ilYasinRef ? [ilYasin] : [...new Set(significant.length ? significant : hits)];
       records.push([
         row.id,
         i + 1,

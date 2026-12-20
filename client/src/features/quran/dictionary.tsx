@@ -15,6 +15,7 @@ import { BookHeadingRail } from "../reader/book-heading-rail";
 import { createDetailSection } from "../reader/detail-section";
 import { FilterSearch } from "../../shared/filter-search";
 import { DialogPageControls } from "../../shared/dialog-heading";
+import { ViewTabs } from "../../shared/view-tabs";
 import { CountPill } from "../../shared/count-pill";
 import {
   For,
@@ -22,6 +23,7 @@ import {
   Match,
   Switch,
   createResource,
+  createMemo,
   createSignal,
   createUniqueId,
   createEffect,
@@ -30,7 +32,7 @@ import {
 } from "solid-js";
 import { Portal, getRequestEvent, isServer } from "solid-js/web";
 import { useLocation, Navigate } from "@solidjs/router";
-import { Title } from "@solidjs/meta";
+import { Link, Title } from "@solidjs/meta";
 import { json, type Row } from "../../shared/data";
 import { readerHref } from "../../shared/reader-link";
 import { siteBrand } from "../../shared/site-brand";
@@ -46,6 +48,15 @@ import { RelatedAyah } from "./ayah-study";
 import { AyahDialog, type OpenAyahDialog } from "./ayah-dialog";
 import { devicePreferences } from "../settings/preferences";
 import "./dictionary.css";
+
+// Returning to the current word or āyah doesn't remount the reader.
+// Leave modified clicks alone so the original search or dialog stays open.
+function returnsToReader(event: MouseEvent) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+      event.altKey || event.shiftKey || !(event.target instanceof Element)) return false;
+  const link = event.target.closest<HTMLAnchorElement>("a[href]");
+  return link && !link.target && link.origin === location.origin && link.pathname === location.pathname;
+}
 
 export function DictionaryPage() {
   const loc = useLocation();
@@ -78,12 +89,18 @@ export function DictionaryPage() {
         (loc.pathname.split("/")[4] ? "/" + loc.pathname.split("/")[4] : "")
       : "";
   const entry = createDictionaryEntry(path);
+  const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : location.origin;
+  // The redirect and document metadata must agree, including sense suffixes.
+  // Ignore the previous resource while navigating between dictionary entries.
+  const canonicalPath = () => {
+    if (!word()) return "/quran/dictionary";
+    if (entry.loading || entry.error) return;
+    const current = entry();
+    if (current?.requested !== path()) return;
+    return current.row.path || dictionaryPath(current.row.word);
+  };
   const redirect = () => {
-    const canonical =
-      !entry.loading &&
-      !entry.error &&
-      entry()?.requested === path() &&
-      entry()?.row.path;
+    const canonical = canonicalPath();
     if (
       !canonical ||
       decodeURIComponent(canonical) === decodeURIComponent(loc.pathname)
@@ -171,6 +188,9 @@ export function DictionaryPage() {
                     gloss={row.gloss}
                     part={row.part}
                     path={row.path}
+                    onOpen={(event) => {
+                      if (returnsToReader(event)) setTerm("");
+                    }}
                   />
                 )}
               </For>
@@ -202,7 +222,7 @@ export function DictionaryPage() {
       </Show>
     </>
   );
-  return (
+  const layout = (
     <Show
       when={word()}
       fallback={
@@ -237,6 +257,14 @@ export function DictionaryPage() {
       </BookPage>
     </Show>
   );
+  return (
+    <>
+      <Show when={canonicalPath()}>
+        {(canonical) => <Link rel="canonical" href={origin + canonical()} />}
+      </Show>
+      {layout}
+    </>
+  );
 }
 
 function DictionaryLinks(p: { data: DictionaryEntry }) {
@@ -267,8 +295,9 @@ export function DictionaryModal(p: { path: string; close: () => void }) {
   const [selection, select] = createSignal("");
   const entry = createDictionaryEntry(() => selection() || p.path);
   const titleId = createUniqueId();
+  // Tab destinations are already canonical, even while the new entry loads.
   const canonicalPath = () =>
-    (!entry.error && entry.latest?.row.path) || selection() || p.path;
+    selection() || (!entry.error && entry.latest?.row.path) || p.path;
   let dialog!: HTMLDialogElement;
   onMount(() => {
     dialog.showModal();
@@ -281,7 +310,10 @@ export function DictionaryModal(p: { path: string; close: () => void }) {
         class="ui-dialog dictionary-modal"
         aria-labelledby={titleId}
         on:keydown={containDialogArrowKey}
-        onClick={dismissDialogBackdrop}
+        onClick={(event) => {
+          if (returnsToReader(event)) dialog.close();
+          else dismissDialogBackdrop(event);
+        }}
         onClose={p.close}
       >
         <header class="ui-dialog-heading">
@@ -294,7 +326,7 @@ export function DictionaryModal(p: { path: string; close: () => void }) {
           />
         </header>
         <div class="dictionary-modal-body">
-          <DictionaryDetail entry={entry} onSelect={select} modal />
+          <DictionaryDetail entry={entry} selectedPath={canonicalPath()} onSelect={select} modal />
         </div>
       </dialog>
     </Portal>
@@ -461,51 +493,49 @@ function createDictionaryEntry(path: () => string) {
 function DictionaryDetail(p: {
   entry: ReturnType<typeof createDictionaryEntry>;
   modal?: boolean;
+  selectedPath?: string;
   onSelect?: (path: string) => void;
 }) {
   const entry = p.entry;
   const [only, change] = createReaderLanguage();
 
   const id = (s: string) => (p.modal ? "lookup-" : "dictionary-") + s;
+  const prefix = id("sense");
+  // Keep the tablist mounted while a new sense loads so arrow-key focus
+  // stays on the selected control in both the reader and the native dialog.
+  const tabs = createMemo<{ part: string; path: string }[]>(() =>
+    entry.error ? [] : entry.latest?.row.tabs ?? [],
+  );
+  const selected = () => {
+    const path = p.selectedPath || entry.latest?.row.path;
+    return String(tabs().findIndex((tab) => tab.path === path));
+  };
+  const action = p.onSelect
+    ? { onSelect: (i: string) => p.onSelect?.(tabs()[Number(i)].path) }
+    : { href: (i: string) => readerHref(tabs()[Number(i)].path) };
   return (
     <Show when={!entry.error} fallback="Dictionary unavailable">
-      <Show when={!entry.loading} fallback="Loading…">
-        <Show when={entry()} keyed fallback="No matching word.">
-          {({ row, available, scholars, contexts }) => {
-            return (
-              <div class="dictionary-layout">
-                <div class="hadith-details">
-                  <Show when={row.tabs?.length > 1}>
-                    <nav
-                      aria-label="Part of speech"
-                      class="ux-view-selector ux-view-selector-tabs dictionary-tabs"
-                    >
-                      <For each={row.tabs}>
-                        {(tab: Row) =>
-                          p.onSelect ? (
-                            <button
-                              type="button"
-                              class="ux-view-option"
-                              aria-pressed={tab.path === row.path}
-                              on:click={() => p.onSelect?.(tab.path)}
-                            >
-                              {tab.part}
-                            </button>
-                          ) : (
-                            <a
-                              class="ux-view-option"
-                              href={readerHref(tab.path)}
-                              aria-current={
-                                tab.path === row.path ? "page" : undefined
-                              }
-                            >
-                              {tab.part}
-                            </a>
-                          )
-                        }
-                      </For>
-                    </nav>
-                  </Show>
+      <div class="dictionary-layout">
+        <Show when={tabs().length > 1}>
+          <ViewTabs
+            id={id("tabs")}
+            prefix={prefix}
+            label="Part of speech"
+            labels={Object.fromEntries(tabs().map((tab, i) => [i, tab.part]))}
+            selected={selected()}
+            {...action}
+          />
+        </Show>
+        <Show when={!entry.loading} fallback="Loading…">
+          <Show when={entry()} keyed fallback="No matching word.">
+            {({ row, available, scholars, contexts }) => {
+              return (
+                <div
+                  class="hadith-details"
+                  role={tabs().length > 1 ? "tabpanel" : undefined}
+                  id={tabs().length > 1 ? prefix + "-view-" + selected() : undefined}
+                  aria-labelledby={tabs().length > 1 ? prefix + "-tab-" + selected() : undefined}
+                >
                   <header dir="ltr">
                     <Show when={row.gloss}>
                       <span lang="en">{row.gloss}</span>
@@ -631,11 +661,11 @@ function DictionaryDetail(p: {
                     )}
                   </For>
                 </div>
-              </div>
-            );
-          }}
+              );
+            }}
+          </Show>
         </Show>
-      </Show>
+      </div>
     </Show>
   );
 }

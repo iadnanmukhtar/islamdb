@@ -26,7 +26,8 @@ import {
   onMount,
   Show,
 } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
+import { useLocation } from "@solidjs/router";
+import { consumeStudyHeroTarget, studyHeroLinkHandler, useStudyHeroNavigation } from "./study-hero-navigation";
 
 import { HttpStatusCode } from "@solidjs/start";
 import { load, type Row } from "../../shared/data";
@@ -61,9 +62,6 @@ const verseHref = (d: StudyPage, ref: string) => d.prefix + "/quran:" + ref;
 const inHeading = (h: Row, verse: Row) =>
   ayahNumber(h.start) <= ayahNumber(verse.num) &&
   ayahNumber(verse.num) <= ayahNumber(h.end);
-
-// A passage click can precede the async render of its destination reader.
-let pendingHeroPath: string | undefined;
 
 function StudyPassage(p: {
   openAyah: (path: string) => void;
@@ -458,7 +456,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
     [busy, setBusy] = createSignal(false);
   let main!: HTMLElement,
     disposed = false;
-  const go = useNavigate();
+  const navigateToHero = useStudyHeroNavigation();
   createEffect(() => {
     const ref = audio.currentRef();
     if (!ref) return;
@@ -483,8 +481,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
       scrollToHero(path);
       return;
     }
-    pendingHeroPath = path;
-    go(path, {scroll: false});
+    navigateToHero(path);
   }
   const headings = createMemo(() =>
     current().sections.flatMap((h) =>
@@ -638,19 +635,23 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
       )
         void extend();
     };
-    const arrivalFrame = requestAnimationFrame(() => {
-      if (pendingHeroPath !== p.initial.path) return;
-      pendingHeroPath = undefined;
-      scrollToHero(p.initial.path);
-      lastY = scrollY;
-    });
+    // A route transition can mount Study before the reader has a layout box.
+    if (consumeStudyHeroTarget(p.initial.path)) {
+      const arrival = new ResizeObserver(() => {
+        if (!main.getClientRects().length) return;
+        arrival.disconnect();
+        scrollToHero(p.initial.path);
+        lastY = scrollY;
+      });
+      arrival.observe(main);
+      onCleanup(() => arrival.disconnect());
+    }
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("wheel", wheel, { passive: true });
     onCleanup(() => {
       disposed = true;
       resize.disconnect();
       cancelAnimationFrame(frame);
-      cancelAnimationFrame(arrivalFrame);
       window.removeEventListener("scroll", update);
       window.removeEventListener("wheel", wheel);
     });
@@ -669,13 +670,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
       />
       <BookPage layout="reader" {...searchBookContext({ ...current().book, alias: p.alias }, "tafsir")}
         ref={main}
-        onClick={e => {
-          if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-          const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
-          if (!link || link.target || link.origin !== location.origin || link.hash || link.search || studyAddress(link.pathname)?.start == null) return;
-          e.preventDefault();
-          openAyah(link.pathname);
-        }}
+        onClick={studyHeroLinkHandler(openAyah)}
         class="quran-study-layout ux-system"
         data-reader-quran-ref={reference()}
         data-reader-quran-book={p.alias}

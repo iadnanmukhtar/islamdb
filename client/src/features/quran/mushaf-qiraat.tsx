@@ -1,4 +1,6 @@
-import { createResource, createUniqueId, For, onMount, Show } from "solid-js";
+import { readerResource } from "../admin/reader-refresh";
+import { QiraatNote } from "./qiraat-note";
+import { createUniqueId, For, onMount, Show } from "solid-js";
 import { load } from "../../shared/data";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { FeedbackMessage } from "../../shared/feedback-message";
@@ -6,6 +8,7 @@ import { FeedbackMessage } from "../../shared/feedback-message";
 type PageNotes = {
   meta: { title: string; author: string };
   sourcePage: number;
+  markdown?: string;
   farsh: string[];
   usul: string[];
 };
@@ -13,7 +16,7 @@ type PageNotes = {
 export function MushafQiraatDialog(p: { page: number; onClose: () => void }) {
   const titleId = createUniqueId();
   let dialog!: HTMLDialogElement;
-  const [notes, { refetch }] = createResource(
+  const [notes, { refetch }] = readerResource(
     () => p.page,
     async page => {
       try {
@@ -41,10 +44,13 @@ export function MushafQiraatDialog(p: { page: number; onClose: () => void }) {
               <br />
               {data().meta.author} · ص {data().sourcePage.toLocaleString("ar-EG")}
             </div>
-            {/* The source sometimes continues a sentence across the two arrays. */}
-            <For each={[...data().farsh, ...data().usul]}>{line =>
-              <p>{line === "من الأصول" ? <strong>{line}</strong> : line}</p>
-            }</For>
+            <QiraatNote id={"page:" + p.page} markdown={data().markdown}
+              label={"Edit Qira’at for page " + p.page}>
+              {/* The source sometimes continues a sentence across the two arrays. */}
+              <For each={[...data().farsh, ...data().usul]}>{line =>
+                <p>{line === "من الأصول" ? <strong>{line}</strong> : line}</p>
+              }</For>
+            </QiraatNote>
           </div>
         }</Show>
       </Show>

@@ -104,6 +104,29 @@ test("a release without local files serves the published dictionary with corpus 
   assert.deepEqual(batches.at(-1), ["وهن", "طغى"]);
 });
 
+test("istiʿādhah links use the existing sense without adding Quran occurrences", async () => {
+  const { createFamilies } = await import("../server/features/quran/dictionary-lemmas.js");
+  const families = createFamilies();
+  const token = {
+    id: 35573, surah: 16, ayah: 98, word: 6, simple: "من", text: "مِنَ",
+    meaning_en: "from", lemma: "مِن", pos: "P", root: null,
+    stem: "مِن", grammar_stem: "P", parts_of_speech: "مِن",
+  };
+  families.add("من", { ...token, id: 100, lemma: "مَن", pos: "REL" });
+  const from = families.add("من", token);
+  families.finish();
+  const opening = { ...token, surah: 1, ayah: 0, word: 3, id: 3 };
+  families.linkExisting(opening);
+  assert.equal(families.byId.get(3), from);
+  assert.ok(from.path.endsWith("/preposition"));
+  assert.deepEqual(from.refs, ["16:98"]);
+  assert.equal(from.forms.get("من")?.count, 1);
+  assert.equal(from.occurrences.length, 1);
+  assert.equal([...from.analyses.values()][0].count, 1);
+  families.linkExisting({ ...opening, id: 4, pos: "REL" });
+  assert.equal(families.byId.has(4), false);
+});
+
 test("canonical lemma groups keep separate senses, examples and stable paths", async () => {
   const { createFamilies, distinctForms } = await import(
     "../server/features/quran/dictionary-lemmas.js"

@@ -101,3 +101,38 @@ export function describeGrammar(pos: string, grammar: string) {
   if (start >= 0) tags.splice(0, start + 1);
   return { part: parts[pos] ?? pos, features: tags.map(feature).join(" · ") };
 }
+
+// Compare display spellings only. Optional length marks on alif maqṣūrah
+// and the recitation shaddah on a prefixed wāw do not change the analysis.
+// Keep vowels, hamzah, stem shaddah and grammatical case distinct.
+function comparisonForm(value: string) {
+  return value.normalize("NFC")
+    .replace(/ى\u0670?\u0653?/gu, "ى")
+    .replace(/^وَ\u0651\+/u, "وَ+");
+}
+
+type CorpusRow = ReturnType<typeof describeGrammar> &
+  Pick<CorpusAnalysis, "lemma" | "stem" | "root"> & {
+    attached: Map<string, string>;
+  };
+
+export function corpusRows(analyses: CorpusAnalysis[]) {
+  const rows = new Map<string, CorpusRow>();
+  for (const { pos, grammar, lemma, stem, root, segments } of analyses) {
+    const { part, features } = describeGrammar(pos, grammar);
+    const key = JSON.stringify([part, features, lemma, comparisonForm(stem), root]);
+    let row = rows.get(key);
+    if (!row) {
+      row = { part, features, lemma, stem, root, attached: new Map() };
+      rows.set(key, row);
+    }
+    // Prefer an attested spelling matching the lemma, regardless of verse order.
+    if (stem === lemma) row.stem = stem;
+    if (segments.includes("+")) {
+      const form = comparisonForm(segments);
+      if (!row.attached.has(form) || stem === lemma)
+        row.attached.set(form, segments);
+    }
+  }
+  return [...rows.values()];
+}

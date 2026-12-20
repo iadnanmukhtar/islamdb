@@ -3,6 +3,12 @@ import { root } from "../../../scripts/config.js";
 import {
   dictionaryKey as key,
   dictionaryAlphabet,
+  dictionaryLookupKey,
+  foldHamzah,
+  ilYasin,
+  ilYasinRef,
+  ilYasinHeadword,
+  ilYasinFragments,
   dictionaryInitial,
   dictionaryPath,
   dictionaryRevision,
@@ -54,15 +60,24 @@ async function optional(file: string) {
 }
 async function build() {
   const words = new Map<string, Entry>();
-  const tokens = (await rows(
+  const source = (await rows(
     `SELECT w.id,w.surah,w.ayah,w.word,w.text,w.meaning_en,w.root,w.lemma,w.pos,w.stem,
-        w.grammar_stem,w.parts_of_speech,d.dictionary_word AS simple
+        w.grammar_stem,w.parts_of_speech,d.dictionary_word AS simple,
+        CASE WHEN w.grammar_prefix1='VOC' THEN w.prefix1
+             WHEN w.grammar_prefix2='VOC' THEN w.prefix2 END AS vocative
       FROM quran_corpus_words w LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=w.id
-     WHERE w.ayah>0 ORDER BY w.surah,w.ayah,w.word`,
+     WHERE w.ayah>0 OR (w.surah=1 AND w.ayah=0) ORDER BY w.surah,w.ayah,w.word`,
   )) as unknown as Token[];
+  const tokens: Token[] = [];
+  const opening: Token[] = [];
+  for (const token of source) {
+    if (token.ayah === 0) opening.push(token);
+    else tokens.push(token);
+  }
   const families = createFamilies();
   const aliases = corpusAliases(tokens);
   const verseWords = new Map<string, (Family | undefined)[]>();
+  const vocatives = new Map<string, { index: number; word: number }[]>();
   for (const t of tokens) {
     const word = corpusKey(t, aliases);
     if (!word) continue;
@@ -80,8 +95,15 @@ async function build() {
     const ref = t.surah + ":" + t.ayah;
     item.refs.push(ref);
     const positionKeys = verseWords.get(ref) || [];
+    // يا and ها both have the VOC tag. Keep the prefix lookup separate
+    // from the attached word's own lemma, position and occurrence count.
+    if (t.vocative?.startsWith("ي")) {
+      const matches = vocatives.get(ref) ?? [];
+      matches.push({ index: positionKeys.length, word: t.word });
+      vocatives.set(ref, matches);
+    }
     const family = families.add(word, t);
-    const parts = t.text.trim().split(/\s+/);
+    const parts = word === ilYasin ? [t.text] : t.text.trim().split(/\s+/);
     for (const part of parts)
       positionKeys.push(
         parts.length > 1 && key(part) === "ما" ? undefined : family,
@@ -111,7 +133,11 @@ async function build() {
   });
   for (const { surah, ayah, phrase, meaning, lookup_words } of meanings) {
     const citation = references.label(surah + ":" + ayah);
-    for (const word of lookup_words as string[]) {
+    const targets =
+      surah + ":" + ayah === ilYasinRef
+        ? [ilYasin]
+        : (lookup_words as string[]);
+    for (const word of targets) {
       const entry: Entry = words.get(word) || {
         word,
         headword: word,
@@ -133,7 +159,10 @@ async function build() {
     }
   }
   families.finish();
-  return { words, resolve: aliases.resolve, verseWords, references, families };
+  // The istiʿādhah is a lookup source only. It must never add an āyah,
+  // occurrence, gloss or grammatical example to a numbered Quran entry.
+  for (const token of opening) families.linkExisting(token);
+  return { words, resolve: aliases.resolve, verseWords, references, families, vocatives };
 }
 let corpus: ReturnType<typeof build> | undefined;
 export async function dictionaryVersion() {
@@ -168,6 +197,7 @@ function dictionaryIndex(stamp: number | string) {
 let version: number | string | undefined;
 let imported = new Set<string>();
 let catalog = new Map<string, Entry>();
+let foldedWords = new Map<string, Entry[]>();
 let browseIndex: ReturnType<typeof createDictionaryIndex> | undefined;
 function getCorpus() {
   return (corpus ??= build().catch((e) => {
@@ -191,6 +221,7 @@ export async function dictionaryLinks(items: Record<string, any>[]) {
 async function entries() {
   const {
     words: base,
+    vocatives,
     families,
     resolve,
     verseWords,
@@ -202,30 +233,49 @@ async function entries() {
     const keys = new Set<string>();
     const index = await dictionaryIndex(stamp);
     for (const item of index) {
+      if (ilYasinFragments.includes(item.word)) continue;
       keys.add(item.word);
       const prev = base.get(item.word);
       next.set(item.word, {
         ...prev,
         ...item,
+        headword: item.word === ilYasin ? ilYasinHeadword : item.headword,
         refs: prev?.refs || [],
         gloss: item.gloss || prev?.gloss || "",
         root: item.root || prev?.root || "",
       });
     }
+    const folded = new Map<string, Entry[]>();
+    for (const entry of next.values()) {
+      const spelling = foldHamzah(entry.word);
+      const variants = folded.get(spelling) ?? [];
+      variants.push(entry);
+      folded.set(spelling, variants);
+    }
+    foldedWords = folded;
     imported = keys;
     catalog = next;
     browseIndex = undefined;
     version = stamp;
   }
-  const words = catalog;
+  const words = catalog,
+    folded = foldedWords;
   return {
     catalog,
     imported,
     families,
-    resolve: (query: string) =>
-      resolve(words, query) ??
-      words.get(families.names.get(key(query))?.primary || ""),
+    folded,
+    resolve: (query: string) => {
+      const term = dictionaryLookupKey(query.slice(0, 100));
+      const variants = folded.get(foldHamzah(term));
+      // Never choose a homograph by database order when hamzah was omitted.
+      return (
+        resolve(words, query, variants) ??
+        (!variants ? words.get(families.names.get(term)?.primary || "") : undefined)
+      );
+    },
     choices: (item: Entry) => choices(item, families),
+    vocatives,
     verseWords,
     references,
   };
@@ -258,12 +308,12 @@ function choices(entry: Entry, families: ReturnType<typeof createFamilies>) {
       { word, headword, gloss, root, path: dictionaryPath(word), part: "" },
     ];
   return list.map((g) => {
-    const form = g.forms.get(word)!;
+    const form = list.length > 1 ? g.forms.get(word) : undefined;
     return {
       word,
       root,
-      headword: list.length > 1 ? form.headword : headword,
-      gloss: list.length > 1 ? form.gloss : gloss,
+      headword: form?.headword ?? headword,
+      gloss: form?.gloss ?? gloss,
       part: partLabel(g, list),
       path: g.path,
     };
@@ -335,34 +385,85 @@ function withDetail(
   };
 }
 
+// Both fragment imports refer exclusively to 37:130. Keep their distinct
+// notes, but never use a fragment's headword or morphology for the full name.
+function joinedName(entry: WordDetail, fragments: (WordDetail | undefined)[]) {
+  const sources = [entry, ...fragments.filter((v): v is WordDetail => !!v)];
+  const scholars = sources.flatMap((s) => s.scholars ?? []);
+  return {
+    ...entry,
+    headword: ilYasinHeadword,
+    morphology: undefined,
+    arabic: [...new Set(sources.map((s) => s.arabic).filter(Boolean))].join(
+      "\n",
+    ),
+    contexts: [...new Set(sources.flatMap((s) => s.contexts ?? []))],
+    commentary: [...new Set(sources.flatMap((s) => s.commentary ?? []))],
+    scholars: [
+      ...new Map(scholars.map((q) => [JSON.stringify(q), q])).values(),
+    ],
+  };
+}
+
+async function readDetails(
+  words: string[],
+): Promise<Map<string, WordDetail | undefined>> {
+  if (version !== dictionaryRevision || (!imported.size && dir)) {
+    const records = await Promise.all(
+      words.map(
+        async (word) =>
+          [
+            word,
+            /^[\p{Script=Arabic} ]+$/u.test(word)
+              ? await optional("word-" + word)
+              : undefined,
+          ] as const,
+      ),
+    );
+    return new Map(records);
+  }
+  const published = words.filter(
+    (word) => imported.has(word) || ilYasinFragments.includes(word),
+  );
+  if (!published.length) return new Map();
+  const records = await rows(
+    `SELECT word,detail FROM quran_dictionary_entries WHERE word IN (${published.map(() => "?").join(",")})`,
+    published,
+  );
+  return new Map(records.map((row) => [row.word, row.detail]));
+}
+
 // Search reads the whole dictionary. Fetch a batch per query instead of
 // issuing one round trip per word. Keep corpus-only forms in their positions.
 export async function dictionaryDetails(items: Entry[]): Promise<WordDetail[]> {
-  if (version !== dictionaryRevision || (!imported.size && dir)) {
-    return Promise.all(
-      items.map(async (entry) =>
-        withDetail(
-          entry,
-          /^[\p{Script=Arabic} ]+$/u.test(entry.word)
-            ? await optional("word-" + entry.word)
-            : undefined,
-        ),
-      ),
-    );
-  }
-  const words = items
-    .map((item) => item.word)
-    .filter((word) => imported.has(word));
-  if (!words.length) return items.map((item) => ({ ...item }));
-  const records = await rows(
-    `SELECT word,detail FROM quran_dictionary_entries WHERE word IN (${words.map(() => "?").join(",")})`,
-    words,
-  );
-  const details = new Map(records.map((row) => [row.word, row.detail]));
-  return items.map((entry) => withDetail(entry, details.get(entry.word)));
+  const words = items.map((item) => item.word);
+  if (words.includes(ilYasin)) words.push(...ilYasinFragments);
+  const details = await readDetails(words);
+  return items.map((entry) => {
+    const detail = withDetail(entry, details.get(entry.word));
+    return entry.word === ilYasin
+      ? joinedName(
+          detail,
+          ilYasinFragments.map((w) => details.get(w)),
+        )
+      : detail;
+  });
 }
 
 type Snapshot = Awaited<ReturnType<typeof entries>>;
+
+function dictionaryStatistics(refs: string[], count: number, references: Snapshot["references"]) {
+  if (!refs.length) return [];
+  const first = refs[0];
+  const last = refs[refs.length - 1];
+  return [
+    "مرات الورود " + count,
+    "عدد السور " + new Set(refs.map((ref) => ref.split(":")[0])).size,
+    "أول ورود " + (references.label(first) ?? first),
+    "آخر ورود " + (references.label(last) ?? last),
+  ];
+}
+
 async function dictionaryDetail(
   snapshot: Snapshot,
   entry: Entry,
@@ -371,8 +472,23 @@ async function dictionaryDetail(
 ): Promise<WordDetail | undefined> {
   const { families, catalog, references } = snapshot;
   const group = families.choose(entry.word, query, sense);
-  if (!group) return sense ? undefined : (await dictionaryDetails([entry]))[0];
+  if (!group) {
+    if (sense) return;
+    const [detail] = await dictionaryDetails([entry]);
+    if (entry.word === "يا") {
+      detail.refs = [...snapshot.vocatives.keys()];
+      detail.occurrences = [...snapshot.vocatives].flatMap(([ref, matches]) =>
+        matches.map(({ word }) => ({ ref: ref + ":" + word, meaning_en: entry.gloss })),
+      );
+      detail.statistics = dictionaryStatistics(detail.refs, detail.occurrences.length, references);
+    }
+    return detail;
+  }
   const members = [...group.forms.keys()].map((word) => catalog.get(word)!);
+  for (const alias of group.sources ?? []) {
+    const source = catalog.get(alias);
+    if (source) members.push(source);
+  }
   const forms = await dictionaryDetails(members);
   const citations = new Set(group.refs.map(references.label));
   for (const form of forms) {
@@ -416,13 +532,7 @@ async function dictionaryDetail(
     glosses: [
       ...new Set(group.occurrences.map((o) => o.meaning_en).filter(Boolean)),
     ],
-    statistics: [
-      "مرات الورود " + refs.length,
-      "عدد السور " + new Set(refs.map((r) => r.split(":")[0])).size,
-      "أول ورود " + (references.label(refs[0]) ?? refs[0]),
-      "آخر ورود " +
-        (references.label(refs[refs.length - 1]) ?? refs[refs.length - 1]),
-    ],
+    statistics: dictionaryStatistics(refs, group.occurrences.length, references),
   };
 }
 
@@ -431,14 +541,19 @@ export async function dictionarySamples(
   offset: number,
   sense?: string,
 ) {
-  const { resolve, verseWords, references, families } = await entries();
+  const { resolve, verseWords, references, families, vocatives } = await entries();
   const entry = resolve(word);
   const group = entry && families.choose(entry.word, word, sense);
-  const refs = [...new Set(group?.refs ?? [])];
+  const prefix = !group && !sense && entry?.word === "يا";
+  const refs = prefix ? [...vocatives.keys()] : [...new Set(group?.refs ?? [])];
   const page = refs.slice(offset, offset + 5);
-  const positions = new Map(
-    page.map((ref) => [ref, verseWords.get(ref)?.map((key) => key === group)]),
-  );
+  const positions = new Map(page.map((ref) => {
+    const matches = prefix && vocatives.get(ref);
+    const highlights = verseWords.get(ref)?.map((key, i) =>
+      matches ? matches.some((m) => m.index === i) : key === group,
+    );
+    return [ref, highlights];
+  }));
   return {
     page,
     positions,
@@ -476,11 +591,19 @@ export async function dictionary(
     const row = await dictionaryDetail(snapshot, exact, query, sense);
     return { items: row ? [row] : [] };
   }
-  const matches = rankDictionary(words.values(), term, exact, contains);
+  // The vocalized corpus spelling can identify مالك even when stripping
+  // its marks produces ملك. Match variants of the resolved form first.
+  const variants = snapshot.folded.get(foldHamzah(exact?.word ?? term)) ?? [];
+  const direct = exact
+    ? [exact, ...variants.filter((item) => item !== exact)]
+    : variants;
+  const matches = contains
+    ? rankDictionary(words.values(), term, exact, true)
+    : direct.length
+      ? direct
+      : rankDictionary(words.values(), term, exact, false).slice(0, 1);
   const start = contains ? offset : 0;
-  const results = (contains ? matches : matches.slice(0, 1)).flatMap(
-    snapshot.choices,
-  );
+  const results = matches.flatMap(snapshot.choices);
   return {
     total: results.length,
     items: contains ? results.slice(start, start + 40) : results,
@@ -494,31 +617,33 @@ export function rankDictionary<
     prefix: T[] = [],
     inside: T[] = [],
     roots: T[] = [];
+  term = foldHamzah(term);
   const english = /[a-z]/.test(term);
   for (const item of entries) {
     if (item === exact) continue;
+    const word = english ? item.word : foldHamzah(item.word);
     const gloss = english ? item.gloss.toLowerCase() : "";
     const variants = english ? item.glosses : undefined;
     if (
-      item.word === term ||
+      word === term ||
       gloss === term ||
       variants?.some((g) => g.toLowerCase() === term)
     )
       direct.push(item);
     else if (
-      item.word.startsWith(term) ||
+      word.startsWith(term) ||
       gloss.startsWith(term) ||
       variants?.some((g) => g.toLowerCase().startsWith(term))
     )
       prefix.push(item);
     else if (
       contains &&
-      (item.word.includes(term) ||
+      (word.includes(term) ||
         gloss.includes(term) ||
         variants?.some((g) => g.toLowerCase().includes(term)))
     )
       inside.push(item);
-    else if (item.root === term) roots.push(item);
+    else if (foldHamzah(item.root) === term) roots.push(item);
   }
   return direct.concat(prefix, inside, roots);
 }

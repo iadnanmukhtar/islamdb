@@ -2,12 +2,67 @@
 
 ## Unreleased
 
+### Quran Dictionary navigation and counts
+
+- Choosing a search result for the open entry clears the mini search and reveals the word again, including when بالله points to الله. Following a reference to the current āyah from the lookup dialog closes it and restores focus to the original word. The selected tab and the expand link now agree while a new sense loads.
+- The entry for يا now reports 361 occurrences across 59 surahs. Its Āyāt list keeps one card per distinct āyah, for 358 cards. Counts come from the existing corpus positions.
+- Checked desktop and mobile Chrome, including keyboard selection, references in the text and on āyah cards, and a delayed noun lookup for وهن. The coverage check verified 14,917 spellings, 5,244 canonical pages and all 77,429 numbered word positions. Both TypeScript checks, 40 dictionary unit tests and 35 dictionary and Quran contents browser tests passed.
+
+### Quran Dictionary section spacing
+
+- Removed the extra divider and bottom padding after the final Corpus analysis row. Verified in Chrome on the وهن verb page and in the lookup dialog that row separators remain and only one line appears above Linguistic Meaning.
+
+### Quran Dictionary part-of-speech tabs
+
+- Word pages and lookup dialogs now use the Quran contents tabs with the same spacing, type and active underline. Arrow keys switch senses and keep focus on the selected tab. Each sense retains its own URL on the word page. In the dialog, switching senses keeps the reader on the current āyah.
+- Compared the rendered styles against the Quran contents page in Chrome, checked keyboard navigation in both views and confirmed that the five tabs for من wrap without horizontal overflow at 390 px. The reader TypeScript check and all 33 dictionary and Quran contents browser tests passed.
+
+### Canonical Quran Dictionary URLs
+
+- The dictionary index and word pages now publish an absolute canonical link in the HTML. The link uses the same destination as the reader’s redirect, keeps grammatical sense paths and omits query parameters and fragments. It follows navigation between entries and the index.
+- Verified that all 14,917 indexed spellings resolve to one of 5,244 valid canonical URLs. All ten alternate spellings of الله returned permanent redirects to الله. Checked بالله by direct URL, search, internal navigation and modal expansion in Chrome. Verified the server-rendered link, index navigation and part-of-speech tabs in two consecutive browser runs. The reader TypeScript check passed.
+
+### Quran Dictionary corpus analysis
+
+- The word page and lookup modal show one row per grammatical analysis. Attached forms appear together under the part of speech. Distinct cases, stems and vowels remain separate. The table no longer includes the Āyah column, occurrence labels or an inline source link. [Sources and credits](/credits) retains the Quranic Arabic Corpus attribution. The Āyāt section and underlying corpus records are unchanged.
+- Checked all 5,243 numbered corpus groups for duplicate rows and preserved occurrence counts. Grouping reduced the display from 19,690 to 13,681 rows across the dictionary. Inspected the page and modal in Chrome at 390 and 1,260 pixels, including three cases for جهنم and one analysis for استغنى. Verified the Credits link. Both TypeScript checks, 40 unit tests and 25 dictionary browser tests passed. The five-word lookup test also passed three consecutive runs after waiting for each modal to finish closing.
+
+### Complete dictionary āyah lists
+
+- Both استغنى and واستغنى show the same four highlighted āyāt, including At-Taghābun 64:6 and Al-Layl 92:8. An older local API was still serving separate spellings. `npm run dev` now reloads the API when its source changes. During a restart the development reader retries refused local GET connections for up to five seconds. Verified that a request made while the API was restarting returned 64:6 and the reader stayed running.
+- Linked eight supplementary spellings and Maʿānī components to their existing corpus entries, retaining distinct definitions and context without duplicating occurrences. The separate يا entry now highlights the 361 tagged vocative prefixes across 358 āyāt. Refreshed the dictionary cache version. No source records changed.
+- Added `npm run check:dictionary` and documented it in the README. Verified all 14,917 indexed spellings, 5,244 canonical pages, 6,236 āyāt, 77,429 numbered word positions and 69,893 āyah cards, including the separate prefix cards. Checked position counts in Uthmani, Indo-Pak and Warsh. Inspected the corrected localhost page and all nine supplementary lookups in Chrome. Both TypeScript checks, 38 server tests and 24 dictionary browser tests passed.
+
+### Istiʿādhah dictionary links
+
+- All five words in the istiʿādhah at 1:0 now have saved links to existing Quran spellings. The mapping script checks these links on subsequent imports. The reader matches the lemma and part of speech, so مِنَ opens the preposition and الرَّجِيمِ opens the adjective. Refreshed the dictionary cache version. No new entries, numbered āyāt or occurrences are added.
+- Compared all 77,434 mappings with the backup and verified that only the five missing links changed. Checked all five destinations in Study, āyah word data and the chapter corpus, opened each lookup in Chrome and inspected the preposition tab. Both TypeScript checks and 38 dictionary tests passed.
+
+### Quran Dictionary lookups
+
+- Dictionary rows use the global search highlight on hover or keyboard focus. The full row opens the entry, including the space between languages in the index, word search and general search results.
+- Word and root lookups accept alif, waw and ya with or without hamzah. Exact and vocalized matches retain priority. Quick suggestions, full results and MCP lookups preserve distinct readings when spellings overlap. The alphabetical index retains its separate hamzah and alif groups.
+- At 37:130, إل ياسين has one tooltip, one āyah highlight and one dictionary form under إلياس. The reader combines the imported notes and Maʿānī reference, corrects the truncated corpus display and accepts the old links and joined spelling. Study, Tafsir, translations, Qira’at labels and the Mushaf keep the complete name. Updated dictionary and Warsh cache versions. Original texts and imports are unchanged.
+- Verified all 77,429 numbered corpus links and 3,326 spellings across 3,077 unique matches and 122 ambiguous groups. Checked seven lookup aliases through MCP. Both TypeScript checks, 37 server tests and 21 Chrome tests passed. Inspected desktop and mobile Chrome layouts and checked Uthmani, Indo-Pak and Warsh lookups.
+
+### Inline Qira’at editing
+
+- In Edit mode, admins can use the site’s inline Markdown editor on the selected word in Qiraat Rules in Study and Translations, or on the page notes opened with “10” in single and dual Mushaf views. Readers see the formatted text. Word labels and page credits stay separate from the editable note.
+- MySQL stores corrections in `quran_qiraat_edits` by word or page, preserving the original imports. Saving refreshes the relevant page or all cached ranges containing the ayah. A conflicting edit leaves the draft open.
+- Verified all 29,673 word identifiers and 604 page mappings. Both TypeScript checks, 27 server tests and 11 Chrome tests passed. Visually checked all four views and tested permissions, stale drafts and cached responses with simulated accounts, a temporary MySQL table and an isolated reader cache.
+
+### Study an ayah from the Mushaf
+
+- Choosing Study from an ayah’s menu opens that ayah at the top of the Study reader, just below the reading controls. Study by ayah in Word details uses the same positioning, including in full screen. Translations and Tafsir still open their own dialogs.
+- Visually checked Quran 2:137 in mobile and desktop Chrome. The client TypeScript check and 11 browser tests passed, covering the ayah number, keyboard navigation from the caret menu, full-screen Word details, the next ayah, dialogs, mode changes and passage scrolling.
+
 ### Sources and credits
 
 - Adnan Mukhtar and IslamDB share one contributor entry and the same inline credit for Easy Tajwid, hadith notes, the Hadith Index and report links in two compilations.
-- Open [Sources and credits](/credits) from the footer or book details to see digital libraries, Quran study resources, recitations and original contributions. The reader and catalog share an inline credit beneath each description. Credits distinguish the text from contributions such as chapter headings, grades and introductions. Books without a confirmed source show “Digital source under review.” Existing descriptions are unchanged.
+- Open [Sources and credits](/credits) from the footer or book details. Five subjects group 17 content types, including translations, tafsir, Qira’at, hadith commentary and lecture transcripts. Each entry names the sources for that material. Credits and Help keep the selected topic highlighted when two sections share the same scroll position at the bottom of the page.
+- The reader and catalog share an inline credit beneath each description. Credits distinguish the text from contributions such as chapter headings, grades and introductions. Books without a confirmed source show “Digital source under review.” Existing descriptions are unchanged.
 - Reserved the credits route, added it to page suggestions and the sitemap, and refreshed the footer and sitemap cache versions. The [source inventory](docs/CONTENT_SOURCES.md) covers 159 distinct entries across six shelves, with 74 sourced, 20 partially attributed and 65 open. The displayed Ibn Khuzaymah link uses HDITH book 11.
-- Verified catalog coverage, contributor links, the footer and sitemap, and compared 126 nonempty passages with QuranEnc. Both TypeScript checks and nine Chrome tests passed. Visually inspected the page, section navigation, book details and inline credits at 390 and 1240 pixels.
+- Verified catalog coverage, the footer and sitemap, and compared 126 nonempty passages with QuranEnc. After regrouping, checked all 27 contributors and confirmed that all 94 existing book attributions and their links stayed unchanged. The client TypeScript check and 11 Chrome tests passed. Visually inspected the page, section navigation, book details and inline credits at 390 and 1240 pixels.
 
 ### Mushaf Qira’at notes
 

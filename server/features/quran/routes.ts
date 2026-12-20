@@ -120,7 +120,7 @@ quranRoutes.use("/reader/quran", async (req, res) => {
     const build = () => quranResource(req);
     if (kind === "mushaf-search") return sendCachedReader(res, ["suggestions", "mushaf", req.query.q, req.query.part], build, catalogResponseVersion);
     if (kind === "text" && /^\/text\/(uthmani|indo-pak|warsh)\/(0|[1-9]|1\d|2[0-8])$/.test(req.path))
-      return sendCachedReader(res, ["edition-text", name, Number(part)], build);
+      return sendCachedReader(res, ["edition-text", name, Number(part)], build, revision);
     if (kind === "reciters" && req.path === "/reciters")
       return sendCachedReader(res, ["quran-audio", "reciters"], build);
     const script = kind === "script" && scriptSlug(name || "");
@@ -128,12 +128,12 @@ quranRoutes.use("/reader/quran", async (req, res) => {
       const surah = req.query.surah === undefined ? undefined : integer(req.query.surah, 1, 114);
       const refs = scriptRefs(req.query.refs);
       await initialize();
-      if (surah) return sendCachedReader(res, ["script-surah", script, surah], () => scriptPassage(script, surah));
+      if (surah) return sendCachedReader(res, ["script-surah", script, surah], () => scriptPassage(script, surah), surah === 37 ? revision : undefined);
       if (!refs.length) throw new HttpError(400, "Supply a surah or ayah references");
       // Each edition has 114 reusable surahs. A custom selection need not create another permanent server slot.
       const chapters = [...new Set(refs.map(ref => Number(ref.split(":")[0])))];
       const data = await Promise.all(chapters.map(chapter =>
-        cachedReader(["script-surah", script, chapter], () => scriptPassage(script, chapter))));
+        cachedReader(["script-surah", script, chapter], () => scriptPassage(script, chapter), chapter === 37 ? revision : undefined)));
       const wanted = new Set(refs);
       const select = <T>(entries: Record<string, T>[]) => Object.fromEntries(entries.flatMap(entry =>
         Object.entries(entry).filter(([ref]) => wanted.has(ref))));
@@ -141,7 +141,9 @@ quranRoutes.use("/reader/quran", async (req, res) => {
       return sendPublic(res, {script: data[0].script, ayahsByRef: select(data.map(row => row.ayahsByRef)),
         wordsByAyah: select(data.map(row => row.wordsByAyah))});
     }
+    const qiraat = kind === "qiraat" || kind === "mushaf-qiraat";
+    if (qiraat) res.locals.revalidateReader = true;
     await sendCachedReader(res, ["quran-lookup", req.path, req.query], build,
-      kind === "qiraat" ? "qiraat-mysql-v1" : revision);
+      qiraat ? "qiraat-edits-v1" : revision);
   }
 });

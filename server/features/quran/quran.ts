@@ -1,3 +1,4 @@
+import { pageNotes, wordNotes } from "./qiraat.js";
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
 import { dictionaryLinks } from "./dictionary.js";
 import * as search from "../search/catalogSuggestions.js";
@@ -160,22 +161,14 @@ export async function quranResource(req: Request) {
     }
     case "mushaf-qiraat": {
       if (parts.length !== 1) break;
-      const page = integer(parts[0], 1, 604);
-      const { default: notes } = await import("./qiraat-notes.json", { with: { type: "json" } });
-      return { meta: notes.meta, ...notes.pages[page - 1] };
+      return pageNotes(integer(parts[0], 1, 604));
     }
     case "qiraat": {
       if (parts.length !== 3) break;
       const surah = integer(parts[0], 1, 114);
       const start = integer(parts[1], 1, 286);
       const end = integer(parts[2], start, 286);
-      const rules = await rows(
-        "SELECT ayah, readings FROM quran_qiraat_rules WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah",
-        [surah, start, end],
-      );
-      if (rules.length !== end - start + 1) throw new HttpError(404, "Qira’at unavailable");
-      return { items: rules.flatMap(({ ayah, readings }) =>
-        readings.map((entry: Record<string, unknown>) => ({ ...entry, ayah }))) };
+      return { items: await wordNotes(surah, start, end) };
     }
     case "ayah-study": {
       if(parts.length!==3)break;

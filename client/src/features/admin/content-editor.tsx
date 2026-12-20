@@ -22,6 +22,7 @@ export type Kind =
   | "heading"
   | "item"
   | "ayah"
+  | "qiraat"
   | "virtual"
   | "commentary"
   | "sharh"
@@ -32,6 +33,7 @@ const titles: Record<Kind, string> = {
   heading: "heading",
   item: "passage",
   ayah: "ayah",
+  qiraat: "Qira’at note",
   virtual: "collection note",
   commentary: "commentary",
   sharh: "explanation",
@@ -104,7 +106,9 @@ export function editorEnabled(kind: Kind, id: unknown) {
     typeof window !== "undefined" &&
     signedInUser()?.admin === true &&
     accountEditMode() &&
-    ((kind === "book" && String(id) === "0") || /^[1-9]\d*$/.test(String(id)))
+    (kind === "qiraat"
+      ? /^(?:page|[1-9]\d*:[1-9]\d*):[1-9]\d*$/.test(String(id))
+      : (kind === "book" && String(id) === "0") || /^[1-9]\d*$/.test(String(id)))
   );
 }
 function Editor(p: EditorProps) {

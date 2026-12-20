@@ -132,6 +132,22 @@ export async function refreshBrowserReads(refresh: () => Promise<void>) {
   }
 }
 
+// During a development API restart, keep server-rendered reads alive until
+// the local listener returns. Never replay a write or an HTTP error response.
+async function readDuringRestart(url: string, init: RequestInit) {
+  const deadline = Date.now() + 5000;
+  for (;;) {
+    try {
+      return await fetch(url, init);
+    } catch (error) {
+      if (!(error instanceof TypeError) ||
+          (error.cause as NodeJS.ErrnoException)?.code !== "ECONNREFUSED" ||
+          Date.now() >= deadline) throw error;
+      await new Promise(resolve => setTimeout(resolve, 200));
+    }
+  }
+}
+
 export async function fetchApi(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
@@ -150,13 +166,16 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   const binary = body instanceof Blob;
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
   const url = (isServer ? apiOrigin() : "") + readerApiPath(path);
-  const pending = fetch(url, {
+  const init: RequestInit = {
     cache: options?.cache ?? (!isServer && readerEditMode() ? "no-store" :
       activeReaderRefreshes && method === "GET" ? "reload" : undefined),
     method,
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
-  });
+  };
+  const pending = isServer && import.meta.env.DEV && method === "GET" &&
+    ["127.0.0.1", "localhost", "[::1]"].includes(new URL(url).hostname)
+    ? readDuringRestart(url, init) : fetch(url, init);
   if (!isServer) return pending.catch(error => {
     if (path.startsWith("/pages/") && error instanceof TypeError) {
       const endpoint = queryLogUrl(url.split("?")[0]);

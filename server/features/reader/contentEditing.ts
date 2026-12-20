@@ -1,3 +1,4 @@
+import { editQiraat, saveQiraat } from "../quran/qiraat.js";
 import { nextBookRevision } from "../library/services/Books.js";
 import { verseScriptBody } from "../../../shared/verse-script.js";
 import { bodyOnly, bodyEditTags } from "../search/bodyEdit.js";
@@ -149,6 +150,21 @@ contentEditing.get("/intro-drafts/:bookId", async (req, res) => {
     ),
   );
 });
+contentEditing.get("/qiraat/:id", async (req, res) => {
+  res.json(await editQiraat(req.params.id));
+});
+contentEditing.patch("/qiraat/:id", async (req, res) => {
+  const ref = await saveQiraat(req.params.id, req.body?.changes, req.user!.uid);
+  const cacheTags = ["qiraat:" + ref];
+  try {
+    await flushReaderTags(cacheTags);
+    res.json({ saved: true, cacheTags });
+  } catch (err) {
+    logFailure("Qira’at refresh failed after save", err, { id: req.params.id });
+    res.json({ saved: true, cacheTags, warning: true, message: "Saved. Reader cache refresh failed." });
+  }
+});
+
 const route = "/:kind/:id";
 function target(kind: string, id: string) {
   if (

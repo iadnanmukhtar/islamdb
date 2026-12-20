@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { bookCredits, sourceSections } from "../src/features/library/content-sources";
+import { bookCredits, contributors } from "../src/features/library/content-sources";
+import { sourceSections } from "../src/features/library/credit-sections";
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
@@ -18,15 +19,19 @@ for (const width of [390, 1240]) {
     await credit.getByText("All credits").click();
     await expect(page).toHaveURL(/\/credits$/);
     await expect(page.getByRole("heading", { name: "Sources and credits" })).toBeVisible();
-    await expect(page.locator(".credit-entry")).toHaveCount(sourceSections.flatMap(s => s.contributors).length);
-    const owner = page.locator(".credit-entry h3").filter({ hasText: /Adnan Mukhtar|IslamDB/ });
-    await expect(owner).toHaveText(["Adnan Mukhtar (IslamDB)"]);
+    await expect(page.locator(".credit-section h2")).toHaveText([
+      "Quran", "Hadith", "Adhkar and supplications", "History and Sirah", "Lessons, notes and indexes",
+    ]);
+    await expect(page.locator(".credit-entry h3")).toHaveText(sourceSections.flatMap(s => s.entries.map(e => e.title)));
+    const owner = page.locator(".credit-entry").filter({ hasText: /Adnan Mukhtar|IslamDB/ });
+    await expect(owner).toHaveCount(1);
+    await expect(owner).toContainText("Adnan Mukhtar (IslamDB)");
     await expect(page.locator('footer a[href="/credits"]')).toHaveText("Credits");
     if (width < 992)
-      await page.getByRole("combobox", { name: "Page topic" }).selectOption("quran-study");
+      await page.getByRole("combobox", { name: "Page topic" }).selectOption("hadith");
     else
-      await page.getByRole("complementary", { name: "Page topics" }).getByText("Quran study").click();
-    await expect(page.locator("#quran-study")).toBeInViewport();
+      await page.getByRole("complementary", { name: "Page topics" }).getByText("Hadith", { exact: true }).click();
+    await expect(page.locator(".credit-section #hadith")).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator(".credit-entry").getByText("al-Tafsir al-Muharrar").click();
     await page.locator("#toc-details-toggle").click();
@@ -49,12 +54,36 @@ test("Every credited key is in the catalog and book links resolve to reader path
     expect(keys.has(key), String(key)).toBeTruthy();
     expect(new Set(credits.map(c => c.name)).size).toBe(credits.length);
   }
-  for (const source of sourceSections.flatMap(s => s.contributors)) {
-    for (const [, path] of source.description.matchAll(/\]\((\/[^)]+)\)/g))
+  for (const entry of sourceSections.flatMap(s => s.entries)) {
+    for (const [, path] of entry.description.matchAll(/\]\((\/[^)]+)\)/g))
       expect(destinations.has(path), path).toBeTruthy();
   }
   const sitemap = await request.get("/sitemap-1.txt");
   expect(await sitemap.text()).toMatch(/\/credits$/m);
+});
+
+test("Content types link every contributor and keep separate roles for shared sources", async ({ page }) => {
+  await page.goto("/credits");
+  const content = page.locator(".help-content");
+  const links = await content.locator("a").evaluateAll(nodes => nodes.map(a => [a.textContent, a.getAttribute("href")]));
+  for (const contributor of Object.values(contributors)) {
+    if ("url" in contributor) expect(links).toContainEqual([contributor.name, contributor.url]);
+    else await expect(content).toContainText(contributor.name);
+  }
+  const dorar = content.locator(".credit-entry").filter({ hasText: "Dorar al-Saniyyah" });
+  await expect(dorar.locator("h3")).toHaveText(["Tafsir", "Commentary"]);
+});
+
+test("Short final sections keep the selected topic at the bottom of the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1240, height: 1000 });
+  await page.goto("/credits");
+  const rail = page.getByRole("navigation", { name: "Page topics" });
+  for (const id of ["history", "contributors", "history"]) {
+    const link = rail.locator(`a[href="#${id}"]`);
+    await link.click();
+    await expect(page.locator("#" + id)).toBeInViewport();
+    await expect(link).toHaveAttribute("aria-current", "location");
+  }
 });
 
 test("Primary and supplementary material have separate credits", async ({page}) => {

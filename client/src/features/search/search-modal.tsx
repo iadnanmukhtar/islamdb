@@ -1,3 +1,4 @@
+import { dictionaryKey, isIlYasin } from "../../../../shared/dictionary-key";
 import { dictionaryPath, dictionarySearch } from "../quran/dictionary-data";
 import { readerHref } from "../../shared/reader-link";
 import { RecentSearches } from "./recent-searches";
@@ -91,7 +92,7 @@ export function SearchModal(p: {
     const sources = filters.filter(f => f.field === "b" || f.field === "tafsir");
     if (sources.length && !sources.some(f => f.field === "b" && f.value === "quran")) return false;
     const q = term().trim();
-    return query() && /^[\p{L}\p{M}]+$/u.test(q) ? q : false;
+    return query() && (/^[\p{L}\p{M}]+$/u.test(q) || isIlYasin(dictionaryKey(q))) ? q : false;
   };
   const [dictionary] = createResource(dictionaryTerm, async q => {
     return (await dictionarySearch(q)).items.map(match => ({ label: match.headword, url: match.path || dictionaryPath(match.word),

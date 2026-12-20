@@ -138,7 +138,7 @@ function SearchResult(p: {
     </Show>
   </>;
   return (
-    <article class="search-result" data-result-kind={r.corpus}>
+    <article class="search-result" classList={{"search-result-word": r.kind === "Quran Dictionary"}} data-result-kind={r.corpus}>
       <header class="search-result-header">
         <span class="ux-pill">{kind}</span>
         <Show when={r.author}>

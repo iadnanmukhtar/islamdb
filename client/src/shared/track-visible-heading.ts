@@ -27,12 +27,14 @@ export function trackVisibleHeading(
   const observer = content && new ResizeObserver(schedule);
   if (content) observer?.observe(content);
   window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("hashchange", schedule);
   window.addEventListener("resize", schedule);
   schedule();
   return () => {
     cancelAnimationFrame(frame);
     observer?.disconnect();
     window.removeEventListener("scroll", schedule);
+    window.removeEventListener("hashchange", schedule);
     window.removeEventListener("resize", schedule);
   };
 }

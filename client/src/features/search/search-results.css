@@ -37,6 +37,15 @@
   border-bottom: 1px solid var(--ux-border);
   padding-block: 1.25rem;
 }
+.search-result-word {
+  position: relative;
+}
+/* Both language headings share a single dictionary destination. */
+.search-result-word .search-result-columns section:first-child h2 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
 .search-result-header,
 .search-result-reference {
   margin-bottom: 0.5rem;

@@ -1,3 +1,4 @@
+import { dictionaryKey, ilYasinRef, isIlYasin } from "../../../shared/dictionary-key.js";
 import type { RowDataPacket } from "mysql2";
 import { pool } from "../../db.js";
 import runtime from "../../runtime.js";
@@ -36,6 +37,11 @@ interface StudyVerse extends Verse {
 function wordsByAyah(rows: Word[]) {
   const result: Record<string, { word: number; text: string }[]> = {};
   for (const row of rows) (result[row.surah + ":" + row.ayah] ||= []).push({ word: row.word, text: row.text });
+  const words = result[ilYasinRef];
+  if (words?.length === 4) {
+    const text = words[2].text + " " + words[3].text;
+    if (isIlYasin(dictionaryKey(text))) words.splice(2, 2, { word: 3, text });
+  }
   return result;
 }
 

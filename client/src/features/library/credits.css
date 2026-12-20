@@ -4,6 +4,7 @@
 }
 
 .credit-entry h3 {
+  scroll-margin-top: 6rem;
   margin: 0 0 .28rem;
   font-size: 1.05rem;
   font-weight: var(--ux-heading-weight);

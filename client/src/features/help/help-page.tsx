@@ -27,11 +27,14 @@ export function HelpPage(p: {
     onCleanup(trackVisibleHeading(
       () => headings,
       heading => setActive(heading.id),
-      () => {
-        // Short final sections can reach the bottom before their heading reaches the reading line.
-        if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1)
-          return Infinity;
-        return parseFloat(getComputedStyle(headings[0]).scrollMarginTop) + 1;
+      first => {
+        const line = parseFloat(getComputedStyle(first).scrollMarginTop);
+        if (window.scrollY <= 0 || window.scrollY + window.innerHeight < document.documentElement.scrollHeight - 1)
+          return line + 1;
+        // Several short sections can share the same final scroll position.
+        const target = document.getElementById(location.hash.slice(1));
+        const top = target?.closest("section")?.querySelector("h2[id]")?.getBoundingClientRect().top;
+        return top != null && top >= line - 1 ? top + 1 : Infinity;
       },
       content,
     ));
@@ -57,7 +60,7 @@ export function HelpPage(p: {
       <Show when={p.topics}>
         <BookHeadingRail class="section-right-rail help-rail" label={p.page ? "Page topics" : "Guide topics"} title={p.page ? "On this page" : "In this guide"}>
           <For each={destinations()}>{topic =>
-            <a href={topic.href} aria-current={topic.current ? "location" : undefined}>{topic.label}</a>
+            <a href={topic.href} target="_self" aria-current={topic.current ? "location" : undefined}>{topic.label}</a>
           }</For>
         </BookHeadingRail>
       </Show>

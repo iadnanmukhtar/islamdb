@@ -1,3 +1,4 @@
+import { verseTokens } from "../../../../shared/dictionary-verse";
 import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
 import { createResource, createSignal, For, Show, Suspense } from "solid-js";
@@ -111,7 +112,7 @@ export function StudyEntries(p: StudyProps & { kind: string; label: string }) {
                   return (
                     <article class="quran-related-phrase">
                       <div class="quran-related-phrase-text" dir="rtl" lang="ar">
-                        {p.arabic?.trim().split(/\s+/).slice(r.word_from - 1, r.word_to).join(" ") || `Words ${r.word_from}–${r.word_to}`}
+                        {verseTokens(p.refNum, p.arabic?.trim() || "").filter(t => t.trim()).slice(r.word_from - 1, r.word_to).join(" ") || `Words ${r.word_from}–${r.word_to}`}
                       </div>
                       <footer>Repeated {quantity(r.occurrence_count, "time")} in {quantity(r.ayah_count, "ayah", "ayat")} across {quantity(r.surah_count, "surah")}.</footer>
                       <details class="quran-related-matches">

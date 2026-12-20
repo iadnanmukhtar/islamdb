@@ -6,9 +6,11 @@ import {
 import {
   dictionaryVerseBody,
   verseHighlights,
+  verseTokens,
 } from "../shared/dictionary-verse.js";
 import { dictionaryReferences } from "../server/features/quran/dictionary-references.js";
 import { alignDictionaryVerse } from "../shared/dictionary-alignment.js";
+import { corpusRows, type CorpusAnalysis } from "../shared/dictionary-corpus.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -21,8 +23,47 @@ import {
   dictionaryResource,
   dictionaryInitial,
   dictionaryKey,
+  dictionaryLookupKey,
+  foldHamzah,
   dictionaryPath,
 } from "../shared/dictionary-key.js";
+
+test("corpus rows group attached forms while preserving case and original references", () => {
+  const base: CorpusAnalysis = {
+    pos: "PN", grammar: "PN GEN", lemma: "جَهَنَّم", stem: "جَهَنَّمَ", root: null,
+    segments: "جَهَنَّمَ", ref: "1:1", label: "1:1", count: 1,
+  };
+  const analyses = [
+    base,
+    { ...base, segments: "بِ+جَهَنَّمَ" },
+    { ...base, segments: "بِ+جَهَنَّمَ", ref: "2:1", label: "2:1", count: 3 },
+    { ...base, segments: "لِ+جَهَنَّمَ" },
+    { ...base, grammar: "PN ACC" },
+    { ...base, grammar: "PN NOM", stem: "جَهَنَّمُ" },
+  ];
+  const original = structuredClone(analyses);
+  const rows = corpusRows(analyses);
+  assert.deepEqual(rows.map((r) => r.features), ["Genitive", "Accusative", "Nominative"]);
+  assert.deepEqual([...rows[0].attached.values()], ["بِ+جَهَنَّمَ", "لِ+جَهَنَّمَ"]);
+  assert.deepEqual(analyses, original);
+});
+
+test("استغنى has one analysis across recitation spellings, preserving distinct vowels", () => {
+  const base: CorpusAnalysis = {
+    pos: "V", grammar: "V PERF (X) 3MS", lemma: "ٱسْتَغْنَىٰ", root: "غ ن ي",
+    stem: "ٱسْتَغْنَىٰ", segments: "ٱسْتَغْنَىٰ", ref: "80:5", label: "80:5", count: 1,
+  };
+  const rows = corpusRows([
+    { ...base, stem: "ٱسْتَغْنَى", segments: "وَّ+ٱسْتَغْنَى" },
+    base,
+    { ...base, segments: "وَ+ٱسْتَغْنَىٰ" },
+    { ...base, stem: "ٱسْتَغْنَىٰٓ", segments: "ٱسْتَغْنَىٰٓ" },
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].stem, base.lemma);
+  assert.deepEqual([...rows[0].attached.values()], ["وَ+ٱسْتَغْنَىٰ"]);
+  assert.equal(corpusRows(["عَلِمَ", "عَلَّمَ", "عَلَمَ"].map(stem => ({ ...base, stem }))).length, 3);
+});
 
 test("Quran dictionary preserves hamza and normalizes Quran marks", () => {
   assert.equal(dictionaryKey(" ٱلرَّحِيمِ۞ "), "الرحيم");
@@ -419,4 +460,75 @@ test("three joined ما records resolve to the verb without splitting other dict
     corpusKey({ text: "إِلْ يَاسِينَ", simple: "إل ياسين" }, corpusAliases([])),
     "إل ياسين",
   );
+});
+
+test("word matching folds hamzah seats and preserves exact spellings and roots", () => {
+  const rows = [
+    "إن",
+    "أن",
+    "إبراهيم",
+    "بإبراهيم",
+    "مؤمن",
+    "الملائكة",
+    "آمنوا",
+  ].map((word) => ({ word, root: word === "آمنوا" ? "أمن" : "", gloss: "" }));
+  const match = (s: string) =>
+    rankDictionary(
+      rows,
+      s,
+      rows.find((r) => r.word === s),
+      true,
+    ).map((r) => r.word);
+  assert.deepEqual(match("ان"), ["إن", "أن"]);
+  assert.deepEqual(match("أن").slice(0, 2), ["أن", "إن"]);
+  assert.deepEqual(match("ابراهيم"), ["إبراهيم", "بإبراهيم"]);
+  assert.deepEqual(match("مومن"), ["مؤمن"]);
+  assert.deepEqual(match("ملايكة"), ["الملائكة"]);
+  assert.deepEqual(match("امن"), ["آمنوا"]);
+  assert.equal(foldHamzah("ءادم"), foldHamzah("آدم"));
+  assert.equal(foldHamzah("سماء"), "سماء");
+});
+
+test("37:130 keeps one lookup and highlight for the complete name in each script", () => {
+  for (const [field, text] of [
+    ["body", "سَلَٰمٌ عَلَىٰٓ إِلْ يَاسِينَ"],
+    ["body_ar_alt", "سَلَٰمٌ عَلَىٰٓ إِلْ يَاسِينَ"],
+    ["body_indopak", "سَلٰمٌ عَلٰٓي اِلْيَاسِيْنَ"],
+    ["body_warsh", "سَلَٰمٌ عَلَىٰٓ ءَالِ يَاسِينَۖ"],
+  ]) {
+    const tokens = verseTokens("37:130", text);
+    assert.equal(tokens.join(""), text);
+    const words = tokens.filter((t) => t.trim());
+    assert.equal(words.length, 3);
+    assert.equal(dictionaryLookupKey(words[2]), "إل ياسين");
+    assert.deepEqual(
+      verseHighlights("37:130", field, [false, false, true, true]),
+      [false, false, true],
+    );
+    assert.deepEqual(verseHighlights("37:130", field, [false, false, true]), [
+      false,
+      false,
+      true,
+    ]);
+  }
+  for (const query of [
+    "إل",
+    "ياسين",
+    "ال ياسين",
+    "إل ياسين",
+    "الياسين",
+    "إلياسين",
+  ])
+    assert.equal(dictionaryLookupKey(query), "إل ياسين");
+  assert.equal(dictionaryLookupKey("ال"), "ال");
+  assert.equal(verseTokens("2:181", "بعد ما سمعه").length, 5);
+});
+
+test("unique hamzah matches precede stripped aliases but preserve vocalized lookups", () => {
+  const {resolve} = corpusAliases([{text:"ٱلَّىٰ",simple:"اللائي"}]);
+  const words = new Map([["اللائي",1],["إلى",2],["أن",3],["إن",4]]);
+  assert.equal(resolve(words, "الى", [2]), 2);
+  assert.equal(resolve(words, "ٱلَّىٰ", [2]), 1);
+  assert.equal(resolve(words, "ان", [3,4]), undefined);
+  assert.equal(resolve(words, "إن", [3,4]), 4);
 });
