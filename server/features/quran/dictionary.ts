@@ -4,6 +4,7 @@ import {
   dictionaryKey as key,
   dictionaryAlphabet,
   dictionaryInitial,
+  dictionaryRevision,
   corpusAliases,
   corpusKey,
 } from "../../../shared/dictionary-key.js";
@@ -13,7 +14,9 @@ import {
 } from "./dictionary-references.js";
 import type { MaaniMeaning } from "../../../shared/dictionary-commentary.js";
 import { rows } from "../../db.js";
-const dir = root + "/var/dictionary/";
+// Production must never pick up a partial import checkpoint.
+const dir =
+  process.env.NODE_ENV === "production" ? undefined : root + "/var/dictionary/";
 export type Entry = {
   word: string;
   headword: string;
@@ -43,6 +46,7 @@ const vocativeGlosses = new Map([
 ]);
 
 async function optional(file: string) {
+  if (!dir) return;
   try {
     return JSON.parse(await readFile(dir + file + ".json", "utf8"));
   } catch (e) {
@@ -126,13 +130,35 @@ async function build() {
 }
 let corpus: ReturnType<typeof build> | undefined;
 export async function dictionaryVersion() {
-  return stat(dir + "index.json").then(
-    (s) => s.mtimeMs,
-    () => 0,
-  );
+  if (!dir) return dictionaryRevision;
+  try {
+    return (await stat(dir + "index.json")).mtimeMs;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return dictionaryRevision;
+  }
 }
 
-let version = -1;
+// The importer publishes file checkpoints locally. A clean release has no
+// var/ directory and uses the same database as the corpus and Maʿānī.
+async function loadPublishedIndex() {
+  return rows(`SELECT word, detail->>'$.headword' AS headword,
+    detail->>'$.gloss' AS gloss, detail->>'$.root' AS root
+    FROM quran_dictionary_entries ORDER BY word`).catch((error) => {
+    if (error.code === "ER_NO_SUCH_TABLE") return [];
+    throw error;
+  });
+}
+let publishedIndex: ReturnType<typeof loadPublishedIndex> | undefined;
+function dictionaryIndex(stamp: number | string) {
+  if (stamp !== dictionaryRevision) return optional("index");
+  // Concurrent cold lookups share one metadata query.
+  return (publishedIndex ??= loadPublishedIndex().catch((error) => {
+    publishedIndex = undefined;
+    throw error;
+  }));
+}
+let version: number | string | undefined;
 let imported = new Set<string>();
 let catalog = new Map<string, Entry>();
 let browseIndex: ReturnType<typeof createDictionaryIndex> | undefined;
@@ -149,9 +175,10 @@ async function entries() {
   const stamp = await dictionaryVersion();
   if (stamp !== version) {
     const next = new Map(base);
-    const files = new Set<string>();
-    for (const item of (await optional("index")) || []) {
-      files.add(item.word);
+    const keys = new Set<string>();
+    const index = await dictionaryIndex(stamp);
+    for (const item of index) {
+      keys.add(item.word);
       const prev = base.get(item.word);
       next.set(item.word, {
         ...prev,
@@ -161,7 +188,7 @@ async function entries() {
         root: item.root || prev?.root || "",
       });
     }
-    imported = files;
+    imported = keys;
     catalog = next;
     browseIndex = undefined;
     version = stamp;
@@ -177,7 +204,12 @@ async function entries() {
 }
 export async function dictionaryCatalog() {
   const { catalog, imported, resolve } = await entries();
-  return { catalog, imported, resolve };
+  return {
+    catalog,
+    imported,
+    resolve,
+    batchSize: version === dictionaryRevision ? 500 : 48,
+  };
 }
 
 type IndexWord = Pick<Entry, "word" | "headword" | "gloss">;
@@ -229,17 +261,48 @@ export type WordDetail = Entry & {
   statistics?: string[];
 };
 
-export async function dictionaryDetail(entry: Entry): Promise<WordDetail> {
-  const { url: _sourceUrl, ...source } =
-    (/^[\p{Script=Arabic} ]+$/u.test(entry.word)
-      ? await optional("word-" + entry.word)
-      : undefined) ?? {};
+function withDetail(
+  entry: Entry,
+  detail?: Partial<WordDetail> & { url?: string },
+): WordDetail {
+  const { url: _sourceUrl, ...source } = detail ?? {};
   return {
     ...entry,
     ...source,
     root: source.root || entry.root,
     gloss: source.gloss || entry.gloss,
   };
+}
+
+// Search reads the whole dictionary. Fetch a batch per query instead of
+// issuing one round trip per word. Keep corpus-only forms in their positions.
+export async function dictionaryDetails(items: Entry[]): Promise<WordDetail[]> {
+  if (version !== dictionaryRevision || (!imported.size && dir)) {
+    return Promise.all(
+      items.map(async (entry) =>
+        withDetail(
+          entry,
+          /^[\p{Script=Arabic} ]+$/u.test(entry.word)
+            ? await optional("word-" + entry.word)
+            : undefined,
+        ),
+      ),
+    );
+  }
+  const words = items
+    .map((item) => item.word)
+    .filter((word) => imported.has(word));
+  if (!words.length) return items;
+  const records = await rows(
+    `SELECT word,detail FROM quran_dictionary_entries WHERE word IN (${words.map(() => "?").join(",")})`,
+    words,
+  );
+  const details = new Map(records.map((row) => [row.word, row.detail]));
+  return items.map((entry) => withDetail(entry, details.get(entry.word)));
+}
+
+export async function dictionaryDetail(entry: Entry): Promise<WordDetail> {
+  return (await dictionaryDetails([entry]))[0];
 }
 
 export async function dictionarySamples(word: string, offset: number) {

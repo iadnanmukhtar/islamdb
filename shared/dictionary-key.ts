@@ -73,7 +73,7 @@ export function corpusKey(
   );
 }
 
-export const dictionaryRevision = "quran-dictionary-v2";
+export const dictionaryRevision = "quran-dictionary-v3";
 export function dictionaryResource(path: string) {
   return /^\/(?:catalog\/tafsir|reader\/quran\/(?:dictionary|settings\/tafsirs|study-words|corpus(?:-chapter)?|ayah-study\/\d+\/\d+\/words|page-data|page-batch))(?:[/?]|$)/.test(
     path,

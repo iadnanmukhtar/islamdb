@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Quran Dictionary definitions across releases
+
+- Word pages, lookup dialogs, search and MCP now read published definitions from MySQL in production. This restores the missing explanations, morphology and commentary for وهن and other words on clean releases. Search reads details in batches, and refreshed cache versions replace earlier partial results.
+- Run `node --import tsx scripts/publish-quran-dictionary.mjs` to validate a completed local import. Use `--save` to insert missing entries and verify the transaction or `--verify` to compare without writing. Existing entries are preserved. The production deployment check rejects a corpus-only response for وهن.
+- Verified all 14,871 published entries against their downloads and checked both āyāt, five scholarly views and the benefit for وهن. Of 14,911 distinct corpus forms, 47 retain corpus-only or Maʿānī data. All 35 focused tests passed, along with TypeScript and simulated complete and incomplete release checks.
+
 ### Qiraat Rules in Study and Translations
 
 - Restored the missing Qiraat Rules tab on 2:44 and other ayat with readings. Each range now loads from MySQL in one ordered query with a fresh cache version. The reader no longer depends on per-ayah files in the release directory. Ayat with no recorded variants still omit the tab.

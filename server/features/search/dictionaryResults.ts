@@ -6,7 +6,7 @@ import {
 } from "../../../shared/dictionary-key.js";
 import {
   dictionaryCatalog,
-  dictionaryDetail,
+  dictionaryDetails,
   type WordDetail,
 } from "../quran/dictionary.js";
 import { maxSearchResults, normalize, snippet } from "./searchService.js";
@@ -75,7 +75,7 @@ const alphabet = new Intl.Collator("ar");
 let updating: Promise<void> | undefined;
 async function refresh() {
   const latest = await dictionaryCatalog();
-  const { catalog, imported } = latest;
+  const { catalog, imported, batchSize } = latest;
   if (snapshot?.catalog === catalog) return;
   const next = new Map<string, WordDocument>();
   const pending = [];
@@ -86,10 +86,8 @@ async function refresh() {
     else if (imported.has(item.word)) pending.push(item);
     else next.set(item.word, dictionaryDocument(item));
   }
-  for (let i = 0; i < pending.length; i += 48) {
-    const batch = await Promise.all(
-      pending.slice(i, i + 48).map(dictionaryDetail),
-    );
+  for (let i = 0; i < pending.length; i += batchSize) {
+    const batch = await dictionaryDetails(pending.slice(i, i + batchSize));
     for (const item of batch) next.set(item.word, dictionaryDocument(item));
   }
   // Stable alphabetical ties only need sorting once per import checkpoint.

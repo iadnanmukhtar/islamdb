@@ -79,6 +79,15 @@ try {
     ["-r", "../scripts/reader-env.cjs"], {ISLAMDB_API_ORIGIN:api.origin});
   await ready(reader, "/about", html => /<html\b/i.test(html));
   await ready(reader, "/api/v1/health", health);
+  // Local build checks intentionally have no database. In production a 200
+  // response can still be a corpus-only fallback if the import is missing.
+  if (processes) {
+    const response = await fetch(reader.origin+"/api/v1/reader/quran/dictionary/وهن",
+      {signal:AbortSignal.timeout(30000)});
+    const entry = response.ok && (await response.json()).items?.[0];
+    if (entry?.word !== "وهن" || !entry.arabic || !entry.commentary?.length || !entry.refs?.includes("19:4"))
+      throw Error("Staged dictionary is missing the imported definition or corpus reference for وهن");
+  }
   api.check();
   reader.check();
   console.log("Staged API, reader and reader-to-API health checks passed.");
