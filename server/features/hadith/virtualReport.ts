@@ -1,4 +1,6 @@
-export const reportSuffix = "([a-zA-Z]+|-[0-9]+)$";
+const variant = "([a-zA-Z]+|-[0-9]+)";
+export const reportSuffix = variant + "$";
+export const virtualNumberPattern = new RegExp("^([0-9]+)" + variant + "?$");
 
 // Match findReport: a linked number or its suffixed fallback takes precedence
 // over unlinked text. Never advertise a fallback as a second copy of the URL.

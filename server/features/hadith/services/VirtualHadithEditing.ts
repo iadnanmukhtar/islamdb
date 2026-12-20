@@ -1,7 +1,73 @@
 import HadithDeletion, { positiveHadithId } from "./HadithDeletion.js";
 import createError from "http-errors";
-import { editTransaction } from "../../../editTransaction.js";
+import { editTransaction, type EditQueries } from "../../../editTransaction.js";
 import { hasDatabaseCode } from "../../../dbErrors.js";
+import Arabic from "../../reader/services/Arabic.js";
+import { virtualNumberPattern } from "../virtualReport.js";
+
+// Use the same book lock for inserts and renumbering, so two editors cannot
+// allocate the same reader address between the availability check and write.
+async function lockBook(query: EditQueries, virtualId: number) {
+  const [book] = await query.rows('SELECT b.id,b.alias,b.virtual FROM books b WHERE b.id=(SELECT bookId FROM hadiths_virtual WHERE id=?) FOR UPDATE', [virtualId]);
+  if (!book || Number(book.virtual) !== 1) throw createError(404, 'Virtual hadith not found');
+  return book;
+}
+
+const maxNumberLength = 15; // hadiths_virtual.num
+
+function referenceNumber(input: string | number) {
+  const num = Arabic.toLatinDigits(input).trim().toLowerCase();
+  const parts = virtualNumberPattern.exec(num);
+  if (!parts || num.length > maxNumberLength)
+    throw createError(400, 'Use a number, a lettered variant or a numbered part, such as 134, 134a or 1-2.');
+  return { num, base: parts[1], suffix: parts[2] ?? '' };
+}
+
+function nextLetters(letters: string): string {
+  // Increment the last non-z letter, carrying z to a (z → aa, az → ba).
+  if (!letters) return 'a';
+  const prefix = letters.slice(0, -1);
+  return letters.endsWith('z')
+    ? nextLetters(prefix) + 'a'
+    : prefix + String.fromCharCode(letters.charCodeAt(letters.length - 1) + 1);
+}
+
+// Keep existing addresses stable. The numeric sort key is independent of the
+// printed reference, particularly in editions that repeat printed numbers.
+export function nextVirtualNumber(current: string, used: ReadonlySet<string>) {
+  const { base, suffix } = referenceNumber(current);
+  const numbered = suffix.startsWith('-') || (!suffix && used.has(base + '-2'));
+  let next = suffix;
+  for (;;) {
+    next = numbered ? '-' + (Number(next.slice(1) || '1') + 1) : nextLetters(next);
+    const candidate = base + next;
+    if (candidate.length > maxNumberLength) throw createError(409, 'No available reference after this hadith');
+    if (!used.has(candidate)) return candidate;
+  }
+}
+
+async function editNumber(id: unknown, field: 'num' | 'num0', value: unknown, userId: string) {
+  const virtualId = positiveHadithId(id);
+  if (typeof value !== 'string' && typeof value !== 'number')
+    throw createError(400, 'Enter a collection number.');
+  const number = field === 'num' ? referenceNumber(value).num : Arabic.toLatinDigits(value).trim();
+  if (field === 'num0' && (!number || !Number.isFinite(Number(number))))
+    throw createError(400, 'Enter a numeric sort number.');
+  return editTransaction(async query => {
+    const book = await lockBook(query, virtualId);
+    const [current] = await query.rows('SELECT hadithId FROM hadiths_virtual WHERE bookId=? AND id=? FOR UPDATE', [book.id, virtualId]);
+    if (!current) throw createError(404, 'Virtual hadith not found');
+    if (field === 'num') {
+      const [conflict] = await query.rows('SELECT id FROM hadiths_virtual WHERE bookId=? AND num=? AND id<>? LIMIT 1 FOR UPDATE', [book.id, number, virtualId]);
+      if (conflict) throw createError(409, 'This reference is already in use in this collection.');
+    }
+    const [source] = current.hadithId ? await query.rows('SELECT id,books FROM hadiths WHERE id=? FOR UPDATE', [current.hadithId]) : [];
+    await query.write('UPDATE hadiths_virtual SET lastmod_user=?,lastfixed=NOW(),??=? WHERE id=?', [userId, field, number, virtualId]);
+    // Number edits do not change membership, even if a legacy trigger rewrites it.
+    if (source) await query.write('UPDATE hadiths SET books=? WHERE id=? AND NOT (books <=> ?)', [source.books, source.id, source.books]);
+    return { id: virtualId, bookId: book.id, alias: book.alias, hadithIds: source ? [source.id] : [] };
+  });
+}
 
 async function selectHadith(virtual: unknown, target: unknown, action: string, userId: string, original?: unknown) {
   const virtualId = positiveHadithId(virtual);
@@ -10,9 +76,7 @@ async function selectHadith(virtual: unknown, target: unknown, action: string, u
   const expectedOriginalId = deletePlaceholder ? positiveHadithId(original) : 0;
   if (!['add_selected', 'replace_selected', 'replace_delete'].includes(action)) throw createError(400, 'Invalid virtual hadith action');
   return editTransaction(async query => {
-    // Serialize edits to one virtual book, including numbering allocation.
-    const [book] = await query.rows('SELECT b.id,b.alias,b.virtual FROM books b WHERE b.id=(SELECT bookId FROM hadiths_virtual WHERE id=?) FOR UPDATE', [virtualId]);
-    if (!book || Number(book.virtual) !== 1) throw createError(404, 'Virtual hadith not found');
+    const book = await lockBook(query, virtualId);
     const rows = await query.rows('SELECT id,tocId,ordinal,numInChapter,num,num0,hadithId,h1,h2 FROM hadiths_virtual WHERE bookId=? ORDER BY ordinal,id FOR UPDATE', [book.id]);
     const current = rows.find(row => row.id === virtualId);
     if (!current) throw createError(404, 'Virtual hadith not found');
@@ -39,10 +103,7 @@ async function selectHadith(virtual: unknown, target: unknown, action: string, u
     if (action !== 'add_selected') {
       await query.write('UPDATE hadiths_virtual SET hadithId=?,ref_num=?,bookActual=?,lastfixed=NOW(),lastmod_user=? WHERE id=?', [targetId, ref, target.alias, userId, virtualId]);
     } else {
-      const used = new Set(rows.map(r => r.num));
-      let suffix = 1, num;
-      do { num = `${current.num}a${suffix === 1 ? '' : suffix}`; suffix++; } while (used.has(num));
-      if (num.length > 15) throw createError(409, 'No available reference after this hadith');
+      const num = nextVirtualNumber(current.num, new Set(rows.map(r => String(r.num).toLowerCase())));
       await query.write('UPDATE hadiths_virtual SET ordinal=ordinal+1, numInChapter=CASE WHEN tocId <=> ? THEN numInChapter+1 ELSE numInChapter END WHERE bookId=? AND ordinal>?', [current.tocId, book.id, current.ordinal]);
       const inserted = await query.write('INSERT INTO hadiths_virtual (bookId,tocId,ordinal,numInChapter,num,num0,hadithId,ref_num,bookActual,lastfixed,lastmod_user) VALUES (?,?,?,?,?,?,?,?,?,NOW(),?)', [book.id,current.tocId,Number(current.ordinal)+1,Number(current.numInChapter)+1,num,current.num0,targetId,ref,target.alias,userId]);
       id = inserted.insertId;
@@ -91,8 +152,7 @@ async function selectHadith(virtual: unknown, target: unknown, action: string, u
 async function remove(virtual: unknown) {
   const virtualId = positiveHadithId(virtual);
   return editTransaction(async query => {
-    const [book] = await query.rows('SELECT b.id,b.alias,b.virtual FROM books b WHERE b.id=(SELECT bookId FROM hadiths_virtual WHERE id=?) FOR UPDATE', [virtualId]);
-    if (!book || Number(book.virtual) !== 1) throw createError(404, 'Virtual hadith not found');
+    const book = await lockBook(query, virtualId);
     const [current] = await query.rows('SELECT * FROM hadiths_virtual WHERE bookId=? AND id=? FOR UPDATE', [book.id, virtualId]);
     if (!current) throw createError(404, 'Virtual hadith not found');
     const [original] = await query.rows('SELECT id,books FROM hadiths WHERE id=? FOR UPDATE', [current.hadithId]);
@@ -111,4 +171,4 @@ async function remove(virtual: unknown) {
     return { id: virtualId, bookId: book.id, alias: book.alias, hadithIds: [current.hadithId] };
   });
 }
-export default { selectHadith, remove };
+export default { selectHadith, editNumber, remove };

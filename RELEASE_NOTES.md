@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Virtual hadith references
+
+- Restored [Riyad 86](/riyad:86), [Riyad 173](/riyad:173), [Ibn Rajab 1](/ibnrajab50:1) and [Ibn Rajab 46](/ibnrajab50:46). Riyad 134, 180, 190 and 268 now have separate **a** and **b** links for their two sources. Later chapter introductions link back to 66, 111 and 142. Reconciled 24 unlinked rows, preserved all eight Arabic passages, corrected chapter counts and retained the notes and commentary links. Verified the Riyad numbering against the al-Faḥl EPUB, checked all 3,004 entries in reader snapshots, JSON, EPUB and published sitemaps, and passed 53 public search, navigation and citation checks. All 33,409 linked virtual entries and their bilingual note fields matched MySQL. Refreshed the affected search documents, including 14 outstanding sharh edits, without a full rebuild.
+
+  Admin edits now check for a duplicate number within the collection and normalize Arabic digits. Inserting a variant skips occupied letters or numbered parts without creating references such as `139a2`. Number edits preserve source memberships, keep the printed number independent of the sort key and refresh the reader after saving. Verified collisions, variant numbering, membership preservation and sort edits with regression tests. The server type check and all 111 tests passed.
+
 ### Navigation
 
 - **All Books** now appears above Quran under Read & study in the left menu and opens the book catalog. The menu highlights All Books for catalog tabs without a dedicated link. Verified placement, navigation, menu dismissal and the change from Tafsir to All Books highlighting in Chrome at 390 and 1440 pixels.

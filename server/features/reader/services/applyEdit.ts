@@ -1103,76 +1103,49 @@ async function applyEdit(
         debug.error(`${err.message}:\n${err.stack || ""}`);
       }
     } else if (type == "hadith_virtual") {
-      let result: { message?: string } = {};
-      if (
-        [
-          "add_selected",
-          "replace_selected",
-          "replace_delete",
-          "del",
-          "ref_num",
-          "hadithId",
-        ].includes(col)
-      ) {
-        let replacementId = status.value;
-        if (col === "ref_num") {
-          const targets =
-            await runtime.query(`SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId
-            WHERE CONCAT(b.alias, ':', h.num)=${MySQL.escape(String(status.value).trim())}`);
-          if (targets.length !== 1)
-            throw createError(400, "Select an exact original hadith reference");
-          replacementId = targets[0].id;
-        }
-        const action = ["ref_num", "hadithId"].includes(col)
-          ? "replace_selected"
-          : col;
-        const selected =
-          action === "del"
-            ? await VirtualHadithEditing.remove(id)
-            : await VirtualHadithEditing.selectHadith(
-                id,
-                replacementId,
-                action,
-                userId,
-                body.expectedOriginalId,
-              );
-        if (col === "del") await refreshVirtualHadithEdit(selected);
-        else {
-          // The transaction is committed. A whole-book snapshot/index refresh can
-          // exceed the proxy timeout and must not turn a saved edit into a failure.
-          status.refreshPending = true;
-          void safeBackground(
-            `refreshing saved virtual hadith ${selected.id}`,
-            () => refreshVirtualHadithEdit(selected, true),
-          );
-        }
-        status.code = 200;
-        status.message =
-          col === "del"
-            ? "Virtual hadith deleted"
-            : action === "replace_delete"
-              ? "Hadith replaced and placeholder deleted"
-              : action === "replace_selected"
-                ? "Hadith replaced"
-                : "Hadith added";
-      } else {
-        if (col !== "num" && col !== "num0")
-          throw createError(400, "Unknown virtual entry action");
-        // hadith virtual
-        var curr = (
-          await runtime.query(
-            `SELECT * from hadiths_virtual WHERE id=${ids[0]}`,
-          )
-        )[0];
-        if (!curr) throw new Error("Hadith not found");
-        result = await queryWithMysqlLockRetry(
-          `UPDATE hadiths_virtual SET lastmod_user='${userId}', lastfixed=CURRENT_TIMESTAMP(), ${col}=${sql(status.value)} WHERE id=${ids[0]}`,
-          `hadith_virtual.${col} id=${ids[0]}`,
-        );
-
-        status.code = 200;
-        status.message = result?.message || "";
+      let replacementId = status.value;
+      if (col === "ref_num") {
+        const targets =
+          await runtime.query(`SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId
+          WHERE CONCAT(b.alias, ':', h.num)=${MySQL.escape(String(status.value).trim())}`);
+        if (targets.length !== 1)
+          throw createError(400, "Select an exact original hadith reference");
+        replacementId = targets[0].id;
       }
+      const action = ["ref_num", "hadithId"].includes(col) ? "replace_selected" : col;
+      const selected = action === "num" || action === "num0"
+        ? await withMysqlLockRetry(
+            () => VirtualHadithEditing.editNumber(id, action, status.value, userId),
+            `hadith_virtual.${action} id=${id}`,
+          )
+        : action === "del"
+          ? await VirtualHadithEditing.remove(id)
+          : await VirtualHadithEditing.selectHadith(
+              id,
+              replacementId,
+              action,
+              userId,
+              body.expectedOriginalId,
+            );
+      if (action === "del") await refreshVirtualHadithEdit(selected);
+      else {
+        // The transaction is committed. A whole-book snapshot/index refresh can
+        // exceed the proxy timeout and must not turn a saved edit into a failure.
+        status.refreshPending = true;
+        void safeBackground(
+          `refreshing saved virtual hadith ${selected.id}`,
+          () => refreshVirtualHadithEdit(selected, true),
+        );
+      }
+      status.code = 200;
+      status.message = {
+        del: "Virtual hadith deleted",
+        replace_delete: "Hadith replaced and placeholder deleted",
+        replace_selected: "Hadith replaced",
+        add_selected: "Hadith added",
+        num: "Collection reference updated",
+        num0: "Collection sort number updated",
+      }[action] ?? "";
     } else if (type == "hadiths_sim") {
       let result: Awaited<ReturnType<typeof write>> | undefined;
 
@@ -1230,8 +1203,8 @@ async function applyEdit(
   return status;
 }
 
-async function queryWithMysqlLockRetry(
-  sqlText: string,
+async function withMysqlLockRetry<T>(
+  operation: () => Promise<T>,
   label: string,
   options: { attempts?: number; delayMs?: number } = {},
 ) {
@@ -1243,7 +1216,7 @@ async function queryWithMysqlLockRetry(
   var lastErr;
   for (var attempt = 1; attempt <= attempts; attempt++) {
     try {
-      return await write(sqlText);
+      return await operation();
     } catch (cause) {
       const err = failure(cause);
       lastErr = err;
