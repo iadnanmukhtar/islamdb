@@ -1,0 +1,207 @@
+import {
+  dictionaryHeadword,
+  dictionaryKey,
+  dictionaryPath,
+} from "../../../shared/dictionary-key.js";
+import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
+import {
+  describeGrammar,
+  type CorpusAnalysis,
+} from "../../../shared/dictionary-corpus.js";
+import type { WordDetail } from "./dictionary.js";
+
+export type Token = {
+  id?: number;
+  word: number;
+  surah: number;
+  ayah: number;
+  text: string;
+  simple?: string;
+  meaning_en: string;
+  root: string | null;
+  lemma?: string | null;
+  stem: string;
+  pos: string;
+  grammar_stem: string;
+  parts_of_speech: string;
+};
+
+type Form = { word: string; headword: string; gloss: string; count: number };
+export type Family = {
+  lemma: string;
+  pos: string;
+  part: string;
+  slug: string;
+  path: string;
+  forms: Map<string, Form>;
+  primary: string;
+  refs: string[];
+  occurrences: { ref: string; meaning_en: string; word: string }[];
+  analyses: Map<string, CorpusAnalysis>;
+};
+
+const clean = (s: string) =>
+  s
+    .normalize("NFC")
+    .replaceAll("ࣲ", "ٍ")
+    .replaceAll("ࣱ", "ٌ")
+    .replaceAll("ࣰ", "ً")
+    .replace(/[\u06d6-\u06dc\u06df-\u06ed]/gu, "");
+export function createFamilies() {
+  const byId = new Map<number, Family>();
+  const groups = new Map<string, Family>();
+  const byWord = new Map<string, Family[]>();
+  const vocalized = new Map<string, Family | null>();
+  const names = new Map<string, Family | null>();
+
+  function add(word: string, t: Token) {
+    const lemma = t.lemma?.normalize("NFC") || "";
+    const pos = t.pos || "";
+    // A missing lemma never connects two spellings. Do not strip vowels
+    // from a lemma or use the shared root as its identity.
+    const id = JSON.stringify([lemma || null, pos, lemma ? null : word]);
+    let group = groups.get(id);
+    if (!group) {
+      const part = describeGrammar(pos, "").part;
+      group = {
+        lemma,
+        pos,
+        part,
+        slug: "",
+        path: "",
+        forms: new Map(),
+        primary: word,
+        refs: [],
+        occurrences: [],
+        analyses: new Map(),
+      };
+      groups.set(id, group);
+    }
+    const headword = clean(t.text.replace(/^مَا /u, ""));
+    const original = clean(t.text);
+    if (vocalized.get(original) !== group)
+      vocalized.set(original, vocalized.has(original) ? null : group);
+    if (vocalized.get(headword) !== group)
+      vocalized.set(headword, vocalized.has(headword) ? null : group);
+    let form = group.forms.get(word);
+    if (!form) {
+      form = { word, headword, gloss: t.meaning_en, count: 0 };
+      group.forms.set(word, form);
+      const choices = byWord.get(word) ?? [];
+      choices.push(group);
+      byWord.set(word, choices);
+    }
+    form.count++;
+    const ref = t.surah + ":" + t.ayah;
+    if (t.id != null) byId.set(t.id, group);
+    group.refs.push(ref);
+    group.occurrences.push({
+      ref: ref + ":" + t.word,
+      meaning_en: t.meaning_en,
+      word,
+    });
+    if (t.stem && pos) {
+      const stem = clean(t.stem),
+        segments = clean(t.parts_of_speech || t.stem);
+      const key = JSON.stringify([stem, t.root, t.grammar_stem, segments]);
+      const prev = group.analyses.get(key);
+      if (prev) prev.count++;
+      else
+        group.analyses.set(key, {
+          lemma: lemma || null,
+          root: t.root,
+          pos,
+          stem,
+          segments,
+          grammar: t.grammar_stem,
+          ref,
+          label: ref,
+          count: 1,
+        });
+    }
+    return group;
+  }
+
+  function finish() {
+    for (const group of groups.values()) {
+      const spelling = dictionaryKey(group.lemma);
+      const expanded = dictionaryKey(group.lemma.replaceAll("ٰ", "ا"));
+      const rank = (w: string) => (w === spelling ? 0 : w === expanded ? 1 : 2);
+      const ordered = [...group.forms.values()].sort(
+        (a, b) =>
+          rank(a.word) - rank(b.word) ||
+          b.count - a.count ||
+          a.word.length - b.word.length ||
+          a.word.localeCompare(b.word, "ar"),
+      );
+      group.primary = ordered[0].word;
+      group.forms = new Map(ordered.map((f) => [f.word, f]));
+      for (const name of new Set([spelling, expanded]))
+        if (name && !byWord.has(name))
+          names.set(name, names.has(name) ? null : group);
+    }
+    for (const [word, choices] of byWord) {
+      choices.sort(
+        (a, b) =>
+          a.pos.localeCompare(b.pos) || a.lemma.localeCompare(b.lemma, "ar"),
+      );
+      const used = new Map<string, number>();
+      for (const group of choices) {
+        const part = group.part.toLowerCase().replaceAll(" ", "-");
+        const n = (used.get(part) ?? 0) + 1;
+        used.set(part, n);
+        if (group.primary !== word) continue;
+        group.slug = choices.length > 1 ? part + (n > 1 ? "-" + n : "") : "";
+        group.path =
+          dictionaryPath(word) + (group.slug ? "/" + group.slug : "");
+      }
+    }
+  }
+  function choose(word: string, query: string, slug?: string) {
+    const choices = byWord.get(word);
+    if (!choices) return;
+    if (slug) return choices.find((g) => g.slug === slug && g.primary === word);
+    if (dictionaryHeadword(dictionaryKey(query)) !== dictionaryKey(query))
+      return choices.find((g) => g.pos === "V") || choices[0];
+    const match = vocalized.get(clean(query));
+    return match && choices.includes(match) ? match : choices[0];
+  }
+  return { add, finish, byWord, byId, names, choose };
+}
+
+// Remove duplicate passages only within the same section. Two quotations
+// with different attributions or references must remain distinct.
+export function distinctForms(forms: WordDetail[]) {
+  const seen = new Set<string>();
+  function unique<T>(field: string, values: T[]) {
+    return values.filter((value) => {
+      if (!value) return false;
+      const key =
+        field +
+        ":" +
+        JSON.stringify(value).normalize("NFC").replace(/\s+/g, " ");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  return forms.map((form) => {
+    const sections = dictionaryCommentary(form);
+    return {
+      word: form.word,
+      headword: form.headword,
+      gloss: form.gloss,
+      meaning: unique("meaning", form.arabic ? [form.arabic] : []),
+      morphology: unique(
+        "morphology",
+        form.morphology ? [form.morphology] : [],
+      ),
+      linguistic: unique("linguistic", sections.linguistic),
+      quranic: unique("quranic", sections.quranic),
+      commentary: unique("commentary", sections.commentary),
+      scholars: unique("scholars", sections.scholars),
+      benefit: unique("benefit", sections.benefits),
+      context: unique("context", sections.contexts),
+    };
+  });
+}

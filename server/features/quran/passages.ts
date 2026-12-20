@@ -1,3 +1,4 @@
+import { dictionaryLinks } from "./dictionary.js";
 import { dictionaryRevision } from "../../../shared/dictionary-key.js";
 import quranTocSubdivisions from "./services/QuranTocSubdivisions.js";
 import { cachedReader } from "../../http/readerCache.js";
@@ -31,7 +32,7 @@ async function buildMushaf(number: string) {
     WHERE l.page_number=? ORDER BY w.global_word_id`,
     [number],
   );
-  await initialize();
+  await Promise.all([initialize(), dictionaryLinks(words)]);
   const divisions = quranTocSubdivisions;
   const [sections, subsections, juz] = await Promise.all([
     divisions.quranSectionRangesBySurah(), divisions.quranSubsectionRangesBySurah(), divisions.juzRows(),

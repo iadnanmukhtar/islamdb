@@ -37,6 +37,12 @@ test("a release without local files serves the published dictionary with corpus 
             word: 4,
             text: "وَهَنَ",
             simple: "وهن",
+            lemma: "وَهَنَ",
+            stem: "وَهَنَ",
+            pos: "V",
+            root: "و ه ن",
+            grammar_stem: "V PERF 3MS",
+            parts_of_speech: "وَهَنَ",
             meaning_en: "weakened",
           },
           {
@@ -91,7 +97,90 @@ test("a release without local files serves the published dictionary with corpus 
   const lookup = await lookupWord("وهن", "https://example.org", 0, 10);
   assert.equal(lookup.entry?.arabic, details[0].arabic);
   assert.equal(lookup.entry?.occurrences[0].ref, "19:4:4");
+  assert.equal(lookup.entry?.corpus?.[0].label, "مريم ١٩:٤");
+  assert.equal(lookup.entry?.corpus_source?.name, "Quranic Arabic Corpus");
   const matches = await dictionaryResults("القوة");
   assert.equal(matches.words[0]?.word, "وهن");
   assert.deepEqual(batches.at(-1), ["وهن", "طغى"]);
+});
+
+test("canonical lemma groups keep separate senses, examples and stable paths", async () => {
+  const { createFamilies, distinctForms } = await import(
+    "../server/features/quran/dictionary-lemmas.js"
+  );
+  const families = createFamilies();
+  const add = (
+    word: string,
+    lemma: string | null,
+    pos: string,
+    text: string,
+    ayah: number,
+  ) =>
+    families.add(word, {
+      lemma,
+      pos,
+      text,
+      id: ayah,
+      word: 1,
+      surah: 1,
+      ayah,
+      meaning_en: word,
+      root: null,
+      stem: text,
+      grammar_stem: pos,
+      parts_of_speech: text,
+    });
+  const prefixed = add("بجهنم", "جَهَنَّم", "PN", "بِجَهَنَّمَ", 1);
+  const bare = add("جهنم", "جَهَنَّم", "PN", "جَهَنَّمَ", 2);
+  add("بجهنم", "جَهَنَّم", "PN", "بِجَهَنَّمَ", 3);
+  const verb = add("وهن", "وَهَنَ", "V", "وَهَنَ", 4);
+  const noun = add("وهن", "وَهْن", "N", "وَهْنٍ", 5);
+  const missing = add("الم", null, "INL", "الم", 6);
+  const missing2 = add("حم", null, "INL", "حم", 7);
+  const particle = add("ما", "مَا", "NEG", "مَا", 8);
+  const relative = add("ما", "مَا", "REL", "مَا", 9);
+  families.finish();
+  assert.equal(prefixed, bare);
+  assert.equal(decodeURIComponent(bare.path), "/quran/dictionary/جهنم");
+  assert.deepEqual(
+    bare.occurrences.map((o) => o.ref),
+    ["1:1:1", "1:2:1", "1:3:1"],
+  );
+  assert.deepEqual(
+    [...bare.analyses.values()].map((a) => a.count),
+    [2, 1],
+  );
+  assert.notEqual(missing, missing2);
+  assert.notEqual(particle.path, relative.path);
+  assert.equal(families.byId.get(8), particle);
+  assert.equal(families.byId.get(9), relative);
+  assert.equal(families.choose("وهن", "وَهَنَ"), verb);
+  assert.equal(families.choose("وهن", "وهن", "noun"), noun);
+  assert.equal(families.choose("وهن", "وهن", "verb"), verb);
+  assert.equal(families.choose("وهن", "وهن", "other"), undefined);
+  const base = {
+    word: "جهنم",
+    headword: "جهنم",
+    root: "",
+    refs: [],
+    gloss: "Hell",
+    arabic: "اسم للنار",
+    contexts: ["نار"],
+    scholars: [{ text: "قول", attribution: "أ" }],
+  };
+  const [, form] = distinctForms([
+    base,
+    {
+      ...base,
+      word: "بجهنم",
+      contexts: ["نار", "بيان"],
+      scholars: [{ text: "قول", attribution: "ب" }],
+    },
+  ]);
+  assert.deepEqual(form.meaning, []);
+  assert.deepEqual(
+    form.context.map((q) => q.text),
+    ["بيان"],
+  );
+  assert.equal(form.scholars[0].attribution, "ب");
 });

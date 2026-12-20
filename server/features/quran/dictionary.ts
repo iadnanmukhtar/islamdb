@@ -4,6 +4,7 @@ import {
   dictionaryKey as key,
   dictionaryAlphabet,
   dictionaryInitial,
+  dictionaryPath,
   dictionaryRevision,
   corpusAliases,
   corpusKey,
@@ -14,6 +15,13 @@ import {
 } from "./dictionary-references.js";
 import type { MaaniMeaning } from "../../../shared/dictionary-commentary.js";
 import { rows } from "../../db.js";
+import {
+  createFamilies,
+  distinctForms,
+  type Family,
+  type Token,
+} from "./dictionary-lemmas.js";
+import type { CorpusAnalysis } from "../../../shared/dictionary-corpus.js";
 // Production must never pick up a partial import checkpoint.
 const dir =
   process.env.NODE_ENV === "production" ? undefined : root + "/var/dictionary/";
@@ -26,15 +34,6 @@ export type Entry = {
   glosses?: string[];
   occurrences?: { ref: string; meaning_en: string }[];
   maani?: MaaniMeaning[];
-};
-type Token = {
-  word: number;
-  surah: number;
-  ayah: number;
-  text: string;
-  simple?: string;
-  meaning_en: string;
-  root: string;
 };
 // Maʿānī indexes these components separately. The corpus translates the
 // whole vocative (e.g. يا ويلنا = "O woe to us!"), not its two parts.
@@ -55,13 +54,15 @@ async function optional(file: string) {
 }
 async function build() {
   const words = new Map<string, Entry>();
-  const tokens: Token[] =
-    (await optional("corpus")) ??
-    (await rows(
-      "SELECT w.surah,w.ayah,w.word,w.text,w.meaning_en,w.root,d.dictionary_word AS simple FROM quran_corpus_words w LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=w.id WHERE w.ayah>0 ORDER BY w.surah,w.ayah,w.word",
-    ));
+  const tokens = (await rows(
+    `SELECT w.id,w.surah,w.ayah,w.word,w.text,w.meaning_en,w.root,w.lemma,w.pos,w.stem,
+        w.grammar_stem,w.parts_of_speech,d.dictionary_word AS simple
+      FROM quran_corpus_words w LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=w.id
+     WHERE w.ayah>0 ORDER BY w.surah,w.ayah,w.word`,
+  )) as unknown as Token[];
+  const families = createFamilies();
   const aliases = corpusAliases(tokens);
-  const verseWords = new Map<string, string[]>();
+  const verseWords = new Map<string, (Family | undefined)[]>();
   for (const t of tokens) {
     const word = corpusKey(t, aliases);
     if (!word) continue;
@@ -79,7 +80,12 @@ async function build() {
     const ref = t.surah + ":" + t.ayah;
     item.refs.push(ref);
     const positionKeys = verseWords.get(ref) || [];
-    for (const _ of t.text.trim().split(/\s+/)) positionKeys.push(word);
+    const family = families.add(word, t);
+    const parts = t.text.trim().split(/\s+/);
+    for (const part of parts)
+      positionKeys.push(
+        parts.length > 1 && key(part) === "ما" ? undefined : family,
+      );
     verseWords.set(ref, positionKeys);
     (item.occurrences ??= []).push({
       ref: ref + ":" + t.word,
@@ -126,7 +132,8 @@ async function build() {
       words.set(word, entry);
     }
   }
-  return { words, resolve: aliases.resolve, verseWords, references };
+  families.finish();
+  return { words, resolve: aliases.resolve, verseWords, references, families };
 }
 let corpus: ReturnType<typeof build> | undefined;
 export async function dictionaryVersion() {
@@ -162,16 +169,33 @@ let version: number | string | undefined;
 let imported = new Set<string>();
 let catalog = new Map<string, Entry>();
 let browseIndex: ReturnType<typeof createDictionaryIndex> | undefined;
-async function entries() {
-  const {
-    words: base,
-    resolve,
-    verseWords,
-    references,
-  } = await (corpus ??= build().catch((e) => {
+function getCorpus() {
+  return (corpus ??= build().catch((e) => {
     corpus = undefined;
     throw e;
   }));
+}
+
+// Identical vocalizations can have different grammatical roles. Use the
+// actual corpus position when opening a word from a verse.
+export async function dictionaryLinks(items: Record<string, any>[]) {
+  const { families } = await getCorpus();
+  for (const item of items) {
+    if (item.dictionary_word)
+      item.dictionary_url =
+        families.byId.get(item.corpus_word_id ?? item.id)?.path ??
+        dictionaryPath(item.dictionary_word);
+  }
+}
+
+async function entries() {
+  const {
+    words: base,
+    families,
+    resolve,
+    verseWords,
+    references,
+  } = await getCorpus();
   const stamp = await dictionaryVersion();
   if (stamp !== version) {
     const next = new Map(base);
@@ -197,31 +221,63 @@ async function entries() {
   return {
     catalog,
     imported,
-    resolve: (query: string) => resolve(words, query),
+    families,
+    resolve: (query: string) =>
+      resolve(words, query) ??
+      words.get(families.names.get(key(query))?.primary || ""),
+    choices: (item: Entry) => choices(item, families),
     verseWords,
     references,
   };
 }
 export async function dictionaryCatalog() {
-  const { catalog, imported, resolve } = await entries();
+  const { catalog, imported, resolve, choices } = await entries();
   return {
     catalog,
     imported,
     resolve,
+    choices,
     batchSize: version === dictionaryRevision ? 500 : 48,
   };
 }
 
-type IndexWord = Pick<Entry, "word" | "headword" | "gloss">;
+type IndexWord = Pick<Entry, "word" | "headword" | "gloss"> & {
+  path?: string;
+  part?: string;
+};
+function partLabel(group: Family, list: Family[]) {
+  return list.some((other) => other !== group && other.pos === group.pos)
+    ? group.part + " · " + group.lemma
+    : group.part;
+}
+function choices(entry: Entry, families: ReturnType<typeof createFamilies>) {
+  const list = families.byWord.get(entry.word);
+  const { word, headword, gloss, root } = entry;
+  if (!list)
+    return [
+      { word, headword, gloss, root, path: dictionaryPath(word), part: "" },
+    ];
+  return list.map((g) => {
+    const form = g.forms.get(word)!;
+    return {
+      word,
+      root,
+      headword: list.length > 1 ? form.headword : headword,
+      gloss: list.length > 1 ? form.gloss : gloss,
+      part: partLabel(g, list),
+      path: g.path,
+    };
+  });
+}
 
 // Offsets are relative to the chosen letter. Each initial appears once,
 // even if a page starts midway through a group or crosses a boundary.
 export function createDictionaryIndex(source: Iterable<IndexWord>) {
   const groups = new Map<string, IndexWord[]>();
-  for (const { word, headword, gloss } of source) {
+  for (const { word, headword, gloss, path, part } of source) {
     const initial = dictionaryInitial(word);
     const group = groups.get(initial) ?? [];
-    group.push({ word, headword, gloss });
+    group.push({ word, headword, gloss, ...(path ? { path, part } : {}) });
     groups.set(initial, group);
   }
   const { compare } = new Intl.Collator("ar");
@@ -247,12 +303,17 @@ export function createDictionaryIndex(source: Iterable<IndexWord>) {
 }
 
 export async function browseDictionary(letter: string, offset: number) {
-  const { catalog } = await entries();
-  browseIndex ??= createDictionaryIndex(catalog.values());
+  const { catalog, choices } = await entries();
+  browseIndex ??= createDictionaryIndex([...catalog.values()].flatMap(choices));
   return browseIndex(letter, offset);
 }
 
 export type WordDetail = Entry & {
+  corpus?: CorpusAnalysis[];
+  path?: string;
+  tabs?: { part: string; path: string }[];
+  forms?: ReturnType<typeof distinctForms>;
+  part?: string;
   arabic?: string;
   morphology?: string;
   contexts?: string[];
@@ -292,7 +353,7 @@ export async function dictionaryDetails(items: Entry[]): Promise<WordDetail[]> {
   const words = items
     .map((item) => item.word)
     .filter((word) => imported.has(word));
-  if (!words.length) return items;
+  if (!words.length) return items.map((item) => ({ ...item }));
   const records = await rows(
     `SELECT word,detail FROM quran_dictionary_entries WHERE word IN (${words.map(() => "?").join(",")})`,
     words,
@@ -301,20 +362,82 @@ export async function dictionaryDetails(items: Entry[]): Promise<WordDetail[]> {
   return items.map((entry) => withDetail(entry, details.get(entry.word)));
 }
 
-export async function dictionaryDetail(entry: Entry): Promise<WordDetail> {
-  return (await dictionaryDetails([entry]))[0];
+type Snapshot = Awaited<ReturnType<typeof entries>>;
+async function dictionaryDetail(
+  snapshot: Snapshot,
+  entry: Entry,
+  query: string,
+  sense?: string,
+): Promise<WordDetail | undefined> {
+  const { families, catalog, references } = snapshot;
+  const group = families.choose(entry.word, query, sense);
+  if (!group) return sense ? undefined : (await dictionaryDetails([entry]))[0];
+  const members = [...group.forms.keys()].map((word) => catalog.get(word)!);
+  const forms = await dictionaryDetails(members);
+  const citations = new Set(group.refs.map(references.label));
+  for (const form of forms) {
+    if ((families.byWord.get(form.word)?.length ?? 0) < 2) continue;
+    const variant = group.forms.get(form.word)!;
+    if (form.maani)
+      form.maani = form.maani
+        .map((item) => ({
+          ...item,
+          references: item.references.filter((ref) => citations.has(ref)),
+        }))
+        .filter((item) => item.references.length);
+    form.headword = variant.headword;
+    form.gloss = variant.gloss;
+    form.root =
+      group.analyses.values().next().value?.root?.replaceAll(" ", "") || "";
+    // The imported page may describe a different reading of this spelling.
+    const morph = key(form.morphology || "");
+    if (
+      (group.pos !== "V" && /: فعل /.test(morph)) ||
+      (group.pos === "V" && /: اسم[ ،]/.test(morph))
+    )
+      delete form.morphology;
+  }
+  const parts = families.byWord.get(group.primary)!;
+  const tabs = parts.map((g) => ({ part: partLabel(g, parts), path: g.path }));
+  const refs = group.refs;
+  const corpus = [...group.analyses.values()].map((item) => ({
+    ...item,
+    label: references.label(item.ref) ?? item.ref,
+  }));
+  return {
+    ...forms[0],
+    path: group.path,
+    tabs,
+    part: group.part,
+    forms: distinctForms(forms),
+    corpus,
+    refs,
+    occurrences: group.occurrences,
+    glosses: [
+      ...new Set(group.occurrences.map((o) => o.meaning_en).filter(Boolean)),
+    ],
+    statistics: [
+      "مرات الورود " + refs.length,
+      "عدد السور " + new Set(refs.map((r) => r.split(":")[0])).size,
+      "أول ورود " + (references.label(refs[0]) ?? refs[0]),
+      "آخر ورود " +
+        (references.label(refs[refs.length - 1]) ?? refs[refs.length - 1]),
+    ],
+  };
 }
 
-export async function dictionarySamples(word: string, offset: number) {
-  const { resolve, verseWords, references } = await entries();
+export async function dictionarySamples(
+  word: string,
+  offset: number,
+  sense?: string,
+) {
+  const { resolve, verseWords, references, families } = await entries();
   const entry = resolve(word);
-  const refs = [...new Set(entry?.refs || [])];
+  const group = entry && families.choose(entry.word, word, sense);
+  const refs = [...new Set(group?.refs ?? [])];
   const page = refs.slice(offset, offset + 5);
   const positions = new Map(
-    page.map((ref) => [
-      ref,
-      verseWords.get(ref)?.map((key) => key === entry?.word),
-    ]),
+    page.map((ref) => [ref, verseWords.get(ref)?.map((key) => key === group)]),
   );
   return {
     page,
@@ -331,7 +454,7 @@ export async function lookupDictionaryWord(query: string) {
   const entry = snapshot.resolve(query);
   if (entry)
     return {
-      item: await dictionaryDetail(entry),
+      item: (await dictionaryDetail(snapshot, entry, query))!,
       referenceLabel: snapshot.references.label,
     };
 }
@@ -341,6 +464,7 @@ export async function dictionary(
   detail: boolean,
   contains = false,
   offset = 0,
+  sense?: string,
 ) {
   const term = key(query.slice(0, 100));
   if (!term) return { items: [] };
@@ -349,20 +473,17 @@ export async function dictionary(
   const exact = snapshot.resolve(query);
   if (detail) {
     if (!exact) return { items: [] };
-    return { items: [await dictionaryDetail(exact)] };
+    const row = await dictionaryDetail(snapshot, exact, query, sense);
+    return { items: row ? [row] : [] };
   }
   const matches = rankDictionary(words.values(), term, exact, contains);
   const start = contains ? offset : 0;
+  const results = (contains ? matches : matches.slice(0, 1)).flatMap(
+    snapshot.choices,
+  );
   return {
-    total: matches.length,
-    items: matches
-      .slice(start, start + (contains ? 40 : 1))
-      .map(({ word, headword, gloss, root }) => ({
-        word,
-        headword,
-        gloss,
-        root,
-      })),
+    total: results.length,
+    items: contains ? results.slice(start, start + 40) : results,
   };
 }
 

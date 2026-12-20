@@ -4,6 +4,7 @@ import {
   dictionaryPath,
 } from "../../../shared/dictionary-key.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
+import { quranCorpus } from "../../../shared/dictionary-corpus.js";
 
 export async function lookupWord(
   word: string,
@@ -19,7 +20,10 @@ export async function lookupWord(
     const candidates = await dictionary(word, false, true, offset);
     const matches = candidates.items
       .slice(0, limit)
-      .map((m) => ({ ...m, canonical_url: url(m.word) }));
+      .map((m) => ({
+        ...m,
+        canonical_url: m.path ? base + m.path : url(m.word),
+      }));
     const total = candidates.total ?? 0;
     const next = offset + matches.length;
     return {
@@ -39,11 +43,16 @@ export async function lookupWord(
     word: item.word,
     headword: item.headword,
     root: item.root,
-    canonical_url: url(item.word),
+    canonical_url: item.path ? base + item.path : url(item.word),
+    part: item.part,
+    forms: item.forms,
+    parts_of_speech: item.tabs,
     arabic: item.arabic,
     gloss: item.gloss,
     glosses: item.glosses,
     morphology: item.morphology,
+    corpus: item.corpus,
+    corpus_source: item.corpus?.length ? quranCorpus : undefined,
     statistics: item.statistics,
     ...dictionaryCommentary(item),
     ayah_count: new Set(item.refs).size,

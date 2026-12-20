@@ -1,5 +1,9 @@
 import { Portal } from "solid-js/web";
 import {
+  dictionaryKey,
+  dictionaryPath,
+} from "../../../../shared/dictionary-key";
+import {
   verseHighlights,
   versePositions,
 } from "../../../../shared/dictionary-verse";
@@ -43,12 +47,20 @@ export function ArabicVerse(p: {
   const field = () => verseField(p.verse);
   const tokens = createMemo(() => {
     const body = verseScriptBody(p.verse[field()] || "", field());
-    const corpus = (p.words || []).flatMap((word) =>
-      word.text
-        .trim()
-        .split(/\s+/)
-        .map(() => word),
-    );
+    const corpus = (p.words || []).flatMap((word) => {
+      const parts = word.text.trim().split(/\s+/);
+      return parts.map((part: string) =>
+        parts.length > 1 && dictionaryKey(part) === "ما"
+          ? {
+              ...word,
+              text: part,
+              dictionary_word: "ما",
+              dictionary_url: dictionaryPath("ما") + "/relative-pronoun",
+              meaning_en: "what",
+            }
+          : word,
+      );
+    });
     const words = versePositions(
       p.verse.num,
       field(),
@@ -88,6 +100,7 @@ export function ArabicVerse(p: {
               {(meaning) => (
                 <span
                   class="quran-corpus-word"
+                  data-dictionary-path={token.word?.dictionary_url}
                   data-dictionary-word={
                     token.word?.dictionary_word || token.word?.text
                   }
@@ -147,7 +160,10 @@ export function createWordTranslation() {
   function open(target: HTMLElement) {
     origin = target;
     setLookup(
-      target.dataset.dictionaryWord || target.textContent?.trim() || "",
+      target.dataset.dictionaryPath ||
+        dictionaryPath(
+          target.dataset.dictionaryWord || target.textContent?.trim() || "",
+        ),
     );
     hide();
   }
@@ -171,7 +187,7 @@ export function createWordTranslation() {
   const Tooltip = () => (
     <>
       <Show when={lookup()}>
-        {(word) => <DictionaryModal word={word()} close={closeLookup} />}
+        {(word) => <DictionaryModal path={word()} close={closeLookup} />}
       </Show>
       <Show when={tip()} keyed>
         {(active) => {

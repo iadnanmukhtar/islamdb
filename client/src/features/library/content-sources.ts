@@ -1,5 +1,6 @@
 // Evidence and unresolved imports are in docs/CONTENT_SOURCES.md. Use stable
 // book IDs for catalog and reader entries. Only synthetic works need aliases.
+import { quranCorpus } from "../../../../shared/dictionary-corpus";
 type BookKey = number | string;
 type Contribution = { book: BookKey; material: string; url?: string };
 type Contributor = {
@@ -145,7 +146,7 @@ export const sourceSections: Section[] = [
         description: "Manzil boundaries for navigating the Quran.",
       },
       {
-        name: "Quranic Arabic Corpus", url: "https://corpus.quran.com/",
+        ...quranCorpus,
         description: "Word meanings and grammatical analysis for [Quran Study](/quran/1/1) and the [Quran Dictionary](/quran/dictionary).",
         contributions: works("Word meanings and grammar", "quran-dictionary"),
       },

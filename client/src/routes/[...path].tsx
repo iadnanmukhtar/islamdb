@@ -96,7 +96,7 @@ export default function Page() {
       <Switch fallback={<Show when={new URLSearchParams(loc.search).get("q")} fallback={<CatalogRoute/>}>
         <Navigate href={"/" + loc.search}/>
       </Show>}>
-        <Match when={/^\/quran\/dictionary(?:\/[^/]+)?$/.test(path())}><DictionaryPage/></Match>
+        <Match when={/^\/quran\/dictionary(?:\/[^/]+(?:\/[a-z0-9-]+)?)?$/.test(path())}><DictionaryPage/></Match>
         <Match when={scopedBook() && bookRedirect()?.pathname !== path()}><PagePending /></Match>
         <Match when={bookRedirect()?.pathname === path() && bookRedirect()?.target}>
           {target => <Navigate href={target() + loc.search + loc.hash} />}

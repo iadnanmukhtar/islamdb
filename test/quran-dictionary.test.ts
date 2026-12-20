@@ -402,8 +402,21 @@ test("fused vocatives use dictionary headwords without confusing يقوم and ي
   assert.equal(aliases.resolve(words, t.text), 1);
   assert.equal(aliases.resolve(words, t.simple), 1);
   assert.equal(aliases.resolve(words, "يقوم"), 2);
+});
+
+test("three joined ما records resolve to the verb without splitting other dictionary entries", () => {
+  for (const word of ["تبين", "سمعه", "جاءك"]) {
+    const joined = "ما " + word;
+    const token = { text: "مَا " + word, simple: joined };
+    for (const simple of [joined, word]) {
+      const aliases = corpusAliases([{ ...token, simple }]);
+      assert.equal(corpusKey(token, aliases), word);
+      assert.equal(aliases.resolve(new Map([[word, 1]]), joined), 1);
+      assert.equal(dictionaryPath(joined), dictionaryPath(word));
+    }
+  }
   assert.equal(
-    corpusKey({ text: "مَا تَبَيَّنَ", simple: "ما تبين" }, aliases),
-    "ما تبين",
+    corpusKey({ text: "إِلْ يَاسِينَ", simple: "إل ياسين" }, corpusAliases([])),
+    "إل ياسين",
   );
 });

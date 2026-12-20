@@ -6,8 +6,13 @@ export function dictionaryKey(s: string) {
     .trim()
     .toLowerCase();
 }
+// In these three corpus records the gloss and grammar belong to the verb.
+// Keep the original phrases as lookup aliases, never as index entries.
+export function dictionaryHeadword(word: string) {
+  return word.replace(/^ما (سمعه|تبين|جاءك)$/u, "$1");
+}
 export const dictionaryPath = (word: string) =>
-  "/quran/dictionary/" + encodeURIComponent(word);
+  "/quran/dictionary/" + encodeURIComponent(dictionaryHeadword(word));
 
 export const dictionaryAlphabet = "ءابتثجحخدذرزسشصضطظعغفقكلمنهوي";
 
@@ -28,12 +33,11 @@ function recordAlias(map: AliasMap, raw: string, word: string) {
   map.set(raw, previous === undefined || previous === word ? word : null);
 }
 
-// Preserve spaces inside multiword corpus records such as ما تبين. Fused
-// vocatives and هاأنتم have their own dictionary entries (e.g. ياآدم).
+// Fused vocatives and هاأنتم have their own entries (e.g. ياآدم).
 function entryKey(token: CorpusToken, simple: string) {
   return !token.text.includes(" ") && /^(?:و?يا |ها أنتم$)/u.test(simple)
     ? simple.replaceAll(" ", "")
-    : simple;
+    : dictionaryHeadword(simple);
 }
 
 export function corpusAliases(tokens: CorpusToken[]) {
@@ -55,7 +59,9 @@ export function corpusAliases(tokens: CorpusToken[]) {
     // Only prefer the corpus spelling when the input supplied those marks.
     const match = form !== term && vocalized.get(form);
     if (match && words.has(match)) return words.get(match);
-    return words.get(term) ?? words.get(plain.get(term) || "");
+    return (
+      words.get(dictionaryHeadword(term)) ?? words.get(plain.get(term) || "")
+    );
   }
   return { plain, vocalized, resolve };
 }
@@ -73,7 +79,7 @@ export function corpusKey(
   );
 }
 
-export const dictionaryRevision = "quran-dictionary-v3";
+export const dictionaryRevision = "quran-dictionary-v5";
 export function dictionaryResource(path: string) {
   return /^\/(?:catalog\/tafsir|reader\/quran\/(?:dictionary|settings\/tafsirs|study-words|corpus(?:-chapter)?|ayah-study\/\d+\/\d+\/words|page-data|page-batch))(?:[/?]|$)/.test(
     path,

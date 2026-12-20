@@ -49,6 +49,8 @@ export function dictionaryDocument(item: WordDetail) {
   ];
   return {
     word: item.word,
+    path: item.path,
+    part: item.part,
     headword: item.headword,
     root: item.root,
     english,
@@ -153,14 +155,31 @@ export async function dictionaryResults(query: string) {
       updating = undefined;
     }));
   const resolved = dictionaryQuery(query, snapshot?.resolve);
+  const matches = new Map<string, WordDocument>();
+  for (const doc of rankWordDocuments(documents.values(), resolved)) {
+    const item = snapshot?.catalog.get(doc.word);
+    if (!item || !snapshot) continue;
+    for (const choice of snapshot.choices(item)) {
+      if (!matches.has(choice.path))
+        matches.set(choice.path, {
+          ...doc,
+          path: choice.path,
+          part: choice.part,
+          headword: choice.headword,
+          english: [choice.gloss, ...doc.english],
+          glosses: [choice.gloss.toLowerCase(), ...doc.glosses],
+        });
+    }
+    if (matches.size >= maxSearchResults) break;
+  }
   return {
     query: resolved,
-    words: rankWordDocuments(documents.values(), resolved),
+    words: [...matches.values()].slice(0, maxSearchResults),
   };
 }
 
 export function wordResult(doc: WordDocument, query: string) {
-  const url = dictionaryPath(doc.word);
+  const url = doc.path || dictionaryPath(doc.word);
   const words = terms(query);
   const phrase = words.join(" ") + " ";
   function excerpt(lines: string[]) {
@@ -194,13 +213,17 @@ export function wordResult(doc: WordDocument, query: string) {
     .filter(Boolean)
     .join(" · ");
   return {
-    id: "dictionary:" + doc.word,
+    id: "dictionary:" + (doc.path || doc.word),
     corpus: "catalog",
     kind: "Quran Dictionary",
     url,
     ayahs: [],
     titleAr: snippet(doc.headword, query, true),
-    titleEn: snippet(en || "Quran Dictionary", query, true),
+    titleEn: snippet(
+      [en || "Quran Dictionary", doc.part].filter(Boolean).join(" · "),
+      query,
+      true,
+    ),
     fragments: ar ? [{ lang: "ar", html: snippet(ar, query) }] : [],
   };
 }

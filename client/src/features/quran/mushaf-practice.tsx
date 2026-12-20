@@ -779,6 +779,7 @@ export function MushafPage(p: {
                               }}
                               onBlur={tip.leave}
                               data-dictionary-word={w.dictionary_word || w.text || w.source_text}
+                              data-dictionary-path={w.dictionary_url}
                               class="quran-mushaf-word quran-practice-word"
                               aria-label={"Select word in Quran " + ref(w)}
                               onClick={(e) => {
@@ -899,6 +900,7 @@ export function MushafPage(p: {
                               data-ayah={ref(w)}
                               class="quran-practice-word"
                               data-dictionary-word={w.dictionary_word || w.text || w.source_text}
+                              data-dictionary-path={w.dictionary_url}
                               data-quran-copy={visible(w) ? w.text_alt || w.source_text : undefined}
                               data-memorization-state={assessment?.record(ref(w))?.lifecycle_state}
                               classList={{

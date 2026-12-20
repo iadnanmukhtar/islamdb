@@ -1,5 +1,5 @@
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
-import {dictionaryPath} from "../../../shared/dictionary-key.js";
+import { dictionaryLinks } from "./dictionary.js";
 import * as search from "../search/catalogSuggestions.js";
 import * as cheerioModule from "cheerio";
 import { editionPart } from "./scriptText.js";
@@ -17,8 +17,8 @@ import { initialize } from "../study/studyGateway.js";
 import type { Request } from "express";
 
 const corpusFrom=" FROM quran_corpus_words w LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=w.id ";
-function corpusLinks<T extends {items:Record<string,any>[]}>(page:T){
- for(const item of page.items)if(item.dictionary_word)item.dictionary_url=dictionaryPath(item.dictionary_word);
+async function corpusLinks<T extends {items:Record<string,any>[]}>(page:T){
+ await dictionaryLinks(page.items);
  return page;
 }
 const verseFields = `d.id,c.id commentaryId,d.num ref,d.num,COALESCE(NULLIF(d.body_ar_alt,''),d.body) body,
@@ -109,7 +109,7 @@ export async function quranResource(req: Request) {
       const first = integer(parts[1], 0, 286);
       const last = integer(parts[2], first, 286);
       return corpusLinks({items: await rows(
-        "SELECT ayah,word,text,meaning_en,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah,word,id",
+        "SELECT w.id,ayah,word,text,meaning_en,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah,word,id",
         [surah,first,last],
       )});
     }
@@ -180,7 +180,7 @@ export async function quranResource(req: Request) {
     case "ayah-study": {
       if(parts.length!==3)break;
       const surah=integer(parts[0],1,114), ayah=integer(parts[1],0,286), kind=parts[2];
-      if(kind==="words") return corpusLinks(await list("SELECT word,text,meaning_en,root,lemma,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah=? ORDER BY word,id",[surah,ayah],page));
+      if(kind==="words") return corpusLinks(await list("SELECT w.id,word,text,meaning_en,root,lemma,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah=? ORDER BY word,id",[surah,ayah],page));
       const ref=surah+":"+ayah;
       if(kind==="counts") return required((await rows(`
         SELECT (SELECT COUNT(*) FROM hadiths_sim s WHERE s.hadithId1=h.id AND s.similarity_source='qul_similar_ayah') AS similar,

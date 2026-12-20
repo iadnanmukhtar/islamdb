@@ -28,9 +28,9 @@ quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], 
     req.query.match === "contains", offset));
 });
 
-quranRoutes.get("/reader/quran/dictionary/:word/verses", async (req, res) => {
+quranRoutes.get("/reader/quran/dictionary/:word{/:sense}/verses", async (req, res) => {
   const offset = integer(String(req.query.offset ?? 0), 0, 6236);
-  const {page,positions,nextOffset,referenceLabel,chapter}=await dictionarySamples(req.params.word, offset);
+  const {page,positions,nextOffset,referenceLabel,chapter}=await dictionarySamples(req.params.word, offset,req.params.sense);
   const verses = await dictionaryVerses(page, String(req.query.work || "en-khattab"));
   res.json({ items: verses.map(v=>{
     const highlights = positions.get(v.ref);
@@ -38,6 +38,10 @@ quranRoutes.get("/reader/quran/dictionary/:word/verses", async (req, res) => {
     if ((v.ref === "57:24" && highlights?.[9]) || (v.ref === "40:26" && highlights?.[12])) v.body_warsh = null;
     return {...v, highlights, referenceLabel:referenceLabel(v.ref), chapter:chapter(v.ref)};
   }), nextOffset });
+});
+
+quranRoutes.get("/reader/quran/dictionary/:word/:sense", async (req,res) => {
+  res.json(await dictionary(req.params.word,true,false,0,req.params.sense));
 });
 
 quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (req, res) => {

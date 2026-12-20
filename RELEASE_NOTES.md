@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Quran Dictionary word forms and grammar
+
+- Forms with the same Quranic Arabic Corpus lemma and part of speech now share one dictionary page. For example, بجهنم opens جهنم with 77 occurrences across 39 surahs. Distinct definitions and notes appear inline under their respective forms. Counts, highlighted āyāt and linked examples follow the selected reading.
+- Search, suggestions and the alphabetical index identify grammatical readings. Tabs on the page and in the lookup dialog switch between readings such as the noun and verb وهن. Study, Tafsir and Mushaf links use the corpus position to select a reading. The compact analysis credits the Quranic Arabic Corpus and shows the stem, lemma, root, grammatical features and example āyāt. MCP word lookups also return the source, forms, analysis and canonical links.
+- Corrected three dictionary mappings so ما سمعه, ما تبين and ما جاءك resolve through the verbs. The Quran text and corpus records are unchanged. Updated the reader cache revision and staged release check.
+- Verified all 77,429 positions and 5,254 dictionary destinations, both TypeScript checks, 33 automated dictionary tests and 18 Chrome tests. Inspected the pages, suggestions, tabs and modal at desktop and mobile widths.
+
 ### Quran Dictionary imports
 
 - The importer now requests the exact joined keys used for lookup, prioritizes missing corpus forms after saved entries, and recognizes decomposed filenames on macOS. Twelve alternate spellings require matching occurrence counts and āyah references during import and publication.

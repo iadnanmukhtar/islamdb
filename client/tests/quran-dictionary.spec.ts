@@ -65,7 +65,7 @@ for (const width of [1240, 390]) {
       }));
     });
     await page.goto("/quran/dictionary/طغى");
-    const card = page.locator("#dictionary-verses article").first();
+    const card = page.locator("#dictionary-verses article").filter({ has: page.getByRole("link", { name: "Quran 20:24" }) });
     const translation = card.locator(".quran-related-translation");
     await expect(translation).toContainText("exceeded all limits");
     await expect(translation.locator(".quran-study-attribution")).toHaveText("— Bridges");
@@ -109,10 +109,10 @@ for (const width of [1240, 390]) {
       const layout = page.locator(".dictionary-layout:visible");
       const gloss = layout.locator('header [lang="en"]');
       const meaning = layout.locator("#" + prefix + "-meaning");
-      await expect(gloss).toHaveText("He will give you life");
+      await expect(gloss).toHaveText("he has saved");
       await expect(gloss).toHaveCSS("font-weight", "500");
       await expect(meaning).toContainText("الحياة");
-      await expect(meaning).not.toContainText("He will give you life");
+      await expect(meaning).not.toContainText("he has saved");
       await expect(
         layout.getByRole("group", { name: "Meaning languages" }),
       ).toHaveCount(0);
@@ -248,9 +248,13 @@ for (const width of [1240, 390]) {
     await input.fill("صراط");
     await expect(grid).toBeHidden();
     await expect(
-      page.locator(
-        'a.dictionary-result[href$="' + encodeURIComponent("الصراط") + '"]',
-      ),
+      page
+        .locator(
+          'a.dictionary-result:visible[href$="' +
+            encodeURIComponent("صراط") +
+            '"]',
+        )
+        .filter({ hasText: "الصِّرَاطِ" }),
     ).toBeVisible();
     await input.clear();
     await expect(alphabet.locator("[aria-current]")).toHaveText("ب");
@@ -281,7 +285,7 @@ for (const width of [1240, 390]) {
     ).toBeVisible();
     await expect(
       page.locator(".dictionary-layout a[href^='https:']"),
-    ).toHaveCount(0);
+    ).toHaveAttribute("href", "https://corpus.quran.com/");
     if (width >= 992)
       await expect(
         page.locator(
@@ -330,12 +334,21 @@ test("a keyboard lookup scrolls independently, restores focus and opens the cano
   await body.evaluate((el) => (el.scrollTop = el.scrollHeight));
   await expect(ayat.nth(5)).toBeAttached();
   const later = ayat.nth(5);
-  await expect(later.locator(".quran-study-attribution")).toHaveText("— Khattab");
+  await expect(later.locator(".quran-study-attribution")).toHaveText(
+    "— Khattab",
+  );
   const translations = later.getByRole("button", { name: /View translations/ });
-  const ref = (await later.getByRole("link", { name: /^Quran / }).getAttribute("href"))!.split("quran:")[1];
+  const ref = (await later
+    .getByRole("link", { name: /^Quran / })
+    .getAttribute("href"))!.split("quran:")[1];
   await translations.click();
-  const compare = page.getByRole("dialog", { name: "Translations of Quran " + ref, exact: true });
-  await expect(compare.locator(".ayah-translation-entry").first()).toBeVisible();
+  const compare = page.getByRole("dialog", {
+    name: "Translations of Quran " + ref,
+    exact: true,
+  });
+  await expect(
+    compare.locator(".ayah-translation-entry").first(),
+  ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(compare).toHaveCount(0);
   await expect(translations).toBeFocused();
@@ -366,6 +379,10 @@ test("single-word suggestions only appear when Quran is in scope", async ({
   const dialog = page.locator(".command-search-dialog");
   const input = dialog.getByRole("searchbox", { name: "Search the library" });
   const suggestion = dialog.locator('a[href*="/quran/dictionary/"]');
+  await input.fill("وهن");
+  await expect(suggestion).toHaveCount(2);
+  await expect(suggestion.first()).toContainText("Noun");
+  await expect(suggestion.last()).toContainText("Verb");
   await input.fill("مَٰلِكِ");
   await expect(suggestion).toHaveAttribute(
     "href",
@@ -402,7 +419,9 @@ test("Warsh lookups stay aligned when a corpus word is omitted", async ({
     page.locator(".dictionary-modal .ui-dialog-heading a"),
   ).toHaveAttribute(
     "href",
-    new RegExp("/quran/dictionary/" + encodeURIComponent("الحميد") + "$"),
+    new RegExp(
+      "/quran/dictionary/" + encodeURIComponent("حميد") + "/adjective$",
+    ),
   );
 });
 
@@ -444,7 +463,7 @@ test("crossing the previous line to a translation keeps the original lookup", as
     modal.getByRole("link", { name: "Open full page" }),
   ).toHaveAttribute(
     "href",
-    new RegExp("/quran/dictionary/" + encodeURIComponent("يتولى") + "$"),
+    new RegExp("/quran/dictionary/" + encodeURIComponent("تولى") + "$"),
   );
   await page.keyboard.press("Escape");
   await expect(word).toBeFocused();
@@ -458,4 +477,65 @@ test("crossing the previous line to a translation keeps the original lookup", as
   await page.mouse.up();
   await expect(modal.locator("#lookup-meaning")).toBeVisible();
   await expect(page).toHaveURL(/\/quran:3:23$/);
+});
+
+test("shared lemma routes retain distinct definitions and aggregate references", async ({
+  page,
+}) => {
+  const response = await page.goto("/quran/dictionary/بجهنم");
+  expect(response?.request().redirectedFrom()).toBeTruthy();
+  expect(decodeURIComponent(new URL(page.url()).pathname)).toBe(
+    "/quran/dictionary/جهنم",
+  );
+  await expect(page.locator(".dictionary-facts")).toContainText(
+    "77 occurrences",
+  );
+  await expect(
+    page.locator("#dictionary-meaning .dictionary-form-label"),
+  ).toHaveCount(2);
+  await expect(page.locator("#dictionary-corpus")).toContainText("Proper noun");
+});
+
+test("search, tabs and verse lookups distinguish the noun and verb وهن", async ({
+  page,
+}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/quran/dictionary");
+  await expect(page.locator("html")).not.toHaveAttribute(
+    "data-reader-starting",
+  );
+  await page
+    .getByRole("searchbox", { name: "Search a word or root" })
+    .fill("وهن");
+  const links = page.locator(".dictionary-result:visible");
+  await expect(links.first()).toContainText("Noun");
+  await expect(links.nth(1)).toContainText("Verb");
+  await links.first().click();
+  await expect(page).toHaveURL(/\/noun$/);
+  await expect(page.locator("#dictionary-corpus")).toContainText("Genitive");
+  await page.locator(".dictionary-tabs a").filter({ hasText: "Verb" }).click();
+  await expect(page).toHaveURL(/\/verb$/);
+  await expect(page.locator("#dictionary-corpus")).toContainText("Perfect");
+  await expect(page.locator("#dictionary-corpus")).not.toContainText(
+    "Genitive",
+  );
+  await page.goto("/quran:19:4");
+  await expect(page.locator("html")).not.toHaveAttribute(
+    "data-reader-starting",
+  );
+  await page
+    .locator('.quran-study-hero [data-dictionary-word="وهن"]')
+    .first()
+    .press("Enter");
+  await expect(
+    page.locator('.dictionary-tabs [aria-pressed="true"]'),
+  ).toHaveText("Verb");
+  await page
+    .locator(".dictionary-tabs button")
+    .filter({ hasText: "Noun" })
+    .click();
+  await expect(page.locator("#lookup-corpus")).toContainText("Genitive");
+  await expect(
+    page.getByRole("link", { name: "Open full page" }),
+  ).toHaveAttribute("href", /\/noun$/);
 });

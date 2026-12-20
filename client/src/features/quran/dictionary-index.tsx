@@ -12,16 +12,21 @@ export function DictionaryWordLink(p: {
   word: string;
   headword: string;
   gloss: string;
+  part?: string;
+  path?: string;
   onOpen?: () => void;
 }) {
   return (
     <a
       class="dictionary-result"
       dir="ltr"
-      href={readerHref(dictionaryPath(p.word))}
+      href={readerHref(p.path || dictionaryPath(p.word))}
       onClick={p.onOpen}
     >
       <span lang="en">{p.gloss}</span>
+      <Show when={p.part}>
+        <span class="dictionary-pos">{p.part}</span>
+      </Show>
       <span lang="ar" dir="rtl">
         {p.headword}
       </span>
@@ -105,6 +110,8 @@ export function DictionaryIndex() {
                     word={row.word}
                     headword={row.headword}
                     gloss={row.gloss}
+                    part={row.part}
+                    path={row.path}
                     onOpen={() =>
                       history.replaceState(
                         {

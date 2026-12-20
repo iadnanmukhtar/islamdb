@@ -94,14 +94,13 @@ export function SearchModal(p: {
     return query() && /^[\p{L}\p{M}]+$/u.test(q) ? q : false;
   };
   const [dictionary] = createResource(dictionaryTerm, async q => {
-    const [match] = (await dictionarySearch(q)).items;
-    return match && { label: match.headword, url: dictionaryPath(match.word),
-      lang: "ar", type: "Dictionary", metadata_en: ["Quran Dictionary", match.gloss].filter(Boolean).join(" · ") };
+    return (await dictionarySearch(q)).items.map(match => ({ label: match.headword, url: match.path || dictionaryPath(match.word),
+      lang: "ar", type: "Dictionary", metadata_en: ["Quran Dictionary", match.part, match.gloss].filter(Boolean).join(" · ") }));
   });
   const items = createMemo(() => {
     if (!query()) return [];
     const word = dictionaryTerm() && !dictionary.loading && !dictionary.error && dictionary();
-    const first: Row[] = word ? [word] : [];
+    const first: Row[] = word || [];
     if (catalogMatches.loading) return first;
     const catalogRows = catalogMatches.error ? [] : catalogMatches() || [];
     const indexRows = indexMatches.loading || indexMatches.error ? [] : indexMatches() || [];

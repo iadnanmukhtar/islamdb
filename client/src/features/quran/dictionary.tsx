@@ -19,6 +19,8 @@ import { CountPill } from "../../shared/count-pill";
 import {
   For,
   Show,
+  Match,
+  Switch,
   createResource,
   createSignal,
   createUniqueId,
@@ -26,8 +28,8 @@ import {
   onMount,
   onCleanup,
 } from "solid-js";
-import { Portal } from "solid-js/web";
-import { useLocation } from "@solidjs/router";
+import { Portal, getRequestEvent, isServer } from "solid-js/web";
+import { useLocation, Navigate } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { json, type Row } from "../../shared/data";
 import { readerHref } from "../../shared/reader-link";
@@ -39,6 +41,7 @@ import {
 import { dictionaryPath, dictionarySearch } from "./dictionary-data";
 import { DictionaryIndex, DictionaryWordLink } from "./dictionary-index";
 import { DictionaryPages } from "./dictionary-pages";
+import { DictionaryCorpus } from "./dictionary-corpus";
 import { RelatedAyah } from "./ayah-study";
 import { AyahDialog, type OpenAyahDialog } from "./ayah-dialog";
 import { devicePreferences } from "../settings/preferences";
@@ -68,7 +71,26 @@ export function DictionaryPage() {
     () => !!search() && { q: search(), offset: offset() },
     ({ q, offset }) => dictionarySearch(q, offset),
   );
-  const entry = createDictionaryEntry(word);
+  const path = () =>
+    word()
+      ? "/quran/dictionary/" +
+        encodeURIComponent(word()) +
+        (loc.pathname.split("/")[4] ? "/" + loc.pathname.split("/")[4] : "")
+      : "";
+  const entry = createDictionaryEntry(path);
+  const redirect = () => {
+    const canonical =
+      !entry.loading &&
+      !entry.error &&
+      entry()?.requested === path() &&
+      entry()?.row.path;
+    if (
+      !canonical ||
+      decodeURIComponent(canonical) === decodeURIComponent(loc.pathname)
+    )
+      return;
+    return canonical + loc.search + loc.hash;
+  };
   const pageTitle = () => {
     if (!word()) return "Quran Dictionary";
     const row = entry.loading || entry.error ? undefined : entry()?.row;
@@ -92,6 +114,17 @@ export function DictionaryPage() {
   const Content = () => (
     <>
       <Title>{pageTitle()}</Title>
+      <Show when={redirect()} keyed>
+        {(href) => {
+          if (!isServer) return <Navigate href={href} />;
+          const event = getRequestEvent();
+          if (event) {
+            event.response.status = 301;
+            event.response.headers.set("Location", href);
+          }
+          return null;
+        }}
+      </Show>
       <h1 class="ux-page-title">
         <a href={readerHref("/quran/dictionary")}>Quran Dictionary</a>
       </h1>
@@ -136,6 +169,8 @@ export function DictionaryPage() {
                     word={row.word}
                     headword={row.headword}
                     gloss={row.gloss}
+                    part={row.part}
+                    path={row.path}
                   />
                 )}
               </For>
@@ -228,11 +263,12 @@ function DictionaryLinks(p: { data: DictionaryEntry }) {
   );
 }
 
-export function DictionaryModal(p: { word: string; close: () => void }) {
-  const entry = createDictionaryEntry(() => p.word);
+export function DictionaryModal(p: { path: string; close: () => void }) {
+  const [selection, select] = createSignal("");
+  const entry = createDictionaryEntry(() => selection() || p.path);
   const titleId = createUniqueId();
-  const canonicalWord = () =>
-    (!entry.error && entry.latest?.row.word) || p.word;
+  const canonicalPath = () =>
+    (!entry.error && entry.latest?.row.path) || selection() || p.path;
   let dialog!: HTMLDialogElement;
   onMount(() => {
     dialog.showModal();
@@ -252,13 +288,13 @@ export function DictionaryModal(p: { word: string; close: () => void }) {
           <h2 id={titleId}>Quran Dictionary</h2>
           <DialogPageControls
             label="Dictionary controls"
-            href={readerHref(dictionaryPath(canonicalWord()))}
+            href={readerHref(canonicalPath())}
             autofocus
             onClose={() => dialog.close()}
           />
         </header>
         <div class="dictionary-modal-body">
-          <DictionaryDetail entry={entry} modal />
+          <DictionaryDetail entry={entry} onSelect={select} modal />
         </div>
       </dialog>
     </Portal>
@@ -319,7 +355,7 @@ function DictionaryList(p: {
   );
 }
 
-function DictionaryVerses(p: { word: string }) {
+function DictionaryVerses(p: { path: string }) {
   const [work, setWork] = createSignal("en-khattab");
   const [selected, setSelected] = createSignal<Row>();
   let openAyah!: OpenAyahDialog;
@@ -333,12 +369,7 @@ function DictionaryVerses(p: { word: string }) {
   return (
     <div class="quran-related-list">
       <DictionaryPages
-        path={
-          "/reader" +
-          dictionaryPath(p.word) +
-          "/verses?work=" +
-          encodeURIComponent(work())
-        }
+        path={"/reader" + p.path + "/verses?work=" + encodeURIComponent(work())}
         label="āyāt"
       >
         {(v) => (
@@ -375,13 +406,11 @@ type DictionaryEntry = {
   scholars: ReturnType<typeof dictionaryCommentary>["scholars"];
 };
 
-function createDictionaryEntry(word: () => string) {
+function createDictionaryEntry(path: () => string) {
   const [entry] = createResource(
-    () => word() || false,
+    () => path() || false,
     async (term) => {
-      const row: Row | undefined = (
-        await json("/reader" + dictionaryPath(term))
-      ).items[0];
+      const row: Row | undefined = (await json("/reader" + term)).items[0];
       if (!row) return;
       const refs = [...new Set<string>(row.refs)];
       const { linguistic, quranic, commentary, scholars, benefits, contexts } =
@@ -391,6 +420,12 @@ function createDictionaryEntry(word: () => string) {
         // the full definition can occupy the English column here.
         ["meaning", "Meaning", "المعنى", [row.arabic], row.definition_en],
         ["morphology", "Morphology", "التحليل الصرفي", [row.morphology]],
+        [
+          "corpus",
+          "Corpus analysis",
+          "التحليل اللغوي",
+          row.corpus?.map((form: Row) => form.ref) ?? [],
+        ],
         ["linguistic", "Linguistic Meaning", linguisticHeading, linguistic],
         ["quranic", "Quranic Meaning", quranHeading, quranic],
         ["commentary", "Commentary", "البيان", commentary],
@@ -404,8 +439,20 @@ function createDictionaryEntry(word: () => string) {
         ["context", "In context", "حسب السياق", contexts.map((q) => q.text)],
         ["verses", "Āyāt", "الآيات", refs],
       ];
-      const available = sections.filter((s) => s[4] || s[3]?.some(Boolean));
-      return { row, available, scholars, contexts };
+      const extra: Row[] = row.forms?.slice(1) || [];
+      const available = sections.filter(
+        (s) =>
+          s[4] ||
+          s[3]?.some(Boolean) ||
+          extra.some((form) => form[s[0]]?.length),
+      );
+      for (const section of available) {
+        if (["commentary", "context"].includes(section[0]))
+          section[3] = section[3].concat(
+            extra.flatMap((f) => f[section[0]] || []),
+          );
+      }
+      return { row, available, scholars, contexts, requested: term };
     },
   );
   return entry;
@@ -414,6 +461,7 @@ function createDictionaryEntry(word: () => string) {
 function DictionaryDetail(p: {
   entry: ReturnType<typeof createDictionaryEntry>;
   modal?: boolean;
+  onSelect?: (path: string) => void;
 }) {
   const entry = p.entry;
   const [only, change] = createReaderLanguage();
@@ -427,6 +475,37 @@ function DictionaryDetail(p: {
             return (
               <div class="dictionary-layout">
                 <div class="hadith-details">
+                  <Show when={row.tabs?.length > 1}>
+                    <nav
+                      aria-label="Part of speech"
+                      class="ux-view-selector ux-view-selector-tabs dictionary-tabs"
+                    >
+                      <For each={row.tabs}>
+                        {(tab: Row) =>
+                          p.onSelect ? (
+                            <button
+                              type="button"
+                              class="ux-view-option"
+                              aria-pressed={tab.path === row.path}
+                              on:click={() => p.onSelect?.(tab.path)}
+                            >
+                              {tab.part}
+                            </button>
+                          ) : (
+                            <a
+                              class="ux-view-option"
+                              href={readerHref(tab.path)}
+                              aria-current={
+                                tab.path === row.path ? "page" : undefined
+                              }
+                            >
+                              {tab.part}
+                            </a>
+                          )
+                        }
+                      </For>
+                    </nav>
+                  </Show>
                   <header dir="ltr">
                     <Show when={row.gloss}>
                       <span lang="en">{row.gloss}</span>
@@ -436,6 +515,11 @@ function DictionaryDetail(p: {
                     </strong>
                   </header>
                   <div class="dictionary-facts">
+                    <Show when={row.forms?.length > 1}>
+                      <CountPill variant="soft">
+                        {row.forms.length} forms
+                      </CountPill>
+                    </Show>
                     <Show when={row.root}>
                       <CountPill variant="soft">
                         Root <bdi lang="ar">{row.root}</bdi>
@@ -473,8 +557,7 @@ function DictionaryDetail(p: {
                             {ar}
                           </h2>
                         </div>
-                        <Show
-                          when={slug === "verses"}
+                        <Switch
                           fallback={
                             <div class="dictionary-columns">
                               <Show
@@ -487,36 +570,63 @@ function DictionaryDetail(p: {
                               </Show>
                               <Show
                                 when={
-                                  texts?.[0] &&
+                                  (texts?.[0] ||
+                                    row.forms?.some(
+                                      (f: Row) => f[slug]?.length,
+                                    )) &&
                                   (!translation || only() !== "en")
                                 }
                               >
                                 <div lang="ar" dir="rtl">
-                                  {slug === "scholars" || slug === "context" ? (
-                                    <DictionaryList
-                                      items={
-                                        slug === "scholars"
+                                  <For each={row.forms || [null]}>
+                                    {(form: Row | null, index) => {
+                                      const items = form
+                                        ? form[slug]
+                                        : slug === "scholars"
                                           ? scholars
-                                          : contexts
-                                      }
-                                      inline={slug === "context"}
-                                    />
-                                  ) : (
-                                    <For each={texts}>
-                                      {(t) => (
-                                        <p>
-                                          <DictionaryText text={t} />
-                                        </p>
-                                      )}
-                                    </For>
-                                  )}
+                                          : slug === "context"
+                                            ? contexts
+                                            : texts;
+                                      return (
+                                        <Show when={items?.length}>
+                                          <Show when={index() > 0}>
+                                            <div class="dictionary-form-label">
+                                              {form?.headword}
+                                            </div>
+                                          </Show>
+                                          {slug === "scholars" ||
+                                          slug === "context" ? (
+                                            <DictionaryList
+                                              items={items}
+                                              inline={slug === "context"}
+                                            />
+                                          ) : (
+                                            <For each={items}>
+                                              {(t: string) => (
+                                                <p>
+                                                  <DictionaryText text={t} />
+                                                </p>
+                                              )}
+                                            </For>
+                                          )}
+                                        </Show>
+                                      );
+                                    }}
+                                  </For>
                                 </div>
                               </Show>
                             </div>
                           }
                         >
-                          <DictionaryVerses word={row.word} />
-                        </Show>
+                          <Match when={slug === "corpus"}>
+                            <DictionaryCorpus analyses={row.corpus} />
+                          </Match>
+                          <Match when={slug === "verses"}>
+                            <DictionaryVerses
+                              path={row.path || dictionaryPath(row.word)}
+                            />
+                          </Match>
+                        </Switch>
                       </section>
                     )}
                   </For>
