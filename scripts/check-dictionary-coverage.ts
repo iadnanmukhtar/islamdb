@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { pool, rows } from "../server/db.js";
-import { dictionary, dictionaryCatalog, dictionaryLinks, dictionarySamples } from "../server/features/quran/dictionary.js";
+import { dictionary, dictionaryCatalog, dictionaryLinks, dictionarySamples, lookupDictionaryWord } from "../server/features/quran/dictionary.js";
 import { dictionaryKey, dictionaryPath, ilYasinRef } from "../shared/dictionary-key.js";
 import { dictionaryVerseBody, verseHighlights, verseTokens } from "../shared/dictionary-verse.js";
 import { verseScriptBody } from "../shared/verse-script.js";
@@ -8,7 +8,7 @@ import { verseScriptBody } from "../shared/verse-script.js";
 // Derive expected references from the numbered corpus, independently of
 // the reader's family index. A repeated word has one card but several marks.
 async function checkCoverage() {
-  const tokens = await rows(`SELECT w.id,w.surah,w.ayah,w.text,w.lemma,w.pos,d.dictionary_word,
+  const tokens = await rows(`SELECT w.id,w.surah,w.ayah,w.word,w.text,w.lemma,w.pos,w.root,d.dictionary_word,
       w.grammar_parts_of_speech LIKE '%VOC%' AS vocative
     FROM quran_corpus_words w LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=w.id
     WHERE w.ayah>0 ORDER BY w.surah,w.ayah,w.word`);
@@ -19,6 +19,22 @@ async function checkCoverage() {
 
   const groups = new Map<string, string>();
   const pages = new Map<string, Set<string>>();
+  const prefix = dictionaryPath("يا");
+  const facts = new Map<string, { positions: string[]; forms: Set<string>; root: string }>();
+  function record(path: string, position: string, form: string, root: string) {
+    let data = facts.get(path);
+    if (!data) {
+      data = { positions: [], forms: new Set(), root };
+      facts.set(path, data);
+    }
+    if (root) {
+      data.root ||= root;
+      assert.equal(data.root, root, `Conflicting roots at ${position}`);
+    }
+    data.positions.push(position);
+    data.forms.add(form);
+  }
+  const numbered = new Set<string>();
   const spellings = new Map<string, Set<string>>();
   const positions = new Map<string, (string | null)[]>();
   const vocatives = new Map<string, Set<number>>();
@@ -26,6 +42,10 @@ async function checkCoverage() {
     const ref = t.surah + ":" + t.ayah;
     const path = t.dictionary_url;
     assert(path && t.dictionary_word, `Missing dictionary link at ${ref} for ${t.text}`);
+    const position = ref + ":" + t.word;
+    assert(!numbered.has(position), `Duplicate Quran position ${position}`);
+    numbered.add(position);
+    record(path, position, t.dictionary_word, (t.root ?? "").replaceAll(" ", ""));
     const key = JSON.stringify([t.lemma?.normalize("NFC") || null, t.pos, t.lemma ? null : t.dictionary_word]);
     if (groups.has(key)) assert.equal(path, groups.get(key), `Split lemma at ${ref}: ${key}`);
     groups.set(key, path);
@@ -36,6 +56,7 @@ async function checkCoverage() {
 
     const words = positions.get(ref) ?? [];
     if (Number(t.vocative) && /^و?ي/u.test(dictionaryKey(t.text))) {
+      record(prefix, position, "يا", "");
       if (!vocatives.has(ref)) vocatives.set(ref, new Set());
       vocatives.get(ref)!.add(words.length);
     }
@@ -59,7 +80,6 @@ async function checkCoverage() {
     }
   }
 
-  const prefix = dictionaryPath("يا");
   pages.set(prefix, new Set(vocatives.keys()));
   let prefixHits = 0;
   let cards = 0;
@@ -87,6 +107,27 @@ async function checkCoverage() {
       }
     }
     assert.deepEqual(seen, [...refs], decodeURIComponent(path));
+    // Count distinct corpus spellings, never the supplemental definitions
+    // or aliases that also appear on the page.
+    const expected = facts.get(path)!;
+    const result = await lookupDictionaryWord(word, sense);
+    assert(result, path);
+    const { item, referenceLabel } = result;
+    const occurrences = expected.positions.length;
+    const surahs = new Set(seen.map(ref => ref.split(":")[0])).size;
+    assert.equal(item.path ?? dictionaryPath(item.word), path);
+    assert.equal(item.root, expected.root, word);
+    assert.deepEqual(item.occurrences?.map(o => o.ref), expected.positions, word);
+    assert.deepEqual([...new Set(item.refs)], seen, word);
+    assert.deepEqual(item.counts, {
+      occurrences, surahs, forms: expected.forms.size, ayahs: refs.size,
+    }, word);
+    assert.deepEqual(item.statistics, [
+      "مرات الورود " + occurrences,
+      "عدد السور " + surahs,
+      "أول ورود " + referenceLabel(seen[0]),
+      "آخر ورود " + referenceLabel(seen[seen.length - 1]),
+    ], word);
     cards += seen.length;
   }
   assert.equal(highlights, tokens.length);
@@ -115,18 +156,10 @@ async function checkCoverage() {
       assert.deepEqual([...new Set(detail.refs)], [...pages.get(choice.path)!], entry.word);
       const first = await dictionarySamples(entry.word, 0);
       assert.deepEqual(first.page, firstPages.get(choice.path), entry.word);
-      if (choice.path === prefix) {
-        assert.equal(detail.occurrences?.length, prefixHits);
-        const surahs = new Set([...vocatives.keys()].map(ref => ref.split(":")[0]));
-        assert.deepEqual(detail.statistics?.slice(0, 2), [
-          "مرات الورود " + prefixHits,
-          "عدد السور " + surahs.size,
-        ]);
-      }
     }
   }
   assert.deepEqual(urls, new Set(pages.keys()));
-  console.log({ pages: urls.size, spellings: catalog.size, verses: verses.length, cards, highlights, prefixHits });
+  console.log({ pages: urls.size, verifiedCounts: facts.size, spellings: catalog.size, verses: verses.length, cards, highlights, prefixHits });
 }
 
 try {

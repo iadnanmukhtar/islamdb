@@ -199,9 +199,16 @@ body:has(.dictionary-modal[open]) {
   background: color-mix(in srgb, var(--ux-secondary-ink) 10%, var(--bs-body-bg));
   color: var(--ux-secondary-ink);
 }
-.dictionary-layout .dictionary-facts bdi {
-  font-size: 0.91rem;
+.dictionary-facts .dictionary-root {
+  background: color-mix(in srgb, var(--ux-accent) 10%, var(--bs-body-bg));
+  color: var(--ux-accent);
+}
+.dictionary-layout .dictionary-root bdi {
+  margin-left: .16em;
+  font-size: 1rem;
   line-height: 1;
+  word-spacing: .12em;
+  vertical-align: -.05em;
 }
 .dictionary-meanings {
   padding-inline-start: 1.25em;
@@ -274,7 +281,8 @@ body:has(.dictionary-modal[open]) {
 }
 .dictionary-corpus tr {
   display: grid;
-  grid-template-columns: minmax(0, 2.1fr) repeat(3, minmax(0, 1fr));
+  /* Leave room for five-part forms when the desktop rail first appears. */
+  grid-template-columns: minmax(0, 2.2fr) minmax(min(12.5rem, 40%), 1.7fr) repeat(2, minmax(0, .85fr));
   align-items: center;
   gap: .55rem;
   padding-block: .62rem;
@@ -301,15 +309,17 @@ body:has(.dictionary-modal[open]) {
 .dictionary-layout .dictionary-corpus bdi[lang="ar"] {
   font: 1.3rem/1.55 Kitab, serif;
 }
-.dictionary-layout .dictionary-corpus td:first-child bdi[lang="ar"] {
+.dictionary-corpus td:nth-child(2) bdi {
   display: block;
-  font-size: 1rem;
 }
 @media (max-width: 720px) {
   .dictionary-corpus thead { display: none; }
   .dictionary-corpus, .dictionary-corpus tbody, .dictionary-field { display: block; }
-  .dictionary-corpus tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .dictionary-corpus td:first-child { grid-column: 1 / -1; }
+  .dictionary-corpus tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .dictionary-corpus td:nth-child(-n + 2) { grid-column: 1 / -1; }
 }
 .dictionary-result .dictionary-pos {
   color: var(--ux-secondary-ink);

@@ -570,6 +570,9 @@ test("كبّر uses the canonical verb and gloss from the āyah dialog through s
   await expect(word).toHaveAttribute("data-dictionary-path", canonical);
   await word.press("Enter");
   const header = page.locator(".hadith-details > header");
+  const facts = page.locator(".dictionary-facts");
+  await expect(facts.locator(".dictionary-root bdi")).toHaveText("ك ب ر");
+  await expect(facts.locator(".dictionary-root bdi")).toHaveAttribute("dir", "rtl");
   await expect(header.locator("strong")).toHaveText("كَبَّرَ");
   await expect(header.locator('[lang="en"]')).toHaveText("to magnify");
   await page.goto(canonical);
@@ -577,6 +580,15 @@ test("كبّر uses the canonical verb and gloss from the āyah dialog through s
   await expect(page).toHaveTitle("كَبَّرَ — to magnify | Quran Dictionary · Quran Unlocked");
   await expect(header.locator("strong")).toHaveText("كَبَّرَ");
   await expect(header.locator('[lang="en"]')).toHaveText("to magnify");
+  await expect(facts.locator(".badge")).toHaveText(["4 forms", "Root ك ب ر", "4 occurrences", "4 surahs"]);
+  const ink = await facts.locator(".badge").evaluateAll(pills => pills.map(pill => getComputedStyle(pill).color));
+  expect(ink[1]).not.toBe(ink[0]);
+  const analysis = page.locator("#dictionary-corpus tbody tr").first();
+  await expect(analysis.locator("td:nth-child(2) bdi")).toHaveCount(2);
+  const sizes = await analysis.locator("bdi").evaluateAll(items =>
+    items.map(item => getComputedStyle(item).fontSize),
+  );
+  expect(new Set(sizes).size).toBe(1);
   const marks = page.locator("#dictionary-verses article mark");
   await expect(marks).toHaveCount(4);
   await expect(marks.last()).toHaveText("فَكَبِّرْ");
@@ -605,10 +617,12 @@ test("shared lemma routes retain distinct definitions and aggregate references",
     page.locator("#dictionary-meaning .dictionary-form-label"),
   ).toHaveCount(2);
   const corpus = page.locator("#dictionary-corpus");
-  await expect(corpus.locator("th")).toHaveCount(4);
+  await expect(corpus.locator("th")).toHaveText(["Part of speech", "Word parts", "Lemma", "Stem"]);
   await expect(corpus.locator("tbody tr")).toHaveCount(3);
   const genitive = corpus.locator("tbody tr").filter({ hasText: "Genitive" });
-  await expect(genitive.locator("td:first-child bdi")).toHaveCount(2);
+  await expect(genitive.locator("td:first-child bdi")).toHaveCount(0);
+  await expect(genitive.locator("td:nth-child(2) bdi")).toHaveCount(2);
+  await expect(corpus.locator("td:nth-child(2)").filter({ hasText: "—" }).first()).toBeVisible();
   await expect(corpus).toContainText("Proper noun");
   await expect(corpus.locator("a")).toHaveCount(0);
 });
@@ -623,11 +637,28 @@ test("the word modal groups corpus rows and the Credits page retains the source"
   await expect(corpus.locator("tbody tr")).toHaveCount(1);
   await expect(corpus.locator("td")).toHaveCount(4);
   await expect(corpus.locator("a")).toHaveCount(0);
-  await expect(corpus.locator("td:first-child bdi")).toHaveCount(1);
+  const parts = corpus.locator("td:nth-child(2)");
+  await expect(parts).toBeVisible();
+  await expect(parts.locator(".dictionary-field")).toHaveText("Word parts");
+  await expect(parts.locator("bdi")).toHaveCount(1);
+  await expect(parts.locator("bdi")).toContainText(" + ");
+  const widths = await corpus.locator("td").evaluateAll(cells => cells.map(cell => cell.clientWidth));
+  expect(widths[1]).toBe(widths[0]);
+  expect(widths[1]).toBeGreaterThan(widths[2]);
   await expect(page.locator("#lookup-verses article")).toHaveCount(4);
   await page.goto("/credits");
   await expect(page.getByRole("link", { name: "Quranic Arabic Corpus", exact: true }))
     .toHaveAttribute("href", "https://corpus.quran.com/");
+});
+
+test("a five-part breakdown fits beside the desktop rail", async ({ page }) => {
+  await page.setViewportSize({ width: 992, height: 840 });
+  await page.goto("/quran/dictionary/أنفق");
+  const parts = page.locator("#dictionary-corpus td:nth-child(2) bdi").filter({ hasText: /فَ \+ سَ/ });
+  await expect(parts).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const lines = await parts.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+  expect(Math.round(lines)).toBe(1);
 });
 
 test("استغنى and واستغنى show the same four highlighted āyāt", async ({ page }) => {
@@ -651,17 +682,29 @@ test("supplementary spellings and vocative prefixes open highlighted āyāt", as
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/quran/dictionary/لمحي");
   expect(decodeURIComponent(new URL(page.url()).pathname)).toBe("/quran/dictionary/لمحيي");
+  await expect(page.locator(".dictionary-facts .badge")).toHaveText(["Root ح ي ي", "2 occurrences", "2 surahs"]);
   const verses = page.locator("#dictionary-verses");
   await expect(verses.getByRole("link", { name: "Quran 30:50" })).toBeVisible();
   await expect(verses.getByRole("link", { name: "Quran 41:39" })).toBeVisible();
   await expect(verses.locator("mark")).toHaveCount(2);
 
   await page.goto("/quran/dictionary/يا");
+  await expect(page.locator(".dictionary-root")).toHaveCount(0);
   await expect(page.locator(".dictionary-facts")).toContainText("361 occurrences");
   await expect(page.locator('a[href="#dictionary-verses"]')).toContainText("358");
   const first = verses.locator("article").first();
   await expect(first.getByRole("link", { name: "Quran 2:21" })).toBeVisible();
   await expect(first.locator("mark")).toHaveText(/^ي/);
+});
+
+test("dictionary facts use corpus roots and count attested forms only", async ({ page }) => {
+  await page.goto("/quran/dictionary/تستغيثون");
+  await expect(page.locator(".dictionary-root bdi")).toHaveText("غ و ث");
+  await page.goto("/quran/dictionary/أحيا");
+  await expect(page.locator(".dictionary-facts .badge")).toHaveText([
+    "24 forms", "Root ح ي ي", "51 occurrences", "28 surahs",
+  ]);
+  await expect(page.locator('a[href="#dictionary-verses"]')).toContainText("47");
 });
 
 test("links back to the current āyah close the word lookup and restore focus", async ({ page }) => {
@@ -762,8 +805,11 @@ test("search, tabs and verse lookups distinguish the noun and verb وهن", asyn
   await links.first().click();
   await expect(page).toHaveURL(/\/noun$/);
   await expect(page.locator("#dictionary-corpus")).toContainText("Genitive");
+  await expect(page.locator(".dictionary-facts")).toContainText("2 occurrences");
+  await expect(page.locator('a[href="#dictionary-verses"]')).toContainText("1");
   await page.getByRole("tab", { name: "Verb", exact: true }).click();
   await expect(page).toHaveURL(/\/verb$/);
+  await expect(page.locator(".dictionary-facts")).toContainText("5 occurrences");
   await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", page.url());
   await expect(page.locator("#dictionary-corpus")).toContainText("Perfect");
   await expect(page.locator("#dictionary-corpus")).not.toContainText(

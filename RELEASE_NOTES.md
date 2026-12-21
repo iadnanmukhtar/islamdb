@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Quran Dictionary counts and root letters
+
+- The word page and lookup dialog show the root as separate right-to-left letters in a blue pill, such as ك ب ر. The Quranic Arabic Corpus supplies the root for the selected reading. This reconciles 35 differences with imported roots while preserving source definitions.
+- Six entries counted extra lookup spellings as forms. Only spellings attested in numbered āyāt now count. For example, أحيا has 24 forms, 51 occurrences, 28 surahs and 47 distinct āyāt. The reader and MCP share numeric counts, and the dictionary cache version has been updated.
+- Extended `npm run check:dictionary` to verify roots, forms, occurrence positions, surahs, distinct āyāt and first and last references. Checked all 5,244 pages and 77,429 numbered positions, plus the 361 يا prefix matches. Inspected the blue pill on desktop and phone layouts in Chrome. Both TypeScript checks, 46 unit tests and 38 browser tests passed.
+
+### Quran Dictionary word parts
+
+- Corpus analysis on the word page and in the lookup dialog now places **Word parts** immediately after **Part of speech**. Prefixes, stems and suffixes use the same Arabic size as Lemma and Stem. On phones the breakdown spans the full width above those fields. A dash marks rows without attached forms.
+- The root stays in the word header. The table groups rows by their displayed analysis and no longer repeats the root. The underlying corpus data is unchanged.
+- Compared all 5,243 corpus groups and verified that the table retains all 13,681 analyses and 13,062 attached forms. Inspected the page and lookup dialog in Chrome at widths from 320 to 1,260 px, including كبّر, rows without affixes in مالك and a five-part form of أنفق. Both TypeScript checks, 46 unit tests and 37 Chrome tests passed.
+
 ### Quran Dictionary verb URLs with shadda
 
 - [وظللنا](/quran/dictionary/وظللنا) now redirects to [ظلّل](/quran/dictionary/ظلّل) with both occurrences at 2:57 and 7:160. The noun ظُلَل still opens ظلة. The reader, search, word dialogs and MCP use the same canonical links. The original Quran form and English gloss stay together on the page.

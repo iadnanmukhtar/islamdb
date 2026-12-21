@@ -33,6 +33,7 @@ export type Token = {
 type Form = { word: string; headword: string; gloss: string; count: number };
 export type Family = {
   lemma: string;
+  root: string;
   pos: string;
   part: string;
   slug: string;
@@ -99,6 +100,7 @@ export function createFamilies() {
       const heading = pos === "V" && verbHeading(lemma, t.root);
       group = {
         lemma,
+        root: "",
         pos,
         part,
         slug: "",
@@ -112,6 +114,7 @@ export function createFamilies() {
       };
       groups.set(id, group);
     }
+    if (!group.root && t.root) group.root = t.root.replaceAll(" ", "");
     const headword = clean(t.text.replace(/^مَا /u, ""));
     const original = clean(t.text);
     recordName(vocalized, original, group);

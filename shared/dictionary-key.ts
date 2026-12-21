@@ -117,7 +117,7 @@ export function corpusKey(
   );
 }
 
-export const dictionaryRevision = "quran-dictionary-v11";
+export const dictionaryRevision = "quran-dictionary-v12";
 export function dictionaryResource(path: string) {
   return /^\/(?:catalog\/tafsir|reader\/quran\/(?:dictionary|script\/warsh|text\/warsh\/9|settings\/tafsirs|study-words|corpus(?:-chapter)?|ayah-study\/\d+\/\d+\/words|page-data|page-batch))(?:[/?]|$)/.test(
     path,

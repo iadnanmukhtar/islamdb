@@ -247,7 +247,7 @@ async function entries() {
         headword: item.word === ilYasin ? ilYasinHeadword : item.headword,
         refs: prev?.refs || [],
         gloss: item.gloss || prev?.gloss || "",
-        root: item.root || prev?.root || "",
+        root: prev?.root || item.root || "",
       });
     }
     const folded = new Map<string, Entry[]>();
@@ -339,7 +339,7 @@ function choiceFor(entry: Entry, list: Family[], edits: Edits, group: Family | u
   const heading = primary ? group?.heading : undefined;
   return {
     word,
-    root,
+    root: group?.root ?? root,
     headword: changes?.get("headword") ?? heading?.headword ?? form?.headword ?? headword,
     gloss: changes?.get("gloss_en") ?? heading?.gloss ?? form?.gloss ?? gloss,
     part: group ? partLabel(group, list) : "",
@@ -393,6 +393,7 @@ export async function browseDictionary(letter: string, offset: number) {
 }
 
 export type WordDetail = Entry & {
+  counts?: { forms: number; occurrences: number; surahs: number; ayahs: number };
   corpus?: CorpusAnalysis[];
   path?: string;
   tabs?: { part: string; path: string }[];
@@ -415,7 +416,7 @@ function withDetail(
   return {
     ...entry,
     ...source,
-    root: source.root || entry.root,
+    root: entry.root || source.root || "",
     gloss: source.gloss || entry.gloss,
   };
 }
@@ -487,16 +488,23 @@ export async function dictionaryDetails(items: Entry[]): Promise<WordDetail[]> {
 
 type Snapshot = Awaited<ReturnType<typeof entries>>;
 
-function dictionaryStatistics(refs: string[], count: number, references: Snapshot["references"]) {
-  if (!refs.length) return [];
+function dictionaryStatistics(
+  refs: string[], occurrences: number, forms: number, references: Snapshot["references"],
+) {
+  const surahs = new Set(refs.map(ref => ref.split(":")[0])).size;
+  const counts = { forms, occurrences, surahs, ayahs: new Set(refs).size };
+  if (!refs.length) return { counts, statistics: [] };
   const first = refs[0];
   const last = refs[refs.length - 1];
-  return [
-    "مرات الورود " + count,
-    "عدد السور " + new Set(refs.map((ref) => ref.split(":")[0])).size,
-    "أول ورود " + (references.label(first) ?? first),
-    "آخر ورود " + (references.label(last) ?? last),
-  ];
+  return {
+    counts,
+    statistics: [
+      "مرات الورود " + occurrences,
+      "عدد السور " + surahs,
+      "أول ورود " + (references.label(first) ?? first),
+      "آخر ورود " + (references.label(last) ?? last),
+    ],
+  };
 }
 
 async function dictionaryDetail(
@@ -515,7 +523,7 @@ async function dictionaryDetail(
       detail.occurrences = [...snapshot.vocatives].flatMap(([ref, matches]) =>
         matches.map(({ word }) => ({ ref: ref + ":" + word, meaning_en: entry.gloss })),
       );
-      detail.statistics = dictionaryStatistics(detail.refs, detail.occurrences.length, references);
+      Object.assign(detail, dictionaryStatistics(detail.refs, detail.occurrences.length, 1, references));
     }
     return applyDictionaryEdits(detail, snapshot.edits);
   }
@@ -538,8 +546,6 @@ async function dictionaryDetail(
         .filter((item) => item.references.length);
     form.headword = variant.headword;
     form.gloss = variant.gloss;
-    form.root =
-      group.analyses.values().next().value?.root?.replaceAll(" ", "") || "";
     // The imported page may describe a different reading of this spelling.
     const morph = key(form.morphology || "");
     if (
@@ -558,6 +564,7 @@ async function dictionaryDetail(
   return applyDictionaryEdits({
     ...forms[0],
     ...group.heading,
+    root: group.root,
     path: group.path,
     tabs,
     part: group.part,
@@ -568,7 +575,8 @@ async function dictionaryDetail(
     glosses: [
       ...new Set(group.occurrences.map((o) => o.meaning_en).filter(Boolean)),
     ],
-    statistics: dictionaryStatistics(refs, group.occurrences.length, references),
+    // Supplementary spellings supply definitions, not additional Quran forms.
+    ...dictionaryStatistics(refs, group.occurrences.length, group.forms.size, references),
   }, snapshot.edits);
 }
 

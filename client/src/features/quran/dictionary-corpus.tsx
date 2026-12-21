@@ -1,7 +1,11 @@
 import { createMemo, For, Show } from "solid-js";
 import { corpusRows, type CorpusAnalysis } from "../../../../shared/dictionary-corpus";
 
-const fields = ["lemma", "stem", "root"] as const;
+const fields = [
+  { key: "attached", label: "Word parts" },
+  { key: "lemma", label: "Lemma" },
+  { key: "stem", label: "Stem" },
+] as const;
 
 export function DictionaryCorpus(p: { analyses: CorpusAnalysis[] }) {
   const rows = createMemo(() => corpusRows(p.analyses));
@@ -10,7 +14,7 @@ export function DictionaryCorpus(p: { analyses: CorpusAnalysis[] }) {
       <thead>
         <tr>
           <th scope="col">Part of speech</th>
-          <For each={fields}>{(field) => <th scope="col">{field}</th>}</For>
+          <For each={fields}>{({ label }) => <th scope="col">{label}</th>}</For>
         </tr>
       </thead>
       <tbody>
@@ -22,23 +26,23 @@ export function DictionaryCorpus(p: { analyses: CorpusAnalysis[] }) {
                 <Show when={row.features}>
                   <span class="dictionary-grammar">{row.features}</span>
                 </Show>
-                <For each={[...row.attached.values()]}>
-                  {(segments) => (
-                    <bdi lang="ar" dir="rtl">
-                      {segments.replaceAll("+", " + ")}
-                    </bdi>
-                  )}
-                </For>
               </td>
               <For each={fields}>
-                {(field) => (
+                {({ key, label }) => (
                   <td>
                     <span class="dictionary-field" aria-hidden="true">
-                      {field}
+                      {label}
                     </span>
-                    <bdi lang="ar" dir="rtl">
-                      {row[field] || "—"}
-                    </bdi>
+                    <For
+                      each={key === "attached" ? [...row.attached.values()] : [row[key]]}
+                      fallback="—"
+                    >
+                      {(value) => (
+                        <bdi lang="ar" dir="rtl">
+                          {value?.replaceAll("+", " + ") || "—"}
+                        </bdi>
+                      )}
+                    </For>
                   </td>
                 )}
               </For>

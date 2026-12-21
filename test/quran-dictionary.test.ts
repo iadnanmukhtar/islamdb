@@ -56,7 +56,7 @@ test("استغنى has one analysis across recitation spellings, preserving dist
   const rows = corpusRows([
     { ...base, stem: "ٱسْتَغْنَى", segments: "وَّ+ٱسْتَغْنَى" },
     base,
-    { ...base, segments: "وَ+ٱسْتَغْنَىٰ" },
+    { ...base, root: null, segments: "وَ+ٱسْتَغْنَىٰ" },
     { ...base, stem: "ٱسْتَغْنَىٰٓ", segments: "ٱسْتَغْنَىٰٓ" },
   ]);
   assert.equal(rows.length, 1);

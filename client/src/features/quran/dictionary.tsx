@@ -558,6 +558,7 @@ function DictionaryDetail(p: {
           <Show when={entry()} keyed fallback="No matching word.">
             {({ row, available, scholars, contexts }) => {
               const editId = dictionaryEditId(row.path || dictionaryPath(row.word));
+              const counts = row.counts;
               return (
                 <div
                   class="hadith-details"
@@ -580,30 +581,24 @@ function DictionaryDetail(p: {
                     </strong>
                   </header>
                   <div class="dictionary-facts">
-                    <Show when={row.forms?.length > 1}>
+                    <Show when={counts?.forms > 1}>
                       <CountPill variant="soft">
-                        {row.forms.length} forms
+                        {counts.forms} forms
                       </CountPill>
                     </Show>
                     <Show when={row.root}>
-                      <CountPill variant="soft">
-                        Root <bdi lang="ar">{row.root}</bdi>
+                      <CountPill variant="soft" class="dictionary-root">
+                        Root <bdi lang="ar" dir="rtl">{Array.from(row.root).join(" ")}</bdi>
                       </CountPill>
                     </Show>
-                    <For each={row.statistics?.slice(0, 2)}>
-                      {(stat: string, i) => {
-                        const count = stat.match(/\d+/)?.[0];
-                        const label = i() ? "surah" : "occurrence";
-                        return (
-                          <Show when={count}>
-                            <CountPill variant="soft">
-                              {count} {label}
-                              {count === "1" ? "" : "s"}
-                            </CountPill>
-                          </Show>
-                        );
-                      }}
-                    </For>
+                    <Show when={counts}>
+                      <CountPill variant="soft">
+                        {counts.occurrences} {counts.occurrences === 1 ? "occurrence" : "occurrences"}
+                      </CountPill>
+                      <CountPill variant="soft">
+                        {counts.surahs} {counts.surahs === 1 ? "surah" : "surahs"}
+                      </CountPill>
+                    </Show>
                   </div>
                   <Show when={row.arabic && row.definition_en}>
                     <LanguageColumns

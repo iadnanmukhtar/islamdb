@@ -137,6 +137,9 @@ test("a release without local files serves the published dictionary with corpus 
   const verb = (await lookupWord("فكبر", "https://example.org", 0, 10)).entry!;
   assert.equal(verb.canonical_url, "https://example.org" + path);
   assert.equal(verb.word, "كبّر");
+  assert.deepEqual(verb.counts, { forms: 1, occurrences: 1, surahs: 1, ayahs: 1 });
+  assert.equal(verb.ayah_count, verb.counts?.ayahs);
+  assert.equal(verb.root, "كبر");
   assert.equal(verb.headword, "كَبَّرَ");
   assert.equal(verb.gloss, "to magnify");
   assert.equal(verb.forms?.[0].headword, "فَكَبِّرْ");

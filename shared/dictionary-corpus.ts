@@ -112,18 +112,18 @@ function comparisonForm(value: string) {
 }
 
 type CorpusRow = ReturnType<typeof describeGrammar> &
-  Pick<CorpusAnalysis, "lemma" | "stem" | "root"> & {
+  Pick<CorpusAnalysis, "lemma" | "stem"> & {
     attached: Map<string, string>;
   };
 
 export function corpusRows(analyses: CorpusAnalysis[]) {
   const rows = new Map<string, CorpusRow>();
-  for (const { pos, grammar, lemma, stem, root, segments } of analyses) {
+  for (const { pos, grammar, lemma, stem, segments } of analyses) {
     const { part, features } = describeGrammar(pos, grammar);
-    const key = JSON.stringify([part, features, lemma, comparisonForm(stem), root]);
+    const key = JSON.stringify([part, features, lemma, comparisonForm(stem)]);
     let row = rows.get(key);
     if (!row) {
-      row = { part, features, lemma, stem, root, attached: new Map() };
+      row = { part, features, lemma, stem, attached: new Map() };
       rows.set(key, row);
     }
     // Prefer an attested spelling matching the lemma, regardless of verse order.
