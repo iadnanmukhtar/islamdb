@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Quran subsections and title corrections in 21 surahs
+
+- Added 59 subsections to surahs 58–63, 65 and 66. All 119 ayat in these surahs now have a subsection. The second subsection of [Al-Mulk](/quran/67/1) begins at 67:6 so the introduction of Hell stays with its description.
+- Corrected 21 English titles. [3:13](/quran/3/2/2) now identifies Badr, [3:75–76](/quran/3/5/4) distinguishes those who honor trusts from those who betray them, and [3:100–101](/quran/3/6/1) replaces the placeholder with the call to hold fast to God.
+- Preserved all 181 existing heading IDs. Verified section and subsection coverage for 644 ayat, compared 2,272 verse records and 169 Mushaf mappings with the backup, and confirmed all 2,272 search records match production after updating 232.
+- After refreshing production caches, matched all 240 headings across Study, contents and Mushaf. Checked all 42 affected section pages in Chrome and verified passage shading on Mushaf pages 542–604.
+
+### Quran passage headings from An-Nisa to Al-Fath
+
+- Revised the English outline for [Surah 4](/quran/4/1) through [Surah 48](/quran/48/1). Added 1,143 subsections and revised 709 existing titles. [4:59](/quran/4/8/1) now names the command to refer disputes to God and His Messenger. [9:25–29](/quran/9/3) now identifies the battle of Ḥunayn and access to the Sacred Mosque.
+- Kept the 466 section numbers. The call to Moses now opens [26/2 at ayah 10](/quran/26/2), and the account of David opens [38/2 at ayah 17](/quran/38/2). Subsection numbers can change where a passage was divided.
+- Verified that each of the 4,119 ayat belongs to one section and one subsection. Preserved all 925 existing heading IDs and compared verse text and notes with the backup. Checked all 4,337 search documents for surahs 3–49.
+- Matched all 2,068 titles and ranges in the public Study, contents and Mushaf outlines against production. Checked 140 shading changes on 46 Mushaf pages and verified titles and ayat on 54 live links in Chrome, covering all 45 surahs.
+
+### Passage headings for Al-Qalam, Al-Haqqah and Al-Maʿarij
+
+- Revised the English titles and grouped the ayat into three sections and 14 subsections per surah in production. [Al-Qalam](/quran/68/1) keeps its section starts at 1, 17 and 34. [Al-Haqqah](/quran/69/1) keeps 1, 13 and 38. In [Al-Maʿarij](/quran/70/1), [19–35](/quran/70/2) now covers the qualities of those who pray, and [36–44](/quran/70/3) moves to section 3.
+- Preserved all existing heading IDs and verified that each of the 148 ayat has one section and one subsection. Compared verse text and notes with the backup. Checked all 206 search documents for surahs 67–71, including the updated links from Surah 71 back to 70/3.
+- Opened all 51 links in Chrome and checked their titles and ayat. Confirmed that Study, contents and Mushaf show the same outline and that the passage shading changes at all 42 subsection boundaries.
+
+### Surah At-Taghabun passage headings
+
+- Updated the English titles of [64:1–10](/quran/64/1) and [64:11–18](/quran/64/2) in production, keeping both passage links. Following Al-Baqarah’s outline, the first passage now has subsections for 1–4, 5–6, 7–8 and 9–10. The second has subsections for 11–13, 14–15 and 16–18.
+- Verified that each ayah belongs to one passage and one subsection. Compared all 41 verse records in surahs 63–65 with the backup and checked that all 41 search documents match the database. After refreshing the production cache, opened all nine links in Chrome and confirmed the titles and ranges against the contents and Mushaf outlines. Checked the seven subsection starts on Mushaf pages 556–557.
+
 ### Quran Study passage organizer and integrity checks
 
 - In admin edit mode, choose **Organize passages** from a surah, passage or subsection menu. Find a title or ayah, preview Arabic and English, edit titles and boundaries, split or merge ranges, change levels or move a subsection to another passage. Drag headings or use the arrows to reorder them. Reordering keeps each range’s length and the Quran’s verse order. Review the changes or undo them before saving.
