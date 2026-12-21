@@ -11,6 +11,9 @@ import {
   quranHeading,
 } from "../../../../shared/dictionary-commentary";
 import { BookPage } from "../reader/book-page";
+import { InlineText } from "../admin/inline-text";
+import { readerResource } from "../admin/reader-refresh";
+import { dictionaryEditField, dictionaryEditId } from "../../../../shared/dictionary-key";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import { createDetailSection } from "../reader/detail-section";
 import { FilterSearch } from "../../shared/filter-search";
@@ -369,18 +372,24 @@ function DictionaryText(p: { text: string }) {
 function DictionaryList(p: {
   items: DictionaryEntry["contexts"];
   inline: boolean;
+  editId: string;
+  word: string;
 }) {
+  const field = (i: number) => dictionaryEditField(p.word, p.inline ? "context" : "scholars", i);
   return (
     <ul class="dictionary-meanings">
       <For each={p.items}>
-        {({ text, phrase, attribution }) => (
+        {(item, i) => (
           <li>
             <p>
-              <Show when={phrase}>
-                <strong>{phrase}</strong>{" "}
-              </Show>
-              <DictionaryText text={text} />
-              <Show when={attribution}>
+              <InlineText block kind="dictionary" id={p.editId} field={field(i())}
+                label={`Edit ${p.inline ? "context" : "scholarly view"} ${i() + 1} for ${p.word}`}>
+                <Show when={item.phrase}>
+                  <strong>{item.phrase}</strong>{" "}
+                </Show>
+                <DictionaryText text={item.text} />
+              </InlineText>
+              <Show when={item.attribution}>
                 {(value) => (
                   <>
                     {" "}
@@ -388,7 +397,12 @@ function DictionaryList(p: {
                       class="dictionary-attribution"
                       classList={{ "dictionary-inline": p.inline }}
                     >
-                      <DictionaryText text={value()} />
+                      <Show when={!p.inline} fallback={<DictionaryText text={value()} />}>
+                        <InlineText kind="dictionary" id={p.editId} field={field(i()) + ":attribution"}
+                          label={`Edit attribution ${i() + 1} for ${p.word}`}>
+                          <DictionaryText text={value()} />
+                        </InlineText>
+                      </Show>
                     </small>
                   </>
                 )}
@@ -453,7 +467,7 @@ type DictionaryEntry = {
 };
 
 function createDictionaryEntry(path: () => string) {
-  const [entry] = createResource(
+  const [entry] = readerResource(
     () => path() || false,
     async (term) => {
       const row: Row | undefined = (await json("/reader" + term)).items[0];
@@ -543,6 +557,7 @@ function DictionaryDetail(p: {
         <Show when={!entry.loading} fallback="Loading…">
           <Show when={entry()} keyed fallback="No matching word.">
             {({ row, available, scholars, contexts }) => {
+              const editId = dictionaryEditId(row.path || dictionaryPath(row.word));
               return (
                 <div
                   class="hadith-details"
@@ -552,10 +567,16 @@ function DictionaryDetail(p: {
                 >
                   <header dir="ltr">
                     <Show when={row.gloss}>
-                      <span lang="en">{row.gloss}</span>
+                      <span lang="en">
+                        <InlineText kind="dictionary" id={editId} field="gloss_en" label="Edit English gloss">
+                          {row.gloss}
+                        </InlineText>
+                      </span>
                     </Show>
                     <strong lang="ar" dir="rtl">
-                      {row.headword}
+                      <InlineText kind="dictionary" id={editId} field="headword" label="Edit Arabic headword">
+                        {row.headword}
+                      </InlineText>
                     </strong>
                   </header>
                   <div class="dictionary-facts">
@@ -624,6 +645,7 @@ function DictionaryDetail(p: {
                                 <div lang="ar" dir="rtl">
                                   <For each={row.forms || [null]}>
                                     {(form: Row | null, index) => {
+                                      const word = form?.word || row.word;
                                       const items = form
                                         ? form[slug]
                                         : slug === "scholars"
@@ -643,12 +665,18 @@ function DictionaryDetail(p: {
                                             <DictionaryList
                                               items={items}
                                               inline={slug === "context"}
+                                              word={word}
+                                              editId={editId}
                                             />
                                           ) : (
                                             <For each={items}>
-                                              {(t: string) => (
+                                              {(t: string, i) => (
                                                 <p>
-                                                  <DictionaryText text={t} />
+                                                  <InlineText block kind="dictionary" id={editId}
+                                                    field={dictionaryEditField(word, slug, i())}
+                                                    label={`Edit ${en.toLowerCase()} ${i() + 1} for ${word}`}>
+                                                    <DictionaryText text={t} />
+                                                  </InlineText>
                                                 </p>
                                               )}
                                             </For>

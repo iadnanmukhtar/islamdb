@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Quran Dictionary verb URLs with shadda
+
+- [وظللنا](/quran/dictionary/وظللنا) now redirects to [ظلّل](/quran/dictionary/ظلّل) with both occurrences at 2:57 and 7:160. The noun ظُلَل still opens ظلة. The reader, search, word dialogs and MCP use the same canonical links. The original Quran form and English gloss stay together on the page.
+- Updated 81 Form II and Form V verb URLs covering 436 word positions. The corpus lemma must have a distinct spelling with shadda, agree with the root and grammar, and lack a matching standalone form in its group. Ambiguous names retain their existing routes. Updated the dictionary cache revision so cached lookups pick up the new links.
+- Verified all 81 HTTP redirects, canonical tags and matching entry data. Inspected the page and 2:57 dialog in Chrome, checked search and MCP, and tested an isolated edit through the new URL. All 77,429 corpus positions still resolve across 5,244 pages. Both TypeScript checks, 46 unit tests and 40 browser tests passed.
+
+### Inline Quran Dictionary editing
+
+- Administrators in Edit mode can use the same pencils as Hadith on word pages and in lookup dialogs. Editable fields include the Arabic headword, English gloss, definitions, morphology, commentary, scholarly views and attributions, benefits and context meanings. Corpus analysis, counts, linked context references and Quran text remain read-only.
+- The first save creates `quran_dictionary_edits`. Corrections are stored separately from imports by canonical page, grammatical sense and source form. The reader refreshes in place, and the index, search and MCP lookups use the corrections. A conflicting save preserves the draft for review.
+- Inspected desktop and mobile Chrome and tested save, cancel, conflicts and refresh with intercepted admin requests. Verified anonymous access was denied. Tested inserts, updates, stale saves and separate forms and senses in a temporary MySQL table. Both TypeScript checks, 45 unit tests and 39 browser tests passed. Checked all 5,244 page identifiers and all 77,429 numbered corpus positions.
+
+### Quran Dictionary and EPUB reader guides
+
+- [About](/about) now introduces Quran word lookups and EPUB reading. [Help](/help) links to two new guides. The [Quran Dictionary guide](/help/dictionary) follows استغنى from Quran 64:6 through its root, grammar and four ayat. The [EPUB reader guide](/help/epub) explains how to read online, download a file, turn pages, adjust the text and return to bookmarks saved in this browser.
+- Inspected all four pages in Chrome at 390 and 1280 px. Checked desktop and mobile topic navigation, both sitemap entries after refreshing the public sitemap cache version, the four highlighted ayat and the source link. Opened and downloaded Nawawi’s Forty, turned a page and verified its bookmark after reloading. Both TypeScript checks passed.
+
 ### Quran Dictionary morphology
 
 - The Morphology section keeps التحليل الصرفي as its heading. Each analysis now starts with the Arabic word itself, including all forms on merged entries. Existing lookups and new imports strip only the leading source label.

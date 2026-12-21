@@ -113,7 +113,7 @@ export const sitemapRoutes = Router();
 sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
   const version = /^(?:history|updates)$/.test(key) ? "history-pages-" + settings.search.itemsPerPage
-    : key === "1" ? "public-pages-v2"
+    : key === "1" ? "public-pages-v3"
     : /^(?:2$|tafsir-|sharh-)/.test(key) ? "introduction-articles-v1"
     : /^(?:index$|sections-|records-|virtual-)/.test(key) ? "readable-entries-v2" : undefined;
   await sendCachedReader(res, ["sitemap", key], () => sitemap(key), version);

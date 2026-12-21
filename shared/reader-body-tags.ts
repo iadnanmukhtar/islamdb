@@ -95,6 +95,8 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
 // Composite HTTP responses omit internal row IDs or wrap several cached sources.
 export function readerResponseTags(path: string, data: unknown) {
   const name = path.split("?")[0];
+  if (/^\/reader\/quran\/dictionary(?:\/|$)/.test(name) && !name.endsWith("/verses"))
+    return ["reader:dictionary"];
   if (/^\/reader\/quran\/(?:mushaf-)?qiraat\//.test(name))
     return readerBodyTags(data, ["quran-lookup", name.slice("/reader/quran".length)]);
   if (name.startsWith("/reader/quran/drawer/")) return readerBodyTags(data, ["tafsir-drawer"]);

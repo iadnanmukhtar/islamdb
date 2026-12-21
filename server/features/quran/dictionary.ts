@@ -10,6 +10,7 @@ import {
   ilYasinHeadword,
   ilYasinFragments,
   dictionaryInitial,
+  dictionaryEditId,
   dictionaryPath,
   dictionaryRevision,
   corpusAliases,
@@ -22,6 +23,7 @@ import {
 } from "./dictionary-references.js";
 import type { MaaniMeaning } from "../../../shared/dictionary-commentary.js";
 import { rows } from "../../db.js";
+import { applyDictionaryEdits, dictionaryEdits } from "./dictionary-edits.js";
 import {
   createFamilies,
   distinctForms,
@@ -200,6 +202,8 @@ let imported = new Set<string>();
 let catalog = new Map<string, Entry>();
 let foldedWords = new Map<string, Entry[]>();
 let browseIndex: ReturnType<typeof createDictionaryIndex> | undefined;
+type Edits = Awaited<ReturnType<typeof dictionaryEdits>>;
+let indexedEdits: Edits | undefined;
 function getCorpus() {
   return (corpus ??= build().catch((e) => {
     corpus = undefined;
@@ -261,12 +265,27 @@ async function entries() {
   }
   const words = catalog,
     folded = foldedWords;
+  const edits = await dictionaryEdits();
+  // Both dictionary and global results should put the marked sense first
+  // without disturbing the tab order or the alphabetical index.
+  const choicesFor = (query: string) => {
+    const preferred = families.markedFamily(query.slice(0, 100));
+    return (item: Entry) => {
+      const list = choices(item, families, edits);
+      if (preferred && list.length > 1 && preferred.primary === item.word)
+        list.sort((a, b) => Number(b.path === preferred.path) - Number(a.path === preferred.path));
+      return list;
+    };
+  };
   return {
+    edits,
     catalog,
     imported,
     families,
     folded,
     resolve: (query: string) => {
+      const marked = families.markedFamily(query.slice(0, 100));
+      if (marked) return words.get(marked.primary);
       const term = dictionaryLookupKey(query.slice(0, 100));
       const variants = folded.get(foldHamzah(term));
       // Never choose a homograph by database order when hamzah was omitted.
@@ -275,19 +294,22 @@ async function entries() {
         (!variants ? words.get(families.names.get(term)?.primary || "") : undefined)
       );
     },
-    choices: (item: Entry) => choices(item, families),
+    choices: choicesFor(""),
+    choicesFor,
     vocatives,
     verseWords,
     references,
   };
 }
 export async function dictionaryCatalog() {
-  const { catalog, imported, resolve, choices } = await entries();
+  const { catalog, imported, resolve, choices, choicesFor, edits } = await entries();
   return {
+    edits,
     catalog,
     imported,
     resolve,
     choices,
+    choicesFor,
     batchSize: version === dictionaryRevision ? 500 : 48,
   };
 }
@@ -301,22 +323,20 @@ function partLabel(group: Family, list: Family[]) {
     ? group.part + " · " + group.lemma
     : group.part;
 }
-function choices(entry: Entry, families: ReturnType<typeof createFamilies>) {
+function choices(entry: Entry, families: ReturnType<typeof createFamilies>, edits: Edits) {
   const list = families.byWord.get(entry.word);
   const { word, headword, gloss, root } = entry;
-  if (!list)
-    return [
-      { word, headword, gloss, root, path: dictionaryPath(word), part: "" },
-    ];
-  return list.map((g) => {
-    const form = list.length > 1 ? g.forms.get(word) : undefined;
+  return (list ?? [undefined]).map((g) => {
+    const form = list && list.length > 1 ? g?.forms.get(word) : undefined;
+    const path = g?.path ?? dictionaryPath(word);
+    const changes = !g || g.primary === word ? edits.get(path) : undefined;
     return {
       word,
       root,
-      headword: form?.headword ?? headword,
-      gloss: form?.gloss ?? gloss,
-      part: partLabel(g, list),
-      path: g.path,
+      headword: changes?.get("headword") ?? form?.headword ?? headword,
+      gloss: changes?.get("gloss_en") ?? form?.gloss ?? gloss,
+      part: g && list ? partLabel(g, list) : "",
+      path,
     };
   });
 }
@@ -354,8 +374,11 @@ export function createDictionaryIndex(source: Iterable<IndexWord>) {
 }
 
 export async function browseDictionary(letter: string, offset: number) {
-  const { catalog, choices } = await entries();
-  browseIndex ??= createDictionaryIndex([...catalog.values()].flatMap(choices));
+  const { catalog, choices, edits } = await entries();
+  if (!browseIndex || indexedEdits !== edits) {
+    browseIndex = createDictionaryIndex([...catalog.values()].flatMap(choices));
+    indexedEdits = edits;
+  }
   return browseIndex(letter, offset);
 }
 
@@ -484,7 +507,7 @@ async function dictionaryDetail(
       );
       detail.statistics = dictionaryStatistics(detail.refs, detail.occurrences.length, references);
     }
-    return detail;
+    return applyDictionaryEdits(detail, snapshot.edits);
   }
   const members = [...group.forms.keys()].map((word) => catalog.get(word)!);
   for (const alias of group.sources ?? []) {
@@ -522,7 +545,7 @@ async function dictionaryDetail(
     ...item,
     label: references.label(item.ref) ?? item.ref,
   }));
-  return {
+  return applyDictionaryEdits({
     ...forms[0],
     path: group.path,
     tabs,
@@ -535,7 +558,7 @@ async function dictionaryDetail(
       ...new Set(group.occurrences.map((o) => o.meaning_en).filter(Boolean)),
     ],
     statistics: dictionaryStatistics(refs, group.occurrences.length, references),
-  };
+  }, snapshot.edits);
 }
 
 export async function dictionarySamples(
@@ -566,14 +589,28 @@ export async function dictionarySamples(
   };
 }
 
-export async function lookupDictionaryWord(query: string) {
+export async function lookupDictionaryWord(query: string, sense?: string) {
   const snapshot = await entries();
   const entry = snapshot.resolve(query);
-  if (entry)
-    return {
-      item: (await dictionaryDetail(snapshot, entry, query))!,
-      referenceLabel: snapshot.references.label,
-    };
+  const item = entry && await dictionaryDetail(snapshot, entry, query, sense);
+  if (item) return { item, referenceLabel: snapshot.references.label };
+}
+
+type Candidate = Entry & { choice?: ReturnType<typeof choices>[number] };
+function* glossCandidates(snapshot: Snapshot): Iterable<Candidate> {
+  // Split only corrected spellings into their senses before ranking. Keep
+  // the original corpus glosses searchable alongside the edited short gloss.
+  const changed = new Set<string>();
+  for (const [path, fields] of snapshot.edits) {
+    if (!fields.has("gloss_en")) continue;
+    const item = snapshot.resolve(dictionaryEditId(path).split(":")[0]);
+    if (item) changed.add(item.word);
+  }
+  for (const entry of snapshot.catalog.values()) {
+    if (!changed.has(entry.word)) yield entry;
+    else for (const choice of snapshot.choices(entry))
+      yield { ...entry, gloss: choice.gloss, choice };
+  }
 }
 
 export async function dictionary(
@@ -599,13 +636,17 @@ export async function dictionary(
   const direct = exact
     ? [exact, ...variants.filter((item) => item !== exact)]
     : variants;
-  const matches = contains
-    ? rankDictionary(words.values(), term, exact, true)
+  const candidates = snapshot.edits.size && /[a-z]/.test(term)
+    ? glossCandidates(snapshot)
+    : words.values();
+  const matches: Candidate[] = contains
+    ? rankDictionary(candidates, term, exact, true)
     : direct.length
       ? direct
-      : rankDictionary(words.values(), term, exact, false).slice(0, 1);
+      : rankDictionary(candidates, term, exact, false).slice(0, 1);
   const start = contains ? offset : 0;
-  const results = matches.flatMap(snapshot.choices);
+  const options = snapshot.choicesFor(query);
+  const results = matches.flatMap(item => item.choice ?? options(item));
   return {
     total: results.length,
     items: contains ? results.slice(start, start + 40) : results,

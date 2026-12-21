@@ -30,6 +30,14 @@ const entries: Record<GuideKey, { icon: () => JSX.Element; summary?: string; lin
     icon: () => <img class="ux-app-icon" src="/static/img/quran/mudhakkir.svg" alt="" width="48" height="48" />,
     link: "Learn to use Mudhakkir",
   },
+  dictionary: {
+    icon: () => <span class="ux-app-icon about-community-icon"><Icon name="translate" /></span>,
+    link: "Look up a Quran word",
+  },
+  epub: {
+    icon: () => <span class="ux-app-icon about-community-icon"><Icon name="book" /></span>,
+    link: "Read or download a book",
+  },
 };
 
 export default function HelpIndex() {

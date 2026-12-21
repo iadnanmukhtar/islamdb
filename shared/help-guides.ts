@@ -23,4 +23,12 @@ export const helpGuides = {
     path: "/help/mudhakkir", title: "Mudhakkir guide",
     description: "Practice reciting from memory, grade an ayah, and choose when and how much to review.",
   },
+  dictionary: {
+    path: "/help/dictionary", title: "Quran Dictionary guide",
+    description: "Look up an Arabic word or root, compare its forms, and see how its meaning changes from one ayah to another.",
+  },
+  epub: {
+    path: "/help/epub", title: "EPUB reader guide",
+    description: "Open a book in your browser, turn pages, adjust the text size, and bookmark a passage. You can also download a copy.",
+  },
 };

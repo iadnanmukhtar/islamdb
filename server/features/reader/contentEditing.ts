@@ -1,4 +1,8 @@
 import { editQiraat, saveQiraat } from "../quran/qiraat.js";
+import { lookupDictionaryWord } from "../quran/dictionary.js";
+import { dictionaryFields, saveDictionaryField } from "../quran/dictionary-edits.js";
+import { dictionaryEditId, dictionaryPath, validDictionaryEditId } from "../../../shared/dictionary-key.js";
+import { searchIndexTag } from "../../../shared/reader-body-tags.js";
 import { nextBookRevision } from "../library/services/Books.js";
 import { verseScriptBody } from "../../../shared/verse-script.js";
 import { bodyOnly, bodyEditTags } from "../search/bodyEdit.js";
@@ -12,7 +16,7 @@ import { hadithPicker } from "../search/hadithPicker.js";
 import { logFailure } from "../../logFailure.js";
 import { catalogAdmin } from "./catalogAdmin.js";
 import { editorActions } from "./editorActions.js";
-import { Router } from "express";
+import { Router, type Response } from "express";
 import type { RowDataPacket } from "mysql2/promise";
 import { HttpError, pool, required, rows } from "../../db.js";
 import { bookIntro, sharhJoin } from "../search/sources.js";
@@ -150,19 +154,38 @@ contentEditing.get("/intro-drafts/:bookId", async (req, res) => {
     ),
   );
 });
+async function refreshAfterSave(res: Response, cacheTags: string[], kind: string, id: string) {
+  try {
+    await flushReaderTags(cacheTags);
+    res.json({ saved: true, cacheTags });
+  } catch (err) {
+    logFailure(kind + " refresh failed after save", err, { id });
+    res.json({ saved: true, cacheTags, warning: true, message: "Saved. Reader cache refresh failed." });
+  }
+}
+
+async function dictionaryRecord(id: string) {
+  if (!validDictionaryEditId(id)) throw new HttpError(400, "Invalid dictionary word");
+  const [word, sense] = id.split(":");
+  const { item } = required(await lookupDictionaryWord(word, sense));
+  if (dictionaryEditId(item.path ?? dictionaryPath(item.word)) !== id)
+    throw new HttpError(400, "Select the canonical dictionary entry.");
+  return item;
+}
+
+contentEditing.get("/dictionary/:id", async (req, res) => {
+  res.json({ fields: dictionaryFields(await dictionaryRecord(req.params.id)) });
+});
+contentEditing.patch("/dictionary/:id", async (req, res) => {
+  await saveDictionaryField(await dictionaryRecord(req.params.id), req.body?.changes, req.user!.uid);
+  await refreshAfterSave(res, ["reader:dictionary", searchIndexTag], "Dictionary", req.params.id);
+});
 contentEditing.get("/qiraat/:id", async (req, res) => {
   res.json(await editQiraat(req.params.id));
 });
 contentEditing.patch("/qiraat/:id", async (req, res) => {
   const ref = await saveQiraat(req.params.id, req.body?.changes, req.user!.uid);
-  const cacheTags = ["qiraat:" + ref];
-  try {
-    await flushReaderTags(cacheTags);
-    res.json({ saved: true, cacheTags });
-  } catch (err) {
-    logFailure("Qira’at refresh failed after save", err, { id: req.params.id });
-    res.json({ saved: true, cacheTags, warning: true, message: "Saved. Reader cache refresh failed." });
-  }
+  await refreshAfterSave(res, ["qiraat:" + ref], "Qira’at", req.params.id);
 });
 
 const route = "/:kind/:id";

@@ -2,6 +2,7 @@ import {
   dictionaryHeadword,
   dictionaryKey,
   dictionaryPath,
+  foldHamzah,
   ilYasin,
 } from "../../../shared/dictionary-key.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
@@ -50,12 +51,52 @@ const clean = (s: string) =>
     .replaceAll("ࣱ", "ٌ")
     .replaceAll("ࣰ", "ً")
     .replace(/[\u06d6-\u06dc\u06df-\u06ed]/gu, "");
+
+// A shadda can distinguish a lemma from another attested word (ظلّل vs
+// ظُلَل). Keep it for this lookup only. Initial assimilation belongs to the
+// preceding word. Preserve the distinction between علّم and عَلَّٰم while
+// the dagger alif in e.g. سَوَّىٰ adds no extra letter.
+const markedKey = (s: string) =>
+  s.normalize("NFC").replace(/(?<!ى)ٰ/gu, "ا")
+    .split("ّ").map(dictionaryKey).join("ّ").replace(/^(.)ّ/u, "$1");
+
+// Some corpus lemmas are themselves conjugated or incomplete. Accept the
+// written فعّل and تفعّل patterns only when the form and root corroborate
+// them. Never construct a replacement spelling from the root.
+function doubledVerb(group: Family, name: string) {
+  if (group.pos !== "V" || !group.analyses.size) return false;
+  const match = /^(ت?)([ء-ي]{2})ّ([ء-ي])$/u.exec(name);
+  if (!match) return false;
+  const form = match[1] ? "(V)" : "(II)";
+  const letters = foldHamzah(match[2] + match[3]);
+  for (const analysis of group.analyses.values()) {
+    const root = analysis.root?.replaceAll(" ", "");
+    if (!root || !analysis.grammar.includes(form)) return false;
+    if (letters !== root && !(letters.endsWith("ى") && letters === root.replace(/[وي]$/, "ى")))
+      return false;
+  }
+  return true;
+}
+
+// Keep ambiguous names unresolved regardless of the order of corpus rows.
+function recordName(map: Map<string, Family | null>, name: string, family: Family | null) {
+  const previous = map.get(name);
+  map.set(name, previous === undefined || previous === family ? family : null);
+}
+
 export function createFamilies() {
   const byId = new Map<number, Family>();
   const groups = new Map<string, Family>();
   const byWord = new Map<string, Family[]>();
   const vocalized = new Map<string, Family | null>();
   const names = new Map<string, Family | null>();
+  const marked = new Map<string, Family | null>();
+
+  function markedFamily(query: string) {
+    if (!query.includes("ّ")) return;
+    const name = markedKey(query);
+    return marked.get(marked.has(name) ? name : foldHamzah(name));
+  }
 
   function add(word: string, t: Token) {
     const lemma = t.lemma?.normalize("NFC") || "";
@@ -82,10 +123,8 @@ export function createFamilies() {
     }
     const headword = clean(t.text.replace(/^مَا /u, ""));
     const original = clean(t.text);
-    if (vocalized.get(original) !== group)
-      vocalized.set(original, vocalized.has(original) ? null : group);
-    if (vocalized.get(headword) !== group)
-      vocalized.set(headword, vocalized.has(headword) ? null : group);
+    recordName(vocalized, original, group);
+    if (headword !== original) recordName(vocalized, headword, group);
     let form = group.forms.get(word);
     if (!form) {
       form = { word, headword, gloss: t.meaning_en, count: 0 };
@@ -129,6 +168,17 @@ export function createFamilies() {
   }
 
   function finish() {
+    // Reserve other lemmas and actual Quran spellings before selecting any
+    // new URLs. Ambiguous marked spellings keep their existing sense routes.
+    const owners = new Map<string, Family | null>();
+    function reserve(text: string, owner: Family | null) {
+      if (!text.includes("ّ")) return;
+      const name = markedKey(text);
+      if (!name.includes("ّ")) return;
+      recordName(owners, name, owner);
+    }
+    for (const [text, group] of vocalized) reserve(text, group);
+    for (const group of groups.values()) reserve(group.lemma, group);
     for (const group of groups.values()) {
       const spelling = dictionaryKey(group.lemma);
       const expanded = dictionaryKey(group.lemma.replaceAll("ٰ", "ا"));
@@ -142,9 +192,16 @@ export function createFamilies() {
       );
       group.primary = ordered[0].word;
       group.forms = new Map(ordered.map((f) => [f.word, f]));
+      const name = markedKey(group.lemma);
+      if (owners.get(name) === group && doubledVerb(group, name)) {
+        marked.set(name, group);
+        const folded = foldHamzah(name);
+        if (!owners.has(folded)) recordName(marked, folded, group);
+        // Keep primary as the real import key for definitions and edits.
+        if (rank(group.primary) === 2) group.path = dictionaryPath(name);
+      }
       for (const name of new Set([spelling, expanded]))
-        if (name && !byWord.has(name))
-          names.set(name, names.has(name) ? null : group);
+        if (name && !byWord.has(name)) recordName(names, name, group);
     }
     for (const [word, choices] of byWord) {
       choices.sort(
@@ -158,7 +215,7 @@ export function createFamilies() {
         used.set(part, n);
         if (group.primary !== word) continue;
         group.slug = choices.length > 1 ? part + (n > 1 ? "-" + n : "") : "";
-        group.path =
+        group.path ||=
           dictionaryPath(word) + (group.slug ? "/" + group.slug : "");
       }
     }
@@ -186,7 +243,7 @@ export function createFamilies() {
     if (slug) return choices.find((g) => g.slug === slug && g.primary === word);
     if (dictionaryHeadword(dictionaryKey(query)) !== dictionaryKey(query))
       return choices.find((g) => g.pos === "V") || choices[0];
-    const match = vocalized.get(clean(query));
+    const match = vocalized.get(clean(query)) ?? markedFamily(query);
     return match && choices.includes(match) ? match : choices[0];
   }
   function linkExisting(t: Token) {
@@ -197,7 +254,7 @@ export function createFamilies() {
     );
     if (group) byId.set(t.id, group);
   }
-  return { add, finish, byWord, byId, names, choose, linkExisting };
+  return { add, finish, byWord, byId, names, markedFamily, choose, linkExisting };
 }
 
 // Remove duplicate passages only within the same section. Two quotations

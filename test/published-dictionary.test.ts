@@ -1,10 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { dictionaryEditId, dictionaryPath, validDictionaryEditId } from "../shared/dictionary-key.js";
+import { readerResponseTags } from "../shared/reader-body-tags.js";
 
 process.env.NODE_ENV = "production";
 process.env.ISLAMDB_MYSQL_URL = "mysql://test@127.0.0.1/islamdb_test";
 const { pool } = await import("../server/db.js");
-const { dictionary, dictionaryCatalog, dictionaryDetails } = await import(
+const { browseDictionary, dictionary, dictionaryCatalog, dictionaryDetails, lookupDictionaryWord } = await import(
   "../server/features/quran/dictionary.js"
 );
 const { lookupWord } = await import("../server/features/mcp/word.js");
@@ -27,8 +29,27 @@ test("a release without local files serves the published dictionary with corpus 
     },
     { ...index[1], arabic: "تجاوز الحد" },
   ];
+  const originalDetails = structuredClone(details);
   const batches: string[][] = [];
+  const edits: { entry_path: string; field: string; content: string }[] = [];
+  t.mock.method(pool, "query", async (sql: string) => {
+    assert.match(sql, /^CREATE TABLE IF NOT EXISTS quran_dictionary_edits/);
+    return [{}];
+  });
   t.mock.method(pool, "execute", async (sql: string, params: string[]) => {
+    if (sql.includes("FROM quran_dictionary_edits")) return [edits];
+    if (sql.startsWith("INSERT INTO quran_dictionary_edits")) {
+      const [entry_path, field, content, user] = params;
+      assert.equal(user, "admin");
+      edits.push({ entry_path, field, content });
+      return [{}];
+    }
+    if (sql.startsWith("UPDATE quran_dictionary_edits")) {
+      const [content, , path, field, original] = params;
+      const row = edits.find(e => e.entry_path === path && e.field === field && e.content === original);
+      if (row) row.content = content;
+      return [{ affectedRows: Number(!!row) }];
+    }
     if (sql.includes("FROM quran_corpus_words"))
       return [
         [
@@ -105,6 +126,91 @@ test("a release without local files serves the published dictionary with corpus 
   const matches = await dictionaryResults("القوة");
   assert.equal(matches.words[0]?.word, "وهن");
   assert.deepEqual(batches.at(-1), ["وهن", "طغى"]);
+  const { saveDictionaryField } = await import("../server/features/quran/dictionary-edits.js");
+  const indexedGloss = async () => (await browseDictionary("و", 0)).items.find(item => item.word === "وهن")?.gloss;
+  assert.equal(await indexedGloss(), "weakness");
+  const save = async (field: string, original: string, value: string) => {
+    const { item } = (await lookupDictionaryWord("وهن"))!;
+    return saveDictionaryField(item, [{ field, original, value }], "admin");
+  };
+  await assert.rejects(save("root", "وهن", "غيره"), { status: 400 });
+  await assert.rejects(save("وهن:context:0:attribution", "مريم ١٩:٤", "بديل"), { status: 400 });
+  await assert.rejects(save("وهن:meaning:0", "نص قديم", "بديل"), { status: 409 });
+  await save("وهن:linguistic:0", "ضعف القوة", "نقص الشدة");
+  await save("وهن:linguistic:0", "نقص الشدة", "زوال الشدة");
+  await save("وهن:context:0", "ضعف", "أصابه ضعف");
+  await save("gloss_en", "weakness", "frailty");
+  assert.equal(await indexedGloss(), "frailty");
+  assert.equal((await dictionary("frailty", false, true)).items[0].gloss, "frailty");
+  assert.equal((await dictionary("weakness", false, true)).items.length, 0);
+  assert.equal((await dictionary("weakened", false, true)).items[0].gloss, "frailty");
+  assert.equal((await dictionaryResults("القوة")).words.length, 0);
+  assert.equal((await dictionaryResults("الشدة")).words[0].word, "وهن");
+  const updated = (await lookupWord("وهن", "https://example.org", 0, 10)).entry!;
+  assert.deepEqual(updated.linguistic, ["زوال الشدة"]);
+  assert.deepEqual(updated.contexts, [{ phrase: "وهن العظم", text: "أصابه ضعف", attribution: "مريم ١٩:٤" }]);
+  assert.equal(updated.gloss, "frailty");
+  assert.deepEqual(details, originalDetails);
+});
+
+test("a missing verb citation form can keep its shadda without taking a noun's URL", async () => {
+  const { createFamilies } = await import("../server/features/quran/dictionary-lemmas.js");
+  const families = createFamilies();
+  function add(word: string, lemma: string, root: string, grammar = "V PERF (II) 1P") {
+    return families.add(word, {
+      word: 1, surah: 2, ayah: 57, text: word, lemma, root,
+      meaning_en: "", pos: grammar.split(" ")[0], grammar_stem: grammar,
+      stem: lemma, parts_of_speech: lemma,
+    });
+  }
+  const shaded = add("وظللنا", "ظَلَّلْ", "ظ ل ل");
+  const canopy = add("ظلل", "ظُلَّة", "ظ ل ل", "N PL");
+  add("ظلة", "ظُلَّة", "ظ ل ل", "N");
+  const supported = add("وأيدناه", "أَيَّدَ", "ا ي د");
+  const reflected = add("فتبسم", "تَبَسَّمَ", "ب س م", "V PERF (V)");
+  const competing = add("يبين", "بَيَّنُ", "ب ي ن");
+  add("بين", "بَيِّن", "ب ي ن", "ADJ");
+  const incomplete = add("مكنا", "مَكَّ", "م ك ن");
+  const taught = add("علم", "عَلَّمَ", "ع ل م");
+  add("علام", "عَلَّٰم", "ع ل م", "N");
+  families.finish();
+  assert.equal(shaded.path, dictionaryPath("ظلّل"));
+  assert.equal(shaded.primary, "وظللنا");
+  assert.ok(validDictionaryEditId(dictionaryEditId(shaded.path)));
+  assert.equal(families.markedFamily("ظَلَّلَ"), shaded);
+  assert.equal(families.markedFamily("ظُلَل"), undefined);
+  assert.equal(families.choose("ظلل", "ظُلَل"), canopy);
+  assert.equal(canopy.path, dictionaryPath("ظلة"));
+  assert.equal(families.markedFamily("ايّد"), supported);
+  assert.equal(supported.path, dictionaryPath("أيّد"));
+  assert.equal(reflected.path, dictionaryPath("تبسّم"));
+  assert.equal(competing.path, dictionaryPath("يبين"));
+  assert.equal(families.markedFamily("بيّن"), undefined);
+  assert.equal(incomplete.path, dictionaryPath("مكنا"));
+  assert.equal(families.markedFamily("علّم"), taught);
+  assert.notEqual(families.markedFamily("عَلَّٰم"), taught);
+});
+
+test("corrections stay with their sense and form while dictionary responses refresh", async () => {
+  const { applyDictionaryEdits, dictionaryFields } = await import("../server/features/quran/dictionary-edits.js");
+  const { distinctForms } = await import("../server/features/quran/dictionary-lemmas.js");
+  const word = "وهن";
+  const path = dictionaryPath(word) + "/verb";
+  const entry = { word, path, headword: "وَهَنَ", root: word, gloss: "weakened", arabic: "ضعف", refs: [] };
+  const forms = distinctForms([entry, { ...entry, word: "وهنوا", arabic: "ضعفوا" }]);
+  const field = "وهنوا:meaning:0";
+  const edits = new Map([[path, new Map([[field, "فتروا"]])]]);
+  const noun = applyDictionaryEdits({ ...entry, path: dictionaryPath(word) + "/noun", forms: structuredClone(forms) }, edits);
+  const verb = applyDictionaryEdits({ ...entry, forms }, edits);
+  assert.equal(dictionaryFields(noun)[field], "ضعفوا");
+  assert.equal(dictionaryFields(verb)[field], "فتروا");
+  assert.equal(verb.arabic, entry.arabic);
+  assert.equal(dictionaryEditId(path), "وهن:verb");
+  assert.ok(validDictionaryEditId(dictionaryEditId(dictionaryPath("إل ياسين"))));
+  assert.equal(validDictionaryEditId("وهن:verb:other"), false);
+  for (const url of [path, dictionaryPath("وهنوا"), "/quran/dictionary?letter=و"])
+    assert.deepEqual(readerResponseTags("/reader" + url, {}), ["reader:dictionary"]);
+  assert.ok(!readerResponseTags("/reader" + path + "/verses", {}).includes("reader:dictionary"));
 });
 
 test("istiʿādhah links use the existing sense without adding Quran occurrences", async () => {

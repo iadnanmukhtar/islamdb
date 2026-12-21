@@ -1,4 +1,5 @@
 import { editNotice, savedNotice } from "./save-notices";
+import { validDictionaryEditId } from "../../../../shared/dictionary-key";
 import { Portal } from "solid-js/web";
 import { onMount } from "solid-js";
 import { useActionMenu } from "./action-menu";
@@ -23,6 +24,7 @@ export type Kind =
   | "item"
   | "ayah"
   | "qiraat"
+  | "dictionary"
   | "virtual"
   | "commentary"
   | "sharh"
@@ -34,6 +36,7 @@ const titles: Record<Kind, string> = {
   item: "passage",
   ayah: "ayah",
   qiraat: "Qira’at note",
+  dictionary: "dictionary entry",
   virtual: "collection note",
   commentary: "commentary",
   sharh: "explanation",
@@ -106,7 +109,7 @@ export function editorEnabled(kind: Kind, id: unknown) {
     typeof window !== "undefined" &&
     signedInUser()?.admin === true &&
     accountEditMode() &&
-    (kind === "qiraat"
+    (kind === "dictionary" ? validDictionaryEditId(String(id)) : kind === "qiraat"
       ? /^(?:page|[1-9]\d*:[1-9]\d*):[1-9]\d*$/.test(String(id))
       : (kind === "book" && String(id) === "0") || /^[1-9]\d*$/.test(String(id)))
   );

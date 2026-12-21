@@ -40,6 +40,15 @@ export function dictionaryHeadword(word: string) {
 export const dictionaryPath = (word: string) =>
   "/quran/dictionary/" + encodeURIComponent(dictionaryHeadword(word));
 
+// The canonical word and sense identify a page. Each source spelling on
+// that page retains its own fields, even when two forms share a paragraph.
+export const dictionaryEditId = (path: string) =>
+  decodeURIComponent(path.slice("/quran/dictionary/".length)).replace("/", ":");
+export const validDictionaryEditId = (id: string) =>
+  /^[\p{Script=Arabic}ّ ]{1,128}(?::[a-z0-9-]{1,80})?$/u.test(id);
+export const dictionaryEditField = (word: string, section: string, index: number) =>
+  word + ":" + section + ":" + index;
+
 export const dictionaryAlphabet = "ءابتثجحخدذرزسشصضطظعغفقكلمنهوي";
 
 // Keep hamzah (including maddah) separate from plain alif and alif waṣl.
@@ -108,7 +117,7 @@ export function corpusKey(
   );
 }
 
-export const dictionaryRevision = "quran-dictionary-v8";
+export const dictionaryRevision = "quran-dictionary-v9";
 export function dictionaryResource(path: string) {
   return /^\/(?:catalog\/tafsir|reader\/quran\/(?:dictionary|script\/warsh|text\/warsh\/9|settings\/tafsirs|study-words|corpus(?:-chapter)?|ayah-study\/\d+\/\d+\/words|page-data|page-batch))(?:[/?]|$)/.test(
     path,

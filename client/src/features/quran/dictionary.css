@@ -326,3 +326,12 @@ body:has(.dictionary-modal[open]) {
   margin-top: .4rem;
 }
 .dictionary-form-label + p { margin-top: 0; }
+.dictionary-layout .inline-source-block.inline-source-editing {
+  margin-block-start: 1.5rem;
+}
+.dictionary-layout .inline-source-error {
+  position: static;
+}
+.dictionary-layout .inline-source-original {
+  white-space: pre-line;
+}

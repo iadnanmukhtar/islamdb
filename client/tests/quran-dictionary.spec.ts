@@ -522,6 +522,43 @@ test("dictionary aliases redirect and publish the same canonical URL as search",
   await expect(page).toHaveURL(baseURL + canonical);
 });
 
+test("ظلّل keeps the verb's shadda from search and the āyah through its canonical page", async ({
+  page, request, baseURL,
+}) => {
+  const path = (word: string) => "/quran/dictionary/" + encodeURIComponent(word);
+  const canonical = path("ظلّل");
+  for (const [alias, target] of [
+    ["وظللنا", "ظلّل"], ["ظَلَّلَ", "ظلّل"], ["ظُلَل", "ظلة"], ["ظلل", "ظلة"],
+    ["فكبر", "كبّر"], ["ففهمناها", "فهّم"],
+  ]) {
+    const res = await request.get(path(alias), { maxRedirects: 0 });
+    expect(res.status()).toBe(301);
+    expect(res.headers().location).toBe(path(target));
+  }
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/quran:2:57");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  const word = page.locator('.quran-study-hero [data-dictionary-word="وظللنا"]').first();
+  await expect(word).toHaveAttribute("data-dictionary-path", canonical);
+  await word.press("Enter");
+  const link = page.locator(".dictionary-modal[open] .ui-dialog-heading a");
+  await expect(link).toHaveAttribute("href", canonical);
+  await expect(page.locator("#lookup-verses article mark")).toHaveCount(2);
+  await page.goto(canonical);
+  await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", baseURL + canonical);
+  await expect(page.locator("#dictionary-corpus")).toContainText("Form II");
+  const section = page.locator("#dictionary-verses");
+  await expect(section.locator("article mark")).toHaveCount(2);
+  for (const ref of ["2:57", "7:160"])
+    await expect(section.getByRole("link", { name: "Quran " + ref })).toHaveCount(1);
+  const input = page.getByRole("searchbox", { name: "Search a word or root" });
+  for (const query of ["وظللنا", "ظلل", "ظلّل"]) {
+    await input.fill(query);
+    await expect(page.locator(".dictionary-result:visible").first()).toHaveAttribute("href",
+      query === "ظلل" ? path("ظلة") : canonical);
+  }
+});
+
 test("shared lemma routes retain distinct definitions and aggregate references", async ({
   page,
 }) => {

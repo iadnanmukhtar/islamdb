@@ -14,9 +14,23 @@ type Source = {
   scholars?: Quotation[];
   maani?: MaaniMeaning[];
   contexts?: string[];
+  forms?: {
+    commentary: string[];
+    linguistic: string[];
+    quranic: string[];
+    benefit: string[];
+    scholars: Quotation[];
+    context: Quotation[];
+  }[];
 };
 
 export function dictionaryCommentary(row: Source) {
+  // A resolved word already has split, deduplicated and corrected sections.
+  const primary = row.forms?.[0];
+  if (primary) return {
+    commentary: primary.commentary, linguistic: primary.linguistic, quranic: primary.quranic,
+    benefits: primary.benefit, scholars: primary.scholars, contexts: primary.context,
+  };
   const commentary: string[] = [],
     linguistic: string[] = [],
     quranic: string[] = [],

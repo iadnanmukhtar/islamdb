@@ -1,6 +1,7 @@
 import { logFailure } from "../../logFailure.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
 import {
+  dictionaryEditId,
   dictionaryKey,
   foldHamzah,
   dictionaryPath,
@@ -8,6 +9,7 @@ import {
 import {
   dictionaryCatalog,
   dictionaryDetails,
+  lookupDictionaryWord,
   type WordDetail,
 } from "../quran/dictionary.js";
 import { maxSearchResults, normalize, snippet } from "./searchService.js";
@@ -74,14 +76,14 @@ type WordDocument = ReturnType<typeof dictionaryDocument>;
 // Reuse the local import checkpoints. Only the newly published word files
 // need reading when the bulk importer advances.
 let documents = new Map<string, WordDocument>();
+let corrected = new Map<string, WordDocument[]>();
 type Catalog = Awaited<ReturnType<typeof dictionaryCatalog>>;
 let snapshot: Catalog | undefined;
 const alphabet = new Intl.Collator("ar");
 let updating: Promise<void> | undefined;
-async function refresh() {
-  const latest = await dictionaryCatalog();
+async function baseDocuments(latest: Catalog) {
   const { catalog, imported, batchSize } = latest;
-  if (snapshot?.catalog === catalog) return;
+  if (snapshot?.catalog === catalog) return documents;
   const next = new Map<string, WordDocument>();
   const pending = [];
   for (const item of catalog.values()) {
@@ -96,8 +98,36 @@ async function refresh() {
     for (const item of batch) next.set(item.word, dictionaryDocument(item));
   }
   // Stable alphabetical ties only need sorting once per import checkpoint.
-  documents = new Map([...next].sort(([a], [b]) => alphabet.compare(a, b)));
+  return new Map([...next].sort(([a], [b]) => alphabet.compare(a, b)));
+}
+
+async function refresh() {
+  const latest = await dictionaryCatalog();
+  if (snapshot?.catalog === latest.catalog && snapshot.edits === latest.edits) return;
+  const base = await baseDocuments(latest);
+  const updated = new Map<string, WordDocument[]>();
+  for (const [path, changes] of latest.edits) {
+    const existing = corrected.get(path);
+    if (existing && snapshot?.catalog === latest.catalog && snapshot.edits.get(path) === changes) {
+      updated.set(path, existing);
+      continue;
+    }
+    const [word, sense] = dictionaryEditId(path).split(":");
+    const row = (await lookupDictionaryWord(word, sense))?.item;
+    if (!row?.forms) continue;
+    updated.set(path, row.forms.map(form => dictionaryDocument({
+      ...row, ...form, path, forms: [form], arabic: form.meaning[0],
+      morphology: form.morphology[0], contexts: undefined,
+    })));
+  }
+  documents = base;
+  corrected = updated;
   snapshot = latest;
+}
+
+function* searchDocuments() {
+  for (const entries of corrected.values()) yield* entries;
+  yield* documents.values();
 }
 
 export function dictionaryQuery(query: string, resolve?: Catalog["resolve"]) {
@@ -163,11 +193,13 @@ export async function dictionaryResults(query: string) {
       updating = undefined;
     }));
   const resolved = dictionaryQuery(query, snapshot?.resolve);
+  const choices = snapshot?.choicesFor(query.replaceAll('"', ""));
   const matches = new Map<string, WordDocument>();
-  for (const doc of rankWordDocuments(documents.values(), resolved)) {
+  for (const doc of rankWordDocuments(searchDocuments(), resolved)) {
     const item = snapshot?.catalog.get(doc.word);
-    if (!item || !snapshot) continue;
-    for (const choice of snapshot.choices(item)) {
+    if (!item || !choices) continue;
+    for (const choice of choices(item)) {
+      if (doc.path ? doc.path !== choice.path : corrected.has(choice.path)) continue;
       if (!matches.has(choice.path))
         matches.set(choice.path, {
           ...doc,
