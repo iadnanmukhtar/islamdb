@@ -545,3 +545,23 @@ test("unique hamzah matches precede stripped aliases but preserve vocalized look
   assert.equal(resolve(words, "ان", [3,4]), undefined);
   assert.equal(resolve(words, "إن", [3,4]), 4);
 });
+
+test("Word parts separate the article from initial lām and keep case in Stem", () => {
+  function display(lemma: string, stem: string, segments: string) {
+    const [row] = corpusRows([{
+      lemma, stem, segments, pos: "N", grammar: "N GEN", root: null,
+      ref: "2:164", label: "2:164", count: 1,
+    }]);
+    return [row.stem, ...row.attached.values()];
+  }
+  for (const vowel of ["ِ", "َ", "ُ"]) {
+    assert.deepEqual(display("لَيْل", "يْل" + vowel, "وَ+بِ+ٱلَّ+يْل" + vowel),
+      ["لَيْل" + vowel, "وَ+بِ+ٱلْ+لَيْل"]);
+  }
+  assert.deepEqual(display("لُؤْلُؤ", "لُّؤْلُؤُ", "ٱل+لُّؤْلُؤُ"),
+    ["لُؤْلُؤُ", "ٱلْ+لُؤْلُؤ"]);
+  assert.deepEqual(display("لَّوَّامَة", "لَّوَّامَةِ", "ٱل+لَّوَّامَةِ"),
+    ["لَوَّامَةِ", "ٱلْ+لَوَّامَة"]);
+  assert.deepEqual(display("لَوْح", "أَلْوَاحِ", "ٱلْ+أَلْوَاحِ"),
+    ["أَلْوَاحِ", "ٱلْ+أَلْوَاحِ"]);
+});

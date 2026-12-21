@@ -116,9 +116,28 @@ type CorpusRow = ReturnType<typeof describeGrammar> &
     attached: Map<string, string>;
   };
 
+// The article can absorb the first lām (ٱلَّ+يْلِ) or leave an
+// assimilation shadda on it (ٱل+لَّغْوِ). Keep case in Stem only.
+function articleParts(analysis: CorpusAnalysis) {
+  const { lemma, segments } = analysis;
+  if (!lemma?.startsWith("ل") || !segments.includes("ٱل")) return analysis;
+  const parts = segments.normalize("NFC").split("+");
+  const article = parts.at(-2);
+  let stem = analysis.stem.normalize("NFC");
+  if (parts.at(-1) !== stem) return analysis;
+  if (article === "ٱل" && /^ل[َُِ]ّ/u.test(stem))
+    stem = stem.replace(/^ل([َُِ])ّ/u, "ل$1");
+  else if (article && /^ٱل[َُِ]ّ$/u.test(article))
+    stem = "ل" + article[2] + stem;
+  else return analysis;
+  parts.splice(-2, 2, "ٱلْ", stem.replace(/[َُِ]$/u, ""));
+  return { ...analysis, stem, segments: parts.join("+") };
+}
+
 export function corpusRows(analyses: CorpusAnalysis[]) {
   const rows = new Map<string, CorpusRow>();
-  for (const { pos, grammar, lemma, stem, segments } of analyses) {
+  for (const analysis of analyses) {
+    const { pos, grammar, lemma, stem, segments } = articleParts(analysis);
     const { part, features } = describeGrammar(pos, grammar);
     const key = JSON.stringify([part, features, lemma, comparisonForm(stem)]);
     let row = rows.get(key);

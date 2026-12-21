@@ -11,6 +11,7 @@ import {
   type CorpusAnalysis,
 } from "../../../shared/dictionary-corpus.js";
 import type { WordDetail } from "./dictionary.js";
+import { nominalPages } from "./dictionary-nominals.js";
 import { verbHeading } from "./dictionary-verbs.js";
 
 export type Token = {
@@ -78,7 +79,7 @@ export function createFamilies() {
   const marked = new Map<string, Family | null>();
   const citations = new Map<string, Family | null>();
   const verbs = new Map<string, Family[]>();
-  const verbGroups: Family[] = [];
+  const headingGroups: Family[] = [];
 
   function markedFamily(query: string) {
     if (!query.includes("ّ")) return;
@@ -161,7 +162,8 @@ export function createFamilies() {
     return group;
   }
 
-  function finish() {
+  let pages = new Map<string, Family[]>();
+  function finish(reserved: Iterable<string> = []) {
     // Reserve other lemmas and actual Quran spellings before selecting any
     // new URLs. Ambiguous marked spellings keep their existing sense routes.
     const owners = new Map<string, Family | null>();
@@ -198,7 +200,6 @@ export function createFamilies() {
       group.primary = ordered[0].word;
       group.forms = new Map(ordered.map((f) => [f.word, f]));
       const name = group.heading?.word;
-      if (name) verbGroups.push(group);
       if (name && owners.get(name) === group) {
         marked.set(name, group);
         const folded = foldHamzah(name);
@@ -242,8 +243,16 @@ export function createFamilies() {
       byWord.set(alias, list);
       (list[0].sources ??= []).push(alias);
     }
+    pages = nominalPages(groups.values(), byWord, new Set(reserved));
+    for (const group of groups.values()) if (group.heading) headingGroups.push(group);
+  }
+  function readings(query: string) {
+    return pages.get(query.trim().normalize("NFC")) ?? pages.get(dictionaryKey(query));
   }
   function choose(word: string, query: string, slug?: string) {
+    const page = readings(query);
+    if (page && page[0].primary === word)
+      return slug ? page.find(g => g.path.endsWith("/" + slug)) : page[0];
     const choices = byWord.get(word);
     if (!choices) return;
     if (slug) return choices.find((g) => g.slug === slug && g.primary === word);
@@ -272,7 +281,7 @@ export function createFamilies() {
     const matches = verbs.get(foldHamzah(term));
     return matches?.length === 1 ? matches[0] : undefined;
   }
-  return { add, finish, byWord, byId, names, markedFamily, unmarkedVerb, verbMatches, verbGroups, choose, linkExisting };
+  return { add, finish, readings, byWord, byId, names, markedFamily, unmarkedVerb, verbMatches, headingGroups, choose, linkExisting };
 }
 
 // Remove duplicate passages only within the same section. Two quotations

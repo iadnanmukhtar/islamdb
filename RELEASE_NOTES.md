@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Definite article before lām
+
+- In Corpus analysis, Word parts now shows ٱلْ + لَيْل and preserves earlier prefixes such as وَ + بِ. Stem retains the case ending, as in لَيْلِ. The display correction leaves Quran text and source records unchanged.
+- Checked all 77,429 numbered corpus positions. Only the 91 affected occurrences across 11 lemmas changed. Inspected ليل and لغو on desktop and the mobile Study lookup in Chrome. Both TypeScript checks and 48 unit tests passed.
+
+### Quran Dictionary lemma links
+
+- Opening الليل now leads to لَيْل (“night”). The noun has 82 occurrences and the time adverb has two, with separate tabs and links. Word pages, lookup dialogs, suggestions and global search use the lemma and its short gloss. Original forms and their definitions remain available.
+- Updated 741 readings across 716 base spellings where the corpus supports a prefixed form and the bare spelling is safe to use. Existing readings keep their original links as aliases. The reader recognizes copied vocalized headings and refreshes cached dictionary data.
+- Checked all 5,243 previous corpus reading links and all changed headings. Verified counts and highlights for 5,244 pages including the vocative prefix with `npm run check:dictionary`. Inspected the desktop page and mobile Study dialog in Chrome. Both TypeScript checks, 47 unit tests and 38 browser tests passed.
+
 ### Quran Dictionary counts and root letters
 
 - The word page and lookup dialog show the root as separate right-to-left letters in a blue pill, such as ك ب ر. The Quranic Arabic Corpus supplies the root for the selected reading. This reconciles 35 differences with imported roots while preserving source definitions.

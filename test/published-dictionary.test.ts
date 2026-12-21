@@ -363,3 +363,40 @@ test("canonical lemma groups keep separate senses, examples and stable paths", a
   );
   assert.equal(form.scholars[0].attribution, "ب");
 });
+
+test("prefixed nominal forms use a verified lemma without taking another reading's URL", async () => {
+  const { createFamilies } = await import("../server/features/quran/dictionary-lemmas.js");
+  const families = createFamilies();
+  function add(word: string, lemma: string, pos = "N", meaning_en = "") {
+    return families.add(word, {
+      word: 1, surah: 2, ayah: 164, text: word, lemma, pos, root: null,
+      meaning_en, grammar_stem: pos, stem: lemma, parts_of_speech: lemma,
+    });
+  }
+  const adverb = add("ليلا", "لَيْل", "T", "night");
+  const night = add("الليل", "لَيْل", "N", "of the night");
+  add("ليلا", "لَيْل");
+  add("والليل", "لَيْل");
+  const prayer = add("الصلاة", "صَلَوٰة");
+  add("الصلاة", "صَلَوٰة");
+  add("صلاة", "صَلَوٰة");
+  const proper = add("الله", "ٱللَّه", "PN");
+  const lightning = add("البرق", "بَرْق");
+  add("برق", "بَرِقَ", "V");
+  const heat = add("الحر", "حَرّ");
+  add("الحر", "حُرّ");
+  families.finish();
+  assert.deepEqual(night.heading, { word: "ليل", headword: "لَيْل", gloss: "night" });
+  assert.equal(night.path, dictionaryPath("ليل"));
+  assert.equal(adverb.path, dictionaryPath("ليل") + "/time-adverb");
+  assert.deepEqual(families.readings("لَيْل"), [night, adverb]);
+  assert.equal(families.choose(night.primary, "ليل", "time-adverb"), adverb);
+  assert.equal(families.choose("ليلا", "ليلا", "time-adverb"), adverb);
+  assert.equal(families.choose("والليل", "والليل"), night);
+  assert.equal(prayer.path, dictionaryPath("صلاة"));
+  assert.deepEqual(families.readings("صَلَوٰة"), [prayer]);
+  assert.equal(proper.path, dictionaryPath("الله"));
+  assert.equal(lightning.path, dictionaryPath("البرق"));
+  assert.equal(heat.primary, "الحر");
+  assert.equal(families.readings("حر"), undefined);
+});
