@@ -2,11 +2,6 @@
 
 ## Unreleased
 
-### Direct Quran Dictionary links without shadda
-
-- Direct links such as [تدبر](/quran/dictionary/تدبر) now open [تدبّر](/quran/dictionary/تدبّر) when a single verb matches and the unmarked spelling is available. Existing spellings and ambiguous lemmas keep their previous behavior. Search, linked āyāt and word lookups use the same reading. Updated the dictionary cache version.
-- Checked all 94 additional redirects, canonical titles, first search results and āyah lists. Verified all 77,429 numbered Quran positions and the existing spelling conflicts. Both TypeScript checks, 46 unit tests and six focused Chrome tests passed. The browser tests wait for the reader to accept typing before searching.
-
 ### Quran Dictionary verb URLs with shadda
 
 - [وظللنا](/quran/dictionary/وظللنا) now redirects to [ظلّل](/quran/dictionary/ظلّل) with both occurrences at 2:57 and 7:160. The noun ظُلَل still opens ظلة. The reader, search, word dialogs and MCP use the same canonical links. The original Quran form and English gloss stay together on the page.
@@ -631,6 +626,13 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-20 · Quran Dictionary (`fd7a99137338`)
+
+### Direct Quran Dictionary links without shadda
+
+- Direct links such as [تدبر](/quran/dictionary/تدبر) now open [تدبّر](/quran/dictionary/تدبّر) when a single verb matches and the unmarked spelling is available. Existing spellings and ambiguous lemmas keep their previous behavior. Search, linked āyāt and word lookups use the same reading. Updated the dictionary cache version.
+- Checked all 94 additional redirects, canonical titles, first search results and āyah lists. Verified all 77,429 numbered Quran positions and the existing spelling conflicts. Both TypeScript checks, 46 unit tests and the full suite of 41 Chrome tests passed. The browser tests wait for the reader to accept typing before searching. Confirmed the deployed API and reader revisions, the public تدبر redirect and four āyāt, the separate noun ظُلَل and the heading for كبّر on the live page and mobile dialog.
 
 ## 2026-12-20 · Quran Dictionary (`49590ba372de`)
 
