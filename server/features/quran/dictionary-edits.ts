@@ -70,8 +70,12 @@ export function dictionaryFields(row: WordDetail, changes?: Corrections) {
     }
   }
   const primary = forms[0];
-  primary.headword = row.headword;
-  primary.gloss = row.gloss;
+  // A citation heading has its own gloss. Preserve the imported form
+  // (e.g. فَكَبِّرْ) when editing the entry for كَبَّرَ.
+  if (primary.word === row.word) {
+    primary.headword = row.headword;
+    primary.gloss = row.gloss;
+  }
   if (primary.meaning.length) row.arabic = primary.meaning[0];
   if (primary.morphology.length) row.morphology = primary.morphology[0];
   return fields;

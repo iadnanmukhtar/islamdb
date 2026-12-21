@@ -546,6 +546,7 @@ test("ظلّل keeps the verb's shadda from search and the āyah through its can
   await expect(page.locator("#lookup-verses article mark")).toHaveCount(2);
   await page.goto(canonical);
   await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", baseURL + canonical);
+  await expect(page).toHaveTitle("ظَلَّلَ — to shade | Quran Dictionary · Quran Unlocked");
   await expect(page.locator("#dictionary-corpus")).toContainText("Form II");
   const section = page.locator("#dictionary-verses");
   await expect(section.locator("article mark")).toHaveCount(2);
@@ -556,6 +557,35 @@ test("ظلّل keeps the verb's shadda from search and the āyah through its can
     await input.fill(query);
     await expect(page.locator(".dictionary-result:visible").first()).toHaveAttribute("href",
       query === "ظلل" ? path("ظلة") : canonical);
+  }
+});
+
+test("كبّر uses the canonical verb and gloss from the āyah dialog through search and the word page", async ({ page }) => {
+  const canonical = "/quran/dictionary/" + encodeURIComponent("كبّر");
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/quran:74:3");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  const word = page.locator('.quran-study-hero [data-dictionary-word="فكبر"]').first();
+  await expect(word).toHaveAttribute("data-dictionary-path", canonical);
+  await word.press("Enter");
+  const header = page.locator(".hadith-details > header");
+  await expect(header.locator("strong")).toHaveText("كَبَّرَ");
+  await expect(header.locator('[lang="en"]')).toHaveText("to magnify");
+  await page.goto(canonical);
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await expect(page).toHaveTitle("كَبَّرَ — to magnify | Quran Dictionary · Quran Unlocked");
+  await expect(header.locator("strong")).toHaveText("كَبَّرَ");
+  await expect(header.locator('[lang="en"]')).toHaveText("to magnify");
+  const marks = page.locator("#dictionary-verses article mark");
+  await expect(marks).toHaveCount(4);
+  await expect(marks.last()).toHaveText("فَكَبِّرْ");
+  const input = page.getByRole("searchbox", { name: "Search a word or root" });
+  for (const query of ["كبّر", "to magnify"]) {
+    await input.fill(query);
+    const result = page.locator(".dictionary-result:visible").first();
+    await expect(result).toHaveAttribute("href", canonical);
+    await expect(result).toContainText("كَبَّرَ");
+    await expect(result).toContainText("to magnify");
   }
 });
 

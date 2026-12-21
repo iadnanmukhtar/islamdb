@@ -77,6 +77,7 @@ type WordDocument = ReturnType<typeof dictionaryDocument>;
 // need reading when the bulk importer advances.
 let documents = new Map<string, WordDocument>();
 let corrected = new Map<string, WordDocument[]>();
+let verbHeadings: WordDocument[] = [];
 type Catalog = Awaited<ReturnType<typeof dictionaryCatalog>>;
 let snapshot: Catalog | undefined;
 const alphabet = new Intl.Collator("ar");
@@ -120,6 +121,22 @@ async function refresh() {
       morphology: form.morphology[0], contexts: undefined,
     })));
   }
+  // Index the citation gloss against this sense only. Keep the original
+  // document for searches by Quran spelling and occurrence translation.
+  verbHeadings = [];
+  for (const choice of latest.verbHeadings()) {
+    const doc = base.get(choice.word);
+    if (!doc) continue;
+    verbHeadings.push({
+      ...doc,
+      path: choice.path,
+      spelling: foldHamzah(dictionaryKey(choice.headword)),
+      primary: searchableFields([choice.headword, choice.gloss]),
+      details: "",
+      glosses: [choice.gloss.toLowerCase()],
+      english: [choice.gloss],
+    });
+  }
   documents = base;
   corrected = updated;
   snapshot = latest;
@@ -128,6 +145,7 @@ async function refresh() {
 function* searchDocuments() {
   for (const entries of corrected.values()) yield* entries;
   yield* documents.values();
+  yield* verbHeadings;
 }
 
 export function dictionaryQuery(query: string, resolve?: Catalog["resolve"]) {

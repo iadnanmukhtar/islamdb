@@ -266,12 +266,14 @@ async function entries() {
   const words = catalog,
     folded = foldedWords;
   const edits = await dictionaryEdits();
+  const verbChoice = (group: Family) =>
+    choiceFor(words.get(group.primary)!, families.byWord.get(group.primary)!, edits, group, true);
   // Both dictionary and global results should put the marked sense first
   // without disturbing the tab order or the alphabetical index.
   const choicesFor = (query: string) => {
     const preferred = families.markedFamily(query.slice(0, 100));
     return (item: Entry) => {
-      const list = choices(item, families, edits);
+      const list = choices(item, families, edits, true);
       if (preferred && list.length > 1 && preferred.primary === item.word)
         list.sort((a, b) => Number(b.path === preferred.path) - Number(a.path === preferred.path));
       return list;
@@ -294,15 +296,16 @@ async function entries() {
         (!variants ? words.get(families.names.get(term)?.primary || "") : undefined)
       );
     },
-    choices: choicesFor(""),
+    choices: (item: Entry) => choices(item, families, edits, false),
     choicesFor,
+    verbChoice,
     vocatives,
     verseWords,
     references,
   };
 }
 export async function dictionaryCatalog() {
-  const { catalog, imported, resolve, choices, choicesFor, edits } = await entries();
+  const { catalog, imported, resolve, choices, choicesFor, families, verbChoice, edits } = await entries();
   return {
     edits,
     catalog,
@@ -310,6 +313,7 @@ export async function dictionaryCatalog() {
     resolve,
     choices,
     choicesFor,
+    verbHeadings: () => families.verbGroups.map(verbChoice),
     batchSize: version === dictionaryRevision ? 500 : 48,
   };
 }
@@ -323,22 +327,26 @@ function partLabel(group: Family, list: Family[]) {
     ? group.part + " · " + group.lemma
     : group.part;
 }
-function choices(entry: Entry, families: ReturnType<typeof createFamilies>, edits: Edits) {
-  const list = families.byWord.get(entry.word);
+function choiceFor(entry: Entry, list: Family[], edits: Edits, group: Family | undefined, searching: boolean) {
   const { word, headword, gloss, root } = entry;
-  return (list ?? [undefined]).map((g) => {
-    const form = list && list.length > 1 ? g?.forms.get(word) : undefined;
-    const path = g?.path ?? dictionaryPath(word);
-    const changes = !g || g.primary === word ? edits.get(path) : undefined;
-    return {
-      word,
-      root,
-      headword: changes?.get("headword") ?? form?.headword ?? headword,
-      gloss: changes?.get("gloss_en") ?? form?.gloss ?? gloss,
-      part: g && list ? partLabel(g, list) : "",
-      path,
-    };
-  });
+  const form = list.length > 1 ? group?.forms.get(word) : undefined;
+  const path = group?.path ?? dictionaryPath(word);
+  // Alphabetical browsing still lists the attested form under its own letter.
+  const primary = !group || (group.primary === word && (searching || !group.heading));
+  const changes = primary ? edits.get(path) : undefined;
+  const heading = primary ? group?.heading : undefined;
+  return {
+    word,
+    root,
+    headword: changes?.get("headword") ?? heading?.headword ?? form?.headword ?? headword,
+    gloss: changes?.get("gloss_en") ?? heading?.gloss ?? form?.gloss ?? gloss,
+    part: group ? partLabel(group, list) : "",
+    path,
+  };
+}
+function choices(entry: Entry, families: ReturnType<typeof createFamilies>, edits: Edits, searching: boolean) {
+  const list = families.byWord.get(entry.word) ?? [];
+  return (list.length ? list : [undefined]).map(group => choiceFor(entry, list, edits, group, searching));
 }
 
 // Offsets are relative to the chosen letter. Each initial appears once,
@@ -547,6 +555,7 @@ async function dictionaryDetail(
   }));
   return applyDictionaryEdits({
     ...forms[0],
+    ...group.heading,
     path: group.path,
     tabs,
     part: group.part,
@@ -597,10 +606,10 @@ export async function lookupDictionaryWord(query: string, sense?: string) {
 }
 
 type Candidate = Entry & { choice?: ReturnType<typeof choices>[number] };
-function* glossCandidates(snapshot: Snapshot): Iterable<Candidate> {
-  // Split only corrected spellings into their senses before ranking. Keep
-  // the original corpus glosses searchable alongside the edited short gloss.
-  const changed = new Set<string>();
+function* glossCandidates(snapshot: Snapshot, options: Snapshot["choices"]): Iterable<Candidate> {
+  // Split corrected spellings and verbs with citation glosses into senses.
+  // The original corpus glosses remain searchable.
+  const changed = new Set(snapshot.families.verbGroups.map(g => g.primary));
   for (const [path, fields] of snapshot.edits) {
     if (!fields.has("gloss_en")) continue;
     const item = snapshot.resolve(dictionaryEditId(path).split(":")[0]);
@@ -608,7 +617,7 @@ function* glossCandidates(snapshot: Snapshot): Iterable<Candidate> {
   }
   for (const entry of snapshot.catalog.values()) {
     if (!changed.has(entry.word)) yield entry;
-    else for (const choice of snapshot.choices(entry))
+    else for (const choice of options(entry))
       yield { ...entry, gloss: choice.gloss, choice };
   }
 }
@@ -636,8 +645,9 @@ export async function dictionary(
   const direct = exact
     ? [exact, ...variants.filter((item) => item !== exact)]
     : variants;
-  const candidates = snapshot.edits.size && /[a-z]/.test(term)
-    ? glossCandidates(snapshot)
+  const options = snapshot.choicesFor(query);
+  const candidates = /[a-z]/.test(term)
+    ? glossCandidates(snapshot, options)
     : words.values();
   const matches: Candidate[] = contains
     ? rankDictionary(candidates, term, exact, true)
@@ -645,8 +655,15 @@ export async function dictionary(
       ? direct
       : rankDictionary(candidates, term, exact, false).slice(0, 1);
   const start = contains ? offset : 0;
-  const options = snapshot.choicesFor(query);
-  const results = matches.flatMap(item => item.choice ?? options(item));
+  let results = matches.flatMap(item => item.choice ?? options(item));
+  // A citation can share a spelling with another sense (e.g. بَيَّنَ and
+  // بَيِّن). Offer both, keeping the exact reading and its URL first.
+  const verbs = snapshot.families.verbMatches(query.slice(0, 100));
+  if (verbs) {
+    const first = exact ? direct.flatMap(options) : [];
+    const promoted = new Map([...first, ...verbs.map(snapshot.verbChoice)].map(item => [item.path, item]));
+    results = [...promoted.values(), ...results.filter(item => !promoted.has(item.path))];
+  }
   return {
     total: results.length,
     items: contains ? results.slice(start, start + 40) : results,

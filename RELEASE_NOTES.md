@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Quran Dictionary verb headings and lookups
+
+- [كبّر](/quran/dictionary/كبّر) now shows كَبَّرَ and “to magnify” on the word page, in the browser title and in the lookup dialog. [ظلّل](/quran/dictionary/ظلّل) shows ظَلَّلَ and “to shade”. Search, suggestions and MCP use the same headings. The alphabetical index, verse examples and individual forms retain the Quran spellings and their translations. Editing a heading leaves the source form intact.
+- Added 390 verb headings with short editorial English glosses, matched by the Quranic Arabic Corpus lemma, root and part of speech. These entries cover 3,036 word positions. Another 166 entries now redirect from inflected spellings to canonical paths. Shared spellings keep separate readings and existing links continue to work. Refreshed the dictionary cache version. The Quran text and corpus tables are unchanged.
+- Verified all 390 entries against their previous forms and āyāt, all 166 redirects and canonical titles, and coverage of all 77,429 numbered corpus positions across 5,244 pages. Inspected the desktop page and mobile lookup from 74:3 in Chrome. Checked Arabic and English searches, MCP and isolated inline edits. Both TypeScript checks, 46 unit tests and 41 Chrome tests passed.
+
 ### Quran Dictionary verb URLs with shadda
 
 - [وظللنا](/quran/dictionary/وظللنا) now redirects to [ظلّل](/quran/dictionary/ظلّل) with both occurrences at 2:57 and 7:160. The noun ظُلَل still opens ظلة. The reader, search, word dialogs and MCP use the same canonical links. The original Quran form and English gloss stay together on the page.

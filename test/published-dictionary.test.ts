@@ -75,6 +75,12 @@ test("a release without local files serves the published dictionary with corpus 
             simple: "ياويلتى",
             meaning_en: "woe to me",
           },
+          {
+            surah: 74, ayah: 3, word: 2, text: "فَكَبِّرْ", simple: "فكبر",
+            lemma: "كَبِّرْ", root: "ك ب ر", stem: "كَبِّرْ", pos: "V",
+            grammar_stem: "V IMPV (II) 2MS", parts_of_speech: "فَ + كَبِّرْ",
+            meaning_en: "magnify",
+          },
         ],
       ];
     if (sql.includes("FROM toc"))
@@ -106,7 +112,7 @@ test("a release without local files serves the published dictionary with corpus 
   const combined = await dictionaryDetails([...catalog.values()]);
   assert.deepEqual(
     combined.map((w) => w.arabic),
-    ["الوَهْن هو الضعف", undefined, "تجاوز الحد"],
+    ["الوَهْن هو الضعف", undefined, undefined, "تجاوز الحد"],
   );
   assert.equal(combined[1].gloss, "woe to me");
   assert.deepEqual(batches, [["وهن", "طغى"]]);
@@ -127,6 +133,25 @@ test("a release without local files serves the published dictionary with corpus 
   assert.equal(matches.words[0]?.word, "وهن");
   assert.deepEqual(batches.at(-1), ["وهن", "طغى"]);
   const { saveDictionaryField } = await import("../server/features/quran/dictionary-edits.js");
+  const path = dictionaryPath("كبّر");
+  const verb = (await lookupWord("فكبر", "https://example.org", 0, 10)).entry!;
+  assert.equal(verb.canonical_url, "https://example.org" + path);
+  assert.equal(verb.word, "كبّر");
+  assert.equal(verb.headword, "كَبَّرَ");
+  assert.equal(verb.gloss, "to magnify");
+  assert.equal(verb.forms?.[0].headword, "فَكَبِّرْ");
+  assert.equal(verb.occurrences[0].meaning_en, "magnify");
+  for (const query of ["كبّر", "كَبَّرَ", "فكبر", "to magnify", "magnify"]) {
+    assert.equal((await dictionary(query, false, true)).items[0].path, path);
+    assert.equal((await dictionaryResults(query)).words[0].path, path);
+  }
+  const { item } = (await lookupDictionaryWord("كبّر"))!;
+  await saveDictionaryField(item, [{ field: "gloss_en", original: "to magnify", value: "to glorify" }], "admin");
+  const changed = (await lookupDictionaryWord("فكبر"))!.item;
+  assert.equal(changed.gloss, "to glorify");
+  assert.equal(changed.forms?.[0].gloss, "magnify");
+  assert.equal((await dictionaryResults("to glorify")).words[0].path, path);
+  assert.equal((await browseDictionary("ف", 0)).items[0].headword, "فَكَبِّرْ");
   const indexedGloss = async () => (await browseDictionary("و", 0)).items.find(item => item.word === "وهن")?.gloss;
   assert.equal(await indexedGloss(), "weakness");
   const save = async (field: string, original: string, value: string) => {
@@ -171,6 +196,9 @@ test("a missing verb citation form can keep its shadda without taking a noun's U
   const competing = add("يبين", "بَيَّنُ", "ب ي ن");
   add("بين", "بَيِّن", "ب ي ن", "ADJ");
   const incomplete = add("مكنا", "مَكَّ", "م ك ن");
+  const magnified = add("فكبر", "كَبِّرْ", "ك ب ر", "V IMPV (II)");
+  const loved = add("يحب", "أَحْبَبْ", "ح ب ب", "V IMPF (IV)");
+  const unmatched = add("فعّلنا", "فَعَّلْ", "ف ع ل");
   const taught = add("علم", "عَلَّمَ", "ع ل م");
   add("علام", "عَلَّٰم", "ع ل م", "N");
   families.finish();
@@ -186,7 +214,18 @@ test("a missing verb citation form can keep its shadda without taking a noun's U
   assert.equal(reflected.path, dictionaryPath("تبسّم"));
   assert.equal(competing.path, dictionaryPath("يبين"));
   assert.equal(families.markedFamily("بيّن"), undefined);
-  assert.equal(incomplete.path, dictionaryPath("مكنا"));
+  assert.equal(families.markedFamily("بَيَّنَ"), competing);
+  assert.deepEqual(families.verbMatches("بيّن"), [competing]);
+  assert.equal(incomplete.path, dictionaryPath("مكّن"));
+  assert.equal(magnified.primary, "فكبر");
+  assert.deepEqual(magnified.heading, { word: "كبّر", headword: "كَبَّرَ", gloss: "to magnify" });
+  assert.equal(magnified.path, dictionaryPath("كبّر"));
+  assert.equal(families.markedFamily("كَبَّرَ"), magnified);
+  assert.equal(families.markedFamily("احبّ"), loved);
+  assert.equal(loved.heading?.headword, "أَحَبَّ");
+  assert.equal(unmatched.heading, undefined);
+  const { verbHeading } = await import("../server/features/quran/dictionary-verbs.js");
+  assert.equal(verbHeading("كَبِّرْ", "ك ب ب"), undefined);
   assert.equal(families.markedFamily("علّم"), taught);
   assert.notEqual(families.markedFamily("عَلَّٰم"), taught);
 });

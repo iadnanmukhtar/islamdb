@@ -11,6 +11,7 @@ import {
   type CorpusAnalysis,
 } from "../../../shared/dictionary-corpus.js";
 import type { WordDetail } from "./dictionary.js";
+import { verbHeading } from "./dictionary-verbs.js";
 
 export type Token = {
   id?: number;
@@ -39,6 +40,7 @@ export type Family = {
   forms: Map<string, Form>;
   sources?: string[];
   primary: string;
+  heading?: Pick<Form, "word" | "headword" | "gloss">;
   refs: string[];
   occurrences: { ref: string; meaning_en: string; word: string }[];
   analyses: Map<string, CorpusAnalysis>;
@@ -60,24 +62,6 @@ const markedKey = (s: string) =>
   s.normalize("NFC").replace(/(?<!ى)ٰ/gu, "ا")
     .split("ّ").map(dictionaryKey).join("ّ").replace(/^(.)ّ/u, "$1");
 
-// Some corpus lemmas are themselves conjugated or incomplete. Accept the
-// written فعّل and تفعّل patterns only when the form and root corroborate
-// them. Never construct a replacement spelling from the root.
-function doubledVerb(group: Family, name: string) {
-  if (group.pos !== "V" || !group.analyses.size) return false;
-  const match = /^(ت?)([ء-ي]{2})ّ([ء-ي])$/u.exec(name);
-  if (!match) return false;
-  const form = match[1] ? "(V)" : "(II)";
-  const letters = foldHamzah(match[2] + match[3]);
-  for (const analysis of group.analyses.values()) {
-    const root = analysis.root?.replaceAll(" ", "");
-    if (!root || !analysis.grammar.includes(form)) return false;
-    if (letters !== root && !(letters.endsWith("ى") && letters === root.replace(/[وي]$/, "ى")))
-      return false;
-  }
-  return true;
-}
-
 // Keep ambiguous names unresolved regardless of the order of corpus rows.
 function recordName(map: Map<string, Family | null>, name: string, family: Family | null) {
   const previous = map.get(name);
@@ -91,9 +75,14 @@ export function createFamilies() {
   const vocalized = new Map<string, Family | null>();
   const names = new Map<string, Family | null>();
   const marked = new Map<string, Family | null>();
+  const citations = new Map<string, Family | null>();
+  const verbs = new Map<string, Family[]>();
+  const verbGroups: Family[] = [];
 
   function markedFamily(query: string) {
     if (!query.includes("ّ")) return;
+    const exact = citations.get(clean(query));
+    if (exact) return exact;
     const name = markedKey(query);
     return marked.get(marked.has(name) ? name : foldHamzah(name));
   }
@@ -107,6 +96,7 @@ export function createFamilies() {
     let group = groups.get(id);
     if (!group) {
       const part = describeGrammar(pos, "").part;
+      const heading = pos === "V" && verbHeading(lemma, t.root);
       group = {
         lemma,
         pos,
@@ -115,6 +105,7 @@ export function createFamilies() {
         path: "",
         forms: new Map(),
         primary: word,
+        heading: heading ? { ...heading, word: markedKey(heading.headword) } : undefined,
         refs: [],
         occurrences: [],
         analyses: new Map(),
@@ -178,7 +169,18 @@ export function createFamilies() {
       recordName(owners, name, owner);
     }
     for (const [text, group] of vocalized) reserve(text, group);
-    for (const group of groups.values()) reserve(group.lemma, group);
+    for (const group of groups.values()) {
+      reserve(group.lemma, group);
+      if (!group.heading) continue;
+      const { headword, word } = group.heading;
+      reserve(headword, group);
+      recordName(citations, clean(headword), group);
+      for (const key of [foldHamzah(word), foldHamzah(dictionaryKey(word))]) {
+        const list = verbs.get(key) ?? [];
+        list.push(group);
+        verbs.set(key, list);
+      }
+    }
     for (const group of groups.values()) {
       const spelling = dictionaryKey(group.lemma);
       const expanded = dictionaryKey(group.lemma.replaceAll("ٰ", "ا"));
@@ -192,13 +194,14 @@ export function createFamilies() {
       );
       group.primary = ordered[0].word;
       group.forms = new Map(ordered.map((f) => [f.word, f]));
-      const name = markedKey(group.lemma);
-      if (owners.get(name) === group && doubledVerb(group, name)) {
+      const name = group.heading?.word;
+      if (name) verbGroups.push(group);
+      if (name && owners.get(name) === group) {
         marked.set(name, group);
         const folded = foldHamzah(name);
         if (!owners.has(folded)) recordName(marked, folded, group);
         // Keep primary as the real import key for definitions and edits.
-        if (rank(group.primary) === 2) group.path = dictionaryPath(name);
+        if (group.primary !== dictionaryKey(name)) group.path = dictionaryPath(name);
       }
       for (const name of new Set([spelling, expanded]))
         if (name && !byWord.has(name)) recordName(names, name, group);
@@ -254,7 +257,10 @@ export function createFamilies() {
     );
     if (group) byId.set(t.id, group);
   }
-  return { add, finish, byWord, byId, names, markedFamily, choose, linkExisting };
+  function verbMatches(query: string) {
+    return verbs.get(foldHamzah(markedKey(query)));
+  }
+  return { add, finish, byWord, byId, names, markedFamily, verbMatches, verbGroups, choose, linkExisting };
 }
 
 // Remove duplicate passages only within the same section. Two quotations
