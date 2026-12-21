@@ -246,7 +246,7 @@ export function createFamilies() {
     if (slug) return choices.find((g) => g.slug === slug && g.primary === word);
     if (dictionaryHeadword(dictionaryKey(query)) !== dictionaryKey(query))
       return choices.find((g) => g.pos === "V") || choices[0];
-    const match = vocalized.get(clean(query)) ?? markedFamily(query);
+    const match = vocalized.get(clean(query)) ?? markedFamily(query) ?? unmarkedVerb(query);
     return match && choices.includes(match) ? match : choices[0];
   }
   function linkExisting(t: Token) {
@@ -260,7 +260,16 @@ export function createFamilies() {
   function verbMatches(query: string) {
     return verbs.get(foldHamzah(markedKey(query)));
   }
-  return { add, finish, byWord, byId, names, markedFamily, verbMatches, verbGroups, choose, linkExisting };
+  // A direct link may omit the shadda, e.g. تدبر. Only fill a gap when
+  // there is exactly one verb and no corpus spelling or lemma owns the key.
+  function unmarkedVerb(query: string) {
+    if (query.includes("ّ")) return;
+    const term = dictionaryKey(query);
+    if (byWord.has(term) || names.has(term)) return;
+    const matches = verbs.get(foldHamzah(term));
+    return matches?.length === 1 ? matches[0] : undefined;
+  }
+  return { add, finish, byWord, byId, names, markedFamily, unmarkedVerb, verbMatches, verbGroups, choose, linkExisting };
 }
 
 // Remove duplicate passages only within the same section. Two quotations

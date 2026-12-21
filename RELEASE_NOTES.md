@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-### Quran Dictionary verb headings and lookups
+### Direct Quran Dictionary links without shadda
 
-- [كبّر](/quran/dictionary/كبّر) now shows كَبَّرَ and “to magnify” on the word page, in the browser title and in the lookup dialog. [ظلّل](/quran/dictionary/ظلّل) shows ظَلَّلَ and “to shade”. Search, suggestions and MCP use the same headings. The alphabetical index, verse examples and individual forms retain the Quran spellings and their translations. Editing a heading leaves the source form intact.
-- Added 390 verb headings with short editorial English glosses, matched by the Quranic Arabic Corpus lemma, root and part of speech. These entries cover 3,036 word positions. Another 166 entries now redirect from inflected spellings to canonical paths. Shared spellings keep separate readings and existing links continue to work. Refreshed the dictionary cache version. The Quran text and corpus tables are unchanged.
-- Verified all 390 entries against their previous forms and āyāt, all 166 redirects and canonical titles, and coverage of all 77,429 numbered corpus positions across 5,244 pages. Inspected the desktop page and mobile lookup from 74:3 in Chrome. Checked Arabic and English searches, MCP and isolated inline edits. Both TypeScript checks, 46 unit tests and 41 Chrome tests passed.
+- Direct links such as [تدبر](/quran/dictionary/تدبر) now open [تدبّر](/quran/dictionary/تدبّر) when a single verb matches and the unmarked spelling is available. Existing spellings and ambiguous lemmas keep their previous behavior. Search, linked āyāt and word lookups use the same reading. Updated the dictionary cache version.
+- Checked all 94 additional redirects, canonical titles, first search results and āyah lists. Verified all 77,429 numbered Quran positions and the existing spelling conflicts. Both TypeScript checks, 46 unit tests and six focused Chrome tests passed. The browser tests wait for the reader to accept typing before searching.
 
 ### Quran Dictionary verb URLs with shadda
 
@@ -632,6 +631,14 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-20 · Quran Dictionary (`49590ba372de`)
+
+### Quran Dictionary verb headings and lookups
+
+- [كبّر](/quran/dictionary/كبّر) now shows كَبَّرَ and “to magnify” on the word page, in the browser title and in the lookup dialog. [ظلّل](/quran/dictionary/ظلّل) shows ظَلَّلَ and “to shade”. Search, suggestions and MCP use the same headings. The alphabetical index, verse examples and individual forms retain the Quran spellings and their translations. Editing a heading leaves the source form intact.
+- Added 390 verb headings with short editorial English glosses, matched by the Quranic Arabic Corpus lemma, root and part of speech. These entries cover 3,036 word positions. Another 166 entries now redirect from inflected spellings to canonical paths. Shared spellings keep separate readings and existing links continue to work. Refreshed the dictionary cache version. The Quran text and corpus tables are unchanged.
+- Verified all 390 entries against their previous forms and āyāt, all 166 redirects and canonical titles, and coverage of all 77,429 numbered corpus positions across 5,244 pages. Inspected the desktop page and mobile lookup from 74:3 in Chrome. Checked Arabic and English searches, MCP and isolated inline edits. Both TypeScript checks, 46 unit tests and 41 Chrome tests passed. Verified the public title, search result, four highlighted āyāt and mobile dialog for كبّر, the redirects from فكبر and مكنا, and both running service revisions.
 
 ## 2026-12-20 · Quran Dictionary (`4180aedd67f6`)
 

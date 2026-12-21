@@ -198,6 +198,8 @@ test("a missing verb citation form can keep its shadda without taking a noun's U
   const incomplete = add("مكنا", "مَكَّ", "م ك ن");
   const magnified = add("فكبر", "كَبِّرْ", "ك ب ر", "V IMPV (II)");
   const loved = add("يحب", "أَحْبَبْ", "ح ب ب", "V IMPF (IV)");
+  const pondered = add("يتدبرون", "يَتَدَبَّرُ", "د ب ر", "V IMPF (V)");
+  add("يتدبرون", "دَبْر", "د ب ر", "N");
   const unmatched = add("فعّلنا", "فَعَّلْ", "ف ع ل");
   const taught = add("علم", "عَلَّمَ", "ع ل م");
   add("علام", "عَلَّٰم", "ع ل م", "N");
@@ -207,6 +209,9 @@ test("a missing verb citation form can keep its shadda without taking a noun's U
   assert.ok(validDictionaryEditId(dictionaryEditId(shaded.path)));
   assert.equal(families.markedFamily("ظَلَّلَ"), shaded);
   assert.equal(families.markedFamily("ظُلَل"), undefined);
+  assert.equal(families.unmarkedVerb("ظلل"), undefined);
+  assert.equal(families.unmarkedVerb("تدبر"), pondered);
+  assert.equal(families.choose("يتدبرون", "تدبر"), pondered);
   assert.equal(families.choose("ظلل", "ظُلَل"), canopy);
   assert.equal(canopy.path, dictionaryPath("ظلة"));
   assert.equal(families.markedFamily("ايّد"), supported);

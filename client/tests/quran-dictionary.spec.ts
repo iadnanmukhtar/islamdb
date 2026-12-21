@@ -529,7 +529,7 @@ test("ظلّل keeps the verb's shadda from search and the āyah through its can
   const canonical = path("ظلّل");
   for (const [alias, target] of [
     ["وظللنا", "ظلّل"], ["ظَلَّلَ", "ظلّل"], ["ظُلَل", "ظلة"], ["ظلل", "ظلة"],
-    ["فكبر", "كبّر"], ["ففهمناها", "فهّم"],
+    ["فكبر", "كبّر"], ["ففهمناها", "فهّم"], ["تدبر", "تدبّر"],
   ]) {
     const res = await request.get(path(alias), { maxRedirects: 0 });
     expect(res.status()).toBe(301);
@@ -545,6 +545,7 @@ test("ظلّل keeps the verb's shadda from search and the āyah through its can
   await expect(link).toHaveAttribute("href", canonical);
   await expect(page.locator("#lookup-verses article mark")).toHaveCount(2);
   await page.goto(canonical);
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", baseURL + canonical);
   await expect(page).toHaveTitle("ظَلَّلَ — to shade | Quran Dictionary · Quran Unlocked");
   await expect(page.locator("#dictionary-corpus")).toContainText("Form II");

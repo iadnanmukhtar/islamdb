@@ -271,7 +271,8 @@ async function entries() {
   // Both dictionary and global results should put the marked sense first
   // without disturbing the tab order or the alphabetical index.
   const choicesFor = (query: string) => {
-    const preferred = families.markedFamily(query.slice(0, 100));
+    const input = query.slice(0, 100);
+    const preferred = families.markedFamily(input) ?? families.unmarkedVerb(input);
     return (item: Entry) => {
       const list = choices(item, families, edits, true);
       if (preferred && list.length > 1 && preferred.primary === item.word)
@@ -286,15 +287,16 @@ async function entries() {
     families,
     folded,
     resolve: (query: string) => {
-      const marked = families.markedFamily(query.slice(0, 100));
+      const input = query.slice(0, 100);
+      const marked = families.markedFamily(input);
       if (marked) return words.get(marked.primary);
-      const term = dictionaryLookupKey(query.slice(0, 100));
+      const term = dictionaryLookupKey(input);
       const variants = folded.get(foldHamzah(term));
       // Never choose a homograph by database order when hamzah was omitted.
-      return (
-        resolve(words, query, variants) ??
-        (!variants ? words.get(families.names.get(term)?.primary || "") : undefined)
-      );
+      const entry = resolve(words, input, variants);
+      if (entry || variants) return entry;
+      const alias = families.names.get(term) ?? families.unmarkedVerb(input);
+      return alias && words.get(alias.primary);
     },
     choices: (item: Entry) => choices(item, families, edits, false),
     choicesFor,
