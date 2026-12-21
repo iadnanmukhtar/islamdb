@@ -98,12 +98,12 @@ const navigate: RequestHandler = async (req, res, next) => {
     } else if (book) {
       target = `/quran/${encodeURIComponent(book)}/quran:${ref}`;
     }
-    if (req.query.destination === 'passage' && !['mushaf', 'memorize', 'translations'].includes(String(req.query.mode))) {
+    // Tafsir addresses ayat directly. Only Study uses the H2 number in the path.
+    if (req.query.destination === 'passage' && !['mushaf', 'memorize', 'translations', 'tafsir'].includes(String(req.query.mode))) {
       const section = await sectionForAyah(Number(match[1]), Number(match[2]));
       if (!section || !Number.isInteger(Number(section)) || Number(section) < 1)
         return res.status(404).send('Quran passage unavailable');
-      const prefix = req.query.mode === 'tafsir' && book ? `/quran/tafsir/${encodeURIComponent(book)}`
-        : book ? `/quran/${encodeURIComponent(book)}` : '/quran';
+      const prefix = book ? `/quran/${encodeURIComponent(book)}` : '/quran';
       target = `${prefix}/${Number(match[1])}/${Number(section)}`;
     }
     if (req.query.ayat !== undefined && !['mushaf', 'memorize'].includes(String(req.query.mode))) target += '?ayat';

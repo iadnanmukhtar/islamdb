@@ -11,7 +11,7 @@ import { initializeDomain } from "../study/studyGateway.js";
 import { chapterRedirectId, headingPath } from "../hadith/hadithNavigation.js";
 import { canonicalVirtualReport } from "../hadith/virtualReport.js";
 import { authoredIntroduction } from "../search/sources.js";
-import { bookPath } from "../../../shared/book-path.js";
+import { bookPath, standaloneHistoryAlias } from "../../../shared/book-path.js";
 
 type Work = Record<string, any>;
 const blockSize = 25000;
@@ -68,7 +68,11 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
       ...await bookUrls(books)];
   }
   if (key === "articles") return (await communitySitemap.entries()).map(entry => entry.path);
-  if (key === "history") return [...(await historyPageUrls()).values()];
+  if (key === "history") {
+    const pages = await historyPageUrls();
+    const passages = [...pages.keys()].filter(ref => ref.startsWith("/" + standaloneHistoryAlias + ":"));
+    return [...pages.values(), ...passages];
+  }
   const tafsir = tafsirModule;
   if (key === "2") {
     const [verses, sections, pages] = await Promise.all([
@@ -112,7 +116,7 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
 export const sitemapRoutes = Router();
 sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
-  const version = /^(?:history|updates)$/.test(key) ? "history-pages-" + settings.search.itemsPerPage
+  const version = /^(?:history|updates)$/.test(key) ? "history-passages-v1-" + settings.search.itemsPerPage
     : key === "1" ? "public-pages-v3"
     : /^(?:2$|tafsir-|sharh-)/.test(key) ? "introduction-articles-v1"
     : /^(?:index$|sections-|records-|virtual-)/.test(key) ? "readable-entries-v2" : undefined;

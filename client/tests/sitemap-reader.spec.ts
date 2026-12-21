@@ -86,30 +86,34 @@ test("virtual report navigation skips empty aliases and repeated numbers in both
   }
 });
 
-test("history and Sirah permalinks focus their passage but identify the containing page", async ({ request, baseURL, page }) => {
+test("History passages and grouped Sirah readings use their own sitemap destinations", async ({ request, baseURL, page }) => {
   const history = await request.get("/sitemap-history.txt");
   expect(history.status()).toBe(200);
   const paths = (await history.text()).trim().split("\n");
   expect(new Set(paths).size).toBe(paths.length);
-  expect(paths.some(path => /\/(history|ibnhisham|yqsirah):/.test(path))).toBe(false);
+  expect(paths.some(path => /\/(ibnhisham|yqsirah):/.test(path))).toBe(false);
   const updates = await request.get("/sitemap-updates.xml");
-  expect(await updates.text()).not.toMatch(/\/(history|ibnhisham|yqsirah):/);
+  expect(updates.status()).toBe(200);
+  expect(await updates.text()).not.toMatch(/\/(ibnhisham|yqsirah):/);
   for (const [ref, section] of [
-    ["history:5763", "/history/5/404"], ["history:5757", "/history/5/403"],
+    ["history:2174", "/history/4/1?o=50"], ["history:5763", "/history/5/404"], ["history:5757", "/history/5/403"],
     ["history:466", "/history/2/1?o=50"], ["history:734", "/history/2?passage=734"],
     ["ibnhisham:1", "/ibnhisham/1/1"], ["ibnhisham:275", "/ibnhisham/10"],
     ["ibnhisham:397", "/ibnhisham/19?o=50"], ["yqsirah:1", "/yqsirah/1/1"],
   ]) {
+    const canonical = ref.startsWith("history:") ? "/" + ref : section;
     expect(paths).toContain(baseURL + section);
+    expect(paths).toContain(baseURL + canonical);
     const response = await request.get("/" + ref, {maxRedirects: 0});
     expect(response.status(), ref).toBe(200);
     const html = await response.text();
-    expect(html, ref).toContain('rel="canonical" href="' + baseURL + section + '"');
-    expect(html, ref).toContain('property="og:url" content="' + baseURL + section + '"');
+    expect(html, ref).toContain('rel="canonical" href="' + baseURL + canonical + '"');
+    expect(html, ref).toContain('property="og:url" content="' + baseURL + canonical + '"');
     expect(html, ref).toContain('id="' + ref.split(":")[1] + '"');
   }
   await page.goto("/history:734");
   await expect(page.locator('article[id="734"]')).toBeInViewport();
   await expect(page).toHaveURL(baseURL + "/history:734");
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/history/2?passage=734");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/history:734");
+  await expect(page.locator('.chapter-breadcrumbs [lang="en"] a').last()).toHaveAttribute("href", "/history/2?passage=734#734");
 });

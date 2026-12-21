@@ -1,7 +1,8 @@
 import { AyahTabs } from "./ayah-tabs";
 import { NotFound } from "../../shared/not-found";
+import { OrganizePassages } from "../admin/organize-passages";
 import { ActionMenu } from "../admin/action-menu";
-import { readerResource, segmentLoader } from "../admin/reader-refresh";
+import { onReaderRefresh } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
 import { RecordAction } from "../admin/record-action";
 import { ContentEditor } from "../admin/content-editor";
@@ -15,8 +16,9 @@ import { verseField, ArabicVerse, verseEnding } from "./quran-verse-words";
 import type { OpenAyahDialog } from "./ayah-dialog";
 import { AyahMarker } from "./ayah-marker";
 import { revealRecitedAyah } from "./recited-ayah-scroll";
-import { QuranAudioControls, useQuranAudio } from "./quran-study-audio";
+import { QuranAudioControls, recitationRange, useQuranAudio } from "./quran-study-audio";
 import {
+  batch,
   createEffect,
   createMemo,
   createResource,
@@ -26,6 +28,7 @@ import {
   onMount,
   Show,
 } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { useLocation } from "@solidjs/router";
 import { consumeStudyHeroTarget, studyHeroLinkHandler, useStudyHeroNavigation } from "./study-hero-navigation";
 
@@ -44,7 +47,6 @@ import {
 } from "../hadith/language-columns";
 import { devicePreferences } from "../settings/preferences";
 import { AyahDialog } from "./ayah-study";
-import { QuranShare } from "./quran-share";
 import { digits, BasmalahTranslation, QuranBasmalah, QuranSurahHeading } from "./quran-surah-heading";
 import {
   ayahNumber,
@@ -82,13 +84,10 @@ function StudyPassage(p: {
       : d.address.surah + ":" + d.address.start,
   );
   const audio = useQuranAudio();
-  const player = (h: Row, placement: "desktop" | "phone") => (
-    <QuranAudioControls
-      from={d.address.surah + ":" + Math.max(1, ayahNumber(h.start))}
-      to={h.end}
-      placement={placement}
-    />
-  );
+  const player = (h: Row, placement: "desktop" | "phone") => {
+    const range = recitationRange(h.start, h.end);
+    return range && <QuranAudioControls {...range} placement={placement}/>;
+  };
   const active = (n: number) =>
     selected().length && n >= selected()[0] && n <= selected().at(-1)!;
   function choose(ref: string) {
@@ -154,6 +153,7 @@ function StudyPassage(p: {
   );
   const first = focusRows[0];
   const last = focusRows.at(-1);
+  const selection = first && last && audio.selection(first.num, last.num);
   const range = focusRows.length > 1 ? verseRange(first.num, last!.num) : undefined;
   const translationLabel = (from: number, to: number, firstEntry: boolean) =>
     (firstEntry ? d.address.surah + ":" : "") + from + (to > from ? "–" + to : "");
@@ -164,6 +164,7 @@ function StudyPassage(p: {
     <section class="quran-study-passage" data-passage-url={d.path}>
       <Show when={p.showSurah}>
         <ActionMenu label="Surah actions" edge>
+        <OrganizePassages page={d}/>
         <ContentEditor kind="heading" id={d.chapter.id} label="surah"/>
         <ContentEditor kind="book" id={d.book.id} label="translation book"/>
         </ActionMenu>
@@ -218,11 +219,11 @@ function StudyPassage(p: {
           <ReadingActions book={{ alias: "quran", type: "quran" }} quranTranslation={p.alias}
             item={first} ayahHero={{
               range,
-              play: () => audio.start(first.num, last!.num),
+              play: selection?.play,
               study: () => <AyahDialog refNum={first.num} studyPage={d}
                 references={(range ? focusRows : d.source).map(row => row.num)} separateTriggers hero/>,
             }}/>
-          <AyahTabs verses={focusRows} stop={range ? undefined : audio.stop}
+          <AyahTabs verses={focusRows} stop={range ? undefined : selection?.stop}
             work={p.alias} versePrefix={d.prefix}/>
         </AyahHero>
       </Show>
@@ -233,11 +234,7 @@ function StudyPassage(p: {
           headingHref={sectionHref(d, d.parent)}
           contextOnly
           adminActions={<Show when={Number(d.parent.level) === 2 && !d.parent.quran_subdivision}>
-          <ContentEditor kind="heading" id={d.parent.id} action="toc.passageRange" actionLabel="Change passage range" icon="signpost-split"/>
-          <ContentEditor kind="heading" id={d.parent.id} action="toc.sectionAdd" actionLabel="Add passage" icon="plus"/>
-          <ContentEditor kind="heading" id={d.parent.id} action="toc.subsectionAdd" actionLabel="Add subsection" icon="list-nested"/>
-          <Show when={Number(d.parent.h2)>1}><RecordAction kind="heading" id={d.parent.id} op="toc.sectionDemote" label="Demote passage" icon="chevron-down"/></Show>
-          <RecordAction kind="heading" id={d.parent.id} op="toc.sectionDelete" label="Delete passage heading" icon="trash"/>
+          <OrganizePassages page={d} heading={d.parent}/>
           <RecordAction kind="heading" id={d.parent.id} op="toc.surahReindex" label="Reindex surah" icon="arrow-repeat"/>
           </Show>}
         />
@@ -277,7 +274,7 @@ function StudyPassage(p: {
       </div>
       <For each={d.groups}>
         {(h, i) => {
-          const verses = d.source.filter((v) => inHeading(h, v));
+          const verses = createMemo(() => d.source.filter((v) => inHeading(h, v)));
           const entries = () => d.translations.filter(
             t =>
               Math.max(t.ayahFrom, ayahNumber(d.heading.start)) >=
@@ -291,18 +288,17 @@ function StudyPassage(p: {
             >
               <header>
                 <Show when={h.level === 3}>
-                  <h4>{h.title_en || h.title} <ActionMenu label="Subsection actions"><ContentEditor kind="heading" id={h.id} label="subsection"/>
-                  <ContentEditor kind="heading" id={h.id} action="toc.subsectionRange" actionLabel="Change subsection range" icon="signpost-split"/>
-                  <RecordAction kind="heading" id={h.id} op="toc.subsectionPromote" label="Promote subsection" icon="chevron-up"/>
-                  <RecordAction kind="heading" id={h.id} op="toc.subsectionMerge" label="Merge with next subsection" icon="intersect"/>
-                  <RecordAction kind="heading" id={h.id} op="toc.subsectionDelete" label="Delete subsection" icon="trash"/></ActionMenu></h4>
+                  <h4>{h.title_en || h.title} <ActionMenu label="Subsection actions">
+                    <OrganizePassages page={d} heading={h}/>
+                    <ContentEditor kind="heading" id={h.id} label="subsection"/>
+                  </ActionMenu></h4>
                 </Show>
                 <Show when={i() > 0}>{player(h, "desktop")}</Show>
               </header>
               <div class="ui-reading-columns quran-study-columns">
                 <Show when={only() !== "ar"}>
                   <div class="quran-study-translation" dir="auto">
-                    <BasmalahTranslation reference={verses[0]?.num} alias={p.alias} />
+                    <BasmalahTranslation reference={verses()[0]?.num} alias={p.alias} />
                     <For each={entries()}>
                       {(t, i) => {
                         const n = Math.max(t.ayahFrom, ayahNumber(h.start)),
@@ -363,8 +359,8 @@ function StudyPassage(p: {
                 {player(h, "phone")}
                 <Show when={only() !== "en"}>
                   <div class="quran-study-arabic" dir="rtl" lang="ar">
-                    <QuranBasmalah reference={verses[0]?.num} />
-                    <For each={verses}>
+                    <QuranBasmalah reference={verses()[0]?.num} />
+                    <For each={verses()}>
                       {(v) => (
                         <>
                           <span
@@ -422,32 +418,31 @@ function StudyPassage(p: {
         book={{ alias: "quran", type: "quran" }}
         item={d.heading}
         headingUrl={sectionHref(d, d.heading)}
+        quranTranslation={p.alias}
         quranPassage={{
           reference: verseRange(d.heading.start, d.heading.end),
           firstAyahId: d.source[0]?.id,
         }}
-        renderPassage={(toolbar) => (
-          <footer class="quran-study-tools">
-            {toolbar()}
-            <QuranShare
-              label="Share this Quran passage"
-              reference={verseRange(d.heading.start, d.heading.end)}
-              alias={p.alias}
-            />
-          </footer>
-        )}
+        renderPassage={(toolbar) => <footer class="quran-study-tools">{toolbar()}</footer>}
       />
     </section>
   );
 }
 
+// A passage owns selection, dialog and audio state for its original ranges.
+// Only retain that state across refreshes that leave its structure intact.
+function samePassage(a: StudyPage, b: StudyPage) {
+  const same = (x: Row, y: Row) => x.id === y.id && x.start === y.start && x.end === y.end;
+  return same(a.parent, b.parent) && same(a.heading, b.heading) &&
+    a.groups.length === b.groups.length && a.groups.every((h, i) => same(h, b.groups[i]));
+}
+
 function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
-  const loadSegment=segmentLoader((url:string)=>loadStudy(url,p.alias));
   useQuranReadingKeys();
   const audio = useQuranAudio();
   onCleanup(audio.stop);
-  const [pages, setPages] = createSignal([p.initial]),
-    [current, setCurrent] = createSignal(p.initial);
+  const [pages, setPages] = createStore([p.initial]);
+  const [current, setCurrent] = createSignal(pages[0]);
   const [activeId, setActiveId] = createSignal(
     Number(p.initial.focusHeading.id),
   );
@@ -557,19 +552,64 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
   function locationSearch() {
     return p.initial.path === current().path ? query : "";
   }
+  // A split or merge can change the next link at a surah boundary. Refresh
+  // the initial and appended passages together, retaining only the contiguous
+  // run around the reader's current page. Never prepend missing passages.
+  let generation = 0, refreshing = false;
+  onReaderRefresh(async () => {
+    const ticket = ++generation;
+    refreshing = true;
+    setBusy(false);
+    try {
+      const results = await Promise.allSettled(pages.map(page => loadStudy(page.path, p.alias)));
+      if (disposed || ticket !== generation) return;
+      const active = pages.indexOf(current());
+      const selected = results[active];
+      if (selected.status === "rejected") throw selected.reason;
+      const fresh = results.map(result => result.status === "fulfilled" ? result.value : undefined);
+      const connected = (i: number) => !!fresh[i + 1] && fresh[i]?.nextUrl === fresh[i + 1]!.path;
+      let first = active, last = active;
+      while (first > 0 && connected(first - 1)) first--;
+      while (connected(last)) last++;
+      const passageTop = (i: number) => main.querySelectorAll<HTMLElement>("[data-passage-url]")[i]?.getBoundingClientRect().top;
+      const top = active > 0 ? passageTop(active) : undefined;
+      const hasRecording = () => pages.some(page => page.groups.some(h => audio.matches(h.start, h.end)));
+      const playingGroup = audio.scope() && hasRecording();
+      batch(() => {
+        const run = fresh.slice(first, last + 1).map((next, offset) => {
+          const i = first + offset;
+          if (!samePassage(pages[i], next!)) return next!;
+          setPages(i, reconcile(next!, { merge: true }));
+          return pages[i];
+        });
+        setPages(run);
+        // Also cancel an in-flight recording for a range that no longer exists.
+        if (playingGroup && !hasRecording()) audio.stop();
+        const page = pages[active - first];
+        const replaced = page !== current();
+        setCurrent(page);
+        if (replaced || !headings().some(h => Number(h.id) === activeId())) setActiveId(Number(page.focusHeading.id));
+        if (replaced || !page.source.some(row => row.num === visibleAyah())) setVisibleAyah(undefined);
+        setFailure(false);
+      });
+      if (top != null) window.scrollBy({ top: (passageTop(active - first) ?? top) - top, behavior: "instant" });
+    } finally {
+      if (generation === ticket) refreshing = false;
+    }
+  });
   async function extend() {
-    const url = pages().at(-1)?.nextUrl;
-    if (!url || busy() || pages().some((page) => page.path === url)) return;
+    const url = pages.at(-1)?.nextUrl, ticket = generation;
+    if (!url || refreshing || busy() || pages.some((page) => page.path === url)) return;
     setBusy(true);
     setFailure(false);
     try {
-      const page = await loadSegment(url);
-      if (disposed) return;
-      setPages((pages) => [...pages, page]);
+      const page = await loadStudy(url, p.alias);
+      if (disposed || generation !== ticket || pages.at(-1)?.nextUrl !== url) return;
+      setPages(pages.length, page);
     } catch {
-      if (!disposed) setFailure(true);
+      if (!disposed && generation === ticket) setFailure(true);
     } finally {
-      if (!disposed) setBusy(false);
+      if (!disposed && generation === ticket) setBusy(false);
     }
   }
   onMount(() => {
@@ -594,7 +634,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
           (el) => el.getBoundingClientRect().top <= innerHeight * 0.35,
         ),
       );
-      const page = pages()[index];
+      const page = pages[index];
       if (!page) return;
       if (page !== current()) {
         setCurrent(page);
@@ -690,14 +730,14 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
             headingsBar={bar()}
             passage={current().path}
           />
-          <For each={pages()}>
+          <For each={pages}>
             {(page, i) => (
               <StudyPassage
                 page={page}
                 openAyah={openAyah}
                 alias={p.alias}
                 showSurah={
-                  !i() || pages()[i() - 1].address.surah !== page.address.surah
+                  !i() || pages[i() - 1].address.surah !== page.address.surah
                 }
               />
             )}
@@ -745,7 +785,7 @@ export function QuranStudyPage() {
   });
   const catalog = "/pages/quran/translations?limit=100";
   const [books] = createResource(() => load(catalog).catch(() => undefined));
-  const [result, { refetch }] = readerResource(
+  const [result, { refetch }] = createResource(
     () =>
       [loc.pathname, studyAddress(loc.pathname)?.work || preferred()] as const,
     async ([path, alias]) => {

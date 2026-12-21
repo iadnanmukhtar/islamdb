@@ -1,0 +1,58 @@
+.content-editor-modal.passage-organizer[open] {
+  & .split.list-split { grid-template-columns: minmax(0, 41%) minmax(0, 1fr); }
+  & .list-preview .tools { justify-content: space-between; }
+  & .list-preview .search { max-width: 210px; }
+  & .list-preview .entry { font-size: var(--ux-secondary-size); }
+  & .list-preview .entry:disabled { opacity: .65; }
+  & .list-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    padding: 16px var(--inset);
+    gap: 12px;
+  }
+  & .list-panel .edithead { font-size: inherit; }
+  & .list-source {
+    --line-inset: 12px;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--admin-wash) 20%, var(--bs-body-bg));
+    border: var(--rule);
+    border-radius: 6px;
+    text-align: left;
+  }
+  & .list-source:focus-within { border-color: color-mix(in srgb, var(--admin-ink) 50%, var(--bs-border-color)); }
+  & .list-source .cm-editor { height: 100%; outline: none; }
+  & .list-source .cm-scroller {
+    font: 16px/1.75 var(--bs-body-font-family);
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  & .list-source .cm-content { padding: 10px 0; caret-color: currentColor; }
+  & .list-source .cm-line { padding: 0 var(--line-inset); }
+  & .list-source .outline-section { font-weight: 600; }
+  & .list-source .outline-section:not(:first-child) { padding-top: 10px; }
+  & .list-source .outline-passage { padding-inline-start: calc(var(--line-inset) + 1.5em); text-indent: -.5em; }
+  & .list-source .outline-start { font-weight: 600; color: var(--admin-ink); }
+  & .list-source .cm-activeLine { background: var(--admin-wash); }
+  @media (max-width: 799px) {
+    & .split.list-split { grid-template-columns: 100%; grid-template-rows: minmax(0, 29%) minmax(0, 1fr); min-height: 0; }
+    & .tree.list-preview { border-bottom: var(--rule); }
+    & .list-preview .tools { padding-block: 6px; flex-wrap: nowrap; }
+    & .list-preview .search { flex-basis: 0; }
+    & .list-preview .entry { padding-block: 6px; min-height: 36px; }
+    & .list-panel { padding-block: 8px; gap: 7px; }
+    & .list-source { --line-inset: 6px; }
+  }
+  @media (max-height: 625px) {
+    & .list-panel .sub { display: none; }
+    & .list-panel { gap: 4px; }
+    & .split.list-split { min-height: 0; }
+  }
+  @media (max-width: 799px) and (max-height: 625px) {
+    & .split.list-split { grid-template-rows: 0 minmax(0, 1fr); }
+    & .list-preview { visibility: hidden; }
+  }
+}

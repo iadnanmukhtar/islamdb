@@ -17,6 +17,13 @@ import { devicePreferences } from "../settings/preferences";
 import { QuranIconPicker } from "./quran-icon-picker";
 
 type Clip = { verseKey: string; url: string; startMs: number; endMs: number };
+
+// Study includes the invocation. Recordings start at the first numbered ayah.
+export function recitationRange(from: string, to: string) {
+  if (to === "1:0") return;
+  return { from: from === "1:0" ? "1:1" : from, to };
+}
+
 const speeds = [1, 1.25, 1.5, 2, 2.5, 3];
 function createPlayback() {
   const [scope, setScope] = createSignal("");
@@ -196,6 +203,14 @@ function createPlayback() {
     error,
     start,
     stop,
+    selection(from: string, to = from) {
+      const range = recitationRange(from, to);
+      if (range) return { play: () => start(range.from, range.to), stop };
+    },
+    matches(from: string, to: string) {
+      const range = recitationRange(from, to);
+      return !!range && scope() === range.from + "-" + range.to;
+    },
     toggle,
     cycleSpeed,
     changeReciter,
@@ -271,7 +286,7 @@ export function QuranAudioControls(p: {
   onMount(a.loadReciters);
   const active = () => p.containsAyah
     ? p.containsAyah(a.currentRef() || a.scope().split("-")[0])
-    : a.scope() === p.from + "-" + p.to;
+    : a.matches(p.from, p.to);
   function playMushaf(from: string) {
     const surah = Number(from.split(":")[0]);
     return a.start(from, undefined, surah < 114 ? () => void playMushaf((surah + 1) + ":1") : undefined);

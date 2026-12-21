@@ -4,7 +4,7 @@ Enter from the [book contents](../hadith-book-contents/README.md), from a number
 
 - In a chapter, scroll to continue in either direction or use the dock to change pages. Long sections retain their page size and reading order.
 - History and Sirah can place records directly under chapters as well as sections. [Ibn Hisham chapter 10](http://127.0.0.1:3006/ibnhisham/10) starts at 275 before section 1 begins at 276. Islamic History places 767 between numbered sections 17 and 18 of chapter 2.
-- Open a Hadith info link to inspect its source evidence. Open a History or Sirah [passage permalink](components/passage-permalink.md) to read the cited item among its neighbors.
+- Open a Hadith info link to inspect its source evidence. An Islamic History [passage permalink](components/passage-permalink.md) shows the cited item alone. Its final breadcrumb opens the surrounding text. Sirah references open within the chapter reader.
 - Read [source notes, virtual notes and historical quotations](components/source-notes-and-quotations.md) in their passage context.
 - In YQ Sirah, open an episode from its source citation or the [video previews](components/video-previews.md) following the passage.
 - The [print dialog](components/book-print.md) can print the current page or a selected range in reading order.
@@ -13,7 +13,7 @@ Enter from the [book contents](../hadith-book-contents/README.md), from a number
 
 ## Functional QA decision
 
-Functional QA accepted local build `C2NNsXgV` at 390px and 1440px. The reference for the numbered History and Sirah interaction is the owner's decision to open the chapter stream. Live and earlier local numbered Hadith and Sirah templates were also opened in Chrome at both widths to verify record identities.
+Functional QA accepted local build `C2NNsXgV` at 390px and 1440px. The following results describe that earlier build, before Islamic History gained individual passage pages. Live and earlier local numbered Hadith and Sirah templates were also opened in Chrome at both widths to verify record identities.
 
 | Starting route or condition | Action and verified result |
 | --- | --- |

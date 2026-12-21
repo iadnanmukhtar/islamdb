@@ -148,3 +148,40 @@ test("introduction and hadith edits preserve Quran scripts, while an ayah edit r
   const headings = await bodyIndexScope("heading", "7");
   assert.deepEqual(Object.values(headings).flat(), ["7"]);
 });
+
+test("a translation on a readable commentary keeps unrelated pages and navigation warm", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "sharh-navigation-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  for (const kind of ["sharh", "headingSharh"]) {
+    const read = (id: string, text: string) => cacheCorpus(dir, [kind, id], async () => ({
+      kind: kind === "sharh" ? "hadith" : "heading", choices: [],
+      items: [{ id, parentBook: "bukhari", text: "شرح", text_en: text }],
+    }), undefined, readerBodyTags);
+    const sequence = (version: string) => cacheCorpus(dir, ["sequence", kind], async () => version,
+      undefined, data => readerBodyTags(data, ["sharh-sequence"]));
+    await read("1", "old");
+    await read("2", "warm");
+    await sequence("warm");
+    const source = bodyEditTags(kind, "1");
+    const tags = contentEditTags(source, { stableNavigation: true });
+    assert.ok(tags.includes("reader:content-edit"));
+    await invalidateCorpusTags(dir, tags);
+    assert.equal((await read("1", "new")).items[0].text_en, "new");
+    assert.equal((await read("2", "unexpected")).items[0].text_en, "warm");
+    assert.equal(await sequence("unexpected"), "warm");
+    await invalidateCorpusTags(dir, contentEditTags(source));
+    assert.equal(await sequence("changed"), "changed");
+    assert.equal((await read("2", "changed")).items[0].text_en, "changed");
+  }
+});
+
+test("translating an existing introduction preserves other books' introduction boundaries", () => {
+  const source = bodyEditTags("heading", "77");
+  const tags = contentEditTags(source, {stableNavigation: true});
+  const affected = (data: unknown) => readerBodyTags(data).some(tag => tags.includes(tag));
+  assert(affected({introduction: {id: 77, intro: "مقدمة"}}));
+  assert(affected({items: [{id: 77, intro_en: "Preface"}], articleTitles: []}));
+  assert(!affected({introduction: {id: 78, intro: "مقدمة"}, introductions: []}));
+  assert(!affected({kind: "hadith", navigation: {prev: null}}));
+  assert(contentEditTags(source).includes("reader:introductions"));
+});

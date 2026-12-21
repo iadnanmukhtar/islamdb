@@ -10,6 +10,7 @@ import { ReviewLauncher } from "../memorization/review-launcher";
 import reviewCore from "@hadithdb/quran-review-core";
 import { AyahMarker, positionAyahMenu } from "./ayah-marker";
 import { studyHeroLinkHandler, useStudyHeroNavigation } from "./study-hero-navigation";
+import { headingPath } from "./quran-study-data";
 import { AyahDialog, type OpenAyahDialog } from "./ayah-dialog";
 import { QuranIconPicker } from "./quran-icon-picker";
 import { QuranAudioControls, useQuranAudio } from "./quran-study-audio";
@@ -327,7 +328,7 @@ export function MushafPage(p: {
                   (h.level === 2
                     ? Number(h.h1) + "." + Number(h.h2)
                     : h.start) + " "}
-                <a href={"/quran/" + Number(h.h1) + "/" + Number(h.h2)}>
+                <a href={"/quran/" + headingPath(h)}>
                   {h.title_en || h.title}
                 </a>
               </span>

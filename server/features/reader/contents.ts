@@ -8,6 +8,7 @@ import { authoredIntroduction, readingHeading } from "../search/sources.js";
 import { book } from "../library/books.js";
 import { headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
+import { passageHeading, quranHeadingOrder } from "../quran/studyOutline.js";
 import { tafsirIntroduction } from "../quran/tafsirContents.js";
 import { introductionHref, introductionTitles, numberArticles } from "../library/introductions.js";
 
@@ -135,8 +136,9 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     return {canonicalHref: "/" + alias + "/introduction/" + article.h2};
   }
   const checkIntroduction = chapterZero && parts.length === 1;
+  const headingOrder = owner.alias === "quran" ? quranHeadingOrder : "t.ordinal,t.id";
   const headings = await list(
-    `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ${checkIntroduction ? "AND " + readingHeading : ""} ORDER BY t.ordinal,t.id`,
+    `SELECT ${headingFields} FROM toc t WHERE ${where} AND t.level=? ${checkIntroduction ? "AND " + readingHeading : ""} ORDER BY ${headingOrder}`,
     [...args, parts.length + 1],
     page,
   );
@@ -172,13 +174,19 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       ? required(sequence.find(group => group.section === null && group.start === page.passage))
       : sequence[0];
   const chapterOpening = parts.length === 1 && current?.section === null;
-  const itemConditions =
-    where.replace(" AND t.quran_subdivision IS NULL", "") +
-    (chapterOpening ? " AND t.tocId=? AND t.ordinal BETWEEN ? AND ?" : "");
+  // Quran verses link to their H2 and have a null h3. Narrow the parent
+  // passage by the selected subsection's inclusive ayah range.
+  const subsection = owner.alias === "quran" && heading.level === 3 && Number(heading.h1) > 0
+    ? passageHeading(heading) : undefined;
+  const itemConditions = subsection
+    ? "t.bookId=? AND t.h1=? AND t.h2=? AND t.numInChapter BETWEEN ? AND ?"
+    : where.replace(" AND t.quran_subdivision IS NULL", "") +
+      (chapterOpening ? " AND t.tocId=? AND t.ordinal BETWEEN ? AND ?" : "");
   const items = await list(
     `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2${owner.virtual ? `,${sourceBookFields},t.num displayNumber,t.id virtualId,t.ref_num virtualReference,t.note,t.note_en` : ""} FROM ${table} t
     JOIN hadiths h ON h.id=t.${owner.virtual ? "hadithId" : "id"} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : ""} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
-    chapterOpening ? [...args, heading.id, current.firstOrdinal, current.lastOrdinal] : args,
+    subsection ? [owner.id, parts[0], parts[1], subsection.start, subsection.end]
+      : chapterOpening ? [...args, heading.id, current.firstOrdinal, current.lastOrdinal] : args,
     page,
   );
   if (readingBook) {

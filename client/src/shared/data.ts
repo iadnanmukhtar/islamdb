@@ -1,3 +1,4 @@
+import { standaloneHistoryAlias } from "../../../shared/book-path";
 import { dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key";
 import { readerCachePolicy } from "../../../shared/reader-cache-policy";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order";
@@ -258,6 +259,7 @@ function missingBookNavigation(path: string, data?: Row) {
   if (path === "/reader/quran/contents") return !Array.isArray(data?.introductions);
   if (data?.canonicalHref?.includes("/introduction#article-")) return true;
   if (!data?.book) return false;
+  if (data.book.alias === standaloneHistoryAlias && data.item && !data.readingPage?.passageHref) return true;
   const introduction = /\/introduction(?:\/\d+)?$/.test(path.split("?", 1)[0]);
   if (introduction && data.items?.some((row: Row) => !("sourceH2" in row))) return true;
   if (data.introductions?.some((row: Row, i: number) => row.h2 !== i + 1)) return true;

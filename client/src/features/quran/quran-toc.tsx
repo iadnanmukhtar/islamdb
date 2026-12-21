@@ -36,23 +36,6 @@ function truncate(text: string, limit: number) {
   return text?.length > limit ? text.slice(0, limit) + "…" : text;
 }
 
-// The published TOC lists subsection 3 before 2 in these two passages.
-const publishedSubsectionOrder: Record<string, number[]> = {
-  "2/10": [1, 3, 2],
-  "10/2": [1, 3, 2],
-};
-
-function orderedChildren(surah: number, section: number, children: Row[]) {
-  const selected = children.filter(child => child.section === section);
-  const order = publishedSubsectionOrder[surah + "/" + section];
-  if (!order) return selected;
-  const rank = (child: Row) => {
-    const i = order.indexOf(child.subsection);
-    return i < 0 ? order.length : i;
-  };
-  return selected.sort((a, b) => rank(a) - rank(b));
-}
-
 export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?: string | null) {
   const LocationBookmark = createLocationBookmarks(enabled);
   const commentary = work?.ranges ? work : undefined;
@@ -92,7 +75,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
     if (mode() === "surahs") return surahs().map(s => {
       const n = Number(s.number);
       const passages: Row[] = (d.sections[n] || []).flatMap((section: Row) =>
-        [section, ...orderedChildren(n, section.section, d.subsections[n] || [])])
+        [section, ...(d.subsections[n] || []).filter((child: Row) => child.section === section.section)])
         .filter((h: Row) => !coverage || firstCoveredRange(coverage, n, h.start, h.end));
       const href = surahHref(n);
       return { n, label: "Surah " + n, title: s.title, href, links: [{ ...s, href }], passages };

@@ -251,8 +251,10 @@
   flex: none;
   gap: 0.3rem;
 }
-.quran-study-controls > .quran-passage-audio {
-  margin-inline-start: auto;
+@media (min-width: 768px) {
+  .quran-study-controls > .quran-study-tools {
+    margin-inline-end: auto;
+  }
 }
 .quran-passage-audio button {
   display: inline-flex;

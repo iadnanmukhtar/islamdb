@@ -23,8 +23,17 @@ export async function acquirePublicationLock(
 
 // Serialize the public snapshot and submission against edits to this post.
 export async function syncPost(id: number | string) {
-  const meili = searchClient("write");
   const conn = await pool.getConnection();
+  try {
+    await syncPostOnConnection(conn, id);
+  } finally {
+    conn.destroy();
+  }
+}
+
+// The caller owns this connection and destroys it to release its advisory locks.
+export async function syncPostOnConnection(conn: PoolConnection, id: number | string) {
+  const meili = searchClient("write");
   try {
     await acquirePublicationLock(conn, indexName);
     await conn.beginTransaction();
@@ -49,8 +58,6 @@ export async function syncPost(id: number | string) {
   } catch (err) {
     await conn.rollback();
     throw err;
-  } finally {
-    conn.destroy();
   }
 }
 export async function syncAuthor(uid: string) {

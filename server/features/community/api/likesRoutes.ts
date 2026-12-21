@@ -1,5 +1,5 @@
 import { invalidateReaderCache } from "../../../http/readerCache.js";
-import { ensureInteractionType, interactionType, positiveId } from "../interactionTarget.js";
+import { ensureInteractionType, insertHeadingInteraction, interactionType, positiveId } from "../interactionTarget.js";
 import express from "express";
 import {activityAccess, sameRecipient} from "./activityNotifications.js";
 import type {AccountProfile} from "../../account/services/LocalAuth.js";
@@ -207,10 +207,15 @@ router.post('/:hadithId', verifyGoogle, async function (req, res, next) {
         action = 'like';
       }
     } else if (requestedAction === 'like') {
-      await runtime.query(`
+      const insert = `
         INSERT INTO hadiths_likes (hadithId, \`type\`, user_uid, user_provider, user_name, user_email, ip, ua, createdAt)
         VALUES (${hadithId}, '${typeEsc}', '${escUid}', '${escProvider}', '${escName}', ${escEmail ? `'${escEmail}'` : 'NULL'}, '${escIp}', '${escUa}', NOW())
-      `);
+      `;
+      if (type !== "toc") await runtime.query(insert);
+      else if (!await insertHeadingInteraction(hadithId, insert)) {
+        res.status(404).json({ error: 'Like target not found.' });
+        return;
+      }
       liked = true;
       action = 'like';
     }

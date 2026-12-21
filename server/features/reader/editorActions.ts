@@ -401,41 +401,9 @@ async function describe(kind: string, id: string) {
       ]);
     }
     add("toc.revise", "Revise introduction");
-    if (
-      !h.quran_subdivision &&
-      h.alias === "quran" &&
-      [2, 3].includes(h.level)
-    ) {
-      const range = [
-        input(
-          "startAyah",
-          "First ayah",
-          String(h.start).split(":")[1],
-          "number",
-        ),
-        input("endAyah", "Last ayah", String(h.end).split(":")[1], "number"),
-      ];
-      const title = [
-        input("title_en", "English title"),
-        input("title_ar", "Arabic title"),
-      ];
-      if (h.level === 2) {
-        add("toc.passageRange", "Change passage range", range);
-        add("toc.sectionAdd", "Add passage", [
-          ...range,
-          ...title,
-          select("position", "Position", choice(["after", "before"])),
-        ]);
-        add("toc.subsectionAdd", "Add subsection", [...range, ...title]);
-        if (Number(h.h2) > 1)
-          add("toc.sectionDemote", "Demote passage", [], id, true);
-        add("toc.sectionDelete", "Delete passage heading", [], id, true);
-      } else {
-        add("toc.subsectionRange", "Change subsection range", range);
-        add("toc.subsectionPromote", "Promote subsection");
-        add("toc.subsectionMerge", "Merge with next subsection", [], id, true);
-        add("toc.subsectionDelete", "Delete subsection", [], id, true);
-      }
+    if (!h.quran_subdivision && h.alias === "quran" && Number(h.h1) > 0 && [2, 3].includes(h.level)) {
+      // H2/H3 writes require a revision of the complete surah. Never run
+      // individual legacy commands that can silently discard subsections.
       add("toc.surahReindex", "Reindex surah");
     } else if (h.alias !== "quran") {
       add("hdith_toc_sharh.add", "Add heading explanation", [
@@ -519,6 +487,11 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     args[f.key] = v;
   }
   const op = action.op;
+  if (op === "toc.surahReindex" || op === "toc.revise") {
+    const { savePassageAction } = await import("../quran/passageEditing.js");
+    const passage = await savePassageAction(id, op, req.user!.uid);
+    if (passage) return res.json(passage);
+  }
   if (op === "hadith.similar") {
     const child = await startSimilarHadithProcess(action.id);
     return res.json({ code: 200, value: "Queued", message: `Similar-hadith scan started as pid ${child.pid}`, cacheTags: [] });

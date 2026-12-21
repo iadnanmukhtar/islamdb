@@ -148,22 +148,6 @@ test("TOC item selection stays within the opened heading", async ({page}) => {
   await expect(title).toBeVisible();
 });
 
-test("Quran passage range shows the Arabic and English preview", async ({page}) => {
-  await page.route("**/api/v1/admin/content/actions/heading/*",r => r.fulfill({json:{revision:"fixture",actions:[{
-    id:r.request().url().split("/").pop(),op:"toc.passageRange",label:"Change passage range",fields:[
-      {key:"startAyah",label:"First ayah",type:"number",value:"1"},
-      {key:"endAyah",label:"Last ayah",type:"number",value:"2"},
-    ],
-  }]}}));
-  await page.route("**/api/v1/admin/content/preview/*/*/*",r => r.fulfill({json:[{body:"النص",body_en:"Selected verses"}]}));
-  await page.goto("/quran/en-khattab/1/1");
-  await page.locator(".quran-study-section-header").first().getByRole("button",{name:"Heading actions"}).click();
-  await page.getByRole("button",{name:"Change passage range"}).first().click();
-  const panel=page.getByRole("dialog",{name:"Change passage range"});
-  await expect(panel.getByText("Selected verses")).toBeVisible();
-  await expect(panel.getByText("النص")).toHaveAttribute("dir","rtl");
-});
-
 test("virtual numbering shares a dialog and keeps the menu on the title line", async ({ page }) => {
   await page.route("**/api/v1/admin/content/actions/virtual/*", route => {
     const id = route.request().url().split("/").pop();

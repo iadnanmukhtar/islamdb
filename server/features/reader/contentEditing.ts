@@ -1,4 +1,5 @@
 import { editQiraat, saveQiraat } from "../quran/qiraat.js";
+import { editPassages, savePassages, savePassageFields } from "../quran/passageEditing.js";
 import { lookupDictionaryWord } from "../quran/dictionary.js";
 import { dictionaryFields, saveDictionaryField } from "../quran/dictionary-edits.js";
 import { dictionaryEditId, dictionaryPath, validDictionaryEditId } from "../../../shared/dictionary-key.js";
@@ -18,7 +19,7 @@ import { catalogAdmin } from "./catalogAdmin.js";
 import { editorActions } from "./editorActions.js";
 import { Router, type Response } from "express";
 import type { RowDataPacket } from "mysql2/promise";
-import { HttpError, pool, required, rows } from "../../db.js";
+import { HttpError, integer, pool, required, rows } from "../../db.js";
 import { bookIntro, sharhJoin } from "../search/sources.js";
 
 const bilingual = (...fields: string[]) =>
@@ -188,6 +189,19 @@ contentEditing.patch("/qiraat/:id", async (req, res) => {
   await refreshAfterSave(res, ["qiraat:" + ref], "Qira’at", req.params.id);
 });
 
+contentEditing.get("/quran-passages/:surah", async (req, res) => {
+  res.json(await editPassages(integer(req.params.surah, 1, 114)));
+});
+contentEditing.patch("/quran-passages/:surah", async (req, res) => {
+  res.json(await savePassages(integer(req.params.surah, 1, 114), req.body?.changes, req.user!.uid));
+});
+contentEditing.get("/passage-checks/:id", async (req, res) => {
+  const { id } = req.params;
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id)) throw new HttpError(400, "Invalid passage check.");
+  const pending = await rows("SELECT 1 FROM islamdb_content_index_jobs WHERE id=?", [id]);
+  res.set("Cache-Control", "no-store").json({ pending: pending.length > 0 });
+});
+
 const route = "/:kind/:id";
 function target(kind: string, id: string) {
   if (
@@ -242,6 +256,10 @@ contentEditing.patch(route, async (req, res) => {
     )
   )
     throw new HttpError(400, "Invalid content fields");
+  if (kind === "heading") {
+    const passage = await savePassageFields(id, changes, req.user!.uid);
+    if (passage) return res.json(passage);
+  }
   const { prepareEditIndex, queueEditIndex, scheduleEditIndex, publishCommittedEdit } = await import(
     "../search/contentIndex.js"
   );
@@ -250,6 +268,7 @@ contentEditing.patch(route, async (req, res) => {
   const candidate = bodyOnly(kind, changes.map(c => c.field));
   const scope = candidate ? emptyEditScope() : await editScope(kind, id);
   let scoped = candidate;
+  let stableNavigation = false;
   const conn = await pool.getConnection();
   let job: string | undefined;
   let quranHeading = false;
@@ -316,7 +335,12 @@ contentEditing.patch(route, async (req, res) => {
         const prefix = kind === "heading" ? "intro" : "text";
         const readable = (r: Record<string, unknown>) => [prefix, prefix + "_en"].some(k => String(r[k] ?? "").trim());
         const updated = {...record, ...Object.fromEntries(writes.map(c => [c.field, c.value]))};
-        if (readable(record) !== readable(updated)) scoped = false;
+        const wasReadable = readable(record);
+        const nowReadable = readable(updated);
+        if (wasReadable !== nowReadable) scoped = false;
+        // Only skip membership eviction when both versions have nonblank
+        // text. This also keeps whitespace-only SQL TRIM edge cases conservative.
+        stableNavigation = scoped && wasReadable && nowReadable;
       }
       const assignments = writes.map((c) => c.field + "=?");
       const values = writes.map((c) => c.value);
@@ -344,6 +368,7 @@ contentEditing.patch(route, async (req, res) => {
       );
       job = await queueEditIndex(conn, scope, {
         kind, id, structural: false, bodyOnly: scoped,
+        stableNavigation,
         reloadCatalog: kind === "book", refreshSubdivisions: quranHeading, reloadSurahs: quranHeading,
       });
     }

@@ -1,6 +1,8 @@
 # Numbered history and Sirah passages
 
-A numbered URL such as [Islamic History 475](http://127.0.0.1:3006/history:475) opens the chapter stream at the cited passage. It can be followed from a report card, reminder or topic link and entered directly. The reader sees the source title and its available languages, with the usual actions and surrounding chapter navigation. The reference can be copied or shared as a stable source citation.
+[Islamic History 2174](http://127.0.0.1:3006/history:2174) opens one bilingual passage. Its title, canonical URL, preview, sharing link and print selection identify the numbered passage. The dock and arrow keys move between numbered passages. The final breadcrumb opens the [surrounding section at 2174](http://127.0.0.1:3006/history/4/1?o=50#2174), including the page offset needed to find it.
+
+Ibn Hisham and YQ Sirah references open the chapter reader at the cited passage. Their canonical URLs identify the containing reading page.
 
 [YQ Sirah 1](http://127.0.0.1:3006/yqsirah:1) is an English-only example with authored footnotes. [Ibn Hisham 275](http://127.0.0.1:3006/ibnhisham:275) is a chapter opening. [Islamic History 767](http://127.0.0.1:3006/history:767) belongs directly to chapter 2 between two sections.
 

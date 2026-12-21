@@ -106,7 +106,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
     void updateList("order", [...merged, ...aliases.slice(index)]);
   }
   const preview = () => visible().find(entry => entry.alias === preference.preferred()) || visible()[0];
-  const audio = useQuranAudio();
+  const selection = useQuranAudio().selection(reference);
   const title = "Surah " + study.chapter.title_en + " " + reference + " | " + study.parent.title_en + " | Quran translations";
   const headings = study.headings;
   const activeHeading = study.focusHeading;
@@ -133,7 +133,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
       </div>}</For>
     </nav>
     <ReadingActions book={{alias:"quran",type:"quran"}} item={verse} quranTranslation={preference.preferred()} ayahDiscussion
-      ayahHero={{play: () => audio.start(reference, reference), study: () => (<>
+      ayahHero={{play: selection?.play, study: () => (<>
         <AyahDialog refNum={reference} references={study.source.map(v => v.num)}
           studyPage={study} separateTriggers tafsirTrigger hero/>
         <a href={"/quran:" + reference} title="Study selected ayah" aria-label="Study selected ayah"><Icon name="study"/></a>
@@ -146,7 +146,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
             <span class="quran-study-attribution"> — {entry.shortName_en}</span>
           </div>}</Show>
           {toolbar()}
-          <AyahTabs verses={[verse]} stop={audio.stop}/>
+          <AyahTabs verses={[verse]} stop={selection?.stop}/>
         </AyahHero></section>
         <header class="quran-study-section-header ayah-dialog-heading">
           <strong>{reference} {study.chapter.title_en}</strong>

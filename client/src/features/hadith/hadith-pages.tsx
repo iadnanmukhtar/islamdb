@@ -193,7 +193,8 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     params.set("offset", String(data.nextOffset));
     return bookPath() + "/introduction?" + params;
   }
-  const streamNext = () => nextPage(segments().at(-1)!.data);
+  // Numbered History pages navigate to neighbors through the dock without appending them.
+  const streamNext = () => p.initial.passageHref ? undefined : nextPage(segments().at(-1)!.data);
   const [sections, { refetch: retrySections }] = readerResource(
     () => active().heading ? Number(active().heading.h1) : false,
     (ch) => loadRail(ch),
@@ -229,7 +230,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     if (h.locationKey || h.level !== 3) return h.path;
     const size = active().pageSize || 50;
     const offset = Math.floor((h.itemOffset || 0) / size) * size;
-    const params = new URLSearchParams(p.url.split("?")[1]);
+    const params = new URLSearchParams(active().passageHref ? "" : p.url.split("?")[1]);
     params.delete("offset");
     if (offset) params.set("o", String(offset));
     else params.delete("o");
@@ -281,16 +282,29 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   const metadata = createMemo(() => {
     const { book, heading, chapter, trail } = active();
     if (!heading) return introductionMetadata(book, bookPath());
+    const context = hadithContext(book, trail || (Number(heading.level) === 1 || !chapter ? [heading] : [chapter, heading]));
+    if (active().passageHref) {
+      const { passageHref, items: [item] } = active();
+      const reference = book.shortName_en + " " + item.num;
+      const title = [reference, item.title_en || item.title].filter(Boolean).join(" — ");
+      return {
+        entity: { "@type": "CreativeWork", "@id": passageHref + "#passage", url: passageHref,
+          name: title, identifier: book.alias + ":" + item.num, isPartOf: context },
+        title, description: reference + ": " + (item.body_en || item.body || item.title_en || item.title || ""),
+        article: true,
+      };
+    }
     return {
-      entity: hadithContext(book, trail || (Number(heading.level) === 1 || !chapter ? [heading] : [chapter, heading])),
+      entity: context,
       title: readingTitle(),
       description: sectionDescription(),
     };
   });
   const revision = () => latestRevision((active().items || []).map((r: Row) => r.lastfixed));
   const canonicalSection = () => {
+    if (active().passageHref) return active().passageHref;
     const segment = segments().find(s => s.data === active());
-    // A numbered history link focuses a passage within the same reading page.
+    // Grouped Sīrah links focus a passage within the same reading page.
     const url = new URL(segment?.url || p.sectionUrl || p.url, "http://localhost");
     const query = new URLSearchParams();
     if (!url.searchParams.has("o") && url.searchParams.has("offset")) url.searchParams.set("o", url.searchParams.get("offset")!);
@@ -402,8 +416,9 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       if (browserPath() !== p.url || disposed) return;
       entryDepth = window.history.state?._depth;
       bound = true;
-      if (window.location.hash || (p.focusNumber && window.history.state?.chapterPosition?.url !== p.url)) {
-        fragment = hashTarget() || (p.focusNumber ? document.getElementById(p.focusNumber) : null);
+      const focus = p.initial.passageHref ? undefined : p.focusNumber;
+      if (window.location.hash || (focus && window.history.state?.chapterPosition?.url !== p.url)) {
+        fragment = hashTarget() || (focus ? document.getElementById(focus) : null);
         if (fragment) requestAnimationFrame(alignFragment);
       }
     };
@@ -493,7 +508,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     // Recheck it when another article page or the first reading link becomes available.
     createEffect(() => {
       const edge = segments().at(-1)!;
-      if (edge.data.heading || streamNext()) obs.observe(sentinel);
+      if (!edge.data.passageHref && (edge.data.heading || streamNext())) obs.observe(sentinel);
       onCleanup(() => obs.unobserve(sentinel));
     });
     scroll();
@@ -539,7 +554,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         data-active-next={pagination().next}
       >
         <section class="col-lg">
-          <Show when={!introduction()}><h1 class="visually-hidden">{metadata().title}</h1></Show>
+          <Show when={!introduction() && !active().passageHref}><h1 class="visually-hidden">{metadata().title}</h1></Show>
           <Show when={segments()[0].data.previous}>
             <a
               class="visually-hidden-focusable chapter-stream-continuation"
@@ -632,9 +647,12 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
     heading = () => p.data.heading,
     chapter = () => p.data.chapter || heading();
   const section = () => Number(heading().level) >= 2;
+  const showChapterHeading = () => p.showChapter && !p.data.passageHref;
+  const showSectionHeading = () => section() && !p.data.passageHref;
   const breadcrumbs = () => <BookBreadcrumbs book={book()} href={p.data.contentsHref || "/" + book().alias} canonical={!!p.data.contentsHref && book().alias !== "index"}
     headings={p.data.trail || (section() ? [chapter(), heading()] : [chapter()])}
-    headingHref={h => h.locationKey ? h.href : "/" + book().alias + "/" + chapterNumber(h).join("/")} />;
+    headingHref={h => p.data.contextHref && h.id === heading().id ? p.data.contextHref
+      : h.locationKey ? h.href : "/" + book().alias + "/" + chapterNumber(h).join("/")} />;
   const sequence = createMemo(() => {
     const items: Row[] = p.data.items || [];
     const children: Row[] = p.data.subheadings || [];
@@ -674,8 +692,8 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
     (!section() || Number(chapter().firstSection) === Number(heading().h2));
   const continued = () => Number(p.data.offset) > 0 || (!p.data.trail && !!sequence().items[0]?.h3);
   const displayedHeadings = () => [
-    ...(p.showChapter && showChapterIntro() ? [chapter()] : []),
-    ...(section() && !continued() ? [heading()] : []),
+    ...(showChapterHeading() && showChapterIntro() ? [chapter()] : []),
+    ...(showSectionHeading() && !continued() ? [heading()] : []),
     ...Array.from(sequence().before.values()).flat(),
     ...sequence().tail,
   ];
@@ -697,7 +715,7 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
         "chapter-hide-ar-notes": p.language === "en" && hasLanguage("_en"),
       }}
     >
-      <Show when={p.showChapter} fallback={breadcrumbs()}>
+      <Show when={showChapterHeading()} fallback={breadcrumbs()}>
         <ChapterHeading
           book={book()}
           language={p.language} heading={chapter()}
@@ -707,7 +725,10 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
           {breadcrumbs()}
         </ChapterHeading>
       </Show>
-      <Show when={section()}>
+      <Show when={p.data.passageHref}>
+        <h1 class="h4">{book().shortName_en} {sequence().items[0].num}</h1>
+      </Show>
+      <Show when={showSectionHeading()}>
         <ChapterHeading
           book={book()}
           language={p.language} heading={heading()}

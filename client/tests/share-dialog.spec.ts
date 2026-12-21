@@ -334,7 +334,11 @@ test("a single ayah and its full Quran passage have separate destinations", asyn
   await single.click();
   expect(new URL(await copiedFrom(page, "Copy link")).pathname).toBe("/quran:2:255");
   await chooser(page).getByRole("button", { name: "Close" }).click();
-  const passage = page.getByRole("button", { name: "Share this Quran passage", exact: true }).first();
+  const toolbar = page.locator(".quran-study-passage footer .reading-action-bar").first();
+  const passage = toolbar.getByRole("button").last();
+  await expect(passage).toHaveAccessibleName("Share this Quran passage");
+  const iconSize = await toolbar.locator(".bi").first().evaluate(icon => getComputedStyle(icon).fontSize);
+  await expect(passage.locator(".bi")).toHaveCSS("font-size", iconSize);
   await passage.click();
   await expect(chooser(page)).toContainText(/2:254[-–]260/);
   expect(new URL(await copiedFrom(page, "Copy link")).pathname).toBe("/quran:2:254-260");

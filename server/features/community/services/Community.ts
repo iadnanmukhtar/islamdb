@@ -32,6 +32,7 @@ import communityPublicUpdated from "./CommunityPublicUpdated.js";
 import userSettings from "../../account/services/UserSettings.js";
 import blogPageCache from "./BlogPageCache.js";
 import { postChanged, authorChanged } from "../publicationChanges.js";
+import { logFailure } from "../../../logFailure.js";
 import communityProfilePhoto from "./CommunityProfilePhoto.js";
 import communityBio from "./community-bio.js";
 import communityMedia from "./CommunityMedia.js";
@@ -274,7 +275,10 @@ async function savePost(user: Member, input: PostInput, postId: ActivityId|null 
   const notify = input.notifyEmail === true && kind === 'article';
   const publishingAdmin = action === 'publish' && await admin(user);
   if(action==='publish') await communityMedia.prepare(markdown);
-  let publicArticleChanged = false, publicPostChanged = false;
+  const { prepareEditIndex, queueCommunityIndex, publishCommittedEdit, scheduleEditIndex } = await import("../../search/contentIndex.js");
+  await prepareEditIndex();
+  let publicArticleChanged = false;
+  let job: string | undefined;
   const savedId = await transaction(async (q, write) => {
     let row = null;
     if (postId) {
@@ -298,7 +302,7 @@ async function savePost(user: Member, input: PostInput, postId: ActivityId|null 
       status='draft';
     }
     const publishing = action === 'publish' && status === 'published';
-    publicPostChanged = publishing || (row?.status === 'published' && (status !== 'published' || kind !== row.kind));
+    const publicPostChanged = publishing || (row?.status === 'published' && (status !== 'published' || kind !== row.kind));
     publicArticleChanged = publicPostChanged && (kind === 'article' || row?.kind === 'article');
     const publishedAt = row?.published_at || null;
     const publishedTimeSql = publishing ? 'COALESCE(?, CURRENT_TIMESTAMP(3))' : '?';
@@ -322,12 +326,22 @@ async function savePost(user: Member, input: PostInput, postId: ActivityId|null 
     await q('INSERT INTO community_revisions (post_id, version, title, subtitle, cover_url, markdown, tags, category, related_article_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [saved, version, title, subtitle, cover, markdown, tags, category, relatedArticleId]);
     if (publishing && !row?.published_at) await queueEmails(q, saved!);
     await communityDrive.enqueue(q, user.uid, saved!);
+    if (publicPostChanged) job = await queueCommunityIndex(write, saved!, publicArticleChanged);
     return saved!;
   });
-  // Private autosaves do not change public HTML or the searchable published snapshot.
-  if (publicArticleChanged) await blogPageCache.invalidate();
-  {
-    await postChanged(savedId);
+  if (job) {
+    // The post and its recovery job committed together. Search latency must
+    // never turn a committed creation into a failed request and duplicate retry.
+    try {
+      await publishCommittedEdit(job);
+      if (publicArticleChanged) await blogPageCache.invalidateLegacy();
+      const { publicationsChanged } = await import("../../seo/publications.js");
+      publicationsChanged();
+    } catch (error) {
+      logFailure("Community refresh pending after save", error, { jobId: job });
+    } finally {
+      scheduleEditIndex(job);
+    }
   }
   return post(savedId, user, true);
 }

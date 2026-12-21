@@ -5,12 +5,13 @@ export function usesSearchIndex(kind: unknown) {
   return ["search", "search-results", "autocomplete", "suggestions"].includes(String(kind));
 }
 
-export function contentEditTags(tags: readonly string[]) {
+export function contentEditTags(tags: readonly string[], options?: { stableNavigation?: boolean }) {
   if (!tags.length) return [];
   const result = [...tags, "reader:content-edit"];
   // A previously blank introduction or commentary can enter its navigation after an edit.
-  if (tags.some(tag => tag.startsWith("heading:"))) result.push("reader:introductions");
-  if (tags.some(tag => /^(?:sharh|headingSharh):/.test(tag))) result.push("reader:sharh-membership");
+  if (!options?.stableNavigation && tags.some(tag => tag.startsWith("heading:"))) result.push("reader:introductions");
+  if (!options?.stableNavigation && tags.some(tag => /^(?:sharh|headingSharh):/.test(tag)))
+    result.push("reader:sharh-membership");
   if (tags.some(tag => tag.startsWith("commentary:"))) result.push("reader:tafsir-coverage");
   return result;
 }

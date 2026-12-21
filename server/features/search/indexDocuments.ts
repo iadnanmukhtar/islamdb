@@ -3,6 +3,7 @@ import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 import { rows } from "../../db.js";
 import { attachIndexGrades } from "../hadith/gradeIndex.js";
 import { attachVirtualReferences } from "./hadithIndex.js";
+import { attachPassageProjections } from "./passageProjection.js";
 import { toDocument, type Document } from "./searchService.js";
 import { indexSources } from "./sources.js";
 
@@ -15,9 +16,17 @@ export async function buildIndexDocuments(
     // Several placement IDs in one request can lead back to the same report.
     batch = [...new Map(batch.map(row => [String(row.sourceId), row])).values()];
     const reports = batch.filter(row => row.corpus === "hadith");
-    await Promise.all([attachIndexGrades(reports, query), attachVirtualReferences(reports, query)]);
+    await Promise.all([
+      attachIndexGrades(reports, query),
+      attachVirtualReferences(reports, query),
+      attachPassageProjections(batch.filter(row => row.corpus === "quran"), query),
+    ]);
   }
-  return batch.map(row => toDocument(source, row));
+  return batch.map(row => {
+    const doc = toDocument(source, row);
+    if (source === "record" && doc.corpus === "quran") doc.passage = row.passage;
+    return doc;
+  });
 }
 
 export async function indexDocumentsById(

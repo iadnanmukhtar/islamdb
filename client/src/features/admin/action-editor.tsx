@@ -11,7 +11,7 @@ import {
   Show,
 } from "solid-js";
 import { refreshReader } from "./reader-refresh";
-import { fetchApi, json, type Row } from "../../shared/data";
+import { fetchApi, type Row } from "../../shared/data";
 
 type Field = {
   key: string;
@@ -128,24 +128,6 @@ export function ActionEditor(p: {
       setPairedGrader(undefined);
     }
   }
-  const [preview] = createResource(
-    () => {
-      const v = values();
-      return (
-        [
-          "toc.passageRange",
-          "toc.subsectionRange",
-          "toc.subsectionAdd",
-          "toc.sectionAdd",
-        ].includes(action()?.op || "") &&
-        /^\d+$/.test(v.startAyah) && /^\d+$/.test(v.endAyah) &&
-        +v.endAyah >= +v.startAyah &&
-        +v.endAyah <= 286 &&
-        "/admin/content/preview/" + p.id + "/" + v.startAyah + "/" + v.endAyah
-      );
-    },
-    async (path) => json(path).catch(() => []) as Promise<Row[]>,
-  );
   async function submit(referenceId?: number) {
     const a = action();
     if (!a || busy() || (a.destructive && !window.confirm(a.label + "?")))
@@ -400,20 +382,6 @@ export function ActionEditor(p: {
                 query={lookupQuery()}
                 select={selectSuggestion}
               />
-            </Show>
-            <Show when={preview()?.length}>
-              <div class="quran-range-preview">
-                <div lang="ar" dir="rtl">
-                  {preview()
-                    ?.map((r) => r.body)
-                    .join(" ")}
-                </div>
-                <div lang="en">
-                  {preview()
-                    ?.map((r) => r.body_en)
-                    .join(" ")}
-                </div>
-              </div>
             </Show>
             <button
               type="button"

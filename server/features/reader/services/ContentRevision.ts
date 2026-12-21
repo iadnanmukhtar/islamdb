@@ -35,8 +35,9 @@ const TYPES = Object.freeze({
 	}
 });
 
-async function revise(type: keyof typeof TYPES, value: unknown, options: Options = {}) {
-	
+// Passage introductions use the same generation and validation, but their
+// write belongs to the organizer's transaction after the model returns.
+async function prepare(type: keyof typeof TYPES, value: unknown, options: Options = {}) {
 	let definition: Definition = TYPES[type];
 	const id = Number(value);
 	if (!definition || !Number.isSafeInteger(id) || id <= 0)
@@ -50,6 +51,11 @@ async function revise(type: keyof typeof TYPES, value: unknown, options: Options
 	const revised = normalizedFields(definition.fields, result);
 	const fields = source.commentary_type === "tafsir" ? revised : normalizeMarkdownFootnotes(definition, revised);
 	validateRevision(source, definition, fields);
+	return { source, fields, definition, id };
+}
+
+async function revise(type: keyof typeof TYPES, value: unknown, options: Options = {}) {
+	const { source, fields, definition, id } = await prepare(type, value, options);
 	const columns = definition.fields.map(field => field + "=?");
   const values = definition.fields.map(field => fields[field]);
   if (type === "toc") {
@@ -229,4 +235,4 @@ function validateRevision(source: RowDataPacket, definition: Definition, fields:
 	}
 }
 
-export default {revise};
+export default { prepare, revise };

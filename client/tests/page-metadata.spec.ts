@@ -11,7 +11,7 @@ test("reading breadcrumbs use absolute links on the owning host and end at the c
   for (const [path, expected] of [
     ["/bukhari:7174", ["/", "/bukhari", "/bukhari:7174"]],
     ["/bukhari/10/29", ["/", "/bukhari", "/bukhari/10/29"]],
-    ["/history:466", ["/", "/history", "/history/2/1?o=50"]],
+    ["/history:466", ["/", "/history", "/history:466"]],
     ["/quran/tafsir/shanqiti", ["/quran", "/quran/tafsir/shanqiti"]],
     ["/quran/tafsir/iji/quran:73:1-19", ["/quran", "/quran/tafsir/iji", "/quran/tafsir/iji/quran:73:1-19"]],
     ["/quran:15:43", ["/quran", "/quran/en-khattab", "/quran/en-khattab/quran:15:43"]],
@@ -26,6 +26,37 @@ test("reading breadcrumbs use absolute links on the owning host and end at the c
     })));
     expect(page.breadcrumb.itemListElement.at(-1).item).toBe(page.url);
   }
+});
+
+test("a numbered History citation identifies one passage before and after navigation", async ({page, baseURL}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  const ref = "/history:2174";
+  const response = await page.goto(ref + "?utm_source=reader&limit=10");
+  expect(response!.status()).toBe(200);
+  const html = await response!.text();
+  const entity = structuredPage(html);
+  expect(entity.url).toBe(baseURL + ref);
+  expect(entity.mainEntity.identifier).toBe("history:2174");
+  expect(entity.name).toContain("Arqam");
+  expect(html.match(/<article\b[^>]*\bid="\d+"/g)).toHaveLength(1);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + ref);
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", baseURL + ref);
+  await expect(page.locator('article.hadith-record')).toHaveCount(1);
+  await expect(page.locator('[data-section-url="/history:2174"] article[id="2174"]')).toBeVisible();
+  await expect(page.getByRole("heading", {level: 1})).toHaveText("History 2174");
+  await expect(page.locator('[data-paging="next"]')).toHaveAttribute("href", "/history:2175");
+  await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(baseURL + "/history:2175");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/history:2175");
+  await expect(page.locator('article.hadith-record')).toHaveAttribute("id", "2175");
+  await expect(page.locator('[data-paging="prev"]')).toHaveAttribute("href", ref);
+  await page.keyboard.press("ArrowLeft");
+  await expect(page).toHaveURL(baseURL + ref);
+  await expect(page.locator('article.hadith-record')).toHaveAttribute("id", "2174");
+  await page.locator('.chapter-breadcrumbs [lang="en"] a').last().click();
+  await expect(page).toHaveURL(baseURL + "/history/4/1?o=50#2174");
+  await expect(page.locator('article[id="2174"]')).toBeInViewport();
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/history/4/1?o=50");
 });
 
 test("forum posts keep their author, publication date and body with only an authored headline", async ({request, baseURL}) => {

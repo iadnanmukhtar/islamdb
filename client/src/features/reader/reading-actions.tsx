@@ -37,7 +37,7 @@ export function ReadingActions(p: {
   detailHref?: string;
   quranTranslation?: string;
   ayahDiscussion?: boolean;
-  ayahHero?: { range?: string; play: () => void; study: () => JSX.Element };
+  ayahHero?: { range?: string; play?: () => void; study: () => JSX.Element };
   quranPassage?: {reference:string; firstAyahId:number};
 }) {
   const [signed, setSigned] = createSignal(false),
@@ -231,7 +231,7 @@ export function ReadingActions(p: {
           disabled={busy()}
           onClick={like}
           count={likeChange() === id() ? count() : (loadedStatus()?.likes.likes ?? p.item.likes ?? 0)} /></Show>
-        <Show when={p.ayahHero}>{hero => <IconButton icon="play-fill" label={heroRange() ? "Play selected passage" : "Play selected ayah"}  onClick={hero().play}><span class="ayah-action-label">Play</span></IconButton>}</Show>
+        <Show when={p.ayahHero?.play}>{play => <IconButton icon="play-fill" label={heroRange() ? "Play selected passage" : "Play selected ayah"} onClick={play()}><span class="ayah-action-label">Play</span></IconButton>}</Show>
         <Show when={!heroRange()}><Show when={p.chapter || reportActions()} fallback={<IconButton icon={p.ayahHero ? "chat-right-text" : "chat-left-text"} id={p.linkedPassage ? "comments" : undefined} title="Reflections" label={ayah() ? "View reflections" : "Reflections"} onClick={reflect} count={displayedReflections()} />}>
           <a id={p.linkedPassage ? "comments" : undefined} aria-label="View reflections" data-action-count={displayedReflections()} title="View reflections" href={"/"+ref()+"#comments"} onClick={e=>{
             if (!allowed()) e.preventDefault();
@@ -245,9 +245,9 @@ export function ReadingActions(p: {
         </Show>
         <Show when={p.detailHref}>{href => <HadithDetailLink href={href()} />}</Show>
         <Show when={p.reminder}><a title="Share" aria-label="Share" href={"#H"+id()} onClick={e=>{e.preventDefault();setSharing(true)}}><Icon name="share"/></a></Show>
-        <Show when={!p.headingUrl && !p.reminder}>
-          <IconButton icon="share" title="Share"
-            label={heroRange() || p.book.type === "sirah" ? "Share this passage" : ayah() ? "Share selected ayah" : "Share"}
+        <Show when={!p.reminder && (!p.headingUrl || p.quranPassage)}>
+          <IconButton icon="share" title={p.quranPassage ? undefined : "Share"}
+            label={p.quranPassage ? "Share this Quran passage" : heroRange() || p.book.type === "sirah" ? "Share this passage" : ayah() ? "Share selected ayah" : "Share"}
             onClick={() => setSharing(!sharing())}><Show when={p.ayahHero}><span class="ayah-action-label">Share</span></Show></IconButton>
         </Show>
       </div>
@@ -273,7 +273,8 @@ export function ReadingActions(p: {
       </Show>
       <Show when={ayah()} fallback={<Show when={!p.shareItem || shareRecord()?.item} fallback={<Show when={sharing()}><p role="status">{shareRecord.loading ? "Loading share text…" : <button onClick={() => retryShare()}>Retry loading share text</button>}</p></Show>}><RecordShare open={sharing()} close={()=>setSharing(false)} book={p.book} item={shareRecord()?.item || p.item} context={p.context}
         bookReading={!!p.contentsReminder || (!!p.renderPassage && !reportActions())}/></Show>}>
-        <QuranShare alias={p.quranTranslation} reference={heroRange() || p.item.num} item={p.item} open={sharing()} close={()=>setSharing(false)}/>
+        <QuranShare alias={p.quranTranslation} reference={p.quranPassage?.reference || heroRange() || p.item.num}
+          item={p.quranPassage ? undefined : p.item} open={sharing()} close={()=>setSharing(false)}/>
       </Show>
       <Show when={open() && !headingDiscussion() && !p.ayahDiscussion && !p.quranPassage && !(reportActions() && !p.contentsReminder && !p.embedded)}>
         <ReaderDiscussion initiallyOpen id={id()} heading={!!p.headingUrl} elementId={"reader-reflections-" + id()}

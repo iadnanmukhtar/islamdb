@@ -11,7 +11,7 @@ import { autocompleteSuggestions } from "../search/searchService.js";
 import { numberArticles } from "../library/introductions.js";
 import { authoredIntroduction } from "../search/sources.js";
 import { book } from "../library/books.js";
-import { studyOutline } from "./studyOutline.js";
+import { quranHeadingOrder, quranHeadings, studyOutline } from "./studyOutline.js";
 import { quranSubdivisions } from "./quranSubdivisions.js";
 import { HttpError, integer, list, pageOf, required, rows, settings } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
@@ -150,14 +150,7 @@ export async function quranResource(req: Request) {
     case "page-outlines": {
       const chapter = integer(parts[0], 1, 114);
       await initialize();
-      const headings = await rows(
-        "SELECT * FROM v_toc WHERE book_alias='quran' AND h1=? AND level IN (2,3) ORDER BY ordinal,id",
-        [chapter],
-      );
-      return quranHeadingOutlines.buildOutlines(
-        [chapter],
-        headings,
-      );
+      return quranHeadingOutlines.buildOutlines([chapter], await quranHeadings(chapter));
     }
     case "mushaf-qiraat": {
       if (parts.length !== 1) break;
@@ -227,7 +220,7 @@ export async function quranResource(req: Request) {
       return list(
         `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.start,t.end,t.title,t.title_en,t.intro,t.intro_en,t.count
         FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.h1>0 AND t.quran_subdivision IS NULL
-        ORDER BY t.ordinal,t.id`,
+        ORDER BY ${quranHeadingOrder}`,
         [],
         page,
       );
@@ -238,7 +231,7 @@ export async function quranResource(req: Request) {
         source.juzRows(), source.manzilRows(),
         rows(`SELECT t.id,t.bookId,t.h1,t.h2,t.h3,t.level,t.start,t.count,t.title,t.title_en,
           t.surah_revelation revelation,t.quran_subdivision division FROM toc t JOIN books b ON b.id=t.bookId
-          WHERE b.alias='quran' AND (t.h1<>0 OR (${authoredIntroduction})) ORDER BY t.h1,t.h2,t.h3,t.ordinal,t.id`),
+          WHERE b.alias='quran' AND (t.h1<>0 OR (${authoredIntroduction})) ORDER BY ${quranHeadingOrder}`),
       ]);
       const articles = [];
       const surahs = [], sections: Record<number, object[]> = {}, subsections: Record<number, object[]> = {};

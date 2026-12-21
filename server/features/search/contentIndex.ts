@@ -32,6 +32,7 @@ type EditSelector = {
   id: string;
   structural?: boolean;
   bodyOnly?: boolean;
+  stableNavigation?: boolean;
   relatedReports?: string[];
   reloadCatalog?: boolean;
   refreshSubdivisions?: boolean;
@@ -40,11 +41,18 @@ type EditSelector = {
 
 const insertJob = "INSERT INTO islamdb_content_index_jobs(id,scope) VALUES(?,?)";
 
-export async function queueSimilarityRefresh(write: EditQueries["write"], reports: Set<number>) {
+async function queueTaggedRefresh(write: EditQueries["write"], cacheTags: string[], communityPostId?: string) {
   const id = randomUUID();
-  const cacheTags = Array.from(reports, report => "item:" + report);
-  await write(insertJob, [id, JSON.stringify({ cacheTags })]);
+  await write(insertJob, [id, JSON.stringify({ cacheTags, communityPostId })]);
   return id;
+}
+
+export function queueSimilarityRefresh(write: EditQueries["write"], reports: Set<number>) {
+  return queueTaggedRefresh(write, Array.from(reports, report => "item:" + report));
+}
+
+export function queueCommunityIndex(write: EditQueries["write"], postId: number | string, article: boolean) {
+  return queueTaggedRefresh(write, [article ? "community:articles" : searchIndexTag], String(postId));
 }
 
 export async function queueEditIndex(
@@ -80,13 +88,19 @@ async function publishJob(conn: PoolConnection, job: string) {
         const { default: divisions } = await import("../quran/services/QuranTocSubdivisions.js");
         divisions.invalidateAll();
       }
+      if (selector?.kind === "quranPassages") {
+        const { default: mushaf } = await import("../quran/services/QuranMushaf.js");
+        const { catalogChanged } = await import("../quran/editionStore.js");
+        mushaf.invalidateMappings();
+        await catalogChanged();
+      }
       if (selector?.reloadSurahs) {
         const { default: surahs } = await import("../quran/services/Surahs.js");
         await surahs.load();
       }
       const grades = selector?.kind === "grades" ? payload.before as EditScope : undefined;
       const documents = grades?.record.map(gradeDocumentId);
-      const tags = payload.cacheTags ?? (selector?.bodyOnly ? contentEditTags(bodyEditTags(selector.kind, selector.id)) : undefined);
+      const tags = payload.cacheTags ?? (selector?.bodyOnly ? contentEditTags(bodyEditTags(selector.kind, selector.id), selector) : undefined);
       await publishReaderEdit(job, tags, documents);
       await conn.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [job]);
     }
@@ -181,24 +195,37 @@ export async function runEditIndex(id: string) {
     const [available] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [id]);
     if (Number(available[0].ok) !== 1) return false;
     const payload = await publishJob(conn, id);
-    if (payload && !payload.cacheTags) {
+    if (payload?.communityPostId) {
+      // Re-read the latest public snapshot under the publication lock, including
+      // withdrawals. Evict results built while the search engine was catching up.
+      const { syncPostOnConnection } = await import("../community/communityIndex.js");
+      await syncPostOnConnection(conn, payload.communityPostId);
+      await invalidateReaderCache(searchIndexTag);
+    } else if (payload && !payload.cacheTags) {
       // Reader freshness must recover even when a full search rebuild owns
       // the index lock or Meilisearch is down.
       const [locked] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [key]);
       if (Number(locked[0].ok) !== 1) return false;
       const bodyOnly = payload.selector?.bodyOnly === true;
-      const scope = bodyOnly ? await bodyIndexScope(payload.selector.kind, payload.selector.id) : payload.selector
-        ? combineScopes(
-            payload.before,
-            await editScope(
-              payload.selector.kind,
-              payload.selector.id,
-              payload.selector.structural ?? true,
-              payload.selector.relatedReports || [],
-            ),
-          )
-        : payload;
-      await updateSearch(scope, conn, payload.selector?.kind === "grades", bodyOnly);
+      if (payload.selector?.kind === "quranPassages") {
+        // A passage save includes its neighbors. Keep this durable job until
+        // Meili confirms the repaired documents by readback under the same lock.
+        const { repairPassageIndex } = await import("./passageIntegrity.js");
+        await repairPassageIndex(conn, Number(payload.selector.id), payload.before.intro);
+      } else {
+        const scope = bodyOnly ? await bodyIndexScope(payload.selector.kind, payload.selector.id) : payload.selector
+          ? combineScopes(
+              payload.before,
+              await editScope(
+                payload.selector.kind,
+                payload.selector.id,
+                payload.selector.structural ?? true,
+                payload.selector.relatedReports || [],
+              ),
+            )
+          : payload;
+        await updateSearch(scope, conn, payload.selector?.kind === "grades", bodyOnly);
+      }
       await invalidateReaderCache(bodyOnly ? searchIndexTag : undefined);
     }
     if (payload) {

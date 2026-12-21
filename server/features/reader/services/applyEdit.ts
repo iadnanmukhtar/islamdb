@@ -2,16 +2,6 @@ import { refreshEditedHadith } from "../../hadith/services/refreshEditedHadith.j
 import { editExplanation } from "../../sharh/services/explanationEditing.js";
 import { editCommentary } from "../../quran/services/commentaryEditing.js";
 import {
-  updateQuranPassageRange,
-  reindexQuranSurah,
-  addQuranSection,
-  addQuranSubsection,
-  updateQuranSubsectionRange,
-  deleteQuranSubsection,
-  promoteQuranSubsection,
-  mergeQuranSubsectionWithNext,
-  demoteQuranSection,
-  deleteQuranSection,
   isQuranThemeHeading,
   generateAndSaveQuranHeadingTitle,
   invalidateQuranSurahCaches,
@@ -793,46 +783,6 @@ async function applyEdit(
         status.fields = revisedIntro.fields;
         status.value = "Revised";
         result = { message: "Introduction revised" };
-      } else if (col === "passageRange") {
-        result = await updateQuranPassageRange(ids[0], status.value, userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "sectionAdd") {
-        result = await addQuranSection(ids[0], status.value, userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "subsectionAdd") {
-        result = await addQuranSubsection(ids[0], status.value, userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "subsectionRange") {
-        result = await updateQuranSubsectionRange(ids[0], status.value, userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "subsectionDelete") {
-        result = await deleteQuranSubsection(ids[0]);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "subsectionPromote") {
-        result = await promoteQuranSubsection(ids[0], userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "subsectionMerge") {
-        result = await mergeQuranSubsectionWithNext(ids[0], userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "sectionDemote") {
-        result = await demoteQuranSection(ids[0], status.value, userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "surahReindex") {
-        result = await reindexQuranSurah(ids[0], status.value, userId);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
-      } else if (col === "sectionDelete") {
-        result = await deleteQuranSection(ids[0]);
-        status.value = result.value;
-        shouldRunDefaultHeadingTasks = false;
       } else if (col === "commentaryArticleDelete") {
         result = await CommentaryHeadings.deleteIntroductionArticle(ids[0]);
         status.value = result.value;
@@ -950,13 +900,6 @@ async function applyEdit(
             await invalidateQuranMushafHeadingPageCaches(invalidatedHeading);
           }
           VirtualHadithSnapshot.queueHeading(tocHeadingId);
-        } else if ([
-          "passageRange", "sectionAdd", "sectionDelete", "sectionDemote", "surahReindex",
-          "subsectionAdd", "subsectionRange", "subsectionDelete", "subsectionPromote", "subsectionMerge",
-        ].includes(col)) {
-          // These change the passage or subsection boundaries in translation EPUBs
-          // and bypass the normal heading revision update above.
-          await Books.touchBookContentLastmodById(0);
         }
       } catch (cause) {
         const err = failure(cause);

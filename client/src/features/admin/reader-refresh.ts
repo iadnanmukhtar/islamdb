@@ -16,6 +16,13 @@ import { auth, invalidateBrowserPages, load, readerQueryKey, refreshBrowserReads
 const mounted = new Set<() => Promise<void>>();
 const enabled = () => !isServer && !!auth();
 
+export function onReaderRefresh(refresh: () => Promise<void>) {
+  // Study can mount before the reader signs in and enables admin actions.
+  if (isServer) return;
+  mounted.add(refresh);
+  onCleanup(() => mounted.delete(refresh));
+}
+
 // Keep the same record objects during an edit refresh. A normal navigation still
 // gets a fresh resource, including when the first response came from SSR.
 export function readerResource<K, T>(
@@ -83,11 +90,8 @@ export function readerResource<K, T>(
       });
     apply(fresh);
   };
-  mounted.add(refresh);
-  onCleanup(() => {
-    generation++;
-    mounted.delete(refresh);
-  });
+  onReaderRefresh(refresh);
+  onCleanup(() => { generation++; });
   return result;
 }
 
@@ -110,10 +114,9 @@ export function segmentLoader<T extends Row = Row>(
       }),
     );
   };
-  if (enabled()) mounted.add(refresh);
+  onReaderRefresh(refresh);
   onCleanup(() => {
     disposed = true;
-    mounted.delete(refresh);
     segments.clear();
   });
   return async (path: string) => {

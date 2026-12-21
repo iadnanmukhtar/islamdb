@@ -157,6 +157,7 @@ export interface Document extends HadithFields {
   primaryGrade?: Record<string, any> | null;
   readerStamp?: string;
   readerPayload?: string;
+  passage?: import("./passageProjection.js").PassageProjection;
   reportGrades?: import("../hadith/gradeIndex.js").ReportGrades;
   revision?: string;
   isBlog?: boolean;

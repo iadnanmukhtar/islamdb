@@ -1,3 +1,4 @@
+import { standaloneHistoryAlias } from "../../../shared/book-path.js";
 import runtime from "../../runtime.js";
 import { initialize } from "../study/studyGateway.js";
 import { tafsirPassage } from "../quran/tafsirPassage.js";
@@ -5,6 +6,7 @@ import { resolveReaderTafsir, tafsirContents, tafsirRanges } from "../quran/tafs
 import { divisionPassages, isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 import { required, rows, type Page } from "../../db.js";
 import { quranSubdivisions } from "../quran/quranSubdivisions.js";
+import { sectionForAyah } from "../quran/studyOutline.js";
 import { book, catalog } from "../library/books.js";
 import { mushaf, passage } from "../quran/passages.js";
 import { headingPath } from "../hadith/hadithNavigation.js";
@@ -70,10 +72,10 @@ export async function reader(
     }
     const [surah, ayah] = String(entry.start).split(":");
     if(tafsir && division==="manzil")return {canonicalHref:"/quran/tafsir/"+encodeURIComponent(rest[0])+"/"+surah};
-    const section=required((await rows(`SELECT h2 FROM toc WHERE bookId=(SELECT id FROM books WHERE alias='quran') AND level=2 AND quran_subdivision IS NULL AND h1=? AND CAST(SUBSTRING_INDEX(start,':',-1) AS UNSIGNED)<=? AND CAST(SUBSTRING_INDEX(end,':',-1) AS UNSIGNED)>=? ORDER BY ordinal LIMIT 1`,[surah,ayah,ayah]))[0]);
-    if(tafsir)return tafsirEntry(surah,String(Number(section.h2)));
+    if (tafsir) return tafsirEntry(surah, ayah);
+    const section = required(await sectionForAyah(Number(surah), Number(ayah)));
     if(parts.length===4)await book(second,"trans");
-    return {canonicalHref:"/quran/"+(parts.length===4?encodeURIComponent(second)+"/":"")+surah+"/"+Number(section.h2)};
+    return {canonicalHref:"/quran/"+(parts.length===4?encodeURIComponent(second)+"/":"")+surah+"/"+Number(section)};
   }
   if (tafsir && rest.length === 2 && /^\d+$/.test(rest[1])) {
     const owner = required(await resolveReaderTafsir(rest[0]));
@@ -124,14 +126,22 @@ async function readReference(alias: string, number: string, page: Page, deferSim
     `SELECT COUNT(*) n FROM hadiths WHERE bookId=? AND h1=? AND ${withinGroup}`,
     [owner.id, chapter, ...bounds, item.ordinal, item.id],
   );
-  const { size, offset, path } = historyPage(group.href, Number(position.n), page.explicitLimit ? page.size : undefined);
-  const readingPage = await contents(owner.alias, path.pathname.split("/").slice(2), {
-    size, offset, explicitLimit: page.explicitLimit, passage: path.searchParams.get("passage") || undefined,
-  });
+  const standalone = owner.alias === standaloneHistoryAlias;
+  const { size, offset, path } = historyPage(group.href, Number(position.n), !standalone && page.explicitLimit ? page.size : undefined);
+  const sectionUrl = path.pathname + path.search;
+  const readingPageUrl = standalone ? "/" + owner.alias + ":" + encodeURIComponent(item.num) : sectionUrl;
   const headings = await rows(
-    "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
+    "SELECT id,level,h1,h2,h3,title,title_en,start FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
     [owner.id, item.h1, item.h2],
   );
   const context = headings.map(h => ({ ...h, href: section == null ? group.href : headingPath(owner.alias, h) }));
-  return { ...result, context, readingPage, readingPageUrl: path.pathname + path.search };
+  // The section URL locates the passage in context. A standalone page only needs the selected record.
+  const readingPage = standalone ? {
+    book: owner, chapter: required(context[0]), heading: required(context.at(-1)),
+    items: [item], pageSize: size, previous: result.previous, next: result.next,
+    passageHref: readingPageUrl, contextHref: sectionUrl + "#" + encodeURIComponent(item.num),
+  } : await contents(owner.alias, path.pathname.split("/").slice(2), {
+    size, offset, explicitLimit: page.explicitLimit, passage: path.searchParams.get("passage") || undefined,
+  });
+  return { ...result, context, readingPage, readingPageUrl };
 }

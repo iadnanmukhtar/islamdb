@@ -17,7 +17,7 @@ import { createLocationBookmarks } from "../account/location-bookmark";
 import { json, load, type Row } from "../../shared/data";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { publishBookPagination } from "../reader/book-pagination";
-import { ayahNumber } from "./quran-study-data";
+import { ayahNumber, headingPath } from "./quran-study-data";
 import { MushafPage } from "./mushaf-practice";
 import { revealRecitedAyah } from "./recited-ayah-scroll";
 import { followMushafAudio } from "./mushaf-audio-page";
@@ -348,7 +348,7 @@ export function MushafReader(p: { initial: Row }) {
               )}
               previous={adjacent(outline()!.previousChapter)}
               next={adjacent(outline()!.nextChapter)}
-              href={(r) => "/quran/" + Number(r.h1) + "/" + Number(r.h2)}
+              href={(r) => "/quran/" + headingPath(r)}
             />
           )}
         </Show>

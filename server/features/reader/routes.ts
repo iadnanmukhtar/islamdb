@@ -1,3 +1,4 @@
+import { standaloneHistoryAlias } from "../../../shared/book-path.js";
 import { bookExplanations } from "../sharh/readerExplanations.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import shell from "../../../shared/cache-policy/reader-shell.json" with { type: "json" };
@@ -21,6 +22,7 @@ import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { mushafCacheEntry } from "../quran/passages.js";
+import { passageResponseVersion } from "../quran/studyOutline.js";
 import { reader } from "./reader.js";
 import runtime from "../../runtime.js";
 
@@ -173,9 +175,11 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   const responseVersion = parts[0] === "quran" && parts[1] === "introduction" ? "quran-book-introduction-v1"
     : parts.includes("introduction") ? "book-introduction-articles-v3"
     : parts[0] === "sharh" ? "sharh-introduction-navigation-v4"
+    : parts[0] === "quran" && (/^\d+$/.test(parts[1]) || parts.at(-2) === "juz") ? passageResponseVersion
     : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-order-v5" : parts.length === 2 ? "quran-book-details-v2" : "public-markdown")
     : bookHeading && parts[1] !== "canonical" ? "book-heading-introductions-v4-" + canonicalTocRevision
     : parts.length === 1 && reference?.length === 1 ? "book-contents-intros-v1-" + canonicalTocRevision
+    : reference?.length === 2 && reference[0] === standaloneHistoryAlias ? "history-passage-v2-" + appSettings.search.itemsPerPage
     : reference?.length !== 2 ? "hadith-location-shuruh-v1-" + canonicalTocRevision
     : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-shuruh-v1-" : "hadith-detail-shuruh-v1-") + canonicalTocRevision;
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));

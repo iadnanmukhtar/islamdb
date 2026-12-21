@@ -6,6 +6,7 @@ import GoogleAuth from "../../account/services/GoogleAuth.js";
 import {activityAccess, ownsActivity, sameRecipient, type Logger} from "./activityNotifications.js";
 import type {ResultSetHeader, RowDataPacket} from "mysql2";
 import {pool} from "../../../db.js";
+import { insertHeadingInteraction } from "../interactionTarget.js";
 import type {AccountProfile} from "../../account/services/LocalAuth.js";
 type Id = number | string;
 interface Reflection extends RowDataPacket {id: Id; user_uid:string; user_email:string; user_provider:string; user_name:string; text:string}
@@ -251,10 +252,16 @@ function createReflectionRouter(config: Config) {
       await community.authorFor(user);
       const typeColumn = config.typeColumn && target.type ? `, ${config.typeColumn}` : '';
       const typeValue = config.typeColumn && target.type ? `, '${Utils.escSQL(target.type)}'` : '';
-      const [insertRes] = await pool.query<ResultSetHeader>(`
+      const insert = `
         INSERT INTO ${config.table} (${config.targetColumn}${typeColumn}, parentId, user_uid, user_provider, user_name, user_email, user_photo, text, createdAt, deleted)
         VALUES (${target.sql}${typeValue}, ${parentId || 'NULL'}, '${Utils.escSQL(user.uid)}', '${Utils.escSQL(user.provider)}', '${Utils.escSQL(user.name)}', ${user.email ? `'${Utils.escSQL(user.email)}'` : 'NULL'}, ${photoSql(user.photo)}, '${Utils.escSQL(text)}', NOW(), 0)
-      `);
+      `;
+      const insertRes = target.type === "toc" ? await insertHeadingInteraction(target.value, insert)
+        : (await pool.query<ResultSetHeader>(insert))[0];
+      if (!insertRes) {
+        res.status(404).json({ error: config.targetNotFoundError || 'Comment target not found.' });
+        return;
+      }
       if (config.afterCreate) await config.afterCreate(target);
       const rows = await getRowsById(insertRes.insertId);
       const row = rows[0];

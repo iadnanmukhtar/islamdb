@@ -1,6 +1,7 @@
 import { pool } from "../../../db.js";
 import { hasDatabaseCode } from "../../../dbErrors.js";
 import type { RowDataPacket } from "mysql2";
+import type { PoolConnection } from "mysql2/promise";
 import runtime from "../../../runtime.js";
 
 interface PageInfo extends RowDataPacket { number_of_pages: number }
@@ -234,44 +235,64 @@ class QuranMushaf {
 
 	static async syncSectionMappings(input?: number | string) {
 		const surah = Number(input);
-		const scopedSurah = Number.isInteger(surah) && surah >= 1 && surah <= 114 ? surah : null;
+		const scope = Number.isInteger(surah) && surah >= 1 && surah <= 114 ? [surah] : undefined;
 		await QuranMushaf.ensureSectionTable();
-		const headings = await runtime.query(`
-			SELECT heading.h1 AS surah, heading.h2,
-				GREATEST(1, CAST(SUBSTRING_INDEX(heading.start, ':', -1) AS UNSIGNED)) AS start_ayah,
-				MIN(word.global_word_id) AS global_word_id
-			FROM toc heading
-			JOIN books book ON book.id=heading.bookId AND book.alias='quran'
-			JOIN quran_mushaf_words word
-			  ON word.surah=heading.h1
-			 AND word.ayah=GREATEST(1, CAST(SUBSTRING_INDEX(heading.start, ':', -1) AS UNSIGNED))
-			WHERE heading.level=2${scopedSurah ? ` AND heading.h1=${scopedSurah}` : ''}
-			  AND heading.start IS NOT NULL AND heading.start<>''
-			GROUP BY heading.h1, heading.h2, start_ayah`);
-		const pageRanges = await runtime.query(`
-			SELECT page_number, first_word_id, last_word_id
-			FROM quran_mushaf_pages
-			WHERE line_type='ayah'
-			ORDER BY first_word_id`);
-		const mappings = headings.map(heading => {
-			const line = pageRanges.find(range => Number(heading.global_word_id) >= Number(range.first_word_id) && Number(heading.global_word_id) <= Number(range.last_word_id));
-			return line ? [heading.surah, heading.h2, heading.start_ayah, line.page_number] : null;
-		}).filter(row => row !== null);
 		const connection = await pool.getConnection();
 		try {
 			await connection.beginTransaction();
-			await connection.execute("DELETE FROM quran_mushaf_sections" + (scopedSurah ? " WHERE surah=?" : ""), scopedSurah ? [scopedSurah] : []);
-			for (let offset = 0; offset < mappings.length; offset += 500) {
-				await connection.query("INSERT INTO quran_mushaf_sections (surah,h2,start_ayah,page_number) VALUES ?", [mappings.slice(offset, offset + 500)]);
-			}
+			const count = await QuranMushaf.writeSectionMappings(connection, scope);
 			await connection.commit();
+			QuranMushaf.invalidateMappings();
+			return count;
 		} catch (error) {
 			await connection.rollback();
 			throw error;
 		} finally {
 			connection.release();
 		}
-		QuranMushaf.invalidateMappings();
+	}
+
+	// Read the uncommitted heading boundaries on the same connection as the editor.
+	static async writeSectionMappings(connection: PoolConnection, scope?: number[]) {
+		const params = scope ? [scope] : [];
+		const [headings] = await connection.query<RowDataPacket[]>(`
+			SELECT heading.h1 AS surah, heading.h2,
+				GREATEST(1, CAST(SUBSTRING_INDEX(heading.start, ':', -1) AS UNSIGNED)) AS start_ayah,
+				MIN(word.global_word_id) AS global_word_id
+			FROM toc heading
+			JOIN books book ON book.id=heading.bookId AND book.alias='quran'
+			LEFT JOIN quran_mushaf_words word
+			  ON word.surah=heading.h1
+			 AND word.ayah=GREATEST(1, CAST(SUBSTRING_INDEX(heading.start, ':', -1) AS UNSIGNED))
+			WHERE heading.level=2 AND heading.h1>0 AND heading.quran_subdivision IS NULL${scope ? " AND heading.h1 IN (?)" : ""}
+			GROUP BY heading.h1, heading.h2, start_ayah
+			ORDER BY heading.h1, heading.h2`, params);
+		const [pageRanges] = await connection.query<PageRange[]>(`
+			SELECT page_number, first_word_id, last_word_id
+			FROM quran_mushaf_pages
+			WHERE line_type='ayah'
+			ORDER BY first_word_id`);
+		const mappings = headings.map(heading => {
+			const word = Number(heading.global_word_id);
+			const lines = pageRanges.filter(range => word >= Number(range.first_word_id) && word <= Number(range.last_word_id));
+			if (!word || lines.length !== 1)
+				throw Error("Expected one Mushaf line for passage " + heading.surah + "/" + heading.h2);
+			return [heading.surah, heading.h2, heading.start_ayah, lines[0].page_number].map(Number);
+		});
+		const where = scope ? " WHERE surah IN (?)" : "";
+		const matches = async () => {
+			const [stored] = await connection.query<RowDataPacket[]>(
+				"SELECT surah,h2,start_ayah,page_number FROM quran_mushaf_sections" + where + " ORDER BY surah,h2 FOR UPDATE", params);
+			return stored.length === mappings.length && stored.every((row, i) =>
+				[row.surah, row.h2, row.start_ayah, row.page_number].every((n, j) => Number(n) === mappings[i][j]));
+		};
+		if (!await matches()) {
+			await connection.query("DELETE FROM quran_mushaf_sections" + where, params);
+			for (let offset = 0; offset < mappings.length; offset += 500) {
+				await connection.query("INSERT INTO quran_mushaf_sections (surah,h2,start_ayah,page_number) VALUES ?", [mappings.slice(offset, offset + 500)]);
+			}
+			if (!await matches()) throw Error("Could not verify Mushaf passage mappings.");
+		}
 		return mappings.length;
 	}
 

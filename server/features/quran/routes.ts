@@ -12,6 +12,7 @@ import { initialize, initializeDomain } from "../study/studyGateway.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import { mushaf, mushafCacheEntry, passage, surahLength } from "./passages.js";
 import { dictionaryVerses, quranResource } from "./quran.js";
+import { passageResponseVersion } from "./studyOutline.js";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 
 export const quranRoutes = Router();
@@ -111,10 +112,10 @@ quranRoutes.use("/reader/quran", async (req, res) => {
   if (req.method !== "GET" && req.method !== "HEAD")
     throw new HttpError(405, "Read-only resource");
   pageOf(req.query);
-  const revision = dictionaryResource("/reader/quran" + req.path) ? dictionaryRevision : undefined;
+  const revision = /^\/(study-outline|study-index|page-outlines|contents)(?:\/|$)/.test(req.path)
+    ? passageResponseVersion : dictionaryResource("/reader/quran" + req.path) ? dictionaryRevision : undefined;
   if (/^\/(study-outline|study-words|page-outlines|page-for-ref|contents|navigation)(?:\/|$)/.test(req.path)) {
-    await sendCachedReader(res, ["quran", req.path], () => quranResource(req),
-      req.path === "/contents" ? "surah-introduction-titles-v1" : revision);
+    await sendCachedReader(res, ["quran", req.path], () => quranResource(req), revision);
   } else {
     const [kind, name, part] = req.path.slice(1).split("/");
     const build = () => quranResource(req);

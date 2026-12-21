@@ -1,4 +1,6 @@
 import { buildIndexDocuments, documentBatches } from "../server/features/search/indexDocuments.js";
+import { checkPassageIndex, passageRevision } from "../server/features/search/passageIntegrity.js";
+import { CANONICAL_AYAH_COUNTS } from "@hadithdb/quran-review-core";
 import { searchIndexSettings } from "../server/features/search/hadithIndex.js";
 import { settings } from "./config.js";
 import { randomUUID, createHash } from "node:crypto";
@@ -91,7 +93,10 @@ export async function syncSearch(args: string[]) {
     }
   }
   const lock = await pool.getConnection();
+  const verifyPassages = () => checkPassageIndex(lock, 1, CANONICAL_AYAH_COUNTS.length, [], true, staging);
+  let verifiedRevision: string | undefined;
   let created = false,
+    holdingRevision = false,
     swapSubmitted = false;
   try {
     await acquireRebuildLock(lock, key, target, wait);
@@ -140,7 +145,15 @@ export async function syncSearch(args: string[]) {
     for (const [name, s] of Object.entries(indexSources)) {
       // Articles are the final source. Hold the publication lock through the swap,
       // so a concurrent publish reaches the generation that will serve queries.
-      if (name === "article") await acquirePublicationLock(lock, target);
+      if (name === "article") {
+        // Verify the complete Quran after all records and introductions have
+        // drained, before holding up article publishers for the final swap.
+        if (!sample) {
+          verifiedRevision = await passageRevision(lock);
+          await verifyPassages();
+        }
+        await acquirePublicationLock(lock, target);
+      }
       let count = 0;
       const predicates =
         sample && name === "record"
@@ -176,6 +189,13 @@ export async function syncSearch(args: string[]) {
     }
     const marker = "generation_" + randomUUID().replaceAll("-", "");
     await done(meili.index(staging).addDocuments([{ id: marker }]));
+    if (!sample) {
+      // Passage saves lock this book row for update. Pin the verified revision
+      // through the live marker read, rechecking if an edit committed meanwhile.
+      await lock.beginTransaction();
+      holdingRevision = true;
+      if (await passageRevision(lock, true) !== verifiedRevision) await verifyPassages();
+    }
     swapSubmitted = true;
     await meili.swapIndexes([{ indexes: [target, staging], rename: false }]);
     // Swap tasks have no index UID and are invisible to an index-scoped key.
@@ -183,12 +203,17 @@ export async function syncSearch(args: string[]) {
     const deadline = Date.now() + 120000;
     for (;;) {
       try {
-        await meili.index(target).getDocument(marker);
+        const live = await meili.index(target).getDocument(marker);
+        if (live.id !== marker) throw new Error("Unexpected search generation marker for " + target);
         break;
       } catch (error) {
         if ((error as { cause?: { code?: string } }).cause?.code !== "document_not_found" || Date.now() >= deadline) throw error;
         await new Promise(resolve => setTimeout(resolve, 250));
       }
+    }
+    if (holdingRevision) {
+      await lock.commit();
+      holdingRevision = false;
     }
     await done(meili.index(target).deleteDocument(marker));
     await done(meili.deleteIndex(staging));
@@ -197,6 +222,7 @@ export async function syncSearch(args: string[]) {
   } finally {
     // Once a swap is in flight an unknown task outcome needs inspection before cleanup.
     try {
+      if (holdingRevision) await lock.rollback();
       if (created && !swapSubmitted) await done(meili.deleteIndex(staging));
     } finally {
       lock.destroy();

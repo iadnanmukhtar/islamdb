@@ -19,8 +19,18 @@ export const bookIntro = `t.level=2 AND t.h1=0
 // An authored introduction may share chapter zero with numbered reports.
 export const authoredIntroduction = `${bookIntro} AND (TRIM(COALESCE(t.intro,''))<>'' OR TRIM(COALESCE(t.intro_en,''))<>'')`;
 export const readingHeading = `NOT (${authoredIntroduction})`;
-const articleNumber = `(SELECT COUNT(*) FROM toc a WHERE a.bookId=t.bookId AND ${authoredIntroduction.replaceAll("t.", "a.")}
-  AND (a.h2,a.ordinal,a.id)<=(t.h2,t.ordinal,t.id))`;
+// The Quran integrity scan reads every introduction together. Number that
+// book once, before filtering by the IDs in an index batch. Other books use
+// their own preceding articles without ranking the entire library.
+const article = authoredIntroduction.replaceAll("t.", "a.");
+export const articleNumber = `CASE WHEN t.bookId=0 THEN
+  (SELECT numbered.n FROM (
+    SELECT a.id,ROW_NUMBER() OVER (ORDER BY a.h2,a.ordinal,a.id) n
+    FROM toc a WHERE a.bookId=0 AND ${article}
+  ) numbered WHERE numbered.id=t.id)
+  ELSE (SELECT COUNT(*) FROM toc a WHERE a.bookId=t.bookId AND ${article}
+    AND (a.h2,a.ordinal,a.id)<=(t.h2,t.ordinal,t.id))
+  END`;
 export const tafsirSlug = "REGEXP_REPLACE(b.alias,'^((en|ar)-)?(tafsir-)?','')";
 export const bookPrefix = `CASE b.type WHEN 'tafsir' THEN CONCAT('/quran/tafsir/',${tafsirSlug})
   WHEN 'trans' THEN CONCAT('/quran/',b.alias) WHEN 'sharh' THEN CONCAT('/sharh/',b.alias) ELSE CONCAT('/',b.alias) END`;
@@ -73,7 +83,7 @@ export const indexSources: Record<string, Source> = {
         SELECT 1 FROM hadiths_virtual v JOIN books vb ON vb.id=v.bookId
         WHERE v.hadithId=h.id AND vb.hidden=0))`,
     fields: `${readerProjection(verseFields, true)},IF(b.type='quran',${verseStamp},NULL) readerStamp,h.id reportId,b.type corpus,b.hidden,b.alias book,CONCAT('/',b.alias,':',h.num) url,${reportTitle} title,
-      IF(b.type='hadith',${reportBody},${reportOriginal}) original,
+      h.tocId passageTocId,h.num0 passageNum0,IF(b.type='hadith',${reportBody},${reportOriginal}) original,
       ${reportNotes} sourceNotes,
       IF(b.type='quran',(SELECT GROUP_CONCAT(CONCAT_WS(' ',w.lemma,w.root,w.stem) SEPARATOR ' ')
         FROM quran_corpus_words w WHERE w.surah=h.h1 AND w.ayah=h.numInChapter),'') morphology`,
