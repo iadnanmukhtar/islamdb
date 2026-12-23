@@ -2,10 +2,6 @@
 
 ## Unreleased
 
-### Native Warsh highlighting
-
-- Warsh script uses berry text for word differences in single and dual Mushaf views. The native font, spelling, copying and passage tones are retained. Highlighting uses the aligned Uthmani reading differences and skips empty positions. If the comparison data is unavailable the native text remains readable. Verified the opening and imported pages, script switches, exceptional joins and omissions, and missing comparison data in Chrome.
-
 ### Word-by-word Qira’at in Mushaf
 
 - The “10” button opens only the word rules for the chosen page in single and dual views. Select a word under its ayah reference to see the same rules and admin Markdown edits as in Study and Translations. The reader no longer requests the separate page notes. Existing page data and edits are preserved.
@@ -704,6 +700,10 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-23 · Native Warsh highlighting (`acf02884bb91`)
+
+- Warsh script uses berry text for word differences in single and dual Mushaf views. The native font, spelling, copying and passage tones are retained. Highlighting uses the aligned Uthmani reading differences and skips empty positions. If the comparison data is unavailable the native text remains readable. Verified the opening and imported pages, script switches, exceptional joins and omissions, and missing comparison data in Chrome. Confirmed the native font and berry text on page 1 in both production layouts and checked highlighted and unchanged words on page 3.
 
 ## 2026-12-23 · Mushaf readings and verification (`45f6f7afd6b9`)
 

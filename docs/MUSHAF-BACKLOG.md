@@ -5,7 +5,7 @@
 3. [ ] Verify each reading’s virtual ayah numbers and marker positions against scans, including split and joined verses. All 12,080 page selections pass continuity checks. A scan page can start at a different word from the digital page. For Khallād at 74:17 keep the marker after صَعُودًا. The page 575 scan prints it after إِنَّهُ, and al-Dānī’s البيان في عد آي القرآن lists the surah’s count differences elsewhere.
 4. [ ] Correct remaining false highlights and ensure each highlighted word has an explanation. Automated checks cover all imported changes. Continue reviewing the explanations against source rules.
 5. [x] Deployed revision `45f6f7afd6b9` and verified the public reader and anonymous comparison access restrictions.
-6. [ ] Investigate highlighting Warsh word differences from Ḥafṣ when the **Warsh script** is selected. Where word alignment is reliable, highlight genuine reading differences and ignore script-only spelling differences. Checked all 6,236 verses against native Warsh text. The 77,432 positions aligned, with 13,042 visible candidate differences. Skip empty slots and confirm both layouts after visual approval.
+6. [x] Native Warsh highlights aligned word differences in berry in both page layouts. Empty positions are skipped and the original script and copy text are preserved. Verified in production on revision `acf02884bb91`.
 
 ## Deferred
 
