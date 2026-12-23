@@ -1,6 +1,6 @@
 import type { Riwayah } from "./riwayat.js";
 
-type Change = { text: string; layer: "mim" | "end" | "ha" | "medial" | "initial" | "variant" | "stacked" | "silah" | "assimilation" | "lam"; rule?: string };
+type Change = { text: string; layer: "mim" | "end" | "ha" | "medial" | "initial" | "variant" | "pause" | "stacked" | "silah" | "assimilation" | "lam"; rule?: string };
 type Changes = Record<string, Change>;
 const anchors: Record<string, string> = {
   "1:3:2": "ٱلرَّحِيمِ", "1:4:1": "مَٰلِكِ", "1:6:2": "ٱلصِّرَٰطَ",
@@ -57,7 +57,7 @@ function baqarahOpening(id: Riwayah, words: Map<string,string>): Changes | undef
   const changes: Changes = {};
   const kathir = id === "bazzi" || id === "qunbul";
   const jafar = id === "ibn-wardan" || id === "ibn-jammaz";
-  if (jafar) changes["2:1:1"] = { text: base["2:1:1"], layer:"variant", rule:"السكت على كل حرف" };
+  if (jafar) changes["2:1:1"] = { text: initialPauses(base["2:1:1"]), layer:"pause", rule:"السكت على كل حرف" };
   if (kathir) changes["2:2:5"] = { text:"فِيهِۦۛ", layer:"silah", rule:"صلة هاء الضمير" };
   if (kathir || jafar) {
     for (const ref of ["2:3:7","2:4:11","2:5:5"])
@@ -77,7 +77,7 @@ function baqarahOpening(id: Riwayah, words: Map<string,string>): Changes | undef
     changes["2:4:10"] = {text:"وَبِٱلَاخِرَةِ",layer:"lam",rule:"النقل وترقيق الراء"};
   }
   if (id === "khallad" || id === "khalaf-hamzah")
-    changes["2:4:10"] = {text:base["2:4:10"],layer:"lam",rule:"السكت"};
+    changes["2:4:10"] = {text:hamzahPauses(id, "2:4:10", base["2:4:10"], true, ""),layer:"pause",rule:"السكت"};
   return changes;
 }
 
@@ -98,24 +98,40 @@ export type ImportedPage = {
 // Compare canonical Arabic after removing the stretching carrier. Keep the
 // source spelling for display and copy when the actual reading differs.
 function comparable(text: string) {
-  return text.replace(/ـ/g, "").normalize("NFC")
+  return text.replace(/ـ/g, "")
     // A different carrier for the same tanwīn or the article's waṣlah is
     // typography. Preserve actual vowel, madd and assimilation differences.
-    .replace(/ا([ًࣰ])(?=[ۖ-ۛ۩]*$)/gu, "$1ا")
+    .replace(/([اى])([ًࣰ]|َۢ)(?=[ۖ-ۛ۩]*$)/gu, "$2$1")
+    .normalize("NFC").replace(/آ/gu, "آ")
     .replace(/^((?:[وف]َ)?(?:بِ|كَ)?)اَ?ل(?=[َُِّْ])/u, "$1ٱل");
+}
+
+// Compare spelling conventions only against the corresponding Ḥafṣ
+// carrier. An omitted hamzah (naql), actual vowel, or indexed rule survives.
+function sameSpelling(base: string, selected: string) {
+  const original = comparable(base);
+  let other = comparable(selected);
+  if (original === other) return true;
+  if (original.includes("ٱ"))
+    other = other.replace(/^((?:[وف]َ)?(?:بِ|كَ)?)[اࡸ]َ?/u, "$1ٱ");
+  if (/وا۟[ۖ-ۛ۩]*$/u.test(original))
+    other = other.replace(/واْ(?=[ۖ-ۛ۩]*$)/u, "وا۟");
+  // A fully written alif versus a dagger alif after fatḥah is the
+  // same length. Neither can match a short vowel on its own.
+  return original.replace(/َٰ/gu, "َا") === other.replace(/َٰ/gu, "َا");
 }
 
 const markNames: Record<string, string> = {
   "َ":"fatḥah", "ُ":"ḍammah", "ِ":"kasrah", "ّ":"shaddah", "ْ":"sukūn",
   "ٓ":"madd sign", "ۥ":"small wāw", "ۦ":"small yāʾ", "ٰ":"superscript alif",
   "ࣰ":"open fatḥatān", "ࣱ":"open ḍammatān", "ࣲ":"open kasratān",
-  "ٜ":"low dot", "۬":"high dot", "ۣ":"small low sīn", "۟":"rounded zero",
+  "ٜ":"low dot", "۪":"outlined low dot", "۬":"high dot", "ۣ":"small low sīn", "۟":"rounded zero",
   "ً":"fatḥatān", "ٌ":"ḍammatān", "ٍ":"kasratān", "ۜ":"small sīn",
 };
 
 // Describe only the observed difference when no transmitted rule is indexed.
 function writtenDifference(original: string, selected: string) {
-  const letters = (word: string) => word.replace(/\p{M}/gu, "");
+  const letters = (word: string) => word.replace(/[\p{M}ۥۦ]/gu, "");
   if (!selected) return "Omitted in this reading";
   if (letters(original) !== letters(selected))
     return "Letter change from " + letters(original) + " to " + letters(selected);
@@ -157,24 +173,82 @@ export function readingExplanation(name: string, base: string, change?: Change) 
   return [reason, name + " · " + change.text, "Ḥafṣ · " + base].join("\n");
 }
 
+// Both Hamzah editions print a ring even when the index only records
+// the accompanying sakt or assimilation. Outside التوراة restrict this
+// to the reviewed -ār endings with kasrah or kasratān.
+function hamzahTaqlil(text: string) {
+  return text.replace(/(تَّوْر(?=َىٰة)|(?:قَر|بَو|قَهّ|بْر|شْر)(?=َار[ࣲِ]))َ/u, "$1۪");
+}
+
+// The imports conflate taqlil with imalah (Susi) or low mim (Duri).
+// Before enrichment the three scan-confirmed words lack a taqlil label.
+function readingMarks(id: Riwayah, ref: string, text: string, rule?: string) {
+  if (id !== "susi" && id !== "duri-abu-amr") return text;
+  if (!rule?.includes("تقليل") && ref !== "19:12:1" && ref !== "20:135:11" &&
+      !(id === "duri-abu-amr" && ref === "39:56:4")) return text;
+  return id === "susi" ? text.replace("ٜ", "۪") : text.replace(/(?<!ِ)ۭ/u, "۪");
+}
+
+// Use the same combining sequence as the Hafs sakt in مَنْ رَاقٍ.
+// CGJ keeps the small sin after the underlying vowel or sukun.
+const sakt = "\u034f\u06dc";
+function initialPauses(text: string) {
+  return text.replace(/[ا-ي]ٓ?/gu, "$&" + sakt);
+}
+
+// These cross-word pauses are visible in the Khalaf scan but missing
+// from the index, sometimes because the word has a separate lexical rule.
+const khalafPauses = new Set(["3:15:1", "22:72:18", "36:35:5", "37:86:1",
+  "43:24:1", "69:19:9", "93:11:4"]);
+
+function hamzahPauses(id: Riwayah, ref: string, text: string, indexed: boolean, next: string) {
+  const khalaf = id === "khalaf-hamzah";
+  // In both Hamzah readings pause on the lam of the article before
+  // hamzah and the ya of شيء. Preserve concurrent imalah and taqlil.
+  const marked = text.replace(/(لْ)(?=ا[ٕٔ]|ـٔ|[أإ])|(شَ(?:ا۟)?يْ)(?=ء|ـٔ)/u, "$&" + sakt);
+  if (!khalaf) return marked;
+  if (ref === "29:1:1") return text + sakt;
+  const separate = marked === text
+    ? indexed || khalafPauses.has(ref)
+    : /^(?:ا[ٕٔ]|[أإء])/u.test(next);
+  if (!separate) return marked;
+  // A word such as شيئًا إِلَّا can carry both pauses. Keep silent
+  // alifs and end-of-phrase signs after the mark.
+  return marked.replace(/(?:ْ|[ًٌٍ]ّ?)(?=(?:ا۟?|ى)?[ۖ-ۛ]*$)/u, "$&" + sakt);
+}
+
 // Validate the complete sheet before showing any words, including unchanged
 // anchors. A response from a previously selected reading must never leak in.
 export function importedChanges(id: Riwayah, page: number, words: Map<string,string>, data?: ImportedPage): Changes | undefined {
   if (!data?.words || data.reading !== id || data.page !== page ||
       !words.size || Object.keys(data.words).length !== words.size) return;
   const changes: Changes = {};
-  for (const [ref, base] of words) {
+  const hamzah = id === "khalaf-hamzah" || id === "khallad";
+  const anchors = Array.from(words);
+  for (const [index, [ref, base]] of anchors.entries()) {
     const pair = data.words[ref];
     if (!Array.isArray(pair) || pair[0] !== base || pair.length < 1 || pair.length > 3) return;
-    if (pair.length >= 2) {
-      if (typeof pair[1] !== "string" || (pair.length === 3 && typeof pair[2] !== "string")) return;
-      const text = uthmaniToken(ref,pair[1]);
-      const original = uthmaniToken(ref,base);
-      if (!pair[2] && comparable(text) === comparable(original)) continue;
-      const layer = /صّ?ِۜرَٰط/u.test(text) ? siratLayer(text)
-        : text.includes("اِٜ") ? "stacked" : "variant";
-      changes[ref] = { text, rule: pair[2], layer };
+    if (pair.length >= 2 && (typeof pair[1] !== "string" || (pair.length === 3 && typeof pair[2] !== "string"))) return;
+    if (pair.length === 1 && !hamzah) continue;
+    // The index duplicates the pause on قُلْ onto the following إِنَّ.
+    if (id === "khalaf-hamzah" && ref === "3:73:8" && pair[2] === "السكت") continue;
+    const source = uthmaniToken(ref, pair[1] ?? base);
+    let text = hamzah ? hamzahTaqlil(source) : readingMarks(id, ref, source, pair[2]);
+    const rules = pair[2]?.split(" · ") ?? [];
+    if (hamzah) {
+      if (text !== source && !pair[2]?.includes("تقليل")) rules.push("التقليل");
+      const marked = hamzahPauses(id, ref, text, rules.includes("السكت"), anchors[index+1]?.[1] ?? "");
+      if (marked !== text && !pair[2]?.includes("السكت")) rules.push("السكت");
+      text = marked;
+    } else if ((id === "ibn-wardan" || id === "ibn-jammaz") && pair[2]?.startsWith("السكت")) {
+      text = initialPauses(text);
     }
+    const rule = rules.join(" · ") || undefined;
+    if (!rule && (pair.length === 1 || sameSpelling(uthmaniToken(ref,base), text))) continue;
+    const layer = text.includes(sakt) && rules.some(r => r.includes("السكت")) ? "pause"
+      : /صّ?ِۜرَٰط/u.test(text) ? siratLayer(text)
+      : text.includes("اِٜ") ? "stacked" : "variant";
+    changes[ref] = { text, rule, layer };
   }
   return changes;
 }

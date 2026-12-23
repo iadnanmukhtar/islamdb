@@ -27,11 +27,20 @@ const nquran: Record<Riwayah,string> = {
 };
 const origin = "https://www.nquran.com";
 
+// Some editions omit the hidden input (e.g. Idrīs, page 590).
+// Only an explicitly selected option can stand in for it.
+function printedPage($: ReturnType<typeof load>) {
+  const current = $("#currentpage").val();
+  if (current !== undefined) return current;
+  const selected = $("#pageno option[selected]");
+  return selected.length === 1 ? selected.attr("value") : undefined;
+}
+
 export function scanStrips(html:string, reading:Riwayah, page:number) {
   const folder = nquran[reading];
   const $ = load(html);
   const strips = $("img.qimage").toArray();
-  if (!folder || strips.length !== 3 || $("#currentpage").val() !== String(page))
+  if (!folder || strips.length !== 3 || printedPage($) !== String(page))
     throw Error("Unmatched scan");
   return strips.map((img,index) => {
     const url = new URL($(img).attr("src") ?? "", origin);
@@ -57,7 +66,7 @@ export async function comparisonScan(reading:typeof riwayat[number],page:number,
   // Verse numbering varies by edition. If the anchor lands on a different
   // sheet, use the edition's own page picker once, then verify all strips.
   const $ = load(html);
-  if ($("#currentpage").val() !== String(page)) {
+  if (printedPage($) !== String(page)) {
     const option = $('#pageno option[value="'+page+'"]');
     const sora = Number(option.attr("data-minsora")), aya = Number(option.attr("data-minaya"));
     if (Number.isInteger(sora) && sora>=1 && sora<=114 && Number.isInteger(aya) && aya>=1 && aya<=286)

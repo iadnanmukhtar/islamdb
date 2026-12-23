@@ -38,18 +38,28 @@ def normal(word):
 def key(word):
     return re.sub("[^ء-غف-ي]", "", normal(word).replace("ٱ","ا").replace("ٰ","ا").replace("ۧ","ي").replace("آ","ا")).replace("ى","ي")
 
-def attribution(section):
+def attribution(section, *, strict=False):
     explicit = {}
     default = None
     for line in section["lines"]:
         who, sep, value = line.partition(": ")
         if not sep:
+            if strict:
+                return {}, None
             continue
         if who == "باقي الرواة":
+            if strict and default is not None:
+                return {}, None
             default = value
             continue
-        for name in re.split(r" وَ?(?=\S)", who):
+        # The initial waw in Wardān belongs to the name in both passes.
+        who = who.replace("أبوعمرو", "أبو عمرو").replace("أبوجعفر", "أبو جعفر")
+        for name in re.split(r" وَ?(?!ردان)(?=\S)", who):
+            if strict and name not in LOOKUP:
+                return {}, None
             for slug in LOOKUP.get(name, ()):
+                if strict and slug in explicit and explicit[slug] != value:
+                    return {}, None
                 explicit[slug] = value
     return explicit, default
 
@@ -194,8 +204,6 @@ def lexical(value, line, baseline, peers, ref):
         return value[:-1]+("ٍ" if value.endswith("ٌ") else "ࣲ")
     if "بالخفض" in line and value.endswith(("ًا","ࣰا")):
         return value[:-2]+("ٍ" if value.endswith("ًا") else "ࣲ")
-    if "بضم التنوين وصلا" in line and value.endswith("ٍ"):
-        return value[:-1]+"ٌ"
     if "بفتح التاء، وضم الراء" in line and value.startswith("تُخْرَ"):
         return value.replace("تُخْرَ","تَخْرُ")
     if "بالياء المضمومة، مع فتح الحاء" in line and "نُوحِي" in value:
@@ -307,6 +315,12 @@ def prepare(review, glyphs, checked):
                     rules[kind,slug].add(r)
                 if r in ("2:245:14", "7:69:22") and line == "قرأ بالسين والصاد.":
                     continue  # the comparison edition selects sīn in sad_reading
+                # A joining vowel resolves two consecutive sukūns. It does
+                # not replace the noun's case ending or its lexical reading.
+                if "بضم التنوين وصلا" in line and base.endswith("ٍ"):
+                    note = "ضم التنوين وصلاً" + (" بخلف عنه" if "بخلف" in line else "")
+                    rules["note",slug].add((r,note))
+                    continue
                 pair = assimilation(line)
                 if pair:
                     rules["join",slug].add((r,pair))
@@ -319,7 +333,12 @@ def prepare(review, glyphs, checked):
                 if "بالإخفاء عند الغين" in line: add("ikhfa"); continue
                 if "بالسكت" in line and "بترك السكت" not in line: add("sakt")
                 if not re.search("بالإمالة وقف|بإمالة هاء التأنيث",line) and re.search("بالإمالة|مع الإمالة|بإمالة (?:الألف|الياء|الهاء)",line) and not ("وقفا" in line and "وصل" not in line):
-                    add("imala")
+                    # 32:20 repeats النار. The indexed instruction belongs
+                    # to the genitive occurrence after عذاب, not the subject.
+                    if r == "32:20:5" and slug == "duri-kisai":
+                        rules["imala",slug].add("32:20:17")
+                    else:
+                        add("imala")
                 if re.search("بإشمام|بتسهيل|بالإدغام الكبير|بالإدغام الصغير",line):
                     rules["note",slug].add((r,line))
                 if not re.search("[(]|بالسين|بالخفض|بإسكان|بفتح|بكسر|بضم|بإبدال|بإثبات الياء|بحذف|حذف الياء|بالنون|بالياء|بالتاء|بالرفع|بالنصب|بالجر|بتشديد|بتخفيف|بزيادة",line):
@@ -345,5 +364,4 @@ def prepare(review, glyphs, checked):
     for (kind,slug),refs in rules.items():
         stats[kind]+=len(refs)
     print("Draft word forms",sum(map(len,changes.values())),dict(stats),"review",len(issues))
-    (review/"draft-review.json").write_text(json.dumps(issues,ensure_ascii=False,indent=1))
-    return changes,rules
+    return changes,rules,issues

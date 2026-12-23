@@ -353,7 +353,7 @@
 3:38:3 زكريا زَكَرِيَّآءُ amir,jafar,yaqub
 3:39:8 أن إِنَّ amir,hamzah
 3:49:11 أني إِنِّيَ jafar
-3:49:21 طيرا طَٰٓئِرَۢا jafar,yaqub
+3:49:21,5:110:37 طيرا طَٰٓئِرَۢا jafar,yaqub
 3:57:6 فيوفيهم فَيُوَفِّيهُمْ ruways
 3:75:8 يؤده يُؤَدِّهْ khalaf-hamzah
 3:75:16 يؤده يُؤَدِّهْ khalaf-hamzah
@@ -733,6 +733,8 @@
 3:13:6,4:88:5 فئتين فِيَتَيْنِ jafar
 3:13:8,18:43:4 فئة فِيَةࣱ jafar
 3:13:15 يرونهم تَرَوْنَهُم yaqub
+3:13:15 يرونهم تَرَوْنَهُم jafar بتاء الخطاب
+3:154:9 يغشى تَغْشَىٰ hamzah,kisai,khalaf بتاء التأنيث
 3:15:2 أؤنبئكم أَٰؤُنَبِّئُكُم hisham
 3:20:14 ءأسلمتم ءَٰأَسْلَمْتُمْ hisham
 3:48:1 ويعلمه وَنُعَلِّمُهُ amir,hamzah,kisai,khalaf
@@ -822,7 +824,7 @@
 6:90:6 ٱقتده ٱقْتَدِهِۦ ibn-dhakwan
 6:94:24 بينكم بَيْنُكُمْ amir,hamzah,yaqub,khalaf
 6:109:21 يؤمنون تُؤْمِنُونَ amir,hamzah
-6:109:21 يؤمنون تُومِنُونَ jafar
+6:109:21 يؤمنون يُومِنُونَ jafar
 6:115:2,10:33:3,10:96:5,40:6:3 كلمت كَلِمَٰتُ amir,jafar
 6:124:18 رسالته رِسَٰلَٰتِهِۦ all
 6:145:14 يكون تَكُونَ amir,hamzah,jafar
@@ -935,7 +937,8 @@
 13:5:8,17:49:6,17:98:11,23:82:7,32:10:6 أءنا أَٰىٜنَّا jafar
 13:16:9 أفٱتخذتم أَفَٱتَّخَذتُّم amir,hamzah,kisai,rawh,khalaf
 13:32:10,22:44:8 أخذتهم أَخَذتُّهُمْ amir,hamzah,kisai,rawh,khalaf
-14:2:1 ٱلله ٱللَّهُ amir,jafar,ruways
+14:2:1 ٱلله ٱللَّهُ amir,jafar
+14:2:1 ٱلله - ruways قرأ برفع هاء لفظ الجلالة ابتداء، وخفضها حال الوصل.
 14:18:9 ٱلريح ٱلرِّيَٰحُ jafar
 14:26:13,23:50:10 قرار - khallad التقليل
 14:28:12 ٱلبوار - hamzah التقليل
@@ -969,6 +972,7 @@
 17:62:2 أرءيتك أَرَيْتَكَ kisai
 17:64:9 ورجلك وَرَجْلِكَ all
 17:69:13 فيغرقكم فَتُغْرِقَكُم ruways
+17:69:13 فيغرقكم فَتُغْرِقَكُم jafar بتاء التأنيث
 17:83:6,41:51:6 ونا وَنٜـٜٔا khalaf-hamzah,kisai,khalaf إمالة النون والهمزة
 17:83:6,41:51:6 ونا وَنَـٜٔا khallad إمالة الهمزة
 17:97:22 مأوىهم مَّأْوٜىٰهُمْ hamzah الإمالة
@@ -1121,7 +1125,7 @@
 28:61:13 هو هْوَ kisai,jafar
 29:19:2 يروا تَرَوْا۟ hamzah,kisai,khalaf
 29:25:3 ٱتخذتم ٱتَّخَذتُّم amir,hamzah,kisai,rawh,khalaf
-29:25:8 مودة مَّوَدَّةࣰ amir,jafar,khalaf
+29:25:8 مودة مَّوَدَّةَۢ amir,jafar,khalaf
 29:25:8 مودة مَّوَدَّةُ kisai,ruways
 29:25:22 ومأوىكم وَمَأْوٜىٰكُمُ khallad الإمالة
 29:25:22,45:34:9 ومأوىكم وَمَاوَىٰكُمُ jafar
@@ -1168,9 +1172,9 @@
 34:40:5 يقول نَقُولُ amir,hamzah,kisai,jafar,khalaf
 34:46:11 تتفكروا تَّفَكَّرُوا۟ ruways
 34:52:6 ٱلتناوش ٱلتَّنَاؤُشُ hamzah,kisai,khalaf
-35:3:10 غير غَيْرِ hamzah,kisai,khalaf
+35:3:10 غير غَيْرِ hamzah,kisai,jafar,khalaf
 35:8:6 فرءاه فَرٜءٜاهُ ibn-dhakwan,hamzah,kisai,khalaf الإمالة
-35:9:4 ٱلريح ٱلرِّيحَ hamzah,kisai
+35:9:4 ٱلريح ٱلرِّيحَ hamzah,kisai,khalaf
 35:15:5 إلى اِٜلَى jafar,ruways تسهيل الهمزة الثانية
 35:26:2 أخذت أَخَذتُّ amir,hamzah,kisai,jafar,rawh,khalaf
 35:40:24 بينت بَيِّنَٰتࣲ amir,kisai,jafar,yaqub
@@ -1225,6 +1229,7 @@
 41:44:9 ءاعجمي ءَٰا۬عْجَمِيࣱّ jafar
 41:47:8 ثمرت ثَمَرَةࣲ hamzah,kisai,yaqub,khalaf
 42:25:12 تفعلون يَفْعَلُونَ amir,jafar,yaqub
+42:30:4 مصيبة مُّصِيبَةِۭ amir,jafar إقلاب التنوين قبل الباء لحذف الفاء من «فبما»
 42:30:5 فبما بِمَا amir,jafar
 42:51:20 إنه اِٜنَّهُۥ jafar,ruways تسهيل الهمزة الثانية
 43:4:3 أم إِمِّ hamzah,kisai
@@ -1401,3 +1406,37 @@
 20:34:2 كثيرا كَّثِيرًا ruways
 20:35:1 إنك إِنَّك ruways
 20:35:2 كنت كُّنتَ ruways
+
+# Middle leaves, checked against Islamweb runs, NQuran and page rules.
+# The second معي precedes عدوا, not أبدا.
+9:83:16 معي مَعِي amir,jafar إسكان الياء
+12:76:28 نشآء يَشَآءُ yaqub بالياء
+19:12:1 ييحيى يَٰيَحْيٜىٰ hamzah,kisai,khalaf الإمالة
+36:19:4 أئن - ruways تسهيل الهمزة الثانية بلا إدخال
+40:32:6 ٱلتناد ٱلتَّنَادِۦ ibn-wardan إثبات الياء وصلاً
+5:57:17 وٱلكفار وَٱلْكُفّٜارِ duri-kisai
+
+# NQuran 268 and 301. Keep the iqlab mim before ba, including when case changes.
+16:12:8 مسخرت مُسَخَّرَٰتِۭ hamzah,kisai,jafar,yaqub,khalaf
+18:74:10 زكية زَٰكِيَةَۢ jafar,ruways
+18:74:10 زكية - kisai إمالة هاء التأنيث وقفًا
+
+# NQuran and indexed readings. Do not inherit the base dagger alif when
+# a short vowel, doubled consonant or long ya replaces the long vowel.
+2:245:8,57:11:8 فيضعفه فَيُضَعِّفَهُۥ amir,yaqub
+2:245:8,57:11:8 فيضعفه فَيُضَعِّفُهُۥ jafar
+5:13:7 قسية قَسِيَّةࣰ hamzah,kisai
+5:107:14 ٱلأولين ٱلْأَوَّلِينَ hamzah,yaqub,khalaf
+6:52:6,18:28:7 بِٱلغدوة بِٱلْغُدْوَةِ amir
+25:69:1 يضعف يُضَعَّفُ amir
+25:69:1,33:30:8 يضعف يُضَعَّفْ jafar,yaqub
+45:23:17 غشوة غَشْوَةࣰ hamzah,kisai,khalaf
+
+# Abu Jaʿfar reads the plural here. The quoted lemma omits the final case.
+17:69:12 ٱلريح ٱلرِّيَٰحِ jafar
+21:81:2,38:36:3,42:33:4 ٱلريح ٱلرِّيَٰحَ jafar
+
+# Ibn Wardan. The other transmitter from Abu Jaʿfar retains the hamzah
+# at 3:91 and the full connecting ya at 12:37.
+3:91:11 ملء مِلُ ibn-wardan نقل حركة الهمزة إلى اللام
+12:37:5 ترزقانه تُرْزَقَانِهِ ibn-wardan اختلاس كسرة الهاء

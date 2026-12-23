@@ -54,6 +54,7 @@ libraryRoutes.get("/catalog/:collection", async (req, res) => {
   if (!["hadith", "history", "sharh", "tafsir", "translation", "mushaf"].includes(req.params.collection))
     throw new HttpError(404, "Unknown collection");
   await sendCachedReader(res, ["book-catalog", req.params.collection], () => bookCatalog(req.params.collection),
+    req.params.collection === "mushaf" ? "hafs-scripts" :
     req.params.collection === "translation" ? translationShelfRevision : req.params.collection === "tafsir" ? dictionaryRevision + "-language" : undefined);
 });
 libraryRoutes.get("/library/shelves", (_req, res) =>

@@ -2,10 +2,12 @@
 from pathlib import Path
 from copy import copy, deepcopy
 from fontTools import subset
+from fontTools.pens.t2CharStringPen import T2CharStringPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 from fontTools.colorLib.builder import buildCOLR, buildCPAL
 
-from fontTools.otlLib.builder import buildLookup, buildSingleSubstSubtable
+from fontTools.otlLib.builder import MarkMarkPosBuilder, buildAnchor, buildLookup, buildSingleSubstSubtable
 from fontTools.ttLib.tables import otTables as ot
 
 directory = Path("client/public/static/fonts")
@@ -65,10 +67,35 @@ def build():
     # colors between styles, retaining the original glyph for ordinary text.
     colors = {"alefLeftDot": [("alefLeftDot",0), ("leftDot",1)],
               "alefLeftStroke": [("alefLeftStroke",0), ("leftStroke",1)]}
-    alternates = {}
+    # Taqlil shares the low dot's anchor. Reverse the inner contour so the
+    # page background shows through at any zoom and in either theme.
+    add("roundedemptylow", "roundedfilledlow", 0, 0, 0, 0x6EA)
+    pen = T2CharStringPen(None, None, CFF2=True)
+    for radius, direction in [(75, 1), (44, -1)]:
+        x, y = radius, 0
+        pen.moveTo((75 + x, 75 + y))
+        for _ in range(4):
+            u, v = -direction * y, direction * x
+            pen.curveTo((75 + x + .552285*u, 75 + y + .552285*v),
+                        (75 + u + .552285*x, 75 + v + .552285*y),
+                        (75 + u, 75 + v))
+            x, y = u, v
+        pen.closePath()
+    chars["roundedemptylow"].program = pen.getCharString().program
+    alternates = {"roundedemptylow": "roundedfilledlow"}
+    # The stock high sin has anchors only for a few specific bases.
+    # A pause can follow any consonant. Reuse sukun placement and lift
+    # the smaller sin clear of the existing vowel, sukun or maddah.
+    add("sin.pause", "smallhighseen", 0, 0, 0)
+    pen = T2CharStringPen(None, None, CFF2=True)
+    font.getGlyphSet()["smallhighseen"].draw(TransformPen(pen, (.62, 0, 0, .62, -42, 265)))
+    chars["sin.pause"].program = pen.getCharString().program
+    font["hmtx"]["sin.pause"] = (0, -42)
+    alternates["sin.pause"] = "sukun"
+    colors["sin.pause"] = [("sin.pause", 1)]
     gsub = font["GSUB"].table
     for index, (style, letters, marks) in enumerate(styles, 1):
-        mapping = {}
+        mapping = {"smallhighseen": "sin.pause"} if style == "pause" else {}
         for palette, group in enumerate((letters, marks)):
             for original in group:
                 offset = shifts.get((style,original),(0,0))
@@ -76,7 +103,7 @@ def build():
                 if name not in alternates:
                     add(name, original, *offset, font["hmtx"][original][0])
                     font["hmtx"][name] = font["hmtx"][original]
-                    alternates[name] = original
+                    alternates[name] = alternates.get(original, original)
                     colors[name] = [(name,palette)]
                 mapping[original] = name
         feature = ot.FeatureRecord()
@@ -96,9 +123,36 @@ def build():
     font.setGlyphOrder(order)
     font["maxp"].numGlyphs = len(order)
     position_alternates(font, alternates)
+    position_pauses(font)
     font["COLR"] = buildCOLR(colors, version=0, glyphMap=font.getReverseGlyphMap())
     font["CPAL"] = buildCPAL([[(.70, .03, .31, 1), (.02, .29, .87, 1)]])
     font.save(directory / "riwayah.otf")
+
+
+def position_pauses(font):
+    # Attach the sin to the actual mark, including on the hamzah of
+    # شيئًا where two pause signs can share one joining cluster.
+    gpos = font["GPOS"].table
+    glyphs = font.getGlyphSet()
+    chars = font["CFF2"].cff.topDictIndex[0].CharStrings
+
+    def anchor(name, above):
+        left, bottom, right, top = chars[name].calcBounds(glyphs)
+        return buildAnchor(round((left + right) / 2), round(top + 65 if above else bottom))
+
+    for bases, marks in [
+        (["sukun.color", "dammatan.color", "fathatan.color", "maddahabove.color"], ["sin.pause"]),
+        (["sin.pause"], [name for name in font.getGlyphOrder() if name.startswith("waqf.")]),
+    ]:
+        builder = MarkMarkPosBuilder(font, None)
+        builder.marks = {name: ("pause", anchor(name, False)) for name in marks}
+        builder.baseMarks = {name: {"pause": anchor(name, True)} for name in bases}
+        for feature in gpos.FeatureList.FeatureRecord:
+            if feature.FeatureTag == "mkmk":
+                feature.Feature.LookupListIndex.append(len(gpos.LookupList.Lookup))
+                feature.Feature.LookupCount += 1
+        gpos.LookupList.Lookup.append(builder.build())
+        gpos.LookupList.LookupCount += 1
 
 
 def position_alternates(font, alternates):
@@ -146,12 +200,12 @@ shifts = {("stacked", "roundedfilledlow"): (0,-160), ("initial", "smallhighseen"
 # letter dots in the foreground color, with vowel/recitation marks in blue.
 variant_marks = [
     "fathatan", "dammatan", "kasratan", "fatha", "damma", "kasra", "shadda",
-    "sukun", "maddahabove", "roundedfilledlow", "smallalef", "smallhighseen",
+    "sukun", "maddahabove", "roundedfilledlow", "roundedemptylow", "smallalef", "smallhighseen",
     "smallhighroundedzero", "smallwaw", "smallyeh", "smallhighyeh", "smallhighnoon",
     "baselineRoundDot", "roundedfilledhigh", "fathatanidgham", "dammatanidgham", "kasratanidgham",
     "smallalef.joined", "smallalef.replacement",
 ]
-# Keep these feature numbers in sync with mushaf-reader.css (ss01–ss10).
+# Keep these feature numbers in sync with mushaf-reader.css (ss01–ss11).
 styles = [
     ('mim', ['meem.init', 'meem.fina.ii'], ['shadda', 'smallwaw', 'damma']),
     ('end', ['meem.fina.ii'], []),
@@ -163,6 +217,7 @@ styles = [
     ('lam', ['lam.medi.5_0_58493', 'lam.init.lamalef', 'alef.fina.lamalef'], []),
     ('variant', [], variant_marks),
     ('stacked', [], ['roundedfilledlow', 'kasra', 'fatha', 'shadda', 'damma', 'sukun']),
+    ('pause', [], [mark for mark in variant_marks if mark != "smallhighseen"]),
 ]
 
 build()

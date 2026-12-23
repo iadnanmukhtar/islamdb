@@ -1,0 +1,141 @@
+# Ref, source segmentation, reader IDs, reviewed form(s). A dash denotes an omitted word.
+# Alternate uses NQuran when no separate HQPB run exists. Joined consumes two reader positions.
+2:160:2 split ibn-jammaz ٱلَّذِينَ
+2:163:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+2:173:13 joined hisham,ibn-dhakwan فَمَنُ ٱضْطُرَّ
+2:200:13 alternate ibn-wardan مَن
+2:219:17 alternate ibn-jammaz,ibn-wardan يُنفِقُونَۖ
+2:255:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+2:256:1 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+3:2:2 alternate rawh,ruways لَا
+3:6:8 alternate rawh,ruways لَا
+3:18:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+3:18:13 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+3:40:3 split rawh أَنَّىٰ
+3:41:6 split ibn-dhakwan قَالَ
+3:47:14 split ibn-jammaz,ruways مَا
+3:49:4 alternate rawh,ruways إِسْرَٰٓءِيلَ
+3:188:1 alternate hisham,ibn-dhakwan لَا
+3:195:5 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+4:54:16 split ibn-wardan وَءَاتَيْنَٰهُمُۥ
+4:87:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+4:143:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+5:25:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+5:75:9 joined rawh مِن قَبْلِهِ
+5:90:1 alternate ruways يَٰٓأَيُّهَا
+5:103:5 split ibn-jammaz بَحِيرَةࣲ
+5:115:13 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+6:6:26 split abu-al-harith بِذُنُوبِهِمْ
+6:8:6 joined abu-al-harith وَلَوْ أَنزَلْنَا
+6:19:27 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+6:50:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+6:56:12 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+6:76:13 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+6:77:18 split idris,ishaq ٱلضَّآلِّينَ
+6:90:8 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+6:91:40 split ibn-jammaz ثُمَّ
+6:102:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+6:106:7 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+6:138:20 split khalaf-hamzah عَلَيْهَا
+6:142:10 split khalaf-hamzah تَتَّبِعُوا۟
+6:145:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+6:153:17 split ibn-jammaz تَتَّقُونَ
+6:161:7 alternate rawh,ruways مُّسْتَقِيمࣲ
+7:105:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+7:137:18 alternate ibn-jammaz,ibn-wardan إِسْرَٰٓࢇِيلَ
+7:158:14 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+7:188:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+8:42:21 alternate ibn-jammaz,ibn-wardan مَفْعُولࣰا
+9:12:14 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+9:31:17 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+9:92:9 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+9:129:6 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+10:21:20 split ruways يَكْتُبُونَ
+10:32:10 joined ibn-dhakwan فَأَنَّىٰ تُصْرَفُونَ
+10:49:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+10:90:17 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+11:14:10 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+11:29:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+11:51:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+12:36:22 split khalaf-hamzah نَبِّئْنَا
+13:30:21 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+14:5:11 alternate ibn-jammaz,ibn-wardan ٱلنُّورِ
+15:80:3 split hisham أَصْحَٰبُ
+16:2:14 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+16:34:9 joined duri-kisai,ibn-dhakwan بِهِۦ يَسْتَهْزِءُونَ
+16:61:23 split ibn-wardan يَسْتَقْدِمُونَ
+17:16:8 split ibn-wardan فَفَسَقُوا۟
+17:27:5 split ibn-dhakwan ٱلشَّيَٰطِينِۖ
+18:15:1 joined abu-al-harith هَٰٓؤُلَآءِ قَوْمُنَا
+18:19:1 split duri-kisai وَكَذَٰلِكَ
+18:60:5 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+18:102:13 split ruways لِلْكٰٜفِرِينَ
+20:8:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+20:14:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+20:39:19 alternate ibn-jammaz,ibn-wardan مِّنِّي
+20:88:11 alternate ibn-jammaz,ibn-wardan مُوسَىٰ
+20:98:5 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+20:123:11 alternate ibn-jammaz,ibn-wardan هُدࣰى
+20:131:12 alternate ibn-jammaz,ibn-wardan ٱلدُّنْيَا
+21:25:11 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+21:71:5 split hisham ٱلَّتِي
+21:87:15 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+22:33:10 split abu-al-harith,hisham,ibn-dhakwan ٱلْبَيْتِ
+23:14:15 split idris,ishaq أَنشَأْنَٰهُ
+23:45:5 alternate ibn-jammaz,ibn-wardan هَٰرُونَ
+23:116:5 alternate rawh,ruways لَا
+24:6:8 alternate ibn-jammaz,ibn-wardan,ruways اِٜلَّا
+26:49:14 alternate rawh,ruways تَعْلَمُونَۚ
+27:20:6 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+27:26:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+28:23:10 alternate ibn-jammaz,ibn-wardan يَسْقُونَ
+28:70:3 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+28:88:7 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+30:55:5 alternate ibn-jammaz,ibn-wardan ٱلْمُجْرِمُونَ
+34:43:30 split khalaf-hamzah إِنْ
+35:3:16 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+36:22:3 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+36:28:7 joined rawh مِن جُندࣲ
+36:70:6 split idris,ishaq ٱلْقَوْلُ
+37:25:3 alternate ibn-jammaz,ibn-wardan لَآ
+37:35:6 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+39:6:31 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+39:23:18 split rawh إِلَىٰ
+40:3:9 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+40:26:13 joined hisham,ibn-dhakwan,ibn-jammaz,ibn-wardan - وَأَن
+40:62:7 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+40:65:3 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+40:72:2 alternate ibn-jammaz,ibn-wardan ٱلْحَمِيمِ
+42:23:11 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَّا
+43:68:2 joined hisham لَا خَوْفٌ
+43:88:5 split khalaf-hamzah قَوْمࣱ
+44:8:1 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+47:19:3 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+49:11:28 split hisham بِٱلْأَلْقَٰبِۖ
+51:44:4 split hisham رَبِّهِمْ
+52:37:7 alternate ibn-dhakwan ٱلْمُصَيْطِرُونَ
+54:19:9 split abu-al-harith مُّسْتَمِرࣲّ
+54:33:3 split ruways لُوطِۭ
+55:35:5 alternate ibn-jammaz,ibn-wardan نَّارࣲ
+56:8:2 alternate ibn-jammaz,ibn-wardan ٱلْمَيْمَنَةِ
+56:9:2 alternate ibn-jammaz,ibn-wardan ٱلْمَشْـَٔمَةِ
+56:27:2 alternate ibn-jammaz,ibn-wardan ٱلْيَمِينِ
+56:41:2 alternate ibn-jammaz,ibn-wardan ٱلشِّمَالِ
+57:24:10 alternate hisham,ibn-dhakwan,ibn-jammaz,ibn-wardan -
+58:2:2 split khalaf-hamzah يَظَّٰهَرُونَ
+58:19:9 split duri-kisai ٱلشَّيْطَٰنِۚ
+59:22:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+59:23:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+64:13:2 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+65:5:4 split idris,ishaq أَنزَلَهُۥٓ
+67:21:4 split hisham,khallad يَرْزُقُكُمْ
+69:52:2 joined rawh بِٱسْمِ رَبِّكَ
+71:23:8 joined ibn-jammaz,ibn-wardan وَلَا سُوَاعࣰا
+71:25:5 alternate rawh,ruways نَارࣰا
+72:21:3 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+73:9:4 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+75:1:1 alternate ibn-jammaz,ibn-wardan,rawh,ruways لَا
+2:181:3 joined hisham,ibn-dhakwan,khalaf-hamzah,khallad,abu-al-harith,duri-kisai,ibn-wardan,ibn-jammaz,ruways,rawh,ishaq,idris بَعْدَ مَا
+13:37:8 joined hisham,ibn-dhakwan,khalaf-hamzah,khallad,abu-al-harith,duri-kisai,ibn-wardan,ibn-jammaz,ruways,rawh,ishaq,idris بَعْدَ مَا
+37:130:3 split hisham,ibn-dhakwan,ruways,rawh ءَالِ يَاسِينَ
+37:130:3 split khalaf-hamzah,khallad,abu-al-harith,duri-kisai,ibn-wardan,ibn-jammaz,ishaq,idris إِلْ يَاسِينَ

@@ -27,7 +27,7 @@ export function CompareButton() {
 
 type Scan = {source:string; images:string[]};
 function Reference(p:{page:number; sheet:HTMLElement}) {
-  const {reading,edition} = useReaderScript();
+  const { reading, readingName, edition } = useReaderScript();
   const [near,setNear] = createSignal(false);
   const [scan,setScan] = createSignal<Scan>();
   const [failed,setFailed] = createSignal(false);
@@ -60,7 +60,7 @@ function Reference(p:{page:number; sheet:HTMLElement}) {
       if (live) setScan(data);
     }).catch(()=>{if(live) setFailed(true);});
   });
-  const label = () => reading()[2]+" ʿan "+reading()[3]+" · "+p.page;
+  const label = () => readingName() + " · " + p.page;
   return <>
     <div class="comparison-title">{edition()==="uthmani" ? "Digital Khatt" : edition()==="warsh" ? "Warsh" : "Indo-Pak"} <span>{p.page}</span></div>
     <div class="comparison-title">{scan()?.source ?? "Reference"} · {label()}</div>

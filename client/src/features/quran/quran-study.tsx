@@ -1,4 +1,4 @@
-import { AyahTabs } from "./ayah-tabs";
+import { StudyHero, translationFields } from "./study-hero";
 import { NotFound } from "../../shared/not-found";
 import { OrganizePassages } from "../admin/organize-passages";
 import { ActionMenu } from "../admin/action-menu";
@@ -8,7 +8,6 @@ import { RecordAction } from "../admin/record-action";
 import { ContentEditor } from "../admin/content-editor";
 import { bookEntity, quranPassage } from "../../shared/structured-data";
 import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-metadata";
-import { AyahHero } from "./ayah-hero";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { useQuranReadingKeys } from "./quran-reading-keys";
@@ -123,8 +122,7 @@ function StudyPassage(p: {
       ? "-" + selected()[1]
       : "");
 
-  const display = (r: Row) => r.text_en || r.text_ur || r.text;
-  const language = (r: Row) => (r.text_en ? "en" : r.text_ur ? "ur" : "ar");
+  const { display, language, translationLabel } = translationFields(d);
   const fragments = createMemo(()=>{
   let nextNote = 0;
   return d.translations.map((t) => {
@@ -145,21 +143,6 @@ function StudyPassage(p: {
     );
     return { entry: t, ...parts };
   });});
-  const focusRows = d.source.filter(
-    (v) =>
-      d.address.start != null &&
-      ayahNumber(v.num) >= d.address.start &&
-      ayahNumber(v.num) <= d.address.end!,
-  );
-  const first = focusRows[0];
-  const last = focusRows.at(-1);
-  const selection = first && last && audio.selection(first.num, last.num);
-  const range = focusRows.length > 1 ? verseRange(first.num, last!.num) : undefined;
-  const translationLabel = (from: number, to: number, firstEntry: boolean) =>
-    (firstEntry ? d.address.surah + ":" : "") + from + (to > from ? "–" + to : "");
-  const heroTranslations = first && last ? d.translations.filter(t =>
-    t.ayahFrom <= ayahNumber(last.num) && t.ayahTo >= ayahNumber(first.num)
-  ) : [];
   return (
     <section class="quran-study-passage" data-passage-url={d.path}>
       <Show when={p.showSurah}>
@@ -196,37 +179,7 @@ function StudyPassage(p: {
           )}
         </For>
       </nav>
-      <Show when={first}>
-        <AyahHero verses={focusRows} words={d.words} closeHref={sectionHref(d, d.parent)}
-          previousHref={!range && d.previous} nextHref={!range && d.next}>
-          <Show when={heroTranslations.length}>
-            <div class="quran-study-hero-translation" dir={language(heroTranslations[0]) === "en" ? "ltr" : "rtl"}>
-              <For each={heroTranslations}>{(t, index) => (
-                <span class="quran-study-translation-verse" lang={language(t)} dir={language(t) === "en" ? "ltr" : "rtl"}>
-                  <sup>{translationLabel(Math.max(t.ayahFrom, ayahNumber(first.num)),
-                    Math.min(t.ayahTo, ayahNumber(last!.num)), index() === 0)}</sup>{" "}
-                  <InlineText kind="commentary" id={t.id} field={language(t) === "ar" ? "text" : "text_" + language(t)}>
-                    <span class="quran-study-verse-text" innerHTML={passageFragments(
-                      (display(t) || "").replace(/\[\^[^\]]+\]/g, ""), "", "hero-" + t.id,
-                    ).body}/>
-                  </InlineText>
-                  <ContentEditor kind="commentary" id={t.id} label="translation"/>
-                </span>
-              )}</For>
-              <span class="quran-study-attribution"> — {d.book.shortName_en}</span>
-            </div>
-          </Show>
-          <ReadingActions book={{ alias: "quran", type: "quran" }} quranTranslation={p.alias}
-            item={first} ayahHero={{
-              range,
-              play: selection?.play,
-              study: () => <AyahDialog refNum={first.num} studyPage={d}
-                references={(range ? focusRows : d.source).map(row => row.num)} separateTriggers hero/>,
-            }}/>
-          <AyahTabs verses={focusRows} stop={range ? undefined : selection?.stop}
-            work={p.alias} versePrefix={d.prefix}/>
-        </AyahHero>
-      </Show>
+      <StudyHero page={d} alias={p.alias} closeHref={sectionHref(d, d.parent)}/>
       <div class="quran-study-section-header">
         <ChapterHeading
           book={{ alias: "quran" }}

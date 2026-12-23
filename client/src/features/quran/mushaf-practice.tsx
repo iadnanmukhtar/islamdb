@@ -12,7 +12,8 @@ import { createPracticeAssessment } from "../memorization/practice-assessment";
 import { ReviewLauncher } from "../memorization/review-launcher";
 import reviewCore from "@hadithdb/quran-review-core";
 import { AyahMarker, positionAyahMenu } from "./ayah-marker";
-import { studyHeroLinkHandler, useStudyHeroNavigation } from "./study-hero-navigation";
+import { studyHeroLinkHandler } from "./study-hero-navigation";
+import { MushafStudyDialog } from "./mushaf-study-dialog";
 import { headingPath } from "./quran-study-data";
 import { AyahDialog, type OpenAyahDialog } from "./ayah-dialog";
 import { QuranIconPicker } from "./quran-icon-picker";
@@ -65,7 +66,11 @@ export function MushafPage(p: {
   const loc = useLocation();
   const audio = useQuranAudio();
   const ref = (w: Row) => w.surah + ":" + w.ayah;
-  const studyAyah = studyHeroLinkHandler(useStudyHeroNavigation());
+  const [studyPath, setStudyPath] = createSignal<string>();
+  const studyAyah = studyHeroLinkHandler(path => {
+    if (dialog.open) dialog.close();
+    setStudyPath(path);
+  });
 
   const { edition, field, reading } = useReaderScript();
   const [selected, setSelected] = createSignal<Row>();
@@ -1149,6 +1154,9 @@ export function MushafPage(p: {
         />
       </Show>
       <Show when={p.leaf}>{passages()}</Show>
+      <Show when={studyPath()} keyed>
+        {path => <MushafStudyDialog path={path} alias={alias()} onClose={() => setStudyPath(undefined)}/>}
+      </Show>
       <Show when={notesOpen()}>
         <MushafQiraatDialog page={p.page} references={[...new Set(words().map(ref))]} onClose={() => setNotesOpen(false)} />
       </Show>
@@ -1218,7 +1226,7 @@ export function MushafPage(p: {
                   reference={ref(w())}
                   scriptField={field()}
                 />
-                <a href={"/quran:" + ref(w())} onClick={studyAyah}>Study by ayah</a>
+                <a href={"/quran:" + ref(w())} aria-haspopup="dialog" onClick={studyAyah}>Study by ayah</a>
                 <a
                   href={
                     "/notebook?cite=" + encodeURIComponent("/quran:" + ref(w()))

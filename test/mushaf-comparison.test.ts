@@ -46,3 +46,12 @@ test("Use the edition page picker if its verse count puts the anchor on another 
   assert.equal(image.images.length,3);
   assert.deepEqual(requests,["?rewayano=28&sorano=6&ayano=9","?rewayano=28&sorano=6&ayano=10"]);
 });
+
+test("Use an explicit page selection when the player omits currentpage", () => {
+  const strips = sample("edris_khalaf",590).replace(/<input[^>]*>/, "");
+  const picker = '<select id="pageno"><option selected value="590">590</option></select>';
+  assert.equal(scanStrips(picker + strips, "idris", 590).length, 3);
+  assert.throws(() => scanStrips(picker.replace("selected", "") + strips, "idris", 590));
+  assert.throws(() => scanStrips(picker + strips, "ishaq", 590));
+  assert.throws(() => scanStrips(picker + sample(), "idris", 590));
+});

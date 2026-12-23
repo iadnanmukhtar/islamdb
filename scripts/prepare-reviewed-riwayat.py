@@ -2,7 +2,8 @@
 Run after index-qiraat-variations.ts and build-riwayah-fonts.py.
 The middle pages use the separate draft compiler and review report.
 """
-from riwayah_marks import sad_reading
+from riwayah_review import decisions, unresolved
+from riwayah_marks import common_signs, connected_marks, sad_reading
 from riwayah_drafts import prepare, DRAFT, join_consonants, idgham_without_ghunnah
 import json
 import re
@@ -42,9 +43,11 @@ def expand(names):
 def skeleton(word):
     return re.sub("[^ء-غف-يٱ]", "", unicodedata.normalize("NFC",word))
 
+positions = dict(manifest("imala"))
+assert all(value.replace("ٜ","َ")==word for word,value in positions.items())
 checked = {(slug,r) for refs,_,_,readers,*_ in manifest("readings")
            for slug in expand(readers) for r in refs.split(",")}
-drafts, derived = prepare(review, glyphs, checked)
+drafts, derived, issues = prepare(review, glyphs, checked)
 
 def rule_sets(slug):
     for kind,readers,*refs in manifest("rules"):
@@ -128,7 +131,9 @@ def compile_reading(slug):
                     continue
                 # Use the same low dot as the full Digital Khatt editions.
                 # Other contexts retain an explicit rule without guessing a position.
-                if "َى" in value:
+                if slug == "duri-kisai" and r in derived["imala",slug] and "لنَّارِ" in value:
+                    value = value.replace("لنَّارِ", "لنّٜارِ")
+                elif "َى" in value:
                     value = value.replace("َى","ٜى",1)
                 elif "َآءَ" in value:
                     value = value.replace("َآءَ","ٜآءَ",1)
@@ -152,12 +157,20 @@ def compile_reading(slug):
         put(r,current(r).removeprefix("مَا "))
     for r,row in result.items():
         if len(row)==1: continue
+        result[r] = row = connected_marks(slug, r, row, positions)
+        if len(row)==1: continue
+        row[1] = common_signs(r, row[0], row[1])
         unsupported = [hex(ord(ch)) for ch in row[1] if ord(ch) not in glyphs]
         if unsupported: raise ValueError((r,row,unsupported))
     return {page:{r:result[r] for r in refs} for page,refs in pages.items()}
 
+compiled = {}
 for slug in slugs:
-    data = compile_reading(slug)
+    data = compiled[slug] = compile_reading(slug)
     (review / f"{slug}.json").write_text(json.dumps(dict(version="2026-12-22",slug=slug,pages=data,draftPages=list(DRAFT)),
                                                     ensure_ascii=False))
     print(slug,len(data),sum(len(row)>1 for page in data.values() for row in page.values()))
+
+pending = unresolved(issues, decisions(), compiled)
+(review/"draft-review.json").write_text(json.dumps(pending, ensure_ascii=False, indent=1))
+print("Unresolved source rules", len(pending))

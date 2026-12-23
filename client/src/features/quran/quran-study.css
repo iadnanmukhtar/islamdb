@@ -181,7 +181,7 @@
   box-shadow: 0 0.2rem 0.8rem #0001;
   padding-inline: clamp(2rem, 4vw, 3.25rem);
 }
-.quran-study-hero-navigation a {
+.quran-study-hero-navigation :is(a, button) {
   position: absolute;
   top: 3rem;
   color: var(--ux-secondary-ink);
@@ -382,7 +382,7 @@
   display: inline;
   cursor: auto;
 }
-.quran-study-hero-navigation a {
+.quran-study-hero-navigation :is(a, button) {
   display: grid;
   place-items: center;
   width: 1.75rem;
@@ -505,4 +505,18 @@
 }
 @media (max-width: 575.98px) {
   .ayah-tabs { margin-inline: -2rem; }
+}
+
+.ui-dialog.mushaf-study {
+  width: min(51rem, 96vw);
+  padding: 0.5rem;
+  overscroll-behavior: contain;
+}
+.mushaf-study .quran-study-hero {
+  margin: 0;
+}
+.quran-study-hero-navigation button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
 }

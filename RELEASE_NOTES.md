@@ -2,6 +2,85 @@
 
 ## Unreleased
 
+### Mushaf review documentation
+
+- Removed the standalone Mushaf backlog after checking its open and deferred items. The `--missing-rules` check still lists 237 descriptive explanations at 164 word positions for visual review. The per-surah comparison page remains deferred.
+
+### Mushaf and Practice reading picker
+
+- Removed the Draft badges from all 12 affected riwayat. The selected name keeps its leading checkmark and Ḥafṣ retains its Standard badge. Verified the picker in Chrome on mobile and desktop and checked all 20 narrator entries in the reading tests.
+
+### Riwayah word forms and connected readings
+
+- Corrected 23 entries on 21 production pages at 11 word positions. The corrections include the opening consonants at 3:13, 3:154, 6:109 and 17:69, the final vowels of ٱلرِّيَٰح in both transmissions from Abū Jaʿfar, and the connected reading for Ruways at 14:2. Ibn Wardān’s rules now retain the initial wāw in his name when the importer identifies narrators.
+- Compared affected passages against NQuran, added checks for explicit initial letters, quoted vowels and missing case endings, and replayed 405 source decisions. All 6,720 middle-page scans aligned across 871,224 word positions. Verified 12,080 reader selections and 11,438 production records. Checked all 23 corrections through the public API and local Chrome reader. All 20 Python and nine reader unit tests passed.
+
+### Draft riwayat on pages 22–581
+
+- Corrected 84 production word entries at 16 positions across all 12 draft readings. Examples include ٱلْأَوَّلِينَ at 5:107, the singular ٱلرِّيحَ for Isḥāq and Idrīs at 35:9, and the small mīm at 42:30 when بِمَا follows مُّصِيبَةِۭ. Preserved lexical explanations alongside automatic saktah marks on rebuild.
+- Added checks for retained dagger alifs and missing or doubled iqlāb marks across word boundaries. Compared the 84 affected readings with NQuran crops, replayed 6,720 Islamweb page alignments and verified 12,080 reader selections and 11,438 stored pages. Checked five examples through the public API and in Chrome. The draft labels and edition IDs remain unchanged.
+
+### Practice readings and Warsh links
+
+- Practice now offers the same 20 readings as Mushaf, with the riwayah before the script selector. Both modes share the saved reading and show non-Ḥafṣ names in browser titles. Mudhakkir stays on Ḥafṣ without replacing the saved reading.
+- Older Mushaf and Practice links with `script=warsh` redirect to `riwayah=warsh` and retain other parameters. Warsh opens in its native script.
+- Inspected the Practice toolbar in Chrome at desktop and phone widths, checked the HTTP 301 redirect and tested switching readings, restoring preferences and opening a Mudhakkir review.
+
+### Mushaf browser titles
+
+- Mushaf page titles now include the narrator and teacher between the page number and ayah range, except for Ḥafṣ. Checked server-rendered HTML for al-Sūsī, al-Dūrī from al-Kisāʾī and Ḥafṣ, and verified live title changes in Chrome in single and dual-page views.
+
+### Mushaf reading and script choices
+
+- Ḥafṣ appears with a Standard badge above the regional groups and remains under ʿĀṣim in Kufah. Both entries share the same selection. Choosing Uthmani or Indo-Pak switches to Ḥafṣ and saves the pair. Choosing Warsh in the reading picker opens its own script. The Mushaf script menu and catalog now offer only Uthmani and Indo-Pak.
+- Verified with 21 browser tests covering selection, filtering, saved preferences and reading changes. Visually checked the picker at phone and desktop widths and confirmed both catalog editions in Chrome.
+
+### Saktah in the Uthmani Mushaf
+
+- A small blue sīn now marks brief pauses in Khalaf and Khallād from Ḥamzah and on the opening letters for Ibn Wardān and Ibn Jammāz from Abū Jaʿfar. The reader distinguishes pauses within a word from those before the next hamzah, preserves overlapping rules, and removes a duplicate highlight at 3:73. The single Riwayah font positions the sīn above existing marks independently of the sīn used for ṣād readings.
+- Checked NQuran examples including 112:4, inspected Chrome renders and tested 20 page selections. Verified 6,430 marks across 12,080 reading and page combinations, checked 11,438 stored records read-only and tested all 1,768 distinct marked word forms in HarfBuzz. No production changes.
+
+### Bilingual Mushaf reading selector
+
+- The single-page and full-screen selectors group all 20 narrations by region and teacher, with transliterations and vowelled Arabic names. The current region opens automatically. A persistent funnel marks the filter, which accepts Arabic or Latin names with or without diacritics. Narrators are indented 16px under their teachers on both sides, keeping the two al-Dūrī results distinct. Verified the mobile and full-screen menus visually in Chrome.
+- Selecting a narration or script saves the pair as the default for future Mushaf visits. Guests keep the choice on their device and signed-in readers use account preferences with a device copy. Explicit links override the default for that visit. Verified plain links, script switches, legacy URLs and simulated account restoration in Chrome.
+
+### Mushaf notation, word explanations and default links
+
+- Khalaf and Khallād from Ḥamzah now show the outlined taqlīl dot in 60 places, including eight where the previous explanation mentioned only sakt or assimilation. Checked NQuran examples and all 48 affected page selections in the local Chrome reader. The frontend change remains local.
+- Reviewed 1,277 descriptive highlights. Added 621 Arabic explanations, removed 416 spelling-only highlights, restored two final kasrahs in al-Sūsī and corrected the filled dot in Warsh at 20:135. Kept 237 descriptive explanations pending stronger evidence. Updated 859 production page records after comparing the originals. Verified all 11,438 stored pages, all 12,080 reader selections, 11 targeted Chrome views and an unchanged repeat enrichment pass.
+- Uthmani Mushaf links omit `script=uthmani`. Legacy links drop the default parameter in place. Links with an explicit narration and no script use Uthmani. Plain page links use the saved pair when available. Explicit Indo-Pak and Warsh links remain available. Verified scrolling, spreads, reloads, script switching and preserved URL parameters and fragments. All 18 browser checks, 18 Python tests, 12 reader and comparison tests and both TypeScript checks passed.
+
+### Abū ʿAmr recitation dots
+
+- Al-Sūsī and al-Dūrī ʿan Abī ʿAmr now show an outlined blue dot below for taqlīl and a filled dot for imālah in the shared Riwayah font. Warsh retains its filled dots. Checked al-Aʿlā and three unlabelled cases against NQuran scans in Chrome. The full reader check covered 12,080 page and reading combinations, matched 11,438 stored pages, and confirmed 593 outlined marks for al-Sūsī and 626 for al-Dūrī.
+
+### Juz 28–30 Mushaf review
+
+- Corrected 460 word entries on pages 542–604 and applied matching corrections across all 19 non-Ḥafṣ readings. The final production data differs in 3,656 word entries across 1,970 reading and page combinations. Changes include second-hamzah signs at 67:16–17 and 80:22, alif and hamzah boundaries at 10:16 and 75:1, joined hāʾs at 69:28–29, and spelling-only highlights. Preserved pronounced alifs in أَنَا at 37 positions after checking the connected reading.
+- The local comparison service accepts the selected NQuran page when the hidden page field is missing. Verified page 590 for Isḥāq and Idrīs and tested rejection of incorrect editions, pages and strip order. No application code was deployed.
+- Checked all 1,197 selections in Chrome against NQuran with automated checks on rendered words and image regions, plus visual inspection of selected lines on each page. Rechecked affected views after the corrections. Verified 11,438 production rows, 12,080 reader selections, 6,720 Islamweb pages and a repeat build. TypeScript, 17 Python tests and 12 reader and comparison tests passed.
+
+### Word explanations and sampled Mushaf comparisons
+
+- Added 69,302 Arabic explanations to existing highlights in the production database. The importer checks each reading against Ḥafṣ and follows adjacent words for assimilation, hamzah transfer and other connected readings. It excludes ambiguous attributions and distinguishes joining two verses from starting a verse. Run `python3 scripts/riwayah_explanations.py` after both text compilers and before import.
+- Removed 1,096 pairs of spelling-only highlights in Qālūn and Warsh where the indexed assimilation rule agrees with Ḥafṣ. The local reader also ignores equivalent waṣlah, silent alif, dagger alif and tanwīn forms. No frontend deployment. The local check lists 3,271 imported highlights with descriptive fallback text using `scripts/check-riwayah-pages.ts --missing-rules`.
+- Verified all 11,438 stored pages and reproduced the 19 prepared editions. Fourteen Python and eight reader tests passed. Checked 80 randomly selected pages across 19 readings in Chrome against NQuran scans, with automated image checks and targeted visual inspection. Rechecked the 146 affected selections. All 1,520 selections passed text, copy, highlight and explanation checks covering 194,085 rendered words. This sample does not establish the accuracy of every glyph.
+
+### Study an ayah in the Mushaf
+
+- Study opens the selected ayah in a centered, scrollable dialog with the Study page’s Arabic, translation, actions and available tabs. Previous and next stay in the dialog. Closing it keeps your Mushaf page and reading position. Verified in Chrome from the ayah number, caret menu and full-screen word details, including Qiraat Rules, navigation, Escape and the close button.
+
+### Mushaf signs, highlights and verse endings
+
+- Updated 1,927 word entries across 1,391 production pages. Added missing imālah, ishmām and eased hamzah signs, removed 75 unsupported highlights and consolidated repeated notes. Checked targeted NQuran crops, replayed the 6,720-page scan check and verified 11,438 stored pages. Confirmed Hishām 2:11, Ibn Dhakwān 2:10 and 3:33, and Ruways 36:19 in the public reader.
+- Local comparison logic now ignores equivalent tanwīn placement with shaddah and describes madd, small wāw and small yāʾ as signs. All 12,080 selections passed checks for explanations, verse sequence and exact closing words against seven reference profiles. Eleven Python and eight reader tests passed. No application code was deployed.
+
+### Middle-page Mushaf readings
+
+- Corrected 136 word entries in 123 production rows across the 12 readings on pages 22–581. Corrections include Yaʿqūb’s يَشَآءُ at 12:76, the second ٱلنَّار in 32:20 for al-Dūrī ʿan al-Kisāʾī, case endings at 5:57 and 35:3, and the connecting vowel of tanwīn without changing the written case. The frontend, Draft labels and database edition IDs are unchanged.
+- Added local checks for split, joined and shifted Islamweb word runs, alternate NQuran scans, source colors and exact rule decisions. Verified alignment across 6,720 page selections and replayed all 403 flags at 147 word references with none outstanding. Ten Python and eight reading tests passed. Verified 12,080 reader selections and 11,438 stored pages, then checked 12:76, 32:20, 35:3 and 36:19 in the public reader.
+
 ### Word-by-word Qira’at in Mushaf
 
 - The “10” button opens only the word rules for the chosen page in single and dual views. Select a word under its ayah reference to see the same rules and admin Markdown edits as in Study and Translations. The reader no longer requests the separate page notes. Existing page data and edits are preserved.

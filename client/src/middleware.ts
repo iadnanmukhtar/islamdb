@@ -1,3 +1,4 @@
+import { migrateWarshScript } from "./shared/mushaf-url";
 import { readerHostRedirect, sitemapHostRedirect } from "./shared/site-brand";
 import { bookRedirectHref, isPublicPage, readerAlias } from "./shared/book-redirect";
 import { queryOriginHeaders } from "./shared/query-origin";
@@ -18,6 +19,8 @@ export default createMiddleware({
     const { request } = event;
     const url = new URL(request.url);
     const path = url.pathname;
+    if (/^\/quran\/page(?:\/\d+)?\/?$/.test(path) && migrateWarshScript(url.searchParams))
+      return pageRedirect(url);
     // The retired action endpoint accepted both query and form commands.
     if (/^\/(?:quran\/)?do(?:\/\d+)?\/?$/.test(path))
       return new Response(request.method === "HEAD" ? null : "Gone", { status: 410 });

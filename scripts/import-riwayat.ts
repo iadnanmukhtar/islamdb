@@ -1,4 +1,5 @@
-// Run prepare-riwayat.py first. Store an explicit null for a blocked page,
+// Run both text compilers, then python3 scripts/riwayah_explanations.py.
+// Store an explicit null for a blocked page,
 // so refreshing an edition cannot leave obsolete text visible.
 import { isDeepStrictEqual } from "node:util";
 import assert from "node:assert/strict";

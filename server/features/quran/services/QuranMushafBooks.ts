@@ -16,7 +16,7 @@ function catalog() {
 		type: 'quran',
 		virtual: 1,
 		lang: 'ar',
-		href: `/quran/page?script=${edition.script}`
+		href: edition.script === 'uthmani' ? '/quran/page?riwayah=hafs' : `/quran/page?script=${edition.script}`
 	}));
 }
 

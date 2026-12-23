@@ -60,7 +60,7 @@ export function useQuranModeHref() {
 
 export function QuranReadingModeBar() {
   const loc = useLocation();
-  const { field, select, allowed } = useReaderScript();
+  const { field, select, reading } = useReaderScript();
   const modePath = useQuranModeHref();
   const modeHref = (label: string, fallback: string) => readerHref(modePath(label, fallback));
   const currentMode = createMemo(() => {
@@ -76,14 +76,20 @@ export function QuranReadingModeBar() {
     if (studyAddress(path) || path.startsWith("/quran/translations/")) return "Study";
   });
 
+  const hasReadings = () => currentMode() === "Mushaf" || currentMode() === "Practice";
+  // A non-Hafs Uthmani page must still fire a change when Uthmani is chosen.
+  const scriptValue = () => hasReadings() && reading()[1] !== "hafs" ? "" : field();
   return (
     <div class="site-mode-switcher">
-      <Show when={currentMode() === "Mushaf"}><MushafReading /></Show>
-      <select aria-label="Quran script" disabled={currentMode() === "Mushaf" && allowed().length === 1}
-        value={field()}
+      <Show when={hasReadings()}><MushafReading /></Show>
+      <select aria-label="Quran script"
+        value={scriptValue()}
         onChange={e => select(e.currentTarget.value)}>
-        <For each={scripts.filter(([id]) => currentMode() !== "Mushaf" || allowed().includes(id))}>
-          {([id, name]) => <option value={id} selected={field() === id}>{name}</option>}
+        <Show when={hasReadings()}>
+          <option value="" disabled hidden selected={!scriptValue()}>Script</option>
+        </Show>
+        <For each={scripts.filter(([id]) => id !== "body_warsh" || (!hasReadings() && currentMode() !== "Mudhakkir"))}>
+          {([id, name]) => <option value={id} selected={scriptValue() === id}>{name}</option>}
         </For>
       </select>
       <select class="quran-reader-mode-picker" classList={{ "current-mode": !!currentMode() }} aria-label="Reader mode" onChange={e => {

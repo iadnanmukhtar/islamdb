@@ -72,7 +72,7 @@ def normalize(word):
     word = re.sub("[ࡰࡱࡲࡴࡵ][ٜ۬࢈]?", "ٱ", word)
     word = re.sub("ا[َُِ][۪۬]", "ٱ", word)
     # In these sources the lower round dot is encoded with either 06EA
-    # or 065C. Digital Khatt positions roundedfilledlow with 065C.
+    # or 065C. The reader restores outlined taqlil by reading and rule.
     word = word.replace("۪", "ٜ").replace("ࡹ", "اٜ").replace("ࡶ", "ا۬")
     word = word.replace("أَٮٜنَّكُمُۥ", "أَىٜنَّكُمُۥ")
     word = re.sub("(?<!ـ)(?<!ـِٕ)ۑ", "ـۧ", word)

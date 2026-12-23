@@ -79,7 +79,7 @@ for (const width of [390, 800, 1440]) {
 }
 
 for (const source of ["ayah number", "caret", "full-screen word details"]) {
-  test(`Mushaf Study from the ${source} lands on the selected hero ayah`, async ({ page }) => {
+  test(`Mushaf Study from the ${source} opens the selected ayah in place`, async ({ page }) => {
     await page.setViewportSize({ width: source === "ayah number" ? 390 : 1280, height: 844 });
     await openMushafPage(page, "/quran/page/21");
     if (source === "full-screen word details") {
@@ -93,24 +93,32 @@ for (const source of ["ayah number", "caret", "full-screen word details"]) {
       await page.getByLabel(trigger + " actions for Quran 2:137", { exact: true }).click();
       const study = page.getByRole("menuitem", { name: "Study", exact: true });
       await expect(study).toHaveAttribute("href", "/quran:2:137");
-      await expect(study).not.toHaveAttribute("aria-haspopup", "dialog");
+      await expect(study).toHaveAttribute("aria-haspopup", "dialog");
       if (source === "caret") await study.press("Enter");
       else await study.click();
     }
-    await expect(page).toHaveURL(/\/quran:2:137$/);
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    const hero = page.locator(".quran-study-hero");
-    await expect(hero.locator(".quran-study-hero-translation sup").first()).toHaveText("2:137");
-    const heroGap = () => hero.evaluate(el => {
-      const controls = document.querySelector(".quran-study-layout .commentary-book-switcher")!;
-      return Math.round(el.getBoundingClientRect().top - controls.getBoundingClientRect().bottom);
-    });
-    await expect.poll(heroGap).toBe(8);
+    const modal = page.getByRole("dialog", { name: "Ayah study", exact: true });
+    const label = modal.locator(".quran-study-hero-translation sup").first();
+    await expect(label).toHaveText("2:137");
+    await expect(modal.getByRole("tab", { name: "Qiraat Audio" })).toBeVisible();
+    const scroll = await page.evaluate(() => window.scrollY);
+    await modal.getByRole("tab", { name: "Qiraat Rules" }).click();
+    await expect(modal.getByRole("tabpanel")).toBeVisible();
+    expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     if (source === "caret") {
-      await hero.getByRole("link", { name: "Next ayah" }).click();
-      await expect(page).toHaveURL(/\/quran:2:138$/);
-      await expect.poll(heroGap).toBe(8);
+      await modal.getByRole("link", { name: "Next ayah" }).click();
+      await expect(label).toHaveText("2:138");
+      await modal.getByRole("link", { name: "Previous ayah" }).click();
+      await expect(label).toHaveText("2:137");
+      await page.keyboard.press("Escape");
+    } else {
+      await modal.getByRole("button", { name: "Close ayah study" }).click();
     }
+    await expect(modal).toHaveCount(0);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+    await expect(page).toHaveURL(/\/quran\/page\/21$/);
+    if (source === "full-screen word details")
+      await expect(page.getByRole("dialog", { name: "Full-screen Mushaf" })).toBeVisible();
   });
 }
 
@@ -129,7 +137,7 @@ test("Scrolling updates the Mushaf URL and preserves passage ink on appended she
   for (const [n, brown, plain] of [[3, "2:6", "2:8"], [4, "2:17", "2:21"]] as const) {
     await page.locator(".quran-mushaf-stream > [role=status]").scrollIntoViewIfNeeded();
     await sheet(n).evaluate(el => el.scrollIntoView());
-    await expect(page).toHaveURL(new RegExp("/quran/page/" + n + "\\?script=uthmani$"));
+    await expect(page).toHaveURL(new RegExp("/quran/page/" + n + "$"));
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", new RegExp("/quran/page/" + n + "$"));
     const word = sheet(n).locator(`button[data-ayah="${brown}"]`).first();
     const marker = sheet(n).locator(`[data-ayah="${brown}"] .quran-study-ending`);
@@ -140,7 +148,7 @@ test("Scrolling updates the Mushaf URL and preserves passage ink on appended she
     await expect(sheet(n).locator(`button[data-ayah="${plain}"]`).first()).not.toHaveCSS("color", "rgb(139, 69, 19)");
   }
   await sheet(3).evaluate(el => el.scrollIntoView());
-  await expect(page).toHaveURL(/\/quran\/page\/3\?script=uthmani$/);
+  await expect(page).toHaveURL(/\/quran\/page\/3$/);
   expect(await page.evaluate(() => history.length)).toBe(historyLength);
   await page.reload();
   await expect(page.locator(".quran-mushaf-stream article").first()).toHaveAttribute("data-mushaf-page", "3");
@@ -155,14 +163,14 @@ test("Full-screen Mushaf page turns update the URL and reopen at that page", asy
   await openMushafPage(page, "/quran/page/21?script=uthmani");
   await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
   await page.getByRole("button", {name:"Next spread"}).click();
-  await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
+  await expect(page).toHaveURL(/\/quran\/page\/23$/);
   const book = page.locator(".quran-mushaf-book");
   await expect(book.locator(".quran-mushaf-page-number").first()).toHaveText("23");
   await expect(page).toHaveTitle(/^Quran mushaf page 23 \| Ayat /);
   await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/quran\/page\/23$/);
   await book.getByRole("button", {name:"Close full-screen Mushaf"}).click();
   await expect(page.locator(".quran-mushaf-stream article").first()).toHaveAttribute("data-mushaf-page", "23");
-  await expect(page).toHaveURL(/\/quran\/page\/23\?script=uthmani$/);
+  await expect(page).toHaveURL(/\/quran\/page\/23$/);
 });
 
 test("Page 551 uses reader link colors and aligns its facing-page margins", async ({ page }) => {
@@ -387,3 +395,16 @@ for (const mobile of [true, false]) {
     });
   });
 }
+
+test("Mushaf removes only the default script and keeps explicit scripts", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("unlocked-script", "body_indopak"));
+  await openMushafPage(page, "/quran/page/21?script=uthmani&check=1#keep");
+  await expect(page).toHaveURL(/page\/21\?check=1#keep$/);
+  const selector = page.getByLabel("Quran script", {exact:true});
+  await expect(selector.first()).toHaveValue("body");
+  await selector.first().selectOption("body_indopak");
+  await expect(page).toHaveURL(/script=indo-pak/);
+  await selector.first().selectOption("body");
+  await expect(page).not.toHaveURL(/script=/);
+  await expect(page).toHaveURL(/check=1.*#keep$/);
+});

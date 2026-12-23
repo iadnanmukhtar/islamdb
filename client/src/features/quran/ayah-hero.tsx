@@ -10,6 +10,7 @@ import { ayahNumber } from "./quran-study-data";
 export function AyahHero(p: {
   verses: Row[];
   words: Record<number, Row[]>;
+  onClose?: () => void;
   closeHref?: string;
   previousHref?: string | false | null;
   nextHref?: string | false | null;
@@ -19,6 +20,7 @@ export function AyahHero(p: {
   const text = (verse: Row) => <ArabicVerse verse={verse} words={p.words[ayahNumber(verse.num)]} marker />;
   return <article class="reader-passage quran-study-hero">
     <nav class="quran-study-hero-navigation" aria-label="Ayah navigation">
+      <Show when={p.onClose}><button type="button" aria-label="Close ayah study" onClick={p.onClose}><Icon name="x-lg" /></button></Show>
       <Show when={p.closeHref}>{href => <a href={href()} aria-label="Close ayah study"><Icon name="x-lg" /></a>}</Show>
       <Show when={p.previousHref}>{href => <a href={href()} aria-label="Previous ayah"><Icon name="chevron-left" /></a>}</Show>
       <Show when={p.nextHref}>{href => <a href={href()} aria-label="Next ayah"><Icon name="chevron-right" /></a>}</Show>

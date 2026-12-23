@@ -168,7 +168,7 @@ export function AyahMarker(p: {
         >
           <Icon name="play" /> Play
         </button>
-        <a role="menuitem" aria-haspopup={p.onStudy ? undefined : "dialog"} href={p.href}
+        <a role="menuitem" aria-haspopup="dialog" href={p.href}
           onClick={e => p.onStudy ? p.onStudy(e) : openDialog(e, "translations")}>
           <Icon name="study" /> Study
         </a>

@@ -23,7 +23,8 @@ import { MushafPage } from "./mushaf-practice";
 import { revealRecitedAyah } from "./recited-ayah-scroll";
 import { followMushafAudio } from "./mushaf-audio-page";
 import { useQuranAudio } from "./quran-study-audio";
-import { mushafSearch } from "./mushaf-reading";
+import { useMushafDefault } from "./mushaf-preference";
+import { canonicalizeMushafScript, mushafSearch, useReaderScript } from "./mushaf-reading";
 import { MushafBook } from "./mushaf-book";
 import { createRecall } from "../memorization/recall";
 import { ReviewLauncher } from "../memorization/review-launcher";
@@ -32,6 +33,7 @@ import "./mushaf-reader.css";
 import "../memorization/practice.css";
 
 export function MushafReader(p: { initial: Row }) {
+  useMushafDefault();
   const bookmark = createLocationBookmarks(() => true);
   const loc = useLocation();
   const go = useNavigate();
@@ -81,6 +83,7 @@ export function MushafReader(p: { initial: Row }) {
   }
   const suffix = () => {
     const query = new URLSearchParams(mushafSearch(loc.search));
+    if (query.get("script") === "uthmani") query.delete("script");
     query.delete("ayah");
     query.delete("learningRef");
     return query.size ? "?" + query : "";
@@ -117,7 +120,9 @@ export function MushafReader(p: { initial: Row }) {
       .at(-1);
   const [currentPage, setCurrentPage] = createSignal(Number(p.initial.page));
   const [spreadSheet, setSpreadSheet] = createSignal<Row>();
+  const { reading, readingName } = useReaderScript();
   const metadataPage = () => book() ? spreadSheet()?.page || currentPage() : currentPage();
+  const readingTitle = () => reading()[1] === "hafs" ? "" : " | " + readingName();
   const pageRange = () => {
     const words = (book() && spreadSheet() || pages().find(sheet => Number(sheet.page) === currentPage()))?.words;
     if (!words?.length) return "";
@@ -227,6 +232,11 @@ export function MushafReader(p: { initial: Row }) {
       setBusy(false);
     }
   }
+  createEffect(() => {
+    if (!new URLSearchParams(loc.search).has("script")) return;
+    const url = new URL(window.location.href);
+    if (url.pathname.startsWith("/quran/page/")) canonicalizeMushafScript(url);
+  });
   onMount(() => {
     rememberPage(currentPage());
     const observer = new IntersectionObserver((entries) => {
@@ -278,7 +288,7 @@ export function MushafReader(p: { initial: Row }) {
         class="quran-mushaf-stream"
         data-reader-quran-ref={active().surah + ":" + active().ayah}
       >
-        <PageMetadata entity={quranWork} title={recall ? title : "Quran " + (practice ? "practice" : "mushaf") + " page " + metadataPage() + " | Ayat " + pageRange()}
+        <PageMetadata entity={quranWork} title={recall ? title : "Quran " + (practice ? "practice" : "mushaf") + " page " + metadataPage() + readingTitle() + " | Ayat " + pageRange()}
           description={recall ? "Strengthen your recall of Quran " + reviewRef + " in the Digital Khatt Mushaf with adaptive spaced repetition."
             : (practice ? "Practice memorizing" : "Read") + " Quran page " + metadataPage() + ", ayat " + pageRange() + (practice ? ", in the 15-line Digital Khatt Mushaf with focused hide-and-reveal controls." : ", in the 15-line Digital Khatt Arabic Mushaf.")}
           path={recall ? "/quran/review" : "/quran/page/" + metadataPage() + (practice ? "?memorize" : "")} robots={recall ? "noindex,follow" : undefined} />

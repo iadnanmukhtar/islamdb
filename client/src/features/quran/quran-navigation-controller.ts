@@ -54,7 +54,8 @@ export function attachQuranNavigation(rail: HTMLElement) {
     if (rail.dataset.navigationBook) url.searchParams.set('book', rail.dataset.navigationBook);
     var query = new URLSearchParams(window.location.search);
     ['memorize', 'ayat'].forEach(key => { if (query.has(key)) url.searchParams.set(key, ''); });
-    if (query.has('script')) url.searchParams.set('script', query.get('script')!);
+    const script = query.get('script');
+    if (script && script !== 'uthmani') url.searchParams.set('script', script);
     return url.href;
   }
   function link(label: string, destination: string, active: boolean, arabic?: string) {

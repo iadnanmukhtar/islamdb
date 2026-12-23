@@ -72,6 +72,8 @@ test("Formatting alone is not highlighted, but an explicit pronunciation rule su
   assert.deepEqual(Object.keys(changes!),["c"]);
   assert.match(readingExplanation("Hishām","قِيلَ",changes!.c)!,/إشمام.*Same written form/);
   assert.match(readingExplanation("Hishām","فَعَدَلَكَ",{text:"فَعَدَّلَكَ",layer:"variant"})!,/Additional shaddah/);
+  assert.match(readingExplanation("Qunbul","مَآ",{text:"مَا",layer:"variant"})!,/Without the madd sign/);
+  assert.match(readingExplanation("Qunbul","لَهُ",{text:"لَهُۥ",layer:"variant"})!,/Additional small wāw/);
   assert.match(readingExplanation("Qunbul","يَٰٓأَيُّهَا",{text:"يَٰأَيُّهَا",layer:"variant"})!,/Without the madd sign/);
 });
 
@@ -98,6 +100,14 @@ test("Mushaf numbering preserves canonical targets across splits, joins and page
 test("Uthmani highlights ignore article and tanwin placement without losing recitation marks", () => {
   const pairs: Record<string, [string, string]> = {
     article: ["بِٱلْغَيْبِ", "بِالْغَيْبِ"],
+    imperative: ["ٱدْخُلُوا۟", "ࡸَدْخُلُواْ"],
+    prefixed: ["وَٱشْرَبُوا۟", "وَاشْرَبُواْ"],
+    divine: ["بِٱللَّهِ", "بِاللَّهِ"],
+    naql: ["أَعُوذُ", "ٱعُوذُ"],
+    alif: ["هَٰرُوتَ", "هَارُوتَ"],
+    maqsurah: ["هُدࣰى", "هُدىࣰ"],
+    short: ["مَٰلِكِ", "مَلِكِ"],
+    doubled: ["شَرًّا", "شَرّاً"],
     tanwin: ["مَرَضࣰاۖ", "مَرَضاࣰۖ"],
     initial: ["صِرَٰطࣲ", "صِۜرَٰطࣲ"],
     medial: ["ٱلصِّرَٰطَ", "ٱلصِّۜرَٰطَ"],
@@ -105,7 +115,26 @@ test("Uthmani highlights ignore article and tanwin placement without losing reci
   };
   const base = new Map(Object.entries(pairs).map(([ref, pair]) => [ref, pair[0]]));
   const result = importedChanges("qunbul", 22, base, {reading:"qunbul", page:22, words:pairs})!;
-  assert.deepEqual(Object.keys(result), ["initial", "medial", "madd"]);
+  assert.deepEqual(Object.keys(result), ["naql", "short", "initial", "medial", "madd"]);
   assert.equal(result.initial.layer, "initial");
   assert.equal(result.medial.layer, "medial");
+});
+
+test("sakt distinguishes the two Hamzah transmissions and preserves other marks", () => {
+  const words = new Map([
+    ["2:6:5","عَلَيْهُمْ"], ["2:178:13","وَٱلْأُنثَىٰ"],
+    ["2:229:15","شَيْـًٔا"], ["2:229:16","إِلَّآ"],
+  ]);
+  for (const reading of ["khalaf-hamzah","khallad"] as const) {
+    const khalaf = reading === "khalaf-hamzah";
+    const changes = importedChanges(reading,3,words,{reading,page:3,words:{
+      "2:6:5":khalaf ? ["عَلَيْهُمْ","عَلَيْهُمْ","السكت"] : ["عَلَيْهُمْ"],
+      "2:178:13":["وَٱلْأُنثَىٰ","وَٱلْأُنثٜىٰ","الإمالة"],
+      "2:229:15":["شَيْـًٔا","شَيْـًٔا","السكت"], "2:229:16":["إِلَّآ"],
+    }})!;
+    assert.equal(changes["2:6:5"]?.text,khalaf ? "عَلَيْهُمْ\u034fۜ" : undefined);
+    assert.equal(changes["2:178:13"].text,"وَٱلْ\u034fۜأُنثٜىٰ");
+    assert.equal(changes["2:178:13"].rule,"الإمالة · السكت");
+    assert.equal(changes["2:229:15"].text,khalaf ? "شَيْ\u034fۜـًٔ\u034fۜا" : "شَيْ\u034fۜـًٔا");
+  }
 });

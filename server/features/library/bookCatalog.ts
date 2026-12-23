@@ -9,7 +9,6 @@ import { initialize } from "../study/studyGateway.js";
 const mushafArabicNames: Record<string, string> = {
   uthmani: "الْمُصْحَفُ الْعُثْمَانِيُّ",
   "indo-pak": "الْمُصْحَفُ الْهِنْدِيُّ الْبَاكِسْتَانِيُّ",
-  warsh: "مُصْحَفُ وَرْشٍ",
 };
 
 // A reference book in the catalog, with its own reader instead of ayah passages.
@@ -40,7 +39,7 @@ export async function bookCatalog(collection: string) {
     ] || collection;
   const entries: Record<string, any>[] =
     type === "mushaf"
-      ? quranMushafBooks.catalog()
+      ? quranMushafBooks.catalog().filter(book => book.script !== "warsh")
       : type === "sharh"
         ? await sharh.catalog()
         : type === "trans"
