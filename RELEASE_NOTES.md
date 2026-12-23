@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Native Warsh highlighting
+
+- Warsh script uses berry text for word differences in single and dual Mushaf views. The native font, spelling, copying and passage tones are retained. Highlighting uses the aligned Uthmani reading differences and skips empty positions. If the comparison data is unavailable the native text remains readable. Verified the opening and imported pages, script switches, exceptional joins and omissions, and missing comparison data in Chrome.
+
 ### Word-by-word Qira’at in Mushaf
 
 - The “10” button opens only the word rules for the chosen page in single and dual views. Select a word under its ayah reference to see the same rules and admin Markdown edits as in Study and Translations. The reader no longer requests the separate page notes. Existing page data and edits are preserved.

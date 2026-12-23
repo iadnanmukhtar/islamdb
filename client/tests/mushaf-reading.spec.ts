@@ -35,6 +35,8 @@ test("Both leaves switch without leaving the current spread", async ({ page }) =
   await expect(word).toHaveText("مَٰلِكِ");
   await reading.selectOption("warsh");
   await expect(word).toHaveText("مَلِكِ");
+  await expect(word).toHaveCSS("color", "rgb(179, 8, 79)");
+  await expect(word).toHaveCSS("font-family", /QuranWarsh/);
   await expect(book.locator('[data-script="warsh"].quran-mushaf-sheet')).toHaveCount(2);
   await expect(page).toHaveURL(/script=warsh/);
   await book.getByLabel("Next spread").click();
@@ -220,4 +222,32 @@ test("81:24 retains the rasm beneath a small zha and copies the pronounced word"
   await reader.selectOption("hafs");
   await expect(word).toHaveText("بِضَنِينࣲ");
   await expect(word.locator(".riwayah-small-zha")).toHaveCount(0);
+});
+
+test("Native Warsh uses aligned differences on opening and imported pages", async ({page}) => {
+  await openMushafPage(page, "/quran/page/1?script=warsh");
+  const word = page.locator('[data-mushaf-page="1"] .quran-practice-word[data-ayah="1:4"]').first();
+  await expect(word).toHaveText("مَلِكِ");
+  await expect(word).toHaveCSS("color", "rgb(179, 8, 79)");
+  await expect(word).toHaveCSS("font-family", /QuranWarsh/);
+  await expect(word).toHaveAttribute("data-quran-copy", "مَلِكِ");
+  await expect(page.locator('[data-mushaf-page="1"] .quran-practice-word[data-ayah="1:4"]').nth(1))
+    .not.toHaveAttribute("data-riwayah-layer", /.+/);
+  await openMushafPage(page, "/quran/page/3?script=warsh");
+  const imported = page.locator('[data-mushaf-page="3"] .quran-practice-word[data-ayah="2:6"]');
+  await expect(imported.nth(4)).toHaveCSS("color", "rgb(179, 8, 79)");
+  await expect(imported.nth(4)).toHaveCSS("font-family", /QuranWarsh/);
+  await expect(imported.nth(1)).not.toHaveAttribute("data-riwayah-layer", /.+/);
+});
+
+test("Native Warsh remains readable without comparison data", async ({page}) => {
+  const path = "**/reader/quran/riwayah/warsh/3";
+  await page.route(path, route => route.fulfill({json:{words:null}}));
+  await openMushafPage(page, "/quran/page/3?script=uthmani&riwayah=hafs");
+  const response = page.waitForResponse(path);
+  await page.getByLabel("Mushaf reading", {exact:true}).first().selectOption("warsh");
+  await response;
+  const sheet = page.locator('[data-mushaf-page="3"]').first();
+  await expect(sheet.locator(".quran-practice-word").first()).toHaveText(/.+/);
+  await expect(sheet.locator("[data-riwayah-layer]")).toHaveCount(0);
 });

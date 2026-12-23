@@ -171,7 +171,8 @@ export function MushafPage(p: {
       }
     },
   );
-  const useVariants = () => edition() === "uthmani" && reading()[1] !== "hafs";
+  const useVariants = () => reading()[1] !== "hafs";
+  const passageTone = (w: Row) => (!useVariants() || edition() === "warsh") && w.passageTone === 1;
   const hasEdition = () => pageEdition(reading()[1], Number(p.page));
   const [imported, {refetch: retryImport}] = readerResource(
     () => useVariants() && hasEdition()
@@ -180,7 +181,7 @@ export function MushafPage(p: {
       try { return await json(path); } catch { return undefined; }
     },
   );
-  const changes = createMemo(() => {
+  const readingChanges = createMemo(() => {
     if (!useVariants()) return {};
     const page = Number(p.page);
     const id = reading()[1];
@@ -189,9 +190,16 @@ export function MushafPage(p: {
     if (page <= 2) return reviewedChanges(id, page, words);
     return imported.loading || !hasEdition() ? undefined : importedChanges(id, page, words, imported());
   });
+  // The native Warsh script supplies the text independently. A missing
+  // comparison page must never hide it or substitute Uthmani text.
+  const readingReady = () => edition() === "warsh" || !!readingChanges();
   const displayWords = createMemo(() => numberedWords(p.words, reading()[1]));
-  const variant = (w: Row) => changes()?.[ref(w) + ":" + w.word];
   const warshText = () => alternate.loading ? undefined : alternate()?.warsh;
+  const variant = (w: Row) => {
+    const change = readingChanges()?.[ref(w) + ":" + w.word];
+    if (edition() === "warsh" && (!change?.text || !warshText()?.[w.global_word_id])) return;
+    return change;
+  };
   const included = (w: Row) => edition() === "warsh"
     ? warshText()?.[w.global_word_id] !== "" : variant(w)?.text !== "";
   const baseToken = (w: Row, text: string) =>
@@ -713,7 +721,7 @@ export function MushafPage(p: {
               retry={alternate.loading ? undefined : () => reloadScript()} />
           </div>
         </Show>
-        <Show when={!changes()}>
+        <Show when={!readingReady()}>
           <div dir="ltr" lang="en" role="status" class="riwayah-info">
             <Show when={hasEdition() && (imported.loading || !imported())}
               fallback={<>{reading()[2]} in Uthmani is unavailable on this page.
@@ -724,7 +732,7 @@ export function MushafPage(p: {
             </Show>
           </div>
         </Show>
-        <For each={changes() ? p.lines : []}>
+        <For each={readingReady() ? p.lines : []}>
           {(line) => (
             <div
               class="quran-mushaf-line"
@@ -785,7 +793,7 @@ export function MushafPage(p: {
                               <button
                                 data-ayah={ref(w)}
                                 classList={{
-                                  "quran-mushaf-tone": !useVariants() && w.passageTone === 1,
+                                  "quran-mushaf-tone": passageTone(w),
                                   "quran-study-selected": highlighted(w),
                                   "quran-mushaf-hover": hover() === ref(w),
                                 }}
@@ -798,7 +806,7 @@ export function MushafPage(p: {
                               <span
                                 data-ayah={ref(w)}
                                 classList={{
-                                  "quran-mushaf-tone": !useVariants() && w.passageTone === 1,
+                                  "quran-mushaf-tone": passageTone(w),
                                   "quran-study-selected": highlighted(w),
                                 }}
                               >
@@ -818,7 +826,7 @@ export function MushafPage(p: {
                             <button
                               data-ayah={ref(w)}
                               classList={{
-                                "quran-mushaf-tone": !useVariants() && w.passageTone === 1,
+                                "quran-mushaf-tone": passageTone(w),
                                 "quran-mushaf-juz": !!w.juzStart,
                                 "quran-mushaf-juz-first": !!w.juzFirst,
                                 "quran-study-selected": highlighted(w),
@@ -887,7 +895,7 @@ export function MushafPage(p: {
                                 <button
                                   class="quran-practice-word"
                                   classList={{
-                                    "quran-mushaf-tone": !useVariants() && w.passageTone === 1,
+                                    "quran-mushaf-tone": passageTone(w),
                                   }}
                                   aria-label={"Toggle ayah " + ref(w)}
                                   onClick={() => {
@@ -983,7 +991,7 @@ export function MushafPage(p: {
                                 "mudhakkir-target": p.recall
                                   ?.targets()
                                   .includes(ref(w)),
-                                "quran-mushaf-tone": !useVariants() && w.passageTone === 1,
+                                "quran-mushaf-tone": passageTone(w),
                               }}
                               aria-label={
                                 marker
@@ -1008,7 +1016,7 @@ export function MushafPage(p: {
             </div>
           )}
         </For>
-        <Show when={!p.leaf && !p.practice && changes()}>{passages()}</Show>
+        <Show when={!p.leaf && !p.practice && readingReady()}>{passages()}</Show>
         <Show when={p.practice && !p.continuity}>
           <footer class="quran-practice-footer" dir="ltr" lang="en">
             <Tools />

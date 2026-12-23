@@ -598,7 +598,8 @@ dialog.mushaf-qiraat {
   font-family: Riwayah;
   src: url("/static/fonts/riwayah.otf") format("opentype");
 }
-[data-riwayah-layer] {
+.quran-mushaf-sheet[data-script="warsh"] [data-riwayah-layer] { color: #b3084f; }
+[data-riwayah-layer]:not([data-script="warsh"] *) {
   font-family: Riwayah, Hafs !important;
   font-feature-settings: var(--riwayah-feature) !important;
 }
