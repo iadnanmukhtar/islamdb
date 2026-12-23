@@ -17,6 +17,7 @@ import { createPageTurn } from "../reader/page-turn";
 import { attachPageTurnGestures } from "../reader/page-turn-gestures";
 import { enterReaderFullscreen } from "../reader/reader-fullscreen";
 import { loadDrawerNavigation } from "./quran-navigation-data";
+import { MushafReading } from "./mushaf-reading";
 import { MushafPage } from "./mushaf-practice";
 import { followMushafAudio } from "./mushaf-audio-page";
 import { QuranAudioDock, useQuranAudio } from "./quran-study-audio";
@@ -179,6 +180,7 @@ export function MushafBook(p: {
       }}
     >
       <header class="quran-mushaf-book-controls">
+        <MushafReading />
         <button
           aria-label="Next spread"
           disabled={first() >= 603}

@@ -168,14 +168,15 @@
   .site-mode-switcher select.quran-reader-mode-picker { display: none; }
 }
 .site-mode-switcher select,
-.site-mode-switcher a {
+.site-mode-switcher a,
+.site-mode-switcher .mushaf-compare-button {
   background: transparent;
   border: 0;
   font-size: 0.78rem;
   padding: 0.35rem;
   color: #495057;
 }
-.site-mode-switcher :is(a[aria-current="page"], select.current-mode) {
+.site-mode-switcher :is(a[aria-current="page"], select.current-mode, .mushaf-compare-button[aria-pressed="true"]) {
   background-color: var(--ux-secondary-fill);
   color: var(--ux-secondary-ink);
   font-weight: var(--ux-heading-weight);

@@ -1,15 +1,12 @@
+import { riwayat } from "../../../shared/riwayat.js";
 import { load } from "cheerio";
 import { HttpError } from "../../db.js";
 
 const origin = "https://www.nquran.com";
 const names: Record<number, string> = {
-  1: "Ḥafṣ ʿan ʿĀṣim", 3: "Qālūn ʿan Nāfiʿ", 2: "Warsh ʿan Nāfiʿ",
-  5: "Warsh via al-Aṣbahānī", 19: "al-Bazzī ʿan Ibn Kathīr", 28: "Qunbul ʿan Ibn Kathīr",
-  20: "al-Dūrī ʿan Abī ʿAmr", 4: "al-Sūsī ʿan Abī ʿAmr", 26: "Hishām ʿan Ibn ʿĀmir",
-  27: "Ibn Dhakwān ʿan Ibn ʿĀmir", 25: "Shuʿbah ʿan ʿĀṣim", 13: "Khalaf ʿan Ḥamzah",
-  22: "Khallād ʿan Ḥamzah", 15: "Abū al-Ḥārith ʿan al-Kisāʾī", 21: "al-Dūrī ʿan al-Kisāʾī",
-  29: "Ibn Wardān ʿan Abī Jaʿfar", 18: "Ibn Jammāz ʿan Abī Jaʿfar",
-  24: "Ruways ʿan Yaʿqūb", 23: "Rawḥ ʿan Yaʿqūb", 17: "Isḥāq ʿan Khalaf", 16: "Idrīs ʿan Khalaf",
+  ...Object.fromEntries(riwayat.map(([id, , name, teacher]) => [id, name + " ʿan " + teacher])),
+  // A transmission path within Warsh, not a twenty-first riwāyah.
+  5: "Warsh via al-Aṣbahānī",
 };
 
 async function source(path: string) {

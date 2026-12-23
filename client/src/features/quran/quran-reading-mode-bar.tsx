@@ -1,9 +1,11 @@
-import { createMemo, For } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
+import { CompareButton } from "./mushaf-comparison";
+import { createMemo, For, Show } from "solid-js";
+import { useLocation } from "@solidjs/router";
 import { Icon } from "../../shared/icon";
 import { readerHref } from "../../shared/reader-link";
 import { useBookPagination } from "../reader/book-pagination";
-import { chooseScript, script, scripts } from "../settings/reader-settings";
+import { MushafReading, useReaderScript } from "./mushaf-reading";
+import { scripts } from "../settings/reader-settings";
 
 import { studyAddress } from "./quran-study-data";
 
@@ -58,19 +60,9 @@ export function useQuranModeHref() {
 
 export function QuranReadingModeBar() {
   const loc = useLocation();
-  const go = useNavigate();
+  const { field, select, allowed } = useReaderScript();
   const modePath = useQuranModeHref();
   const modeHref = (label: string, fallback: string) => readerHref(modePath(label, fallback));
-  const explicitScript=()=>/^\/quran\/page\//.test(loc.pathname) && new URLSearchParams(loc.search).get("script");
-  const scriptFields:Record<string,string>={"indo-pak":"body_indopak",warsh:"body_warsh",uthmani:"body"};
-  function selectScript(value:string){
-    chooseScript(value);
-    if(explicitScript()){
-      const params=new URLSearchParams(location.search);
-      params.set("script",Object.keys(scriptFields).find(k=>scriptFields[k]===value) || "uthmani");
-      go(location.pathname+"?"+params,{replace:true,scroll:false});
-    }
-  }
   const currentMode = createMemo(() => {
     const path = loc.pathname.replace(/\/$/, "");
     const query = new URLSearchParams(loc.search);
@@ -86,8 +78,13 @@ export function QuranReadingModeBar() {
 
   return (
     <div class="site-mode-switcher">
-      <select aria-label="Quran script" value={scriptFields[explicitScript() || ""] || script()} onChange={e => selectScript(e.currentTarget.value)}>
-        <For each={scripts}>{([id, name]) => <option value={id}>{name}</option>}</For>
+      <Show when={currentMode() === "Mushaf"}><MushafReading /></Show>
+      <select aria-label="Quran script" disabled={currentMode() === "Mushaf" && allowed().length === 1}
+        value={field()}
+        onChange={e => select(e.currentTarget.value)}>
+        <For each={scripts.filter(([id]) => currentMode() !== "Mushaf" || allowed().includes(id))}>
+          {([id, name]) => <option value={id} selected={field() === id}>{name}</option>}
+        </For>
       </select>
       <select class="quran-reader-mode-picker" classList={{ "current-mode": !!currentMode() }} aria-label="Reader mode" onChange={e => {
         const destination = e.currentTarget.value;
@@ -104,6 +101,7 @@ export function QuranReadingModeBar() {
           <Icon name={icon} /> <span>{label}</span>
         </a>
       }</For>
+      <Show when={currentMode() === "Mushaf"}><CompareButton /></Show>
     </div>
   );
 }

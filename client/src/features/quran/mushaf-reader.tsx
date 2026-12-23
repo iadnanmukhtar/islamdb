@@ -1,3 +1,4 @@
+import { ComparisonPage } from "./mushaf-comparison";
 import { quranWork } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
 import { BookPage } from "../reader/book-page";
@@ -22,6 +23,7 @@ import { MushafPage } from "./mushaf-practice";
 import { revealRecitedAyah } from "./recited-ayah-scroll";
 import { followMushafAudio } from "./mushaf-audio-page";
 import { useQuranAudio } from "./quran-study-audio";
+import { mushafSearch } from "./mushaf-reading";
 import { MushafBook } from "./mushaf-book";
 import { createRecall } from "../memorization/recall";
 import { ReviewLauncher } from "../memorization/review-launcher";
@@ -77,9 +79,12 @@ export function MushafReader(p: { initial: Row }) {
       setPages((previous) => [...previous, sheet]);
     }
   }
-  params.delete("ayah");
-  params.delete("learningRef");
-  const suffix = params.size ? "?" + params : "";
+  const suffix = () => {
+    const query = new URLSearchParams(mushafSearch(loc.search));
+    query.delete("ayah");
+    query.delete("learningRef");
+    return query.size ? "?" + query : "";
+  };
   const [pages, setPages] = createSignal([p.initial]);
   const [active, setActive] = createSignal(
     p.initial.words.find((w: Row) => w.surah + ":" + w.ayah === focus) ||
@@ -156,17 +161,16 @@ export function MushafReader(p: { initial: Row }) {
     navigate: navigatePage,
     mushafLocation: {
       page: currentPage(),
-      search:
-        typeof window === "undefined" ? loc.search : window.location.search,
+      search: mushafSearch(loc.search),
       reference: active().surah + ":" + active().ayah,
     },
     previous:
       !recall && currentPage() > 1
-        ? "/quran/page/" + (currentPage() - 1) + suffix
+        ? "/quran/page/" + (currentPage() - 1) + suffix()
         : undefined,
     next:
       !recall && currentPage() < 604
-        ? "/quran/page/" + (currentPage() + 1) + suffix
+        ? "/quran/page/" + (currentPage() + 1) + suffix()
         : undefined,
   }));
   const adjacent = (row?: Row) =>
@@ -308,22 +312,24 @@ export function MushafReader(p: { initial: Row }) {
         <For each={pages()}>
           {(page) => (
             <Suspense>
-              <MushafPage
-                bookmark={bookmark}
-                page={page.page}
-                lines={page.lines}
-                words={page.words}
-                practice={practice}
-                recall={recall}
-                showReviewFooter={!!recall && page.page === pages().at(-1)?.page}
-                openBook={practice ? undefined : setBook}
-                onSelect={(w) => {
-                  if (recall) return;
-                  syncAddress(page.page);
-                  setActive(w);
-                  setCurrentPage(page.page);
-                }}
-              />
+              <ComparisonPage page={page.page} practice={!!practice}>
+                <MushafPage
+                  bookmark={bookmark}
+                  page={page.page}
+                  lines={page.lines}
+                  words={page.words}
+                  practice={practice}
+                  recall={recall}
+                  showReviewFooter={!!recall && page.page === pages().at(-1)?.page}
+                  openBook={practice ? undefined : setBook}
+                  onSelect={(w) => {
+                    if (recall) return;
+                    syncAddress(page.page);
+                    setActive(w);
+                    setCurrentPage(page.page);
+                  }}
+                />
+              </ComparisonPage>
             </Suspense>
           )}
         </For>
@@ -382,7 +388,7 @@ export function MushafReader(p: { initial: Row }) {
                 setCurrentPage(target);
                 syncAddress(target);
               } else {
-                const params = new URLSearchParams(suffix);
+                const params = new URLSearchParams(suffix());
                 if (reference) params.set("ayah", reference);
                 go(
                   "/quran/page/" + target + (params.size ? "?" + params : ""),

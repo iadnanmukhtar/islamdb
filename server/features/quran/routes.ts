@@ -1,3 +1,4 @@
+import { riwayat, pageEdition } from "../../../shared/riwayat.js";
 import { recitations, recording } from "./recitations.js";
 import { dictionaryAlphabet, dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key.js";
 import { browseDictionary, dictionary, dictionarySamples } from "./dictionary.js";
@@ -65,6 +66,17 @@ quranRoutes.get("/reader/quran/drawer/:slug", initializeDomain, async (req, res)
   await sendCachedReader(res, ["tafsir-drawer", work.id], () => quranNavigationRail.tafsirData(work));
 });
 quranRoutes.get("/reader/quran/navigate", initializeDomain, quranNavigationRail.navigate);
+quranRoutes.get("/reader/quran/riwayah/:slug/:page", async (req, res) => {
+  const page = integer(req.params.page, 3, 604);
+  const id = riwayat.find(r => r[1] === req.params.slug)?.[1];
+  const edition = id && pageEdition(id,page);
+  if (!id || !edition) throw new HttpError(404, "Unknown text edition");
+  const [row] = await rows(
+    "SELECT page_words FROM quran_riwayah_pages WHERE riwayah=? AND page=? AND edition=?",
+    [id, page, edition],
+  );
+  res.json({ reading: id, page, words: row?.page_words ?? null });
+});
 quranRoutes.get("/reader/quran/page-data/:page", async (req, res) => {
   await sendCachedReader(res, ...mushafCacheEntry(req.params.page), dictionaryRevision);
 });

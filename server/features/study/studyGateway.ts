@@ -1,3 +1,6 @@
+import { comparisonScan } from "../quran/comparison.js";
+import { riwayat } from "../../../shared/riwayat.js";
+import { mushaf } from "../quran/passages.js";
 import { cachedReader, sendCachedReader } from "../../http/readerCache.js";
 import blogFeed from "../community/services/BlogFeed.js";
 import utilsModule from "../reader/services/Utils.js";
@@ -29,7 +32,7 @@ import { requireFeedFilterSignIn } from "../community/services/CommunityFeedFilt
 import { blogArchive } from "../community/blogArchive.js";
 import { emailUnsubscribe } from "../community/emailUnsubscribe.js";
 import express, { type RequestHandler } from "express";
-import { HttpError, pageOf, pool } from "../../db.js";
+import { HttpError, pageOf, pool, settings } from "../../db.js";
 
 import {studyTools} from "./studyTools.js";
 
@@ -61,6 +64,25 @@ study.use("/login", accountSessions);
 const adminAccess = adminaccessModule;
 study.get("/account/admin-link", adminAccess.privateResponse, adminAccess.authorize, (_req, res) => {
   res.json({ href: "/admin" });
+});
+study.use("/admin/mushaf-comparison", adminAccess.privateResponse, adminAccess.authorize,
+  (req,res,next) => {
+    if (req.cookies?.editMode !== "1" || settings.upstreams.mushafComparison !== true)
+      return res.sendStatus(404);
+    next();
+  });
+study.get("/admin/mushaf-comparison", (_req,res) => res.json({enabled:true}));
+study.get("/admin/mushaf-comparison/:slug/:page", async (req,res) => {
+  const reading = riwayat.find(r=>r[1]===req.params.slug);
+  if (!reading || !/^[1-9]\d{0,2}$/.test(req.params.page) || +req.params.page>604) return res.sendStatus(404);
+  const {words} = await mushaf(req.params.page);
+  const anchor = words[Math.floor(words.length/2)];
+  if (!anchor) return res.sendStatus(404);
+  try {
+    res.json(await comparisonScan(reading,+req.params.page,+anchor.surah,+anchor.ayah));
+  } catch {
+    res.status(502).json({error:"Matching scan unavailable"});
+  }
 });
 study.use("/admin/content", contentEditing);
 study.use(studyTools, emailUnsubscribe);

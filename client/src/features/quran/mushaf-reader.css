@@ -565,3 +565,131 @@ dialog.mushaf-qiraat {
   border-bottom: 1px solid var(--bs-border-color);
   margin-bottom: .75rem;
 }
+.site-mode-switcher .mushaf-reading {
+  margin-block: 0;
+  position: relative;
+  padding: .35rem;
+  font: .78rem/1.4 var(--ux-font-ui);
+  white-space: nowrap;
+  color: var(--bs-body-color);
+}
+.mushaf-reading i { font-size: .65em; }
+.mushaf-reading select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.mushaf-reading:focus-within {
+  outline: 2px solid var(--bs-link-color);
+  border-radius: .25rem;
+}
+@media (max-width: 550px) {
+  .quran-mushaf-book-controls { flex-wrap: wrap; gap: .25rem; padding-left: .25rem; }
+}
+.riwayah-info {
+  font: .875rem/1.6 var(--ux-font-ui);
+  text-align: center;
+  padding-block: .75rem;
+  border-top: 1px solid var(--bs-border-color);
+}
+@font-face {
+  font-family: Riwayah;
+  src: url("/static/fonts/riwayah.otf") format("opentype");
+}
+[data-riwayah-layer] {
+  font-family: Riwayah, Hafs !important;
+  font-feature-settings: var(--riwayah-feature) !important;
+}
+[data-riwayah-layer="mim"] { --riwayah-feature: "ss01"; }
+[data-riwayah-layer="end"] { --riwayah-feature: "ss02"; }
+[data-riwayah-layer="ha"] { --riwayah-feature: "ss03"; }
+[data-riwayah-layer="medial"] { --riwayah-feature: "ss04"; }
+[data-riwayah-layer="initial"] { --riwayah-feature: "ss05"; }
+[data-riwayah-layer="silah"] { --riwayah-feature: "ss06"; }
+[data-riwayah-layer="assimilation"] { --riwayah-feature: "ss07"; }
+[data-riwayah-layer="lam"] { --riwayah-feature: "ss08"; }
+[data-riwayah-layer="variant"] { --riwayah-feature: "ss09"; }
+[data-riwayah-layer="stacked"] { --riwayah-feature: "ss10"; }
+.quran-mushaf-sheet [data-riwayah-layer="variant"],
+.quran-mushaf-sheet [data-riwayah-layer="stacked"] { color: #b3084f; }
+
+.riwayah-small-zha {
+  position: relative;
+  font: inherit;
+  font-feature-settings: inherit;
+}
+.riwayah-small-zha::after {
+  content: "ظَ";
+  position: absolute;
+  right: .86em;
+  bottom: calc(50% + .48em);
+  font: .45em/1 Hafs;
+  color: #054ade;
+  pointer-events: none;
+}
+.concealed .riwayah-small-zha::after { visibility: hidden; }
+
+.comparison-off { display: contents; }
+.site-mode-switcher .mushaf-compare-button {
+  position: relative;
+  white-space: nowrap;
+  line-height: inherit;
+}
+@media (max-width: 800px) {
+  .site-mode-switcher:has(.mushaf-compare-button) a[aria-current="page"],
+  .mushaf-compare-button span { display: none; }
+  .site-mode-switcher:has(.mushaf-compare-button) {
+    gap: 0;
+    padding-inline: 0;
+  }
+}
+main.quran-mushaf-layout.book-reader-layout:has(.comparison-page) {
+  grid-template-columns: minmax(0,1fr);
+}
+main.quran-mushaf-layout:has(.comparison-page) > .chapter-rail { display:none; }
+.comparison-page {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  column-gap:1rem;
+  margin-bottom:1.6rem;
+  direction:ltr;
+}
+.comparison-page > .mushaf.quran-mushaf-sheet {
+  grid-area:2/1;
+  margin:0;
+  --mushaf-size:clamp(12px,2.15vw,35px);
+  box-shadow:none;
+}
+.comparison-title, .comparison-reference, .comparison-page > .mushaf {
+  background-color:var(--bs-body-bg,white);
+  border:1px solid var(--bs-border-color,#d7dfeb);
+  border-radius:0 0 .5rem .5rem;
+}
+.comparison-title {
+  grid-row:1;
+  border-radius:.5rem .5rem 0 0;
+  border-bottom:0;
+  font-size:.875rem;
+  font-weight:600;
+  padding:.6rem .9rem;
+}
+.comparison-title span { float:right; }
+.comparison-reference {grid-area:2/2; min-width:0; position:relative;}
+.comparison-area {
+  position:absolute;
+  inset:0;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+.comparison-images {display:flex;flex-direction:column;height:100%;width:100%;}
+.comparison-images img {display:block;object-fit:contain;flex:1;height:0;width:100%;}
+.comparison-images img:first-child:not(:only-child) {object-position:center bottom;}
+.comparison-images img:last-child:not(:only-child) {object-position:center top;}
+@media (max-width:760px) {
+  .quran-mushaf-stream:has(.comparison-page) { overflow-x:auto; }
+  .comparison-page { min-width:760px; }
+}
+.site-mode-switcher:has(.mushaf-compare-button) .mushaf-reading { overflow:hidden; flex-shrink:0; }
