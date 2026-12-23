@@ -1073,7 +1073,7 @@ export function MushafPage(p: {
       </Show>
       <Show when={p.leaf}>{passages()}</Show>
       <Show when={notesOpen()}>
-        <MushafQiraatDialog page={p.page} onClose={() => setNotesOpen(false)} />
+        <MushafQiraatDialog page={p.page} references={[...new Set(words().map(ref))]} onClose={() => setNotesOpen(false)} />
       </Show>
       <Show when={!p.practice && !p.leaf}>
         <AyahDialog

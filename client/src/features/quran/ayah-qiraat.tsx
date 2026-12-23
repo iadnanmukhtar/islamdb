@@ -13,6 +13,13 @@ type Reading = {
   sections: { label: string; lines: string[] }[];
 };
 
+export async function loadQiraat(path: string) {
+  const items = (await load(path)).items as Reading[];
+  const surah = path.split("/").at(-3);
+  return items.map(item => surah + ":" + item.ayah === ilYasinRef && item.position === 3
+    ? { ...item, word: ilYasinHeadword } : item);
+}
+
 export function createQiraat(verses: () => Row[]) {
   const [ready, setReady] = createSignal(false);
   onMount(() => setReady(true));
@@ -26,10 +33,7 @@ export function createQiraat(verses: () => Row[]) {
     },
     async path => {
       try {
-        const items = (await load(path)).items as Reading[];
-        const surah = path.split("/").at(-3);
-        return items.map(item => surah + ":" + item.ayah === ilYasinRef && item.position === 3
-          ? { ...item, word: ilYasinHeadword } : item);
+        return await loadQiraat(path);
       } catch {
         return [];
       }

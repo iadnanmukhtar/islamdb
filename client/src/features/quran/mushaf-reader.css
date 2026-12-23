@@ -565,10 +565,3 @@ dialog.mushaf-qiraat {
   border-bottom: 1px solid var(--bs-border-color);
   margin-bottom: .75rem;
 }
-.mushaf-qiraat-text {
-  font: 400 22px/1.76 Kitab, serif;
-  text-align: right;
-}
-.mushaf-qiraat-text > .text-body-secondary {
-  font-size: 19px;
-}

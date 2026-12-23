@@ -474,23 +474,6 @@
 .quran-word-translation[data-placement="below"]::after { bottom:100%; }
 .quran-word-translation .bi { flex:none; }
 
-.ayah-qiraat {
-  margin-block: .75rem;
-  text-align: start;
-  color: var(--bs-body-color);
-  font: 1.2rem/1.75 Kitab, serif;
-}
-.ayah-qiraat button.btn {
-  font: inherit;
-  border-color: var(--line);
-  padding: .1rem .7rem;
-}
-.ayah-qiraat button[aria-pressed="true"] {
-  color: var(--bs-link-color, #234d89);
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  border-color: transparent;
-}
-
 .ayah-tabs {
   margin: 1rem -1.75rem 0;
   container-type: inline-size;

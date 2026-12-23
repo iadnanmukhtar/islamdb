@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Word-by-word Qira’at in Mushaf
+
+- The “10” button opens only the word rules for the chosen page in single and dual views. Select a word under its ayah reference to see the same rules and admin Markdown edits as in Study and Translations. The reader no longer requests the separate page notes. Existing page data and edits are preserved.
+- Checked all 6,236 ayahs against the 604 Mushaf pages. The client TypeScript check, seven Qira’at server tests and 12 Chrome tests passed, including both sides of a spread, three surahs on page 604 and simulated admin edits. Visually checked the single and dual layouts.
+
 ### Quran subsections and title corrections in 21 surahs
 
 - Added 59 subsections to surahs 58–63, 65 and 66. All 119 ayat in these surahs now have a subsection. The second subsection of [Al-Mulk](/quran/67/1) begins at 67:6 so the introduction of Hell stays with its description.

@@ -1,8 +1,25 @@
-/* Keep inline edit controls clear of word buttons and the source credit. */
-:is(.ayah-qiraat, .mushaf-qiraat-text) > .inline-source {
+.ayah-qiraat {
+  margin-block: .75rem;
+  text-align: start;
+  color: var(--bs-body-color);
+  font: 1.2rem/1.75 Kitab, serif;
+}
+.ayah-qiraat button.btn {
+  font: inherit;
+  border-color: var(--line);
+  padding: .1rem .7rem;
+}
+.ayah-qiraat button[aria-pressed="true"] {
+  color: var(--bs-link-color, #234d89);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  border-color: transparent;
+}
+
+/* Keep inline edit controls clear of word buttons. */
+.ayah-qiraat > .inline-source {
   margin-top: 1.5rem;
 }
-:is(.ayah-qiraat, .mushaf-qiraat-text) .inline-source-error {
+.ayah-qiraat .inline-source-error {
   position: static;
 }
 .mushaf-qiraat .ui-dialog-heading {
