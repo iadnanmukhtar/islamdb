@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createSignal, type Signal, For, Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
@@ -19,7 +19,8 @@ export function translationFields(d: StudyPage) {
   return { display, language, translationLabel };
 }
 
-export function StudyHero(p: { page: StudyPage; alias: string; closeHref?: string; onClose?: () => void }) {
+export function StudyHero(p: { page: StudyPage; openQiraat?: Signal<boolean>; renderVerse?: (verse: Row, select?: (word: Row) => void) => JSX.Element; alias: string; closeHref?: string; onClose?: () => void }) {
+  const [focus, setFocus] = createSignal<{ref:string}>();
   const d = p.page;
   const audio = useQuranAudio();
   const { display, language, translationLabel } = translationFields(d);
@@ -38,7 +39,8 @@ export function StudyHero(p: { page: StudyPage; alias: string; closeHref?: strin
   ) : [];
   return (
     <Show when={first}>
-      <AyahHero verses={focusRows} words={d.words} closeHref={p.closeHref} onClose={p.onClose}
+      <AyahHero renderVerse={p.renderVerse ? verse => p.renderVerse!(verse, range ? undefined :
+        word => setFocus({ref: verse.num + ":" + word.word})) : undefined} verses={focusRows} words={d.words} closeHref={p.closeHref} onClose={p.onClose}
         previousHref={!range && d.previous} nextHref={!range && d.next}>
         <Show when={heroTranslations.length}>
           <div class="quran-study-hero-translation" dir={language(heroTranslations[0]) === "en" ? "ltr" : "rtl"}>
@@ -64,7 +66,7 @@ export function StudyHero(p: { page: StudyPage; alias: string; closeHref?: strin
             study: () => <AyahDialog refNum={first.num} studyPage={d}
               references={(range ? focusRows : d.source).map(row => row.num)} separateTriggers hero/>,
           }}/>
-        <AyahTabs verses={focusRows} stop={range ? undefined : selection?.stop}
+        <AyahTabs verses={focusRows} focus={focus()} openQiraat={p.openQiraat} stop={range ? undefined : selection?.stop}
           work={p.alias} versePrefix={d.prefix}/>
       </AyahHero>
     </Show>

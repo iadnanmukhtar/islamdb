@@ -1,72 +1,17 @@
-import { migrateWarshScript } from "../../shared/mushaf-url";
+import { regions, standard } from "../../../../shared/reading-regions";
 import { batch, createSignal, createMemo, createEffect, createUniqueId, onCleanup, Show, For } from "solid-js";
-import { riwayat, scriptsFor, type Riwayah } from "../../../../shared/riwayat";
-import { useLocation } from "@solidjs/router";
+import { riwayat, type Riwayah } from "../../../../shared/riwayat";
 import { browserStorage } from "../../shared/browser-storage";
-import { auth } from "../../shared/data";
 import { preferred, rememberPair } from "./mushaf-preference";
-import { chooseScript, script } from "../settings/reader-settings";
+import { chooseScript } from "../settings/reader-settings";
 import { useQuranAudio } from "./quran-study-audio";
 
-const fields: Record<string, string> = { "indo-pak": "body_indopak", warsh: "body_warsh", uthmani: "body" };
-
-// The scrolling Mushaf tracks the visible page with replaceState. Keep script
-// changes on the same history entry so an open book and its position survive.
-const [addressRevision, refreshAddress] = createSignal(0);
-export function mushafSearch(search: string) {
-  addressRevision();
-  return typeof window !== "undefined" && (window.location.pathname.startsWith("/quran/page/") || window.location.pathname === "/quran/review")
-    ? window.location.search : search;
-}
-
-function editionOf(field: string) {
-  return Object.keys(fields).find(key => fields[key] === field) || "uthmani";
-}
-
-export function canonicalizeMushafScript(url: URL) {
-  if (!migrateWarshScript(url.searchParams) && url.searchParams.get("script") !== "uthmani") return;
-  // A script-only link selects Hafs. Keep that override when removing
-  // the default script if a device or account could supply another pair.
-  if (!url.searchParams.has("riwayah") && (auth()?.uid || preferred()))
-    url.searchParams.set("riwayah", "hafs");
-  url.searchParams.delete("script");
-  replaceAddress(url);
-}
-
-function replaceAddress(url: URL) {
-  history.replaceState(history.state, "", url);
-  refreshAddress(n => n + 1);
-}
+import { editionOf, fields, replaceAddress, useReadingState } from "./reading-state";
+export { canonicalizeMushafScript, mushafSearch } from "./reading-state";
 
 export function useReaderScript() {
-  const location = useLocation();
   const audio = useQuranAudio();
-  const mushaf = () => location.pathname.startsWith("/quran/page/");
-  const review = () => {
-    const params = new URLSearchParams(location.search);
-    return location.pathname.replace(/\/$/, "") === "/quran/review" ||
-      (mushaf() && (params.has("review") || params.has("reviewRef")));
-  };
-  const state = createMemo(() => {
-    const params = new URLSearchParams(mushaf() || review() ? mushafSearch(location.search) : "");
-    if (review()) {
-      const chosen = params.get("script") ?? (params.has("riwayah") ? "uthmani" : preferred()?.script);
-      return { reading: riwayat[0], field: chosen === "indo-pak" ? "body_indopak" : "body" };
-    }
-    migrateWarshScript(params);
-    const saved = mushaf() && !params.has("riwayah") && !params.has("script") ? preferred() : undefined;
-    const requested = riwayat.find(r => r[1] === (params.get("riwayah") ?? saved?.riwayah));
-    const key = requested?.[1] === "warsh" ? "warsh" : params.get("script") ?? saved?.script;
-    const candidate = key && Object.hasOwn(fields, key) ? fields[key] : mushaf() ? "body" : script();
-    const fallback = candidate === "body_warsh" ? "warsh" : "hafs";
-    const reading = requested ?? riwayat.find(r => r[1] === fallback)!;
-    const allowed = scriptsFor(reading[1]).map(s => fields[s]);
-    return { reading, field: allowed.includes(candidate) ? candidate : "body" };
-  });
-  const field = () => state().field;
-  const reading = () => state().reading;
-  const readingName = () => reading()[2] + " ʿan " + reading()[3];
-  const edition = () => editionOf(field());
+  const { mushaf, study, review, field, reading, readingName, edition } = useReadingState();
   function change(id: Riwayah, value: string) {
     if (id !== reading()[1]) audio.stop();
     if (reading()[1] === "hafs" && id !== "hafs")
@@ -85,7 +30,7 @@ export function useReaderScript() {
   }
   function select(value: string) {
     if (review()) return change("hafs", value);
-    if (!mushaf()) return chooseScript(value);
+    if (!mushaf() && !study()) return chooseScript(value);
     change(value === "body_warsh" ? "warsh" : "hafs", value);
   }
   function switchReading(value: string) {
@@ -104,35 +49,6 @@ export function useReaderScript() {
 function filterKey(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/[\p{M}ʿʾ’'\sـ-]/gu, "");
 }
-
-function narrator(id: Riwayah, arabic: string) {
-  const name = riwayat.find(row => row[1] === id)![2];
-  return { id, name, arabic };
-}
-
-const standard = narrator("hafs", "حَفْصٌ");
-const regions = [
-  { name: "Madinah", arabic: "الْمَدِينَةُ", teachers: [
-    { name: "Nāfiʿ", arabic: "نَافِعٌ", readings: [narrator("qalun", "قَالُونُ"), narrator("warsh", "وَرْشٌ")] },
-    { name: "Abū Jaʿfar", arabic: "أَبُو جَعْفَرٍ", readings: [narrator("ibn-wardan", "اِبْنُ وَرْدَانَ"), narrator("ibn-jammaz", "اِبْنُ جَمَّازٍ")] },
-  ] },
-  { name: "Makkah", arabic: "مَكَّةُ", teachers: [
-    { name: "Ibn Kathīr", arabic: "اِبْنُ كَثِيرٍ", readings: [narrator("bazzi", "الْبَزِّيُّ"), narrator("qunbul", "قُنْبُلٌ")] },
-  ] },
-  { name: "Basrah", arabic: "الْبَصْرَةُ", teachers: [
-    { name: "Abū ʿAmr", arabic: "أَبُو عَمْرٍو", readings: [narrator("duri-abu-amr", "الدُّورِيُّ"), narrator("susi", "السُّوسِيُّ")] },
-    { name: "Yaʿqūb", arabic: "يَعْقُوبُ", readings: [narrator("ruways", "رُوَيْسٌ"), narrator("rawh", "رَوْحٌ")] },
-  ] },
-  { name: "Damascus", arabic: "دِمَشْقُ", teachers: [
-    { name: "Ibn ʿĀmir", arabic: "اِبْنُ عَامِرٍ", readings: [narrator("hisham", "هِشَامٌ"), narrator("ibn-dhakwan", "اِبْنُ ذَكْوَانَ")] },
-  ] },
-  { name: "Kufah", arabic: "الْكُوفَةُ", teachers: [
-    { name: "ʿĀṣim", arabic: "عَاصِمٌ", readings: [standard, narrator("shubah", "شُعْبَةُ")] },
-    { name: "Ḥamzah", arabic: "حَمْزَةُ", readings: [narrator("khalaf-hamzah", "خَلَفٌ"), narrator("khallad", "خَلَّادٌ")] },
-    { name: "al-Kisāʾī", arabic: "الْكِسَائِيُّ", readings: [narrator("abu-al-harith", "أَبُو الْحَارِثِ"), narrator("duri-kisai", "الدُّورِيُّ")] },
-    { name: "Khalaf al-ʿĀshir", arabic: "خَلَفٌ الْعَاشِرُ", readings: [narrator("ishaq", "إِسْحَاقُ"), narrator("idris", "إِدْرِيسُ")] },
-  ] },
-];
 
 export function MushafReading() {
   const { reading, switchReading } = useReaderScript();
@@ -179,7 +95,7 @@ export function MushafReading() {
     });
   });
   return <div class="mushaf-reading">
-    <button type="button" ref={trigger} aria-label="Mushaf reading" title={reading()[2]}
+    <button type="button" ref={trigger} aria-label="Mushaf Qiraat" title={reading()[2]}
       popovertarget={panelId} aria-expanded={open()} data-reading={reading()[1]}
       onClick={() => {
         setQuery("");
@@ -188,13 +104,13 @@ export function MushafReading() {
       {reading()[2]} <i class="bi bi-chevron-down" />
     </button>
     <div ref={panel} id={panelId} popover="auto" class="reading-picker" role="dialog"
-      aria-label="Choose recitation" on:toggle={() => {
+      aria-label="Choose Qiraat" on:toggle={() => {
         setOpen(panel.matches(":popover-open"));
         if (open()) input.focus({preventScroll:true});
       }} onKeyDown={e => e.stopPropagation()}>
       <label class="reading-filter">
         <i class="bi bi-funnel" aria-hidden="true" />
-        <input ref={input} type="search" dir="auto" aria-label="Filter readings"
+        <input ref={input} type="search" dir="auto" aria-label="Filter Qiraat"
           placeholder="Filter by region, teacher or narrator" value={query()}
           onInput={e => setQuery(e.currentTarget.value)} />
       </label>
@@ -207,7 +123,7 @@ export function MushafReading() {
             <span lang="ar" dir="rtl">{standard.arabic}</span>
           </button>
         </Show>
-        <Show when={!showStandard() && !results().length}><p role="status">No matching readings</p></Show>
+        <Show when={!showStandard() && !results().length}><p role="status">No matching Qiraat</p></Show>
         <For each={results()}>{region => {
           const shown = () => !!key() || expanded() === region.name;
           return <>

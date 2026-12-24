@@ -1,3 +1,5 @@
+import { createStudyReading } from "./study-reading";
+import { useMushafDefault } from "./mushaf-preference";
 import { StudyHero, translationFields } from "./study-hero";
 import { NotFound } from "../../shared/not-found";
 import { OrganizePassages } from "../admin/organize-passages";
@@ -11,7 +13,7 @@ import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-met
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { useQuranReadingKeys } from "./quran-reading-keys";
-import { verseField, ArabicVerse, verseEnding } from "./quran-verse-words";
+import { ArabicVerse, verseEnding } from "./quran-verse-words";
 import type { OpenAyahDialog } from "./ayah-dialog";
 import { AyahMarker } from "./ayah-marker";
 import { revealRecitedAyah } from "./recited-ayah-scroll";
@@ -71,6 +73,7 @@ function StudyPassage(p: {
   alias: string;
 }) {
   const d = p.page;
+  const reading = createStudyReading(d.source);
   let openDialog!: OpenAyahDialog;
   const [only, setOnly] = createSignal<ColumnLanguage>();
   const [selected, setSelected] = createSignal<number[]>(
@@ -179,7 +182,7 @@ function StudyPassage(p: {
           )}
         </For>
       </nav>
-      <StudyHero page={d} alias={p.alias} closeHref={sectionHref(d, d.parent)}/>
+      <StudyHero page={d} renderVerse={reading.variant() ? (verse, select) => reading.render(verse, false, select) : undefined} alias={p.alias} closeHref={sectionHref(d, d.parent)}/>
       <div class="quran-study-section-header">
         <ChapterHeading
           book={{ alias: "quran" }}
@@ -318,7 +321,7 @@ function StudyPassage(p: {
                         <>
                           <span
                             class="quran-study-arabic-verse"
-                            data-script={verseField(v)}
+                            data-script={reading.field(v)}
                             data-study-ayah={v.num}
                             classList={{
                               "quran-study-selected": !!active(
@@ -328,7 +331,7 @@ function StudyPassage(p: {
                             }}
                             {...hoverEvents(ayahNumber(v.num))}
                           >
-                            <InlineText kind="ayah" id={v.id} field={verseField(v)}><a
+                            <a
                               href={verseHref(d, v.num)}
                               title={"Study Quran " + v.num}
                               onClick={(e) => {
@@ -338,14 +341,18 @@ function StudyPassage(p: {
                                 }
                               }}
                             >
-                              <ArabicVerse verse={v} words={d.words[ayahNumber(v.num)]} />
-                            </a></InlineText>
+                              <Show when={reading.variant()} fallback={
+                                <InlineText kind="ayah" id={v.id} field={reading.field(v)}>
+                                  <ArabicVerse verse={v} field={reading.field(v)} words={d.words[ayahNumber(v.num)]} />
+                                </InlineText>
+                              }>{_ => reading.render(v, true)}</Show>
+                            </a>
                             {" "}
                             <AyahMarker
                               openDialog={(ref, view) => openDialog(ref, view)}
                               verseId={v.id}
                               reference={v.num}
-                              ending={verseEnding(v)}
+                              ending={reading.variant() ? reading.ending(v) : verseEnding(v, reading.field(v))}
                               href={verseHref(d, v.num)}
                             />
                           </span> <ContentEditor kind="ayah" id={v.id} label={"ayah " + v.num}/>{" "}
@@ -728,6 +735,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
 }
 
 export function QuranStudyPage() {
+  useMushafDefault();
   const loc = useLocation(),
     [preferred, setPreferred] = createSignal("en-khattab");
   onMount(() => {

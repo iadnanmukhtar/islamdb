@@ -1,3 +1,5 @@
+import { riwayat } from "../../../../shared/riwayat.js";
+import { qiraat, qiraatWord } from "../qiraat.js";
 import { listSections, passage, page } from "../navigation.js";
 
 const string = { type: 'string' };
@@ -15,7 +17,37 @@ const headingSchema = object({
 });
 const profile = { type: 'string', enum: ['compact', 'default', 'full'], default: 'default', description: 'Per-heading introduction limits: compact 1000 characters per language, default 6000, full all stored text. Titles and ranges are always preserved.' };
 const surahInput = { type: 'integer', minimum: 1, maximum: 114, description: 'Surah number in Quran order.' };
+const ayahInputs = { surah: surahInput, ayah: { type: 'integer', minimum: 1, maximum: 286 } };
 const DEFINITIONS = [
+  {
+    name: 'lookup_quran_qiraat_word', title: 'Look up word pronunciation and riwayah audio',
+    description: 'Look up Qiraat pronunciation differences for one word by selecting one of the 20 riwayat to compare with Hafs. Returns the marked pronunciation rule and matching NQuran ayah audio in playback order when available. Use lookup_quran_qiraat for the full ayah and additional Arabic rules.',
+    inputSchema: { type: 'object', properties: {
+      ...ayahInputs,
+      word: { type: 'integer', minimum: 1, description: 'One-based word position in the Hafs ayah.' },
+      riwayah: { type: 'string', enum: riwayat.map(([, alias]) => alias) }
+    }, required: ['surah', 'ayah', 'word', 'riwayah'], additionalProperties: false },
+    outputProperties: {
+      ref: string, alias: string, narrator: string, reader: string, hafs: string, reading: nullableString,
+      status: { type: 'string', enum: ['baseline', 'different', 'no_marked_difference', 'unavailable'] },
+      rule: nullableString, explanation: nullableString, url: string, playback: string,
+      audio: { anyOf: [object({ source: string, scope: string, start: number, end: number, urls: array(string) }), { type: 'null' }] }
+    }, handler: qiraatWord
+  },
+  {
+    name: 'lookup_quran_qiraat', title: 'Compare Quran readings',
+    description: 'Compare Qiraat differences across 20 riwayat for one ayah. Returns Arabic recitation rules with source links and word changes by riwayah relative to Hafs. Edited Markdown replaces original sections. Null differences indicate unavailable coverage. Use lookup_quran_qiraat_word for a specific word and riwayah audio.',
+    inputSchema: { type: 'object', properties: {
+      ...ayahInputs
+    }, required: ['surah', 'ayah'], additionalProperties: false },
+    outputProperties: {
+      reference: string, url: string, baseline: string, coverage: string,
+      rules: array(object({ position: number, word: string, source: nullableString, markdown: nullableString,
+        sections: array(object({ label: string, lines: array(string) })) })),
+      comparisons: array(object({ alias: string, narrator: string, reader: string,
+        differences: { anyOf: [array(object({ ref: string, hafs: string, reading: string, rule: nullableString })), { type: 'null' }] } }))
+    }, handler: qiraat
+  },
   {
     name: 'lookup_quran_page', title: 'Look up Quran page',
     description: 'Get a Mushaf page by page number, or find the first page containing a surah and ayah. Returns edition information, ayah/word boundaries, all overlapping passage and subsection headings, stored introductions, and a page overview assembled from those headings. The overview is not a separately authored summary or Quran text. Ayahs and passages may continue across pages.',

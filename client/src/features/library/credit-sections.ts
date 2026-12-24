@@ -34,10 +34,10 @@ export const sourceSections = [
       },
       {
         id: "qiraat", title: "Qira’at",
-        description: `The page notes on the ten readings come from [فرش القراءات العشر من طريق الشاطبية والدرة](https://files.quranpedia.net/attachments/documents/BOOK_27159_1.pdf) by أبو العلاء محمد أبو العلاء via ${source("quranpedia")}. ${source("surahQuran")} explains variant readings for individual ayat. ${source("nquran")} provides scripts and recordings for comparing transmissions in [Quran Study](/quran/2/3).`,
+        description: `The page notes on the ten readings come from [فرش القراءات العشر من طريق الشاطبية والدرة](https://files.quranpedia.net/attachments/documents/BOOK_27159_1.pdf) by أبو العلاء محمد أبو العلاء via ${source("quranpedia")}. ${source("surahQuran")} explains variant readings for individual ayat. ${source("nquran")} provides scripts and recordings for comparing Qiraat in [Quran Study](/quran/2/3).`,
       },
       {
-        id: "recitations", title: "Recitations",
+        id: "recitations", title: "Quran recordings",
         description: `${source("quranicAudio")} supplied recordings by Faris Abbad, Abdullah Awwad al-Juhani, Aziz Alili, Mahmud Ali al-Banna, Khalid al-Jalil, Nasir al-Qatami and Sahl Yasin. ${source("tarteel")} supplied recordings by Yasir al-Dusari, Mahmud Khalil al-Husari, Muhammed Siddiq al-Minshawi, Abd al-Rahman al-Sudays and Saud al-Shuraym.`,
       },
     ],

@@ -3,12 +3,14 @@ import { ContentEditor } from "../admin/content-editor";
 import { For, Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
-import { verseField, ArabicVerse } from "./quran-verse-words";
+import { useReadingState } from "./reading-state";
+import { ArabicVerse, verseField } from "./quran-verse-words";
 
 import { ayahNumber } from "./quran-study-data";
 
 export function AyahHero(p: {
   verses: Row[];
+  renderVerse?: (verse: Row) => JSX.Element;
   words: Record<number, Row[]>;
   onClose?: () => void;
   closeHref?: string;
@@ -17,7 +19,11 @@ export function AyahHero(p: {
   studyHref?: string;
   children: JSX.Element;
 }) {
-  const text = (verse: Row) => <ArabicVerse verse={verse} words={p.words[ayahNumber(verse.num)]} marker />;
+  const { field } = useReadingState();
+  const text = (verse: Row) => p.renderVerse ? p.renderVerse(verse) :
+    <InlineText block kind="ayah" id={verse.id} field={verseField(verse, field())}>
+      <ArabicVerse field={field()} verse={verse} words={p.words[ayahNumber(verse.num)]} marker />
+    </InlineText>;
   return <article class="reader-passage quran-study-hero">
     <nav class="quran-study-hero-navigation" aria-label="Ayah navigation">
       <Show when={p.onClose}><button type="button" aria-label="Close ayah study" onClick={p.onClose}><Icon name="x-lg" /></button></Show>
@@ -28,11 +34,9 @@ export function AyahHero(p: {
     <div class="arabic" lang="ar" dir="rtl">
       <For each={p.verses}>{(verse, index) => <>
         {index() > 0 && " "}
-        <InlineText block kind="ayah" id={verse.id} field={verseField(verse)}>
-          <Show when={p.studyHref} fallback={text(verse)}>{href =>
-            <a class="quran-translations-ayah-link" href={href()} title={"View Quran " + verse.num}>{text(verse)}</a>
-          }</Show>
-        </InlineText>
+        <Show when={p.studyHref} fallback={text(verse)}>{href =>
+          <a class="quran-translations-ayah-link" href={href()} title={"View Quran " + verse.num}>{text(verse)}</a>
+        }</Show>
       </>}</For>
     </div>
     <For each={p.verses}>{verse => <ContentEditor kind="ayah" id={verse.id} label={"ayah " + verse.num}/>}</For>

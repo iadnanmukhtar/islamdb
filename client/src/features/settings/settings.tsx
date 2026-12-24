@@ -42,7 +42,7 @@ const groups = [
         "audio",
         "Reciters",
         "Playback preferences",
-        "quran audio recitation playback",
+        "quran audio qiraat recording recitation playback",
         "favorite reciter enable all tile full",
       ],
       [

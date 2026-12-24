@@ -5,7 +5,7 @@ import {readFile, writeFile, mkdir} from "node:fs/promises";
 import {join} from "node:path";
 import {gunzipSync} from "node:zlib";
 import {pageConcordance, type Anchor} from "../server/features/quran/qiraat-index.js";
-import {isDraftPage, riwayat, textEditions} from "../shared/riwayat.js";
+import {usesCompiledEdition, riwayat, textEditions} from "../shared/riwayat.js";
 import {root} from "./config.js";
 
 type Source = {surah:number; ayah:number; qiraat:{
@@ -37,7 +37,7 @@ assert.deepEqual(new Set(partial.map(([,id])=>id)),new Set(Object.values(narrato
 const counts:Record<string,number> = {};
 let pages=0;
 for(let page=3;page<=604;page++){
-  if(!partial.some(([,id])=>isDraftPage(id,page))) continue;
+  if(!partial.some(([,id])=>usesCompiledEdition(id,page))) continue;
   const sheet = JSON.parse(await readFile(join(dir,page+".json"),"utf8"));
   const verses = new Map<string,Anchor[]>();
   for(const word of sheet.entries as Anchor[]){

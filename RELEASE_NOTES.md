@@ -2,6 +2,44 @@
 
 ## Unreleased
 
+### Qiraat guide
+
+- Help and the Quran guide now link to /help/qiraat. The compact bilingual guide introduces qirāʾah and riwāyah, leads with the word comparison and lists the ten readers with their twenty transmitters. Recitation rules are planned for a later update. Existing /help/riwayat links still work, with a breadcrumb back to Qiraat. Verified direct visits and navigation in desktop and mobile Chrome, all three Help browser tests and client type checking.
+
+### Qiraat in Mushaf and Study
+
+- The ayah hero combines recordings and rules in one Qiraat tab. The selected reading opens first. Compare readings, filter to marked differences, view the script, or play, pause, resume and stop a recording without changing the reader’s edition. Detailed Arabic notes remain available for inline editing. Comparisons load independently of audio. Verified in Chrome with Khalaf 1:4, including pause, resume, progress reset and the 12 readings with marked differences.
+- Restored red whole-word highlights in Mushaf while preserving the colored letter marks. Highlighted words show rules in the dictionary popup. Selecting one in the hero opens its comparison with Ḥafṣ. Where an English translation is missing, the Arabic rule remains visible with a labeled English comparison. Verified Khalaf page 21, Qunbul word selection, Warsh touch controls and navigation in Chrome, plus client and server type checks.
+- The selector, comparison index, Help, credits and accessibility labels use Qiraat. Existing links and saved reading identifiers still work. Checked selector labels and switching readings in Chrome.
+
+### Qiraat differences through MCP
+
+- Both MCP tool descriptions include “Qiraat” and “riwayat” for discovery. A regression test checks both terms in each registered description.
+- `lookup_quran_qiraat` takes a surah and ayah and returns sourced Arabic rules with editorial corrections and word differences from Ḥafṣ for 19 other riwayat. Unavailable comparisons are marked separately from readings with no recorded differences.
+- `lookup_quran_qiraat_word` takes a one-based word position and riwayah alias with the surah and ayah. It compares the word with Ḥafṣ, includes Arabic rules and available English explanations, and returns the matching NQuran ayah recordings in order. The reader and MCP share recording selection and reject incomplete ranges. Word timestamps are unavailable.
+- Verified against production data for Warsh at 1:4 and 2:255, Khalaf from Ḥamzah at 1:6 and Ḥafṣ at 1:4. All five audio URLs served MP3 data, including both parts of Warsh 2:255. Passed 30 focused tests and the server type check.
+
+### Qiraat selection in Quran Study
+
+- Study hero and passage ayat now match Mushaf’s red whole-word highlights while retaining colored reading marks. Verified visually in mobile Chrome at 83:23 with Khalaf and checked both views in Playwright.
+
+- Study now uses the Mushaf Qiraat and script controls. The saved reading applies to passage Arabic, hero ayat and the translations hero, including variant highlighting and ayah endings. Translation references retain their canonical numbering. Verified in desktop and mobile Chrome with Ḥafṣ, Qālūn, Warsh and Khalaf. Client type checking and 11 focused browser tests passed.
+
+### Qiraat word comparison
+
+- Help and the Quran guide link to /help/riwayat. Search by Arabic word or reference and filter by surah, reading or change type. Select a word or transmitter to open the highlighted ayah in the Mushaf. Both word columns remain clickable without underlines, and variants share the Mushaf highlighting. Verified the Ḥafṣ and Qālūn links to 1:4 and inspected both columns in desktop and mobile Chrome. The table appends 50 rows at a time, including during fast scrolling. Search accepts Arabic and Persian digits, spaced references and common spellings such as مالك for مَٰلِكِ. Corrected missing word forms in compound rules, grouped equivalent alif spellings and excluded pronunciation-only entries such as the shortened kasrah at 2:260. Checked the displayed links through all 2,523 rows in Chrome. The index groups readings against Ḥafṣ and filters pronunciation rules. Corrected obsolete draft markers for 12 transmissions. Edition IDs distinguish compilation sources and remain unchanged. The index build now checks for unresolved review items. Replayed 405 decisions at 148 positions and checked connected forms on 6,720 pages, with no pending items. Compared 11,438 production records and 12,080 reader selections, confirmed an identical index rebuild and verified the corrected text and names on desktop and mobile at 2:260. Rebuild with `node --import tsx scripts/build-riwayah-index.ts` after refreshing the compiled riwayat sources. Verified all 19 alternate transmissions, 13 unit tests, client type checking and two desktop and mobile Chrome regression tests. Confirmed ayah selection for al-Bazzī 9:100, Qālūn 57:24 and Qunbul 2:37.
+
+### Mushaf selection and editions
+
+- The Mushaf catalog’s right rail groups the ten readers by region and lists their transmissions, with separate links for both Ḥafṣ scripts. Verified in Chrome that all 21 links match the catalog, searching for Warsh narrows the rail to Nāfiʿ in Madinah, clearing search restores all links, and the highlighted shelf retains three editions.
+- Ayah Study now uses the open Mushaf’s reading, script and ayah markers, including when navigating across pages. Imported variants cannot overwrite the Hafs text through inline editing. Verified with client type checking and eight Chrome tests covering all three Study entry points, Khalaf 81:23, Qunbul 81:24, Warsh, Indo-Pak and navigation between pages 586 and 587.
+- The Mushaf stays visible on the first ayah selection in edit mode while the translation loads. Verified by reproducing the disappearance with a delayed response in Chrome, then passing all 21 Mushaf selection tests after the fix.
+- The Mushaf catalog now lists 21 editions and highlights Uthmani (Ḥafṣ), Indo-Pak (Ḥafṣ) and Warsh on the existing shelf. All 21 Arabic titles include tashkīl with grammatical case endings. Quran Help explains the 20 transmissions and both Ḥafṣ scripts. Reviewed all 21 rendered Arabic titles in local Chrome and verified that all 21 distinct catalog destinations appear in Help and that the shelf contains exactly the three requested editions.
+
+### Quran recitation playback
+
+- Non-Hafs playback follows the selected reading using NQuran’s ayah recordings. The player preloads the next ayah, handles split and shared recordings, and stops if audio is unavailable. The existing reciter preference applies only to Hafs. Verified with client type checking, Chrome tests for preloading, missing recordings and Hafs loops in Study and Mushaf, and live Warsh playback from 1:1 to 1:2 in Chrome.
+
 ### Mushaf review documentation
 
 - Removed the standalone Mushaf backlog after checking its open and deferred items. The `--missing-rules` check still lists 237 descriptive explanations at 164 word positions for visual review. The per-surah comparison page remains deferred.

@@ -2,7 +2,7 @@ import { numberedWords } from "../shared/riwayah-numbering.js";
 import test from "node:test";
 import { strict as assert } from "node:assert";
 import { riwayat, scriptsFor, pageEdition, textEditions } from "../shared/riwayat.js";
-import { readingExplanation, reviewedChanges, importedChanges, uthmaniToken } from "../shared/riwayah-words.js";
+import { readingRule, readingExplanation, reviewedChanges, importedChanges, uthmaniToken } from "../shared/riwayah-words.js";
 import { pageConcordance } from "../server/features/quran/qiraat-index.js";
 
 test("Only 20 transmissions, including the default and 19 edition references", () => {
@@ -137,4 +137,16 @@ test("sakt distinguishes the two Hamzah transmissions and preserves other marks"
     assert.equal(changes["2:178:13"].rule,"الإمالة · السكت");
     assert.equal(changes["2:229:15"].text,khalaf ? "شَيْ\u034fۜـًٔ\u034fۜا" : "شَيْ\u034fۜـًٔا");
   }
+});
+
+test("Rule translations retain distinct Arabic notes and distinguish comparisons", () => {
+  const rule = "أدغم الدال في الجيم. · قرؤوا بكسر الباء. · قرؤوا بكسر الباء.";
+  const result = readingRule("Test", "قِيلَ", {text:"قِيلَ", layer:"variant", rule})!;
+  assert.deepEqual(result.lines.map(line => line.en), ["Merge dāl into jīm", "Read bāʾ with kasrah"]);
+  assert.equal(result.fallback, undefined);
+  const complex = "قرأ بإدغام النونين، مع المد المشبع، وإثبات الياء في الحالين.";
+  const unknown = readingRule("Test", "قِيلَ", {text:"قِيلَ", layer:"variant", rule:complex})!;
+  assert.deepEqual(unknown.lines, [{ ar: complex, en: undefined }]);
+  assert.equal(unknown.fallback, "Same written form as Ḥafṣ");
+  assert.equal(readingRule("Ḥafṣ", "قِيلَ"), undefined);
 });

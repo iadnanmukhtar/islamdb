@@ -1,3 +1,4 @@
+import type { ReadingRule } from "../../../../shared/riwayah-words";
 import { Portal } from "solid-js/web";
 import {
   dictionaryKey,
@@ -14,6 +15,7 @@ import {
   createMemo,
   createSignal,
   createUniqueId,
+  type JSX,
   For,
   onCleanup,
   Show,
@@ -33,19 +35,20 @@ const DictionaryModal = lazy(async () => ({
 
 const translationGap = 8;
 
-export function verseEnding(verse: Row) {
-  return verseScriptEnding(ayahNumber(verse.num), verseField(verse));
+export function verseEnding(verse: Row, field = verseField(verse)) {
+  return verseScriptEnding(ayahNumber(verse.num), field);
 }
 
-export const verseField = (verse: Row) => (verse[script()] ? script() : "body");
+export const verseField = (verse: Row, selected = script()) => (verse[selected] ? selected : "body");
 
 export function ArabicVerse(p: {
   verse: Row;
   words?: Row[];
+  field?: string;
   marker?: boolean;
   highlights?: boolean[];
 }) {
-  const field = () => verseField(p.verse);
+  const field = () => verseField(p.verse, p.field);
   const tokens = createMemo(() => {
     const body = verseScriptBody(p.verse[field()] || "", field());
     const corpus = (p.words || []).flatMap((word) => {
@@ -86,60 +89,86 @@ export function ArabicVerse(p: {
       return { text, word: words[position], highlight: highlights?.[position] };
     });
   });
-  const { preview, hide, leave, open, Tooltip } = createWordTranslation();
   return (
     <span data-script={field()}>
       <span data-quran-copy={portableAyah(p.verse)}>
-        <For each={tokens()}>
-          {(token) => (
-            <Show
-              when={token.word?.meaning_en}
-              fallback={
-                token.highlight ? <mark>{token.text}</mark> : token.text
-              }
-            >
-              {(meaning) => (
-                <span
-                  class="quran-corpus-word"
-                  data-dictionary-path={token.word?.dictionary_url}
-                  data-dictionary-word={
-                    token.word?.dictionary_word || token.word?.text
-                  }
-                  tabIndex={0}
-                  onPointerEnter={(e) => {
-                    if (e.pointerType !== "touch")
-                      preview(e.currentTarget, meaning());
-                  }}
-                  onPointerLeave={leave}
-                  onFocus={(e) => preview(e.currentTarget, meaning())}
-                  onBlur={leave}
-                  onClick={(e) => {
-                    if (!e.currentTarget.closest("a"))
-                      preview(e.currentTarget, meaning(), 0);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      open(e.currentTarget);
-                    } else if (e.key === "Escape") {
-                      hide();
-                      e.stopPropagation();
-                    }
-                  }}
-                >
-                  {token.text}
-                </span>
-              )}
-            </Show>
-          )}
-        </For>
+        <VerseTokens tokens={tokens()} />
       </span>
       <Show when={p.marker}>
         {" "}
-        <span class="quran-study-ending">{verseEnding(p.verse)}</span>
+        <span class="quran-study-ending">{verseEnding(p.verse, field())}</span>
       </Show>
-      <Tooltip />
     </span>
+  );
+}
+
+export function RuleLines(p: { rule: ReadingRule }) {
+  return <span class="riwayah-lines">
+    <For each={p.rule.lines}>{line => <>
+      <span lang="ar" dir="rtl">{line.ar}</span>
+      <Show when={line.en}>{en => <span lang="en" dir="ltr">{en()}</span>}</Show>
+    </>}</For>
+    <Show when={p.rule.fallback}>{value => <>
+      <Show when={!p.rule.lines.length}>
+        <span lang="ar" dir="rtl">{p.rule.same ? "نفس الرسم عند حفص" : "اختلاف في الكتابة عن حفص"}</span>
+      </Show>
+      <span dir="auto">Comparison · {value()}</span>
+    </>}</Show>
+  </span>;
+}
+
+export function VerseTokens(p: { tokens: { text: JSX.Element; word?: Row; rule?: ReadingRule; selectRule?: () => void; highlight?: boolean }[] }) {
+  const { preview, hide, leave, open, Tooltip } = createWordTranslation();
+  return (
+    <>
+      <For each={p.tokens}>
+        {(token) => (
+          <Show
+            when={token.word?.meaning_en || token.rule?.name}
+            fallback={
+              token.highlight ? <mark>{token.text}</mark> : token.text
+            }
+          >
+            <span
+              class="quran-corpus-word"
+              data-dictionary-path={token.word?.dictionary_url}
+              data-dictionary-word={
+                token.word?.dictionary_word || token.word?.text
+              }
+              role={token.selectRule ? "button" : undefined}
+              tabIndex={0}
+              onPointerEnter={(e) => {
+                if (e.pointerType !== "touch")
+                  preview(e.currentTarget, token.word?.meaning_en || "", undefined, token.rule);
+              }}
+              onPointerLeave={leave}
+              onFocus={(e) => preview(e.currentTarget, token.word?.meaning_en || "", undefined, token.rule)}
+              onBlur={leave}
+              onClick={(e) => {
+                if (e.currentTarget.closest("a")) return;
+                token.selectRule?.();
+                preview(e.currentTarget, token.word?.meaning_en || "", 0, token.rule);
+              }}
+              onKeyDown={(e) => {
+                if (token.selectRule && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  e.currentTarget.click();
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  open(e.currentTarget);
+                } else if (e.key === "Escape") {
+                  hide();
+                  e.stopPropagation();
+                }
+              }}
+            >
+              {token.text}
+            </span>
+          </Show>
+        )}
+      </For>
+      <Tooltip />
+    </>
   );
 }
 
@@ -148,6 +177,7 @@ export function createWordTranslation() {
   const [tip, setTip] = createSignal<{
     target: HTMLElement;
     meaning: string;
+    rule?: ReadingRule;
   }>();
   const [lookup, setLookup] = createSignal("");
   let origin: HTMLElement | undefined;
@@ -177,12 +207,12 @@ export function createWordTranslation() {
     clearTimeout(timer);
     setTip(undefined);
   }
-  function preview(target: HTMLElement, meaning: string, delay = 750) {
+  function preview(target: HTMLElement, meaning: string, delay = 750, rule?: ReadingRule) {
     clearTimeout(timer);
     if (lookup() || target === tip()?.target) return;
     // A diagonal move to the info icon may cross an adjacent word. Keep
     // the current popup clickable until the next hover actually settles.
-    timer = setTimeout(() => setTip({ target, meaning }), delay);
+    timer = setTimeout(() => setTip({ target, meaning, rule }), delay);
   }
   onCleanup(() => clearTimeout(timer));
   const Tooltip = () => (
@@ -192,7 +222,10 @@ export function createWordTranslation() {
       </Show>
       <Show when={tip()} keyed>
         {(active) => {
-          const close = () => hide();
+          const close = (event: Event) => {
+            if (event.target instanceof Element && event.target.closest(".quran-word-translation")) return;
+            hide();
+          };
           window.addEventListener("scroll", close, true);
           window.addEventListener("resize", close);
           active.target.setAttribute("aria-describedby", id);
@@ -208,8 +241,8 @@ export function createWordTranslation() {
               <button
                 id={id}
                 type="button"
-                title="View word details"
-                aria-label={`Look up word: ${active.meaning}`}
+                title={active.rule ? undefined : "View word details"}
+                aria-label={`Look up word: ${active.meaning || active.target.textContent}`}
                 aria-haspopup="dialog"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -236,18 +269,24 @@ export function createWordTranslation() {
                           r.left + (r.width - el.offsetWidth) / 2,
                         ),
                       ) + "px";
-                    const above = r.top > el.offsetHeight + translationGap;
+                    const above = r.top > el.offsetHeight + translationGap ||
+                      (active.rule && r.bottom + translationGap + el.offsetHeight > innerHeight && r.top > innerHeight - r.bottom);
                     el.dataset.placement = above ? "above" : "below";
                     el.style.setProperty("--word-gap", translationGap + "px");
                     el.style.top =
-                      (above
+                      Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, above
                         ? r.top - el.offsetHeight - translationGap
-                        : r.bottom + translationGap) + "px";
+                        : r.bottom + translationGap)) + "px";
                   })
                 }
               >
-                <span>{active.meaning}</span>
-                <Icon name="info-circle" />
+                <Show when={active.rule} fallback={<><span>{active.meaning}</span><Icon name="info-circle" /></>}>
+                  {rule => <span class="riwayah-tip">
+                    <span>{active.meaning || active.target.textContent}<Icon name="info-circle" /></span>
+                    <strong>{rule().name}</strong>
+                    <RuleLines rule={rule()} />
+                  </span>}
+                </Show>
               </button>
             </Portal>
           );

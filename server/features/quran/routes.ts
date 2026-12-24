@@ -1,5 +1,6 @@
+import { ayahReadings } from "./ayahReadings.js";
 import { riwayat, pageEdition } from "../../../shared/riwayat.js";
-import { recitations, recording } from "./recitations.js";
+import { recitationCatalog, recitationAudio } from "./recitations.js";
 import { dictionaryAlphabet, dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key.js";
 import { browseDictionary, dictionary, dictionarySamples } from "./dictionary.js";
 import { catalogResponseVersion } from "../search/catalogSuggestions.js";
@@ -88,16 +89,17 @@ quranRoutes.get("/reader/quran/page-batch/:pages", async (req, res) => {
   setReaderPolicy(res, "quran.page");
   sendPublic(res, sheets);
 });
+quranRoutes.get("/reader/quran/reading-differences/:surah/:ayah", async (req, res) => {
+  const surah = integer(req.params.surah, 1, 114);
+  const ayah = integer(req.params.ayah, 1, await surahLength(surah));
+  res.json(await ayahReadings(surah, ayah));
+});
 quranRoutes.get("/reader/quran/recitations/:surah/:ayah{/:id}", async (req, res) => {
   const surah = integer(req.params.surah, 1, 114);
   const ayah = integer(req.params.ayah, 1, await surahLength(surah));
-  const key = ["quran-audio", "riwayat", surah, ayah];
-  const data = await cachedReader(key, () => recitations(surah, ayah));
-  if (!req.params.id) return res.json(data);
+  if (!req.params.id) return res.json(await recitationCatalog(surah, ayah));
   const id = integer(req.params.id, 1, 99);
-  const entry = data.entries.find(row => row.id === id);
-  if (!entry) throw new HttpError(404, "Recitation unavailable.");
-  res.json(await cachedReader([...key, id], () => recording(surah, entry)));
+  res.json((await recitationAudio(surah, ayah, id)).urls);
 });
 
 quranRoutes.get("/reader/quran/audio/:surah/:ayah", async (req, res) => {

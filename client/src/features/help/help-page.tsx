@@ -11,10 +11,16 @@ import "./help.css";
 export function HelpPage(p: {
   guide?: keyof typeof helpGuides;
   page?: { title: string; path: string; description: string };
+  titleArabic?: string;
+  introduction?: JSX.Element;
   topics?: { id: string; name: string }[];
   children: JSX.Element;
 }) {
   const guide = () => p.guide && helpGuides[p.guide];
+  const parent = () => {
+    const entry = guide();
+    return entry && "parent" in entry ? helpGuides[entry.parent] : undefined;
+  };
   const page = () => p.page ?? guide();
   const title = () => page()?.title ?? "Help";
   const description = () => page()?.description ?? "Find guides to studying the Quran and hadith, reviewing your memorization, writing notes, and taking part in Community.";
@@ -53,9 +59,14 @@ export function HelpPage(p: {
         path={page()?.path ?? "/help"} pageType={page() ? "WebPage" : "CollectionPage"} />
       <header class="ux-page-heading">
         <Show when={guide()}><nav class="help-breadcrumb" aria-label="Breadcrumb">
-          <a href="/help">Help</a> <Icon name="chevron-right" /> <span aria-current="page">{title()}</span>
+          <a href="/help">Help</a> <Icon name="chevron-right" />
+          <Show when={parent()}>{entry => <>
+            <a href={entry().path}>{entry().title}</a> <Icon name="chevron-right" />
+          </>}</Show>
+          <span aria-current="page">{title()}</span>
         </nav></Show>
-        <h1 class="ux-page-title">{title()}</h1><p>{description()}</p>
+        <h1 class="ux-page-title">{title()}<Show when={p.titleArabic}> <span lang="ar" dir="rtl">{p.titleArabic}</span></Show></h1>
+        <p>{p.introduction ?? description()}</p>
       </header>
       <Show when={p.topics}>
         <BookHeadingRail class="section-right-rail help-rail" label={p.page ? "Page topics" : "Guide topics"} title={p.page ? "On this page" : "In this guide"}>

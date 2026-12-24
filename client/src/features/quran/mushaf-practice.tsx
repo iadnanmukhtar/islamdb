@@ -1,7 +1,4 @@
-import { pageEdition } from "../../../../shared/riwayat";
-import { readingExplanation, reviewedChanges, importedChanges, uthmaniToken, type ImportedPage } from "../../../../shared/riwayah-words";
-import { numberedWords } from "../../../../shared/riwayah-numbering";
-import { verseScriptEnding } from "../../../../shared/verse-script";
+import { createMushafText, wordRef as ref } from "./mushaf-text";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource } from "../admin/reader-refresh";
 import { ContentEditor } from "../admin/content-editor";
@@ -24,7 +21,6 @@ import { printReading } from "../reader/print-reading";
 import { devicePreferences } from "../settings/preferences";
 import { useLocation } from "@solidjs/router";
 import { useReaderScript } from "./mushaf-reading";
-import { warshPage } from "../../../../shared/warsh-mushaf";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { json, load } from "../../shared/data";
 import {
@@ -65,7 +61,6 @@ export function MushafPage(p: {
   const LocationBookmark = p.bookmark ?? createLocationBookmarks(() => true);
   const loc = useLocation();
   const audio = useQuranAudio();
-  const ref = (w: Row) => w.surah + ":" + w.ayah;
   const [studyPath, setStudyPath] = createSignal<string>();
   const studyAyah = studyHeroLinkHandler(path => {
     if (dialog.open) dialog.close();
@@ -146,80 +141,11 @@ export function MushafPage(p: {
   let dialog!: HTMLDialogElement;
   const [notesOpen, setNotesOpen] = createSignal(false);
   let openAyah!: OpenAyahDialog;
-  const [alternate, { refetch: reloadScript }] = readerResource(
-    () => {
-      const refs = [...new Set(p.words.map(ref))];
-      return refs.length && ["indo-pak", "warsh"].includes(edition())
-        ? "/reader/quran/script/" +
-            edition() +
-            "?refs=" +
-            encodeURIComponent(refs.join(","))
-        : false;
-    },
-    async path => {
-      const warsh = path.startsWith("/reader/quran/script/warsh?");
-      try {
-        const data = await json(path);
-        if (!warsh) return { indoPak: data.wordsByAyah };
-        const groups = new Map<string, number[]>();
-        for (const word of p.words) {
-          if (Number(word.is_ayah_marker)) continue;
-          const key = ref(word);
-          if (!groups.has(key)) groups.set(key, []);
-          groups.get(key)!.push(Number(word.global_word_id));
-        }
-        const text = warshPage(groups, data.ayahsByRef);
-        return { warsh: text };
-      } catch (error) {
-        if (warsh) return undefined;
-        throw error;
-      }
-    },
-  );
-  const useVariants = () => reading()[1] !== "hafs";
-  const passageTone = (w: Row) => (!useVariants() || edition() === "warsh") && w.passageTone === 1;
-  const hasEdition = () => pageEdition(reading()[1], Number(p.page));
-  const [imported, {refetch: retryImport}] = readerResource(
-    () => useVariants() && hasEdition()
-      ? "/reader/quran/riwayah/" + reading()[1] + "/" + p.page : false,
-    async (path): Promise<ImportedPage | undefined> => {
-      try { return await json(path); } catch { return undefined; }
-    },
-  );
-  const readingChanges = createMemo(() => {
-    if (!useVariants()) return {};
-    const page = Number(p.page);
-    const id = reading()[1];
-    const words = new Map<string,string>(p.words.filter(w => !Number(w.is_ayah_marker))
-      .map(w => [ref(w) + ":" + w.word, w.source_text || w.text]));
-    if (page <= 2) return reviewedChanges(id, page, words);
-    return imported.loading || !hasEdition() ? undefined : importedChanges(id, page, words, imported());
-  });
-  // The native Warsh script supplies the text independently. A missing
-  // comparison page must never hide it or substitute Uthmani text.
-  const readingReady = () => edition() === "warsh" || !!readingChanges();
-  const displayWords = createMemo(() => numberedWords(p.words, reading()[1]));
-  const warshText = () => alternate.loading ? undefined : alternate()?.warsh;
-  const variant = (w: Row) => {
-    const change = readingChanges()?.[ref(w) + ":" + w.word];
-    if (edition() === "warsh" && (!change?.text || !warshText()?.[w.global_word_id])) return;
-    return change;
-  };
-  const included = (w: Row) => edition() === "warsh"
-    ? warshText()?.[w.global_word_id] !== "" : variant(w)?.text !== "";
-  const baseToken = (w: Row, text: string) =>
-    edition() === "uthmani" ? uthmaniToken(ref(w) + ":" + w.word, text) : text;
-  const token = (w: Row) => edition() === "warsh"
-    ? warshText()?.[w.global_word_id] ?? ""
-    : variant(w)?.text || (edition() === "indo-pak" && alternate()?.indoPak?.[ref(w)]?.find((x: Row) => Number(x.word) === Number(w.word))?.text)
-      || baseToken(w, w.source_text || w.text);
-  // Keep the pronounced spelling for copying and accessibility. The printed
-  // rasm at 81:24 carries a small vocalized ẓāʾ above the ḍād.
-  const printedWord = (w: Row, text: string) =>
-    Number(w.surah) === 81 && Number(w.ayah) === 24 && Number(w.word) === 5 && text.includes("ظَ")
-      ? <span class="riwayah-small-zha" role="img" aria-label={text}>{text.replace("ظَ", "ض")}</span>
-      : text;
-  const copyText = (w: Row) => reading()[1] !== "hafs" ? token(w) : baseToken(w, w.text_alt || w.source_text || w.text);
+  const text = createMushafText(p, { reading, edition, field });
+  const {
+    alternate, reloadScript, passageTone, hasEdition, imported, retryImport, readingReady,
+    displayWords, warshText, variant, included, ruleFor, token, printedWord, copyText, ending,
+  } = text;
   const [shown, setShown] = createSignal(new Set<number>());
   const [auto, setAuto] = createSignal(false);
   let leaf!: HTMLElement;
@@ -514,17 +440,20 @@ export function MushafPage(p: {
     }
     setShown(next);
   }
+  function previewWord(w: Row, button: HTMLElement, delay?: number) {
+    const meaning = w.source_meaning_en || w.meaning_en;
+    const rule = ruleFor(w);
+    if (meaning || rule) tip.preview(button, meaning || "", delay, rule);
+  }
   function tap(w: Row, button: HTMLElement) {
     p.onSelect?.(w);
     setPracticeTranslation("");
     if (p.recall && visible(w)) {
-      if (w.source_meaning_en || w.meaning_en)
-        tip.preview(button, w.source_meaning_en || w.meaning_en, 0);
+      previewWord(w, button, 0);
       return;
     }
     const reveal = !shown().has(id(w));
-    if (reveal && (w.source_meaning_en || w.meaning_en))
-      tip.preview(button, w.source_meaning_en || w.meaning_en, 0);
+    if (reveal) previewWord(w, button, 0);
     else tip.hide();
     toggle([w], reveal);
     if (reveal && auto())
@@ -786,7 +715,7 @@ export function MushafPage(p: {
                   const marker = !!Number(w.is_ayah_marker);
                   const label = () =>
                     marker
-                      ? verseScriptEnding(Number(w.displayAyah ?? w.ayah), edition() === "warsh" ? "body_warsh" : "body")
+                      ? ending(w)
                       : token(w);
                   return (
                     <>
@@ -838,29 +767,17 @@ export function MushafPage(p: {
                                 "quran-mushaf-hover": hover() === ref(w),
                               }}
                               data-riwayah-layer={variant(w)?.layer}
-                              title={readingExplanation(reading()[2], baseToken(w, w.source_text || w.text), variant(w))}
                               data-quran-copy={copyText(w)}
                               onPointerEnter={(e) => {
                                 setHover(ref(w));
-                                if (
-                                  e.pointerType !== "touch" &&
-                                  (w.source_meaning_en || w.meaning_en)
-                                )
-                                  tip.preview(
-                                    e.currentTarget,
-                                    w.source_meaning_en || w.meaning_en,
-                                  );
+                                if (e.pointerType !== "touch") previewWord(w, e.currentTarget);
                               }}
                               onPointerLeave={() => {
                                 setHover("");
                                 tip.leave();
                               }}
                               onFocus={(e) => {
-                                if (e.currentTarget.matches(":focus-visible") && (w.source_meaning_en || w.meaning_en))
-                                  tip.preview(
-                                    e.currentTarget,
-                                    w.source_meaning_en || w.meaning_en,
-                                  );
+                                if (e.currentTarget.matches(":focus-visible")) previewWord(w, e.currentTarget);
                               }}
                               onBlur={tip.leave}
                               data-dictionary-word={w.dictionary_word || w.text || w.source_text}
@@ -870,15 +787,7 @@ export function MushafPage(p: {
                               onClick={(e) => {
                                 const hide = tip.target() === e.currentTarget;
                                 pick(w);
-                                if (
-                                  !hide &&
-                                  (w.source_meaning_en || w.meaning_en)
-                                )
-                                  tip.preview(
-                                    e.currentTarget,
-                                    w.source_meaning_en || w.meaning_en,
-                                    0,
-                                  );
+                                if (!hide) previewWord(w, e.currentTarget, 0);
                               }}
                             >
                               {printedWord(w, label())}
@@ -1155,7 +1064,7 @@ export function MushafPage(p: {
       </Show>
       <Show when={p.leaf}>{passages()}</Show>
       <Show when={studyPath()} keyed>
-        {path => <MushafStudyDialog path={path} alias={alias()} onClose={() => setStudyPath(undefined)}/>}
+        {path => <MushafStudyDialog sheet={p} text={text} path={path} alias={alias()} onClose={() => setStudyPath(undefined)}/>}
       </Show>
       <Show when={notesOpen()}>
         <MushafQiraatDialog page={p.page} references={[...new Set(words().map(ref))]} onClose={() => setNotesOpen(false)} />
@@ -1207,7 +1116,10 @@ export function MushafPage(p: {
               <p>{w().source_meaning_en || w().meaning_en}</p>
               <ActionMenu label="Ayah actions">
               <ContentEditor kind="ayah" id={w().verseId} label={"ayah " + ref(w())}/>
-              <Show when={translationRef()===ref(w())}><ContentEditor kind="commentary" id={translation()?.id} label="translation"/></Show>
+              {/* The hidden editor must not suspend the page while the first translation loads. */}
+              <Show when={translationRef() === ref(w()) && !translation.loading && translation()?.id}>
+                {id => <ContentEditor kind="commentary" id={id()} label="translation"/>}
+              </Show>
               </ActionMenu>
               <div class="ui-toolbar d-flex flex-wrap align-items-center">
                 <button

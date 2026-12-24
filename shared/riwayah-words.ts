@@ -1,6 +1,7 @@
 import type { Riwayah } from "./riwayat.js";
 
 type Change = { text: string; layer: "mim" | "end" | "ha" | "medial" | "initial" | "variant" | "pause" | "stacked" | "silah" | "assimilation" | "lam"; rule?: string };
+export type AyahDifference = { ref: string; base: string; change: Change };
 type Changes = Record<string, Change>;
 const anchors: Record<string, string> = {
   "1:3:2": "ٱلرَّحِيمِ", "1:4:1": "مَٰلِكِ", "1:6:2": "ٱلصِّرَٰطَ",
@@ -151,6 +152,56 @@ function writtenDifference(original: string, selected: string) {
 }
 
 const pronunciation: Record<string,string> = {
+  "حذف الألف": "Omit the alif",
+  "إدغام الميم في الميم عند الوصل": "Merge the two mīms when joining",
+  "إشمام الصاد زايًا": "Give the ṣād a trace of the zāy sound",
+  "صلة ميم الجمع عند الوصل": "Add a linking wāw after the plural mīm when joining",
+  "ضم الهاء": "Read the hāʾ with ḍammah",
+  "السكت على كل حرف": "Pause briefly without breathing after each letter",
+  "صلة هاء الضمير": "Lengthen the pronoun hāʾ when joining",
+  "صلة ميم الجمع": "Add a linking wāw after the plural mīm",
+  "إدغام الهاء في الهاء عند الوصل": "Merge the two hāʾs when joining",
+  "إبدال الهمزة واوًا": "Replace the hamzah with wāw",
+  "تغليظ اللام": "Pronounce the lām with a heavy sound",
+  "النقل وترقيق الراء": "Transfer the hamzah’s vowel and pronounce the rāʾ lightly",
+  "قرأ بصلة ميم الجمع وصلا.": "Add a linking wāw after the plural mīm when joining",
+  "قصر المد المنفصل في هذا الوجه": "Use the short length for madd munfaṣil in this reading option",
+  "قصر المنفصل": "Use the short length for madd munfaṣil",
+  "قرأ بإبدال الهمزة الساكنة حرفا مديا من جنس حركة ما قبلها.": "Replace the vowelless hamzah with a long vowel matching the preceding vowel",
+  "قرأ بالنقل وصلاً ووقفا.": "Transfer the hamzah’s vowel to the preceding consonant both when joining and when stopping",
+  "قرأ بالإدغام الكبير.": "Merge the sounds using idghām kabīr",
+  "قرأ بصلة هاء الضمير خلافا لجمهور القراء.": "Lengthen the pronoun hāʾ, unlike most reciters",
+  "قرأ بإسكان الهاء، مع ترك الوقف بهاء السكت.": "Read the hāʾ with sukūn and omit the hāʾ of pause when stopping",
+  "قرأ بالتقليل بلا خلاف عنه.": "Use a slight vowel inclination in all transmitted forms",
+  "قرأ بضم هاء الضمير وصلاً ووقفا.": "Read the pronoun hāʾ with ḍammah when joining and stopping",
+  "قرأ بالنقل مع ترك السكت.": "Transfer the hamzah’s vowel without a pause",
+  "قرأ بفتح ياء الإضافة.": "Read the possessive yāʾ with fatḥah",
+  "قرأ بالتقليل بخلف عنه.": "A slight vowel inclination is one transmitted option",
+  "قرأ بصلة ميم الجمع وصلاً مع الإشباع.": "Fully lengthen the linking wāw after the plural mīm when joining",
+  "قرأ بالإمالة بلا خلاف عنه.": "Use imālah in all transmitted forms",
+  "قرأ بالتقليل بلا خلاف عنه وصلاً ووقفا.": "Use a slight vowel inclination when joining and stopping in all transmitted forms",
+  "قرؤوا بإسكان ياء الإضافة.": "Read the possessive yāʾ with sukūn",
+  "قرأ بالإمالة وصلاً ووقفا.": "Use imālah when joining and stopping",
+  "قرأ بتحقيق الهمزة الأولى وتسهيل الهمزة الثانية.": "Pronounce the first hamzah fully and ease the second",
+  "قرأ بإثبات الياء الزائدة في الحالين.": "Keep the additional yāʾ when joining and stopping",
+  "قرأ بإثبات الياء الزائدة وصلاً وحذفها وقفا.": "Keep the additional yāʾ when joining and omit it when stopping",
+  "قرأ بتثليث مد البدل.": "Three lengths are transmitted for madd al-badal",
+  "قرأ بياء الغيب.": "Read with the third-person yāʾ",
+  "قرأ بضم الهاء والميم وصلاً، وبكسر الهاء وإسكان الميم وقفا.": "When joining, give both hāʾ and mīm a ḍammah. When stopping, give hāʾ a kasrah and mīm a sukūn",
+  "عند وصل الآيتين، قرأ بالنقل وصلاً ووقفا.": "When linking the verses, transfer the hamzah’s vowel whether continuing or stopping on the word",
+  "قرأ بإدغام التاء.": "Assimilate the tāʾ",
+  "قرأ بكسر الهاء والميم وصلاً، وبكسر الهاء وإسكان الميم وقفا.": "Read both hāʾ and mīm with kasrah when joining. When stopping, keep the kasrah on hāʾ and give mīm a sukūn",
+  "قرأ بإشمام الكسرةِ الضمَّ.": "Give the kasrah a trace of ḍammah",
+  "قرأ بتسهيل الهمزة الثانية، مع الإدخال.": "Ease the second hamzah and insert an alif between the two hamzahs",
+  "قرأ بالرفع.": "Read with rafʿ",
+  "قرأ بالإدغام الكبير، وله وجه الاختلاس.": "Use idghām kabīr. A shortened vowel is also transmitted",
+  "قرؤوا (هُزُؤًا) بالهمزة مع ضم الزاي.": "Read هُزُؤًا with hamzah and a ḍammah on the zāy",
+  "قرأ بتحقيق الهمزة الأولى، وإبدال الهمزة الثانية ياء مفتوحة.": "Pronounce the first hamzah fully and replace the second with a yāʾ carrying fatḥah",
+  "قرؤوا بكسر الهمزة، مع تحقيقها.": "Pronounce the hamzah fully with kasrah",
+  "قرأ بضم الهاء والميم وصلاً، وبضم الهاء وإسكان الميم وقفا.": "Read both hāʾ and mīm with ḍammah when joining. When stopping, keep the ḍammah on hāʾ and give mīm a sukūn",
+  "قرأ بنقل حركة الهمزة وصلاً ووقفا.": "Transfer the hamzah’s vowel when joining and stopping",
+  "قرأ بإسقاط الهمزة الأولى مع القصر والمد، مع تحقيق الهمزة الثانية.": "Drop the first hamzah with either short or long madd and pronounce the second fully",
+  "قرؤوا بالرفع.": "Read with rafʿ",
   "الإدغام بلا غنة": "Merge the sounds without nasalization",
   "بالسين": "Read the ṣād as sīn",
   "بالصاد": "Read the ṣād without the small sīn",
@@ -162,14 +213,44 @@ const pronunciation: Record<string,string> = {
   "قرأ بإشمام الصاد صوت الزاي.": "Give the ṣād a trace of the zāy sound",
 };
 
-export function readingExplanation(name: string, base: string, change?: Change) {
+const letterNames: Record<string, string> = {
+  الدال: "dāl", الجيم: "jīm", الباء: "bāʾ", الضاد: "ḍād", الذال: "dhāl", التاء: "tāʾ",
+  السين: "sīn", النون: "nūn", الصاد: "ṣād", الثاء: "thāʾ", اللام: "lām", الياء: "yāʾ",
+  الميم: "mīm", العين: "ʿayn", الظاء: "ẓāʾ", الواو: "wāw", الفاء: "fāʾ", الراء: "rāʾ",
+  الحاء: "ḥāʾ", الهمزة: "hamzah", الهمز: "hamzah", القاف: "qāf", الكاف: "kāf", الشين: "shīn",
+  الزاي: "zāy", الغين: "ghayn", الهاء: "hāʾ", الطاء: "ṭāʾ", الخاء: "khāʾ", الألف: "alif",
+};
+
+function englishRule(rule: string): string | undefined {
+  if (pronunciation[rule]) return pronunciation[rule];
+  const merge = /^(?:أدغم|قرأ بإدغام|قرؤوا بإدغام) (ال[^ ]+) في (ال[^ ]+)\.$/u.exec(rule);
+  if (merge && letterNames[merge[1]] && letterNames[merge[2]])
+    return "Merge " + letterNames[merge[1]] + " into " + letterNames[merge[2]];
+  const vowel = /^(?:قرأ|قرؤوا) ب(ضم|كسر|فتح|إسكان|تشديد) (ال[^ ]+)\.$/u.exec(rule);
+  if (vowel && letterNames[vowel[2]]) {
+    const names: Record<string,string> = {ضم:"ḍammah", كسر:"kasrah", فتح:"fatḥah", إسكان:"sukūn", تشديد:"shaddah"};
+    return "Read " + letterNames[vowel[2]] + " with " + names[vowel[1]];
+  }
+}
+
+export function readingRule(name: string, base: string, change?: Change) {
   if (!change) return;
   const original = comparable(base), selected = comparable(change.text);
-  const reason = change.rule
-    ? [...new Set(change.rule.split(" · "))].map(rule =>
-        pronunciation[rule] ? rule + " — " + pronunciation[rule] : rule).join("\n")
-    : writtenDifference(original,selected);
-  if (original === selected) return reason + " · Same written form as Ḥafṣ";
+  const same = original === selected;
+  const comparison = () => same ? "Same written form as Ḥafṣ" : writtenDifference(original, selected);
+  const lines = change.rule
+    ? [...new Set(change.rule.split(" · "))].map(ar => ({ ar, en: englishRule(ar) }))
+    : [];
+  const fallback = !lines.length || lines.some(line => !line.en) ? comparison() : undefined;
+  return { name, base, same, lines, fallback };
+}
+export type ReadingRule = NonNullable<ReturnType<typeof readingRule>>;
+
+export function readingExplanation(name: string, base: string, change?: Change) {
+  const rule = readingRule(name, base, change);
+  if (!change || !rule) return;
+  const reason = rule.lines.map(({ar,en}) => en ? ar + " — " + en : ar).join("\n") || rule.fallback;
+  if (rule.same) return reason + " · Same written form as Ḥafṣ";
   return [reason, name + " · " + change.text, "Ḥafṣ · " + base].join("\n");
 }
 

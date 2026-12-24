@@ -1,0 +1,73 @@
+@import "../quran/riwayah-layers.css";
+.riwayat-controls {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, 1fr);
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.riwayat-controls > * {
+  min-width: 0;
+}
+.riwayat-index table {
+  width: 100%;
+  table-layout: fixed;
+}
+.riwayat-index th {
+  background: var(--bs-tertiary-bg);
+}
+.riwayat-index :is(th, td) {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--bs-border-color);
+  overflow-wrap: anywhere;
+}
+.riwayat-index :is(th, td):is(:nth-child(2), :nth-child(3)) {
+  text-align: center;
+}
+.riwayat-index a[lang="ar"] {
+  font:
+    1.8rem/1.85 Kitab,
+    serif;
+}
+.riwayat-index td:is(:nth-child(2), :nth-child(3)) a {
+  text-decoration: none;
+}
+.riwayat-index a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.riwayat-index mark {
+  padding: 0;
+  background: #ffedbb;
+  color: #203a46;
+}
+.riwayat-index small {
+  color: var(--bs-secondary-color);
+}
+.riwayat-index button {
+  font-size: inherit;
+}
+@media (max-width: 720px) {
+  .riwayat-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .riwayat-index tr {
+    display: grid;
+    grid-template-columns: 32% 34% 34%;
+    align-items: center;
+    border-bottom: 1px solid var(--bs-border-color);
+  }
+  .riwayat-index :is(th, td) {
+    padding: 0.4rem 0.15rem;
+    font-size: 0.85rem;
+    border: 0;
+  }
+  .riwayat-index th:last-child {
+    display: none;
+  }
+  .riwayat-index td:last-child {
+    grid-column: 1/-1;
+  }
+  .riwayat-index a[lang="ar"] {
+    font-size: 1.45rem;
+  }
+}

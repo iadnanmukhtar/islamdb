@@ -1,3 +1,4 @@
+@import "./riwayah-layers.css";
 .quran-mushaf-layout.book-reader-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(14rem, 24%);
@@ -75,12 +76,12 @@
   max-width: 70%;
   opacity: 0.62;
 }
+.quran-mushaf-sheet :where(.quran-mushaf-word) { color: inherit; }
 .quran-mushaf-sheet .quran-mushaf-word {
   font: inherit;
   line-height: inherit;
   padding: 0;
   border: 0;
-  color: inherit;
   background: transparent;
 }
 .quran-mushaf-sheet .quran-mushaf-word:is(:hover, :focus-visible),
@@ -654,30 +655,6 @@ dialog.mushaf-qiraat {
   padding-block: .75rem;
   border-top: 1px solid var(--bs-border-color);
 }
-@font-face {
-  font-family: Riwayah;
-  src: url("/static/fonts/riwayah.otf?v=3") format("opentype");
-}
-.quran-mushaf-sheet[data-script="warsh"] [data-riwayah-layer] { color: #b3084f; }
-[data-riwayah-layer]:not([data-script="warsh"] *) {
-  font-family: Riwayah, Hafs !important;
-  font-feature-settings: var(--riwayah-feature) !important;
-}
-[data-riwayah-layer="mim"] { --riwayah-feature: "ss01"; }
-[data-riwayah-layer="end"] { --riwayah-feature: "ss02"; }
-[data-riwayah-layer="ha"] { --riwayah-feature: "ss03"; }
-[data-riwayah-layer="medial"] { --riwayah-feature: "ss04"; }
-[data-riwayah-layer="initial"] { --riwayah-feature: "ss05"; }
-[data-riwayah-layer="silah"] { --riwayah-feature: "ss06"; }
-[data-riwayah-layer="assimilation"] { --riwayah-feature: "ss07"; }
-[data-riwayah-layer="lam"] { --riwayah-feature: "ss08"; }
-[data-riwayah-layer="variant"] { --riwayah-feature: "ss09"; }
-[data-riwayah-layer="stacked"] { --riwayah-feature: "ss10"; }
-[data-riwayah-layer="pause"] { --riwayah-feature: "ss11"; }
-.quran-mushaf-sheet [data-riwayah-layer="pause"],
-.quran-mushaf-sheet [data-riwayah-layer="variant"],
-.quran-mushaf-sheet [data-riwayah-layer="stacked"] { color: #b3084f; }
-
 .riwayah-small-zha {
   position: relative;
   font: inherit;

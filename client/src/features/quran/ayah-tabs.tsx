@@ -1,4 +1,4 @@
-import { createResource, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import { createEffect, type Signal, createResource, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
 import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
@@ -9,12 +9,13 @@ import { StudyEntries } from "./ayah-study";
 const tabs = [
   { kind: "similar", label: "Similar ayat", icon: "intersect" },
   { kind: "phrases", label: "Mutashabihat", icon: "subtract" },
-  { kind: "audio", label: "Qiraat Audio", icon: "headphones" },
-  { kind: "rules", label: "Qiraat Rules", icon: "book" },
+  { kind: "qiraat", label: "Qiraat", icon: "headphones" },
 ] as const;
 
 export function AyahTabs(p: {
   verses: Row[];
+  focus?: {ref:string};
+  openQiraat?: Signal<boolean>;
   stop?: () => void;
   work?: string;
   versePrefix?: string;
@@ -27,12 +28,16 @@ export function AyahTabs(p: {
     ref => load("/reader/quran/ayah-study/" + ref.replace(":", "/") + "/counts").catch(() => undefined),
   );
   const available = () => tabs.filter(({ kind }) => {
-    if (kind === "audio") return !!p.stop;
-    if (kind === "rules") return !rules.loading && rules()?.length;
+    if (kind === "qiraat") return !!p.stop || (!rules.loading && rules()?.length);
     return !counts.loading && Number(counts()?.[kind]) > 0;
   });
   return <Show when={p.verses.map(v => v.num).join(",")} keyed>{_ref => {
-    const [selected, select] = createSignal<typeof tabs[number]>();
+    const [selected, setSelected] = createSignal<typeof tabs[number] | undefined>(p.openQiraat?.[0]() ? tabs[2] : undefined);
+    function select(tab?: typeof tabs[number]) {
+      setSelected(tab);
+      p.openQiraat?.[1](tab?.kind === "qiraat");
+    }
+    createEffect(() => { if (p.focus) select(tabs[2]); });
     return <Show when={available().length > 0}>
       <div class="ayah-tabs">
         <div class="ux-view-selector ux-view-selector-tabs" role="tablist" aria-label="Ayah study">
@@ -59,11 +64,16 @@ export function AyahTabs(p: {
         <div role="tabpanel" id={id} hidden={!selected()} aria-labelledby={selected() && id + selected()!.kind}>
           <Show when={selected()} keyed>{tab =>
             <Switch>
-              <Match when={tab.kind === "audio" && p.stop}>
-                {stop => <AyahRecitations reference={first().num} stop={stop()}/>}
-              </Match>
-              <Match when={tab.kind === "rules" && rules()}>
-                {items => <AyahQiraat surah={first().num.split(":")[0]} items={items()} range={p.verses.length > 1}/>}
+              <Match when={tab.kind === "qiraat"}>
+                <Show when={p.stop}>
+                  {stop => <AyahRecitations reference={first().num} stop={stop()} focus={p.focus} />}
+                </Show>
+                <Show when={rules()?.length}>
+                  <details class="qiraat-source" open={!p.stop}>
+                    <summary>Detailed Qiraat notes</summary>
+                    <AyahQiraat surah={first().num.split(":")[0]} items={rules()!} range={p.verses.length > 1}/>
+                  </details>
+                </Show>
               </Match>
               <Match when={tab.kind === "similar" || tab.kind === "phrases"}>
                 <StudyEntries refNum={first().num} kind={tab.kind} label={tab.label}

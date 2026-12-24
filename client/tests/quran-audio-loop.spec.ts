@@ -46,3 +46,36 @@ for (const study of [false, true]) {
     }
   });
 }
+
+test("Warsh preloads the next NQuran ayah and never falls back to Hafs", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.addInitScript(() => {
+    const load = HTMLMediaElement.prototype.load;
+    HTMLMediaElement.prototype.load = function () {
+      if (this.preload === "auto" && this.src) document.documentElement.dataset.preloaded = this.src;
+      load.call(this);
+    };
+  });
+  const requests: string[] = [];
+  await page.route("**/quran-audio/passage?**", route => {
+    requests.push("hafs");
+    return route.abort();
+  });
+  await page.route("**/reader/quran/recitations/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    requests.push(path);
+    const ayah = Number(path.split("/").at(-2));
+    return ayah === 3 ? route.fulfill({ status: 404, json: {} })
+      : route.fulfill({ json: [silentRecording(ayah === 1 ? 2 : 1)] });
+  });
+  await page.goto("/quran/page/1?riwayah=warsh", {waitUntil: "networkidle"});
+  await page.getByRole("button", {name: "Play page", exact: true}).first().click();
+  const active = (n: number) => page.locator(`.quran-mushaf-word[data-ayah="1:${n}"].quran-study-selected`).first();
+  await expect.poll(() => requests.length).toBe(2);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.preloaded === undefined
+    ? 0 : document.documentElement.dataset.preloaded.length)).toBe(silentRecording(1).length);
+  await expect(active(1)).toBeVisible();
+  await expect(active(2)).toBeVisible();
+  await expect(page.getByRole("button", {name: "Stop Quran audio"})).toHaveCount(0);
+  expect(requests).toEqual([1, 2, 3, 3].map(n => "/api/v1/reader/quran/recitations/1/" + n + "/2"));
+});

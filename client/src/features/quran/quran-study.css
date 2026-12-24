@@ -520,3 +520,24 @@
   border: 0;
   cursor: pointer;
 }
+
+.riwayah-lines, .riwayah-tip { display: grid; gap: .2rem; }
+.riwayah-lines [lang="ar"] { text-align: right; font: 1.25rem/1.55 Kitab, serif; }
+.quran-word-translation:popover-open:has(.riwayah-tip) {
+  width: min(18rem, 90vw);
+  max-width: none;
+  box-sizing: border-box;
+  padding: .7rem .9rem;
+  line-height: 1.45;
+}
+.riwayah-tip { width: 100%; max-height: calc(100dvh - 3rem); overflow-y: auto; }
+.riwayah-tip > span:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+  border-bottom: 1px solid #ffffff40;
+  padding-bottom: .5rem;
+  margin-bottom: .25rem;
+}
+.riwayah-forms { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+.riwayah-forms bdi { margin-left: .3rem; font: 1.5rem/1.6 Hafs, serif; }

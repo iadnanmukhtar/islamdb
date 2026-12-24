@@ -1,3 +1,4 @@
+import { regions } from "../../../../shared/reading-regions";
 import { readerHref } from "../../shared/reader-link";
 import { bookPath } from "../../../../shared/book-path";
 import { InlineText } from "../admin/inline-text";
@@ -55,6 +56,36 @@ function volumePath(b: Row) {
 function volumeHref(book: Row) {
   return readerHref(volumePath(book));
 }
+function MushafRailGroups(p: { books: Row[] }) {
+  const groups = createMemo(() => {
+    const books = new Map(p.books.map(book => [book.alias, book]));
+    return regions.map(region => ({
+      name: region.name,
+      teachers: region.teachers.map(teacher => ({
+        name: teacher.name,
+        editions: teacher.readings.flatMap(reading => {
+          const editions = reading.id === "hafs"
+            ? [["uthmani", "Ḥafṣ (Uthmani)"], ["indo-pak", "Ḥafṣ (Indo-Pak)"]]
+            : [[reading.id, reading.name]];
+          return editions.flatMap(([id, label]) => {
+            const book = books.get("mushaf-" + id);
+            return book ? [{ book, label }] : [];
+          });
+        }),
+      })).filter(teacher => teacher.editions.length),
+    })).filter(region => region.teachers.length);
+  });
+  return <For each={groups()}>{region => <section>
+    <h3>{region.name}</h3>
+    <For each={region.teachers}>{teacher => <ul aria-label={teacher.name}>
+      <For each={teacher.editions}>{(edition, index) => <li>
+        <Show when={index() === 0}><strong>{teacher.name}</strong>{" "}</Show>
+        <a href={volumeHref(edition.book)}>{edition.label}</a>
+      </li>}</For>
+    </ul>}</For>
+  </section>}</For>;
+}
+
 function AyahReminder(p: { item: Row }) {
   const [audio, setAudio] = createSignal("");
   const [error, setError] = createSignal("");
@@ -162,9 +193,11 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
     return sections.map(g => ({ label: groups().length ? g.label : "",
       books: directory().filter(b => (memberships(b)[0]?.id || "") === g.id) })).filter(g => g.books.length);
   });
+  const mushafCatalog = () => collection()[0] === "mushaf";
   const railGroups = createMemo(() => {
+    if (mushafCatalog()) return [];
     const remainder = catalogBooks().filter(b => !memberships(b).length);
-    const labels: Record<string,string> = { mushaf: "Mushaf Editions", sharh: "Sharḥ Books", translation: "Translations", history: "History & Sirah" };
+    const labels: Record<string,string> = { sharh: "Sharḥ Books", translation: "Translations", history: "History & Sirah" };
     const label = labels[collection()[0]] || collection()[2];
     const sections: Row[] = [...groups(), { label: (groups().length ? "Other " : "") + label, aliases: remainder.map(b => b.alias) }];
     return sections.map(g => ({ label: g.label, description: g.description, books: catalogBooks().filter(b => g.aliases.includes(b.alias))
@@ -510,8 +543,9 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
         <toc.Rail />
       </Show>
       <Show when={p.catalog}>
-        <BookHeadingRail class="book-catalog-rail col-lg-3 d-none d-lg-flex" label="Books by group" listClass="book-heading-list" followCurrent={false} contents
-          title="Book groups" header={catalogFilter()}>
+        <BookHeadingRail class="book-catalog-rail col-lg-3 d-none d-lg-flex" label={mushafCatalog() ? "Reciters by region" : "Books by group"} listClass="book-heading-list" followCurrent={false} contents
+          title={mushafCatalog() ? "Reciters by region" : "Book groups"} header={catalogFilter()}>
+          <Show when={mushafCatalog()}><MushafRailGroups books={directory()}/></Show>
           <For each={railGroups()}>{g => <section>
             <h3>{g.label}</h3><Show when={g.description}><p>{g.description}</p></Show>
             <ul><For each={g.books}>{b => <li><a href={volumeHref(b)}>{catalogRailName(b)}</a></li>}</For></ul>

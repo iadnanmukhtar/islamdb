@@ -12,12 +12,12 @@ test("direct invocation links hide standalone audio and mixed ranges start at th
     await page.goto(path);
     await expect(hero).toBeVisible();
     await expect(hero.getByRole("button", { name: "Play selected ayah" })).toHaveCount(0);
-    await expect(hero.getByRole("tab", { name: "Qiraat Audio" })).toHaveCount(0);
+    await expect(hero.getByRole("tab", { name: "Qiraat" })).toHaveCount(0);
     await expect(hero.getByRole("link", { name: "Next ayah" })).toHaveAttribute("href", /quran:1:1$/);
   }
   await page.goto(base + "1:1");
   await expect(hero.getByRole("button", { name: "Play selected ayah" })).toBeVisible();
-  await expect(hero.getByRole("tab", { name: "Qiraat Audio" })).toBeVisible();
+  await expect(hero.getByRole("tab", { name: "Qiraat" })).toBeVisible();
   await page.route("**/quran-audio/passage?**", r => r.fulfill({ json: { audio: [] } }));
   await page.goto(base + "1:0-1");
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");

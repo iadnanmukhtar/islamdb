@@ -13,7 +13,16 @@ export const helpGuides = {
   },
   quran: {
     path: "/help/quran", title: "Quran study and Mushaf guide",
-    description: "Find an ayah, read its tafsir, listen to recitation, and practice memorization on a Mushaf page.",
+    description: "Find an ayah, read its tafsir, listen to Quran audio, and practice memorization on a Mushaf page.",
+  },
+  qiraat: {
+    path: "/help/qiraat", title: "Qiraat",
+    description: "Explore the ten readings of the Quran, their transmitters and how words differ from Ḥafṣ.",
+  },
+  riwayat: {
+    parent: "qiraat" as const,
+    path: "/help/riwayat", title: "Where Qiraat differ from Ḥafṣ",
+    description: "Compare word forms, vowels, additions and omissions. Select a word or transmitter to open the ayah in the Mushaf.",
   },
   hadith: {
     path: "/help/hadith", title: "Hadith detail guide",

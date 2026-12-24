@@ -36,8 +36,8 @@ export const textEditions: Partial<Record<Riwayah, number>> = {
   warsh: 4, bazzi: 5, "duri-abu-amr": 6, qalun: 7, qunbul: 8, shubah: 9, susi: 10,
 };
 
-// Keep draft pages distinct from manually prepared pages in the database.
-export function isDraftPage(reading: Riwayah, page: number) {
+// The 200-series IDs identify the compiler used for these pages, independent of review status.
+export function usesCompiledEdition(reading: Riwayah, page: number) {
   return reading !== "hafs" && !textEditions[reading] && page >= 22 && page <= 581;
 }
 
@@ -47,5 +47,5 @@ export function pageEdition(reading: Riwayah, page: number) {
   const full = textEditions[reading];
   if (full) return full;
   const entry = riwayat.find(r => r[1] === reading);
-  if (entry) return (isDraftPage(reading,page) ? 200 : 100) + entry[0];
+  if (entry) return (usesCompiledEdition(reading,page) ? 200 : 100) + entry[0];
 }

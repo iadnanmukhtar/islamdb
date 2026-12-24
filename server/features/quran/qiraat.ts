@@ -4,6 +4,7 @@ import { HttpError, integer, pool, required, rows } from "../../db.js";
 type Reading = {
   position: number;
   word: string;
+  source?: string;
   sections: { label: string; lines: string[] }[];
   markdown?: string;
 };

@@ -3,7 +3,8 @@ import { helpGuides } from "../../../../shared/help-guides";
 import { HelpPage } from "../../features/help/help-page";
 import { Icon } from "../../shared/icon";
 
-type GuideKey = keyof typeof helpGuides;
+type Guides = typeof helpGuides;
+type GuideKey = { [K in keyof Guides]: Guides[K] extends { parent: string } ? never : K }[keyof Guides];
 const entries: Record<GuideKey, { icon: () => JSX.Element; summary?: string; link: string }> = {
   markdown: {
     icon: () => <span class="ux-app-icon about-community-icon"><Icon name="pencil" /></span>,
@@ -21,6 +22,10 @@ const entries: Record<GuideKey, { icon: () => JSX.Element; summary?: string; lin
   quran: {
     icon: () => <img class="ux-app-icon" src="/static/img/quran-logo2.svg" alt="" width="48" height="48" />,
     link: "Explore the Quran readers",
+  },
+  qiraat: {
+    icon: () => entries.quran.icon(),
+    link: "Explore Qiraat",
   },
   hadith: {
     icon: () => <img class="ux-app-icon" src="/static/img/logo2.svg" alt="" width="48" height="48" />,
@@ -42,7 +47,7 @@ const entries: Record<GuideKey, { icon: () => JSX.Element; summary?: string; lin
 
 export default function HelpIndex() {
   return <HelpPage><div class="public-tool-grid">
-    <For each={Object.keys(helpGuides) as GuideKey[]}>{key => {
+    <For each={Object.keys(entries) as GuideKey[]}>{key => {
       const guide = helpGuides[key];
       const entry = entries[key];
       return <section aria-labelledby={"help-" + key}>

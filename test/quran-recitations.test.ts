@@ -22,4 +22,5 @@ test("queues only the mapped recordings in verse order and rejects missing segme
     `<div class="aya" data-sora="2" data-aya="${n}" data-fileexists="1" data-file="${n}="></div>`).join("");
   assert.deepEqual(recordingFiles(html, 2, 253, 254).map(file => new URL(file).searchParams.get("mp3")), ["253=", "254="]);
   assert.throws(() => recordingFiles(html, 2, 252, 254));
+  assert.throws(() => recordingFiles(html, 2, 254, 253));
 });

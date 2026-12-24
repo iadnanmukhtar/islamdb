@@ -1,3 +1,4 @@
+import { cachedReader } from "../../http/readerCache.js";
 import { riwayat } from "../../../shared/riwayat.js";
 import { load } from "cheerio";
 import { HttpError } from "../../db.js";
@@ -43,6 +44,8 @@ export async function recitations(surah: number, ayah: number) {
 // The source maps a single Ḥafṣ ayah to one or more numbered recordings.
 export function recordingFiles(html: string, surah: number, start: number, end: number) {
   const $ = load(html);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start || end > 286)
+    throw new HttpError(502, "Invalid recording range.");
   const files: string[] = [];
   for (let ayah = start; ayah <= end; ayah++) {
     const file = $('.aya[data-sora="' + surah + '"][data-aya="' + ayah + '"][data-fileexists="1"]').attr("data-file");
@@ -58,4 +61,20 @@ export async function recording(surah: number, entry: ReturnType<typeof parseRec
     currentaya: String(start), qareeid: reader, sorafrom: String(surah), sorato: String(surah),
     ayafrom: String(start), ayato: String(end), page: "qplayercomp" });
   return recordingFiles(await source("/ar/quranplayer/ajax/nindex.php?" + query), surah, start, end);
+}
+
+const audioKey = (surah: number, ayah: number) => ["quran-audio", "riwayat", surah, ayah];
+
+export function recitationCatalog(surah: number, ayah: number) {
+  return cachedReader(audioKey(surah, ayah), () => recitations(surah, ayah));
+}
+
+export async function recitationAudio(surah: number, ayah: number, id: number) {
+  const { source, entries } = await recitationCatalog(surah, ayah);
+  const entry = entries.find(row => row.id === id);
+  if (!entry) throw new HttpError(404, "Recitation unavailable.");
+  const urls = await cachedReader([...audioKey(surah, ayah), id], () => recording(surah, entry));
+  if (!urls.length || urls.length !== entry.end - entry.start + 1)
+    throw new HttpError(502, "Incomplete recording.");
+  return { source, start: entry.start, end: entry.end, urls };
 }

@@ -1,3 +1,4 @@
+import { editMode } from "./editor-session";
 import { expectPageTurn, openMushafPage } from "./page-turn";
 import { expect, test } from "@playwright/test";
 
@@ -100,9 +101,9 @@ for (const source of ["ayah number", "caret", "full-screen word details"]) {
     const modal = page.getByRole("dialog", { name: "Ayah study", exact: true });
     const label = modal.locator(".quran-study-hero-translation sup").first();
     await expect(label).toHaveText("2:137");
-    await expect(modal.getByRole("tab", { name: "Qiraat Audio" })).toBeVisible();
+    await expect(modal.getByRole("tab", { name: "Qiraat" })).toBeVisible();
     const scroll = await page.evaluate(() => window.scrollY);
-    await modal.getByRole("tab", { name: "Qiraat Rules" }).click();
+    await modal.getByRole("tab", { name: "Qiraat" }).click();
     await expect(modal.getByRole("tabpanel")).toBeVisible();
     expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     if (source === "caret") {
@@ -407,4 +408,110 @@ test("Mushaf removes only the default script and keeps explicit scripts", async 
   await selector.first().selectOption("body");
   await expect(page).not.toHaveURL(/script=/);
   await expect(page).toHaveURL(/check=1.*#keep$/);
+});
+
+test("first ayah selection keeps the Mushaf visible in edit mode", async ({page}) => {
+  await editMode(page);
+  await openMushafPage(page, "/quran/page/21");
+  const word = page.locator('button[data-ayah="2:135"]').nth(4);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/pages/quran/*/quran:2:135", async route => {
+    await pending;
+    await route.fallback();
+  });
+  const requested = page.waitForRequest("**/pages/quran/*/quran:2:135");
+  await word.click();
+  await requested;
+  try {
+    await expect(word).toBeVisible({timeout: 1000});
+    await expect(word).toHaveClass(/quran-study-selected/);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("complementary", {name: "Translation of Quran 2:135"})).toBeVisible();
+});
+
+for (const [query, field] of [
+  ["riwayah=khalaf-hamzah", "body"],
+  ["riwayah=qunbul", "body"],
+  ["riwayah=warsh", "body_warsh"],
+  ["script=indo-pak", "body_indopak"],
+]) {
+  test("Mushaf Study preserves the page text for " + query, async ({ page }) => {
+    await openMushafPage(page, "/quran/page/586?" + query);
+    const sheet = page.locator('[data-mushaf-page="586"]');
+    const words = sheet.locator('button[data-ayah="81:23"]');
+    await expect(words.first()).toBeVisible();
+    await sheet.getByLabel("More actions for Quran 81:23", { exact: true }).click();
+    await page.getByRole("menuitem", { name: "Study", exact: true }).click();
+    const modal = page.locator(".mushaf-study");
+    const arabic = modal.locator(`.arabic [data-script="${field}"]`).first();
+    await expect(arabic.locator("[data-quran-copy]")).toHaveText(await words.allTextContents());
+    if (query.includes("khalaf")) {
+      await expect(arabic.locator("[data-riwayah-layer]").first()).toHaveText("وَّلَقَدْ");
+    }
+    if (query.includes("qunbul")) {
+      await modal.getByRole("link", { name: "Next ayah" }).click();
+      await expect(arabic.locator(".riwayah-small-zha")).toHaveAttribute("aria-label", /ظَ/);
+    }
+  });
+}
+
+test("Mushaf Study retains Khalaf across pages", async ({ page }) => {
+  await openMushafPage(page, "/quran/page/586?riwayah=khalaf-hamzah");
+  await page.getByLabel("More actions for Quran 81:29", { exact: true }).click();
+  await page.getByRole("menuitem", { name: "Study", exact: true }).click();
+  const modal = page.locator(".mushaf-study");
+  const reading = page.waitForResponse(r => r.url().endsWith("/reader/quran/riwayah/khalaf-hamzah/587"));
+  await modal.getByRole("link", { name: "Next ayah" }).click();
+  expect((await reading).ok()).toBe(true);
+  await expect(modal.locator(".quran-study-hero-translation sup").first()).toHaveText("82:1");
+  await expect(modal.locator(".arabic .quran-study-ending").first()).toHaveText("۝١");
+  await modal.getByRole("link", { name: "Previous ayah" }).click();
+  await expect(modal.locator(".arabic .quran-study-ending").first()).toHaveText("۝٢٩");
+});
+
+test("Qunbul word rules open the matching Study comparison", async ({page}) => {
+  await openMushafPage(page, "/quran/page/1?riwayah=qunbul");
+  const sheet = page.locator('[data-mushaf-page="1"]');
+  const word = sheet.locator('button[data-ayah="1:6"][data-riwayah-layer]');
+  await expect(word).not.toHaveAttribute("title", /.+/);
+  await word.hover();
+  const tip = page.locator(".riwayah-tip");
+  await expect(tip).toContainText("بالسين");
+  await expect(tip).toContainText("Read the ṣād as sīn");
+  await sheet.getByLabel("More actions for Quran 1:6", { exact:true }).click();
+  await page.getByRole("menuitem", { name:"Study", exact:true }).click();
+  const modal = page.locator(".mushaf-study");
+  const panel = modal.locator(".ayah-recitations");
+  await expect(panel).toHaveCount(0);
+  await modal.locator(".arabic [data-riwayah-layer]").hover();
+  await expect(modal.locator(".riwayah-tip")).toContainText("بالسين");
+  await modal.locator(".arabic [data-riwayah-layer]").click();
+  await expect(panel.locator("[data-selected]")).toContainText("Ḥafṣ");
+  await modal.getByRole("link", {name:"Next ayah"}).click();
+  await expect(panel.locator(".riwayah-forms")).toHaveCount(3);
+  await expect(panel.locator(".riwayah-forms").last()).toBeVisible();
+  await modal.locator(".arabic [data-riwayah-layer]").last().click();
+  await expect(panel.locator("[data-selected]")).toContainText("صلة ميم الجمع");
+});
+
+test.describe("Touch riwayah rules", () => {
+  test.use({ viewport: {width:390, height:850}, hasTouch:true });
+  test("Warsh keeps the native script and shows rule details on tap", async ({page}) => {
+    await openMushafPage(page, "/quran/page/1?riwayah=warsh");
+    const sheet = page.locator('[data-mushaf-page="1"]');
+    await sheet.locator('button[data-ayah="1:4"][data-riwayah-layer]').tap();
+    await expect(page.locator(".riwayah-tip")).toContainText("Omit the alif");
+    await sheet.getByLabel("More actions for Quran 1:4", {exact:true}).press("Enter");
+    await page.getByRole("menuitem", { name:"Study", exact:true }).tap();
+    const modal = page.locator(".mushaf-study");
+    const word = modal.locator('.arabic [data-script="body_warsh"] [data-riwayah-layer]');
+    await expect(word).toHaveCSS("font-family", /QuranWarsh/);
+    await expect(word).toHaveCSS("color", "rgb(179, 8, 79)");
+    await word.tap();
+    await expect(modal.locator(".riwayah-tip")).toContainText("حذف الألف");
+    await expect(modal.locator(".ayah-recitations [data-selected]")).toContainText("Omit the alif");
+  });
 });

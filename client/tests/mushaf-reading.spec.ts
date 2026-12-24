@@ -5,7 +5,8 @@ import { openMushafPage } from "./page-turn";
 async function chooseReading(trigger: Locator, id: string) {
   await trigger.click();
   const panel = trigger.locator("..").locator(".reading-picker");
-  await panel.getByRole("searchbox").fill(riwayat.find(r => r[1] === id)![2]);
+  await expect(panel).toHaveAccessibleName("Choose Qiraat");
+  await panel.getByRole("searchbox", { name: "Filter Qiraat" }).fill(riwayat.find(r => r[1] === id)![2]);
   const narrator = panel.locator(`[data-narrator="${id}"]`);
   await expect(narrator).not.toContainText("Draft");
   await narrator.click();
@@ -18,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 test("Reading changes persist on mobile and preserve the previous Hafs script", async ({page}) => {
   await page.setViewportSize({ width: 360, height: 810 });
   await openMushafPage(page, "/quran/page/1");
-  const reader = page.getByLabel("Mushaf reading", { exact: true });
+  const reader = page.getByLabel("Mushaf Qiraat", { exact: true });
   const script = page.getByLabel("Quran script", { exact: true });
   const word = page.locator('.quran-practice-word[data-ayah="1:4"]').first();
   await expect(word).toHaveText("مَٰلِكِ");
@@ -40,7 +41,7 @@ test("Both leaves switch without leaving the current spread", async ({ page }) =
   await openMushafPage(page, "/quran/page/1?script=uthmani");
   await page.getByLabel("Open full-screen book").first().click();
   const book = page.locator(".quran-mushaf-book");
-  const reading = book.getByLabel("Mushaf reading", { exact: true });
+  const reading = book.getByLabel("Mushaf Qiraat", { exact: true });
   const word = book.locator('.quran-practice-word[data-ayah="1:4"]').first();
   await expect(word).toHaveText("مَٰلِكِ");
   await chooseReading(reading, "warsh");
@@ -59,7 +60,7 @@ test("Both leaves switch without leaving the current spread", async ({ page }) =
 test("Incomplete Warsh cannot fall back to Hafs", async ({page}) => {
   await page.route("**/reader/quran/script/warsh?*", r => r.fulfill({ json: {ayahsByRef:{}} }), {times:1});
   await openMushafPage(page, "/quran/page/1");
-  await chooseReading(page.getByLabel("Mushaf reading", { exact: true }), "warsh");
+  await chooseReading(page.getByLabel("Mushaf Qiraat", { exact: true }), "warsh");
   const sheet = page.locator('[data-mushaf-page="1"]').first();
   await expect(sheet.getByRole("alert")).toContainText("Warsh text unavailable");
   await expect(sheet).not.toContainText("مَٰلِكِ");
@@ -81,7 +82,7 @@ test("Warsh text agrees with the stored verses at all exceptional word boundarie
 
 test("Uthmani readings have independent scripts and verified page boundaries", async ({page}) => {
   await openMushafPage(page, "/quran/page/1?riwayah=qunbul&script=indo-pak");
-  const reading = page.getByLabel("Mushaf reading", {exact:true});
+  const reading = page.getByLabel("Mushaf Qiraat", {exact:true});
   const script = page.getByLabel("Quran script", {exact:true});
   await expect(reading).toHaveAttribute("data-reading", "qunbul");
   await expect(script).toBeEnabled();
@@ -105,14 +106,14 @@ test("Uthmani readings have independent scripts and verified page boundaries", a
   await expect(book.locator('[data-mushaf-page="2"]')).toContainText("يُؤْمِنُونَ");
   await expect(book.locator('[data-mushaf-page="2"] .quran-practice-word')).toHaveCount(36);
   await expect(page).toHaveTitle(/Ruways ʿan Yaʿqūb/);
-  await chooseReading(book.getByLabel("Mushaf reading", {exact:true}), "hafs");
+  await chooseReading(book.getByLabel("Mushaf Qiraat", {exact:true}), "hafs");
   await expect(page).toHaveTitle(/^Quran mushaf page \d+ \| Ayat /);
   await expect(book.locator('[data-mushaf-page="2"] .quran-practice-word').first()).toBeVisible();
 });
 
 test("All 20 readings retain the opening page anchors", async ({page}) => {
   await openMushafPage(page, "/quran/page/1");
-  const reading = page.getByLabel("Mushaf reading", {exact:true});
+  const reading = page.getByLabel("Mushaf Qiraat", {exact:true});
   const sheet = page.locator('[data-mushaf-page="1"]').first();
   const counts = {
     hafs:0, shubah:0, qalun:1, warsh:1, bazzi:3, qunbul:5, "duri-abu-amr":1,
@@ -132,7 +133,7 @@ test("All 20 readings retain the opening page anchors", async ({page}) => {
 test("Imported editions switch on page 3 without exposing another reading", async ({page}) => {
   await openMushafPage(page, "/quran/page/3?riwayah=qunbul&script=uthmani");
   const sheet = page.locator('[data-mushaf-page="3"]').first();
-  const reading = page.getByLabel("Mushaf reading", {exact:true});
+  const reading = page.getByLabel("Mushaf Qiraat", {exact:true});
   await expect(sheet.locator(".quran-practice-word").nth(4)).toHaveText("عَلَيْهِمُۥ");
   for (const id of ["shubah","qalun","warsh","bazzi","duri-abu-amr","susi","qunbul"]) {
     await chooseReading(reading, id);
@@ -165,7 +166,7 @@ test("All twelve additional readings switch on the final spread", async ({page})
   await openMushafPage(page, "/quran/page/604?riwayah=ruways");
   await page.getByLabel("Open full-screen book").first().click();
   const book = page.locator(".quran-mushaf-book");
-  const picker = book.getByLabel("Mushaf reading",{exact:true});
+  const picker = book.getByLabel("Mushaf Qiraat",{exact:true});
   for (const id of ["hisham","ibn-dhakwan","khalaf-hamzah","khallad","abu-al-harith","duri-kisai",
     "ibn-wardan","ibn-jammaz","ruways","rawh","ishaq","idris"]) {
     await chooseReading(picker, id);
@@ -183,7 +184,7 @@ test("The first juz keeps narration-specific words through page 21", async ({pag
   await expect(word("2:73", 8)).toHaveText("وَيُرِيكُمُۥ");
   await openMushafPage(page, "/quran/page/21?riwayah=hisham&script=uthmani");
   await expect(word("2:140", 4)).toHaveText("إِبْرَٰهَٰمَ");
-  await chooseReading(page.getByLabel("Mushaf reading", {exact:true}), "rawh");
+  await chooseReading(page.getByLabel("Mushaf Qiraat", {exact:true}), "rawh");
   await expect(word("2:140", 2)).toHaveText("يَقُولُونَ");
   await expect(word("2:140", 4)).not.toHaveAttribute("data-riwayah-layer", /.+/);
 });
@@ -192,7 +193,7 @@ test("Readings retain both leaves and switch at page 581", async ({page}) => {
   await openMushafPage(page, "/quran/page/301?riwayah=hisham&script=uthmani");
   await page.getByLabel("Open full-screen book").first().click();
   const book=page.locator(".quran-mushaf-book");
-  const picker=book.getByLabel("Mushaf reading",{exact:true});
+  const picker=book.getByLabel("Mushaf Qiraat",{exact:true});
   await picker.click();
   await expect(book.locator('[data-narrator][aria-pressed=true]')).toContainText("✓ Hishām");
   await expect(book.locator(".reading-picker:popover-open")).not.toContainText("Draft");
@@ -211,7 +212,7 @@ test("Readings retain both leaves and switch at page 581", async ({page}) => {
 
 test("The shared ma prefix appears only once in 13:37, including copied text", async ({page}) => {
   await openMushafPage(page, "/quran/page/254?riwayah=hafs&script=uthmani");
-  const reading = page.getByLabel("Mushaf reading",{exact:true});
+  const reading = page.getByLabel("Mushaf Qiraat",{exact:true});
   const words = page.locator('.quran-practice-word[data-ayah="13:37"]');
   for (const slug of ["hafs","qalun","hisham","ibn-dhakwan"]) {
     await chooseReading(reading, slug);
@@ -224,7 +225,7 @@ test("The shared ma prefix appears only once in 13:37, including copied text", a
 
 test("81:24 retains the rasm beneath a small zha and copies the pronounced word", async ({ page }) => {
   await openMushafPage(page, "/quran/page/586?script=uthmani&riwayah=qunbul");
-  const reader = page.getByLabel("Mushaf reading", { exact: true }).first();
+  const reader = page.getByLabel("Mushaf Qiraat", { exact: true }).first();
   const word = page.locator('[data-mushaf-page="586"] .quran-practice-word[data-ayah="81:24"]').nth(4);
   for (const id of ["qunbul", "bazzi", "duri-abu-amr", "susi", "abu-al-harith", "duri-kisai", "ruways"]) {
     await chooseReading(reader, id);
@@ -260,7 +261,7 @@ test("Native Warsh remains readable without comparison data", async ({page}) => 
   await page.route(path, route => route.fulfill({json:{words:null}}));
   await openMushafPage(page, "/quran/page/3?script=uthmani&riwayah=hafs");
   const response = page.waitForResponse(path);
-  await chooseReading(page.getByLabel("Mushaf reading", {exact:true}).first(), "warsh");
+  await chooseReading(page.getByLabel("Mushaf Qiraat", {exact:true}).first(), "warsh");
   await response;
   const sheet = page.locator('[data-mushaf-page="3"]').first();
   await expect(sheet.locator(".quran-practice-word").first()).toHaveText(/.+/);
@@ -270,7 +271,7 @@ test("Native Warsh remains readable without comparison data", async ({page}) => 
 test("Bilingual reading filter keeps its funnel and separates both Duris", async ({page}) => {
   await page.setViewportSize({width:390,height:850});
   await openMushafPage(page, "/quran/page/591?riwayah=susi");
-  await page.getByLabel("Mushaf reading",{exact:true}).click();
+  await page.getByLabel("Mushaf Qiraat",{exact:true}).click();
   const panel = page.locator(".reading-picker:popover-open");
   const filter = panel.getByRole("searchbox");
   await expect(panel.locator(".reading-region")).toHaveCount(5);
@@ -296,7 +297,7 @@ test("Bilingual reading filter keeps its funnel and separates both Duris", async
 
 test("A saved reading and script follow plain links but explicit URLs leave the default intact", async ({page}) => {
   await openMushafPage(page, "/quran/page/1");
-  const picker = page.getByLabel("Mushaf reading", {exact:true});
+  const picker = page.getByLabel("Mushaf Qiraat", {exact:true});
   const script = page.getByLabel("Quran script",{exact:true});
   await chooseReading(picker, "warsh");
   await openMushafPage(page, "/quran/page/2");
@@ -326,7 +327,7 @@ test("Account pairs restore on another device without overwriting other settings
     await route.fulfill({json:{settings}});
   });
   await openMushafPage(page,"/quran/page/1");
-  const picker = page.getByLabel("Mushaf reading",{exact:true});
+  const picker = page.getByLabel("Mushaf Qiraat",{exact:true});
   await expect(picker).toHaveAttribute("data-reading","susi");
   await chooseReading(picker,"warsh");
   await expect.poll(() => settings.quran).toEqual({riwayah:"warsh",script:"warsh",extra:true});
@@ -338,7 +339,7 @@ test("Account pairs restore on another device without overwriting other settings
 
 test("Standard and grouped Hafs share selection and scripts switch from other readings", async ({page}) => {
   await openMushafPage(page, "/quran/page/3?riwayah=susi");
-  const picker = page.getByLabel("Mushaf reading",{exact:true});
+  const picker = page.getByLabel("Mushaf Qiraat",{exact:true});
   const script = page.getByLabel("Quran script",{exact:true});
   await script.selectOption("body");
   await expect(picker).toHaveAttribute("data-reading","hafs");
@@ -352,7 +353,8 @@ test("Standard and grouped Hafs share selection and scripts switch from other re
   await expect(picker).toHaveAttribute("data-reading","hafs");
   await chooseReading(picker,"qalun");
   await picker.click();
-  await panel.getByRole("searchbox").fill("standard");
+  await expect(panel).toHaveAccessibleName("Choose Qiraat");
+  await panel.getByRole("searchbox", { name: "Filter Qiraat" }).fill("standard");
   await panel.locator(".reading-standard").click();
   await expect(picker).toHaveAttribute("data-reading","hafs");
   await expect(script).toHaveValue("body_indopak");
@@ -362,7 +364,7 @@ test("Standard and grouped Hafs share selection and scripts switch from other re
 
 test("Practice shares readings and old Warsh links preserve the page and focus", async ({page}) => {
   await openMushafPage(page, "/quran/page/3?memorize&script=warsh&ayah=2:6");
-  const picker = page.getByLabel("Mushaf reading", {exact:true});
+  const picker = page.getByLabel("Mushaf Qiraat", {exact:true});
   await expect(page).toHaveURL(/riwayah=warsh/);
   await expect(page).not.toHaveURL(/script=warsh/);
   expect(new URL(page.url()).searchParams.get("ayah")).toBe("2:6");
@@ -382,4 +384,43 @@ test("Practice shares readings and old Warsh links preserve the page and focus",
   await expect(sheet).toHaveAttribute("data-script", "uthmani");
   await openMushafPage(page, "/quran/page/3?memorize");
   await expect(picker).toHaveAttribute("data-reading","qalun");
+});
+
+test("Study shares the Mushaf picker across passage and hero ayat", async ({page}) => {
+  await page.goto("/quran:1:4");
+  const picker = page.locator(".site-mode-switcher [data-reading]");
+  const hero = page.locator(".quran-study-hero .arabic");
+  const passage = page.locator('.quran-study-arabic-verse[data-study-ayah="1:4"]').first();
+  await expect(hero).toContainText("مَٰلِكِ");
+  await chooseReading(picker, "qalun");
+  for (const verse of [hero, passage]) {
+    await expect(verse).toContainText("مَلِكِ");
+    await expect(verse).toContainText("۝٣");
+  }
+  await expect(page.locator(".quran-study-arabic")).not.toContainText(["Qiraat unavailable"]);
+  await page.setViewportSize({width: 360, height: 810});
+  await chooseReading(picker, "warsh");
+  for (const verse of [hero, passage]) await expect(verse).toContainText("اِ۬لدِّينِ");
+  await page.goto("/quran/1/1");
+  await expect(picker).toHaveAttribute("data-reading", "warsh");
+  await expect(passage).toContainText("مَلِكِ");
+  await page.getByLabel("Quran script", {exact: true}).selectOption("body");
+  await expect(picker).toHaveAttribute("data-reading", "hafs");
+  await expect(passage).toContainText("مَٰلِكِ");
+});
+
+test("Khalaf pause words retain the Mushaf highlight in Study", async ({page}) => {
+  await page.goto("/quran:83:23?riwayah=khalaf-hamzah");
+  for (const scope of [".quran-study-hero .arabic", '.quran-study-arabic-verse[data-study-ayah="83:23"]']) {
+    const word = page.locator(scope + ' [data-riwayah-layer="pause"]').first();
+    await expect(word).toHaveCSS("color", "rgb(179, 8, 79)");
+    await expect(word).toHaveCSS("font-feature-settings", '"ss11"');
+  }
+});
+
+test("Khalaf keeps the red word ink and colored font layers", async ({page}) => {
+  await openMushafPage(page, "/quran/page/21?riwayah=khalaf-hamzah");
+  const word = page.locator('[data-mushaf-page="21"] button[data-riwayah-layer="variant"]').first();
+  await expect(word).toHaveCSS("color", "rgb(179, 8, 79)");
+  await expect(word).toHaveCSS("font-feature-settings", '"ss09"');
 });

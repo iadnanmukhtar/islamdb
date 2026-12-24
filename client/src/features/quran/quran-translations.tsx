@@ -1,3 +1,5 @@
+import { createStudyReading } from "./study-reading";
+import { useMushafDefault } from "./mushaf-preference";
 import { AyahTabs } from "./ayah-tabs";
 import { NotFound } from "../../shared/not-found";
 import { readerHref } from "../../shared/reader-link";
@@ -40,6 +42,8 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
   const { study, entries, reference } = p.data;
   const surah = study.address.surah;
   const verse = study.source.find(v => v.num === reference)!;
+  useMushafDefault();
+  const reading = createStudyReading([verse]);
   const preference = translationPreference();
   const [disabled, setDisabled] = createSignal<string[]>([]);
   const [order, setOrder] = createSignal<string[]>([]);
@@ -139,7 +143,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
         <a href={"/quran:" + reference} title="Study selected ayah" aria-label="Study selected ayah"><Icon name="study"/></a>
       </>)}}
       renderPassage={toolbar => <>
-        <section class="quran-study-passage"><AyahHero verses={[verse]} words={study.words} studyHref={"/quran:" + reference}
+        <section class="quran-study-passage"><AyahHero renderVerse={reading.variant() ? reading.render : undefined} verses={[verse]} words={study.words} studyHref={"/quran:" + reference}
           previousHref={study.previous && base + study.previous} nextHref={study.next && base + study.next}>
           <Show when={preview()} keyed>{entry => <div class="quran-study-hero-translation">
             <sup>{reference}</sup>{" "}<TranslationBody entry={entry} preview prefix="translation-preview"/>

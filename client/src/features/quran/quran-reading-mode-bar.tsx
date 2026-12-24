@@ -7,7 +7,7 @@ import { useBookPagination } from "../reader/book-pagination";
 import { MushafReading, useReaderScript } from "./mushaf-reading";
 import { scripts } from "../settings/reader-settings";
 
-import { studyAddress } from "./quran-study-data";
+import { isStudyPath } from "./reading-state";
 
 const modes = [
   ["study", "Study", "/quran:1:1"],
@@ -73,10 +73,10 @@ export function QuranReadingModeBar() {
       return query.has("memorize") ? "Practice" : "Mushaf";
     }
     if (path.startsWith("/quran/tafsir/")) return "Tafsir";
-    if (studyAddress(path) || path.startsWith("/quran/translations/")) return "Study";
+    if (isStudyPath(path)) return "Study";
   });
 
-  const hasReadings = () => currentMode() === "Mushaf" || currentMode() === "Practice";
+  const hasReadings = () => currentMode() === "Study" || currentMode() === "Mushaf" || currentMode() === "Practice";
   // A non-Hafs Uthmani page must still fire a change when Uthmani is chosen.
   const scriptValue = () => hasReadings() && reading()[1] !== "hafs" ? "" : field();
   return (

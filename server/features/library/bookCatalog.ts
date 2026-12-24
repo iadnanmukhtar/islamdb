@@ -6,11 +6,6 @@ import sharh from "../sharh/services/Sharh.js";
 import { rows } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 
-const mushafArabicNames: Record<string, string> = {
-  uthmani: "الْمُصْحَفُ الْعُثْمَانِيُّ",
-  "indo-pak": "الْمُصْحَفُ الْهِنْدِيُّ الْبَاكِسْتَانِيُّ",
-};
-
 // A reference book in the catalog, with its own reader instead of ayah passages.
 const quranDictionary = {
   alias: "quran-dictionary",
@@ -39,7 +34,7 @@ export async function bookCatalog(collection: string) {
     ] || collection;
   const entries: Record<string, any>[] =
     type === "mushaf"
-      ? quranMushafBooks.catalog().filter(book => book.script !== "warsh")
+      ? quranMushafBooks.catalog()
       : type === "sharh"
         ? await sharh.catalog()
         : type === "trans"
@@ -66,7 +61,7 @@ export async function bookCatalog(collection: string) {
     id: type === "mushaf" ? undefined : b.id,
     alias: b.alias,
     type,
-    name: type === "mushaf" ? mushafArabicNames[b.script] ?? b.name : b.name,
+    name: b.name,
     name_en: b.name_en || b.shortName_en,
     author: b.authorShortName_en || b.authorShortName || b.author_en || (type === "mushaf" ? "Virtual book · Quran" : ""),
     fullAuthor: b.author_en,
@@ -102,6 +97,7 @@ export async function bookCatalog(collection: string) {
     books.sort((a,b)=>year(a)-year(b) || String(a.name_en || a.alias).localeCompare(String(b.name_en || b.alias)));
   }
   const highlights: string[] =
+    type === "mushaf" ? quranMushafBooks.highlights :
     type === "hadith"
       ? classifications.find((g) => g.id === "beginner-books")?.aliases || []
       : type === "tafsir"

@@ -370,7 +370,7 @@ test("separating the invocation hides playback only for 1:0", async ({ page }) =
   const response = page.waitForResponse("**/quran-audio/passage?**");
   release.resolve();
   await response;
-  await expect(page.getByText("Unable to play this recitation.")).toHaveCount(0);
+  await expect(page.getByText("Unable to play this recording.")).toHaveCount(0);
   await expect(first.locator(".quran-passage-audio")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Adjacent passages" }).getByText("Next")).toHaveAttribute("href", base + "2");
   await page.mouse.wheel(0, 900);

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pool } from "../server/db.js";
-import { type Riwayah, isDraftPage, pageEdition, riwayat, textEditions } from "../shared/riwayat.js";
+import { type Riwayah, usesCompiledEdition, pageEdition, riwayat, textEditions } from "../shared/riwayat.js";
 import { root } from "./config.js";
 import type { RowDataPacket } from "mysql2";
 
@@ -31,9 +31,9 @@ for (const [,slug] of riwayat) {
   else assert.equal(sourceSlug,slug);
   assert.match(version,/^\d{4}-\d\d-\d\d$/);
   for (const [page,anchors] of sheets) {
-    const draft = isDraftPage(slug,page);
-    assert.equal(draftPages.includes(page),draft);
-    if (draftsOnly && !draft) continue;
+    const compiled = usesCompiledEdition(slug,page);
+    assert.equal(draftPages.includes(page),compiled);
+    if (draftsOnly && !compiled) continue;
     const id = pageEdition(slug,page);
     assert.ok(id);
     const data = pages[page];
@@ -67,7 +67,7 @@ try {
     const row=before.get(slug+":"+page);
     if (existingOnly) assert.equal(row?.edition,id,"Missing or mismatched existing edition");
     if (!row) return true;
-    if (isDraftPage(slug,page)) assert.equal(row.edition,id,"Cannot overwrite a reviewed edition");
+    if (usesCompiledEdition(slug,page)) assert.equal(row.edition,id,"Cannot overwrite a different edition");
     return row.edition!==id || row.source_version!==version ||
       !isDeepStrictEqual(row.page_words,data ? JSON.parse(data) : null);
   });

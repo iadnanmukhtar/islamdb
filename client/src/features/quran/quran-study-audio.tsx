@@ -1,7 +1,11 @@
+import { useReadingState } from "./reading-state";
+import { nquranQueue } from "./nquran-audio";
 import { browserStorage } from "../../shared/browser-storage";
 import { IconButton } from "../../shared/icon-button";
 import {
   createContext,
+  createEffect,
+  on,
   createMemo,
   createSignal,
   For,
@@ -26,6 +30,11 @@ export function recitationRange(from: string, to: string) {
 
 const speeds = [1, 1.25, 1.5, 2, 2.5, 3];
 function createPlayback() {
+  const { reading } = useReadingState();
+  const readingId = () => reading()[0];
+  createEffect(on(readingId, stop, { defer: true }));
+  let queue: ReturnType<typeof nquranQueue> | undefined;
+  let refs: string[] = [];
   const [scope, setScope] = createSignal("");
   const [playing, setPlaying] = createSignal(false),
     [loading, setLoading] = createSignal(false);
@@ -73,6 +82,18 @@ function createPlayback() {
     finished=undefined;
     setCurrentRef("");
     setError("");
+    queue?.clear();
+    queue = undefined;
+    refs = [];
+    releasePlayer();
+    playlist = [];
+    setScope("");
+    setIndex(0);
+    setPlaying(false);
+    setLoading(false);
+    setRepeat(false);
+  }
+  function releasePlayer() {
     if (media) {
       media.onended =
         media.ontimeupdate =
@@ -85,17 +106,11 @@ function createPlayback() {
       media.load();
       media = undefined;
     }
-    playlist = [];
-    setScope("");
-    setIndex(0);
-    setPlaying(false);
-    setLoading(false);
-    setRepeat(false);
   }
   onCleanup(stop);
   function fail() {
     stop();
-    setError("Unable to play this recitation.");
+    setError("Unable to play this recording.");
   }
   function resume() {
     const current = media;
@@ -104,10 +119,53 @@ function createPlayback() {
         if (media === current && e.name !== "AbortError") fail();
       });
   }
-  function cue(n: number) {
-    if (n >= playlist.length) {
-      if (repeat()) n = 0;
+  function bindPlayer(player: HTMLAudioElement) {
+    media = player;
+    player.onplaying = () => {
+      setLoading(false);
+      setPlaying(true);
+    };
+    player.onpause = () => setPlaying(false);
+    player.onerror = fail;
+  }
+  async function cueReading(n: number, source: NonNullable<typeof queue>, previous?: string) {
+    const own = ++revision;
+    releasePlayer();
+    setPlaying(false);
+    setLoading(true);
+    try {
+      const { urls, player } = await source.take(n);
+      if (revision !== own) return;
+      // Adjacent canonical ayat may share a recording in this numbering.
+      let part = urls[0] === previous ? 1 : 0;
+      if (part === urls.length) return cue(n + 1, previous);
+      bindPlayer(player);
+      function playPart() {
+        if (player.src !== urls[part]) player.src = urls[part];
+        player.playbackRate = speed();
+        resume();
+      }
+      player.onended = () => {
+        if (++part < urls.length) playPart();
+        else cue(n + 1, urls[part - 1]);
+      };
+      playPart();
+      source.preload(n + 1);
+    } catch {
+      if (revision === own) fail();
+    }
+  }
+  function cue(n: number, previous?: string) {
+    if (n >= (queue ? refs.length : playlist.length)) {
+      if (repeat()) { n = 0; previous = undefined; }
       else { const done=finished;stop();done?.();return; }
+    }
+    if (queue) {
+      if (!refs[n]) return;
+      setIndex(n);
+      setCurrentRef(refs[n]);
+      void cueReading(n, queue, previous);
+      return;
     }
     const clip = playlist[n];
     if (!clip || !media) return;
@@ -132,24 +190,31 @@ function createPlayback() {
       if (own !== revision) return;
       const last = to?.split(":")[1] ?? String(chapters.find(c => c.num === Number(surah))!.ayahs);
       setScope(from + "-" + lastSurah + ":" + last);
-      const ranges = Array.from({length:Number(lastSurah)-Number(surah)+1}, (_,i)=>{
-        const s=Number(surah)+i;
-        return new URLSearchParams({s:String(s),from:i ? "1" : String(Math.max(1,+first)),
-          to:s===Number(lastSurah) ? last : String(chapters.find(c=>c.num===s)!.ayahs),reciter:reciter()});
+      const ranges = Array.from({ length: Number(lastSurah) - Number(surah) + 1 }, (_, i) => {
+        const s = Number(surah) + i;
+        return {
+          s, from: i ? 1 : Math.max(1, +first),
+          to: s === Number(lastSurah) ? Number(last) : Number(chapters.find(c => c.num === s)!.ayahs),
+        };
       });
-      const tracks = await Promise.all(ranges.map(async params=>{
+      const id = readingId();
+      if (id !== 1) {
+        refs = ranges.flatMap(({ s, from, to }) =>
+          Array.from({ length: to - from + 1 }, (_, i) => s + ":" + (from + i)));
+        const initial = startAt ? refs.indexOf(startAt) : 0;
+        if (!refs[initial]) throw Error();
+        queue = nquranQueue(id, refs);
+        return cue(initial);
+      }
+      const tracks = await Promise.all(ranges.map(async ({ s, from, to }) => {
+        const params = new URLSearchParams({ s: String(s), from: String(from), to: String(to), reciter: reciter() });
         return (await json("/proxy/quran-audio/passage?" + params)).audio as Clip[];
       }));
       if (own !== revision) return;
       playlist = tracks.flat();
       if (!playlist?.length) throw Error();
-      const player = (media = new Audio());
-      player.onplaying = () => {
-        setLoading(false);
-        setPlaying(true);
-      };
-      player.onpause = () => setPlaying(false);
-      player.onerror = fail;
+      const player = new Audio();
+      bindPlayer(player);
       player.onended = () => {
         let last = index();
         while (playlist[last + 1]?.url === playlist[last].url) last++;
@@ -189,7 +254,7 @@ function createPlayback() {
   function changeReciter(value: string) {
     setReciter(value);
     const range = scope().split("-");
-    if (scope()) void start(range[0], range[1], finished, currentRef() || undefined);
+    if (readingId() === 1 && scope()) void start(range[0], range[1], finished, currentRef() || undefined);
   }
   return {
     scope,
