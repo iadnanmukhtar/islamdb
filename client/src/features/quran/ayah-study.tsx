@@ -1,7 +1,7 @@
-import { verseTokens } from "../../../../shared/dictionary-verse";
+import { dictionaryVerseBody, verseTokens } from "../../../../shared/dictionary-verse";
 import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
-import { createResource, createSignal, For, Show, Suspense } from "solid-js";
+import { createMemo, createResource, createSignal, For, Show, Suspense } from "solid-js";
 import { devicePreferences } from "../settings/preferences";
 import { json, load, type Row } from "../../shared/data";
 import { passageFragments } from "../reader/passage-text";
@@ -72,6 +72,11 @@ export function AyahStudy(p: StudyProps) {
 
 export function StudyEntries(p: StudyProps & { kind: string; label: string }) {
   const {kind, label} = p;
+  // Phrase offsets count Quran words, excluding opening text and standalone pause signs.
+  const phraseWords = createMemo(() => kind === "phrases"
+    ? verseTokens(p.refNum, dictionaryVerseBody(p.refNum, p.arabic?.trim() || ""))
+        .filter(token => /\p{Letter}/u.test(token))
+    : []);
   const [offset, setOffset] = createSignal(0);
   const [data, { refetch }] = createResource(
     () =>
@@ -112,7 +117,7 @@ export function StudyEntries(p: StudyProps & { kind: string; label: string }) {
                   return (
                     <article class="quran-related-phrase">
                       <div class="quran-related-phrase-text" dir="rtl" lang="ar">
-                        {verseTokens(p.refNum, p.arabic?.trim() || "").filter(t => t.trim()).slice(r.word_from - 1, r.word_to).join(" ") || `Words ${r.word_from}–${r.word_to}`}
+                        {phraseWords().slice(r.word_from - 1, r.word_to).join(" ") || `Words ${r.word_from}–${r.word_to}`}
                       </div>
                       <footer>Repeated {quantity(r.occurrence_count, "time")} in {quantity(r.ayah_count, "ayah", "ayat")} across {quantity(r.surah_count, "surah")}.</footer>
                       <details class="quran-related-matches">

@@ -95,8 +95,9 @@ export function SearchModal(p: {
     return query() && (/^[\p{L}\p{M}]+$/u.test(q) || isIlYasin(dictionaryKey(q))) ? q : false;
   };
   const [dictionary] = createResource(dictionaryTerm, async q => {
-    return (await dictionarySearch(q)).items.map(match => ({ label: match.headword, url: match.path || dictionaryPath(match.word),
-      lang: "ar", type: "Dictionary", metadata_en: ["Quran Dictionary", match.part, match.gloss].filter(Boolean).join(" · ") }));
+    const { items, dictionaryName } = await dictionarySearch(q);
+    return items.map(match => ({ label: match.headword, url: match.path || dictionaryPath(match.word),
+      lang: "ar", type: "Dictionary", metadata_en: [dictionaryName, match.part, match.gloss].filter(Boolean).join(" · ") }));
   });
   const items = createMemo(() => {
     if (!query()) return [];

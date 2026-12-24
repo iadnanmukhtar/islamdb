@@ -1,3 +1,4 @@
+import { readingNameKey } from "../../../shared/reading-catalog.js";
 import { editQiraat, saveQiraat } from "../quran/qiraat.js";
 import { editPassages, savePassages, savePassageFields } from "../quran/passageEditing.js";
 import { lookupDictionaryWord } from "../quran/dictionary.js";
@@ -25,6 +26,7 @@ import { bookIntro, sharhJoin } from "../search/sources.js";
 const bilingual = (...fields: string[]) =>
   fields.flatMap((field) => [field + "_en", field]);
 const specs = {
+  reading: { table: "quran_reading_names", fields: ["name_en", "arabic"] },
   book: {
     table: "books",
     fields: bilingual(
@@ -206,10 +208,13 @@ const route = "/:kind/:id";
 function target(kind: string, id: string) {
   if (
     !Object.hasOwn(specs, kind) ||
-    (!(kind === "book" && id === "0") && !/^[1-9]\d{0,19}$/.test(id))
+    (kind === "reading" ? !readingNameKey.test(id) : !(kind === "book" && id === "0") && !/^[1-9]\d{0,19}$/.test(id))
   )
     throw new HttpError(400, "Unknown content record");
   const { table, fields } = specs[kind as keyof typeof specs];
+  if (kind === "reading") return {
+    table, fields, select: "SELECT name_en,arabic FROM quran_reading_names WHERE name_key=?",
+  };
   const explanation = kind === "sharh" || kind === "headingSharh";
   const item = table === "hadiths";
   const joins = explanation
@@ -225,14 +230,14 @@ function target(kind: string, id: string) {
       : kind === "item"
         ? " AND b.type IN ('hadith','sirah','history')"
         : "";
-  const select = `SELECT ${fields.map((f) => "s." + f).join(",")},${owner} ownerId${kind === "commentary" ? ", b.type AS commentaryType" : ""}
+  const select = `SELECT ${fields.map((f) => "s." + f).join(",")},${owner} ownerId${kind === "book" ? ", s.type AS catalogType" : ""}${kind === "commentary" ? ", b.type AS commentaryType" : ""}
     FROM ${table} s ${joins} WHERE s.id=?${condition}`;
   return { table, fields, select };
 }
 contentEditing.get(route, async (req, res) => {
   const { kind, id } = req.params;
   const { select } = target(kind, id);
-  const { ownerId, commentaryType, ...fields } = required((await rows(select, [id]))[0]);
+  const { ownerId, catalogType, commentaryType, ...fields } = required((await rows(select, [id]))[0]);
   if (commentaryType === "tafsir") {
     delete fields.footnotes;
     delete fields.footnotes_en;
@@ -266,7 +271,7 @@ contentEditing.patch(route, async (req, res) => {
   const { editScope } = await import("../search/editScope.js");
   await prepareEditIndex();
   const candidate = bodyOnly(kind, changes.map(c => c.field));
-  const scope = candidate ? emptyEditScope() : await editScope(kind, id);
+  const scope = candidate || kind === "reading" ? emptyEditScope() : await editScope(kind, id);
   let scoped = candidate;
   let stableNavigation = false;
   const conn = await pool.getConnection();
@@ -287,6 +292,16 @@ contentEditing.patch(route, async (req, res) => {
       for (const change of changes) {
         if (["body", "body_ar_alt", "body_indopak", "body_warsh"].includes(change.field))
           change.value = verseScriptBody(change.value, change.field);
+      }
+    }
+    if (kind === "reading" || (kind === "book" && ["mushaf", "dictionary"].includes(record.catalogType))) {
+      for (const change of changes) {
+        if (!["name", "name_en", "arabic"].includes(change.field)) continue;
+        change.value = change.value.trim();
+        if (!change.value || change.value.length > 160 || /[\r\n]/.test(change.value))
+          throw new HttpError(400, "Use a single name of up to 160 characters.");
+        if (change.field !== "name_en" && !/[ً-ْ]/u.test(change.value))
+          throw new HttpError(400, "Include tashkil in the Arabic name.");
       }
     }
     const writes = changes.filter((c) => record[c.field] !== c.value);
@@ -359,17 +374,17 @@ contentEditing.patch(route, async (req, res) => {
       if (kind === "sharh" || kind === "headingSharh")
         assignments.push("content_updated_at=CURRENT_TIMESTAMP");
       await conn.execute(
-        `UPDATE ${table} SET ${assignments.join(",")} WHERE id=?`,
+        `UPDATE ${table} SET ${assignments.join(",")} WHERE ${kind === "reading" ? "name_key" : "id"}=?`,
         [...values, id],
       );
-      await conn.execute(
+      if (kind !== "reading") await conn.execute(
         `UPDATE books SET content_lastmod=${nextBookRevision} WHERE id=?`,
         [record.ownerId],
       );
       job = await queueEditIndex(conn, scope, {
         kind, id, structural: false, bodyOnly: scoped,
         stableNavigation,
-        reloadCatalog: kind === "book", refreshSubdivisions: quranHeading, reloadSurahs: quranHeading,
+        reloadCatalog: kind === "book" || kind === "reading", refreshSubdivisions: quranHeading, reloadSurahs: quranHeading,
       });
     }
     await conn.commit();

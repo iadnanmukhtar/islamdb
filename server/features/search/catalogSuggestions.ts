@@ -18,7 +18,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v7";
+export const catalogResponseVersion = "catalog-references-v8";
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];
@@ -65,7 +65,7 @@ export function mushafSuggestions(query: string, lang: Lang): Suggestion[] {
   if (key.length < 2 || key === "عن" || key === "an") return [];
   const tokens = autocompleteSearchTokens(query, lang).map(token => lookupKey(token, lang));
   return mushafBooks.catalog().flatMap(book => {
-    const extra = book.reading === "hafs" ? " " + (lang === "ar" ? mushafBooks.names()["audio-1"] : "Hafs an Asim") : "";
+    const extra = mushafBooks.searchNames(book.reading)?.[lang] ?? "";
     const title = lang === "ar" ? book.name : book.name_en + " " + book.alias;
     const words = title + extra;
     if (key.length === 2 && !autocompleteSearchTokens(words, lang).some(word => lookupKey(word, lang).startsWith(key))) return [];
@@ -85,11 +85,12 @@ async function divisionSuggestions(kind: string, num: number): Promise<Suggestio
 	const manzil = kind === "manzil";
 	if (num > (manzil ? 7 : 30)) return [];
 	const rows = await (manzil ? divisions.manzilRows() : divisions.juzRows());
-	const start = rows.find(row => Number(row.num) === num)?.start;
+	const division = rows.find(row => Number(row.num) === num);
+	const start = division?.start;
 	if (!start) return [];
 	const type = manzil ? "Manzil" : "Juz";
 	const ref = "quran:" + start;
-	return [{type, label: type + " " + num, ref, url: "/" + ref, is_quran: true}];
+	return [{type, label: manzil ? division.title_en : type + " " + num, ref, url: "/" + ref, is_quran: true}];
 }
 
 export async function withQuranMushafPages(suggestions: Suggestion[]) {

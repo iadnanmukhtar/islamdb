@@ -33,21 +33,9 @@
   direction: ltr;
 }
 .reading-picker:popover-open { display: flex; flex-direction: column; }
-.reading-filter { position: relative; margin: 0 0 .375rem; display: block; }
-.reading-filter i { position: absolute; left: .75rem; top: 50%; transform: translateY(-50%); pointer-events: none; }
-.reading-filter input {
-  width: 100%;
-  font: inherit;
-  font-size: 1rem;
-  background: inherit;
-  color: inherit;
-  padding: .55rem .6rem .55rem 2.25rem;
-  border: 1px solid var(--bs-border-color);
-  border-radius: .5rem;
-  outline-color: var(--bs-link-color);
-}
+.reading-filter { flex-shrink: 0; margin-bottom: .375rem; }
 .reading-results { overflow: auto; overscroll-behavior: contain; }
-.reading-results button, .reading-teacher {
+.reading-results :is(.reading-region,.reading-standard,[data-narrator]), .reading-teacher {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -60,21 +48,22 @@
   padding: .5rem .65rem;
   border-radius: .4rem;
 }
-.reading-results button { cursor: pointer; }
-.reading-results button.reading-standard { margin-bottom: .375rem; font-weight: 600; }
-.reading-results button[data-narrator] {
+.reading-results :is(.reading-region,.reading-standard,[data-narrator]) { cursor: pointer; }
+.reading-results .reading-standard { margin-bottom: .375rem; font-weight: 600; }
+.reading-results [data-narrator] {
   margin-inline: 16px;
   width: calc(100% - 32px);
 }
-.reading-results button:is(:hover,[aria-pressed=true]) { background: var(--bs-primary-bg-subtle); color: var(--bs-link-color); }
-.reading-results button.reading-region {
+.reading-results :is(.reading-region,.reading-standard,[data-narrator]):is(:hover,[aria-pressed=true]) { background: var(--bs-primary-bg-subtle); color: var(--bs-link-color); }
+.reading-results .reading-region {
   font-weight: 600;
   color: var(--bs-link-color);
   border-bottom: 1px solid var(--bs-border-color);
   border-radius: 0;
   margin-bottom: .2rem;
 }
-.reading-region i { margin-left: auto; font-size: .8em; }
+.reading-region > i { margin-left: auto; font-size: .8em; }
 .reading-teacher { font-weight: 600; padding-block: .3rem; background: var(--bs-tertiary-bg); }
-.reading-results [lang=ar] { font: 1.3rem/1.4 Arial, sans-serif; }
+.reading-results [lang=ar] { font: 1.3rem/1.4 Kitab, serif; }
 .reading-results small { margin-right: auto; background: var(--bs-tertiary-bg); padding: .1rem .25rem; border-radius: .25rem; font-size: .7rem; }
+.reading-results :is(.reading-region,.reading-standard,[data-narrator],.reading-teacher):has(.inline-source-editing) { padding-top: 1.55rem; }

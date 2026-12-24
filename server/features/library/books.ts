@@ -72,7 +72,7 @@ export function canonicalBookPath(path: string): string {
 }
 export async function refreshBookCatalog() {
   const [books] = await pool.execute<(AliasBook & RowDataPacket)[]>("SELECT * FROM books ORDER BY ordinal,id");
-  await mushafBooks.refresh();
+  await mushafBooks.refresh(books);
   renamedBooks = books.filter(b => bookAliases.history(b).length);
   runtime.books = books;
   runtime.commentaries = books.filter(
@@ -88,10 +88,11 @@ export async function refreshBookCatalog() {
   }
   nonQuranBooks = new Map();
   for (const book of books) {
-    if (["quran", "trans", "tafsir"].includes(book.type)) continue;
+    if (["quran", "trans", "tafsir", "mushaf", "dictionary"].includes(book.type)) continue;
     const destination = bookPath(book.type, book.alias);
     for (const alias of [book.alias, ...bookAliases.history(book)]) nonQuranBooks.set(alias, destination);
   }
+  paths.set("quran-dictionary", "/quran/dictionary");
   shortBooks = paths;
   delete runtime.tafsirCarouselBooks;
   await booksModule.refreshUnifiedCatalog();

@@ -6,7 +6,7 @@ import { headingFields } from "../reader/fields.js";
 
 // Children can share an ordinal with their parent. IDs do not encode reader order.
 export const quranHeadingOrder = "t.h1,t.h2,t.level,t.h3,t.ordinal,t.id";
-export const passageResponseVersion = "quran-passage-ranges-v1";
+export const passageResponseVersion = "quran-passage-ranges-v2";
 
 export function passageHeading(row: RowDataPacket): PassageHeading {
   return {

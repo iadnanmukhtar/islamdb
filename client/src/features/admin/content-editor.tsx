@@ -1,3 +1,4 @@
+import { readingNameKey } from "../../../../shared/reading-catalog";
 import { editNotice, savedNotice } from "./save-notices";
 import { validDictionaryEditId } from "../../../../shared/dictionary-key";
 import { Portal } from "solid-js/web";
@@ -23,6 +24,7 @@ export type Kind =
   | "heading"
   | "item"
   | "ayah"
+  | "reading"
   | "qiraat"
   | "dictionary"
   | "virtual"
@@ -35,6 +37,7 @@ const titles: Record<Kind, string> = {
   heading: "heading",
   item: "passage",
   ayah: "ayah",
+  reading: "reading name",
   qiraat: "Qira’at note",
   dictionary: "dictionary entry",
   virtual: "collection note",
@@ -109,7 +112,7 @@ export function editorEnabled(kind: Kind, id: unknown) {
     typeof window !== "undefined" &&
     signedInUser()?.admin === true &&
     accountEditMode() &&
-    (kind === "dictionary" ? validDictionaryEditId(String(id)) : kind === "qiraat"
+    (kind === "reading" ? readingNameKey.test(String(id)) : kind === "dictionary" ? validDictionaryEditId(String(id)) : kind === "qiraat"
       ? /^(?:page|[1-9]\d*:[1-9]\d*):[1-9]\d*$/.test(String(id))
       : (kind === "book" && String(id) === "0") || /^[1-9]\d*$/.test(String(id)))
   );

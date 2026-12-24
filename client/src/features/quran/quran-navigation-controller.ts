@@ -150,7 +150,7 @@ export function attachQuranNavigation(rail: HTMLElement) {
         const [s, a] = row.ref.split(':').map(Number);
         return s < chapter || s === chapter && a <= ayah;
       }).sort((a, b) => b.num - a.num)[0];
-      content.append(column('Search ' + label, rows.map(row => link(label + ' ' + row.num, href(row.target || row.ref), tab === 'juz' && currentJuz ? row.num === currentJuz : row === activeSubdivision, row.title))));
+      content.append(column('Search ' + label, rows.map(row => link(row.title_en || label + ' ' + row.num, href(row.target || row.ref), tab === 'juz' && currentJuz ? row.num === currentJuz : row === activeSubdivision, row.title))));
     } else {
       content.append(pageColumn(data));
     }

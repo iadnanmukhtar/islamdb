@@ -9,6 +9,7 @@ import {
 } from "solid-js";
 import { HelpPage } from "../../features/help/help-page";
 import { loadDrawerNavigation } from "../../features/quran/quran-navigation-data";
+import { useReadingCatalog } from "../../features/quran/reading-catalog";
 import { riwayat } from "../../../../shared/riwayat";
 import type rows from "../../features/help/riwayah-index.json";
 import "../../features/help/riwayat.css";
@@ -32,12 +33,13 @@ const searchable = (word: string) => {
     .replace(/ءا/g, "ا");
   return [plain(word), plain(expanded)];
 };
-const label = (id: string) => {
-  const entry = readings.find((r) => r[1] === id)!;
-  return entry[2] === "al-Dūrī" ? entry[2] + " ʿan " + entry[3] : entry[2];
-};
-
 export default function RiwayatGuide() {
+  const catalog = useReadingCatalog();
+  const label = (id: string) => {
+    const entry = readings.find(r => r[1] === id)!;
+    const row = catalog()?.transmissions[entry[0]];
+    return (id.startsWith("duri-") ? row?.name : row?.narrator) ?? entry[2];
+  };
   const [index, setIndex] = createSignal<typeof rows>([]);
   onMount(async () => {
     const data = await import("../../features/help/riwayah-index.json");

@@ -899,7 +899,7 @@ function buildProgressGeometry(lineRows: Row[], wordRows: Row[]) {
 function surahMetadata(surahNumber: number | null) {
   const surah = (runtime.surahs || []).find(value => Number(value.num) === Number(surahNumber));
   return {
-    name: surah && (surah.name_en || surah.name_ar) || `Surah ${surahNumber}`,
+    name: surah?.name_en || surah?.name_ar || "",
     aliases: surah
       ? [...surah.aliases, surah.name_ar].filter(Boolean).map(value => value.toString())
       : []

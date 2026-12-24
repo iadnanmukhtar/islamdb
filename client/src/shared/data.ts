@@ -256,7 +256,9 @@ function missingVirtualSource(data?: Row) {
 }
 // Revalidate just the older responses that predate book-aware navigation.
 function missingBookNavigation(path: string, data?: Row) {
-  if (path === "/reader/quran/contents") return !Array.isArray(data?.introductions);
+  if (path === "/reader/quran/contents") return !Array.isArray(data?.introductions) ||
+    !data?.manzil?.length || data.manzil.some((row: Row) => !row.editingId);
+  if (path.startsWith("/reader/quran/drawer")) return data?.manzil?.some((row: Row) => !row.title_en);
   if (data?.canonicalHref?.includes("/introduction#article-")) return true;
   if (!data?.book) return false;
   if (data.book.alias === standaloneHistoryAlias && data.item && !data.readingPage?.passageHref) return true;

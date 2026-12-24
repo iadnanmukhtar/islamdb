@@ -4,15 +4,19 @@
   color: var(--bs-body-color);
   font: 1.2rem/1.75 Kitab, serif;
 }
-.ayah-qiraat button.btn {
-  font: inherit;
-  border-color: var(--line);
-  padding: .1rem .7rem;
+.qiraat-source > .ayah-qiraat { margin-block: 0; }
+.ayah-qiraat button[aria-pressed] {
+  flex: 0 1 auto;
+  min-height: 2.875rem;
+  font: 1.375rem/1.5 Kitab, serif;
+  padding: .25rem .6rem;
+  border-radius: .5rem;
 }
-.ayah-qiraat button[aria-pressed="true"] {
-  color: var(--bs-link-color, #234d89);
-  background: color-mix(in srgb, currentColor 12%, transparent);
-  border-color: transparent;
+
+.ayah-qiraat button[aria-pressed="false"]:hover {
+  color: var(--bs-body-color);
+  background: var(--bs-secondary-bg);
+  border-color: var(--bs-border-color);
 }
 
 /* Keep inline edit controls clear of word buttons. */
@@ -24,4 +28,20 @@
 }
 .mushaf-qiraat .ui-dialog-heading {
   z-index: 3;
+}
+.qiraat-excerpt, .qiraat-original {
+  border-top: 1px solid var(--line);
+  padding-block-start: .55rem;
+  margin-block-start: .7rem;
+  text-align: start;
+  font: 1.2rem/1.75 Kitab, serif;
+  overflow-wrap: anywhere;
+}
+.qiraat-excerpt small, .qiraat-original > a {
+  font-size: .94rem;
+  color: var(--bs-link-color);
+}
+.qiraat-original summary, .qiraat-excerpt summary {
+  font-size: 1rem;
+  font-weight: 600;
 }

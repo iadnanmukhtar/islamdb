@@ -26,7 +26,7 @@ export const sourceSections = [
       },
       {
         id: "word-meanings", title: "Word meanings and grammar",
-        description: `The ${source("corpus")} provides word meanings and grammar for [Quran Study](/quran/1/1) and the [Quran Dictionary](/quran/dictionary). Contextual meanings come from ${source("eQuran")} and Arabic definitions from ${source("surahQuran")}.`,
+        description: `The ${source("corpus")} provides word meanings and grammar for [Quran Study](/quran/1/1) and the [Quran Dictionary](/quran/dictionary). Contextual meanings come from ${source("eQuran")} and Arabic definitions from ${source("surahQuran")}. The Grammar tab uses [The Quranic Treebank](https://github.com/NoorBayan/Quranic) by NoorBayan via ${source("quranpedia")}.`,
       },
       {
         id: "surahs", title: "Surah introductions and related ayat",

@@ -76,7 +76,7 @@
   max-width: 70%;
   opacity: 0.62;
 }
-.quran-mushaf-sheet :where(.quran-mushaf-word) { color: inherit; }
+:where(.quran-mushaf-sheet .quran-mushaf-word) { color: inherit; }
 .quran-mushaf-sheet .quran-mushaf-word {
   font: inherit;
   line-height: inherit;
@@ -88,7 +88,7 @@
 .quran-mushaf-sheet .quran-mushaf-word.quran-study-selected {
   background: var(--bs-tertiary-bg);
 }
-.quran-mushaf-sheet .ayah-marker-caret {
+.quran-mushaf-sheet .ayah-marker > .ayah-marker-caret {
   position: absolute;
   inset-inline-end: 0;
   bottom: -0.6em;

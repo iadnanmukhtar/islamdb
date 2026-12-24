@@ -30,6 +30,8 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
     const [resource, first, start, end] = String(identity[1]).split("/").filter(Boolean);
     if (resource === "mushaf-qiraat") return ["qiraat:page:" + Number(first)];
     if (resource === "qiraat") {
+      tags.add("quran:reading-names");
+      for (const page of (data as {pages?: number[]})?.pages ?? []) tags.add("qiraat:page:" + page);
       for (let ayah = Number(start); ayah >= 1 && ayah <= Number(end) && ayah <= 286; ayah++)
         tags.add("qiraat:" + Number(first) + ":" + ayah);
       return [...tags];
@@ -42,6 +44,8 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
   if (kind === "tafsir-ranges" || kind === "tafsir-drawer") tags.add("reader:tafsir-coverage");
   const search = usesSearchIndex(kind);
   if (search) tags.add(searchIndexTag);
+  if (kind === "suggestions" || kind === "book-catalog" && identity[1] === "mushaf")
+    tags.add("quran:reading-names");
   if (["latest-articles", "article-list", "blog-archive", "publication-feed", "sitemap", "search-control"].includes(kind) || search) tags.add("community:articles");
   if (["sitemap", "book", "catalog-rows", "publication-feed", "similar-hadith", "search-control"].includes(kind) || search) tags.add("reader:content-edit");
   if (kind === "script-surah" || kind === "edition-text") tags.add("quran:scripts");
@@ -103,6 +107,7 @@ export function readerResponseTags(path: string, data: unknown) {
   if (name.startsWith("/reader/quran/drawer/")) return readerBodyTags(data, ["tafsir-drawer"]);
   if (/^\/reader\/sharh\/[^/]+\/outline$/.test(name)) return readerBodyTags(data, ["sharh-outline"]);
   if (["/search", "/reader/autocomplete", "/search/suggestions"].includes(name)) return readerBodyTags(data, ["search"]);
+  if (name === "/reader/quran/reading-names" || name === "/catalog/mushaf") return ["quran:reading-names"];
   if (name === "/library/articles") return readerBodyTags(data, ["latest-articles"]);
   if (name === "/blog/archive/cards") return readerBodyTags(data, ["blog-archive"]);
   if (name === "/pages/books") return readerBodyTags(data, ["catalog-rows"]);

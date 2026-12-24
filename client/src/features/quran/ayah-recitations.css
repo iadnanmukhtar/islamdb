@@ -16,7 +16,8 @@
 .recitation { padding-block: .32rem; border-top: 1px solid var(--line); }
 .recitation-toggle { flex: 1; flex-wrap: wrap; text-align: start; background: none; border: 0; color: inherit; padding: .25rem 0; }
 .recitation-toggle small { color: var(--bs-link-color); padding: .1rem .5rem; background: var(--bs-secondary-bg); border-radius: 1rem; }
-.recitation-toggle span { margin-left:auto; }
+.recitation-toggle > span { margin-left:auto; }
+.recitation-toggle:has(.inline-source-editing) { padding-top: 1.55rem; }
 .recitation-toggle [lang=ar] { font: 1.2rem/1.5 Kitab,serif; }
 .recitation-heading {
   display: grid;
@@ -63,21 +64,15 @@
 .recitation-rule { padding: .4rem .65rem; }
 .recitation-rule[data-selected] { box-shadow: inset 3px 0 var(--bs-primary); }
 .recitation-rule + .recitation-rule { border-top: 1px solid var(--line); }
-.recitation img { display: block; max-width: 100%; margin: .6rem auto; background: white; }
-.recitation summary, .ayah-recitations > a { color: var(--bs-link-color); font-size: .8rem; margin-top: .5rem; }
-@container (min-width: 32rem) {
-  .recitation-rule .riwayah-lines { grid-template-columns: 1fr 1fr; align-items: center; }
-  .recitation-rule .riwayah-lines [lang=ar] { grid-column: 2; }
-  .recitation-rule .riwayah-lines [lang=en] { grid-column: 1; }
-  .recitation-rule .riwayah-lines { grid-auto-flow: dense; }
-}
-
-.recitation-rule { scroll-margin-block: 6rem; }
+/* The script can be sliced horizontally through a single line of text. */
+.recitation > img { display: block; max-width: 100%; margin: 0 auto; background: white; }
+.recitation > img:first-of-type { margin-top: .6rem; }
+.recitation > img:last-of-type { margin-bottom: .6rem; }
 .recitation-heading .btn .bi { --body-icon-surface-ink: currentColor; margin: 0; }
 .recitation-toggle { position: relative; padding-inline-end: 1.4rem; min-width: 0; }
 .recitation-toggle > .bi { position: absolute; inset-inline-end: 0; }
 .recitation-toggle small { text-transform: none; letter-spacing: normal; }
 @container (max-width: 27rem) {
   .recitation-toggle { gap: .2rem .6rem; }
-  .recitation-toggle span { width: 100%; text-align: right; }
+  .recitation-toggle > span { width: 100%; text-align: right; }
 }

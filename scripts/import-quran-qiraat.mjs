@@ -6,6 +6,7 @@ import mysql from "mysql2/promise";
 import { connection } from "./config.ts";
 import { setTimeout as wait } from "node:timers/promises";
 import { load } from "cheerio";
+import { correctRules, storeRules } from "./qiraat-corrections.mjs";
 
 const verses = {};
 const clean = (node) => node.text().replace(/\s+/g, " ").trim();
@@ -79,7 +80,7 @@ async function scrape(input) {
 }
 
 assert.equal(Object.keys(verses).length, 6236);
-let words = 0;
+
 for (const [ref, entries] of Object.entries(verses)) {
   assert(Array.isArray(entries), ref);
   entries.sort((a, b) => a.position - b.position);
@@ -91,16 +92,17 @@ for (const [ref, entries] of Object.entries(verses)) {
       assert(label && lines.length && lines.every(line => typeof line === "string" && line.trim()), ref);
     }
     previous = entry.position;
-    words++;
   }
 }
-assert(words > 0);
 const db = await mysql.createConnection({ ...connection, charset: "utf8mb4" });
 try {
   const [canonical] = await db.query(
     "SELECT num FROM hadiths WHERE bookId=0 AND numInChapter>0 ORDER BY h1,numInChapter",
   );
   assert.deepEqual(new Set(canonical.map(row => row.num)), new Set(Object.keys(verses)));
+  console.log(await correctRules(db, verses));
+  const words = Object.values(verses).reduce((count, items) => count + items.length, 0);
+  assert(words > 0);
   const records = canonical.map(({ num }) => [...num.split(":").map(Number), JSON.stringify(verses[num])]);
   await db.query(`CREATE TABLE IF NOT EXISTS quran_qiraat_rules (
     surah TINYINT UNSIGNED NOT NULL,
@@ -111,12 +113,7 @@ try {
 
   // Include empty arrays so a verse without variants differs from a missing import.
   await db.beginTransaction();
-  for (let i = 0; i < records.length; i += 200) {
-    await db.query(
-      "INSERT INTO quran_qiraat_rules (surah,ayah,readings) VALUES ? AS incoming ON DUPLICATE KEY UPDATE readings=incoming.readings",
-      [records.slice(i, i + 200)],
-    );
-  }
+  await storeRules(db, records);
   const [saved] = await db.query("SELECT surah, ayah, readings FROM quran_qiraat_rules");
   assert.equal(saved.length, records.length);
   for (const { surah, ayah, readings } of saved) {

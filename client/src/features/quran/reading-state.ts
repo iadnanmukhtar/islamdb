@@ -1,3 +1,4 @@
+import { useReadingCatalog } from "./reading-catalog";
 import { createMemo, createSignal } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { riwayat, scriptsFor } from "../../../../shared/riwayat";
@@ -64,7 +65,10 @@ export function useReadingState() {
   });
   const field = () => state().field;
   const reading = () => state().reading;
-  const readingName = () => reading()[2] + " ʿan " + reading()[3];
+  const catalog = useReadingCatalog();
+  const transmission = () => catalog()?.transmissions[reading()[0]];
+  const narratorName = () => transmission()?.narrator ?? reading()[2];
+  const readingName = () => transmission()?.name ?? narratorName();
   const edition = () => editionOf(field());
-  return { review, field, reading, readingName, edition };
+  return { review, field, reading, readingName, narratorName, edition };
 }

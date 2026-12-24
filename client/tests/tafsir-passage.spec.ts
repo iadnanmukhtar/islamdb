@@ -39,6 +39,7 @@ test.describe("touch Tafsir", () => {
     const ayat = passage.locator(".tafsir-source-ayah");
     await expect(ayat.filter({ has: page.locator(".quran-corpus-word") })).toHaveCount(8);
     await expect(ayat.locator(".tafsir-ayah-ending")).toHaveCount(8);
+    await expect(ayat.locator("bdi")).toHaveCount(0);
     const selected = ayat.filter({ has: page.locator("a[aria-current]") });
     await expect(selected.locator("a[aria-current]")).toHaveAttribute("href", "/quran:77:11");
     const word = selected.locator('[data-dictionary-word="وإذا"]');
@@ -102,7 +103,7 @@ for (const width of [390, 1440]) {
       const path = "/quran/tafsir/" + work + "/quran:1:1";
       await page.goto(path);
       const passage = page.locator(`.tafsir-passage[data-passage-url="${path}"]`);
-      await expect(passage.locator(".tafsir-source-ayah > a:first-child")).toHaveAttribute(
+      await expect(passage.locator(".tafsir-source-ayah > a.tafsir-ayah-ending")).toHaveAttribute(
         "href",
         "/quran:1:1",
       );
@@ -173,7 +174,7 @@ test("empty commentary keeps the verse, reading context and work navigation", as
     page.getByText("No tafsir text is available for this passage."),
   ).toBeVisible();
   await expect(
-    page.locator(".tafsir-source-ayah > a:first-child").first(),
+    page.locator(".tafsir-source-ayah > a.tafsir-ayah-ending").first(),
   ).toHaveAttribute("href", "/quran:1:1");
   await expect(page.locator(".commentary-book-switcher summary")).toBeVisible();
 });

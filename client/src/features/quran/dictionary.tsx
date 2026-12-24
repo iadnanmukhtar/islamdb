@@ -11,6 +11,7 @@ import {
   quranHeading,
 } from "../../../../shared/dictionary-commentary";
 import { BookPage } from "../reader/book-page";
+import { useReadingCatalog } from "./reading-catalog";
 import { InlineText } from "../admin/inline-text";
 import { readerResource } from "../admin/reader-refresh";
 import { dictionaryEditField, dictionaryEditId } from "../../../../shared/dictionary-key";
@@ -61,7 +62,13 @@ function returnsToReader(event: MouseEvent) {
   return link && !link.target && link.origin === location.origin && link.pathname === location.pathname;
 }
 
+function useDictionaryTitle() {
+  const catalog = useReadingCatalog();
+  return () => catalog()?.dictionary.name_en ?? "";
+}
+
 export function DictionaryPage() {
+  const dictionaryTitle = useDictionaryTitle();
   const loc = useLocation();
   const word = () => decodeURIComponent(loc.pathname.split("/")[3] || "");
   const [term, setTerm] = createSignal("");
@@ -113,12 +120,12 @@ export function DictionaryPage() {
     return canonical + loc.search + loc.hash;
   };
   const pageTitle = () => {
-    if (!word()) return "Quran Dictionary";
+    if (!word()) return dictionaryTitle();
     const row = entry.loading || entry.error ? undefined : entry()?.row;
     const label = [row?.headword || word(), row?.gloss?.trim()]
       .filter(Boolean)
       .join(" — ");
-    return label + " | Quran Dictionary · " + siteBrand(loc.pathname).name;
+    return label + " | " + dictionaryTitle() + " · " + siteBrand(loc.pathname).name;
   };
   const railEntry = () =>
     !filtering() && !entry.loading && !entry.error && entry();
@@ -160,7 +167,7 @@ export function DictionaryPage() {
         }}
       </Show>
       <h1 class="ux-page-title">
-        <a href={readerHref("/quran/dictionary")}>Quran Dictionary</a>
+        <a href={readerHref("/quran/dictionary")}>{dictionaryTitle()}</a>
       </h1>
       <Show
         when={word()}
@@ -261,7 +268,7 @@ export function DictionaryPage() {
                 class="hadith-rail-book book-heading-kicker"
                 href={readerHref("/quran/dictionary")}
               >
-                Quran Dictionary
+                {dictionaryTitle()}
               </a>
               <Search />
             </>
@@ -309,6 +316,7 @@ function DictionaryLinks(p: { data: DictionaryEntry }) {
 }
 
 export function DictionaryModal(p: { path: string; close: () => void }) {
+  const dictionaryTitle = useDictionaryTitle();
   const [selection, select] = createSignal("");
   const entry = createDictionaryEntry(() => selection() || p.path);
   const titleId = createUniqueId();
@@ -334,7 +342,7 @@ export function DictionaryModal(p: { path: string; close: () => void }) {
         onClose={p.close}
       >
         <header class="ui-dialog-heading">
-          <h2 id={titleId}>Quran Dictionary</h2>
+          <h2 id={titleId}>{dictionaryTitle()}</h2>
           <DialogPageControls
             label="Dictionary controls"
             href={readerHref(canonicalPath())}

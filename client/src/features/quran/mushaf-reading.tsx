@@ -1,8 +1,10 @@
 import "./mushaf-reading.css";
-import { regions, standard } from "../../../../shared/reading-regions";
-import { json } from "../../shared/data";
-import { createResource, batch, createSignal, createMemo, createEffect, createUniqueId, onCleanup, Show, For } from "solid-js";
+import { ReadingLabel, useReadingCatalog } from "./reading-catalog";
+import { editorEnabled } from "../admin/content-editor";
+import { Dynamic } from "solid-js/web";
+import { batch, createSignal, createMemo, createEffect, createUniqueId, onCleanup, Show, For } from "solid-js";
 import { riwayat, type Riwayah } from "../../../../shared/riwayat";
+import { FilterSearch } from "../../shared/filter-search";
 import { browserStorage } from "../../shared/browser-storage";
 import { preferred, rememberPair } from "./mushaf-preference";
 import { chooseScript } from "../settings/reader-settings";
@@ -13,7 +15,7 @@ export { canonicalizeMushafScript, mushafSearch } from "./reading-state";
 
 export function useReaderScript() {
   const audio = useQuranAudio();
-  const { review, field, reading, readingName, edition } = useReadingState();
+  const { review, field, reading, readingName, narratorName, edition } = useReadingState();
   function change(id: Riwayah, value: string) {
     if (id !== reading()[1]) audio.stop();
     if (reading()[1] === "hafs" && id !== "hafs")
@@ -44,45 +46,34 @@ export function useReaderScript() {
     const indo = id === "hafs" && browserStorage("localStorage")?.getItem("mushaf-hafs-script") === "body_indopak";
     change(id, indo ? "body_indopak" : "body");
   }
-  return { review, field, edition, reading, readingName, select, switchReading };
+  return { review, field, edition, reading, readingName, narratorName, select, switchReading };
 }
 
 function filterKey(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/[\p{M}ʿʾ’'\sـ-]/gu, "");
 }
 
-let nameRequest: Promise<Record<string, string>> | undefined;
-function loadReadingNames() {
-  return nameRequest ??= json("/reader/quran/reading-names").catch(error => {
-    nameRequest = undefined;
-    throw error;
-  });
-}
-
 export function MushafReading() {
-  const { reading, switchReading } = useReaderScript();
+  const { reading, narratorName, switchReading } = useReaderScript();
+  const control = () => editorEnabled("reading", "narrator-hafs") ? "div" : "button";
   const panelId = createUniqueId();
-  let trigger!: HTMLButtonElement, panel!: HTMLDivElement, input!: HTMLInputElement;
+  let trigger!: HTMLButtonElement, panel!: HTMLDivElement;
   const [open, setOpen] = createSignal(false);
   const [query, setQuery] = createSignal("");
   const [expanded, setExpanded] = createSignal("");
   const key = createMemo(() => filterKey(query()));
   const matches = (item: { name: string; arabic: string }) =>
     filterKey(item.name).includes(key()) || filterKey(item.arabic).includes(key());
-  const [names] = createResource(open, () => loadReadingNames());
-  const arabic = (key: string, fallback: string) => names.error ? fallback : names()?.[key] ?? fallback;
-  const standardName = () => arabic("narrator-hafs", standard.arabic);
-  const results = createMemo(() => regions.map(region => ({
+  const catalog = useReadingCatalog();
+  const regions = () => catalog()?.regions ?? [];
+  const standard = () => regions().flatMap(r => r.teachers).flatMap(t => t.readings).find(r => r.id === "hafs");
+  const results = createMemo(() => regions().map(region => ({
     ...region, teachers: region.teachers.map(teacher => ({
-      ...teacher, arabic: arabic("reader-" + teacher.readings[0].id, teacher.arabic),
-      readings: teacher.readings.map(item => ({ ...item, arabic: arabic("narrator-" + item.id, item.arabic) })),
-    })).map(teacher => ({
       ...teacher, readings: matches(region) || matches(teacher)
         ? teacher.readings : teacher.readings.filter(matches),
     })).filter(teacher => teacher.readings.length),
   })).filter(region => region.teachers.length));
-
-  const showStandard = () => matches({ ...standard, arabic: standardName() }) || "standard".includes(key());
+  const showStandard = () => standard() && (matches(standard()!) || "standard".includes(key()));
   function choose(id: Riwayah) {
     panel.hidePopover();
     trigger.focus();
@@ -110,62 +101,61 @@ export function MushafReading() {
     });
   });
   return <div class="mushaf-reading">
-    <button type="button" ref={trigger} aria-label="Mushaf Qiraat" title={reading()[2]}
+    <button type="button" ref={trigger} aria-label="Mushaf Qiraat" title={narratorName()}
       popovertarget={panelId} aria-expanded={open()} data-reading={reading()[1]}
       onClick={() => {
         setQuery("");
-        setExpanded(regions.find(r => r.teachers.some(t => t.readings.some(n => n.id === reading()[1])))!.name);
+        setExpanded(regions().find(r => r.teachers.some(t => t.readings.some(n => n.id === reading()[1])))?.key ?? "");
       }}>
-      {reading()[2]} <i class="bi bi-chevron-down" />
+      {narratorName()} <i class="bi bi-chevron-down" />
     </button>
     <div ref={panel} id={panelId} popover="auto" class="reading-picker" role="dialog"
       aria-label="Choose Qiraat" on:toggle={() => {
         setOpen(panel.matches(":popover-open"));
-        if (open()) input.focus({preventScroll:true});
+        if (open()) panel.querySelector("input")?.focus({preventScroll:true});
       }} onKeyDown={e => e.stopPropagation()}>
-      <label class="reading-filter">
-        <i class="bi bi-funnel" aria-hidden="true" />
-        <input ref={input} type="search" dir="auto" aria-label="Filter Qiraat"
-          placeholder="Filter by region, teacher or narrator" value={query()}
-          onInput={e => setQuery(e.currentTarget.value)} />
-      </label>
+      <FilterSearch class="reading-filter" label="Filter Qiraat"
+        placeholder="Filter by region, teacher or narrator" value={query()} onChange={setQuery} />
       <div class="reading-results">
+        <Show when={open()}>
         <Show when={showStandard()}>
-          <button type="button" class="reading-standard" aria-pressed={reading()[1] === standard.id}
-            onClick={() => choose(standard.id)}>
-            <Show when={reading()[1] === standard.id}>✓ </Show>{standard.name}
+          <Dynamic component={control()} type={control() === "button" ? "button" : undefined} class="reading-standard" aria-pressed={reading()[1] === "hafs"}
+            onClick={(e: MouseEvent) => !(e.target as Element).closest(".inline-source") && choose("hafs")}>
+            <Show when={reading()[1] === "hafs"}>✓ </Show><ReadingLabel english id={standard()!.key} text={standard()!.name}/>
             <small>Standard</small>
-            <span lang="ar" dir="rtl">{standardName()}</span>
-          </button>
+            <span lang="ar" dir="rtl"><ReadingLabel id={standard()!.key} text={standard()!.arabic}/></span>
+          </Dynamic>
         </Show>
         <Show when={!showStandard() && !results().length}><p role="status">No matching Qiraat</p></Show>
         <For each={results()}>{region => {
-          const shown = () => !!key() || expanded() === region.name;
+          const shown = () => !!key() || expanded() === region.key;
           return <>
-            <button type="button" class="reading-region" aria-expanded={shown()}
-              onClick={() => {
-                setExpanded(key() || !shown() ? region.name : "");
+            <Dynamic component={control()} type={control() === "button" ? "button" : undefined} class="reading-region" aria-expanded={shown()}
+              onClick={(e: MouseEvent) => {
+                if ((e.target as Element).closest(".inline-source")) return;
+                setExpanded(key() || !shown() ? region.key : "");
                 setQuery("");
               }}>
-              {region.name} <span lang="ar" dir="rtl">{region.arabic}</span>
+              <ReadingLabel english id={region.key} text={region.name}/> <span lang="ar" dir="rtl"><ReadingLabel id={region.key} text={region.arabic} /></span>
               <i class={'bi bi-chevron-' + (shown() ? 'up' : 'down')} />
-            </button>
+            </Dynamic>
             <Show when={shown()}>
               <For each={region.teachers}>{teacher =>
                 <div role="group" aria-label={teacher.name}>
-                  <div class="reading-teacher">{teacher.name}<span lang="ar" dir="rtl">{teacher.arabic}</span></div>
+                  <div class="reading-teacher"><ReadingLabel id={teacher.key} text={teacher.name} english/><span lang="ar" dir="rtl"><ReadingLabel id={teacher.key} text={teacher.arabic} /></span></div>
                   <For each={teacher.readings}>{item =>
-                    <button type="button" data-narrator={item.id} aria-pressed={reading()[1] === item.id}
-                      onClick={() => choose(item.id)}>
-                      <Show when={reading()[1] === item.id}>✓ </Show>{item.name}
-                      <span lang="ar" dir="rtl">{item.arabic}</span>
-                    </button>
+                    <Dynamic component={control()} type={control() === "button" ? "button" : undefined} data-narrator={item.id} aria-pressed={reading()[1] === item.id}
+                      onClick={(e: MouseEvent) => !(e.target as Element).closest(".inline-source") && choose(item.id)}>
+                      <Show when={reading()[1] === item.id}>✓ </Show><ReadingLabel english id={item.key} text={item.name}/>
+                      <span lang="ar" dir="rtl"><ReadingLabel id={item.key} text={item.arabic} /></span>
+                    </Dynamic>
                   }</For>
                 </div>
               }</For>
             </Show>
           </>;
         }}</For>
+        </Show>
       </div>
     </div>
   </div>;

@@ -11,8 +11,7 @@ const quranDictionary = {
   alias: "quran-dictionary",
   type: "dictionary",
   href: "/quran/dictionary",
-  name_en: "Quran Dictionary",
-  name: "معجم كلمات القرآن الكريم",
+
   author: "Virtual book · Quran",
   language: "en-ar",
   description: "Browse Quranic words alphabetically or search by word, root or English meaning. Explore Arabic definitions, morphology and usage in context, with links to the āyāt.",
@@ -58,7 +57,7 @@ export async function bookCatalog(collection: string) {
         ? groups.list(type, members, { membershipOrder: true })
         : [];
   const books = entries.map((b) => ({
-    id: type === "mushaf" ? undefined : b.id,
+    id: b.id,
     alias: b.alias,
     type,
     name: b.name,
@@ -118,7 +117,7 @@ export async function bookCatalog(collection: string) {
               ]
             : books.map((b) => b.alias);
   return {
-    books: type === "tafsir" ? [...books, quranDictionary] : books,
+    books: type === "tafsir" ? [...books, { ...quranDictionary, ...quranMushafBooks.data()!.dictionary }] : books,
     groups: classifications,
     shelves: [
       {

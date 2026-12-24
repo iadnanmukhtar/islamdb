@@ -95,7 +95,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
         const section = d.sections[chapter]?.find((s: Row) => s.start <= ayah && ayah <= s.end);
         return [{ ...s, href: passageHref(chapter, ayah, section?.section || 1) }];
       });
-      return { n, division, label: (juz ? "Juz " : "Manzil ") + n, title: juz ? division.title : d.surahs.find((s: Row) => Number(s.number) === Number(division.startSurah))?.title,
+      return { n, division, label: juz ? "Juz " + n : division.title_en, title: division.title,
         href: coverage ? links[0]?.href : base + "/" + (juz ? "juz/" : "manzil/") + n, links, passages: [] };
     }).filter((r: Row) => r.links.length);
   });
@@ -163,7 +163,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
           <IntroductionOutline compact base={base} items={intros()} open={isOpen("introduction")} toggle={() => toggle("introduction")} />
           <For each={visible()}>{r => <>
             <tr class="chapter" data-chapter={r.n}>
-              <td><Show when={mode() === "surahs"} fallback={<a href={r.href}>{r.label}</a>}>
+              <td><Show when={mode() === "surahs"} fallback={<InlineText kind="heading" id={mode() === "manzils" ? r.division?.editingId : undefined} field="title_en"><a href={r.href}>{r.label}</a></InlineText>}>
                 <button class="toc-expand-btn" aria-label={(open(r) ? "Hide" : "Show") + " sections for " + r.label} aria-expanded={open(r)}
                   onClick={() => toggle(r.n)}><Icon name={open(r) ? "chevron-down" : "chevron-right"} /></button> {r.label}
               </Show></td>

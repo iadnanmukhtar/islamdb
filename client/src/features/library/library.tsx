@@ -1,9 +1,10 @@
-import { regions } from "../../../../shared/reading-regions";
+import { useReadingCatalog } from "../quran/reading-catalog";
+import { Dynamic } from "solid-js/web";
 import { readerHref } from "../../shared/reader-link";
 import { bookPath } from "../../../../shared/book-path";
 import { InlineText } from "../admin/inline-text";
 import { readerResource } from "../admin/reader-refresh";
-import { ContentEditor } from "../admin/content-editor";
+import { ContentEditor, editorEnabled } from "../admin/content-editor";
 import { catalogEntity, quranWork } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
 import { FeedbackMessage } from "../../shared/feedback-message";
@@ -57,15 +58,16 @@ function volumeHref(book: Row) {
   return readerHref(volumePath(book));
 }
 function MushafRailGroups(p: { books: Row[] }) {
+  const catalog = useReadingCatalog();
   const groups = createMemo(() => {
     const books = new Map(p.books.map(book => [book.alias, book]));
-    return regions.map(region => ({
+    return (catalog()?.regions ?? []).map(region => ({
       name: region.name,
       teachers: region.teachers.map(teacher => ({
         name: teacher.name,
         editions: teacher.readings.flatMap(reading => {
           const editions = reading.id === "hafs"
-            ? [["uthmani", "Ḥafṣ (Uthmani)"], ["indo-pak", "Ḥafṣ (Indo-Pak)"]]
+            ? [["uthmani", books.get("mushaf-uthmani")?.name_en], ["indo-pak", books.get("mushaf-indo-pak")?.name_en]]
             : [[reading.id, reading.name]];
           return editions.flatMap(([id, label]) => {
             const book = books.get("mushaf-" + id);
@@ -174,6 +176,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   let details!: HTMLDialogElement;
   const groups = (): Row[] => data()?.groups || [];
   const catalogBooks = (): Row[] => data()?.books || [];
+  const inlineBook = (b: Row) => b.type === "mushaf" || b.type === "dictionary";
+  const editingBook = (b: Row) => inlineBook(b) && editorEnabled("book", b.id);
   const metadata = (b: Row, field: string, text: string, action?: string) =>
     <InlineText kind="book" id={b.id} field={field} action={action} label={action ? "Edit " + field : undefined}>{text}</InlineText>;
   const memberships = (book: Row) => groups().filter(g => g.aliases.includes(book.alias));
@@ -494,17 +498,17 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 <Show when={section.label}><h2 class="ux-section-title">{section.label}</h2></Show>
                 <div class="book-catalog-grid"><For each={section.books}>{b =>
                   <article class="book-catalog-entry">
-                    <ContentEditor kind="book" id={b.id} label={"book metadata for " + b.name_en}/>
-                    <a class="library-volume" href={volumeHref(b)}>
+                    <Show when={!inlineBook(b)}><ContentEditor kind="book" id={b.id} label={"book metadata for " + b.name_en}/></Show>
+                    <Dynamic component={editingBook(b) ? "div" : "a"} class="library-volume" href={editingBook(b) ? undefined : volumeHref(b)}>
                       <span class="library-book-cover"><Icon name={volumeIcons[b.type] || "book"}/></span>
-                      <span class="library-book-title">{b.name_en}
+                      <span class="library-book-title">{inlineBook(b) ? metadata(b, "name_en", b.name_en) : b.name_en}
                         <BookSizeIndicator size={b.size} unit="book" />
                       </span>
-                      <span class="library-book-title-arabic" lang="ar" dir="rtl">{b.name}</span>
-                      <span class="library-book-author">{b.author}
+                      <span class="library-book-title-arabic" lang="ar" dir="rtl">{inlineBook(b) ? metadata(b, "name", b.name) : b.name}</span>
+                      <span class="library-book-author"><Show when={editingBook(b)} fallback={b.author}><a href={volumeHref(b)}>{b.author}</a></Show>
                         <span class="book-catalog-dates">{[b.type === "trans" && b.publishedYear && "Pub. " + b.publishedYear, b.deathLabel].filter(Boolean).join(" · ")}</span>
                       </span>
-                    </a>
+                    </Dynamic>
                     <button class="book-catalog-info" aria-haspopup="dialog" aria-label={"Book details: " + b.name_en}
                       onClick={() => { setDetail(b); details.showModal(); }}><Icon name="info-circle" /></button>
                   </article>

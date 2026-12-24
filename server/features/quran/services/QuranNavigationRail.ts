@@ -1,7 +1,7 @@
 import QuranMushaf from "./QuranMushaf.js";
 import QuranTocSubdivisions from "./QuranTocSubdivisions.js";
 import Utils from "../../reader/services/Utils.js";
-import { sectionForAyah } from "../studyOutline.js";
+import { passageResponseVersion, sectionForAyah } from "../studyOutline.js";
 import { tafsirRanges } from "../tafsirContents.js";
 import { coveredSurahs, coveredDivisions, firstCoveredRange, isReverseSurahOrder } from "../../../../shared/tafsir-order.js";
 import { cachedReader } from "../../../http/readerCache.js";
@@ -12,12 +12,7 @@ async function data() {
   const [juz, manzil, info] = await Promise.all([QuranTocSubdivisions.juzRows(), QuranTocSubdivisions.manzilRows(), QuranMushaf.info()]);
   return {
     surahs: (runtime.surahs || []).map(s => ({ num: Number(s.num), name: s.name_en, arabic: s.name_ar, aliases: s.aliases || [s.alias].filter(Boolean), ayahs: Number(s.ayahs) })),
-    manzil: manzil.map((m: { num: number; startSurah?: number; start: string }) => {
-      // Match the Quran TOC: each Manzil is named by its opening Surah.
-      const startSurah = Number(m.startSurah) || Number(String(m.start || '').split(':')[0]);
-      const surah = (runtime.surahs || []).find(s => Number(s.num) === startSurah);
-      return { num: Number(m.num), title: surah && surah.name_ar || '', ref: m.start };
-    }),
+    manzil: manzil.map(m => ({ num: m.num, title: m.title, title_en: m.title_en, ref: m.start })),
     juz: await Promise.all(juz.map(async (j: { num: number; start: string; title: string }) => {
       const [surah, ayah] = j.start.split(':');
       return { num: Number(j.num), title: j.title, ref: j.start, startPage: await QuranMushaf.pageForRef(surah, ayah) };
@@ -28,7 +23,7 @@ async function data() {
 
 async function tafsirData(work: Record<string, unknown>) {
   const [drawer, ranges, mappings, juz, manzil] = await Promise.all([
-    cachedReader(["quran", "/drawer"], data), tafsirRanges(work), QuranMushaf.referenceMappings(),
+    cachedReader(["quran", "/drawer"], data, passageResponseVersion), tafsirRanges(work), QuranMushaf.referenceMappings(),
     QuranTocSubdivisions.juzRows(), QuranTocSubdivisions.manzilRows(),
   ]);
   const reverse = isReverseSurahOrder(work);

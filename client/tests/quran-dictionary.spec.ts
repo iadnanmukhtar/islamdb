@@ -155,7 +155,7 @@ for (const width of [1240, 390]) {
     });
     const link = category.locator('a[href="/quran/dictionary"]');
     await expect(link).toContainText("Quran Dictionary");
-    await expect(link).toContainText("معجم كلمات القرآن الكريم");
+    await expect(link).toContainText("مُعْجَمُ كَلِمَاتِ الْقُرْآنِ الْكَرِيمِ");
     if (width >= 992) {
       await expect(
         page.locator('.book-catalog-rail a[href="/quran/dictionary"]'),

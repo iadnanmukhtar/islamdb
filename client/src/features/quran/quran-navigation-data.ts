@@ -1,6 +1,6 @@
 import { json } from "../../shared/data";
 
-type Division = { num: number; title: string; ref: string; target?: string; startPage?: number };
+type Division = { num: number; title: string; title_en?: string; ref: string; target?: string; startPage?: number };
 type Navigation = {
   surahs: { num: number; name: string; arabic: string; aliases: string[]; ayahs: number; coveredAyahs?: number[] }[];
   juz: Division[];

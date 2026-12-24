@@ -1,3 +1,4 @@
+import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import { logFailure } from "../../logFailure.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
 import {
@@ -270,15 +271,16 @@ export function wordResult(doc: WordDocument, query: string) {
   const ar = [doc.root === literal ? doc.root : "", definition]
     .filter(Boolean)
     .join(" · ");
+  const dictionaryName = mushafBooks.data()?.dictionary.name_en ?? "Quran Dictionary";
   return {
     id: "dictionary:" + (doc.path || doc.word),
     corpus: "catalog",
-    kind: "Quran Dictionary",
+    kind: dictionaryName,
     url,
     ayahs: [],
     titleAr: snippet(doc.headword, query, true),
     titleEn: snippet(
-      [en || "Quran Dictionary", doc.part].filter(Boolean).join(" · "),
+      [en || dictionaryName, doc.part].filter(Boolean).join(" · "),
       query,
       true,
     ),

@@ -1,4 +1,5 @@
-import { pageNotes, wordNotes } from "./qiraat.js";
+import { gunzipSync } from "node:zlib";
+import { pageNotes, studyNotes } from "./qiraat.js";
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
 import { dictionaryLinks } from "./dictionary.js";
 import * as search from "../search/catalogSuggestions.js";
@@ -17,6 +18,7 @@ import { HttpError, integer, list, pageOf, required, rows, settings } from "../.
 import { initialize } from "../study/studyGateway.js";
 import type { Request } from "express";
 
+const similarAyat = "s.similarity_source IN ('qul_similar_ayah','quranpedia_similar')";
 const corpusFrom=" FROM quran_corpus_words w LEFT JOIN quran_dictionary_corpus d ON d.corpus_word_id=w.id ";
 async function corpusLinks<T extends {items:Record<string,any>[]}>(page:T){
  await dictionaryLinks(page.items);
@@ -161,15 +163,26 @@ export async function quranResource(req: Request) {
       const surah = integer(parts[0], 1, 114);
       const start = integer(parts[1], 1, 286);
       const end = integer(parts[2], start, 286);
-      return { items: await wordNotes(surah, start, end) };
+      return studyNotes(surah, start, end);
     }
     case "ayah-study": {
       if(parts.length!==3)break;
       const surah=integer(parts[0],1,114), ayah=integer(parts[1],0,286), kind=parts[2];
       if(kind==="words") return corpusLinks(await list("SELECT w.id,word,text,meaning_en,root,lemma,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah=? ORDER BY word,id",[surah,ayah],page));
       const ref=surah+":"+ayah;
+      if (kind === "grammar") {
+        const { default: grammar } = await import("./grammar.json", { with: { type: "json" } });
+        const encoded = required(grammar.chapters[surah - 1][ayah - 1]);
+        const sentences = JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString());
+        return { ref, sentences, source: grammar.source, version: grammar.version, dump: grammar.dump };
+      }
+      if (kind === "abrogation") {
+        const { default: source } = await import("./abrogation.json", { with: { type: "json" } });
+        const entry = source.entries[ref as keyof typeof source.entries];
+        return { ...required(entry), title: source.title, author: source.author };
+      }
       if(kind==="counts") return required((await rows(`
-        SELECT (SELECT COUNT(*) FROM hadiths_sim s WHERE s.hadithId1=h.id AND s.similarity_source='qul_similar_ayah') AS similar,
+        SELECT (SELECT COUNT(*) FROM hadiths_sim s WHERE s.hadithId1=h.id AND ${similarAyat}) AS similar,
           (SELECT COUNT(DISTINCT o.phrase_id) FROM quran_mutashabihat_occurrences o WHERE o.hadith_id=h.id
            AND EXISTS (SELECT 1 FROM quran_mutashabihat_occurrences m WHERE m.phrase_id=o.phrase_id AND m.hadith_id<>h.id)) AS phrases
         FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref]))[0]);
@@ -179,7 +192,7 @@ export async function quranResource(req: Request) {
           return list(`SELECT ${verseFields},s.matched_words_count,s.coverage,s.similarity_score
             FROM hadiths h JOIN books b ON h.bookId=b.id JOIN hadiths_sim s ON s.hadithId1=h.id
             JOIN hadiths d ON d.id=s.hadithId2 ${translationJoin}
-            WHERE b.alias='quran' AND h.num=? AND s.similarity_source='qul_similar_ayah'
+            WHERE b.alias='quran' AND h.num=? AND ${similarAyat}
             ORDER BY s.similarity_ordinal,s.id`, [work.id,ref],page);
         const groups = await list(`SELECT p.id,o.hadith_id,o.word_from,o.word_to,
             p.occurrence_count,p.ayah_count,p.surah_count
@@ -212,7 +225,7 @@ export async function quranResource(req: Request) {
       return list(
         `SELECT h.num ref,d.num target,s.matched_words_count,s.coverage,s.similarity_score
         FROM hadiths_sim s JOIN hadiths h ON h.id=s.hadithId1 JOIN hadiths d ON d.id=s.hadithId2
-        WHERE s.similarity_source='qul_similar_ayah' ORDER BY s.hadithId1,s.similarity_ordinal,s.id`,
+        WHERE ${similarAyat} ORDER BY s.hadithId1,s.similarity_ordinal,s.id`,
         [],
         page,
       );
@@ -251,10 +264,10 @@ export async function quranResource(req: Request) {
         (groups[Number(h.h1)] ||= []).push({id:h.id, section:Number(h.h2), ...(h.level === 3 && {subsection:Number(h.h3)}),
           title:h.title, title_en:h.title_en, start, end:start + Number(h.count) - 1});
       }
-      const divisionRows = (items: Record<string, any>[], kind: string) => items.map(item => ({
-        ...item, editingId: headings.find((h:Record<string,any>) => h.division === kind && Number(h.h1) === Number(item.num))?.id,
+      const divisionRows = (items: Record<string, any>[]) => items.map(item => ({
+        ...item, editingId: item.id,
       }));
-      return { bookId: headings[0]?.bookId, juz: divisionRows(juz, "juz"), manzil: divisionRows(manzil, "manzil"), sections, subsections, surahs, introductions: numberArticles(articles) };
+      return { bookId: headings[0]?.bookId, juz: divisionRows(juz), manzil: divisionRows(manzil), sections, subsections, surahs, introductions: numberArticles(articles) };
     }
     case "navigation": {
       const surahs =

@@ -7,7 +7,7 @@ export const collections = [
   ["history", "History & Sirah", "History books", "Read about Islamic history and the life of the Prophet ﷺ."],
 ] as const;
 export function catalogPath(collection: string) {
-  const version = collection === "mushaf" ? 5 : collection === "tafsir" ? 3 : 2;
+  const version = collection === "mushaf" ? 6 : collection === "tafsir" ? 4 : 2;
   return "/catalog/" + collection + "?v=" + version;
 }
 export function activeCollection(query: string) {

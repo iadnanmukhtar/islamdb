@@ -78,12 +78,9 @@ function SourceAyah(p: { reading: ReturnType<typeof createStudyReading>; verse: 
   const label = "Read Quran " + p.verse.num;
   return (
     <span class="tafsir-source-ayah" data-script={p.reading.field(p.verse)}>
-      <a href={href} title={label} aria-current={p.current ? "location" : undefined}>
-        <bdi dir="ltr">{p.verse.num}</bdi>
-      </a>{" "}
       {p.reading.variant() ? p.reading.render(p.verse, true) :
         <ArabicVerse verse={p.verse} field={p.reading.field(p.verse)} words={p.words} />}{" "}
-      <a href={href} title={label} aria-label={label} tabIndex={-1} class="tafsir-ayah-ending" dir="rtl">
+      <a href={href} title={label} aria-label={label} aria-current={p.current ? "location" : undefined} class="tafsir-ayah-ending" dir="rtl">
         {p.reading.variant() ? p.reading.ending(p.verse) : verseEnding(p.verse, p.reading.field(p.verse))}
       </a>
     </span>

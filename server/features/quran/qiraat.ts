@@ -1,3 +1,6 @@
+import { qiraatAnchors } from "./qiraat-anchors.js";
+import QuranMushaf from "./services/QuranMushaf.js";
+import { additionalNotes, indexExcerpts, type Excerpt } from "./qiraat-excerpts.js";
 import { vocalizeAttribution } from "./readingAttributions.js";
 import mushafBooks from "./services/QuranMushafBooks.js";
 import type { ResultSetHeader } from "mysql2/promise";
@@ -118,4 +121,47 @@ export async function saveQiraat(id: string, changes: unknown, uid: string) {
     if (!result.affectedRows) throw conflict;
   }
   return ref;
+}
+
+// Load whole sheets so uniqueness is checked across the page even for a
+// single-ayah request. Page edits replace the printed text before matching.
+export async function studyNotes(surah: number, start: number, end: number) {
+  const [base, first, last] = await Promise.all([
+    wordNotes(surah, start, end), QuranMushaf.pageForRef(surah, start),
+    QuranMushaf.pageForRef(surah, end, {last:true}),
+  ]);
+  const items: (Reading & {ayah:number; excerpts?: Excerpt[]})[] = base;
+  const pages: number[] = [];
+  if (!first || !last) return {items, pages};
+  for (let page = first; page <= last; page++) pages.push(page);
+  const [anchors, edits, {default: book}] = await Promise.all([
+    qiraatAnchors(first, last),
+    rows(`SELECT ref,markdown FROM quran_qiraat_edits WHERE word_position=0
+      AND ref IN (${pages.map(() => "?").join(",")})`, pages.map(page => "page:" + page)),
+    import("./qiraat-notes.json", {with:{type:"json"}}),
+  ]);
+  const byPosition = new Map(items.map(item => [item.ayah + ":" + item.position, item]));
+  for (const page of pages) {
+    const words = anchors.get(page) ?? [];
+    const markdown = edits.find(e => e.ref === "page:" + page)?.markdown;
+    const excerpts = indexExcerpts({...book.pages[page-1], markdown}, words);
+    for (const {ref,text} of words) {
+      const [chapter,ayah,position] = ref.split(":").map(Number);
+      if (chapter !== surah || ayah < start || ayah > end) continue;
+      const notes = excerpts.get(ref);
+      if (!notes) continue;
+      const id = ayah + ":" + position;
+      let item = byPosition.get(id);
+      if (!item) {
+        item = {ayah, position, word:text, sections:[]};
+        byPosition.set(id,item);
+        items.push(item);
+      }
+      const lines = item.markdown?.split("\n") ?? item.sections.flatMap(section => section.lines);
+      const extra = additionalNotes(notes, lines);
+      if (extra.length) (item.excerpts ??= []).push(...extra);
+    }
+  }
+  items.sort((a,b) => a.ayah-b.ayah || a.position-b.position);
+  return {items,pages};
 }

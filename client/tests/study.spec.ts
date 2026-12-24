@@ -874,3 +874,20 @@ test("Quran Study scrolling appends passages and stops at the original passage",
   await previous.click();
   await expect(page).toHaveURL("/quran/2/1");
 });
+
+test("Mutashabihat counts words past pause signs and opens the reordered match", async ({ page }) => {
+  await page.goto("/quran:2:264");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await page.getByRole("tab", { name: /Mutashabihat/ }).click();
+  const card = page.locator(".quran-related-phrase").filter({ hasText: "مِّمَّا كَسَبُوا۟" });
+  await expect(card.locator(".quran-related-phrase-text")).toHaveText("لَّا يَقْدِرُونَ عَلَىٰ شَىْءٍ مِّمَّا كَسَبُوا۟");
+  await card.locator("summary").click();
+  await expect(card.getByRole("link", { name: "Quran 14:18" })).toBeVisible();
+});
+
+test("Similar ayat includes the reviewed reverse link", async ({ page }) => {
+  await page.goto("/quran:43:3");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  await page.getByRole("tab", { name: /Similar ayat/ }).click();
+  await expect(page.locator(".ayah-tabs").getByRole("link", { name: "Quran 12:2" })).toBeVisible();
+});

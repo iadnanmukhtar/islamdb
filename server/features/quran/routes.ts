@@ -20,7 +20,7 @@ import { isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 
 export const quranRoutes = Router();
 quranRoutes.get("/reader/quran/reading-names", initializeDomain, (_req, res) => {
-  res.json(mushafBooks.names());
+  res.json(mushafBooks.data());
 });
 quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], async (req, res) => {
   const offset = req.query.offset === undefined ? 0 : integer(String(req.query.offset), 0, 100000);
@@ -31,8 +31,11 @@ quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], 
     res.json(await browseDictionary(letter, offset));
     return;
   }
-  res.json(await dictionary(String(req.params.word || req.query.q || ""), !!req.params.word,
-    req.query.match === "contains", offset));
+  const data = await dictionary(String(req.params.word || req.query.q || ""), !!req.params.word,
+    req.query.match === "contains", offset);
+  if (req.params.word) return res.json(data);
+  await initialize();
+  res.json({ ...data, dictionaryName: mushafBooks.data()?.dictionary.name_en });
 });
 
 quranRoutes.get("/reader/quran/dictionary/:word{/:sense}/verses", async (req, res) => {
@@ -63,12 +66,12 @@ quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (r
       Object.fromEntries(fields.map(field => [field, book[field]])));
   }, collection === "tafsirs" ? dictionaryRevision : undefined);
 });
-quranRoutes.get("/reader/quran/drawer", initializeDomain, (_req,res) => sendCachedReader(res, ["quran", "/drawer"], quranNavigationRail.data));
+quranRoutes.get("/reader/quran/drawer", initializeDomain, (_req,res) => sendCachedReader(res, ["quran", "/drawer"], quranNavigationRail.data, passageResponseVersion));
 quranRoutes.get("/reader/quran/drawer/:slug", initializeDomain, async (req, res) => {
   const work = await tafsirModule.resolveTafsir(String(req.params.slug));
   if (!work || !isLocalReverseTafsir(work))
     throw new HttpError(404, "Tafsir navigation unavailable");
-  await sendCachedReader(res, ["tafsir-drawer", work.id], () => quranNavigationRail.tafsirData(work));
+  await sendCachedReader(res, ["tafsir-drawer", work.id], () => quranNavigationRail.tafsirData(work), passageResponseVersion);
 });
 quranRoutes.get("/reader/quran/navigate", initializeDomain, quranNavigationRail.navigate);
 quranRoutes.get("/reader/quran/riwayah/:slug/:page", async (req, res) => {
@@ -166,6 +169,6 @@ quranRoutes.use("/reader/quran", async (req, res) => {
       res.locals.revalidateReader = true;
     }
     await sendCachedReader(res, ["quran-lookup", req.path, req.query], build,
-      qiraat ? "qiraat-edits-v2" : revision);
+      qiraat ? "qiraat-excerpts-v4" : revision);
   }
 });

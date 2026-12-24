@@ -494,7 +494,10 @@ test("Qunbul word rules open the matching Study comparison", async ({page}) => {
   await expect(panel.locator(".riwayah-forms")).toHaveCount(3);
   await expect(panel.locator(".riwayah-forms").last()).toBeVisible();
   await modal.locator(".arabic [data-riwayah-layer]").last().click();
-  await expect(panel.locator("[data-selected]")).toContainText("صلة ميم الجمع");
+  await expect(panel.locator("[data-selected]")).toContainText("عَلَيْهِمُ");
+  await expect(modal.locator(".ayah-qiraat [aria-pressed=true]")).toHaveAttribute("aria-label", /الكلمة 7 /);
+  await expect(modal.locator(".ayah-qiraat")).toContainText("صلة ميم الجمع");
+  await expect(panel).not.toContainText("صلة ميم الجمع");
 });
 
 test.describe("Touch riwayah rules", () => {
@@ -512,6 +515,6 @@ test.describe("Touch riwayah rules", () => {
     await expect(word).toHaveCSS("color", "rgb(179, 8, 79)");
     await word.tap();
     await expect(modal.locator(".riwayah-tip")).toContainText("حذف الألف");
-    await expect(modal.locator(".ayah-recitations [data-selected]")).toContainText("Omit the alif");
+    await expect(modal.locator(".ayah-recitations [data-selected] .riwayah-forms")).toContainText("Ḥafṣ");
   });
 });

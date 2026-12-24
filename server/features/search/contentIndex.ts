@@ -64,7 +64,8 @@ export async function queueEditIndex(
   const id = randomUUID();
   await conn.execute(
     insertJob,
-    [id, JSON.stringify(selector ? { before: scope, selector, cachePublished } : scope)],
+    [id, JSON.stringify(selector ? { before: scope, selector, cachePublished,
+      ...(selector.kind === "reading" && { cacheTags: ["quran:reading-names"] }) } : scope)],
   );
   return id;
 }

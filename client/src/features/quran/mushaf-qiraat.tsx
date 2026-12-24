@@ -1,4 +1,5 @@
 import { readerResource } from "../admin/reader-refresh";
+import { PageQiraatSource } from "./qiraat-note";
 import { AyahQiraat, loadQiraat } from "./ayah-qiraat";
 import { createUniqueId, For, onMount, Show } from "solid-js";
 import { DialogHeading } from "../../shared/dialog-heading";
@@ -48,6 +49,7 @@ export function MushafQiraatDialog(p: { page: number; references: string[]; onCl
           }</For>
         }</Show>
       </Show>
+      <PageQiraatSource page={p.page}/>
     </dialog>
   );
 }

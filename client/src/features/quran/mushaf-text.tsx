@@ -11,7 +11,7 @@ import type { useReadingState } from "./reading-state";
 export type MushafSheet = { page: number; words: Row[] };
 export const wordRef = (w: Row) => w.surah + ":" + w.ayah;
 
-export function createMushafText(p: MushafSheet, state: Pick<ReturnType<typeof useReadingState>, "reading" | "edition" | "field">) {
+export function createMushafText(p: MushafSheet, state: Pick<ReturnType<typeof useReadingState>, "reading" | "narratorName" | "edition" | "field">) {
   const { reading, edition } = state;
   const [alternate, { refetch: reloadScript }] = readerResource(
     () => {
@@ -76,7 +76,7 @@ export function createMushafText(p: MushafSheet, state: Pick<ReturnType<typeof u
     ? warshText()?.[w.global_word_id] !== "" : variant(w)?.text !== "";
   const baseToken = (w: Row, text: string) =>
     edition() === "uthmani" ? uthmaniToken(wordRef(w) + ":" + w.word, text) : text;
-  const ruleFor = (w: Row) => readingRule(reading()[2], baseToken(w, w.source_text || w.text), variant(w));
+  const ruleFor = (w: Row) => readingRule(state.narratorName(), baseToken(w, w.source_text || w.text), variant(w));
   const token = (w: Row) => edition() === "warsh"
     ? warshText()?.[w.global_word_id] ?? ""
     : variant(w)?.text || (edition() === "indo-pak" && alternate()?.indoPak?.[wordRef(w)]?.find((x: Row) => Number(x.word) === Number(w.word))?.text)

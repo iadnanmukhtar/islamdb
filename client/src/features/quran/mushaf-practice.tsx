@@ -1,3 +1,4 @@
+import { Portal } from "solid-js/web";
 import { createMushafText, wordRef as ref } from "./mushaf-text";
 import { ActionMenu } from "../admin/action-menu";
 import { readerResource } from "../admin/reader-refresh";
@@ -67,7 +68,7 @@ export function MushafPage(p: {
     setStudyPath(path);
   });
 
-  const { edition, field, reading } = useReaderScript();
+  const { edition, field, reading, narratorName } = useReaderScript();
   const [selected, setSelected] = createSignal<Row>();
   const tip = createWordTranslation();
   createEffect(() => {
@@ -141,7 +142,7 @@ export function MushafPage(p: {
   let dialog!: HTMLDialogElement;
   const [notesOpen, setNotesOpen] = createSignal(false);
   let openAyah!: OpenAyahDialog;
-  const text = createMushafText(p, { reading, edition, field });
+  const text = createMushafText(p, { reading, narratorName, edition, field });
   const {
     alternate, reloadScript, passageTone, hasEdition, imported, retryImport, readingReady,
     displayWords, warshText, variant, included, ruleFor, token, printedWord, copyText, ending,
@@ -658,10 +659,10 @@ export function MushafPage(p: {
         <Show when={!readingReady()}>
           <div dir="ltr" lang="en" role="status" class="riwayah-info">
             <Show when={hasEdition() && (imported.loading || !imported())}
-              fallback={<>{reading()[2]} in Uthmani is unavailable on this page.
+              fallback={<>{narratorName()} in Uthmani is unavailable on this page.
                 {reading()[1] === "warsh" ? " Choose the Warsh script for the full Mushaf." : ""}</>}>
               <FeedbackMessage error={!imported.loading}
-                message={imported.loading ? "Loading " + reading()[2] + "…" : "Unable to load this reading."}
+                message={imported.loading ? "Loading " + narratorName() + "…" : "Unable to load this reading."}
                 retry={imported.loading ? undefined : () => retryImport()} />
             </Show>
           </div>
@@ -1063,11 +1064,12 @@ export function MushafPage(p: {
         />
       </Show>
       <Show when={p.leaf}>{passages()}</Show>
+      {/* Keep native modal state when a refreshed spread moves its leaves. */}
       <Show when={studyPath()} keyed>
-        {path => <MushafStudyDialog sheet={p} text={text} path={path} alias={alias()} onClose={() => setStudyPath(undefined)}/>}
+        {path => <Portal><MushafStudyDialog sheet={p} text={text} path={path} alias={alias()} onClose={() => setStudyPath(undefined)}/></Portal>}
       </Show>
       <Show when={notesOpen()}>
-        <MushafQiraatDialog page={p.page} references={[...new Set(words().map(ref))]} onClose={() => setNotesOpen(false)} />
+        <Portal><MushafQiraatDialog page={p.page} references={[...new Set(words().map(ref))]} onClose={() => setNotesOpen(false)} /></Portal>
       </Show>
       <Show when={!p.practice && !p.leaf}>
         <AyahDialog

@@ -54,7 +54,7 @@ test("the page editor preserves both arrays in order and excludes attribution", 
 
 test("ayah and page edits invalidate only the matching notes and ranges", () => {
   for (const [path, expected] of [
-    ["/qiraat/2/43/45", ["qiraat:2:43", "qiraat:2:44", "qiraat:2:45"]],
+    ["/qiraat/2/43/45", ["quran:reading-names", "qiraat:2:43", "qiraat:2:44", "qiraat:2:45"]],
     ["/mushaf-qiraat/3", ["qiraat:page:3"]],
   ] as const) {
     assert.deepEqual(readerBodyTags({}, ["quran-lookup", path]), expected);

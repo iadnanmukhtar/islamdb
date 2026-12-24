@@ -208,6 +208,9 @@ main.home-library {
 .book-catalog .book-catalog-entry { position: relative; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--ux-border); }
 .book-catalog-entry .library-volume { height: 100%; padding-block: .85rem; min-width: 0; border: 0; }
 .book-catalog-entry .library-book-title-arabic { font-size: 1.3rem; }
+.book-catalog-entry .library-volume:has(.inline-source-editing) { padding-top: 1.7rem; }
+.book-catalog-entry .inline-source-editing { display: inline-block; max-width: 100%; }
+.book-catalog-entry .inline-source-editing > [contenteditable] { display: block; }
 .book-catalog-entry .library-book-author { padding-inline-end: 2rem; }
 .book-catalog-dates:not(:empty)::before { content: " · "; }
 .book-catalog-entry .book-catalog-info { position: absolute; inset-inline-end: 0; bottom: .3rem; }

@@ -1,7 +1,9 @@
+import { ReadingLabel, useReadingCatalog } from "./reading-catalog";
+import { editorEnabled } from "../admin/content-editor";
+import { Dynamic } from "solid-js/web";
 import { recitationPath } from "./nquran-audio";
 import { riwayat } from "../../../../shared/riwayat";
-import { readingRule, type AyahDifference } from "../../../../shared/riwayah-words";
-import { RuleLines } from "./quran-verse-words";
+import type { AyahDifference } from "../../../../shared/riwayah-words";
 import { useReadingState } from "./reading-state";
 import { useQuranAudio } from "./quran-study-audio";
 import { createEffect, createMemo, on, createSignal, For, onCleanup, onMount, Show } from "solid-js";
@@ -10,18 +12,18 @@ import { Icon } from "../../shared/icon";
 import "./ayah-recitations.css";
 
 type Reading = { id: number; name: string; arabic: string; images: string[] };
-type Recitations = { source: string; entries: Reading[] };
+type Recitations = { entries: Reading[] };
 
 export function AyahRecitations(p: { reference: string; stop: () => void; focus?: {ref:string} }) {
   const { reading } = useReadingState();
+  const names = useReadingCatalog();
   const audioDock = useQuranAudio();
   const preferred = () => reading()[0];
   const [expanded, expand] = createSignal<number>();
-  const [onlyChanges, filter] = createSignal(false);
+  const [onlyChanges, filter] = createSignal(true);
   const [differences, setDifferences] = createSignal<Record<number, AyahDifference[]>>();
   const [rulesFailed, setRulesFailed] = createSignal(false);
   const [clock, setClock] = createSignal("");
-  let panel!: HTMLDivElement;
   async function loadRules() {
     setRulesFailed(false);
     try {
@@ -104,8 +106,8 @@ export function AyahRecitations(p: { reference: string; stop: () => void; focus?
   }
 
   // Keep the notes available even when the recordings service is offline.
-  const catalog = new Map<number, Reading>(riwayat.map(([id,,name,teacher]) =>
-    [id, {id, name:name + " ʿan " + teacher, arabic:"", images:[]}]));
+  const catalog = new Map<number, Reading>(riwayat.map(([id,,name]) =>
+    [id, {id, name, arabic:"", images:[]}]));
   const recordings = createMemo(() => new Map(data()?.entries.map(row => [row.id,row])));
   const ids = createMemo(() => {
     const all = new Set([preferred(), ...catalog.keys(), ...recordings().keys()]);
@@ -115,26 +117,23 @@ export function AyahRecitations(p: { reference: string; stop: () => void; focus?
     if (active() !== id) stop();
     expand(id);
   }
-  createEffect(on([preferred, () => p.focus], () => {
-    filter(false);
-    showRow(preferred());
+  // The preferred transmission may have no indexed change (including Ḥafṣ).
+  createEffect(on([preferred, () => p.focus, differences], () => {
+    showRow(ids()[0]);
   }));
   createEffect(() => {
     if (audioDock?.playing() || audioDock?.loading()) stop();
   });
-  createEffect(() => {
-    if (p.focus && differences() && expanded() === preferred())
-      queueMicrotask(() => panel?.querySelector("[data-selected]")?.scrollIntoView({block:"nearest"}));
-  });
   onMount(() => { void refresh(); void loadRules(); });
   onCleanup(stop);
-  return <div class="ayah-recitations" ref={panel}>
+  return <div class="ayah-recitations">
     <header>
       <strong>Compare readings</strong>
-      <select class="form-select form-select-sm" aria-label="Filter Qiraat" disabled={!differences()}
+      <select class="form-select form-select-sm" aria-label="Filter Qiraat" disabled={!differences() && !rulesFailed()}
         value={onlyChanges() ? "changes" : "all"} onChange={e => {
           filter(e.currentTarget.value === "changes");
-          if (!ids().includes(expanded() ?? -1)) showRow(ids()[0]);
+          const current = active();
+          if (current == null || !ids().includes(current)) showRow(ids()[0]);
         }}>
         <option value="all">All Qiraat</option>
         <option value="changes">With differences</option>
@@ -144,10 +143,14 @@ export function AyahRecitations(p: { reference: string; stop: () => void; focus?
     <Show when={!differences() && !rulesFailed()}><small role="status">Loading comparisons…</small></Show>
     <Show when={failed()}><p role="alert">Couldn’t load recordings. <button class="btn btn-link" onClick={refresh}>Retry</button></p></Show>
     <Show when={rulesFailed()}><p role="alert">Couldn’t load comparisons. <button class="btn btn-link" onClick={loadRules}>Retry</button></p></Show>
-    <Show when={!ids().length}><p>No differences indexed for this ayah.</p></Show>
+    <Show when={differences() && !ids().length}><p>No differences indexed for this ayah.</p></Show>
     <For each={ids()}>{id => {
       const row = () => recordings().get(id) ?? catalog.get(id)!;
-      const name = () => row().name || row().arabic;
+      const transmission = () => names()?.transmissions[id];
+      const name = () => transmission()?.name ?? (row().name || row().arabic);
+      const arabic = () => transmission()?.arabic ?? row().arabic;
+      const key = "audio-" + id;
+      const editing = () => editorEnabled("reading", key);
       const current = () => active() === id;
       const opened = () => expanded() === id;
       const changes = () => differences()?.[id];
@@ -165,16 +168,19 @@ export function AyahRecitations(p: { reference: string; stop: () => void; focus?
               <Icon name="stop-fill"/>
             </button>
           </Show>
-          <button type="button" class="recitation-toggle" aria-expanded={opened()} onClick={() => showRow(opened() ? undefined : id)}>
-            <strong>{name()}</strong>
+          <Dynamic component={editing() ? "div" : "button"} type={editing() ? undefined : "button"}
+            class="recitation-toggle" aria-expanded={opened()} onClick={(e: MouseEvent) => {
+              if (!(e.target as Element).closest(".inline-source")) showRow(opened() ? undefined : id);
+            }}>
+            <strong><ReadingLabel english id={key} text={name()}/></strong>
             <Show when={id === preferred()}><small>Selected</small></Show>
             <Show when={!opened() && changes()?.length}>
               <bdi lang="ar" dir="rtl">{changes()![0].change.text || "—"}</bdi>
               <Show when={changes()!.length > 1}>+{changes()!.length - 1}</Show>
             </Show>
-            <span lang="ar" dir="rtl">{row().arabic}</span>
+            <span lang="ar" dir="rtl"><ReadingLabel id={key} text={arabic()}/></span>
             <Icon name={opened() ? "chevron-up" : "chevron-down"}/>
-          </button>
+          </Dynamic>
           <Show when={opened()}>
             <div class="recitation-progress">
               <progress value={current() ? progress() : 0} max="1" aria-label="Playback progress"/>
@@ -189,26 +195,19 @@ export function AyahRecitations(p: { reference: string; stop: () => void; focus?
           <Show when={changes()?.length === 0}>
             <small>{id === 1 ? "Ḥafṣ is the reference reading." : "No differences indexed for this ayah."}</small>
           </Show>
-          <For each={changes()}>{({ref, base, change}) => {
-            const rule = readingRule(catalog.get(id)?.name ?? name(), base, change)!;
-            return <div class="recitation-rule" data-selected={p.focus?.ref === ref || undefined}>
+          <For each={changes()}>{({ref, base, change}) =>
+            <div class="recitation-rule" data-selected={p.focus?.ref === ref || undefined}>
               <div class="riwayah-forms">
-                <span>{rule.name.split(" ʿan ")[0]} <bdi lang="ar" dir="rtl" data-riwayah-layer={change.layer}>{change.text || "—"}</bdi></span>
+                <span>{transmission()?.narrator ?? name()} <bdi lang="ar" dir="rtl" data-riwayah-layer={change.layer}>{change.text || "—"}</bdi></span>
                 <span>Ḥafṣ <bdi lang="ar" dir="rtl">{base}</bdi></span>
               </div>
-              <RuleLines rule={rule}/>
-            </div>;
-          }}</For>
-          <Show when={row().images.length}>
-            <details><summary>View script</summary>
-              <For each={row().images}>{(src, index) =>
-                <img loading="lazy" src={src} alt={row().arabic + " · " + p.reference + " (" + (index()+1) + ")"}/>
-              }</For>
-            </details>
-          </Show>
+            </div>
+          }</For>
+          <For each={row().images}>{(src, index) =>
+            <img loading="lazy" src={src} alt={arabic() + " · " + p.reference + " (" + (index()+1) + ")"}/>
+          }</For>
         </Show>
       </section>;
     }}</For>
-    <Show when={data()}>{result => <a href={result().source} target="_blank" rel="noreferrer">Script and audio from NQuran</a>}</Show>
   </div>;
 }

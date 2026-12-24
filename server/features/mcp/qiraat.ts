@@ -1,10 +1,12 @@
+import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import { riwayat } from "../../../shared/riwayat.js";
 import { ilYasinHeadword, ilYasinRef } from "../../../shared/dictionary-key.js";
 import { readingExplanation, type AyahDifference } from "../../../shared/riwayah-words.js";
 
 export function comparisons(readings: Record<number, AyahDifference[]>) {
   return riwayat.slice(1).map(([id, alias, narrator, reader]) => ({
-    alias, narrator, reader,
+    alias, narrator: mushafBooks.data()?.transmissions[id]?.narrator ?? narrator,
+    reader: mushafBooks.data()?.transmissions[id]?.reader ?? reader,
     differences: readings[id]?.map(({ ref, base, change }) => ({
       ref, hafs: base, reading: change.text, rule: change.rule ?? null,
     })) ?? null,
@@ -25,7 +27,7 @@ export async function qiraat(args: Record<string, any>, baseUrl: string) {
       sections: markdown != null ? [] : sections,
       markdown: markdown ?? null,
     })),
-    baseline: "Ḥafṣ ʿan ʿĀṣim",
+    baseline: mushafBooks.data()?.transmissions[1].name,
     comparisons: comparisons(await ayahReadings(surah, ayah)),
     coverage: "Differences reflect the displayed editions only. Null means unavailable. An empty list means no marked differences in this ayah. Consult the Arabic rules for pronunciation and alternative forms.",
   };
@@ -35,11 +37,12 @@ export function wordComparison(ref: string, hafs: string, edition: typeof riwaya
   const [id, alias, narrator, reader] = edition;
   const change = differences?.find(item => item.ref === ref)?.change;
   return {
-    ref, alias, narrator, reader, hafs,
+    ref, alias, narrator: mushafBooks.data()?.transmissions[id]?.narrator ?? narrator,
+    reader: mushafBooks.data()?.transmissions[id]?.reader ?? reader, hafs,
     status: !differences ? "unavailable" : id === 1 ? "baseline" : change ? "different" : "no_marked_difference",
     reading: differences ? change?.text ?? hafs : null,
     rule: change?.rule ?? null,
-    explanation: readingExplanation(narrator + " ʿan " + reader, hafs, change) ?? null,
+    explanation: readingExplanation(mushafBooks.data()?.transmissions[id]?.name ?? narrator, hafs, change) ?? null,
   };
 }
 

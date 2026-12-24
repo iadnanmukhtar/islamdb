@@ -48,7 +48,6 @@ for (const view of ["Study", "Translations", "Mushaf", "Spread"]) {
       await page.goto(view === "Study" ? "/quran:2:44" : "/quran/translations/quran:2:44");
       await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
       await page.getByRole("tab", { name: "Qiraat" }).first().click();
-      await page.getByText("Detailed Qiraat notes").first().click();
     } else {
       await openMushafPage(page, "/quran/page/3");
       if (view === "Spread") await page.getByLabel("Open full-screen book").first().click();
@@ -97,7 +96,6 @@ test("Public readers see formatted edits without editor access", async ({ page }
       await page.goto("/quran:2:44");
       await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
       await page.getByRole("tab", { name: "Qiraat" }).first().click();
-      await page.getByText("Detailed Qiraat notes").first().click();
     } else {
       await openMushafPage(page, "/quran/page/3");
       await page.getByRole("button", { name: "10 Qira’at notes for page 3", exact: true }).first().click();

@@ -55,9 +55,9 @@ const columns = catalog(async () => {
 
 async function divisionRows(kind: "juz" | "manzil") {
   await columns.read();
-  const [rows] = await pool.query<(Division & RowDataPacket)[]>(`SELECT id,h1 AS num,title_en,title,start,end,count
-    ${kind === "juz" ? ",quran_verse_mapping" : ""} FROM toc
-    WHERE bookId=(SELECT id FROM books WHERE alias='quran' LIMIT 1) AND quran_subdivision=? ORDER BY h1`, [kind]);
+  const [rows] = await pool.query<(Division & RowDataPacket)[]>(`SELECT id,h1 AS num,title_en,title,start,end,count,quran_verse_mapping FROM toc
+    WHERE bookId=(SELECT id FROM books WHERE alias='quran' LIMIT 1) AND quran_subdivision IN (?) ORDER BY h1`,
+    [kind === "manzil" ? ["manzil", "manzil-staged"] : [kind]]);
   return rows;
 }
 
@@ -101,36 +101,16 @@ function normalizeArabicForMatch(value: string) {
 }
 
 
-interface RemoteManzil { id?: number; manzil_number?: number; verses_count?: number; verse_mapping?: Record<string, string> }
-async function remoteManzils(): Promise<Division[]> {
-  try {
-    const response = await fetch("https://api.quran.com/api/v4/manzils", { signal: AbortSignal.timeout(5000), redirect: "error" });
-    if (!response.ok) return [];
-    const body: { manzils?: RemoteManzil[] } = await response.json();
-    if (!Array.isArray(body?.manzils)) return [];
-    return body.manzils.flatMap(item => {
-      const mapping = item?.verse_mapping || {};
-      const surahs = Object.keys(mapping).map(Number).filter(Number.isInteger).sort((a,b) => a-b);
-      if (!surahs.length) return [];
-      const first = surahs[0], last = surahs[surahs.length - 1];
-      const verse = (value: string | undefined) => Math.max(1, parseInt(value || "", 10) || 1);
-      const num = Number(item.manzil_number) || 1;
-      return [{ id: Number(item.id) || Number(item.manzil_number), num, title_en: `Manzil ${num}`, title: `منزل ${num}`,
-        start: first + ":" + verse(String(mapping[first]).split("-")[0]), end: last + ":" + verse(String(mapping[last]).split("-").pop()),
-        count: Number(item.verses_count) || 0, quran_verse_mapping: mapping }];
-    }).sort((a,b) => a.num-b.num);
-  } catch { return []; }
-}
 function parseStartParts(start: string) {
   const [surah, ayah] = String(start || "").split(":").map(n => parseInt(n, 10));
   return { surah: Number.isInteger(surah) ? surah : 1, ayah: Number.isInteger(ayah) ? ayah : 1 };
 }
 const manzil = catalog(async () => {
   const stored = await divisionRows("manzil");
-  return (stored.length ? stored : await remoteManzils()).map(row => {
+  return stored.map(row => {
     const { surah, ayah } = parseStartParts(row.start);
     return { ...row, num: Number(row.num), count: Number(row.count) || 0, startSurah: surah, startAyah: ayah,
-      name: row.title_en || row.title || `Manzil ${row.num}` };
+      name: row.title_en || row.title };
   });
 });
 

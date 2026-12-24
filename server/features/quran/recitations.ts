@@ -1,17 +1,10 @@
 import mushafBooks from "./services/QuranMushafBooks.js";
 import { initialize } from "../study/studyGateway.js";
 import { cachedReader } from "../../http/readerCache.js";
-import { riwayat } from "../../../shared/riwayat.js";
 import { load } from "cheerio";
 import { HttpError } from "../../db.js";
 
 const origin = "https://www.nquran.com";
-const names: Record<number, string> = {
-  ...Object.fromEntries(riwayat.map(([id, , name, teacher]) => [id, name + " ʿan " + teacher])),
-  // A transmission path within Warsh, not a twenty-first riwāyah.
-  5: "Warsh via al-Aṣbahānī",
-};
-
 async function source(path: string) {
   try {
     const response = await fetch(origin + path, { signal: AbortSignal.timeout(12000), redirect: "error" });
@@ -30,7 +23,7 @@ export function parseRecitations(html: string, surah: number, ayah: number) {
     const [, reader, id, , start, end = start] = match;
     const images = row.find(".quran-page img").toArray().map(img => $(img).attr("src") || "");
     if (!images.length || !images.every(src => /^\/ar\/crop(firstpage|image)\.php\?/.test(src))) return [];
-    return [{ id: +id, name: names[+id], arabic: row.find("h3").text().trim(),
+    return [{ id: +id, name: mushafBooks.data()?.transmissions[+id]?.name, arabic: row.find("h3").text().trim(),
       images: images.map(src => origin + src), reader, start: +start, end: +end }];
   });
   if (!entries.some(e => e.id === 1 && e.start === ayah))
@@ -72,7 +65,8 @@ export async function recitationCatalog(surah: number, ayah: number) {
   const catalog = await cachedReader(audioKey(surah, ayah), () => recitations(surah, ayah));
   // Resolve labels after the cache so previously fetched recordings also use the catalog.
   return { ...catalog, entries: catalog.entries.map(entry => ({
-    ...entry, arabic: mushafBooks.names()["audio-" + entry.id] ?? entry.arabic,
+    ...entry, name: mushafBooks.data()?.transmissions[entry.id]?.name ?? entry.name,
+    arabic: mushafBooks.names()["audio-" + entry.id] ?? entry.arabic,
   })) };
 }
 

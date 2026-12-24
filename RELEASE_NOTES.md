@@ -2,9 +2,59 @@
 
 ## Unreleased
 
-### Vocalized Qiraat names and bilingual Mushaf search
+### Tafsir ayah headers
 
-- Fast Search shows English and fully vocalized Arabic titles together and opens the selected Mushaf. Search by edition, transmitter or reader with or without diacritics. The Mushaf catalog, Qiraat picker, audio headings and recognized rule attributions use the shared name catalog. The Help headings and Ḥafṣ comparison labels also show vowel marks. Original rule text remains available for editing. Run `node --import tsx scripts/seed-reading-names.ts` on a new database to populate missing labels. Verified all 72 production labels, all 21 edition links and the recording headings for 1:4. Chrome tests covered bilingual search, opening al-Dūrī via al-Kisāʾī, and word rules at 390, 700 and 1,280 pixels.
+- Removed English verse references before the Arabic text. The Arabic end markers link to Quran Study and retain keyboard navigation and current-ayah highlighting. Verified Tabari 83:7–11 in Chrome at 400 and 1280 pixels and opened 83:7 with Enter.
+
+### Qiraat dropdown
+
+- The filter matches Navigate Quran’s height, text size and padding and keeps the full placeholder. Verified both at 34px tall in Chrome and checked automatic focus, searching for Warsh and clearing the filter.
+
+- Arabic labels now use Kitab at the existing size and line height. Verified the computed font and visually checked region, teacher and narrator labels in Chrome.
+
+### Grammar and Qiraat in Ayah Study
+
+- Quran Study and the Mushaf Study dialog now show a Grammar table for individual ayahs, with Arabic word types, grammatical roles and related words. Qiraat word notes stay expanded without a Word notes toggle. Buttons fit each word and wrap without stretching in Quran Study, Translations, Mushaf Study and the Mushaf 10-icon dialog. Verified all four layouts in Chrome and checked word selection and audio controls. The Treebank attribution appears only under Word meanings and grammar on the Credits page. Verified both source links and the removal of the Grammar footer in Chrome. The Ayah Study API serves sentence structure, token relationships and phrase boundaries for each ayah from NoorBayan’s Quranic Treebank via Quranpedia (2026-12-22). Run `node scripts/import-ayah-grammar.mjs syntax.json.gz` to rebuild the local data. Verified all 6,236 analyses against the dump and all 77,429 word positions against production. Checked local responses for 1:2, 2:255, 21:100 and 114:6, a 404 for 1:8 and both TypeScript projects. Three Chrome tests covered desktop Study, mobile Mushaf, Qiraat selection, long ayahs and words split across sentences.
+
+### Abrogation in Ayah Study
+
+- Quran Study and the Mushaf Study dialog show an Abrogation tab for 182 ayahs discussed by مكي بن أبي طالب in الإيضاح لناسخ القرآن ومنسوخه. Selecting it loads the complete Arabic passage with attribution and page number, including discussions where the author rejects abrogation. Verified all 182 passages and pages against Quranpedia book 2391, checked desktop 94:7 and mobile Mushaf 2:144 in Chrome, and confirmed the tab stays hidden at 2:135.
+
+### Continuous Qiraat scripts
+
+- Script image strips now meet edge to edge, with spacing only above and below the complete script. Verified Warsh at 83:8 in Chrome at 390 and 1,280 pixels. Both strips retained their original 169-pixel width with zero gap. All five recitation tests passed, including a new alignment check.
+
+### Word notes above Qiraat audio
+
+- The word selector and editable notes open above the audio list. Each expanded reading shows its highlighted word comparisons and available script directly, without repeating the explanations or requiring a “View script” click. Verified desktop and mobile Warsh at 83:7, script rendering, editing, filtering, and the client TypeScript check.
+
+### Qiraat comparison filter
+
+- Ayah Study defaults to “With differences” in Compare readings. It expands the preferred reading when it differs from Ḥafṣ, otherwise the first match. With no matches, word notes and the All Qiraat option remain available. The script and audio attribution stays on Credits. Verified 12 matches at 83:7, the empty result, the full list and Credits in Chrome. Ten browser tests and the client TypeScript check passed.
+
+### Similar ayat and Mutashabihat comparisons
+
+- Added 44 more reviewed Quranpedia phrase pairs (16751–16794) and 17 directional Similar ayat links across 15 pairs. Counts, lists and relationship exports include the separately attributed Quranpedia links. For these links, coverage measures matched words against the source length and similarity measures twice the ordered matching word count divided by both verse lengths combined. Verified all 88 phrase ranges and all 17 links with reciprocal matches in production.
+- Mutashabihat excerpts now count words without standalone pause signs or a prefixed basmalah. Verified in local Chrome at 2:264, 12:64 and 15:73. Regression tests for the 2:264 comparison with 14:18 and the reverse link from 43:3 to 12:2 passed twice.
+
+- Added Quranpedia comparisons for 2:264 and 14:18, 2:89 and 2:101, 2:112 and 31:22, and the six endings أرحم الراحمين and خير الراحمين (including 23:118). Verified Arabic word ranges and reciprocal links in production groups 16747–16750. Confirmed existing groups 15363 and 16274 already cover 2:48 with 2:123 and 7:43 with 10:9 and 18:31. No memory aids or media were imported.
+
+### Shared Qiraat explanations
+
+- The Mushaf 10 button, Ayah Study, Quran Study and Translations now show matching الفرش and الأصول passages beside the selected word. Page-only matches have their own word buttons. Only the Mushaf 10 button opens the complete page notes and PDF citation. Ayah Study retains the selected word’s excerpts and hides empty word panels. Verified pages 10 and 588 in Chrome, all ten Qiraat display and editing tests, and client TypeScript. The هُزُوًا note at 2:67 includes a concise explanation and expandable original. Matching preserves vowels during deduplication. Edited page notes supersede the print transcription and invalidate affected Study responses.
+- The reader and offline review use the same Mushaf word positions. Native dialogs stay interactive during full-screen editing, and the Mushaf caret leaves the ayah number clickable on mobile. Verified all 604 pages for quotation matches, checked page 10 in Chrome across the three entry points, and tested editing, cache tags, navigation, alternate scripts and both TypeScript builds.
+
+### Quran reading rules
+
+- Restored 306 missing word labels, moved الم to word 1 at 2:1 and cleaned ten quotation artifacts, including three empty notes. Added the opening and imālah distinction for شَاءَ at 42 positions, including a new rule at 43:20. Repeated words keep separate positions and existing editorial notes take precedence.
+- The regular importer and `node --import tsx scripts/repair-qiraat.mjs` share these corrections. The repair previews by default and backs up affected rows before `--apply`. Verified the 339 changed production ayahs, all 29,671 word rules and the page 226 edit. Checked the reader service, replayed all 6,236 cached ayahs offline and confirmed a second repair proposed no changes.
+
+### Inline Quran names and bilingual Mushaf search
+
+- Admins can edit English and Arabic names with the usual inline pencils in the book catalog, Qiraat selector, audio headings and Quran contents. The 21 Mushafs and Quran Dictionary use book records. Regions, readers, narrators and recording labels share the reading catalog. Both al-Dūrī routes use one narrator. Full titles remain independently editable for Arabic grammatical endings. Arabic Mushaf and Qiraat names require vowel marks.
+- Fast Search shows both titles and opens the selected edition. Search accepts names with or without diacritics, including reader, narrator and transmission names. Help, recognized rule attributions and recording labels use the catalog while preserving source text. Whole-word reading differences retain their red highlighting regardless of stylesheet order.
+- Seed with `node --import tsx scripts/seed-reading-names.ts --apply`. Production has 22 book records, 55 reading labels and seven staged Manzils in the existing contents table. The updated reader supports staged rows. After all readers are upgraded, rerun with `--apply --activate-manzils` to promote those rows in place.
+- Verified all 21 edition links, both al-Dūrī results, all 6,236 ayat across seven Manzils, both TypeScript checks and 52 server tests. Chrome checks covered bilingual search, word rules, mobile and desktop inline controls and simulated saves. Four dictionary lookup and focus tests also failed on the unchanged reader.
 
 ### Compact Qiraat audio controls
 

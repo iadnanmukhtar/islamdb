@@ -17,6 +17,8 @@ function transmission(narrator: string, reader: string) {
   return `${narrator} ${from} ${teacher}`;
 }
 
+export const narratorKey = (id: string) => "narrator-" + (id === "duri-kisai" ? "duri-abu-amr" : id);
+
 // Bootstrap data for new databases and offline readers.
 export const readingNames: Record<string, string> = {
   "mushaf-uthmani": "الْمُصْحَفُ الْعُثْمَانِيُّ",
@@ -27,7 +29,7 @@ for (const { teachers } of regions) for (const teacher of teachers) {
   readingNames["reader-" + teacher.readings[0].id] = teacher.arabic;
   for (const r of teacher.readings) {
     const [id] = riwayat.find(row => row[1] === r.id)!;
-    readingNames["narrator-" + r.id] = r.arabic;
+    readingNames[narratorKey(r.id)] = r.arabic;
     readingNames["audio-" + id] = transmission(r.arabic, teacher.arabic);
     if (r.id !== "hafs")
       readingNames["mushaf-" + r.id] = "مُصْحَفُ " + transmission(genitive(r.arabic), teacher.arabic);

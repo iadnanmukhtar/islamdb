@@ -51,6 +51,7 @@ import "./features/hadith/section-passage.css";
 import "./features/reader/book-page.css";
 import "./features/hadith/chapter-navigation.css";
 import "./shared/body-icons.css";
+import { ReadingCatalogProvider } from "./features/quran/reading-catalog";
 import { QuranAudioProvider } from "./features/quran/quran-study-audio";
 import { BookPaginationProvider } from "./features/reader/book-pagination";
 import { Shell, Footer } from "./shell/unlocked-shell";
@@ -96,7 +97,7 @@ export default function App() {
         <PageHeadProvider>
           <HttpHeader name="Cache-Control" value="private, no-store" />
           <SiteHead />
-          <BookPaginationProvider><QuranAudioProvider>
+          <ReadingCatalogProvider><BookPaginationProvider><QuranAudioProvider>
             <Shell />
             <PageFlush /><AdminSaveNotices />
             <div class="page-body">
@@ -106,7 +107,7 @@ export default function App() {
               <div id="below-content-ad" />
             </div>
             <Footer />
-          </QuranAudioProvider></BookPaginationProvider>
+          </QuranAudioProvider></BookPaginationProvider></ReadingCatalogProvider>
         </PageHeadProvider>
       )}
     >
