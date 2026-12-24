@@ -424,3 +424,24 @@ test("Khalaf keeps the red word ink and colored font layers", async ({page}) => 
   await expect(word).toHaveCSS("color", "rgb(179, 8, 79)");
   await expect(word).toHaveCSS("font-feature-settings", '"ss09"');
 });
+
+test("The shared Quran bar carries readings from contents into Tafsir and excludes Mudhakkir", async ({page}) => {
+  const picker = page.locator(".site-mode-switcher [data-reading]");
+  await page.goto("/quran");
+  await chooseReading(picker, "qalun");
+  await page.goto("/quran/tafsir/mokhtasar");
+  await expect(picker).toHaveAttribute("data-reading", "qalun");
+  await page.setViewportSize({width: 375, height: 812});
+  await page.goto("/quran/tafsir/mokhtasar/quran:1:4");
+  const verse = page.locator(".tafsir-source-ayah").filter({hasText: "1:4"}).first();
+  await expect(verse).toContainText("مَلِكِ");
+  await chooseReading(picker, "warsh");
+  await expect(verse).toContainText("اِ۬لدِّينِ");
+  await page.getByLabel("Quran script", {exact:true}).selectOption("body");
+  await expect(verse).toContainText("مَٰلِكِ");
+  await page.goto("/quran/review");
+  await expect(page.locator(".site-mode-switcher")).toBeVisible();
+  await expect(picker).toHaveCount(0);
+  await page.goto("/quran/page/1?reviewRef=1:4");
+  await expect(picker).toHaveCount(0);
+});

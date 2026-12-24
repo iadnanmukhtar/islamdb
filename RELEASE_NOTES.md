@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Vocalized Qiraat names and bilingual Mushaf search
+
+- Fast Search shows English and fully vocalized Arabic titles together and opens the selected Mushaf. Search by edition, transmitter or reader with or without diacritics. The Mushaf catalog, Qiraat picker, audio headings and recognized rule attributions use the shared name catalog. The Help headings and Ḥafṣ comparison labels also show vowel marks. Original rule text remains available for editing. Run `node --import tsx scripts/seed-reading-names.ts` on a new database to populate missing labels. Verified all 72 production labels, all 21 edition links and the recording headings for 1:4. Chrome tests covered bilingual search, opening al-Dūrī via al-Kisāʾī, and word rules at 390, 700 and 1,280 pixels.
+
+### Compact Qiraat audio controls
+
+- Circular play and pause controls sit beside each reading’s name. Expanding a reading adds an icon-only stop button and a slim progress bar below the name. Screen readers announce each action and reading. Checked the layout in Chrome at 320, 390 and 1,440 pixels and ran the recitation browser tests.
+
+### Shared Quran reading bar
+
+- The Qiraat selector now appears wherever the Quran reading bar is shown, including Quran and Tafsir contents. Only Mudhakkir hides it. Tafsir source ayat follow the shared reading, highlighting and ayah endings while commentary references stay unchanged. Verified visually in Chrome and with six desktop and mobile browser tests covering saved readings, script switching, Study, Mushaf, Practice and both Mudhakkir views.
+
 ### Qiraat guide
 
 - Help and the Quran guide now link to /help/qiraat. The compact bilingual guide introduces qirāʾah and riwāyah, leads with the word comparison and lists the ten readers with their twenty transmitters. Recitation rules are planned for a later update. Existing /help/riwayat links still work, with a breadcrumb back to Qiraat. Verified direct visits and navigation in desktop and mobile Chrome, all three Help browser tests and client type checking.

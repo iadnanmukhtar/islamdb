@@ -7,7 +7,8 @@ import { useBookPagination } from "../reader/book-pagination";
 import { MushafReading, useReaderScript } from "./mushaf-reading";
 import { scripts } from "../settings/reader-settings";
 
-import { isStudyPath } from "./reading-state";
+import { studyAddress } from "./quran-study-data";
+import { useMushafDefault } from "./mushaf-preference";
 
 const modes = [
   ["study", "Study", "/quran:1:1"],
@@ -60,35 +61,34 @@ export function useQuranModeHref() {
 
 export function QuranReadingModeBar() {
   const loc = useLocation();
-  const { field, select, reading } = useReaderScript();
+  useMushafDefault();
+  const { field, select, reading, review } = useReaderScript();
   const modePath = useQuranModeHref();
   const modeHref = (label: string, fallback: string) => readerHref(modePath(label, fallback));
   const currentMode = createMemo(() => {
     const path = loc.pathname.replace(/\/$/, "");
     const query = new URLSearchParams(loc.search);
+    if (review()) return "Mudhakkir";
     if (query.has("q")) return;
-    if (path === "/quran/review") return "Mudhakkir";
     if (/^\/quran\/page(?:\/\d+)?$/.test(path)) {
-      if (query.has("review") || query.has("reviewRef")) return "Mudhakkir";
       return query.has("memorize") ? "Practice" : "Mushaf";
     }
     if (path.startsWith("/quran/tafsir/")) return "Tafsir";
-    if (isStudyPath(path)) return "Study";
+    if (studyAddress(path) || path.startsWith("/quran/translations/")) return "Study";
   });
 
-  const hasReadings = () => currentMode() === "Study" || currentMode() === "Mushaf" || currentMode() === "Practice";
   // A non-Hafs Uthmani page must still fire a change when Uthmani is chosen.
-  const scriptValue = () => hasReadings() && reading()[1] !== "hafs" ? "" : field();
+  const scriptValue = () => reading()[1] !== "hafs" ? "" : field();
   return (
     <div class="site-mode-switcher">
-      <Show when={hasReadings()}><MushafReading /></Show>
+      <Show when={!review()}><MushafReading /></Show>
       <select aria-label="Quran script"
         value={scriptValue()}
         onChange={e => select(e.currentTarget.value)}>
-        <Show when={hasReadings()}>
+        <Show when={!review()}>
           <option value="" disabled hidden selected={!scriptValue()}>Script</option>
         </Show>
-        <For each={scripts.filter(([id]) => id !== "body_warsh" || (!hasReadings() && currentMode() !== "Mudhakkir"))}>
+        <For each={scripts.filter(([id]) => id !== "body_warsh")}>
           {([id, name]) => <option value={id} selected={scriptValue() === id}>{name}</option>}
         </For>
       </select>

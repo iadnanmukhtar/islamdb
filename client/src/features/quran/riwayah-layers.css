@@ -2,7 +2,7 @@
   font-family: Riwayah;
   src: url("/static/fonts/riwayah.otf?v=3") format("opentype");
 }
-:is(.quran-mushaf-sheet[data-script="warsh"], .quran-study-passage [data-script="body_warsh"]) [data-riwayah-layer] { color: #b3084f; }
+:is(.quran-mushaf-sheet[data-script="warsh"], [data-script="body_warsh"]) [data-riwayah-layer] { color: #b3084f; }
 [data-riwayah-layer]:not([data-script="warsh"] *, [data-script="body_warsh"] *) {
   font-family: Riwayah, Hafs !important;
   font-feature-settings: var(--riwayah-feature) !important;
@@ -18,6 +18,6 @@
 [data-riwayah-layer="variant"] { --riwayah-feature: "ss09"; }
 [data-riwayah-layer="stacked"] { --riwayah-feature: "ss10"; }
 [data-riwayah-layer="pause"] { --riwayah-feature: "ss11"; }
-:is(.quran-mushaf-sheet, .quran-study-passage, .riwayat-index) :is(
+:is(
   [data-riwayah-layer="pause"], [data-riwayah-layer="variant"], [data-riwayah-layer="stacked"]
 ) { color: #b3084f; }

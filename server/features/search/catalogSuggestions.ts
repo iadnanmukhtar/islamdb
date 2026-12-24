@@ -1,3 +1,4 @@
+import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import { bookPath } from "../../../shared/book-path.js";
 import BookAliases from "../library/services/BookAliases.js";
 
@@ -17,7 +18,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v6";
+export const catalogResponseVersion = "catalog-references-v7";
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];
@@ -56,7 +57,23 @@ export async function catalogSuggestions(query: string, allowed: Scope): Promise
 	if (books.length) return books;
 	const suggestions: Suggestion[] = quran ? inMemorySurahMatches(query, lang)
 		.slice(0, 3).map(surah => formatQuranSurahSuggestion(surah, lang)) : [];
-	return suggestions.concat(bookSuggestions(query, allowed));
+	return suggestions.concat(quran ? mushafSuggestions(query, lang) : [], bookSuggestions(query, allowed));
+}
+
+export function mushafSuggestions(query: string, lang: Lang): Suggestion[] {
+  const key = lookupKey(query, lang);
+  if (key.length < 2 || key === "عن" || key === "an") return [];
+  const tokens = autocompleteSearchTokens(query, lang).map(token => lookupKey(token, lang));
+  return mushafBooks.catalog().flatMap(book => {
+    const extra = book.reading === "hafs" ? " " + (lang === "ar" ? mushafBooks.names()["audio-1"] : "Hafs an Asim") : "";
+    const title = lang === "ar" ? book.name : book.name_en + " " + book.alias;
+    const words = title + extra;
+    if (key.length === 2 && !autocompleteSearchTokens(words, lang).some(word => lookupKey(word, lang).startsWith(key))) return [];
+    const name = lookupKey(words, lang);
+    if (!name.includes(key) && !tokens.every(token => name.includes(token))) return [];
+    return [{ type: "Mushaf", label: book.name_en + " " + book.name,
+      metadata_en: "Quran · Mushaf", url: book.href }];
+  });
 }
 
 async function divisionSuggestions(kind: string, num: number): Promise<Suggestion[]> {

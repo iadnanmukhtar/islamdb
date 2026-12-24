@@ -6,22 +6,60 @@
   font: .88rem/1.5 var(--ux-font-ui);
   text-align: start;
 }
-.ayah-recitations > header, .recitation-heading, .recitation-toggle, .recitation-controls {
+.ayah-recitations > header, .recitation-toggle, .recitation-progress {
   display: flex;
   align-items: center;
   gap: .65rem;
 }
 .ayah-recitations > header { justify-content: space-between; flex-wrap: wrap; padding-bottom: .65rem; }
 .ayah-recitations select { width: auto; }
-.recitation { padding-block: .65rem; border-top: 1px solid var(--line); }
+.recitation { padding-block: .32rem; border-top: 1px solid var(--line); }
 .recitation-toggle { flex: 1; flex-wrap: wrap; text-align: start; background: none; border: 0; color: inherit; padding: .25rem 0; }
 .recitation-toggle small { color: var(--bs-link-color); padding: .1rem .5rem; background: var(--bs-secondary-bg); border-radius: 1rem; }
 .recitation-toggle span { margin-left:auto; }
 .recitation-toggle [lang=ar] { font: 1.2rem/1.5 Kitab,serif; }
-.recitation-controls { margin-block: .6rem; flex-wrap: wrap; }
-.recitation .btn { background: var(--bs-body-bg); border: 1px solid var(--line); color: var(--bs-link-color); font-size: .85rem; }
-.recitation-controls .recitation-play { background: var(--bs-link-color); color: var(--bs-body-bg); }
-.recitation progress { flex: 1; min-width: 4rem; width: 0; height: .5rem; accent-color: var(--bs-link-color); }
+.recitation-heading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: .45rem;
+}
+.recitation-heading:has(.recitation-progress) { grid-template-columns: auto auto minmax(0, 1fr); }
+.recitation-heading .btn {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--bs-body-bg);
+  border: 1px solid var(--line);
+  color: var(--bs-link-color);
+  font-size: 1.0625rem;
+}
+.recitation-heading .recitation-play {
+  border: 0;
+  background: var(--bs-primary-bg-subtle);
+}
+.recitation-heading:has(.recitation-progress) .recitation-play,
+.recitation-heading .btn:enabled:hover {
+  background: var(--bs-link-color);
+  color: white;
+}
+.recitation-progress { grid-column: -2 / -1; margin-block: .15rem .4rem; }
+.recitation-progress progress {
+  appearance: none;
+  flex: 1;
+  width: 0;
+  height: .25rem;
+  border: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--line);
+}
+.recitation-progress progress::-webkit-progress-bar { background: var(--line); }
+.recitation-progress progress::-webkit-progress-value { background: var(--bs-primary); }
+.recitation-progress progress::-moz-progress-bar { background: var(--bs-primary); }
 .recitation-rule { padding: .4rem .65rem; }
 .recitation-rule[data-selected] { box-shadow: inset 3px 0 var(--bs-primary); }
 .recitation-rule + .recitation-rule { border-top: 1px solid var(--line); }
@@ -35,12 +73,11 @@
 }
 
 .recitation-rule { scroll-margin-block: 6rem; }
-.recitation .btn .bi { color: inherit; }
+.recitation-heading .btn .bi { --body-icon-surface-ink: currentColor; margin: 0; }
 .recitation-toggle { position: relative; padding-inline-end: 1.4rem; min-width: 0; }
 .recitation-toggle > .bi { position: absolute; inset-inline-end: 0; }
 .recitation-toggle small { text-transform: none; letter-spacing: normal; }
 @container (max-width: 27rem) {
   .recitation-toggle { gap: .2rem .6rem; }
   .recitation-toggle span { width: 100%; text-align: right; }
-  .recitation-controls small { margin-inline-start: auto; }
 }

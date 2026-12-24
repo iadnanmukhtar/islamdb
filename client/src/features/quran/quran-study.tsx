@@ -1,5 +1,4 @@
 import { createStudyReading } from "./study-reading";
-import { useMushafDefault } from "./mushaf-preference";
 import { StudyHero, translationFields } from "./study-hero";
 import { NotFound } from "../../shared/not-found";
 import { OrganizePassages } from "../admin/organize-passages";
@@ -735,7 +734,6 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
 }
 
 export function QuranStudyPage() {
-  useMushafDefault();
   const loc = useLocation(),
     [preferred, setPreferred] = createSignal("en-khattab");
   onMount(() => {

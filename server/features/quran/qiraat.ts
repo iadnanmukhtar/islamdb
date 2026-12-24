@@ -1,3 +1,5 @@
+import { vocalizeAttribution } from "./readingAttributions.js";
+import mushafBooks from "./services/QuranMushafBooks.js";
 import type { ResultSetHeader } from "mysql2/promise";
 import { HttpError, integer, pool, required, rows } from "../../db.js";
 
@@ -32,7 +34,7 @@ export async function pageNotes(page: number) {
   return { meta: notes.meta, ...notes.pages[page - 1], ...(edit && { markdown: edit.markdown as string }) };
 }
 
-export async function wordNotes(surah: number, start: number, end: number) {
+async function rawWordNotes(surah: number, start: number, end: number) {
   await ensureEdits();
   const rules = await rows(
     `SELECT ayah, readings,
@@ -49,6 +51,18 @@ export async function wordNotes(surah: number, start: number, end: number) {
     })));
 }
 
+export async function wordNotes(surah: number, start: number, end: number) {
+  const items = await rawWordNotes(surah, start, end);
+  const display = (line: string) => vocalizeAttribution(line, mushafBooks.names());
+  return items.map(item => ({
+    ...item,
+    ...(item.sections && { sections: item.sections.map(section => ({
+      ...section, lines: section.lines.map(display),
+    })) }),
+    ...(item.markdown && { markdown: item.markdown.split("\n").map(display).join("\n") }),
+  }));
+}
+
 async function source(id: string) {
   const page = /^page:([1-9]\d{0,2})$/.exec(id);
   if (page) {
@@ -62,7 +76,7 @@ async function source(id: string) {
   const surah = integer(match[1], 1, 114);
   const ayah = integer(match[2], 1, 286);
   const position = integer(match[3], 1, 65535);
-  const item = required((await wordNotes(surah, ayah, ayah)).find(row => row.position === position));
+  const item = required((await rawWordNotes(surah, ayah, ayah)).find(row => row.position === position));
   const text = item.sections.map(({ label, lines }) =>
     (label.startsWith("الحالة العامة") ? "" : "**" + label + "**\n") + lines.join("\n")
   ).join("\n\n");

@@ -1,5 +1,4 @@
 import { createStudyReading } from "./study-reading";
-import { useMushafDefault } from "./mushaf-preference";
 import { AyahTabs } from "./ayah-tabs";
 import { NotFound } from "../../shared/not-found";
 import { readerHref } from "../../shared/reader-link";
@@ -42,7 +41,6 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
   const { study, entries, reference } = p.data;
   const surah = study.address.surah;
   const verse = study.source.find(v => v.num === reference)!;
-  useMushafDefault();
   const reading = createStudyReading([verse]);
   const preference = translationPreference();
   const [disabled, setDisabled] = createSignal<string[]>([]);

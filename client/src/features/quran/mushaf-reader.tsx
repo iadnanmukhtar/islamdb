@@ -23,7 +23,6 @@ import { MushafPage } from "./mushaf-practice";
 import { revealRecitedAyah } from "./recited-ayah-scroll";
 import { followMushafAudio } from "./mushaf-audio-page";
 import { useQuranAudio } from "./quran-study-audio";
-import { useMushafDefault } from "./mushaf-preference";
 import { canonicalizeMushafScript, mushafSearch, useReaderScript } from "./mushaf-reading";
 import { MushafBook } from "./mushaf-book";
 import { createRecall } from "../memorization/recall";
@@ -33,7 +32,6 @@ import "./mushaf-reader.css";
 import "../memorization/practice.css";
 
 export function MushafReader(p: { initial: Row }) {
-  useMushafDefault();
   const bookmark = createLocationBookmarks(() => true);
   const loc = useLocation();
   const go = useNavigate();

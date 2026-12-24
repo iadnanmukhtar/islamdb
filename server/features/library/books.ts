@@ -72,6 +72,7 @@ export function canonicalBookPath(path: string): string {
 }
 export async function refreshBookCatalog() {
   const [books] = await pool.execute<(AliasBook & RowDataPacket)[]>("SELECT * FROM books ORDER BY ordinal,id");
+  await mushafBooks.refresh();
   renamedBooks = books.filter(b => bookAliases.history(b).length);
   runtime.books = books;
   runtime.commentaries = books.filter(

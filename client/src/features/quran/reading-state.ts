@@ -3,7 +3,7 @@ import { useLocation } from "@solidjs/router";
 import { riwayat, scriptsFor } from "../../../../shared/riwayat";
 import { migrateWarshScript } from "../../shared/mushaf-url";
 import { auth } from "../../shared/data";
-import { studyAddress } from "./quran-study-data";
+import { isQuranPath } from "../../shared/site-brand";
 import { preferred } from "./mushaf-preference";
 import { script } from "../settings/reader-settings";
 
@@ -14,12 +14,8 @@ export const fields: Record<string, string> = { "indo-pak": "body_indopak", wars
 const [addressRevision, refreshAddress] = createSignal(0);
 export function mushafSearch(search: string) {
   addressRevision();
-  return typeof window !== "undefined" && (window.location.pathname.startsWith("/quran/page/") || window.location.pathname === "/quran/review" || isStudyPath(window.location.pathname))
+  return typeof window !== "undefined" && isQuranPath(window.location.pathname)
     ? window.location.search : search;
-}
-
-export function isStudyPath(path: string) {
-  return !!studyAddress(path) || path.startsWith("/quran/translations/");
 }
 
 export function editionOf(field: string) {
@@ -44,20 +40,20 @@ export function replaceAddress(url: URL) {
 export function useReadingState() {
   const location = useLocation();
   const mushaf = () => location.pathname.startsWith("/quran/page/");
-  const study = createMemo(() => isStudyPath(location.pathname));
+  const quran = () => isQuranPath(location.pathname);
   const review = () => {
     const params = new URLSearchParams(location.search);
     return location.pathname.replace(/\/$/, "") === "/quran/review" ||
-      (mushaf() && (params.has("review") || params.has("reviewRef")));
+      (/^\/quran\/page(?:\/\d+)?\/?$/.test(location.pathname) && (params.has("review") || params.has("reviewRef")));
   };
   const state = createMemo(() => {
-    const params = new URLSearchParams(study() || mushaf() || review() ? mushafSearch(location.search) : "");
+    const params = new URLSearchParams(quran() ? mushafSearch(location.search) : "");
     if (review()) {
       const chosen = params.get("script") ?? (params.has("riwayah") ? "uthmani" : preferred()?.script);
       return { reading: riwayat[0], field: chosen === "indo-pak" ? "body_indopak" : "body" };
     }
     migrateWarshScript(params);
-    const saved = (mushaf() || study()) && !params.has("riwayah") && !params.has("script") ? preferred() : undefined;
+    const saved = quran() && !params.has("riwayah") && !params.has("script") ? preferred() : undefined;
     const requested = riwayat.find(r => r[1] === (params.get("riwayah") ?? saved?.riwayah));
     const key = requested?.[1] === "warsh" ? "warsh" : params.get("script") ?? saved?.script;
     const candidate = key && Object.hasOwn(fields, key) ? fields[key] : mushaf() || requested ? "body" : script();
@@ -70,5 +66,5 @@ export function useReadingState() {
   const reading = () => state().reading;
   const readingName = () => reading()[2] + " ʿan " + reading()[3];
   const edition = () => editionOf(field());
-  return { mushaf, study, review, field, reading, readingName, edition };
+  return { review, field, reading, readingName, edition };
 }

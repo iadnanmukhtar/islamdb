@@ -1,5 +1,7 @@
+import "./mushaf-reading.css";
 import { regions, standard } from "../../../../shared/reading-regions";
-import { batch, createSignal, createMemo, createEffect, createUniqueId, onCleanup, Show, For } from "solid-js";
+import { json } from "../../shared/data";
+import { createResource, batch, createSignal, createMemo, createEffect, createUniqueId, onCleanup, Show, For } from "solid-js";
 import { riwayat, type Riwayah } from "../../../../shared/riwayat";
 import { browserStorage } from "../../shared/browser-storage";
 import { preferred, rememberPair } from "./mushaf-preference";
@@ -11,7 +13,7 @@ export { canonicalizeMushafScript, mushafSearch } from "./reading-state";
 
 export function useReaderScript() {
   const audio = useQuranAudio();
-  const { mushaf, study, review, field, reading, readingName, edition } = useReadingState();
+  const { review, field, reading, readingName, edition } = useReadingState();
   function change(id: Riwayah, value: string) {
     if (id !== reading()[1]) audio.stop();
     if (reading()[1] === "hafs" && id !== "hafs")
@@ -30,7 +32,6 @@ export function useReaderScript() {
   }
   function select(value: string) {
     if (review()) return change("hafs", value);
-    if (!mushaf() && !study()) return chooseScript(value);
     change(value === "body_warsh" ? "warsh" : "hafs", value);
   }
   function switchReading(value: string) {
@@ -43,11 +44,19 @@ export function useReaderScript() {
     const indo = id === "hafs" && browserStorage("localStorage")?.getItem("mushaf-hafs-script") === "body_indopak";
     change(id, indo ? "body_indopak" : "body");
   }
-  return { field, edition, reading, readingName, select, switchReading };
+  return { review, field, edition, reading, readingName, select, switchReading };
 }
 
 function filterKey(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/[\p{M}ʿʾ’'\sـ-]/gu, "");
+}
+
+let nameRequest: Promise<Record<string, string>> | undefined;
+function loadReadingNames() {
+  return nameRequest ??= json("/reader/quran/reading-names").catch(error => {
+    nameRequest = undefined;
+    throw error;
+  });
 }
 
 export function MushafReading() {
@@ -60,14 +69,20 @@ export function MushafReading() {
   const key = createMemo(() => filterKey(query()));
   const matches = (item: { name: string; arabic: string }) =>
     filterKey(item.name).includes(key()) || filterKey(item.arabic).includes(key());
+  const [names] = createResource(open, () => loadReadingNames());
+  const arabic = (key: string, fallback: string) => names.error ? fallback : names()?.[key] ?? fallback;
+  const standardName = () => arabic("narrator-hafs", standard.arabic);
   const results = createMemo(() => regions.map(region => ({
     ...region, teachers: region.teachers.map(teacher => ({
+      ...teacher, arabic: arabic("reader-" + teacher.readings[0].id, teacher.arabic),
+      readings: teacher.readings.map(item => ({ ...item, arabic: arabic("narrator-" + item.id, item.arabic) })),
+    })).map(teacher => ({
       ...teacher, readings: matches(region) || matches(teacher)
         ? teacher.readings : teacher.readings.filter(matches),
     })).filter(teacher => teacher.readings.length),
   })).filter(region => region.teachers.length));
 
-  const showStandard = () => matches(standard) || "standard".includes(key());
+  const showStandard = () => matches({ ...standard, arabic: standardName() }) || "standard".includes(key());
   function choose(id: Riwayah) {
     panel.hidePopover();
     trigger.focus();
@@ -120,7 +135,7 @@ export function MushafReading() {
             onClick={() => choose(standard.id)}>
             <Show when={reading()[1] === standard.id}>✓ </Show>{standard.name}
             <small>Standard</small>
-            <span lang="ar" dir="rtl">{standard.arabic}</span>
+            <span lang="ar" dir="rtl">{standardName()}</span>
           </button>
         </Show>
         <Show when={!showStandard() && !results().length}><p role="status">No matching Qiraat</p></Show>

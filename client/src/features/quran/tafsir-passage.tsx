@@ -14,7 +14,8 @@ import { ReaderDiscussion } from "../discussion/reader-discussion";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
 import { devicePreferences } from "../settings/preferences";
-import { ArabicVerse, verseEnding, verseField } from "./quran-verse-words";
+import { createStudyReading } from "./study-reading";
+import { ArabicVerse, verseEnding } from "./quran-verse-words";
 import { loadStudyWords } from "./quran-study-data";
 import { TafsirBasmalah, QuranSurahHeading } from "./quran-surah-heading";
 import {
@@ -72,17 +73,18 @@ function closestSection(d: Row, verse: number) {
   return section(d, verse, 3) || section(d, verse);
 }
 
-function SourceAyah(p: { verse: Row; current: boolean; words?: Row[] }) {
+function SourceAyah(p: { reading: ReturnType<typeof createStudyReading>; verse: Row; current: boolean; words?: Row[] }) {
   const href = "/quran:" + p.verse.num;
   const label = "Read Quran " + p.verse.num;
   return (
-    <span class="tafsir-source-ayah" data-script={verseField(p.verse)}>
+    <span class="tafsir-source-ayah" data-script={p.reading.field(p.verse)}>
       <a href={href} title={label} aria-current={p.current ? "location" : undefined}>
         <bdi dir="ltr">{p.verse.num}</bdi>
       </a>{" "}
-      <ArabicVerse verse={p.verse} words={p.words} />{" "}
+      {p.reading.variant() ? p.reading.render(p.verse, true) :
+        <ArabicVerse verse={p.verse} field={p.reading.field(p.verse)} words={p.words} />}{" "}
       <a href={href} title={label} aria-label={label} tabIndex={-1} class="tafsir-ayah-ending" dir="rtl">
-        {verseEnding(p.verse)}
+        {p.reading.variant() ? p.reading.ending(p.verse) : verseEnding(p.verse, p.reading.field(p.verse))}
       </a>
     </span>
   );
@@ -139,6 +141,7 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
     d.chapter.title_en;
   const Tools = createTafsirTools(d, title);
   const first = d.verses[0];
+  const reading = createStudyReading(d.verses);
   // Keep the passage readable while the optional word translations load.
   const [words, setWords] = createSignal<Record<number, Row[]>>({});
   onMount(() => {
@@ -240,7 +243,7 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
       </Suspense>
       <div class="tafsir-source-ayahs" lang="ar" dir="rtl">
         <For each={d.verses}>
-          {(v) => <SourceAyah verse={v} words={words()[Number(v.numInChapter)]}
+          {(v) => <SourceAyah reading={reading} verse={v} words={words()[Number(v.numInChapter)]}
             current={d.end > d.start && Number(v.numInChapter) === verse} />}
         </For>
       </div>

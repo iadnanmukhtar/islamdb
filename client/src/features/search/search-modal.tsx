@@ -351,7 +351,7 @@ export function SearchModal(p: {
   }
   function follow(row: Row) {
     dialog.close();
-    if (bookMode()) {
+    if (bookMode() && row.type !== "Mushaf") {
       const detail = {
         page: Number(row.mushaf_page),
         ref: String(row.ref)
@@ -623,7 +623,7 @@ export function SearchModal(p: {
                     class="command-search-fragment"
                     lang={line.lang}
                     dir={line.lang === "ar" ? "rtl" : "ltr"}
-                    classList={{ "command-search-name": ["Book", "Surah"].includes(row.type) }}
+                    classList={{ "command-search-name": ["Book", "Surah", "Mushaf"].includes(row.type) }}
                     innerHTML={line.html}
                   />}
                 </For>

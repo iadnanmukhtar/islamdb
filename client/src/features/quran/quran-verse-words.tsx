@@ -110,7 +110,7 @@ export function RuleLines(p: { rule: ReadingRule }) {
     </>}</For>
     <Show when={p.rule.fallback}>{value => <>
       <Show when={!p.rule.lines.length}>
-        <span lang="ar" dir="rtl">{p.rule.same ? "نفس الرسم عند حفص" : "اختلاف في الكتابة عن حفص"}</span>
+        <span lang="ar" dir="rtl">{p.rule.same ? "نَفْسُ الرَّسْمِ عِنْدَ حَفْصٍ" : "اخْتِلَافٌ فِي الْكِتَابَةِ عَنْ حَفْصٍ"}</span>
       </Show>
       <span dir="auto">Comparison · {value()}</span>
     </>}</Show>

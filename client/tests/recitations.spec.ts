@@ -26,6 +26,16 @@ test("single ayah opens expanded scripts on demand and keeps dynamic labels lowe
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await expect(panel.locator("img")).toHaveCount(1);
   await expect(panel.getByRole("button", {name:"Play al-Dūrī ʿan Abī ʿAmr",exact:true} )).toBeEnabled();
+  const heading = panel.locator(".recitation-heading").first();
+  const play = heading.getByRole("button", {name: /^Play /});
+  const stop = heading.getByRole("button", {name: /^Stop /});
+  await expect(play).toHaveText("");
+  await expect(stop).toHaveText("");
+  await expect(stop).toBeDisabled();
+  await expect(heading.getByRole("progressbar")).toBeVisible();
+  await heading.locator(".recitation-toggle").click();
+  await expect(stop).toHaveCount(0);
+  await expect(play).toBeVisible();
   await trigger.click();
   await expect(panel).toBeHidden();
 });

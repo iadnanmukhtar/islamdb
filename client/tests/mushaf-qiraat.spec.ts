@@ -32,9 +32,9 @@ for (const width of [390, 700, 1280]) {
       if (n === 3) {
         await dialog.screenshot({path: info.outputPath("rules.png")});
         const first = dialog.locator(".ayah-qiraat").first();
-        await expect(first).toContainText("هشام عن ابن عامر");
+        await expect(first).toContainText("هِشَامٌ عَنِ ابْنِ عَامِرٍ");
         await first.locator("button.btn").nth(1).click();
-        await expect(first).toContainText("يعقوب");
+        await expect(first).toContainText("يَعْقُوبُ");
       }
       await page.keyboard.press("ArrowLeft");
       await expect(dialog).toBeVisible();

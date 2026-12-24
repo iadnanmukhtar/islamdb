@@ -1,3 +1,4 @@
+import mushafBooks from "./services/QuranMushafBooks.js";
 import { ayahReadings } from "./ayahReadings.js";
 import { riwayat, pageEdition } from "../../../shared/riwayat.js";
 import { recitationCatalog, recitationAudio } from "./recitations.js";
@@ -18,6 +19,9 @@ import { passageResponseVersion } from "./studyOutline.js";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 
 export const quranRoutes = Router();
+quranRoutes.get("/reader/quran/reading-names", initializeDomain, (_req, res) => {
+  res.json(mushafBooks.names());
+});
 quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], async (req, res) => {
   const offset = req.query.offset === undefined ? 0 : integer(String(req.query.offset), 0, 100000);
   if (!req.params.word && req.query.letter !== undefined) {
@@ -157,8 +161,11 @@ quranRoutes.use("/reader/quran", async (req, res) => {
         wordsByAyah: select(data.map(row => row.wordsByAyah))});
     }
     const qiraat = kind === "qiraat" || kind === "mushaf-qiraat";
-    if (qiraat) res.locals.revalidateReader = true;
+    if (qiraat) {
+      await initialize();
+      res.locals.revalidateReader = true;
+    }
     await sendCachedReader(res, ["quran-lookup", req.path, req.query], build,
-      qiraat ? "qiraat-edits-v1" : revision);
+      qiraat ? "qiraat-edits-v2" : revision);
   }
 });

@@ -152,16 +152,19 @@ export function AyahRecitations(p: { reference: string; stop: () => void; focus?
       const opened = () => expanded() === id;
       const changes = () => differences()?.[id];
       const label = () => current() && playing() ? "Pause" : "Play";
-      const play = () => <button type="button" class="btn recitation-play" aria-label={label() + " " + name()}
-        disabled={!recordings().has(id) || (current() && loading())} onClick={() => toggle(id)}>
-        <Show when={current() && loading()} fallback={<Icon name={label() === "Play" ? "play-fill" : "pause-fill"}/>}>
-          <span class="spinner-border spinner-border-sm" role="status" aria-label="Loading audio"/>
-        </Show>
-        <Show when={opened()}>{label()}</Show>
-      </button>;
       return <section class="recitation">
         <div class="recitation-heading">
-          <Show when={!opened()}>{play()}</Show>
+          <button type="button" class="btn recitation-play" aria-label={label() + " " + name()}
+            disabled={!recordings().has(id) || (current() && loading())} onClick={() => toggle(id)}>
+            <Show when={current() && loading()} fallback={<Icon name={label() === "Play" ? "play-fill" : "pause-fill"}/>}>
+              <span class="spinner-border spinner-border-sm" role="status" aria-label="Loading audio"/>
+            </Show>
+          </button>
+          <Show when={opened()}>
+            <button type="button" class="btn" aria-label={"Stop " + name()} disabled={!current()} onClick={stop}>
+              <Icon name="stop-fill"/>
+            </button>
+          </Show>
           <button type="button" class="recitation-toggle" aria-expanded={opened()} onClick={() => showRow(opened() ? undefined : id)}>
             <strong>{name()}</strong>
             <Show when={id === preferred()}><small>Selected</small></Show>
@@ -172,14 +175,14 @@ export function AyahRecitations(p: { reference: string; stop: () => void; focus?
             <span lang="ar" dir="rtl">{row().arabic}</span>
             <Icon name={opened() ? "chevron-up" : "chevron-down"}/>
           </button>
+          <Show when={opened()}>
+            <div class="recitation-progress">
+              <progress value={current() ? progress() : 0} max="1" aria-label="Playback progress"/>
+              <Show when={current() && clock()}><small>{clock()}</small></Show>
+            </div>
+          </Show>
         </div>
         <Show when={opened()}>
-          <div class="recitation-controls">
-            {play()}
-            <button type="button" class="btn" disabled={!current()} onClick={stop}><Icon name="stop-fill"/> Stop</button>
-            <progress value={current() ? progress() : 0} max="1" aria-label="Playback progress"/>
-            <Show when={current() && clock()}><small>{clock()}</small></Show>
-          </div>
           <Show when={current() && error()}><p role="alert">Audio unavailable. Press play to retry.</p></Show>
           <Show when={data() && !recordings().has(id)}>Recording unavailable.</Show>
           <Show when={differences() && !changes()}>Comparison unavailable.</Show>

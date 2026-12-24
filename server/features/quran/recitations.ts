@@ -1,3 +1,5 @@
+import mushafBooks from "./services/QuranMushafBooks.js";
+import { initialize } from "../study/studyGateway.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { riwayat } from "../../../shared/riwayat.js";
 import { load } from "cheerio";
@@ -65,8 +67,13 @@ export async function recording(surah: number, entry: ReturnType<typeof parseRec
 
 const audioKey = (surah: number, ayah: number) => ["quran-audio", "riwayat", surah, ayah];
 
-export function recitationCatalog(surah: number, ayah: number) {
-  return cachedReader(audioKey(surah, ayah), () => recitations(surah, ayah));
+export async function recitationCatalog(surah: number, ayah: number) {
+  await initialize();
+  const catalog = await cachedReader(audioKey(surah, ayah), () => recitations(surah, ayah));
+  // Resolve labels after the cache so previously fetched recordings also use the catalog.
+  return { ...catalog, entries: catalog.entries.map(entry => ({
+    ...entry, arabic: mushafBooks.names()["audio-" + entry.id] ?? entry.arabic,
+  })) };
 }
 
 export async function recitationAudio(surah: number, ayah: number, id: number) {
