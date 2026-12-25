@@ -79,14 +79,15 @@ test("Formatting alone is not highlighted, but an explicit pronunciation rule su
 
 test("Mushaf numbering preserves canonical targets across splits, joins and page loads", () => {
   const ending = (surah: number, ayah: number) => ({ surah, ayah, word: 0, is_ayah_marker: 1 });
+  const imported = {makki:"2:1", nafi:"1:1 1:7:4"};
   const first = [ending(2, 1), ending(2, 2)];
   assert.equal(numberedWords(first, "hafs"), first);
-  assert.deepEqual(numberedWords(first, "qunbul"), [{ ...first[1], displayAyah: 1 }]);
-  assert.equal(numberedWords([ending(2, 6)], "qunbul")[0].displayAyah, 5);
+  assert.deepEqual(numberedWords(first, "qunbul", imported), [{ ...first[1], displayAyah: 1 }]);
+  assert.equal(numberedWords([ending(2, 6)], "qunbul", imported)[0].displayAyah, 5);
 
   const split = { surah: 1, ayah: 7, word: 4, is_ayah_marker: 0 };
   const page = [split, ending(1, 7)];
-  const result = numberedWords(page, "qalun");
+  const result = numberedWords(page, "qalun", imported);
   assert.equal(result[0], split);
   assert.deepEqual(result[1], { ...split, is_ayah_marker: 1, displayAyah: 6 });
   assert.equal(result[2], page[1]);

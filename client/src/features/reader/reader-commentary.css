@@ -6,21 +6,6 @@
 .reader-commentary .hadith-explanation-columns > :only-child {
   grid-column: 1/-1;
 }
-.reader-commentary .prose {
-  margin: 0;
-  min-width: 0;
-}
-.reader-commentary .prose,
-.reader-commentary [lang="en"] .reminder-explanation-body {
-  font: var(--ux-body-weight) var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
-}
-.reader-commentary .prose.arabic,
-.reader-commentary [lang="ar"] .reminder-explanation-body {
-  font:
-    400 calc(1.3rem * var(--chapter-font-scale, 1))/1.8 Kitab,
-    serif;
-}
-.reader-commentary .prose.arabic p { line-height: inherit; }
 .reader-commentary [id] {
   scroll-margin-top: 14rem;
 }

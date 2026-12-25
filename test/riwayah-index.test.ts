@@ -1,9 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import rows from "../client/src/features/help/riwayah-index.json" with { type: "json" };
+import type { RiwayahVariant } from "../shared/reading-catalog.js";
+const integration = process.env.QURANPEDIA_TEST === "1" ? test : test.skip;
+let rows: RiwayahVariant[];
+if (process.env.QURANPEDIA_TEST === "1") {
+  const { sourceEntry } = await import("../server/features/quran/quranpedia.js");
+  rows = (await sourceEntry<RiwayahVariant[]>("riwayat-help","variants")).data;
+  test.after(async () => { await (await import("../server/db.js")).pool.end(); });
+}
 import { riwayat } from "../shared/riwayat.js";
 
-test("Every riwayah has indexed occurrences and unambiguous word anchors", () => {
+integration("Every riwayah has indexed occurrences and unambiguous word anchors", () => {
   assert.deepEqual(
     new Set(rows.flatMap((r) => r.ids)),
     new Set(riwayat.slice(1).map((r) => r[1])),
@@ -21,7 +28,7 @@ test("Every riwayah has indexed occurrences and unambiguous word anchors", () =>
   }
 });
 
-test("Keep core readings even when recitation rules coincide", () => {
+integration("Keep core readings even when recitation rules coincide", () => {
   for (const [ref, kind, id] of [
     ["1:4:1", "Spelling", "susi"],
     ["2:132:1", "Spelling", "warsh"],
@@ -44,7 +51,7 @@ test("Keep core readings even when recitation rules coincide", () => {
   assert.ok(!rows.some((r) => r.variant.includes("مُۥ")));
 });
 
-test("Word rules survive compound notes without adding performance-only rows", () => {
+integration("Word rules survive compound notes without adding performance-only rows", () => {
   const has = (ref: string, id: string) =>
     rows.some((row) => row.ref === ref && row.ids.includes(id));
   for (const [ref, id] of [

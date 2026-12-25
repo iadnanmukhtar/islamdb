@@ -1,7 +1,6 @@
 .sharh-contents .ux-toc-table tr[id] { scroll-margin-top:6rem; }
 
 .sharh-contents .ux-view-selector { gap: 0; }
-.sharh-layout { --commentary-en:calc(.833333rem * var(--chapter-font-scale,1)); }
 .sharh-page { min-width:0; overflow-wrap:anywhere; scroll-margin-top:8rem; }
 .sharh-page + .sharh-page { border-top:1px solid var(--line); margin-top:2rem; padding-top:1.5rem; }
 .sharh-attribution small { display:block; color:var(--muted); }
@@ -10,7 +9,7 @@
 }
 .sharh-layout :is(.sharh-introduction,.passage-parallel) > summary {
   display:flex; justify-content:space-between; align-items:center; min-height:3rem; gap:.75rem; padding:.75rem 0;
-  font-size:var(--commentary-en); font-weight:var(--ux-heading-weight);
+  font-size:var(--section-english); font-weight:var(--ux-heading-weight);
 }
 .sharh-layout :is(.sharh-introduction,.passage-parallel) > summary small {
   font:400 1em/1.5 Kitab,serif; color:var(--bs-secondary-color); margin-inline-start:.75rem;
@@ -22,7 +21,6 @@
 }
 .passage-parallel[open] .sharh-source-preview { display:none; }
 @media(max-width:767px) {
-  .sharh-layout { --commentary-en:calc(.9rem * var(--chapter-font-scale,1)); }
   .sharh-layout.book-reader-layout.passage-layout.row { padding-block-start:1.5rem; }
 }
 @media(min-width:992px) {

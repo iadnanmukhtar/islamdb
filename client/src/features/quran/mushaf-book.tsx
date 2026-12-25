@@ -161,8 +161,9 @@ export function MushafBook(p: {
       onClose={close}
       onKeyDown={(e) => {
         if (
+          (e.target as Element).closest("dialog") !== dialog ||
           (e.target as Element).closest(
-            "input,select,.offcanvas,[role=menu],dialog dialog",
+            "input,select,.offcanvas,[role=menu]",
           ) ||
           e.altKey ||
           e.ctrlKey ||

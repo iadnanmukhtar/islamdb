@@ -1,3 +1,4 @@
+import { sourceRecords } from "./quranpedia.js";
 import { rows } from "../../db.js";
 
 export const jadwalAlias = "irab-al-quran";
@@ -27,9 +28,8 @@ export function jadwalSections(text: string) {
 }
 
 export async function irab(surah: number, ayah: number) {
-  const { default: source } = await import("./mujtaba.json", { with: { type: "json" } });
   const ref = `${surah}:${ayah}`;
-  const concise = source.entries[ref as keyof typeof source.entries];
+  const concise = (await sourceRecords<string>("mujtaba", ref))[ref];
   const passages = await rows(`SELECT c.text,c.ayahFrom,c.ayahTo FROM hadiths_commentary c
     JOIN books b ON b.id=c.bookId WHERE b.alias=? AND c.surah=? AND ? BETWEEN c.ayahFrom AND c.ayahTo
     ORDER BY c.passageNum,c.id`, [jadwalAlias, surah, ayah]);

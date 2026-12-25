@@ -1,5 +1,7 @@
 // Run after the riwayat text compilers and riwayah_explanations.py.
-import { readFileSync, writeFileSync } from "node:fs";
+import { publish } from "./store-quranpedia.js";
+import type { RiwayahVariant } from "../shared/reading-catalog.js";
+import { readFileSync } from "node:fs";
 import { riwayat } from "../shared/riwayat.js";
 import { reviewedChanges, uthmaniToken } from "../shared/riwayah-words.js";
 
@@ -17,17 +19,7 @@ const sheets = Array.from(
   (_, i) =>
     read(i + 1).entries as { ref: string; text: string; notes?: string[] }[],
 );
-const groups = new Map<
-  string,
-  {
-    ref: string;
-    page: number;
-    base: string;
-    variant: string;
-    kind: string;
-    ids: string[];
-  }
->();
+const groups = new Map<string, RiwayahVariant>();
 
 const wordRule =
   /الرفع|النصب|الخفض|الجر|الخطاب|الغيب|التذكير|التأنيث|بفتح|بكسر|بضم|بإسكان|بحذف|بإثبات|بإضافة|الزائدة|بالتشديد|بتشديد|بتخفيف|بالتخفيف|بالتنوين|بغير تنوين|بلا تنوين|بترك التنوين|بسكون|بالجمع|بالإفراد|بالتثنية|بالألف بعد|بالتاء|بالياء|بياء ساكنة|بالنون|بنون العظمة|قرأ \(|قرؤوا \(/;
@@ -135,7 +127,4 @@ for (const [, id] of riwayat.slice(1)) {
 const rows = [...groups.values()].sort((a, b) =>
   a.ref.localeCompare(b.ref, "en", { numeric: true }),
 );
-writeFileSync(
-  "client/src/features/help/riwayah-index.json",
-  "[\n" + rows.map((row) => JSON.stringify(row)).join(",\n") + "\n]\n",
-);
+await publish("riwayat-help", {source:"Reviewed riwayah pages"}, {variants:rows});

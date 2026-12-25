@@ -3,14 +3,11 @@ import assert from "node:assert/strict";
 // Reviewed against Quranpedia qiraat.json.gz (2026-12-22). Restrict changes
 // to verified occurrences, including both repetitions at 2:253 and 18:29.
 // Rawis 8, 11, 12, 19 and 20, not Khalaf as a transmitter alone.
-const imala = new Set(`2:20:15 2:70:15 2:253:23 2:253:44 6:35:20 6:41:9 6:107:2
-6:112:17 6:128:30 6:137:14 6:148:5 6:149:6 7:188:10 9:28:23 10:16:3 10:49:10
-10:99:2 11:33:7 11:107:9 11:108:14 11:118:2 12:99:12 16:9:8 16:35:5 16:93:2
-18:29:6 18:29:9 18:69:4 23:24:17 25:10:4 25:45:9 25:57:9 27:87:14 33:24:8
-37:102:23 42:8:2 43:20:3 48:27:11 74:37:2 78:39:5 80:22:3 81:28:2`.split(/\s+/));
-const source = "https://quranpedia.net/dumps/qiraat.json.gz";
-
 export async function correctRules(db, verses) {
+  const [records] = await db.query("SELECT reference,payload FROM quranpedia_records WHERE dataset='imala'");
+  const {source,label,lines} = records.find(row => row.reference === "@").payload;
+  const imala = new Set(records.filter(row => row.reference !== "@").map(row => row.reference));
+  assert.equal(imala.size, 42);
   const missing = Object.entries(verses).flatMap(([ref, entries]) =>
     entries.filter(i => !i.word).map(i => [...ref.split(":").map(Number), i.position]));
   const [words] = missing.length ? await db.query(
@@ -63,10 +60,7 @@ export async function correctRules(db, verses) {
             const section = item.sections[0];
             section.lines = section.lines.map(l => l.replace("بالفتح مع تحقيق الهمزة", "بتحقيق الهمزة"));
           }
-          item.sections.push({ label: "الفتح والإمالة", source, lines: [
-            "ابن ذكوان عن ابن عامر وَحمزة وَخلف العاشر: قرأ بالإمالة.",
-            "باقي الرواة: قرؤوا بالفتح.",
-          ] });
+          item.sections.push({ label, source, lines: [...lines] });
           stats.enriched++;
         }
       }

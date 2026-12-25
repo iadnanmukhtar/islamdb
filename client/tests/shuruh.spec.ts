@@ -22,6 +22,50 @@ test.beforeEach(async ({page}) => {
 });
 
 for (const width of [390, 1440]) {
+  test(`Introductions and hadith match commentary typography and zoom at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:850});
+    const metrics = async (root: string) => {
+      const columns = page.locator(root).first();
+      await columns.waitFor({state:"attached", timeout:8000});
+      return Promise.all(["en", "ar"].map(async lang => {
+        const prose = columns.locator(`.prose:lang(${lang})`).first();
+        return prose.evaluate(el => {
+          const {fontFamily, fontSize, fontWeight, lineHeight} = getComputedStyle(el.querySelector("p") || el);
+          const headings = [1,2,3,4,5,6].map(level => {
+            const heading = document.createElement("h" + level);
+            el.append(heading);
+            const size = parseFloat(getComputedStyle(heading).fontSize);
+            heading.remove();
+            return Number((size / parseFloat(fontSize)).toFixed(2));
+          });
+          return {fontFamily, fontSize, fontWeight, lineHeight, headings};
+        });
+      }));
+    };
+    await page.goto("/quran/tafsir/mokhtasar/quran:2:255");
+    const reference = await metrics(".tafsir-commentary .hadith-explanation-columns");
+    const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    for (const [path, roots] of [
+      ["/quran/12/introduction", ["main .passage-columns"]],
+      ["/hisn/introduction/1", ["main .passage-columns"]],
+      ["/bukhari:1", [".hadith-reading-record .passage-columns"]],
+      ["/bukhari/1/1", [".passage-columns.chapter-introduction", ".chapter-stream .hadith-record .passage-columns"]],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+      for (const root of roots) expect(await metrics(root), path).toEqual(reference);
+      await page.evaluate(() => document.documentElement.style.setProperty("--chapter-font-scale", "1.2"));
+      for (const root of roots) {
+        const [en, ar] = await metrics(root);
+        expect(parseFloat(en.fontSize), path).toBeCloseTo(rem);
+        for (const column of [en, ar]) {
+          expect(column.headings).toEqual([1.55,1.36,1.22,1.12,1.06,1]);
+        }
+        expect(parseFloat(ar.fontSize)).toBeCloseTo(rem * 1.3 * 1.2);
+      }
+    }
+  });
+
   test(`Sharḥ and Tafsir share page and dialog typography at ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:850});
     const typography = async (root: string) => {

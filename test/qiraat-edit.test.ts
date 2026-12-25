@@ -1,3 +1,4 @@
+import { ruleKey } from "../server/features/quran/qiraat-key.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readerBodyTags, readerResponseTags } from "../shared/reader-body-tags.js";
@@ -38,12 +39,12 @@ test("word edits use the selected position, preserve the import and reject stale
 test("the page editor preserves both arrays in order and excludes attribution", async t => {
   t.mock.method(pool, "query", async () => [{}]);
   t.mock.method(pool, "execute", async (sql: string, args: unknown[]) => {
+    if (sql.includes("FROM quranpedia_records")) return [[{payload:{farsh,usul}, meta:{}}]];
     assert.match(sql, /word_position=0/);
     assert.deepEqual(args, ["page:3"]);
     return [[]];
   });
-  const { default: notes } = await import("../server/features/quran/qiraat-notes.json", { with: { type: "json" } });
-  const { farsh, usul } = notes.pages[2];
+  const farsh = ["فرش"], usul = ["من الأصول"];
   const original = (await editQiraat("page:3")).fields.note;
   assert.deepEqual(original.replaceAll("**من الأصول**", "من الأصول").split("\n\n"), [...farsh, ...usul]);
   await assert.rejects(saveQiraat("page:3", [{ field: "author", original, value: "X" }], "admin"), { status: 400 });
@@ -72,12 +73,13 @@ test("verified word groups replace only the checked source revision", () => {
     ] },
     { label: "عند متابعة القراءة (الوصل):", lines: ["لا خلاف بين القراء في هذا الموضع"] },
   ] };
-  const preferred = preferredRule("26:1:1", entry);
+  const match = { key:ruleKey(entry), lines:entry.sections[0].lines.map(line => line + " وإظهار نون") };
+  const preferred = preferredRule(entry, match);
   assert.equal(preferred.sections.length, 1);
   assert.deepEqual(preferred.sections[0].lines.map(line => line.split(":")[0]),
     ["أبو جعفر", "شعبة عن عاصم وَالكسائي وَخلف العاشر", "حمزة", "باقي الرواة"]);
   assert.match(preferred.sections[0].lines[2], /وإظهار نون/);
-  assert.equal(preferredRule("26:1:2", entry), entry);
+  assert.equal(preferredRule(entry), entry);
   entry.sections[0].lines.push("تصحيح");
-  assert.equal(preferredRule("26:1:1", entry), entry);
+  assert.equal(preferredRule(entry, match), entry);
 });

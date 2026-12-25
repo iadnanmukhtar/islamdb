@@ -1,4 +1,5 @@
 // node --import tsx scripts/prepare-surah-intros.mjs
+import { publish } from "./store-quranpedia.ts";
 import { readFileSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { load } from "cheerio";
@@ -49,15 +50,4 @@ console.log(
   ),
   "linked references",
 );
-writeFileSync(
-  "client/src/features/quran/surah-metadata.json",
-  JSON.stringify(
-    {
-      source: "https://quranpedia.net/dumps",
-      version: license.version,
-      surahs: Object.fromEntries(articles.map((a) => [a.n, a.metadata])),
-    },
-    null,
-    2,
-  ) + "\n",
-);
+await publish("surahs", {source:"https://quranpedia.net/dumps", version:license.version}, Object.fromEntries(articles.map(a => [a.n,a.metadata])));

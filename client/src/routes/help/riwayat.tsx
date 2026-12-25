@@ -11,7 +11,8 @@ import { HelpPage } from "../../features/help/help-page";
 import { loadDrawerNavigation } from "../../features/quran/quran-navigation-data";
 import { useReadingCatalog } from "../../features/quran/reading-catalog";
 import { riwayat } from "../../../../shared/riwayat";
-import type rows from "../../features/help/riwayah-index.json";
+import type { RiwayahVariant } from "../../../../shared/reading-catalog";
+import { json } from "../../shared/data";
 import "../../features/help/riwayat.css";
 
 const batchSize = 50;
@@ -40,10 +41,9 @@ export default function RiwayatGuide() {
     const row = catalog()?.transmissions[entry[0]];
     return (id.startsWith("duri-") ? row?.name : row?.narrator) ?? entry[2];
   };
-  const [index, setIndex] = createSignal<typeof rows>([]);
+  const [index, setIndex] = createSignal<RiwayahVariant[]>([]);
   onMount(async () => {
-    const data = await import("../../features/help/riwayah-index.json");
-    setIndex(data.default);
+    setIndex(await json("/reader/quran/riwayat-help"));
   });
   const kinds = createMemo(() =>
     [...new Set(index().map((row) => row.kind))].sort(),

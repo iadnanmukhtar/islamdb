@@ -2,6 +2,32 @@
 
 ## Unreleased
 
+### Quranpedia content in MySQL
+
+- The reader, dictionary, search and MCP now load Quranpedia material from MySQL. Gloss, Grammar, concise Iʿrab, Abrogation, surah briefs, Qiraat notes and corrections, numbering and the riwayat comparison no longer require packaged content files. Existing introductions, similar ayahs, Mutashabihat and riwayah pages retain their database tables.
+- Importers validate by default. With `--apply` they replace the selected dataset in `quranpedia_records` and compare every stored record and its metadata before committing. Keep the table in database backups.
+- Verified all ten migrated datasets against their sources, ran database integration tests with `QURANPEDIA_TEST=1`, checked both TypeScript projects and tested Study, Mushaf, Help, introductions, dictionary and MCP in local Chrome.
+
+### Full-screen Mushaf keyboard navigation
+
+- Arrow keys inside the Qiraat dialog keep the underlying spread in place. Verified with Chrome at 390, 700 and 1280 pixels.
+
+### Slim Quran banners
+
+The centered banner below Quran content now requests up to 320 × 50 on phones, 468 × 60 from 768px and 728 × 90 from 1024px. It still loads near the viewport. Hadith pages continue to use Google Auto ads separately.
+
+Verified the slot dimensions in Chrome at 320, 390, 768 and 1280px with Google ad delivery mocked. Confirmed the Bukhari reader loads the AdSense script without a manual banner.
+
+### Consistent bilingual reading typography
+
+- Surah, book and chapter introductions, Tafsir, Shurūḥ and hadith now share English and Arabic text sizes, line spacing and passage zoom. Introduction headings follow the shared six-level Markdown scale, and hadith titles use the same H2 scale in chapters and standalone readings.
+- Inspected local Chrome layouts on mobile and desktop. Checked both languages at default and 120% passage zoom, heading sizes, and commentary page and dialog typography at 390px and 1440px.
+
+### Search and read surah introductions through MCP
+
+- One MCP tool, `lookup_quran_surah_introduction`, accepts either `query` to search Arabic and available English introductions or `surah` to read the stored Markdown, reader link and shared snapshot metadata. Both modes support pagination. The existing verse search stays separate.
+- Verified all 114 Arabic introductions and 24 available English texts against the search index. Reassembled both languages of Al-Baqarah through the local MCP endpoint. Tested tool discovery, input validation, search, pagination, general Quran results and autocomplete, and bilingual reader metadata. Both TypeScript checks passed.
+
 ### Bilingual references in Similar ayat and Mutashabihat
 
 - Related ayat show the database surah title and verse number in English on the left and Arabic on the right, preserving lowercase “al-”. The translation and its credit appear inline without a translation picker. Updated both result caches so existing lookups receive the new fields.
@@ -46,7 +72,7 @@
 
 - Quran Study and Mushaf Study share the Gloss tab for 4,775 ayahs. Browse all expressions or filter with the Qiraat word selector. Study, the dictionary and word lookups show all explanations with their books and authors together. Linked words retain their color without underlines. The dictionary groups 10,364 explanations by 3,048 vocalized lemmas, opens word lookups at the selected ayah, hides repeated contextual citations and restores focus after closing. Phrases and uncertain matches stay in Study. Dictionary search and MCP word lookup include the explanations. MCP ayah lookup accepts `include_gharib`.
 - Al-Khudayri’s al-Siraj is consolidated with Quranpedia’s four works. The retired khadiri catalog entry remains hidden with all original passages preserved. Credits identify QuranEnc’s fuller text at 17:101, 25:65 and 43:49. Old tafsir links lead to Study or the dictionary, and saved tafsir choices fall back to Mokhtasar.
-- To rebuild, run `node --import tsx scripts/prepare-gharib.mjs manifest.json meanings.json.gz review.json` then `node scripts/build-gharib.mjs review.json` after review. Verified the December 25 checksum, all 20,211 explanations and corpus links, source coverage, the public catalog and search retirement, MCP lookups, both TypeScript projects, and desktop and mobile Chrome coverage for Study, Mushaf, dictionary, Qiraat and Credits.
+- To rebuild, run `node --import tsx scripts/prepare-gharib.mjs manifest.json meanings.json.gz` and repeat with `--apply` after review. Verified the December 25 checksum, all 20,211 explanations and corpus links, source coverage, the public catalog and search retirement, MCP lookups, both TypeScript projects, and desktop and mobile Chrome coverage for Study, Mushaf, dictionary, Qiraat and Credits.
 
 ### Quran home search
 

@@ -1,5 +1,4 @@
 import { expect, test } from "@playwright/test";
-import variants from "../src/features/help/riwayah-index.json" with { type: "json" };
 
 for (const width of [390, 1050]) {
   test(
@@ -33,7 +32,7 @@ for (const width of [390, 1050]) {
       await expect(rows.first().locator("strong")).toHaveText("1:4");
       await search.fill("٢ : ٢٦٠");
       await expect(rows).toHaveCount(
-        variants.filter((r) => r.ref.startsWith("2:260:")).length,
+        4,
       );
       await expect(table).not.toContainText(/draft|\*/i);
       await search.fill("٢:٣٧");

@@ -1,7 +1,8 @@
-// node scripts/import-mujtaba.mjs e3rab-book-180.json.gz
+// node --import tsx scripts/import-mujtaba.mjs e3rab-book-180.json.gz
 import assert from "node:assert/strict";
+import { publish } from "./store-quranpedia.ts";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { load } from "cheerio";
 
@@ -29,5 +30,4 @@ for (const {surah, ayah, content} of ayahs) {
 }
 assert.equal(Object.keys(entries).length, 5895);
 const source = "https://quranpedia.net/dumps/e3rab-book-180.json.gz";
-await writeFile(new URL("../server/features/quran/mujtaba.json", import.meta.url),
-  JSON.stringify({source, sha256, version: license.version, title: book.name, author: book.author.ar_name, entries}, null, 2)+"\n");
+await publish("mujtaba", {source, sha256, version: license.version, title: book.name, author: book.author.ar_name}, entries);

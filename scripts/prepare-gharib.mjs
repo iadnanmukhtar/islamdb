@@ -1,13 +1,14 @@
-// node --import tsx scripts/prepare-gharib.mjs manifest.json meanings.json.gz output.json
+// node --import tsx scripts/prepare-gharib.mjs manifest.json meanings.json.gz [--apply]
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { buildGloss } from "./build-gharib.mjs";
+import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { gharibKey as normalize } from "../shared/gharib.ts";
 import { ilYasinRef, isIlYasin } from "../shared/dictionary-key.ts";
 import { pool, rows } from "../server/db.ts";
 
-const [manifestPath, archivePath, destination] = process.argv.slice(2);
+const [manifestPath, archivePath] = process.argv.slice(2);
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
 const bytes = await readFile(archivePath);
 const sha256 = createHash("sha256").update(bytes).digest("hex");
@@ -76,7 +77,7 @@ try {
       }
     }
   }
-  await writeFile(destination, JSON.stringify({source: manifest.source, version: manifest.version, sha256, books, entries}), {flag:"wx"});
+  await buildGloss({version: manifest.version, sha256, books, entries});
   console.log(manifest.version, entries.length, totals);
 } finally {
   await pool.end();

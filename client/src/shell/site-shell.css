@@ -421,3 +421,23 @@
   margin: 0;
   z-index: 6;
 }
+
+.below-content-banner > ins {
+  margin-inline: auto;
+  width: min(100%, 320px);
+  height: 50px;
+}
+
+@media (min-width: 768px) {
+  .below-content-banner > ins {
+    width: 468px;
+    height: 60px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .below-content-banner > ins {
+    width: 728px;
+    height: 90px;
+  }
+}

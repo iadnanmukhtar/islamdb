@@ -1,3 +1,4 @@
+import { useReadingCatalog } from "./reading-catalog";
 import { pageEdition } from "../../../../shared/riwayat";
 import { readingRule, reviewedChanges, importedChanges, uthmaniToken, type ImportedPage } from "../../../../shared/riwayah-words";
 import { numberedWords } from "../../../../shared/riwayah-numbering";
@@ -65,7 +66,8 @@ export function createMushafText(p: MushafSheet, state: Pick<ReturnType<typeof u
   // The native Warsh script supplies the text independently. A missing
   // comparison page must never hide it or substitute Uthmani text.
   const readingReady = () => edition() === "warsh" || !!readingChanges();
-  const displayWords = createMemo(() => numberedWords(p.words, reading()[1]));
+  const catalog = useReadingCatalog();
+  const displayWords = createMemo(() => numberedWords(p.words, reading()[1], catalog()?.boundaries));
   const warshText = () => alternate.loading ? undefined : alternate()?.warsh;
   const variant = (w: Row) => {
     const change = readingChanges()?.[wordRef(w) + ":" + w.word];

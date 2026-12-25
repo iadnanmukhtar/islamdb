@@ -4,10 +4,6 @@
   --section-accent: #2c9be5;
   --section-panel: #f8f8f8;
 }
-.book-reader-layout, .ayah-dialog, .shuruh-reader {
-  --section-english: calc(.833333rem * var(--chapter-font-scale, 1));
-  --section-body-leading: 1.58;
-}
 .book-reader-layout .chapter-breadcrumbs,
 .book-reader-layout .passage-section-heading,
 .book-reader-layout .chapter-introduction,
@@ -52,11 +48,6 @@
 }
 .book-reader-layout [data-reading-level="1"] > .chapter-introduction-panel { background: transparent; }
 .book-reader-layout .chapter-introduction { margin: 0; }
-.book-reader-layout .chapter-introduction .prose { font: var(--ux-body-weight) var(--section-english)/var(--section-body-leading) var(--ux-font-ui); }
-.book-reader-layout .chapter-introduction [lang="ar"] .prose { font: 400 calc(1.05rem * var(--chapter-font-scale, 1))/1.8 Kitab, serif; }
-.book-reader-layout .chapter-introduction .prose,
-.chapter-stream .hadith-record .passage-columns .prose { margin: 0; }
-.book-reader-layout .chapter-introduction .prose p { margin: 0 0 1rem; line-height: inherit; }
 .book-reader-layout .chapter-introduction-panel .hadith-explanation-actions { font-size: calc(.75rem * var(--chapter-font-scale, 1)); }
 .chapter-stream [data-reading-level="1"] .hadith-explanation-actions { font-size: var(--section-english); }
 .book-reader-layout .chapter-heading-block .hadith-explanation-actions .reading-action-bar {
@@ -74,15 +65,7 @@
   margin: 1rem 0 2rem;
   padding: 0;
 }
-.chapter-stream .hadith-record > h2:not([lang]) { margin: 0 0 .5rem; font: var(--ux-emphasis-weight) calc(.85rem * var(--chapter-font-scale, 1))/1.18 var(--ux-font-ui); }
-.chapter-stream .hadith-record > h2[lang="ar"] { margin: 0 0 .5rem; font: 500 calc(1.3rem * var(--chapter-font-scale, 1))/1.3 Kitab, serif; }
 .chapter-stream .hadith-record > .reading-actions { padding-top: .5rem; }
-.chapter-stream .hadith-record .passage-columns > section {
-  font: var(--ux-body-weight) var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
-}
-.chapter-stream .hadith-record .passage-columns > [lang="ar"] { font: 400 calc(1.3rem * var(--chapter-font-scale, 1))/1.58 Kitab, serif; }
-.chapter-stream .hadith-record .passage-columns :is(.prose, .hadith-narrator) { font: inherit; }
-.chapter-stream .hadith-record .prose > p { text-indent: 2em; }
 .chapter-stream .hadith-virtual-note {
   font-size: calc(13.5375px * var(--chapter-font-scale, 1));
   line-height: var(--section-body-leading);
@@ -91,7 +74,6 @@
   font-size: calc(1.15rem * var(--chapter-font-scale, 1));
   line-height: 1.8;
 }
-.chapter-stream .footnote { --shared-note-scale: var(--chapter-font-scale, 1); }
 .chapter-stream .hadith-record .footnote p { text-indent: 0; }
 .chapter-stream .history-passage-text em:not([class]) { color: var(--c-speech, #1b7b00); }
 .chapter-stream .hadith-narrator a.hadith-detail-link { color: var(--section-accent); }
@@ -100,10 +82,8 @@
 
 
 @media (max-width: 767px) {
-  .book-reader-layout, .ayah-dialog, .shuruh-reader { --section-english: calc(.9rem * var(--chapter-font-scale, 1)); --section-body-leading: 1.55; }
   .book-reader-layout .chapter-heading-title h2 { font-size: calc(1.2rem * var(--chapter-font-scale, 1)); }
-  .book-reader-layout .chapter-heading-title[lang="en"] h3,
-  .chapter-stream .hadith-record > h2:not([lang]) { font-size: calc(.9rem * var(--chapter-font-scale, 1)); }
+  .book-reader-layout .chapter-heading-title[lang="en"] h3 { font-size: calc(.9rem * var(--chapter-font-scale, 1)); }
   .book-reader-layout .chapter-breadcrumbs { gap: 0; font-size: calc(.738rem * var(--chapter-font-scale, 1)); }
   .book-reader-layout .passage-section-heading { gap: .5rem; }
   .book-reader-layout .chapter-introduction,

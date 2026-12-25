@@ -130,22 +130,40 @@
   min-width: 0;
 }
 .hadith-narrator {
-  font-size: 0.86rem;
   color: #5c6067;
 }
 .hadith-narrator a {
   font-weight: var(--ux-heading-weight);
 }
-.passage-columns [lang="ar"] .hadith-narrator {
-  font-size: 1.13rem;
+/* Reading text uses the site rem and the user's passage zoom once.
+   Keep the same language metrics in standalone pages and portaled dialogs. */
+:where(.book-reader-layout, .ayah-dialog, .shuruh-reader, .hadith-reading-record, .passage-columns, .reader-commentary) {
+  --section-english: calc(.833333rem * var(--chapter-font-scale, 1));
+  --section-arabic: calc(1.3rem * var(--chapter-font-scale, 1));
+  --section-body-leading: var(--markdown-leading);
+  --shared-note-scale: var(--chapter-font-scale, 1);
 }
-.passage-columns .prose {
-  margin: 0.5rem 0;
-  font-size: calc(0.92rem * var(--content-font-scale, 1));
+.passage-columns > section,
+.reader-commentary .prose,
+.reader-commentary [lang="en"] .reminder-explanation-body {
+  font: var(--ux-body-weight) var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
 }
-.passage-columns .arabic {
-  font-size: calc(1.25rem * var(--content-font-scale, 1));
+.passage-columns > section[lang="ar"],
+.reader-commentary .prose.arabic,
+.reader-commentary [lang="ar"] .reminder-explanation-body {
+  font: 400 var(--section-arabic)/1.8 Kitab, serif;
 }
+.passage-columns :is(.prose, .hadith-narrator) {
+  font: inherit;
+}
+:is(.passage-columns, .reader-commentary) .prose {
+  margin: 0;
+  min-width: 0;
+}
+:is(.passage-columns, .reader-commentary) .prose.arabic p {
+  line-height: inherit;
+}
+:is(.chapter-stream .hadith-record, .hadith-reading-record) .prose > p { text-indent: 2em; }
 .passage-columns small,
 .passage-context {
   display: block;

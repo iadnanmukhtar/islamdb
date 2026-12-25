@@ -21,9 +21,9 @@ export function BelowContentAd() {
     onCleanup(() => observer.disconnect());
   }
   return <Show when={!suppressed()}><Portal mount={document.getElementById("below-content-ad")!}>
-    <aside class="container d-print-none" aria-label="Advertisement">
+    <aside class="d-print-none below-content-banner" aria-label="Advertisement">
       <ins ref={observeUnit} class="adsbygoogle" style={{ display: "block" }} data-ad-client={adSensePublisher}
-        data-ad-slot="6862800431" data-ad-format="auto" data-full-width-responsive="true" />
+        data-ad-slot="6862800431" />
     </aside>
   </Portal></Show>;
 }

@@ -94,9 +94,10 @@ test("Surah brief and thematic outline follow the current article", async ({ pag
     await expect(cells).toHaveText([...values]);
     const rows = await cells.evaluateAll(items => new Set(items.map(el => el.getBoundingClientRect().top)).size);
     expect(rows).toBe(width < 540 ? 2 : 1);
-    await expect(article.locator("h3").first()).toContainText("نبذة عن السورة");
-    await expect(article.locator('a[href*="quranpedia.net"], .notebook-subtext')).toHaveCount(0);
-    await expect(article.locator('a[href="/quran:' + ref + '"]')).toHaveCount(1);
+    await expect(article.locator('section[lang="ar"] h3').first()).toContainText("نبذة عن السورة");
+    await expect(article.locator('a[href*="quranpedia.net"], a[href*="e-quran.com"]')).toHaveCount(0);
+    await expect(article.locator(".notebook-subtext").filter({hasText: /المصحف الإلكتروني|الموسوعة القرآنية|Quranpedia|e-Quran/i})).toHaveCount(0);
+    await expect(article.locator('section[lang="ar"] a[href="/quran:' + ref + '"]')).toHaveCount(1);
   }
 });
 

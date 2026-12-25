@@ -69,16 +69,19 @@ const expectedEndings: Partial<Record<(typeof riwayat)[number][1], typeof ending
   "susi": endings.basri,
   "ibn-jammaz": endings.abuJafar,
 };
-const db=process.argv.includes("--database") ? (await import("../server/db.js")).pool : null;
+import { pool } from "../server/db.js";
+import { sourceRecords } from "../server/features/quran/quranpedia.js";
+const db=process.argv.includes("--database") ? pool : null;
 const missingRules = process.argv.includes("--missing-rules") ? [] as string[] : null;
 let checked=0,stored=0;
 try {
+  const imported = await sourceRecords<string>("boundaries");
   for(const [,id] of riwayat){
     const closingWords: string[] = [];
     let lastWord = "";
     let chapter = 0, sequence = 0, total = 0;
     for (const leaf of leaves) {
-      for (const row of numberedWords(leaf, id)) {
+      for (const row of numberedWords(leaf, id, imported)) {
         if (!row.is_ayah_marker) {
           lastWord = [row.surah,row.ayah,row.word].join(":");
           continue;
@@ -232,6 +235,6 @@ try {
     assert.equal(outlined, id === "susi" ? 593 : id === "duri-abu-amr" ? 626 :
       id === "khallad" || id === "khalaf-hamzah" ? 30 : 0, id);
   }
-}finally{await db?.end()}
+}finally{await pool.end()}
 if (missingRules) console.log(missingRules.join("\n"));
 else console.log({checked,stored});

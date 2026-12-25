@@ -141,7 +141,7 @@ async function refresh() {
     });
   }
   for (const group of latest.gharibGroups()) {
-    const gharib = gharibLemma(group.lemma);
+    const gharib = await gharibLemma(group.lemma);
     const item = latest.catalog.get(group.primary);
     if (!item || !gharib.length || updated.has(group.path)) continue;
     const doc = dictionaryDocument({ ...item, path: group.path, gharib });

@@ -1,7 +1,7 @@
 import type { Riwayah } from "./riwayat.js";
 import { boundaries } from "./riwayah-boundaries.js";
 
-type Profile = keyof typeof boundaries | "rawh";
+type Profile = keyof typeof boundaries | "makki" | "nafi" | "rawh";
 const profiles: Partial<Record<Riwayah, Profile>> = {
   qalun: "nafi", warsh: "nafi", bazzi: "makki", qunbul: "makki",
   hisham: "shami", "ibn-dhakwan": "shami",
@@ -9,9 +9,8 @@ const profiles: Partial<Record<Riwayah, Profile>> = {
   "duri-abu-amr": "basri", susi: "basri", ruways: "basri", rawh: "rawh",
 };
 
-function indexChanges(profile: Profile) {
+function indexChanges(profile: Profile, keys: string) {
   const changes = new Map<number, { ayah: number; word: number }[]>();
-  const keys = boundaries[profile === "rawh" ? "basri" : profile];
   for (const key of keys.split(/\s+/)) {
     // The NQuran Rawḥ edition retains both endings in al-Inshiqāq.
     if (profile === "rawh" && (key === "84:7" || key === "84:10")) continue;
@@ -22,17 +21,21 @@ function indexChanges(profile: Profile) {
   return changes;
 }
 
-const indexes = new Map<Profile, ReturnType<typeof indexChanges>>();
+const indexes = new Map<string, ReturnType<typeof indexChanges>>();
 
 // Compute from the start of the surah so direct page loads and split ayat
 // agree. Cloned markers retain the canonical action target and line position.
 export function numberedWords<T extends Record<string, unknown>>(
-  words: readonly T[], reading: Riwayah,
+  words: readonly T[], reading: Riwayah, imported?: Record<string,string>,
 ): readonly (T & { displayAyah?: number })[] {
   const profile = profiles[reading];
   if (!profile) return words;
-  if (!indexes.has(profile)) indexes.set(profile, indexChanges(profile));
-  const index = indexes.get(profile)!;
+  const keys = profile === "nafi" || profile === "makki" ? imported?.[profile]
+    : boundaries[profile === "rawh" ? "basri" : profile];
+  if (!keys) return [];
+  const id = profile + keys;
+  if (!indexes.has(id)) indexes.set(id, indexChanges(profile, keys));
+  const index = indexes.get(id)!;
   const result: (T & { displayAyah?: number })[] = [];
   for (const row of words) {
     const marker = !!Number(row.is_ayah_marker);

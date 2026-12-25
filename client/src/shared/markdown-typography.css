@@ -1,6 +1,7 @@
 /* The displayed tag may sit one level below a page title. Use the
    original Markdown level for screen, editor examples and printed notes. */
 :root {
+  --markdown-h2-scale: 1.36;
   --markdown-heading-light: #435876;
   --markdown-heading-dark: #e3e6ff;
   --inline-arabic-size: 1.3em;
@@ -29,7 +30,7 @@ body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose,
   & :is(h1:not([data-note-heading-level]), [data-note-heading-level="1"],
         [data-example-heading="1"], .notebook-quote-size-1) { font-size: 1.55em; }
   & :is(h2:not([data-note-heading-level]), [data-note-heading-level="2"],
-        [data-example-heading="2"], .notebook-quote-size-2) { font-size: 1.36em; }
+        [data-example-heading="2"], .notebook-quote-size-2) { font-size: calc(var(--markdown-h2-scale) * 1em); }
   & :is(h3:not([data-note-heading-level]), [data-note-heading-level="3"],
         [data-example-heading="3"], .notebook-quote-size-3) { font-size: 1.22em; }
   & :is(h4:not([data-note-heading-level]), [data-note-heading-level="4"],

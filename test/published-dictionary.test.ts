@@ -37,6 +37,7 @@ test("a release without local files serves the published dictionary with corpus 
     return [{}];
   });
   t.mock.method(pool, "execute", async (sql: string, params: string[]) => {
+    if (sql.includes("FROM quranpedia_records")) return [[]];
     if (sql.includes("FROM quran_dictionary_edits")) return [edits];
     if (sql.startsWith("INSERT INTO quran_dictionary_edits")) {
       const [entry_path, field, content, user] = params;

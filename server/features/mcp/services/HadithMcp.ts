@@ -1032,7 +1032,7 @@ async function lookupAyah(args: Args, urls: Urls, fetchOptions: FetchOptions) {
     throw new Error(`Quran ${surah}:${ayah} was not found.`);
   return result(
     {
-      ...(args.include_gharib === true ? { gharib: gharibVerse(surah + ":" + ayah) } : {}),
+      ...(args.include_gharib === true ? { gharib: await gharibVerse(surah + ":" + ayah) } : {}),
       ayah: normalizeScriptureItem(response.data[0], urls.quran, {
         detail: true,
       }),

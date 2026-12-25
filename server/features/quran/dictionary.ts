@@ -230,7 +230,7 @@ export async function gharibStudy(ref: string) {
   const [surah, ayah] = ref.split(":");
   const words = await rows("SELECT id,word FROM quran_corpus_words WHERE surah=? AND ayah=?", [surah, ayah]);
   const paths = new Map(words.map(w => [w.word, families.byId.get(w.id)]));
-  return gharibVerse(ref).map(entry => {
+  return (await gharibVerse(ref)).map(entry => {
     const family = entry.word && paths.get(entry.word);
     return family && family.lemma === entry.lemma?.normalize("NFC") ? {...entry, path:family.path} : entry;
   });
@@ -411,7 +411,7 @@ export async function browseDictionary(letter: string, offset: number) {
 }
 
 export type WordDetail = Entry & {
-  gharib?: ReturnType<typeof gharibLemma>;
+  gharib?: Awaited<ReturnType<typeof gharibLemma>>;
   counts?: { forms: number; occurrences: number; surahs: number; ayahs: number };
   corpus?: CorpusAnalysis[];
   path?: string;
@@ -553,7 +553,7 @@ async function dictionaryDetail(
   }
   const forms = await dictionaryDetails(members);
   const citations = new Set(group.refs.map(references.label));
-  const gharib = gharibLemma(group.lemma);
+  const gharib = await gharibLemma(group.lemma);
   for (const form of forms) {
     if ((families.byWord.get(form.word)?.length ?? 0) < 2) continue;
     const variant = group.forms.get(form.word)!;

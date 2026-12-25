@@ -58,7 +58,7 @@ The browser calls `/api/v1` on the reader’s origin. The [reader proxy](client/
 | --- | --- |
 | [Reader API](server/features/reader/routes.ts) | `GET /api/v1/pages/bukhari:1` returns the report and related material. The reader adds `?similar=defer` to load similar reports separately. |
 | [Search API](server/features/search/routes.ts) | `GET /api/v1/search?q=mercy` returns matching excerpts and links. |
-| [Model Context Protocol](https://hadithunlocked.com/mcp-server) | Assistants use read-only library tools over JSON-RPC at `POST /mcp`. The default local endpoint is `http://127.0.0.1:3006/mcp`. |
+| [Model Context Protocol](https://hadithunlocked.com/mcp-server) | Assistants use read-only library tools over JSON-RPC at `POST /mcp`. The default local endpoint is `http://127.0.0.1:3006/mcp`. Use `lookup_quran_surah_introduction` with either `query` to find introductions or `surah` (1–114) to read one. Pass each `next_offset` as `offset` until it is null. |
 | Publications | `/feed.atom` lists new publications. Each site has its own `/sitemap.xml`. |
 
 ## How caching works

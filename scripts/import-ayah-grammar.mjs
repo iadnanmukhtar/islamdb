@@ -1,8 +1,9 @@
-// node scripts/import-ayah-grammar.mjs syntax.json.gz
+// node --import tsx scripts/import-ayah-grammar.mjs syntax.json.gz
 import assert from "node:assert/strict";
+import { publish } from "./store-quranpedia.ts";
 import { createHash } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { readFile } from "node:fs/promises";
+import { gunzipSync } from "node:zlib";
 
 const archive = await readFile(process.argv[2]);
 const sha256 = createHash("sha256").update(archive).digest("hex");
@@ -26,6 +27,6 @@ assert.equal(chapters.flat().length, 6236);
 assert.equal(chapters.reduce((n, c) => n + c.length, 0), 6236);
 const output = {
   source, version: license.version, dump: "https://quranpedia.net/dumps/syntax.json.gz", sha256,
-  chapters: chapters.map(c => c.map(sentences => gzipSync(JSON.stringify(sentences)).toString("base64"))),
 };
-await writeFile(new URL("../server/features/quran/grammar.json", import.meta.url), JSON.stringify(output, null, 2) + "\n");
+await publish("grammar", output, Object.fromEntries(chapters.flatMap((chapter,i) =>
+  chapter.map((sentences,j) => [`${i+1}:${j+1}`, sentences]))));

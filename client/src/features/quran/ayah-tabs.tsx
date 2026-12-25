@@ -1,4 +1,3 @@
-import { abrogationRefs } from "../../../../shared/abrogation-refs";
 import { onMount, createEffect, type Signal, createResource, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
 import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
@@ -45,14 +44,14 @@ export function AyahTabs(p: {
   const rules = createQiraat(() => p.verses);
   const hasNotes = () => Boolean(rules()?.length);
   const [counts] = createResource(
-    () => p.work && p.stop && first()?.num,
+    () => p.work && (p.stop || p.verses.length === 1) && first()?.num,
     ref => load("/reader/quran/ayah-study/" + ref.replace(":", "/") + "/counts").catch(() => undefined),
   );
   const available = () => tabs.filter(({ kind }) => {
     if (kind === "gharib") return ready() && p.verses.length === 1 && Number(counts()?.gharib) > 0;
     if (kind === "grammar" || kind === "abrogation")
       return ready() && !!p.work && p.verses.length === 1 &&
-        (kind === "grammar" ? /^[1-9]\d*:[1-9]\d*$/.test(first().num) : abrogationRefs.has(first().num));
+        (kind === "grammar" ? /^[1-9]\d*:[1-9]\d*$/.test(first().num) : Number(counts()?.abrogation) > 0);
     if (kind === "qiraat") return !!p.stop || (!rules.loading && hasNotes());
     return !counts.loading && Number(counts()?.[kind]) > 0;
   });

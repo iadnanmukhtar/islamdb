@@ -9,22 +9,14 @@
 .hadith-record .passage-columns > section:only-child {
   grid-column: 1 / -1;
 }
-.hadith-reading-record { --reader-note-size: var(--ux-secondary-size); }
-.hadith-reading-record h2 {
-  font-size: max(15px, .85rem);
-  margin: 0 0 1rem;
+:is(.chapter-stream .hadith-record, .hadith-reading-record) > h2 {
+  font: 700 calc(var(--markdown-h2-scale) * var(--section-english))/1.35 var(--ux-font-ui);
+  margin: 0 0 .5rem;
 }
-.hadith-reading-record .passage-columns > section[lang="ar"] {
-  font: 400 1.3rem/1.58 Kitab, serif;
+:is(.chapter-stream .hadith-record, .hadith-reading-record) > h2[lang="ar"] {
+  font-family: Kitab, serif;
+  font-size: calc(var(--markdown-h2-scale) * var(--section-arabic));
 }
-.hadith-reading-record .passage-columns > section[lang="en"] {
-  font: var(--ux-body-weight) 15px/1.58 var(--ux-font-ui);
-}
-.hadith-reading-record .passage-columns :is(.prose, .hadith-narrator) {
-  font: inherit;
-}
-.hadith-reading-record .passage-columns .prose { margin: 0; }
-.hadith-reading-record .prose > p { text-indent: 2em; }
 .hadith-reading-record .hadith-virtual-note .prose > p:not(:last-child) { margin: 0 0 .25rem; }
 :is(.chapter-stream, .hadith-reading-record) .hadith-narrator { color: var(--c-footnote-muted, var(--ux-muted)); }
 .hadith-reading-record .hadith-card-footer {

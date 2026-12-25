@@ -100,7 +100,6 @@ a.hadith-detail-link {
 .book-introduction [data-article-url] > .passage-heading h2[lang="ar"] {
   font-size: calc(1.666667rem * var(--content-font-scale));
 }
-.book-introduction [data-article-url] .content-markdown > :is(h1,h2,h3) { font-size: 1.1em; }
 @media(max-width:991.98px) {
   .book-contents-layout {padding-inline:1.5rem;}
 }
@@ -119,8 +118,6 @@ a.hadith-detail-link {
   font-size: .75rem; padding: .1rem .55rem; color: white;
   background: #6c757d; border: 1px solid #6c757d; border-radius: .3rem;
 }
-.chapter-stream .hadith-record > h2[lang="ar"] { font: 1.4rem/1.6 Kitab,serif; }
-.chapter-stream .hadith-record > h2:not([lang]) { font-size: .94rem; }
 @media (max-width: 767px) {
   .chapter-sections details > div { left: 0; transform: none; }
 }

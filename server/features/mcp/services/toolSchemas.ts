@@ -285,7 +285,7 @@ function tafsirSourceSchema() {
   };
 }
 
-function errorAwareOutputSchema(properties: Fields, required: string[]) {
+function errorAwareOutputSchema(properties: Fields, required: string[], variants = [required]) {
   return {
     type: "object",
     properties: {
@@ -296,7 +296,7 @@ function errorAwareOutputSchema(properties: Fields, required: string[]) {
           "Error message when the tool could not complete the request.",
       },
     },
-    oneOf: [{ required }, { required: ["error"] }],
+    oneOf: [...variants.map(required => ({ required })), { required: ["error"] }],
     additionalProperties: false,
   };
 }
@@ -451,6 +451,7 @@ const OUTPUT_SCHEMAS: Readonly<Record<string, Fields>> = Object.freeze({
       errorAwareOutputSchema(
         definition.outputProperties,
         Object.keys(definition.outputProperties),
+        definition.outputVariants,
       ),
     ]),
   ),
@@ -949,6 +950,16 @@ export function validateToolArguments(name: string, args: unknown) {
   if (!definition) throw new Error(`Unknown tool: ${name || ""}`);
   if (!args || Array.isArray(args) || typeof args !== "object")
     throw new Error("Tool arguments must be a JSON object.");
+  if (name === "lookup_quran_surah_introduction") {
+    const { query, surah, limit, offset } = args as Record<string, unknown>;
+    if ((query === undefined) === (surah === undefined))
+      throw new Error("Supply exactly one of query or surah.");
+    if (typeof query === "string") {
+      if (!query.trim()) throw new Error("Provide a nonempty query.");
+      if (typeof limit === "number" && limit > 25) throw new Error("Search limit cannot exceed 25.");
+      if (typeof offset === "number" && offset > 113) throw new Error("Search offset cannot exceed 113.");
+    }
+  }
   const schema = definition.inputSchema;
   for (const required of schema.required || []) {
     if (!Object.prototype.hasOwnProperty.call(args, required))

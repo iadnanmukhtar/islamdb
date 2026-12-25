@@ -1,3 +1,4 @@
+import { sourceRecords, sourceEntry } from "./quranpedia.js";
 import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import mushafBooks from "./services/QuranMushafBooks.js";
 import { ayahReadings } from "./ayahReadings.js";
@@ -20,8 +21,12 @@ import { passageResponseVersion } from "./studyOutline.js";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
 
 export const quranRoutes = Router();
-quranRoutes.get("/reader/quran/reading-names", initializeDomain, (_req, res) => {
-  res.json(mushafBooks.data());
+quranRoutes.get("/reader/quran/riwayat-help", async (_req, res) => {
+  res.json((await sourceEntry("riwayat-help","variants")).data);
+});
+quranRoutes.get("/reader/quran/reading-names", initializeDomain, async (_req, res) => {
+  const [surahs, boundaries] = await Promise.all([sourceRecords("surahs"), sourceRecords<string>("boundaries")]);
+  res.json({ ...mushafBooks.data(), surahs, boundaries });
 });
 quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], async (req, res) => {
   const offset = req.query.offset === undefined ? 0 : integer(String(req.query.offset), 0, 100000);

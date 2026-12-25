@@ -1,7 +1,8 @@
-// node --import tsx scripts/prepare-quranpedia-qiraat.mjs qiraat.json.gz rules.json
-// rules.json is SELECT surah, ayah, readings FROM quran_qiraat_rules ORDER BY surah, ayah.
-// Run index-qiraat-variations first for the Mushaf word anchors.
-import { readFileSync, writeFileSync } from "node:fs";
+// node --import tsx scripts/prepare-quranpedia-qiraat.mjs qiraat.json.gz [--apply]
+import { pool, rows } from "../server/db.ts";
+import { qiraatAnchors } from "../server/features/quran/qiraat-anchors.ts";
+import { publish } from "./store-quranpedia.ts";
+import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { dictionaryKey as bare } from "../shared/dictionary-key.ts";
 import { ruleKey } from "../server/features/quran/qiraat-key.ts";
@@ -55,8 +56,17 @@ function consolidate(variants, lines) {
 const dump = JSON.parse(gunzipSync(readFileSync(process.argv[2])));
 const words = new Map();
 const key = (ref, word) => ref + ":" + bare(word);
-for (let page = 1; page <= 604; page++) {
-  for (const {ref,text} of JSON.parse(readFileSync('var/qiraat-review/'+page+'.json')).entries) {
+const {pages, readingsByVerse} = await (async () => {
+  try {
+    return {
+      pages: await qiraatAnchors(1,604),
+      readingsByVerse: await rows("SELECT surah,ayah,readings FROM quran_qiraat_rules ORDER BY surah,ayah"),
+    };
+  } finally { await pool.end(); }
+})();
+if (pages.size !== 604 || readingsByVerse.length !== 6236) throw Error("Incomplete Quran data");
+for (const entries of pages.values()) {
+  for (const {ref,text} of entries) {
     const k = key(ref.slice(0,ref.lastIndexOf(":")), text);
     words.set(k, words.has(k) ? null : ref);
   }
@@ -67,7 +77,7 @@ for (const {surah, ayah, qiraat} of dump.data) for (const group of qiraat) {
   if (ref) variants.set(ref, variants.has(ref) ? null : group.qiraat);
 }
 const rules = {};
-for (const {surah, ayah, readings} of JSON.parse(readFileSync(process.argv[3]))) {
+for (const {surah, ayah, readings} of readingsByVerse) {
   for (const entry of readings) {
     const verse = surah+":"+ayah;
     const ref = verse+":"+entry.position;
@@ -81,4 +91,4 @@ for (const {surah, ayah, readings} of JSON.parse(readFileSync(process.argv[3])))
   }
 }
 console.log(dump.license.version, Object.keys(rules).length, rules["26:1:1"]);
-writeFileSync("server/features/quran/quranpedia-qiraat.json", JSON.stringify({version:dump.license.version, rules},null,2)+"\n");
+await publish("qiraat", {version:dump.license.version}, rules);

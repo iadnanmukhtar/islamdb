@@ -5,11 +5,15 @@ import { join } from "node:path";
 import { pool, rows } from "../server/db.js";
 import { qiraatAnchors } from "../server/features/quran/qiraat-anchors.js";
 import { pageConcordance } from "../server/features/quran/qiraat-index.js";
-import source from "../server/features/quran/qiraat-notes.json" with { type: "json" };
+import { sourceRecords, sourceEntry, type PageNotes } from "../server/features/quran/quranpedia.js";
 import { root } from "./config.js";
 
 const dir = join(root, "var/qiraat-review");
 try {
+  const source = {
+    pages: Object.values(await sourceRecords<PageNotes>("pages")),
+    meta: (await sourceEntry("pages","1")).meta,
+  };
   const pages = await qiraatAnchors(1,604);
   const rules = await rows("SELECT surah,ayah,readings FROM quran_qiraat_rules ORDER BY surah,ayah");
   const edits = await rows("SELECT ref,word_position,markdown FROM quran_qiraat_edits");

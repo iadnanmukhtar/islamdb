@@ -1,5 +1,5 @@
 import { ruleKey } from "./qiraat-key.js";
-import verified from "./quranpedia-qiraat.json" with { type: "json" };
+import { sourceEntry, type PageNotes } from "./quranpedia.js";
 import { vocalizeAttribution } from "./readingAttributions.js";
 import mushafBooks from "./services/QuranMushafBooks.js";
 import type { ResultSetHeader } from "mysql2/promise";
@@ -13,10 +13,7 @@ type Reading = {
   markdown?: string;
 };
 
-const readingsByWord: Record<string, {key:string; lines:string[]}> = verified.rules;
-
-export function preferredRule(ref: string, entry: Reading): Reading {
-  const match = readingsByWord[ref];
+export function preferredRule(entry: Reading, match?: {key:string; lines:string[]}): Reading {
   if (!match || !entry.sections || ruleKey(entry) !== match.key) return entry;
   return {
     ...entry, source: "https://quranpedia.net/dumps/qiraat.json.gz",
@@ -41,25 +38,28 @@ function ensureEdits() {
 }
 
 export async function pageNotes(page: number) {
-  const { default: notes } = await import("./qiraat-notes.json", { with: { type: "json" } });
+  const { data, meta } = await sourceEntry<PageNotes>("pages", String(page));
   await ensureEdits();
   const [edit] = await rows("SELECT markdown FROM quran_qiraat_edits WHERE ref=? AND word_position=0", ["page:" + page]);
-  return { meta: notes.meta, ...notes.pages[page - 1], ...(edit && { markdown: edit.markdown as string }) };
+  return { meta, ...data, ...(edit && { markdown: edit.markdown as string }) };
 }
 
 async function rawWordNotes(surah: number, start: number, end: number) {
   await ensureEdits();
   const rules = await rows(
     `SELECT ayah, readings,
+      (SELECT JSON_OBJECTAGG(SUBSTRING_INDEX(q.reference,':',-1),q.payload)
+       FROM quranpedia_records q WHERE q.dataset='qiraat'
+       AND q.reference LIKE CONCAT(r.surah,':',r.ayah,':%')) AS verified,
       (SELECT JSON_OBJECTAGG(e.word_position, e.markdown) FROM quran_qiraat_edits e
        WHERE e.ref=CONCAT(r.surah, ':', r.ayah)) AS edits
      FROM quran_qiraat_rules r WHERE surah=? AND ayah BETWEEN ? AND ? ORDER BY ayah`,
     [surah, start, end],
   );
   if (rules.length !== end - start + 1) throw new HttpError(404, "Qira’at unavailable");
-  return rules.flatMap(({ ayah, readings, edits }) =>
+  return rules.flatMap(({ ayah, readings, edits, verified }) =>
     (readings as Reading[]).map(entry => ({
-      ...preferredRule([surah, ayah, entry.position].join(":"), entry), ayah,
+      ...preferredRule(entry, verified?.[entry.position]), ayah,
       ...(edits?.[entry.position] != null && { markdown: edits[entry.position] as string }),
     })));
 }
