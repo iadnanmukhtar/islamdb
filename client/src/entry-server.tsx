@@ -1,3 +1,4 @@
+import { alignStudyHero, positionInitialStudyHero } from "./features/quran/study-hero-scroll";
 import { readerArticleCase } from "./shared/article-prefix.server";
 import { communityFilterConcurrency, communityFiltersBusy } from "../../shared/community-filter-capacity";
 import unauthorizedPage from "../public/access-errors/401.html?raw";
@@ -46,6 +47,8 @@ const render = createHandler(
           </head>
           <body>
             <div id="app">{p.children}</div>
+            {/\/(?:quran|passage):/.test(new URL(getRequestEvent()!.request.url).pathname) &&
+              <script innerHTML={`(${positionInitialStudyHero.toString()})(${alignStudyHero.toString()})`} />}
             {p.scripts}
           </body>
         </html>

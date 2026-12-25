@@ -1,3 +1,4 @@
+import { introductionPath } from "../../../shared/book-path.js";
 import { publicDescription } from "../quran/translationAccess.js";
 import { attachHadithExplanations, attachHeadingExplanations } from "../sharh/readerExplanations.js";
 import { renderHadith, renderPassageFields } from "./renderedPassages.js";
@@ -134,7 +135,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
   // section number. Such an article need not have a parent reading chapter.
   if (heading && Number(heading.bookArticle) === 1) {
     const article = required((await introductionTitles(owner.id)).find(row => row.id === heading.id));
-    return {canonicalHref: "/" + alias + "/introduction/" + article.h2};
+    return {canonicalHref: introductionPath("/" + alias, article.h2)};
   }
   const checkIntroduction = chapterZero && parts.length === 1;
   const headingOrder = owner.alias === "quran" ? quranHeadingOrder : "t.ordinal,t.id";

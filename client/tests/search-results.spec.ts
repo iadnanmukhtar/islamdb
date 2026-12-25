@@ -277,7 +277,7 @@ for (const [path, width] of [["/", 1280], ["/quran", 390]] as const) {
 
 test("general Quran search includes surah introductions without widening narrower filters", async ({ request }) => {
   const phrase = encodeURIComponent("ومحورها إثبات وحدانية الله");
-  const target = "/quran/introduction/112";
+  const target = "/quran/112/introduction";
   async function urls(scope: string) {
     const response = await request.get("/api/v1/search" + scope + "&q=" + phrase);
     expect(response.ok()).toBe(true);
@@ -292,8 +292,8 @@ test("general Quran search includes surah introductions without widening narrowe
     expect(await urls(scope)).not.toContain(target);
   }
   const sorted = (await urls("?view=results&area=quran&b=quran&sort=canonical&limit=100"))
-    .filter((url: string) => url.startsWith("/quran/introduction/"))
-    .map((url: string) => Number(url.split("/").at(-1)));
+    .filter((url: string) => /^\/quran\/\d+\/introduction$/.test(url))
+    .map((url: string) => Number(url.split("/")[2]));
   expect(sorted).toContain(112);
   expect(sorted).toEqual([...sorted].sort((a, b) => a - b));
 });

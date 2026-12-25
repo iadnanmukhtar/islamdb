@@ -10,3 +10,12 @@ export function bookPath(type: string, alias: string) {
   const prefix = type === "trans" ? "/quran/" : type === "sharh" ? "/sharh/" : "/";
   return prefix + encodeURIComponent(alias);
 }
+
+export function introductionPath(base: string, number: number | string) {
+  return base === "/quran" ? "/quran/" + number + "/introduction" : base + "/introduction/" + number;
+}
+
+// Older search generations retain the previous chapter-first URL.
+export function canonicalIntroductionPath(url: string) {
+  return url.replace(/^\/quran\/introduction\/(\d+)$/, (_, n) => introductionPath("/quran", n));
+}

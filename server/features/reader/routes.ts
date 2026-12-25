@@ -172,7 +172,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     else if (alias && runtime.booksByAlias.has(alias))
       traceReaderKeys(context.flushKeys, bookIdentity(alias));
   }
-  const responseVersion = parts[0] === "quran" && parts[1] === "introduction" ? "quran-book-introduction-v1"
+  const responseVersion = parts[0] === "quran" && parts.includes("introduction") ? "quran-book-introduction-v2"
     : parts.includes("introduction") ? "book-introduction-articles-v3"
     : parts[0] === "sharh" ? "sharh-introduction-navigation-v4"
     : parts[0] === "quran" && (/^\d+$/.test(parts[1]) || parts.at(-2) === "juz") ? passageResponseVersion

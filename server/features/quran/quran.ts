@@ -29,6 +29,8 @@ async function corpusLinks<T extends {items:Record<string,any>[]}>(page:T){
 }
 const verseFields = `d.id,c.id commentaryId,d.num ref,d.num,COALESCE(NULLIF(d.body_ar_alt,''),d.body) body,
   d.body_indopak,d.body_warsh,d.body_en,c.text,c.text_en,c.text_ur`;
+const relatedFields = `${verseFields},chapter.title_en surahEn,chapter.title surahAr,? translator`;
+const chapterJoin = "JOIN toc chapter ON chapter.bookId=d.bookId AND chapter.level=1 AND chapter.h1=d.h1";
 const translationJoin = `LEFT JOIN hadiths_commentary c ON c.id=(
   SELECT t.id FROM hadiths_commentary t WHERE t.bookId=? AND t.surah=d.h1
   AND t.ayahFrom<=d.numInChapter AND t.ayahTo>=d.numInChapter ORDER BY t.ayahFrom,t.passageNum,t.id LIMIT 1)`;
@@ -193,11 +195,11 @@ export async function quranResource(req: Request) {
       if (kind === "similar" || kind === "phrase-groups") {
         const work = await book(String(req.query.work || defaultTranslationAlias), "trans");
         if (kind === "similar")
-          return list(`SELECT ${verseFields},s.matched_words_count,s.coverage,s.similarity_score
+          return list(`SELECT ${relatedFields},s.matched_words_count,s.coverage,s.similarity_score
             FROM hadiths h JOIN books b ON h.bookId=b.id JOIN hadiths_sim s ON s.hadithId1=h.id
-            JOIN hadiths d ON d.id=s.hadithId2 ${translationJoin}
+            JOIN hadiths d ON d.id=s.hadithId2 ${chapterJoin} ${translationJoin}
             WHERE b.alias='quran' AND h.num=? AND ${similarAyat}
-            ORDER BY s.similarity_ordinal,s.id`, [work.id,ref],page);
+            ORDER BY s.similarity_ordinal,s.id`, [work.shortName_en,work.id,ref],page);
         const groups = await list(`SELECT p.id,o.hadith_id,o.word_from,o.word_to,
             p.occurrence_count,p.ayah_count,p.surah_count
           FROM books b JOIN hadiths h ON h.bookId=b.id
@@ -210,11 +212,11 @@ export async function quranResource(req: Request) {
           ORDER BY o.ayah_phrase_ordinal,p.id`,[ref],page);
         if (!groups.items.length) return groups;
         const ids = groups.items.map(group => group.id);
-        const matches = await rows(`SELECT m.phrase_id,${verseFields} FROM
+        const matches = await rows(`SELECT m.phrase_id,${relatedFields} FROM
           (SELECT DISTINCT phrase_id,hadith_id FROM quran_mutashabihat_occurrences
            WHERE hadith_id<>? AND phrase_id IN (${ids.map(() => "?").join(",")})) m
-          JOIN hadiths d ON d.id=m.hadith_id ${translationJoin}
-          ORDER BY m.phrase_id,d.h1,d.numInChapter`,[groups.items[0].hadith_id,...ids,work.id]);
+          JOIN hadiths d ON d.id=m.hadith_id ${chapterJoin} ${translationJoin}
+          ORDER BY m.phrase_id,d.h1,d.numInChapter`,[work.shortName_en,groups.items[0].hadith_id,...ids,work.id]);
         return {...groups, items: groups.items.map(group => ({
           ...group, matches: matches.filter(match => match.phrase_id === group.id)
         }))};

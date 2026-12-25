@@ -1,7 +1,7 @@
 main.ux-book-toc { margin-block-start: var(--ux-page-start); }
 .ux-book-toc .tafsir-book-meta { font-size: var(--ux-secondary-size); }
 .ux-book-toc .ux-section-title { margin-block: var(--ux-title-gap) .5rem; }
-.ux-toc-table { --bs-table-bg: var(--ux-surface); --bs-table-border-color: var(--ux-border); }
+.ux-toc-table { --bs-table-bg: transparent; --bs-table-border-color: var(--ux-border); }
 .ux-book-toc .ux-toc-table tr > td { padding-block: .6rem; vertical-align: middle; }
 .ux-book-toc .ux-toc-table a { color: var(--ux-accent); }
 

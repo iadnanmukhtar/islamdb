@@ -1,16 +1,4 @@
-import { useNavigate } from "@solidjs/router";
 import { studyAddress } from "./quran-study-data";
-
-// Keep the target only until the async Study reader mounts, including across routes.
-let pendingHeroPath: string | undefined;
-
-export function useStudyHeroNavigation() {
-  const navigate = useNavigate();
-  return (path: string) => {
-    pendingHeroPath = path;
-    navigate(path, { scroll: false });
-  };
-}
 
 export function studyHeroLinkHandler(openAyah: (path: string) => void) {
   return (event: MouseEvent) => {
@@ -20,10 +8,4 @@ export function studyHeroLinkHandler(openAyah: (path: string) => void) {
     event.preventDefault();
     openAyah(link.pathname);
   };
-}
-
-export function consumeStudyHeroTarget(path: string) {
-  const matches = pendingHeroPath === path;
-  pendingHeroPath = undefined;
-  return matches;
 }

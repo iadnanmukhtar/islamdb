@@ -28,15 +28,15 @@
 	height: 1.1em;
 	margin-left: 0.3em;
 	vertical-align: -0.15em;
-	background-color: #444;
-	-webkit-mask: center / contain no-repeat url('/static/img/makki.svg');
-	mask: center / contain no-repeat url('/static/img/makki.svg');
+	background-color: var(--body-icon-ink, #444);
+	-webkit-mask: center / contain no-repeat url('/static/img/makki-outline.svg');
+	mask: center / contain no-repeat url('/static/img/makki-outline.svg');
 }
 
 .quran-revelation-icon-madani {
 	background-color: #198754;
-	-webkit-mask-image: url('/static/img/madani.svg');
-	mask-image: url('/static/img/madani.svg');
+	-webkit-mask-image: url('/static/img/madani-outline.svg');
+	mask-image: url('/static/img/madani-outline.svg');
 }
 
 .quran-revelation-icon-before {

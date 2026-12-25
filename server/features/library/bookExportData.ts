@@ -7,7 +7,7 @@ import { indexSourceRows, indexOrder } from "./hadithIndex.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { isReverseSurahOrder } from "../../../shared/tafsir-order.js";
 import { numberArticles } from "./introductions.js";
-import { bookPath } from "../../../shared/book-path.js";
+import { bookPath, introductionPath } from "../../../shared/book-path.js";
 import { authoredIntroduction, sharhJoin } from "../search/sources.js";
 import sharh from "../sharh/services/Sharh.js";
 
@@ -49,9 +49,9 @@ export async function exportIntroductions(conn: PoolConnection, book: ExportBook
   const [articles] = await conn.execute<ArticleRow[]>(
     `SELECT t.id,t.h2,t.title,t.title_en,t.intro,t.intro_en FROM toc t
      WHERE t.bookId=? AND ${authoredIntroduction} ORDER BY t.h2,t.ordinal,t.id`, [book.id]);
-  const base = bookPath(book.type, book.alias) + "/introduction/";
+  const base = bookPath(book.type, book.alias);
   return numberArticles(articles.filter(article => article.intro?.trim() || article.intro_en?.trim()))
-    .map(row => ({ ...row, level: 2, h1: 0, href: base + row.h2 }));
+    .map(row => ({ ...row, level: 2, h1: 0, href: introductionPath(base, row.h2) }));
 }
 
 export async function sourceRevisions(conn: PoolConnection, ids: number[]) {

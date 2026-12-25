@@ -277,7 +277,7 @@ test("full builds repair only staging and recheck a concurrent passage edit befo
     id: "intro_9999", sourceId: "9999", book: "quran", corpus: "intro", url: "/obsolete",
   } as Document);
   docs.set("intro_5002", {
-    id: "intro_5002", sourceId: "5002", book: "quran", corpus: "intro", url: "/quran/introduction/1",
+    id: "intro_5002", sourceId: "5002", book: "quran", corpus: "intro", url: "/quran/1/introduction",
   } as Document);
   t.mock.method(pool, "execute", async (sql: string) => [sql.startsWith("SELECT STRAIGHT_JOIN h.id")
     ? [{ sourceId: "1", book: "history", corpus: "sirah", url: "/history:1", original: "Text" }] : []]);
@@ -291,8 +291,8 @@ test("full builds repair only staging and recheck a concurrent passage edit befo
       events.push("swap");
       assert.deepEqual((await request.json())[0].indexes, [indexName, stage]);
       assert.equal([...docs.values()].filter(doc => doc.corpus === "quran").length, 6237);
-      assert.equal(docs.get("intro_5001")?.url, "/quran/introduction/1");
-      assert.equal(docs.get("intro_5002")?.url, "/quran/introduction/2");
+      assert.equal(docs.get("intro_5001")?.url, "/quran/1/introduction");
+      assert.equal(docs.get("intro_5002")?.url, "/quran/2/introduction");
       assert.equal(docs.get("record_112004")!.passage!.next, "/quran/113/1");
       assert.equal(docs.get("record_114001")!.passage!.previous, "/quran/113/1");
     } else if (path.startsWith("/indexes/" + indexName + "/documents/generation_")) {

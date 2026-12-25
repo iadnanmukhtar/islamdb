@@ -234,10 +234,6 @@ body:has(.dictionary-modal[open]) {
   grid-column: 1 / -1;
   min-width: 0;
 }
-.dictionary-layout .quran-related-translation > div,
-.dictionary-layout .quran-related-translation > div > p:last-child {
-  display: inline;
-}
 .dictionary-layout .quran-related-ayah > a {
   display: block;
   width: fit-content;

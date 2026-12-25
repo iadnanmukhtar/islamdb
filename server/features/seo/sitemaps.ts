@@ -12,7 +12,7 @@ import { initializeDomain } from "../study/studyGateway.js";
 import { chapterRedirectId, headingPath } from "../hadith/hadithNavigation.js";
 import { canonicalVirtualReport } from "../hadith/virtualReport.js";
 import { authoredIntroduction } from "../search/sources.js";
-import { bookPath, standaloneHistoryAlias } from "../../../shared/book-path.js";
+import { bookPath, introductionPath, standaloneHistoryAlias } from "../../../shared/book-path.js";
 
 type Work = Record<string, any>;
 const blockSize = 25000;
@@ -57,7 +57,7 @@ async function bookUrls(books: Work[]) {
     const count = articles.get(Number(book.id));
     if (!count) return [base];
     const chapter = base + "/introduction";
-    return [base, chapter, ...Array.from({length: count}, (_, i) => chapter + "/" + (i + 1))];
+    return [base, chapter, ...Array.from({length: count}, (_, i) => introductionPath(base, i + 1))];
   });
 }
 
@@ -76,12 +76,13 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
   }
   const tafsir = tafsirModule;
   if (key === "2") {
-    const [verses, sections, pages] = await Promise.all([
+    const [verses, sections, pages, quran] = await Promise.all([
       rows("SELECT h.num FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.alias='quran' ORDER BY h.ordinal,h.id"),
-      rows("SELECT t.h1,t.h2 FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=2 AND t.quran_subdivision IS NULL ORDER BY t.ordinal"),
+      rows("SELECT t.h1,t.h2 FROM toc t JOIN books b ON b.id=t.bookId WHERE b.alias='quran' AND t.level=2 AND t.h1>0 AND t.quran_subdivision IS NULL ORDER BY t.ordinal"),
       rows("SELECT DISTINCT page_number FROM quran_mushaf_pages ORDER BY page_number"),
+      rows("SELECT id,type,alias FROM books WHERE alias='quran'"),
     ]);
-    return ["/quran", "/quran/review",
+    return [...await bookUrls(quran), "/quran/review",
       ...verses.flatMap(v => ["/quran/" + defaultTranslationAlias + "/quran:" + v.num, "/quran/translations/quran:" + v.num]),
       ...sections.map(h => "/quran/" + defaultTranslationAlias + "/" + Number(h.h1) + "/" + Number(h.h2)),
       ...pages.flatMap(p => ["/quran/page/" + p.page_number, "/quran/page/" + p.page_number + "?memorize"]),
@@ -119,7 +120,7 @@ sitemapRoutes.get("/sitemaps/:key", initializeDomain, async (req, res) => {
   const key = String(req.params.key);
   const version = /^(?:history|updates)$/.test(key) ? "history-passages-v1-" + settings.search.itemsPerPage
     : key === "1" ? "public-pages-v3"
-    : /^(?:2$|tafsir-|sharh-)/.test(key) ? "introduction-articles-v1"
+    : /^(?:2$|tafsir-|sharh-)/.test(key) ? "introduction-articles-v2"
     : /^(?:index$|sections-|records-|virtual-)/.test(key) ? "readable-entries-v2" : undefined;
   await sendCachedReader(res, ["sitemap", key], () => sitemap(key), version);
 });

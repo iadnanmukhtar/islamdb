@@ -22,9 +22,9 @@ for (const [path, width] of [
     await expect(icons.nth(1)).toHaveAccessibleName("Madani");
     await expect(toc.locator(".toc-expand-btn")).toHaveCount(0);
     const links = await toc.locator("a").evaluateAll(nodes => nodes.map(a => a.getAttribute("href")));
-    expect(links).toEqual(Array.from({ length: 114 }, (_, i) => Array(2).fill("/quran/introduction/" + (i + 1))).flat());
+    expect(links).toEqual(Array.from({ length: 114 }, (_, i) => Array(2).fill("/quran/" + (i + 1) + "/introduction")).flat());
     await toc.locator("a").nth(1).click();
-    await expect(page).toHaveURL("/quran/introduction/1");
+    await expect(page).toHaveURL("/quran/1/introduction");
     await expect(page.locator(".book-introduction article")).toHaveCount(1);
     await expect(page.locator(".chapter-heading-title")).toHaveText(["Introduction", "المقدمة"]);
     await expect(page.locator("article .passage-heading h2").first()).toContainText("1. al-Fātiḥah");
@@ -38,14 +38,14 @@ for (const [path, width] of [
 
 test("Quran introduction chapter and numbered articles use the book reader", async ({ page }) => {
   await page.goto("/quran/introduction");
-  await expect(page.locator(".book-introduction article").nth(1)).toHaveAttribute("data-article-url", "/quran/introduction/2");
+  await expect(page.locator(".book-introduction article").nth(1)).toHaveAttribute("data-article-url", "/quran/2/introduction");
   await page.locator("aside.chapter-rail nav a").nth(1).click();
-  await expect(page).toHaveURL("/quran/introduction/2");
+  await expect(page).toHaveURL("/quran/2/introduction");
   await expect(page.locator("article")).toHaveCount(1);
-  await expect(page.locator('aside.chapter-rail nav a[href^="/quran/introduction/"]')).toHaveCount(114);
-  await expect(page.locator(".reading-dock [rel=prev]")).toHaveAttribute("href", "/quran/introduction/1");
+  await expect(page.locator('aside.chapter-rail nav a[href^="/quran/"][href$="/introduction"]')).toHaveCount(114);
+  await expect(page.locator(".reading-dock [rel=prev]")).toHaveAttribute("href", "/quran/1/introduction");
   await page.keyboard.press("ArrowLeft");
-  await expect(page).toHaveURL("/quran/introduction/1");
+  await expect(page).toHaveURL("/quran/1/introduction");
 });
 
 test("Surah Intros switches in place with the other contents tabs", async ({ page }) => {
@@ -88,7 +88,7 @@ test("Surah brief and thematic outline follow the current article", async ({ pag
     [12, 390, ["Makki", "111", "1,794", "53"], "12:59-98"],
   ] as const) {
     await page.setViewportSize({ width, height: 850 });
-    await page.goto("/quran/introduction/" + surah);
+    await page.goto("/quran/" + surah + "/introduction");
     const article = page.locator("#article-" + surah);
     const cells = article.locator(".surah-brief dd");
     await expect(cells).toHaveText([...values]);
@@ -98,4 +98,30 @@ test("Surah brief and thematic outline follow the current article", async ({ pag
     await expect(article.locator('a[href*="quranpedia.net"], .notebook-subtext')).toHaveCount(0);
     await expect(article.locator('a[href="/quran:' + ref + '"]')).toHaveCount(1);
   }
+});
+
+for (const tab of ["juz", "manzils", "surahs"]) {
+  test(`${tab} starts with a collapsed Surah Introductions chapter`, async ({ page }) => {
+    await page.goto("/quran");
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    await page.locator("#toc-tab-" + tab).click();
+    const table = page.locator("#toc-" + tab);
+    await expect(table.locator('[data-chapter="introduction"]')).toHaveCount(1);
+    const chapter = table.locator("tr").first();
+    await expect(chapter).toContainText("Surah Introductions");
+    await expect(chapter.locator("button").first()).toHaveAttribute("aria-expanded", "false");
+    await chapter.locator("button").first().click();
+    await expect(table.locator(".toc-section-row")).toHaveCount(114);
+    for (const name of ["Makki", "Madani"]) {
+      await expect(table.getByRole("img", { name }).first()).toHaveCSS("mask-image", new RegExp(name.toLowerCase() + "-outline.svg"));
+    }
+    await table.locator('a[href="/quran/2/introduction"]').first().click();
+    await expect(page.locator("#article-2 .surah-brief")).toBeVisible();
+  });
+}
+
+test("Legacy introduction links retain query parameters", async ({ page }) => {
+  await page.goto("/quran/introduction/112?lang=ar");
+  await expect(page).toHaveURL("/quran/112/introduction?lang=ar");
+  await expect(page.locator("#article-112")).toBeVisible();
 });

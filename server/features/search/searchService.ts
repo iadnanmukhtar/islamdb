@@ -1,3 +1,4 @@
+import { canonicalIntroductionPath } from "../../../shared/book-path.js";
 import { escapeHtml } from "./html.js";
 import * as searchModule from "./catalogSuggestions.js";
 import surahs from "../quran/services/Surahs.js";
@@ -174,7 +175,7 @@ export function toDocument(
             .join("\n")
         : String(row.original || ""),
     title = row.postKind === "note" ? contentIdentity.postTitle(row.title, original, "note") : String(row.title || ""),
-    url = String(row.url);
+    url = canonicalIntroductionPath(String(row.url));
   // Keep the reader script in original for snippets. Only substitute the
   // verse body in the search copy, leaving translations and notes intact.
   const alternate = source === "record" && row.corpus === "quran"
@@ -373,7 +374,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
         category: h.category,
         // Catalog and index suggestions use the same reader URL for a
         // printed number, even if the reader resolves it to a lettered entry.
-        url: mode && hadith.reference ? "/" + hadith.reference : h.url,
+        url: mode && hadith.reference ? "/" + hadith.reference : canonicalIntroductionPath(h.url),
         references: h.references,
         title: searchText(h.title),
         snippet: snippet(searchText(h.original), String(q)),

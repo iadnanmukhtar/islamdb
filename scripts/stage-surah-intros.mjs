@@ -247,7 +247,7 @@ const source = "https://quranpedia.net/dumps/surahs.json.gz";
 function sample(r) {
   const out = [
     `# سورة ${r.title} · ${r.title_en}`,
-    `مسودة للمراجعة · [المقدمة الحالية](https://quran.islamunlocked.com/quran/introduction/${r.n}) · [الموسوعة القرآنية](${source}) ${dump.license.version}`,
+    `مسودة للمراجعة · [المقدمة الحالية](https://quran.islamunlocked.com/quran/${r.n}/introduction) · [الموسوعة القرآنية](${source}) ${dump.license.version}`,
     `بحسب الموسوعة القرآنية · ${r.qp.surah_type} · ترتيب النزول ${r.qp.descent} · عدد الألفاظ ${r.qp.words_count}`,
     `عدد الآيات في القارئ ${r.total} · ترتيب المصحف ${r.n}`,
   ];

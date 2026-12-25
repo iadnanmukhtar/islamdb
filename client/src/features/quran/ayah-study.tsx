@@ -1,3 +1,4 @@
+import { digits } from "../../../../shared/verse-script";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { dictionaryVerseBody, verseTokens } from "../../../../shared/dictionary-verse";
 import { CountPill } from "../../shared/count-pill";
@@ -22,6 +23,7 @@ export function RelatedAyah(p: {
   prefix?: string;
   similar?: boolean;
   referenceLabel?: string;
+  highlights?: boolean[];
   onTranslations?: (verse: Row) => void;
 }) {
   const v = () => p.verse;
@@ -35,11 +37,17 @@ export function RelatedAyah(p: {
           <Icon name="translate" /> Translations
         </button>
       </Show>
-      <a href={(p.prefix || "") + "/quran:" + v().ref} aria-label={"Quran " + v().ref}>{p.referenceLabel ? <bdi lang="ar" dir="rtl">{p.referenceLabel}</bdi> : v().ref}</a>
-      <div class="quran-related-arabic" lang="ar" dir="rtl"><ArabicVerse verse={v()} marker highlights={v().highlights} /></div>
+      <a href={(p.prefix || "") + "/quran:" + v().ref} aria-label={"Quran " + v().ref}
+        classList={{ "quran-related-reference": !!v().surahEn }} dir="ltr">
+        <Show when={v().surahEn} fallback={p.referenceLabel ? <bdi lang="ar" dir="rtl">{p.referenceLabel}</bdi> : v().ref}>
+          <span lang="en">{v().surahEn.replace(/^Al-/, "al-")} {v().ref}</span>
+          <bdi lang="ar" dir="rtl">{v().surahAr} <bdi dir="ltr">{v().ref.split(":").map(Number).map(digits).join(":")}</bdi></bdi>
+        </Show>
+      </a>
+      <div class="quran-related-arabic" lang="ar" dir="rtl"><ArabicVerse verse={v()} marker highlights={p.highlights} /></div>
       <div class="quran-related-translation" dir="auto" lang={v().text_en ? "en" : v().text_ur ? "ur" : "ar"}>
         <div innerHTML={passageFragments(translation().replace(/\[\^[^\]]+\]/g, ""), "", "related-" + v().ref).body} />
-        <Show when={v().translator}>
+        <Show when={translation() && v().translator}>
           <span class="quran-study-attribution"> — {v().translator}</span>
         </Show>
       </div>

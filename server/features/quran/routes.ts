@@ -170,6 +170,8 @@ quranRoutes.use("/reader/quran", async (req, res) => {
       res.locals.revalidateReader = true;
     }
     await sendCachedReader(res, ["quran-lookup", req.path, req.query], build,
-      qiraat ? "qiraat-words-v5" : revision);
+      qiraat ? "qiraat-words-v5"
+        : kind === "ayah-study" && /\/(similar|phrase-groups)$/.test(req.path) ? "related-ayah-titles-v1"
+        : revision);
   }
 });

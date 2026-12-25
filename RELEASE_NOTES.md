@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+### Bilingual references in Similar ayat and Mutashabihat
+
+- Related ayat show the database surah title and verse number in English on the left and Arabic on the right, preserving lowercase “al-”. The translation and its credit appear inline without a translation picker. Updated both result caches so existing lookups receive the new fields.
+- Word highlighting stays exclusive to dictionary examples. Verified all six cards across both tabs at 2:3 had no highlighted words in Chrome on desktop and mobile widths, checked the reverse link from 43:3 to 12:2 and passed client and server TypeScript checks.
+
+### Quran Study hero placement
+
+- Signed-in readers keep their place while the translation list refreshes. Verified in the existing Chrome tab at 2:45 that the hero remained mounted and aligned below the controls after reload. Added a signed-in browser regression test alongside the placement and slow reload tests.
+
+- The selected ayah or range now appears immediately before the subsection containing its first ayah. The passage heading and earlier subsections stay above the hero. Direct ayah links and Next ayah scroll the top of the hero just below the fixed controls, while explicit fragment links retain their targets. Direct loads position the hero before the reader finishes starting, avoiding a flash of the passage and a second jump on reload. Verified one scroll on 2:35 with delayed images and confirmed normal browser scroll restoration resumes. Verified in Chrome at 390px and 1220px, checked Next ayah from 2:255 to 2:256, and passed the Playwright placement test for single ayat and a range spanning subsections.
+
+### Transparent table of contents rows
+
+- Quran, Tafsir, Hadith and Sharh contents now show the page background through each cell, with the existing row dividers intact. Inspected screenshots and verified transparent cells in Chrome at 390px and 1280px across all four Quran tabs and representative Tafsir, Hadith and Sharh tables.
+
+### Surah introduction links and Quran contents
+
+- The Juz/Siparas, Surahs and Manzils tabs and their contents rails now include Surah Introductions (مقدمات السور). Expand the collapsed chapter above the first entry for all 114 articles, or use the existing Surah Intros tab. Quran contents and Study headings use new outline Kaaba and single-minaret mosque assets.
+- Numbered links now use `/quran/2/introduction` in the reader, navigation drawer, bookmarks, search, sitemap, review drafts and exports. Old links redirect and existing search hits resolve without an index rebuild. The collection remains at `/quran/introduction`. Other books retain their existing URLs.
+- Verified all 114 sitemap paths, both TypeScript projects, nine passage-index tests and ten targeted Chrome checks including search, drawer navigation, legacy links and mobile reading. Inspected the Study icon and checked the collapsed and expanded chapter on Juz/Siparas and Manzils at 390px and 1280px in Chrome.
+
 ### Consistent reading sizes in ayah tabs
 
 - All six tabs share Arabic (1.25rem) and English (1rem) body sizes that follow reader zoom. Detailed Iʿrab now matches the concise explanation. Verse scripts, controls, headings and footnotes retain their own styling.

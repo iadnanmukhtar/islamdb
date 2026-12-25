@@ -1,3 +1,4 @@
+import { introductionPath } from "../../../../shared/book-path";
 // Drawer interactions shared with the published Quran reader.
 import { json } from "../../shared/data";
 import { loadBookNavigation } from "./quran-navigation-data";
@@ -125,7 +126,7 @@ export function attachQuranNavigation(rail: HTMLElement) {
           const intro = document.createElement('a');
           intro.className = 'quran-surah-intro bi bi-info-circle';
           intro.rel = 'external';
-          intro.href = '/quran/introduction/' + s.num;
+          intro.href = introductionPath("/quran", s.num);
           intro.title = 'Introduction to ' + s.name;
           intro.setAttribute('aria-label', intro.title);
           a.intro = intro;

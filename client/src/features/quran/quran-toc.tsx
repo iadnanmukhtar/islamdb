@@ -103,11 +103,17 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
   const matchingPassages = (r: Row) => headingMatches(r) ? r.passages : r.passages.filter((s: Row) =>
     normalizeContentFilter([s.title_en, s.title, "P" + s.section + (s.subsection ? "." + s.subsection : ""), r.n + ":" + s.start + "-" + s.end].join(" ")).includes(needle()));
   const visible = createMemo<Row[]>(() => rows().filter((r: Row) => headingMatches(r) || matchingPassages(r).length));
-  const intros = () => mode() === "surahs" ? matchingArticles(work?.introductions, needle()) : [];
+  const intros = createMemo(() => {
+    if (mode() === "intros" || (work && mode() !== "surahs")) return [];
+    if (work) return matchingArticles(work.introductions, needle());
+    const query = normalizeContentFilter("Surah Introductions مقدمات السور").includes(needle()) ? "" : needle();
+    return matchingArticles(data()?.introductions, query);
+  });
   // Introductions cover the whole Quran, even in a commentary with partial coverage.
   const revelationBySurah = createMemo(() => new Map<number, string>(
     (data()?.surahs || []).map((s: Row) => [Number(s.number), s.revelation]),
   ));
+  const introIcon = (r: Row) => <RevelationIcon revelation={revelationBySurah().get(Number(r.sourceH2 ?? r.h2))} />;
   const articles = createMemo<Row[]>(() => mode() === "intros"
     ? matchingArticles(data()?.introductions, needle()) : []);
   const [current, setCurrent] = createSignal<string>();
@@ -159,8 +165,8 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
         <Show when={!work}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
         <table class="table ux-toc-table" id={"toc-" + mode()}><tbody>
           <IntroductionArticleRows compact trackArticles base="/quran" items={articles()}
-            englishPrefix={r => <RevelationIcon revelation={revelationBySurah().get(Number(r.sourceH2 ?? r.h2))} />} />
-          <IntroductionOutline compact base={base} items={intros()} open={isOpen("introduction")} toggle={() => toggle("introduction")} />
+            englishPrefix={introIcon} />
+          <IntroductionOutline compact englishPrefix={work ? undefined : introIcon} base={base} items={intros()} open={isOpen("introduction")} toggle={() => toggle("introduction")} />
           <For each={visible()}>{r => <>
             <tr class="chapter" data-chapter={r.n}>
               <td><Show when={mode() === "surahs"} fallback={<InlineText kind="heading" id={mode() === "manzils" ? r.division?.editingId : undefined} field="title_en"><a href={r.href}>{r.label}</a></InlineText>}>

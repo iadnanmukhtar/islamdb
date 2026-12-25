@@ -446,6 +446,7 @@ function DictionaryVerses(p: { path: string }) {
           <RelatedAyah
             verse={v}
             referenceLabel={v.referenceLabel}
+            highlights={v.highlights}
             onTranslations={showTranslations}
           />
         )}

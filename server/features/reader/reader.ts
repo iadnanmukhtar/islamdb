@@ -1,4 +1,4 @@
-import { standaloneHistoryAlias } from "../../../shared/book-path.js";
+import { introductionPath, standaloneHistoryAlias } from "../../../shared/book-path.js";
 import runtime from "../../runtime.js";
 import { initialize } from "../study/studyGateway.js";
 import { tafsirPassage } from "../quran/tafsirPassage.js";
@@ -23,6 +23,12 @@ export async function reader(
   deferSimilar = false,
 ): Promise<unknown> {
   const [first, second, ...rest] = parts;
+  if (first === "quran" && rest.length === 1) {
+    if (second === "introduction" && /^[1-9]\d*$/.test(rest[0]) && Number(rest[0]) <= 114)
+      return { canonicalHref: introductionPath("/quran", rest[0]) };
+    if (rest[0] === "introduction" && /^\d+$/.test(second))
+      return contents(first, ["introduction", second], page);
+  }
   if (second === "canonical" && rest.length === 1) return canonicalReadingPage(first,rest[0],page);
   if (!first || (first === "books" && !second)) return catalog(page);
   if (first === "sharh" && rest[0] === "introduction")

@@ -68,7 +68,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       (introductionBoundary(row.previous) || introductionBoundary(row.next));
     if (row.tafsirIntroduction || Array.isArray(row.articleTitles) || Array.isArray(row.introductions) ||
         chapterBoundary || navigation && introductionBoundary(navigation.prev) ||
-        typeof row.canonicalHref === "string" && /\/introduction(?:#article-|\/)\d+/.test(row.canonicalHref))
+        typeof row.canonicalHref === "string" && /\/introduction(?:#article-|\/)\d+|^\/quran\/\d+\/introduction$/.test(row.canonicalHref))
       tags.add("reader:introductions");
     if (row.tafsirIntroduction || ((row.ranges || row.tafsirReader) && row.book && isReverseSurahOrder(row.book as Record<string, unknown>)))
       tags.add("reader:tafsir-coverage");

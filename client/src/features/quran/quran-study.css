@@ -433,8 +433,14 @@
 .quran-related-list { display:grid; gap:.85rem; margin-top:.85rem; text-align:start; color:var(--bs-body-color); font:var(--ux-body-weight) 15px/1.58 var(--ux-font-ui); }
 .quran-related-ayah, .quran-related-phrase { min-width:0; padding:.85rem; border:1px solid var(--line); border-radius:.55rem; background:var(--bs-body-bg); }
 .quran-related-ayah > a { display:inline-block; margin-bottom:.35rem; font-weight:700; text-decoration:none; }
+.quran-related-ayah > .quran-related-reference { display:flex; align-items:center; justify-content:space-between; gap:.5rem; font-weight:400; }
+.quran-related-reference [lang="ar"] { font:400 1.2rem/1.5 Hafs,serif; text-align:right; }
 .quran-related-arabic, .quran-related-phrase-text { text-align:right; font:400 calc(1.3rem * var(--chapter-font-scale,1))/1.8 Hafs,serif; }
 .quran-related-translation { margin-top:.35rem; font-size:calc(15px * var(--chapter-font-scale,1)); line-height:1.55; }
+.quran-related-translation > div,
+.quran-related-translation > div > p:last-child {
+  display: inline;
+}
 .quran-related-translation p { margin:0; }
 .quran-related-list footer { margin-top:.45rem; font-size:.75rem; color:var(--bs-secondary-color); }
 :is(.ayah-disclosures, .ayah-tabs) .quran-related-matches { margin-top:.65rem; padding:.65rem 0 0; }

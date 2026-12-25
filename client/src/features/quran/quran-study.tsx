@@ -31,8 +31,9 @@ import {
   Show,
 } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
-import { useLocation } from "@solidjs/router";
-import { consumeStudyHeroTarget, studyHeroLinkHandler, useStudyHeroNavigation } from "./study-hero-navigation";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { alignStudyHero } from "./study-hero-scroll";
+import { studyHeroLinkHandler } from "./study-hero-navigation";
 
 import { HttpStatusCode } from "@solidjs/start";
 import { load, type Row } from "../../shared/data";
@@ -74,6 +75,10 @@ function StudyPassage(p: {
   alias: string;
 }) {
   const d = p.page;
+  const start = d.address.start;
+  const heroGroup = start == null ? undefined : d.groups.find(
+    h => ayahNumber(h.start) <= start && start <= ayahNumber(h.end),
+  ) ?? d.groups[0];
   const reading = createStudyReading(d.source);
   let openDialog!: OpenAyahDialog;
   const [only, setOnly] = createSignal<ColumnLanguage>();
@@ -183,7 +188,6 @@ function StudyPassage(p: {
           )}
         </For>
       </nav>
-      <StudyHero page={d} renderVerse={reading.variant() ? (verse, select) => reading.render(verse, false, select) : undefined} alias={p.alias} closeHref={sectionHref(d, d.parent)}/>
       <div class="quran-study-section-header">
         <ChapterHeading
           book={{ alias: "quran" }}
@@ -238,6 +242,11 @@ function StudyPassage(p: {
                 ayahNumber(h.start) && t.ayahFrom <= ayahNumber(h.end),
           );
           return (
+            <>
+            <Show when={h === heroGroup}>
+              <StudyHero page={d} alias={p.alias} closeHref={sectionHref(d, d.parent)}
+                renderVerse={reading.variant() ? (verse, select) => reading.render(verse, false, select) : undefined}/>
+            </Show>
             <section
               class="quran-study-group"
               id={"heading-" + h.id}
@@ -364,6 +373,7 @@ function StudyPassage(p: {
                 </Show>
               </div>
             </section>
+            </>
           );
         }}
       </For>
@@ -412,7 +422,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
     [busy, setBusy] = createSignal(false);
   let main!: HTMLElement,
     disposed = false;
-  const navigateToHero = useStudyHeroNavigation();
+  const navigate = useNavigate();
   createEffect(() => {
     const ref = audio.currentRef();
     if (!ref) return;
@@ -425,19 +435,14 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
   });
   function scrollToHero(path: string) {
     const hero = main.querySelector<HTMLElement>(`[data-passage-url="${CSS.escape(path)}"] .quran-study-hero`);
-    if (!hero) return;
-    const switcher = main.querySelector<HTMLElement>(".commentary-book-switcher");
-    const controlsHeight = (document.querySelector(".unlocked-header")?.getBoundingClientRect().height || 0)
-      + (bar()?.getBoundingClientRect().height || 0)
-      + (switcher?.getBoundingClientRect().height || 0);
-    window.scrollBy({top: hero.getBoundingClientRect().top - controlsHeight - 8, behavior: "instant"});
+    if (hero) alignStudyHero(hero);
   }
   function openAyah(path: string) {
     if (path === location.pathname && path === p.initial.path) {
       scrollToHero(path);
       return;
     }
-    navigateToHero(path);
+    navigate(path, { scroll: false });
   }
   const headings = createMemo(() =>
     current().sections.flatMap((h) =>
@@ -637,11 +642,11 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
         void extend();
     };
     // A route transition can mount Study before the reader has a layout box.
-    if (consumeStudyHeroTarget(p.initial.path)) {
+    if (p.initial.address.start != null && !window.location.hash) {
       const arrival = new ResizeObserver(() => {
         if (!main.getClientRects().length) return;
         arrival.disconnect();
-        scrollToHero(p.initial.path);
+        if (!window.location.hash) scrollToHero(p.initial.path);
         lastY = scrollY;
       });
       arrival.observe(main);
@@ -779,7 +784,7 @@ export function QuranStudyPage() {
           <StudyReader
             initial={r.page}
             alias={r.alias!}
-            books={books()?.items || [r.page.book]}
+            books={books.latest?.items || [r.page.book]}
           />
         ) : (
           <section role="alert">

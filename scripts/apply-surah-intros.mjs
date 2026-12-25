@@ -73,8 +73,8 @@ try {
     for (const d of docs)
       assert.equal(
         d.url,
-        "/quran/introduction/" +
-          articles.find((a) => String(a.id) === String(d.sourceId)).n,
+        "/quran/" +
+          articles.find((a) => String(a.id) === String(d.sourceId)).n + "/introduction",
       );
     job = await queueEditIndex(conn, scope);
     await conn.commit();

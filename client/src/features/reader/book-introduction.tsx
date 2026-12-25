@@ -64,7 +64,7 @@ export function IntroductionArticles(p: {
     onCleanup(() => cancelAnimationFrame(frame));
   });
   const book = () => p.data.book;
-  const base = () => p.url.split("?")[0].split("/introduction")[0];
+  const base = () => book().alias === "quran" ? "/quran" : p.url.split("?")[0].split("/introduction")[0];
   const introduction = createMemo(() => ({ href: base() + "/introduction", en: "Introduction", ar: "المقدمة" }));
   return <>
     <Show when={!p.continuation}>
@@ -166,7 +166,7 @@ export function BookIntroduction(p: { data: Row }) {
   const location = useLocation();
   const [language, changeLanguage] = createReaderLanguage();
   const book = () => p.data.book;
-  const base = () => location.pathname.split("/introduction")[0];
+  const base = () => book().alias === "quran" ? "/quran" : location.pathname.split("/introduction")[0];
   const quran = () => base().startsWith("/quran/");
   const usesQuranOutline = () => book().type === "quran" || quran();
   const tafsir = () => p.data.tafsirIntroduction;

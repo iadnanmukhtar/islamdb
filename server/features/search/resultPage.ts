@@ -1,3 +1,4 @@
+import { canonicalIntroductionPath } from "../../../shared/book-path.js";
 import { dictionaryResults, interleaveWords, wordResult } from "./dictionaryResults.js";
 import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
 import communityName from "../community/services/CommunityName.js";
@@ -387,7 +388,10 @@ export async function resultPage(
         offset,
         limit: 1001,
       }, extra);
-      hits.push(...batch.hits);
+      for (const hit of batch.hits) {
+        if (hit.corpus === "intro") hit.url = canonicalIntroductionPath(hit.url);
+        hits.push(hit);
+      }
       if (batch.hits.length < 1001) return hits;
     }
   }
@@ -420,7 +424,7 @@ export async function resultPage(
   );
   if (filters.sort === "canonical" && filters.area === "quran") {
     const address = (hit: Document) => {
-      const intro = hit.url.match(/^\/quran\/introduction\/(\d+)$/);
+      const intro = hit.url.match(/^\/quran\/(\d+)\/introduction$/);
       if (intro) return +intro[1] * 1000;
       const match = hit.url.match(/quran:(\d+):(\d+)/);
       return match ? +match[1] * 1000 + +match[2] : Number.MAX_SAFE_INTEGER;
