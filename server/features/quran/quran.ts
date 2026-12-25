@@ -1,3 +1,4 @@
+import { irab } from "./irab.js";
 import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import { gunzipSync } from "node:zlib";
 import { pageNotes, wordNotes } from "./qiraat.js";
@@ -177,7 +178,7 @@ export async function quranResource(req: Request) {
         const { default: grammar } = await import("./grammar.json", { with: { type: "json" } });
         const encoded = required(grammar.chapters[surah - 1][ayah - 1]);
         const sentences = JSON.parse(gunzipSync(Buffer.from(encoded, "base64")).toString());
-        return { ref, sentences, source: grammar.source, version: grammar.version, dump: grammar.dump };
+        return { ref, sections: await irab(surah, ayah), sentences, source: grammar.source, version: grammar.version, dump: grammar.dump };
       }
       if (kind === "abrogation") {
         const { default: source } = await import("./abrogation.json", { with: { type: "json" } });

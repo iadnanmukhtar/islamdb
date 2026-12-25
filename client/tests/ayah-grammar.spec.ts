@@ -18,12 +18,35 @@ for (const modal of [false, true]) {
     await hero.getByRole("tab", {name:"Grammar"}).click();
     const table = hero.locator(".ayah-grammar");
     await expect(table).toBeVisible();
+    const sections = hero.locator(".ayah-irab");
+    await expect(sections.first()).toBeVisible();
+    await expect(hero.locator(".ayah-irab[open]")).toHaveCount(0);
+    await sections.first().locator("summary").click();
+    await expect(sections.first()).toHaveAttribute("open", "");
     if (!modal) {
+      await expect(sections).toHaveCount(5);
+      await expect(sections.first()).toContainText("بدل مجرور");
+      await sections.nth(1).locator("summary").click();
+      await expect(sections.nth(1)).toContainText("نعت");
+      await expect(sections.nth(1).locator("sup").first()).toBeVisible();
       await expect(table.locator("tbody tr")).toHaveCount(4);
       await expect(table.locator("tbody tr").last()).toContainText("مضاف إليه");
     }
+    for (const scale of [1.2, 1]) {
+      const sizes = await hero.evaluate((el, zoom) => {
+        const tabs = el.querySelector<HTMLElement>(".ayah-tabs")!;
+        tabs.style.setProperty("--chapter-font-scale", String(zoom));
+        const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const text = tabs.querySelectorAll(".ayah-grammar td, .ayah-irab-plain, .ayah-irab .prose > p");
+        const values = Array.from(text, node => parseFloat(getComputedStyle(node).fontSize));
+        tabs.style.removeProperty("--chapter-font-scale");
+        return { root, values };
+      }, scale);
+      for (const size of sizes.values) expect(size).toBeCloseTo(sizes.root * 1.25 * scale, 2);
+    }
     expect(await table.evaluate(el => el.offsetWidth <= el.parentElement!.clientWidth + 1)).toBe(true);
-    await hero.locator(".ayah-tabs").screenshot({animations:"disabled",path:info.outputPath("grammar.png")});
+    await sections.first().evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
+    await page.screenshot({animations:"disabled",path:info.outputPath("grammar.png")});
     if (modal) {
       await hero.getByRole("tab", {name:"Qiraat"}).click();
       const buttons = hero.locator(".ayah-qiraat button[aria-pressed]");
@@ -42,4 +65,20 @@ test("Grammar preserves long ayahs and split words", async ({page}) => {
     await page.getByRole("tab", {name:"Grammar"}).first().click();
     await expect(page.locator(".ayah-grammar tbody tr")).toHaveCount(count);
   }
+});
+
+test("Grammar preserves ranges and legacy Iʿrab links outside the Tafsir list", async ({request}) => {
+  for (const path of ["/catalog/tafsir", "/reader/quran/settings/tafsirs"]) {
+    const response = await request.get("/api/v1" + path);
+    expect(response.ok()).toBe(true);
+    const data = await response.json();
+    const aliases = (data.books ?? data).map((book: {alias:string}) => book.alias);
+    expect(aliases).toContain("irab-daas");
+    expect(aliases).not.toContain("irab-al-quran");
+  }
+  const grammar = await request.get("/api/v1/reader/quran/ayah-study/3/132/grammar");
+  expect((await grammar.json()).sections).toContainEqual(expect.objectContaining({range:"3:131–133"}));
+  const passage = await request.get("/quran/tafsir/irab-al-quran/quran:1:2");
+  expect(passage.ok()).toBe(true);
+  expect(await passage.text()).toContain("نعت");
 });

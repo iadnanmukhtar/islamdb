@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Consistent reading sizes in ayah tabs
+
+- All six tabs share Arabic (1.25rem) and English (1rem) body sizes that follow reader zoom. Detailed Iʿrab now matches the concise explanation. Verse scripts, controls, headings and footnotes retain their own styling.
+- Measured body text in all six tabs in local Chrome at 100% and 120%, inspected desktop and mobile screenshots and passed four Playwright tests including Grammar size checks in Study and the Mushaf modal.
+
+### Iʿrab in Quran Study and Mushaf Study
+
+- Grammar keeps the word table and adds collapsed sections with outline chevrons for concise and detailed Iʿrab, morphology, rhetoric and benefits where available. The Quranpedia book 180 importer retains 5,895 explanations by al-Kharrat. Safi’s existing al-Jadwal passages supply the detailed sections with ranges and linked notes. The Tafsir catalog and selector omit al-Jadwal while existing links still open. Updated reader cache versions for the new data.
+- Verified the source checksum and numbered headings, checked all 3,257 al-Jadwal passages for retained footnote definitions, ran both TypeScript checks and four local Chrome tests, and inspected desktop Study and mobile Mushaf screenshots.
+
 ### Midnight Apps launcher
 
 - The hamburger opens a searchable grid with shortcuts to Sharḥ, History and Help. Edit pins selects up to six favorites in order, stored separately for guests and each account on this device. The floating support button stays behind the drawer.

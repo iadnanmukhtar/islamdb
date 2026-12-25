@@ -475,6 +475,8 @@
 .quran-word-translation .bi { flex:none; }
 
 .ayah-tabs {
+  --ayah-body-ar: calc(1.25rem * var(--chapter-font-scale, 1));
+  --ayah-body-en: calc(1rem * var(--chapter-font-scale, 1));
   margin: 1rem -1.75rem 0;
   container-type: inline-size;
   text-align: start;
@@ -545,7 +547,7 @@
 .ayah-abrogation {
   padding: 1rem;
   text-align: right;
-  font: 1.3125rem/1.9 Kitab, serif;
+  font: var(--ayah-body-ar)/1.65 Kitab, serif;
 }
 .ayah-abrogation header { margin-bottom: .75rem; font-size: 1rem; }
 
@@ -554,7 +556,7 @@
   width: 100%;
   margin-block: .75rem;
   text-align: start;
-  font: 1.25rem/1.65 Kitab, serif;
+  font: var(--ayah-body-ar)/1.65 Kitab, serif;
 }
 .ayah-grammar :is(th, td) {
   padding: .375rem .65rem;
@@ -566,7 +568,40 @@
   font-size: 1.0625rem;
 }
 @container (max-width: 525px) {
-  .ayah-grammar { font-size: 1.1rem; }
   .ayah-grammar thead { font-size: .95rem; }
   .ayah-grammar :is(th, td) { padding-inline: .18rem; overflow-wrap: normal; }
+}
+
+.ayah-irab {
+  border-bottom: 1px solid var(--bs-border-color);
+  font: 1.25rem/1.65 Kitab, serif;
+  padding-inline: .65rem;
+}
+.ayah-irab summary {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding-block: .5rem;
+  list-style: none;
+}
+.ayah-irab summary::-webkit-details-marker { display: none; }
+.ayah-irab summary > :first-child { font-size: .8rem; }
+.ayah-irab[open] summary > :first-child { transform: rotate(-90deg); }
+.ayah-irab small { margin-inline-start: auto; color: var(--bs-secondary-color); }
+.ayah-irab bdi { font-size: .9rem; }
+.ayah-irab > :is(.prose, .ayah-irab-plain) { font: var(--ayah-body-ar)/1.65 Kitab, serif; padding: .5rem; }
+.ayah-irab-plain { white-space: pre-line; }
+
+/* Keep the shared sizes on reading text, outside controls, citations and verse scripts. */
+.ayah-tabs .quran-related-translation:lang(en),
+.ayah-tabs .ayah-recitations > p,
+.ayah-tabs .recitation > p { font-size: var(--ayah-body-en); }
+.ayah-tabs .quran-related-translation:lang(ar),
+.ayah-tabs .gharib-entry [lang="ar"],
+.ayah-tabs .ayah-qiraat {
+  font: var(--ayah-body-ar)/1.65 Kitab, serif;
+}
+.ayah-tabs .ayah-qiraat:lang(ar) .prose {
+  font-size: inherit;
+  line-height: inherit;
 }
