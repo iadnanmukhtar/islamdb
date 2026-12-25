@@ -396,10 +396,13 @@ for (const width of [390, 1280]) {
     for (const surface of [".notebook-note-preview", ".cm-content"]) {
       if (surface === ".cm-content")
         await dialog.getByLabel("Note preview", {exact:true}).press("Enter");
+      const trigger = dialog.getByRole("button", {name:"On this note", exact:true});
+      if (width < 768) await trigger.click();
       const entries = rail.locator(".notebook-rail-item");
       await expect(entries).toHaveCount(70);
       const first = await entries.first().elementHandle();
       await entries.nth(45).click();
+      if (width < 768) await expect(rail).toBeHidden();
       await expect(rail.locator('[aria-current="location"]')).toHaveText("H2 Section 45");
       for (const i of [60, 3]) {
         if (surface === ".cm-content") {
@@ -419,12 +422,14 @@ for (const width of [390, 1280]) {
         });
         const current = rail.locator('[aria-current="location"]');
         await expect(current).toHaveText("H2 Section " + i);
+        if (width < 768) await trigger.click();
         await expect.poll(() => current.evaluate(item => {
           const bounds = item.closest("aside")!.getBoundingClientRect();
           const rect = item.getBoundingClientRect();
           return rect.top >= bounds.top - 1 && rect.bottom <= bounds.bottom + 1;
         })).toBe(true);
         await expect(entries).toHaveCount(70);
+        if (width < 768) await page.keyboard.press("Escape");
         expect(await first!.evaluate(node => node.isConnected)).toBe(true);
         expect(await dialog.locator(".notebook-note-paper").evaluate(p => p.scrollTop)).toBe(position);
       }

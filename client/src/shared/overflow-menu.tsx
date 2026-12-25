@@ -16,6 +16,7 @@ let mounted = 0;
 export function OverflowMenu(p: {
   label: string;
   toolbar?: boolean;
+  trigger?: JSX.Element;
   children: JSX.Element;
 }) {
   let menu!: HTMLDetailsElement, trigger!: HTMLElement, panel!: HTMLDivElement;
@@ -49,7 +50,7 @@ export function OverflowMenu(p: {
     onKeyDown={e => {
       if (e.key === "Escape" && menu.open) { e.preventDefault(); e.stopPropagation(); close(); }
     }}>
-    <summary ref={trigger} aria-label={p.label} title={p.label}><Icon name="three-dots" /></summary>
+    <summary ref={trigger} aria-label={p.label} title={p.label}>{p.trigger ?? <Icon name="three-dots" />}</summary>
     <div ref={panel} on:click={e => {
       if (e.target instanceof Element && e.target.closest("button:enabled,a[href]")) close();
     }}>{p.children}</div>

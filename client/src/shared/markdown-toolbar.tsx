@@ -7,10 +7,11 @@ export function MarkdownToolbar(p: {
   label: string;
   styleId?: string;
   editTools?: boolean;
+  onWheel?: (event: WheelEvent & { currentTarget: HTMLDivElement }) => void;
   format: (command: string, value?: string) => void;
 }) {
   return (
-    <div class="community-writer-format" role="group" aria-label={p.label}>
+    <div class="community-writer-format" role="group" aria-label={p.label} on:wheel={p.onWheel}>
       <Show when={p.editTools}>
         <IconButton label="Copy" icon="copy" onMouseDown={e => e.preventDefault()} onClick={() => p.format("copy")} />
         <IconButton label="Paste" icon="clipboard" onMouseDown={e => e.preventDefault()} onClick={() => p.format("paste")} />

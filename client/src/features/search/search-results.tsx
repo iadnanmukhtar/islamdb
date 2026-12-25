@@ -1,3 +1,4 @@
+import { onTranslationSession } from "../account/google-sign-in";
 import { readerHref } from "../../shared/reader-link";
 import { CanonicalLocation, SourceLocation } from "../hadith/canonical-location";
 import { RecentSearches } from "./recent-searches";
@@ -454,6 +455,7 @@ export function SearchResults() {
     try { return { query, page: await json(endpoint(query)) as ResultPage }; }
     catch (error) { return { query, status: (error as {status?: number}).status || 503 }; }
   });
+  onTranslationSession(() => { void refetch(); void retrySearch(); });
   const current = () => result()?.query === resultQuery() ? result() : undefined;
   const editSearch = () => window.dispatchEvent(new Event("islamdb-edit-search"));
   return (

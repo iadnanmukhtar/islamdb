@@ -1,3 +1,4 @@
+import { translationAccess } from "./features/quran/translationAccess.js";
 import { cachedReader, sendCachedReader } from "./http/readerCache.js";
 import adminAccess from "./features/account/services/AdminAccess.js";
 import paymentsRoutes from "./features/account/api/paymentsRoutes.js";
@@ -74,7 +75,7 @@ app.get(["/quran/api/proxy/quran-audio/:resource","/api/v1/proxy/quran-audio/:re
   return proxyRoutes(req,res,next);
 });
 const api = express.Router();
-app.use("/api/v1", api);
+app.use("/api/v1", translationAccess, api);
 api.get("/announcements/masjidalhusna",async (_req,res)=>{
   await sendCachedReader(res, ["announcements", "masjidalhusna"], async () => {
     const upstream = await fetch(appSettings.upstreams.announcementsUrl, {signal:AbortSignal.timeout(8000)});

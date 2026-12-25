@@ -578,14 +578,14 @@ test("a signed-in reader can use the hydrated catalog before the offline copy fi
 for (const width of [390, 1280]) {
   test("Quran translation contents keep the selected book at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
-    const base = "/quran/en-khattab";
-    await page.goto("/en-khattab");
+    const base = "/quran/en-saheeh-intl";
+    await page.goto("/en-saheeh-intl");
     await expect(page).toHaveURL(new RegExp(base + "$"));
-    await expect(page.getByRole("heading", { name: "The Clear Quran", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Translation: Saheeh International", exact: true })).toBeVisible();
     await expect(page.getByRole("tab", { name: "Juz/Siparas" })).toHaveAttribute("aria-selected", "true");
     const details = page.locator('#toc-details-toggle[aria-expanded="false"]');
     await details.click();
-    await expect(page.locator("#book-details")).toContainText("Mustafa Khattab");
+    await expect(page.locator("#book-details")).toContainText("Assami-Bantley-Kennedy");
     await expect(page.getByRole("link", { name: "Start reading" })).toHaveAttribute("href", base + "/1/1");
     await page.locator('#toc-juz a[href="' + base + '/juz/2"]').first().click();
     await expect(page).toHaveURL(new RegExp(base + "/2/10$"));

@@ -147,32 +147,9 @@ main.home-library {
   font-size: 0.85rem;
   border-bottom: 1px solid var(--line);
 }
-.collection-mobile {
-  display: none;
-}
-@media (max-width: 800px) {
-  .collection-nav > a {
-    display: none;
-  }
-  .collection-mobile {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
-    padding-inline: 0.65rem;
-  }
-  .collection-mobile select {
-    background: transparent;
-    border: 0;
-  }
-}
 .library-shelf[hidden],.library-shelf-toolbar[hidden] { display:none; }
 @media(max-width:991px) {
-  .collection-nav a { display:none; }
   .ui-mobile-search input { width:100%; }
-}
-@media(min-width:992px){
-  .unlocked-header .collection-nav > select {display:none;}
 }
 .library-support { z-index: 1050; right: 18px; bottom: 18px; width: 64px; padding: 0; }
 .library-support .library-support-toggle { width: 64px; height: 64px; padding: 0; border: 0; background: #f6f6f8; box-shadow: 0 4px 8px #0003; touch-action: pan-y; cursor: grab; }
@@ -241,5 +218,3 @@ body:has(.book-catalog-dialog[open]) { overflow: hidden; }
 
 .book-catalog .library-shelf { padding-bottom: .5rem; }
 .book-catalog .library-shelf .library-volume { padding-block: 0; }
-body:has(.book-catalog) .collection-mobile { margin: 0; }
-body:has(.book-catalog) .collection-mobile select { width: auto; margin-inline-start: auto; }

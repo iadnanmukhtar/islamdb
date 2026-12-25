@@ -6,7 +6,7 @@ const examples = [
   ["/ibnhisham:999999", "Item not found", "/ibnhisham", "item 999999"],
   ["/tirmidhi:999999", "Item not found", "/tirmidhi", "item 999999"],
   ["/tirmidhi/2/999", "Section not found", "/tirmidhi/2", "chapter 2"],
-  ["/quran/en-khattab/999", "Chapter not found", "/quran/en-khattab", "chapter 999"],
+  ["/quran/en-saheeh-intl/999", "Chapter not found", "/quran/en-saheeh-intl", "chapter 999"],
 ];
 
 test("missing references keep the reader in the known book", async ({ page, request }) => {
@@ -55,7 +55,7 @@ test("recovery links preserve the intended reader, collection or site area", asy
   test.setTimeout(120_000);
   const cases = [
     ["/ibnhishm:1", "/ibnhisham:1", 404],
-    ["/quran/en-khatab/2/17", "/quran/en-khattab/2/17", 404],
+    ["/quran/en-saheeh-int/2/17", "/quran/en-saheeh-intl/2/17", 404],
     ["/quran/tafsir/mokhtasr/2/255", "/quran/tafsir/mokhtasar/2/255", 410],
     ["/sharh/bukhari-ibnhajr/bukhari:1", "/sharh/bukhari-ibnhajar/bukhari:1", 404],
     ["/mushaf-wars", "/quran/page?script=warsh", 404],

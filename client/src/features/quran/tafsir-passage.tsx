@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { textColorStyles } from "../../../../shared/markdown-color";
 import { digits } from "../../../../shared/verse-script";
 import { isLocalReverseTafsir } from "../../../../shared/tafsir-order";
@@ -146,9 +147,8 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
   });
   // Hydrate the server's translation. On a client-side jump, start the
   // resource after mount so the route transition cannot discard its result.
-  const defaultTranslation = "en-khattab";
-  const [translation, setTranslation] = createSignal(isServer || sharedConfig.context ? defaultTranslation : "");
-  onMount(() => setTranslation(devicePreferences().translations?.preferredAlias || defaultTranslation));
+  const [translation, setTranslation] = createSignal(isServer || sharedConfig.context ? defaultTranslationAlias : "");
+  onMount(() => setTranslation(devicePreferences().translations?.preferredAlias || defaultTranslationAlias));
   const [count, setCount] = createSignal(Number(first?.commented || 0)),
     [signed, setSigned] = createSignal(false);
   const [prompt, setPrompt] = createSignal(false);

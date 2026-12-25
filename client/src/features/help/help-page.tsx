@@ -50,9 +50,8 @@ export function HelpPage(p: {
   }));
   return <>
     <Show when={p.topics}>
-      <SectionNavigation class="help-navigation section-picker" label={p.page ? "Page sections" : "Guide sections"} caption="Topic"
-        pickerLabel={p.page ? "Page topic" : "Guide topic"} placeholder="Choose topic" locationLinks items={destinations()}
-        onSelect={id => { location.hash = id; }} />
+      <SectionNavigation class="help-navigation" label={p.page ? "Page sections" : "Guide sections"} caption="Topic"
+        placeholder="Choose topic" locationLinks items={destinations()} />
     </Show>
     <main class="ux-system help-page" classList={{ "ui-narrow-page": !p.topics, "ui-sidebar-page section-rail-layout": !!p.topics }}>
       <PageMetadata title={title() + " | Hadith Unlocked"} description={description()}

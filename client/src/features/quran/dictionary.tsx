@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import {
   containDialogArrowKey,
   dismissDialogBackdrop,
@@ -424,7 +425,7 @@ function DictionaryList(p: {
 }
 
 function DictionaryVerses(p: { path: string }) {
-  const [work, setWork] = createSignal("en-khattab");
+  const [work, setWork] = createSignal(defaultTranslationAlias);
   const [selected, setSelected] = createSignal<Row>();
   let openAyah!: OpenAyahDialog;
   function showTranslations(verse: Row) {
@@ -432,7 +433,7 @@ function DictionaryVerses(p: { path: string }) {
     openAyah(verse.ref, "translations");
   }
   onMount(() =>
-    setWork(devicePreferences().translations?.preferredAlias || "en-khattab"),
+    setWork(devicePreferences().translations?.preferredAlias || defaultTranslationAlias),
   );
   return (
     <div class="quran-related-list">

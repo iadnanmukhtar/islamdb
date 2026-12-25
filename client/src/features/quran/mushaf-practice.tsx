@@ -1,3 +1,4 @@
+import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { Portal } from "solid-js/web";
 import { createMushafText, wordRef as ref } from "./mushaf-text";
 import { ActionMenu } from "../admin/action-menu";
@@ -23,7 +24,7 @@ import { devicePreferences } from "../settings/preferences";
 import { useLocation } from "@solidjs/router";
 import { useReaderScript } from "./mushaf-reading";
 import { FeedbackMessage } from "../../shared/feedback-message";
-import { json, load } from "../../shared/data";
+import { auth, json, load } from "../../shared/data";
 import {
   createUniqueId,
   createResource,
@@ -78,7 +79,7 @@ export function MushafPage(p: {
     tip.hide();
   });
   const [hover, setHover] = createSignal("");
-  const [alias, setAlias] = createSignal("en-khattab");
+  const [alias, setAlias] = createSignal(defaultTranslationAlias);
   const [choices, setChoices] = createSignal<Row[]>([]);
   let loadingChoices = false;
   async function loadChoices() {
@@ -93,12 +94,14 @@ export function MushafPage(p: {
     }
   }
   onMount(() => {
-    const sync = () =>
+    const sync = () => {
+      const choice = sessionStorage.getItem("islamdb-mushaf-translation");
       setAlias(
-        sessionStorage.getItem("islamdb-mushaf-translation") ||
+        (choice === khattabAlias && !auth() ? null : choice) ||
           devicePreferences().translations?.preferredAlias ||
-          "en-khattab",
+          defaultTranslationAlias,
       );
+    };
     sync();
     window.addEventListener("islamdb-mushaf-translation", sync);
     onCleanup(() =>

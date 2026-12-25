@@ -1,3 +1,4 @@
+import { visibleTranslation } from "../translationAccess.js";
 import { tafsirSlug } from "../../../../shared/book-path.js";
 import { isReverseSurahOrder, type TafsirRanges } from "../../../../shared/tafsir-order.js";
 import { commentaryChapter } from "../indexedPassages.js";
@@ -44,7 +45,7 @@ async function visibleTafsirs() {
 
 function visibleTranslationsSync() {
   return (runtime.commentaries || [])
-    .filter(row => Number(row.hidden) === 0 && commentaryCatalogRoles(row).includes('trans'))
+    .filter(row => visibleTranslation(row.alias) && Number(row.hidden) === 0 && commentaryCatalogRoles(row).includes('trans'))
     .map(({ hidden, ...row }) => commentaryCatalogBook(row, 'trans'))
     .sort((a, b) => (Number(a.published_year) || Infinity) - (Number(b.published_year) || Infinity) || a.alias.localeCompare(b.alias));
 }

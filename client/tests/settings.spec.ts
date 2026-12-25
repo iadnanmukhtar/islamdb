@@ -23,22 +23,23 @@ for (const width of [390, 991, 992, 1280]) {
         route.fulfill({ json: { enabled: false } }),
       );
       await page.goto("/quran/settings");
+      await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
       const nav = page.getByRole("navigation", { name: "Settings sections" });
-      const picker = nav.getByLabel("Settings category");
+      const picker = nav.locator("summary");
       const rail = page.getByRole("navigation", {
         name: "Settings categories",
       });
       if (width < 992) {
         await expect(rail).toBeHidden();
-        await picker.selectOption("storage");
+        await picker.click();
       } else {
         await expect(rail).toBeVisible();
         await expect(picker).toBeHidden();
-        await nav.getByRole("link", { name: "Notebook & storage" }).click();
       }
+      await nav.getByRole("link", { name: "Notebook & storage" }).click();
       await expect(page).toHaveURL(/#storage$/);
       const search = page.getByRole("searchbox", { name: "Search settings" });
-      await search.fill("khattab");
+      await search.fill("saheeh int");
       await expect(
         page.getByText("1 matching setting", { exact: true }),
       ).toBeVisible();
@@ -46,7 +47,7 @@ for (const width of [390, 991, 992, 1280]) {
         1,
       );
       await expect(
-        page.getByRole("button", { name: /Favorite .*Khattab/i }),
+        page.getByRole("button", { name: /Favorite .*Saheeh/i }),
       ).toBeDisabled();
       await search.fill("xyzmissing");
       await expect(
@@ -79,6 +80,7 @@ test("signed-in Settings saves script and review limits while preserving account
     return route.fulfill({ json: { settings } });
   });
   await page.goto("/settings");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await page.locator("summary").filter({ hasText: "Quran script" }).click();
   await page.getByRole("radio", { name: "Indo-Pak" }).check();
   await expect.poll(() => settings.quran?.script).toBe("indo-pak");
@@ -120,6 +122,7 @@ test("signed-in catalog and Drive controls reflect saved settings", async ({
     return route.fulfill({ json: { enabled: copies } });
   });
   await page.goto("/settings");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await page.locator("summary").filter({ hasText: "Reciters" }).click();
   await page.getByRole("button", { name: "Favorite Faris Abbad" }).click();
   await expect.poll(() => settings.audio?.preferredReciter).toBe("abbad");
@@ -151,6 +154,7 @@ test("Settings shows source catalog order, bilingual entries and Full-view desti
   page,
 }) => {
   await page.goto("/settings");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const summary = (label: string) =>
     page
       .locator("summary strong")
@@ -160,13 +164,15 @@ test("Settings shows source catalog order, bilingual entries and Full-view desti
     .locator("details.settings-row")
     .filter({ has: summary("Translations") });
   await expect(
-    translations.locator(".settings-catalog-text strong").nth(1),
-  ).toHaveText("Khattab");
+    translations.locator(".settings-catalog-text strong").first(),
+  ).toHaveText("Saheeh Int'l");
+  await expect(translations.locator(".translation-default")).toHaveText("Default");
+  await expect(translations.getByText("Khattab", {exact: true})).toHaveCount(0);
   await summary("Reciters").click();
   await page.getByRole("button", { name: "Full", exact: true }).click();
   await expect(
-    translations.getByRole("link", { name: "Khattab" }),
-  ).toHaveAttribute("href", "/quran/en-khattab");
+    translations.getByRole("link", { name: "Saheeh Int'l" }),
+  ).toHaveAttribute("href", "/quran/en-saheeh-intl");
   await page
     .getByRole("searchbox", { name: "Search settings" })
     .fill("mokhtasar");
@@ -192,6 +198,7 @@ test("failed script save restores the selected script and summary", async ({
       : route.fulfill({ json: { settings: { quran: { script: "warsh" } } } }),
   );
   await page.goto("/settings");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const script = page.locator("summary").filter({ hasText: "Quran script" });
   await script.click();
   await page.getByRole("radio", { name: "Indo-Pak" }).click();
@@ -208,6 +215,7 @@ for (const width of [390, 1280]) {
     async ({ page }) => {
       await page.setViewportSize({ width, height: 850 });
       await page.goto("/settings");
+      await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
       await page
         .locator("summary strong")
         .filter({ hasText: /^Tafsir$/ })
@@ -283,6 +291,7 @@ for (const width of [390, 1280]) {
         return route.fulfill({ json: { settings } });
       });
       await page.goto("/settings");
+      await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
       const panel = (name: string) =>
         page
           .locator(".settings-row")
@@ -306,11 +315,11 @@ for (const width of [390, 1280]) {
         translations.getByRole("switch", { name: "Enable Saheeh Int'l" }),
       ).toBeDisabled();
       await translations
-        .getByRole("switch", { name: "Enable Khattab" })
+        .getByRole("switch", { name: "Enable Hilali-Khan" })
         .uncheck();
       await expect
         .poll(() => settings.translations?.disabledAliases)
-        .toEqual(["en-khattab"]);
+        .toEqual(["en-hilali-khan"]);
       await open(tafsir);
       const filter = page.getByRole("searchbox", { name: "Search settings" });
       await filter.fill("mokhtasar");
@@ -326,12 +335,13 @@ for (const width of [390, 1280]) {
         .toEqual(["mokhtasar"]);
       await page.goto("/quran/translations/quran:6:82");
       const readerSwitch = page.getByRole("checkbox", {
-        name: "Show Khattab",
+        name: "Show Hilali-Khan",
         exact: true,
       });
       await expect(readerSwitch).toBeVisible();
       await expect(readerSwitch).not.toBeChecked();
       await page.goto("/settings");
+      await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
       await filter.fill("mokhtasar");
       await expect(switches.nth(1)).not.toBeChecked();
       failNext = true;
@@ -344,7 +354,7 @@ for (const width of [390, 1280]) {
       await expect(switches.first()).toBeChecked();
       await expect(switches.nth(1)).toBeChecked();
       await expect.poll(() => settings.tafsirs.disabledAliases).toEqual([]);
-      expect(settings.translations.disabledAliases).toEqual(["en-khattab"]);
+      expect(settings.translations.disabledAliases).toEqual(["en-hilali-khan"]);
       expect(settings.audio.disabledReciters).toEqual(["abbad"]);
       await filter.fill("");
       await open(translations);
@@ -353,7 +363,7 @@ for (const width of [390, 1280]) {
         .poll(() => settings.translations.disabledAliases)
         .toEqual([]);
       await expect(
-        translations.getByRole("switch", { name: "Enable Khattab" }),
+        translations.getByRole("switch", { name: "Enable Hilali-Khan" }),
       ).toBeChecked();
       await expect(all(translations)).toBeDisabled();
       await open(audio);
@@ -379,6 +389,7 @@ test("an expired session keeps account switches read-only", async ({
     ),
   );
   await page.goto("/settings");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await page.waitForFunction(() => !sessionStorage.getItem("islamdb-session"));
   await page.locator("summary").filter({ hasText: "Reciters" }).click();
   await expect(

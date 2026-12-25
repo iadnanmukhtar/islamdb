@@ -187,6 +187,9 @@ test("article owner can open More actions, edit, and update the same Blog articl
   });
   await page.goto(path);
   const menu=page.locator("article details").filter({has:page.getByLabel("More actions")});
+  // Wait for the signed-in owner controls before opening the server-rendered menu.
+  const edit = menu.locator('a[href*="/community/write?post="]');
+  await expect(edit).toBeAttached();
   await menu.locator("summary").click();
   await menu.getByRole("link",{name:"Edit article"}).click();
   await expect(page).toHaveURL(new RegExp("/community/write\\?post="+article.id+"$"));

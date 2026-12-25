@@ -1,3 +1,5 @@
+import { onTranslationSession } from "../account/google-sign-in";
+import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { createStudyReading } from "./study-reading";
 import { StudyHero, translationFields } from "./study-hero";
 import { NotFound } from "../../shared/not-found";
@@ -735,15 +737,15 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
 
 export function QuranStudyPage() {
   const loc = useLocation(),
-    [preferred, setPreferred] = createSignal("en-khattab");
+    [preferred, setPreferred] = createSignal(defaultTranslationAlias);
   onMount(() => {
-    const syncTranslation=()=>setPreferred(devicePreferences().translations?.preferredAlias || "en-khattab");
+    const syncTranslation=()=>setPreferred(devicePreferences().translations?.preferredAlias || defaultTranslationAlias);
     syncTranslation();
     window.addEventListener("quran-study-dialog-closed", syncTranslation);
     onCleanup(()=>window.removeEventListener("quran-study-dialog-closed", syncTranslation));
   });
   const catalog = "/pages/quran/translations?limit=100";
-  const [books] = createResource(() => load(catalog).catch(() => undefined));
+  const [books, {refetch: reloadBooks}] = createResource(() => load(catalog).catch(() => undefined));
   const [result, { refetch }] = createResource(
     () =>
       [loc.pathname, studyAddress(loc.pathname)?.work || preferred()] as const,
@@ -758,6 +760,10 @@ export function QuranStudyPage() {
       }
     },
   );
+  onTranslationSession(() => {
+    void reloadBooks();
+    if (studyAddress(loc.pathname)?.work === khattabAlias) void refetch();
+  });
   // Also fill the device cache on a direct server-rendered visit.
   onMount(() => {
     void load(catalog).catch(() => {});

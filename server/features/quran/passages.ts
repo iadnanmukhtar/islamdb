@@ -1,3 +1,5 @@
+import { memberTranslations } from "./translationAccess.js";
+import { khattabAlias, defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import { dictionaryLinks } from "./dictionary.js";
 import { dictionaryRevision } from "../../../shared/dictionary-key.js";
 import quranTocSubdivisions from "./services/QuranTocSubdivisions.js";
@@ -79,8 +81,9 @@ export async function passage(
     const result = await list(
       `SELECT ${passageFields},b.alias,b.lang,b.shortName_en,b.name_en,b.authorShortName_en FROM hadiths_commentary c JOIN books b ON b.id=c.bookId
       WHERE b.hidden=0 AND (b.type='trans' OR JSON_CONTAINS(b.properties,JSON_QUOTE('translation'),'$.quran.display_as') OR JSON_CONTAINS(b.properties,JSON_QUOTE('trans'),'$.quran.display_as'))
-      AND c.surah=? AND c.ayahFrom<=? AND c.ayahTo>=? ORDER BY b.ordinal,c.ayahFrom,c.passageNum,c.id`,
-      [s, end, start],
+      AND (? OR b.alias<>?) AND c.surah=? AND c.ayahFrom<=? AND c.ayahTo>=?
+      ORDER BY (b.alias=?) DESC,b.ordinal,c.ayahFrom,c.passageNum,c.id`,
+      [Number(memberTranslations()), khattabAlias, s, end, start, defaultTranslationAlias],
       page,
     );
     return { book: selected, ...result };

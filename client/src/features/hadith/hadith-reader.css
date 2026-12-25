@@ -39,11 +39,6 @@ a.hadith-detail-link {
 }
 
 .book-contents-reminder { margin-block:2rem; }
-@media(max-width:991.98px) {
-  .collection-nav:has(.collection-mobile) .collection-mobile { display:flex; width:100%; align-items:center; justify-content:space-between; }
-  .collection-mobile select { display:block; }
-}
-
 .book-reader-layout .chapter-breadcrumbs,
 .book-reader-layout .passage-section-heading {
   display: grid;
@@ -107,9 +102,6 @@ a.hadith-detail-link {
 }
 .book-introduction [data-article-url] .content-markdown > :is(h1,h2,h3) { font-size: 1.1em; }
 @media(max-width:991.98px) {
-  .collection-nav:has(+ .book-contents-layout) {min-height:0; padding:.15rem .25rem;}
-  .collection-nav:has(+ .book-contents-layout) .collection-mobile {padding:0; margin:0; }
-  .collection-nav:has(+ .book-contents-layout) select {width:auto; font-weight:var(--ux-emphasis-weight); margin-left:auto; }
   .book-contents-layout {padding-inline:1.5rem;}
 }
 

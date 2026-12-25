@@ -310,7 +310,8 @@ test("JSON assigns Study and share pagination, shell data, article lists and tem
   const page = (path: string, size = 25, offset = 0) => readerContent(["page", path.split("/"), {size,offset}]);
   assert.equal(page("quran:2:1", 100), "quran.ayah");
   assert.equal(page("quran:2:1-286", 100, 200), "quran.passage");
-  assert.equal(page("quran/en-khattab/quran:2:1-5", 100), "quran.ayah_translation");
+  assert.equal(page("quran/en-saheeh-intl/quran:2:1-5", 100), "quran.ayah_translation");
+  assert.equal(page("quran/en-khattab/quran:2:1-5", 100), "else");
   assert.equal(page("quran/another-work/quran:2:1"), "else");
   assert.equal(page("bukhari:1"), "else");
   assert.equal(readerContent(["blog-archive", 10]), "else");

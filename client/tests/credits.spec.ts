@@ -10,7 +10,10 @@ for (const width of [390, 1240]) {
   test("Credits navigation and book attribution at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
     await page.goto("/books?tafsir");
-    await expect(page.locator('select[aria-label="Book collection"]')).toBeEnabled();
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    const collections = page.getByRole("navigation", { name: "Book collections" });
+    if (width < 992) await expect(collections.locator("summary")).toContainText("Tafsir");
+    else await expect(collections.getByRole("link", { name: "Tafsir", exact: true })).toBeVisible();
     await page.getByRole("button", { name: /Book details: .*Muharrar/ }).first().click();
     const dialog = page.locator(".book-catalog-dialog");
     const credit = dialog.locator(".book-credits");
@@ -27,9 +30,11 @@ for (const width of [390, 1240]) {
     await expect(owner).toHaveCount(1);
     await expect(owner).toContainText("Adnan Mukhtar (IslamDB)");
     await expect(page.locator('footer a[href="/credits"]')).toHaveText("Credits");
-    if (width < 992)
-      await page.getByRole("combobox", { name: "Page topic" }).selectOption("hadith");
-    else
+    if (width < 992) {
+      const topics = page.getByRole("navigation", { name: "Page sections" });
+      await topics.locator("summary").click();
+      await topics.getByRole("link", { name: "Hadith", exact: true }).click();
+    } else
       await page.getByRole("complementary", { name: "Page topics" }).getByText("Hadith", { exact: true }).click();
     await expect(page.locator(".credit-section #hadith")).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

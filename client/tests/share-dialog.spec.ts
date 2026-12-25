@@ -153,7 +153,7 @@ test("history passages omit Image and share the selected numbered item", async (
 
 test("a selected Quran range keeps all ayahs and its explicit translation in a post", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const path = "/quran/en-khattab/quran:2:255-257";
+  const path = "/quran/en-saheeh-intl/quran:2:255-257";
   await page.goto(path);
   const hero = page.locator(".quran-study-hero");
   await expect(hero).toHaveCount(1);
@@ -165,11 +165,11 @@ test("a selected Quran range keeps all ayahs and its explicit translation in a p
   await expect(dialog).toContainText(/2:255[-–]257/);
   const text = await copiedFrom(page, "Text");
   expect(text).toMatch(/٢٥٥[\s\S]*٢٥٦[\s\S]*٢٥٧/);
-  expect(text).toMatch(/Khattab[\s\S]*quran:2:255-257/);
+  expect(text).toMatch(/Saheeh Int'l[\s\S]*quran:2:255-257/);
   await dialog.getByRole("button", { name: "Post", exact: true }).click();
   const composer = page.locator("dialog[open]").last();
-  const source = composer.locator('a[href*="en-khattab"]');
-  await expect(source).toHaveAttribute("href", /\/quran\/en-khattab\/quran:2:255-257$/);
+  const source = composer.locator('a[href*="en-saheeh-intl"]');
+  await expect(source).toHaveAttribute("href", /\/quran\/en-saheeh-intl\/quran:2:255-257$/);
   await expect(composer.getByRole("textbox", { name: "Post text" })).toBeVisible();
   const caption = composer.getByRole("textbox", { name: "Post text" });
   await caption.press("ControlOrMeta+a");
@@ -178,14 +178,14 @@ test("a selected Quran range keeps all ayahs and its explicit translation in a p
     el.dispatchEvent(new ClipboardEvent("copy", {clipboardData:data, bubbles:true, cancelable:true}));
     return data.getData("text/plain");
   });
-  expect(value).toMatch(/٢٥٥[\s\S]*٢٥٦[\s\S]*٢٥٧[\s\S]*— Khattab$/);
+  expect(value).toMatch(/٢٥٥[\s\S]*٢٥٦[\s\S]*٢٥٧[\s\S]*— Saheeh Int'l$/);
   expect(value).not.toMatch(/[\uE000-\uF8FF]/);
 });
 
 test("the Quran range hero exports every selected ayah in one image", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
-  await page.goto("/quran/en-khattab/quran:3:159-160", { waitUntil: "networkidle" });
+  await page.goto("/quran/en-saheeh-intl/quran:3:159-160", { waitUntil: "networkidle" });
   const hero = page.locator(".quran-study-hero");
   await hero.getByRole("button", { name: "Share this passage" }).click();
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
@@ -329,7 +329,7 @@ test("Community image upload reuses the PNG when posting needs a retry", async (
 });
 
 test("a single ayah and its full Quran passage have separate destinations", async ({ page }) => {
-  await page.goto("/quran/en-khattab/quran:2:255");
+  await page.goto("/quran/en-saheeh-intl/quran:2:255");
   const single = page.getByRole("button", { name: "Share selected ayah", exact: true }).first();
   await single.click();
   expect(new URL(await copiedFrom(page, "Copy link")).pathname).toBe("/quran:2:255");
@@ -364,7 +364,7 @@ test("a Tafsir item shares its commentary link and opens an empty post with a pr
 });
 
 test("an image translator change affects the exported card while Post uses the reader edition", async ({ page }) => {
-  await page.goto("/quran/en-khattab/quran:2:255");
+  await page.goto("/quran/en-saheeh-intl/quran:2:255");
   const trigger = page.getByRole("button", { name: "Share selected ayah", exact: true }).first();
   await trigger.click();
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
@@ -373,12 +373,12 @@ test("an image translator change affects the exported card while Post uses the r
   await expect(image.locator(".hadith-share-site")).toHaveText("quran.islamunlocked.com");
   await expect(image.locator(".hadith-share-logo img")).toHaveAttribute("src", "/static/img/quran-logo2.svg");
   const editions = image.getByRole("combobox", { name: "Share image translator" });
-  await expect(editions).toHaveValue("en-khattab");
-  await editions.selectOption({ label: "Saheeh Int'l" });
-  await expect(image.locator("article")).toContainText("— Saheeh Int'l");
+  await expect(editions).toHaveValue("en-saheeh-intl");
+  await editions.selectOption({ label: "Bridges" });
+  await expect(image.locator("article")).toContainText("— Bridges");
   await image.getByRole("button", { name: "Copy text", exact: true }).click();
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain("— Saheeh Int'l");
+  expect(text).toContain("— Bridges");
   expect(text).not.toMatch(/\[\^\d+\]/);
   const slider = image.getByRole("slider", { name: /English/ });
   await slider.focus();
@@ -393,8 +393,8 @@ test("an image translator change affects the exported card while Post uses the r
   await trigger.click();
   await chooser(page).getByRole("button", { name: "Post", exact: true }).click();
   const composer = page.locator("dialog[open]").last();
-  await expect(composer.locator(".share-source-preview")).toHaveAttribute("href", /\/quran\/en-khattab\/quran:2:255$/);
-  await expect(composer.getByRole("textbox").first()).toContainText("— Khattab");
+  await expect(composer.locator(".share-source-preview")).toHaveAttribute("href", /\/quran\/en-saheeh-intl\/quran:2:255$/);
+  await expect(composer.getByRole("textbox").first()).toContainText("— Saheeh Int'l");
 });
 
 test("hadith cards and image shares only load Arabic and English", async ({ page }) => {
@@ -563,7 +563,7 @@ test("Quran image copies and native shares keep the latest format, edited body a
       writeText: async (text: string) => { document.body.dataset.sharedText = text; },
     } });
   });
-  await page.goto("/quran/en-khattab/quran:2:255");
+  await page.goto("/quran/en-saheeh-intl/quran:2:255");
   const trigger = page.getByRole("button", { name: "Share selected ayah", exact: true }).first();
   await trigger.click();
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
@@ -588,7 +588,7 @@ test("Quran image copies and native shares keep the latest format, edited body a
   await expect(slider).toHaveValue("0");
   await expect(editor.locator('section[lang="ar"]')).toBeHidden();
   await editor.getByRole("button", { name: "Copy text", exact: true }).click();
-  await expect(page.locator("body")).toHaveAttribute("data-shared-text", /My excerpt[\s\S]*— Khattab[\s\S]*quran:2:255/);
+  await expect(page.locator("body")).toHaveAttribute("data-shared-text", /My excerpt[\s\S]*— Saheeh Int'l[\s\S]*quran:2:255/);
   await editor.getByRole("button", { name: "Close", exact: true }).click();
   await trigger.click();
   await chooser(page).getByRole("button", { name: "Copy link", exact: true }).click();
@@ -597,7 +597,7 @@ test("Quran image copies and native shares keep the latest format, edited body a
 
 test("inline share Markdown keeps nested formatting in the editor, copied text and image", async ({ page }, testInfo) => {
   await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
-  await page.goto("/quran/en-khattab/quran:62:10");
+  await page.goto("/quran/en-saheeh-intl/quran:62:10");
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
@@ -625,7 +625,7 @@ test("inline share Markdown keeps nested formatting in the editor, copied text a
 test("late translator options preserve Quran text already edited in either image format", async ({ page }) => {
   let release!: () => void;
   const pending = new Promise<void>(resolve => { release = resolve; });
-  await page.goto("/quran/en-khattab/quran:2:255");
+  await page.goto("/quran/en-saheeh-intl/quran:2:255");
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
   await expect(chooser(page)).toBeVisible();
@@ -646,12 +646,12 @@ test("late translator options preserve Quran text already edited in either image
     await editor.getByRole("textbox", {name:"Translation text"}).fill("Edited before translator choices arrived");
     await editor.getByRole("button", { name: "Square image format", exact: true }).click();
   } finally { release(); }
-  await expect(translator).toHaveValue("en-khattab");
+  await expect(translator).toHaveValue("en-saheeh-intl");
   await editor.getByRole("button", { name: "Done editing" }).click();
   await expect(editor.locator('section[lang="en"] .hadith-share-text')).toHaveText("Edited before translator choices arrived");
   await editor.getByRole("button", { name: "Square image format", exact: true }).click();
   await editor.getByRole("button", { name: "Copy text", exact: true }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Edited before translator choices arrived[\s\S]*— Khattab/);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Edited before translator choices arrived[\s\S]*— Saheeh Int'l/);
 });
 
 for (const [field, font, ending] of [
@@ -665,7 +665,7 @@ for (const [field, font, ending] of [
       localStorage.setItem("unlocked-script", script);
       Object.defineProperty(navigator, "canShare", { value: () => false });
     }, field);
-    await page.goto("/quran/en-khattab/quran:3:159?preview=1");
+    await page.goto("/quran/en-saheeh-intl/quran:3:159?preview=1");
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Share selected ayah", exact: true }).first().click();
     await chooser(page).getByRole("button", { name: "Image", exact: true }).click();

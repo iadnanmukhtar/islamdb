@@ -1,3 +1,5 @@
+import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
+import { visibleTranslation } from "../quran/translationAccess.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { bookPath, tafsirSlug as shortTafsirAlias } from "../../../shared/book-path.js";
 import mushafBooks from "../quran/services/QuranMushafBooks.js";
@@ -12,9 +14,11 @@ const bookFields =
   "b.id,b.alias,b.type,b.virtual,b.lang,b.shortName,b.shortName_en,b.name,b.name_en,b.authorShortName,b.authorShortName_en,b.properties,b.content_lastmod";
 const visible = "(b.hidden=0 OR b.type='sharh')";
 export async function catalog(page: Page, type?: string) {
-  const books = await cachedReader(["catalog-rows", type], () =>
+  const all = await cachedReader(["catalog-rows", type], () =>
     rows(`SELECT ${bookFields} FROM books b WHERE ${visible} ${type ? "AND b.type=?" : ""} ORDER BY b.ordinal,b.id`,
       type ? [type] : []));
+  const books = all.filter(b => visibleTranslation(b.alias));
+  if (type === "trans") books.sort((a,b) => Number(b.alias === defaultTranslationAlias) - Number(a.alias === defaultTranslationAlias));
   const end = page.offset + page.size;
   return {items: books.slice(page.offset, end), nextOffset: end < books.length ? end : null};
 }
@@ -22,7 +26,8 @@ export const bookIdentity = (alias: string, role?: string, withPublicationDetail
   ["book", alias, role, withPublicationDetails];
 
 export async function book(alias: string, role?: string, withPublicationDetails = false) {
-  return cachedReader(bookIdentity(alias, role, withPublicationDetails), () => readBook(alias, role, withPublicationDetails));
+  const result = await cachedReader(bookIdentity(alias, role, withPublicationDetails), () => readBook(alias, role, withPublicationDetails));
+  return required(visibleTranslation(result.alias) ? result : undefined);
 }
 
 async function readBook(alias: string, role: string | undefined, withPublicationDetails: boolean) {

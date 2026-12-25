@@ -18,7 +18,7 @@ export function publicHeaders(res: Response, etag: string) {
   const retention = res.getHeader("X-Reader-Retention");
   const browser = retention === "static" || retention === "daily";
   let cacheControl = "private, no-store";
-  if (!context?.freshReader && !keys) {
+  if (!context?.memberTranslations && !context?.freshReader && !keys) {
     if (browser) cacheControl = "private, no-cache";
     if (retention === "lru") {
       cacheControl = res.locals?.revalidateReader ? "private, no-cache" : temporaryBrowserHeader(res.getHeader("X-Reader-Content") as Content);

@@ -18,7 +18,7 @@ async function contents(page: Page, book?: string) {
 
 test("the mobile outline folds at both levels and opens the selected Quran subpassage", async ({page}) => {
   await page.setViewportSize({width:390, height:844});
-  const drawer = await contents(page, "en-khattab?page=10");
+  const drawer = await contents(page, "en-saheeh-intl?page=10");
   const chapter = "2. al-Baqarah";
   const passage = "Guidance for the mindful and warning to disbelievers";
   const warning = "2:6–7 Warnings fail when defiance seals hearts";

@@ -1,3 +1,5 @@
+import { Portal } from "solid-js/web";
+import type { FloatingMode, NoteRequest } from "./note-host";
 import { samplerDefaults } from "./sampler-defaults";
 import { defaultNotebookTheme, normalizeNotebookTheme } from "../../../../shared/notebook-theme";
 import { splitNoteFrontmatter } from "./note-frontmatter";
@@ -16,6 +18,7 @@ import { NoteDialog } from "./note-dialog";
 import { devicePreferences, readPreferences } from "../settings/preferences";
 import {
   Show,
+  batch,
   onMount,
   onCleanup,
   createSignal,
@@ -29,12 +32,31 @@ import { auth, db, type Row } from "../../shared/data";
 import { notebookJson as json, notebookResponse } from "./notebook-request";
 import { isCitation } from "../../shared/text";
 export default function Notebook(
-  props: { source?: Row; close?: () => void } = {},
+  props: {
+    landing?: HTMLElement;
+    request?: NoteRequest;
+    consume: () => void;
+    active: (value: false | "visible" | "minimized") => void;
+    remember: (owner: string, key?: string, mode?: FloatingMode, note?: Row) => void;
+  },
 ) {
   const loc = useLocation();
   const filters = { query: "", tag: "" };
   const [expanded, setExpanded] = createSignal(false);
 
+  const [floating, setFloating] = createSignal<FloatingMode>();
+  function leaveNoteRoute() {
+    expand(false);
+    if (props.landing && location.search) history.replaceState(history.state, "", loc.pathname);
+  }
+  function float(mode: FloatingMode) {
+    const draft = current();
+    // Title and citation links can create a draft before the first input event.
+    if (draft && !draft.version && !draft.dirty && (draft.title?.trim() || draft.markdown?.trim()))
+      updateFields({});
+    leaveNoteRoute();
+    setFloating(mode);
+  }
   let returnUrl = "",
     routeGeneration = 0;
   let pendingWrite: Promise<unknown> = Promise.resolve();
@@ -72,12 +94,9 @@ export default function Notebook(
     tidyFootnotes();
     ++routeGeneration;
     const syncing = syncPendingNote();
-    expand(false);
-    if (props.close) {
-      void syncing.catch(() => {});
-      return props.close();
-    }
-    if (location.search) history.replaceState(history.state, "", loc.pathname);
+    leaveNoteRoute();
+    props.remember(owner(), current()?.source_key);
+    setFloating(undefined);
     setEditing(false);
     setCurrent(undefined);
     setStatus("");
@@ -96,12 +115,16 @@ export default function Notebook(
     else blank();
     setEditing(true);
     if (expanded()) expand(true);
-    if (props.source) void refresh();
   }
-  async function openStored(selected?: Row) {
+  async function openStored(selected?: Row, mode?: FloatingMode) {
+    // Never publish a new window mode against the outgoing note while loading.
+    const activate = (note?: Row) => batch(() => {
+      open(note);
+      setFloating(mode);
+    });
     const request = ++routeGeneration;
     if (!selected?.version && !selected?.dirty) {
-      open(selected);
+      activate(selected);
       return;
     }
     const uid = owner();
@@ -109,7 +132,7 @@ export default function Notebook(
     let note = (await db.notes.get(key)) || selected;
     if (request !== routeGeneration || uid !== owner()) return;
     const opened = note;
-    open(opened);
+    activate(opened);
     // Closing, navigating or typing takes precedence over a late Drive refresh.
     const stillOpen = () => request === routeGeneration && owner() === uid && current() === opened;
     if (accountOwnsNotebook() && navigator.onLine && (!note.dirty || note.conflict)) {
@@ -162,7 +185,7 @@ export default function Notebook(
     [status, setStatus] = createSignal(""),
     [offset, setOffset] = createSignal(0),
     [more, setMore] = createSignal(false);
-  const [editing, setEditing] = createSignal(!!props.source || !!loc.search);
+  const [editing, setEditing] = createSignal(false);
   const [remoteBacklinks, setRemoteBacklinks] = createSignal<Row[]>();
   const backlinkSource = createMemo(() => current()?.source_key);
   const title = createMemo(() => current()?.title || "");
@@ -180,7 +203,7 @@ export default function Notebook(
   });
   createEffect(() => {
     const uid = owner();
-    if (!uid || props.source) return;
+    if (!uid) return;
     const subscription = Dexie.liveQuery(() => db.notes.where("owner").equals(uid).toArray())
       .subscribe({next: notes => setList(notes), error: err => setStatus(String(err))});
     onCleanup(() => subscription.unsubscribe());
@@ -389,28 +412,58 @@ export default function Notebook(
       setStatus((savedOnDevice ? "Saved on this device. " : "Could not save on this device. ") + e.message);
     }
   }
-  async function selectRoute() {
+  async function selectRoute(request?: NoteRequest) {
+    const source = request?.source;
     const generation = ++routeGeneration;
+    const uid = owner();
     const q = new URLSearchParams(loc.search);
-    const key = props.source?.source_key || q.get("note_source");
+    const key = source?.source_key || q.get("note_source");
     const name = q.get("title") || q.get("note");
     const cite = q.get("cite");
-    if (!key && !name && !cite) return;
+    if (!key && !name && !(cite && isCitation(cite))) return;
+    if (request && key === current()?.source_key) {
+      float("mini");
+      return;
+    }
+    if (current()) {
+      tidyFootnotes();
+      void syncPendingNote().catch(e => setStatus(e.message));
+      await pendingWrite;
+    }
+    if (generation !== routeGeneration) return;
+    const mode = request?.restore ? "mini" : undefined;
+    batch(() => {
+      setCurrent(undefined);
+      setExpanded(false);
+      setFloating(mode);
+      setEditing(!request?.restore);
+    });
     let note: Row | undefined;
     if (key) {
-      note = await db.notes.get([owner(), key]);
+      note = await db.notes.get([uid, key]);
+      if (generation !== routeGeneration || uid !== owner()) return;
+      if (request?.restore && note) {
+        await openStored(note, mode);
+        return;
+      }
       if (accountOwnsNotebook() && navigator.onLine && !note?.dirty) {
         const result = await json(
           "/study/notes?source=" +
             encodeURIComponent(key) +
-            (props.source ? "&context=1" : ""),
+            (source ? "&context=1" : ""),
         );
         note = result.note
-          ? { ...props.source, source_key: key, ...result.note }
-          : result.source || props.source;
-        if (note?.version) await cacheNotes(owner(), [note]);
+          ? { ...source, source_key: key, ...result.note }
+          : result.source || (request?.restore ? undefined : source);
+        if (generation !== routeGeneration || uid !== owner()) return;
+        if (note?.version) await cacheNotes(uid, [note]);
       }
-      note ||= props.source;
+      if (request?.restore && !note && source?.markdown == null) {
+        const offline = accountOwnsNotebook() && !navigator.onLine;
+        props.remember(owner(), key, offline ? "minimized" : undefined);
+        return;
+      }
+      note ||= source;
       if (!note) throw Error("This note could not be found.");
     } else if (name) {
       note = (await db.notes.where("owner").equals(owner()).toArray()).find(
@@ -422,7 +475,7 @@ export default function Notebook(
       }
     }
     if (generation !== routeGeneration) return;
-    if (note?.conflict) await openStored(note);
+    if (note?.conflict) await openStored(note, mode);
     else if (note) open(note);
     else if (name) {
       blank("", name);
@@ -431,7 +484,7 @@ export default function Notebook(
       blank("![[" + cite.replace(/^\//, "") + "]]");
       setEditing(true);
     }
-    if (!props.source && key && current()) {
+    if (!source && key && current()) {
       expand(true);
       returnUrl = loc.pathname;
     }
@@ -466,7 +519,7 @@ export default function Notebook(
     window.addEventListener("online", retry);
     onCleanup(() => window.removeEventListener("online", retry));
     (async () => {
-      if (!props.source && auth() && navigator.onLine)
+      if (props.landing && auth() && navigator.onLine)
         await currentUser().catch(() => null);
       if (!auth()) await startDeviceNotebook();
       setOwner(auth()?.uid || "device");
@@ -477,15 +530,42 @@ export default function Notebook(
     })().catch((e) => setStatus(e.message));
   });
   createEffect(() => {
-    loc.search;
-    if (owner())
-      untrack(
-        () =>
-          void selectRoute().catch((e) => {
-            setStatus(e.message);
-            setEditing(true);
-          }),
-      );
+    const request = props.request;
+    const search = !request && props.landing && loc.search && location.search;
+    if (!owner() || (!request && !search)) return;
+    untrack(() => {
+      const selection = selectRoute(request);
+      const generation = routeGeneration;
+      void selection.catch(e => {
+        if (generation !== routeGeneration) return;
+        if (request?.restore) {
+          // A failed lookup is retryable. Only a confirmed missing note is removed.
+          if (!current()) props.remember(owner(), request.source.source_key, "minimized");
+          return;
+        }
+        setStatus(e.message);
+        setEditing(true);
+      }).finally(() => {
+        if (request && props.request === request) props.consume();
+      });
+    });
+  });
+  createEffect(() => {
+    const isOpen = editing();
+    props.active(isOpen && (floating() === "minimized" ? "minimized" : "visible"));
+    if (isOpen && backlinkSource()) {
+      const mode = floating();
+      const key = backlinkSource();
+      untrack(() => props.remember(owner(), key, mode, current()));
+    }
+  });
+  createEffect(() => {
+    signedInUser();
+    if (owner() && owner() !== "device" && owner() !== auth()?.uid) {
+      untrack(close);
+      setList([]);
+      setOwner(auth()?.uid || "device");
+    }
   });
   const back = createMemo(() => {
     const key = backlinkSource();
@@ -615,7 +695,7 @@ export default function Notebook(
       .catch((e) => { if (isCurrentEdit(note)) setStatus(e.message); });
   }
   createEffect(() => {
-    if (props.source && expanded() && owner() !== "device" && navigator.onLine)
+    if (!props.landing && expanded() && owner() !== "device" && navigator.onLine)
       untrack(() => void pull().catch((e) => setStatus(e.message)));
   });
   async function prepareNotebook(action: string) {
@@ -647,7 +727,6 @@ export default function Notebook(
     const keys = updated.map(n => n.source_key);
     if (accountOwnsNotebook() && navigator.onLine)
       void flush(keys).catch(e => setStatus("Saved on this device. " + e.message));
-    if (props.source) void refresh();
     return updated;
   }
   async function renameTag(old: string, name: string) {
@@ -668,16 +747,19 @@ export default function Notebook(
   }
   return (
     <>
-      <Show when={!props.source}>
+      <Show when={props.landing} keyed>{target => <Portal mount={target}>
         <NotebookLanding
           filters={filters}
           owner={owner()}
           theme={theme()}
           localNotes={list()}
           renameTag={renameTag}
-          open={openStored}
+          open={note => {
+            if (note && note.source_key === current()?.source_key) setFloating(undefined);
+            else void openStored(note);
+          }}
         />
-      </Show>
+      </Portal>}</Show>
       <Show when={editing() && owner()}>
         <NoteDialog
           searchNotes={searchNotes}
@@ -690,6 +772,8 @@ export default function Notebook(
           signed={owner() !== "device"}
           theme={theme()}
           setTheme={setTheme}
+          floating={floating()}
+          float={float}
           expanded={expanded()}
           expand={expand}
           close={close}

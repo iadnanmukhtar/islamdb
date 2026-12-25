@@ -1,3 +1,5 @@
+import { onTranslationSession } from "../account/google-sign-in";
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { dictionaryKey, isIlYasin } from "../../../../shared/dictionary-key";
 import { dictionaryPath, dictionarySearch } from "../quran/dictionary-data";
 import { readerHref } from "../../shared/reader-link";
@@ -65,6 +67,7 @@ export function SearchModal(p: {
     loaded,
     () => json("/search/filters") as Promise<Section[]>,
   );
+  onTranslationSession(() => { if (loaded()) void refetch(); });
   const sections = () => (catalog.error ? [] : catalog() || []);
   const [selected, setSelected] = createSignal<Filter[]>([]);
   const [expanded, setExpanded] = createSignal(false),
@@ -215,7 +218,7 @@ export function SearchModal(p: {
         ? document.querySelector<HTMLElement>("[data-reader-quran-book]")
             ?.dataset.readerQuranBook ||
             devicePreferences().translations?.preferredAlias ||
-            "en-khattab"
+            defaultTranslationAlias
         : "",
     );
     setLoaded(true);

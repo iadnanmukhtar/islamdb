@@ -12,7 +12,7 @@ for (const width of [390, 1280]) {
     await page.locator(".quran-study-hero").getByLabel("View translations").click();
     await page.getByRole("dialog").getByLabel("Open full page").click();
     const reader = page.locator(".quran-translations");
-    const entry = reader.locator(".ayah-translation-entry").filter({has: page.locator("summary strong", {hasText:"Khattab"})});
+    const entry = reader.locator(".ayah-translation-entry").filter({has: page.locator("summary strong", {hasText:"Saheeh Int'l"})});
     await expect(entry).toBeVisible();
     await expect(reader.getByLabel("Reading location")).toContainText("Passage 9");
     await expect(reader.locator(".quran-study-hero .arabic")).toHaveCSS("font-family", /Hafs/);
@@ -42,6 +42,7 @@ for (const width of [390, 1280]) {
   test("translation list settings, nested headings and reflection disclosure at " + width, async ({page}) => {
     await page.setViewportSize({width, height:850});
     await page.goto("/quran/translations/quran:6:82");
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
     const entries = page.locator(".quran-translations .ayah-translation-entry");
     const names = entries.locator("summary strong");
     await expect(names.first()).toHaveText("Saheeh Int'l");
@@ -53,9 +54,9 @@ for (const width of [390, 1280]) {
     await expect(names.last()).toHaveText("Bridges");
     await bridges.getByRole("checkbox").check();
     await bridges.getByRole("button",{name:"Reorder Bridges"}).press("ArrowUp");
-    await expect(names.nth(2)).toHaveText("Bridges");
+    await expect(names.nth(1)).toHaveText("Bridges");
     await page.reload();
-    await expect(names.nth(2)).toHaveText("Bridges");
+    await expect(names.nth(1)).toHaveText("Bridges");
     const hero = page.locator(".quran-study-hero");
     await expect(hero.getByLabel("Study selected ayah")).toHaveAttribute("href","/quran:6:82");
     await hero.getByLabel("View reflections").click();
@@ -131,4 +132,17 @@ test("arrow keys navigate translations and stay within an open tafsir dialog", a
   await select.focus();
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL(/translations\/quran:6:82$/);
+});
+
+test("signed-out Study ignores a previous Khattab preference", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("islamdb-reader-preferences",
+    JSON.stringify({translations: {preferredAlias: "en-khattab"}})));
+  await page.goto("/quran:6:82");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  const hero = page.locator(".quran-study-hero");
+  await expect(hero.locator(".quran-study-attribution")).toContainText("Saheeh Int'l");
+  await hero.getByLabel("View translations").click();
+  const entries = page.getByRole("dialog").locator(".ayah-translation-entry summary strong");
+  await expect(entries.first()).toHaveText("Saheeh Int'l");
+  await expect(entries.filter({hasText: "Khattab"})).toHaveCount(0);
 });

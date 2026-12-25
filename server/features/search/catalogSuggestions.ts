@@ -1,3 +1,4 @@
+import { visibleTranslation } from "../quran/translationAccess.js";
 import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import { bookPath } from "../../../shared/book-path.js";
 import BookAliases from "../library/services/BookAliases.js";
@@ -151,6 +152,7 @@ export function catalogScope(filters: Record<string, unknown>, books: string[], 
       .map((b) => (b.type === "trans" ? "translations" : b.type)),
   );
   function allowed(alias: string, type: string) {
+    if (!visibleTranslation(alias)) return false;
     if (
       (filters.book && filters.book !== alias) ||
       (filters.corpus && filters.corpus !== type)

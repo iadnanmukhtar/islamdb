@@ -1,3 +1,4 @@
+import { onTranslationSession } from "../account/google-sign-in";
 import { useReadingCatalog } from "../quran/reading-catalog";
 import { Dynamic } from "solid-js/web";
 import { readerHref } from "../../shared/reader-link";
@@ -114,13 +115,16 @@ function AyahReminder(p: { item: Row }) {
 export function Library(p: { quran?: boolean; catalog?: boolean }) {
   const loc = useLocation();
   const collection = () => activeCollection(loc.search);
-  const [data] = readerResource(
+  const [data, {refetch: reloadBooks}] = readerResource(
     () =>
       p.catalog
         ? catalogPath(collection()[0])
         : "/library/" + (p.quran ? "quran" : "hadith"),
     jsonGet,
   );
+  onTranslationSession(() => {
+    if (p.catalog ? collection()[0] === "translation" : p.quran) void reloadBooks();
+  });
   const toc = createQuranToc(() => !!p.quran, undefined, new URLSearchParams(loc.search).get("toc"));
   // The HTML renderer waits for server resources. Load the rotating card once
   // the shelves are mounted so a cold card cannot hold the whole document.

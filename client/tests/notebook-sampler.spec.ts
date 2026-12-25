@@ -154,11 +154,13 @@ test("renaming a tag merges labels across notes and preserves literal Markdown",
   await editor.press("ControlOrMeta+c");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("Reading #Study with `#Review` and \\#Review.");
   await page.setViewportSize({width:390,height:850});
+  await page.getByLabel("More notebook actions").click();
   await page.getByRole("button",{name:"Rename tag",exact:true}).click();
   await dialog.getByLabel("New tag name").fill("Reading");
   await dialog.getByRole("button",{name:"Cancel"}).click();
   await expect(page.getByRole("dialog",{name:"Personal note"})).toBeVisible();
   await expect(page.getByLabel("Edit note tags").locator("span")).toHaveText(["Study"]);
+  await page.getByLabel("More notebook actions").click();
   await page.getByRole("button",{name:"Rename tag",exact:true}).click();
   await dialog.getByLabel("New tag name").fill("Reading");
   await dialog.getByRole("button",{name:"Rename tag",exact:true}).click();

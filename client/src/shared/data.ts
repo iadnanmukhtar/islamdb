@@ -1,3 +1,4 @@
+import { khattabAlias, translationCollection } from "../../../shared/quran-translation";
 import { standaloneHistoryAlias } from "../../../shared/book-path";
 import { dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key";
 import { readerCachePolicy } from "../../../shared/reader-cache-policy";
@@ -17,7 +18,7 @@ import { getRequestEvent, isServer } from "solid-js/web";
 export type Row = Record<string, any>;
 const readerFreshMs = readerCachePolicy.browser.revalidateAfterMinutes * 60_000;
 declare const __READER_POLICY_REVISION__: string;
-const readerRevision = "13-" + __READER_POLICY_REVISION__;
+const readerRevision = "14-" + __READER_POLICY_REVISION__;
 type Retention = "lru" | "static" | "daily";
 type Cached = { contentPolicy?: string; retention?: Retention; day?: number; etag?: string; readerRevision?: string | number; key: string; data: Row; used: number; expires: number };
 class Library extends Dexie {
@@ -149,6 +150,10 @@ async function readDuringRestart(url: string, init: RequestInit) {
   }
 }
 
+function privateTranslationRead(path: string) {
+  return path.toLowerCase().includes(khattabAlias) || (translationCollection(path) && !!auth());
+}
+
 export async function fetchApi(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
@@ -168,8 +173,8 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
   const url = (isServer ? apiOrigin() : "") + readerApiPath(path);
   const init: RequestInit = {
-    cache: options?.cache ?? (!isServer && readerEditMode() ? "no-store" :
-      activeReaderRefreshes && method === "GET" ? "reload" : undefined),
+    cache: options?.cache ?? (!isServer && (readerEditMode() || privateTranslationRead(path)) ? "no-store" :
+      activeReaderRefreshes && method === "GET" ? "reload" : translationCollection(path) ? "no-cache" : undefined),
     method,
     headers,
     body: binary ? body : body === undefined ? undefined : JSON.stringify(body),
@@ -324,7 +329,7 @@ export function load(path: string): Promise<Row> {
     reads.set(path, result);
     return result;
   }
-  if (readerEditMode() || path === "/sunnah" || path === "/library/articles" || path.startsWith("/blog/archive/cards")) return readPage(path);
+  if (privateTranslationRead(path) || readerEditMode() || path === "/sunnah" || path === "/library/articles" || path.startsWith("/blog/archive/cards")) return readPage(path);
   return navigationData(path).catch(error => {
     query.delete(navigationData.keyFor(path));
     throw error;
@@ -333,7 +338,7 @@ export function load(path: string): Promise<Row> {
 
 async function readPage(path: string): Promise<Row> {
   const sharedRead = publicReaderPath(path);
-  const cacheable = !isServer && !readerEditMode() && sharedRead;
+  const cacheable = !isServer && !privateTranslationRead(path) && !readerEditMode() && sharedRead;
   const revision = cacheable ? await pageRevision().catch(() => undefined) : undefined;
   const cached = revision !== undefined ? await db.pages.get(path).catch(() => undefined) : undefined;
   const expectedRevision = dictionaryResource(path) ? readerRevision + dictionaryRevision : readerRevision;

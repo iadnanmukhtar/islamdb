@@ -1,3 +1,4 @@
+import { visibleTranslation } from "../../quran/translationAccess.js";
 import Tafsir from "../../quran/services/Tafsir.js";
 import runtime from "../../../runtime.js";
 
@@ -66,7 +67,7 @@ function describe(book: Book, urls: Urls) {
 async function call(name: string, args: Args, urls: Urls, helpers: Helpers) {
   if (!Array.isArray(runtime.books) || runtime.books.some(book => book.id === -1 && book.alias === 'none'))
     throw new Error('Library catalog is not loaded.');
-  const books = runtime.books.filter(book => book.type && (book.type === 'sharh' || Number(book.hidden) !== 1));
+  const books = runtime.books.filter(book => visibleTranslation(book.alias) && book.type && (book.type === 'sharh' || Number(book.hidden) !== 1));
   if (name === 'list_books') {
     const query = (args.query || '').trim().toLowerCase();
     const matches = books.filter(book => (!args.type || roles(book).includes(args.type)) &&

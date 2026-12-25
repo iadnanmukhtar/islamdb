@@ -1,3 +1,5 @@
+import { OverflowMenu } from "../../shared/overflow-menu";
+import type { FloatingMode } from "./note-host";
 import { HelpLink } from "../../shared/help-link";
 import { samplerDefaults } from "./sampler-defaults";
 import { notebookThemes } from "../../../../shared/notebook-theme";
@@ -22,12 +24,11 @@ import { notebookTagCounts } from "./note-tag-rename";
 import { NoteTagRenameDialog } from "./note-tag-rename-dialog";
 import { NoteTagInput } from "./note-tag-input";
 import { LinkedNotes } from "./note-links";
-import { NoteRailSize } from "./note-rail-size";
+import { NoteRail, railLabels, type Rail } from "./note-rail";
 import { NumberedNoteBody } from "./note-lines";
 import type { NotebookSearch } from "./note-search";
 import { EditorView } from "@codemirror/view";
 import { noteOutline } from "./note-outline";
-import { followCurrentHeading } from "../../shared/follow-current-heading";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
@@ -39,6 +40,17 @@ import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 
 
+// Leave horizontal gestures, browser zoom and scrolling at either end to the browser.
+function scrollFormatting(event: WheelEvent & { currentTarget: HTMLDivElement }) {
+  if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+  const bar = event.currentTarget;
+  const before = bar.scrollLeft;
+  const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+    event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? bar.clientWidth : 1;
+  bar.scrollLeft += event.deltaY * unit;
+  if (bar.scrollLeft !== before) event.preventDefault();
+}
+
 type Props = {
   searchNotes: NotebookSearch["load"];
   replaceNotes: NotebookSearch["save"];
@@ -48,6 +60,8 @@ type Props = {
   renameTag: (old: string, name: string) => Promise<string>;
   signed: boolean;
   theme: string;
+  floating?: FloatingMode;
+  float: (mode: FloatingMode) => void;
   expanded: boolean;
   more: boolean;
   status: string;
@@ -92,8 +106,6 @@ export function NoteDialog(p: Props) {
     [tags, setTags] = createSignal(true),
     [editTags, setEditTags] = createSignal(false),
     [zoom, setZoom] = createSignal(100),
-    [recent, setRecent] = createSignal(true),
-    [outline, setOutline] = createSignal(true),
     [share, setShare] = createSignal(""),
     [working, setWorking] = createSignal(false),
     [reference, setReference] = createSignal(""),
@@ -103,6 +115,16 @@ export function NoteDialog(p: Props) {
   const body = () => frontmatter().body;
   const [renameFrom,setRenameFrom] = createSignal("");
   const noteTags = createMemo(() => noteBodyTags(body(), p.note?.tags || []));
+  let tagSpace!: HTMLDivElement;
+  const [tagLimit, setTagLimit] = createSignal(2);
+  onMount(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      setTagLimit(width < 110 ? 0 : width < 180 ? 1 : width < 390 ? 2 : 4);
+    });
+    observer.observe(tagSpace);
+    onCleanup(() => observer.disconnect());
+  });
   const changeBody = (text: string) =>
     p.update("markdown", frontmatter().header + text);
   const key = createMemo(() => p.note?.source_key);
@@ -113,11 +135,13 @@ export function NoteDialog(p: Props) {
     key();
     if (edit()) {
       const view = liveView();
-      if (!view || !p.expanded) { setHeadings([]); return; }
+      if (!view || !showRails()) { setHeadings([]); return; }
       const rows = sourceOutline(body());
       setHeadings(rows);
+      const readingTop = () => paper.getBoundingClientRect().top +
+        (paper.querySelector<HTMLElement>(".notebook-note-meta")?.offsetHeight || 40);
       const position = () => {
-        const height = paper.getBoundingClientRect().top + 40 - view.documentTop;
+        const height = readingTop() + 4 - view.documentTop;
         const line = view.state.doc.lineAt(view.lineBlockAtHeight(height).from).number;
         let index = 0;
         while (index + 1 < rows.length && rows[index + 1].line <= line) index++;
@@ -127,7 +151,10 @@ export function NoteDialog(p: Props) {
         const row = rows[index];
         if (!row || row.line > view.state.doc.lines) return;
         const pos = view.state.doc.line(row.line).from;
-        paper.scrollTop += view.documentTop + view.lineBlockAt(pos).top - paper.getBoundingClientRect().top;
+        // Let CodeMirror resolve estimated offscreen heights before scrolling.
+        view.dispatch({effects: EditorView.scrollIntoView(pos, {
+          y: "start", yMargin: readingTop() - paper.getBoundingClientRect().top,
+        })});
       };
       const frame = requestAnimationFrame(position);
       paper.addEventListener("scroll", position, {passive:true});
@@ -178,8 +205,59 @@ export function NoteDialog(p: Props) {
       clearTimeout(timer);
     });
   });
+  const mini = () => !p.expanded && p.floating === "mini";
+  const [mobile, setMobile] = createSignal(false);
+  const drawers = () => mobile() && !mini();
+  const showRails = () => p.expanded || drawers();
+  const drawer = (side: Rail) => dialog.querySelector<HTMLDialogElement>(`.notebook-drawer[data-side="${side}"]`);
+  function selectRecent(note?: Row) {
+    drawer("recent")?.close();
+    if (!note || note.source_key !== key()) p.open(note);
+  }
+  const DrawerButton = (props: {side: Rail}) => (
+    <IconButton class="notebook-drawer-trigger" label={railLabels[props.side]}
+      icon={props.side === "recent" ? "clock-history" : "list-nested"}
+      aria-haspopup="dialog" onClick={() => drawer(props.side)?.showModal()} />
+  );
   onMount(() => {
-    dialog.showModal();
+    const query = matchMedia("(max-width: 767.98px)");
+    const update = () => setMobile(query.matches);
+    update();
+    query.addEventListener("change", update);
+    onCleanup(() => query.removeEventListener("change", update));
+  });
+  createEffect(() => {
+    const minimized = p.floating === "minimized";
+    const modal = !mini();
+    if (dialog.open && (minimized || dialog.matches(":modal") !== modal)) dialog.close();
+    if (minimized) {
+      setPanel("");
+      return;
+    }
+    if (!dialog.open) {
+      if (!modal) {
+        dialog.show();
+        // Native dialog focus defaults to the title, opening phone keyboards on restore.
+        dialog.querySelector<HTMLElement>('[aria-label="Minimize note"]')?.focus({preventScroll:true});
+      } else dialog.showModal();
+    }
+  });
+  createEffect(() => {
+    const viewport = window.visualViewport;
+    if (!mini() || !viewport) return;
+    const resize = () => {
+      dialog.style.setProperty("--note-visible", viewport.height + "px");
+      dialog.style.setProperty("--note-keyboard", Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + "px");
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    onCleanup(() => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    });
+  });
+  onMount(() => {
     const media = hydrateNoteMedia(dialog);
     void media.ready.catch(() => {});
     onCleanup(media.destroy);
@@ -326,11 +404,72 @@ export function NoteDialog(p: Props) {
       </button>
     </>
   );
+  const MiniButton = () => (
+    <IconButton label="Open mini editor" icon="square" disabled={!p.note}
+      onClick={() => p.float("mini")} />
+  );
+  const Metadata = () => (
+    <>
+      <Show when={samplerDefaults(key())}>
+        <IconButton
+          label="Reset sampler to default"
+          class="notebook-sampler-reset"
+          icon="arrow-counterclockwise"
+          disabled={locked() || working()}
+          onClick={() => void run(p.resetSampler)}
+        >Reset sampler</IconButton>
+      </Show>
+      <Show when={edit()}><NoteMetadataActions /></Show>
+    </>
+  );
+  const NoteActions = () => (
+    <>
+      <IconButton
+        label="Choose note background"
+        icon="palette"
+        aria-expanded={panel() === "theme"}
+        onClick={() => toggle("theme")}
+      />
+      <Show when={p.signed && p.note}>
+        <IconButton
+          label="Share note"
+          icon="share"
+          disabled={working()}
+          onClick={() => {
+            toggle("share");
+            if (panel() === "share") void run(() => sharing("GET"));
+          }}
+        />
+      </Show>
+      <IconButton
+        label={locked() ? "Unlock note" : "Lock note"}
+        icon={locked() ? "lock" : "unlock"}
+        aria-pressed={locked()}
+        onClick={() => {
+          leaveEditor();
+          lock(!locked());
+          setEditTags(false);
+          setPanel("");
+        }}
+      />
+      <IconButton
+        data-note-edit-control
+        label="Print / Save as PDF"
+        icon="printer"
+        disabled={!p.note || working()}
+        onClick={() => void run(async () => {
+          const source = key(), text = markdown(), note = p.note!;
+          const { printNote } = await import("./note-print");
+          await printNote(note, text, () => dialog.open && key() === source);
+        })}
+      />
+    </>
+  );
   return (
     <dialog
       ref={dialog}
       class="ui-dialog notebook-note-dialog ux-system"
-      classList={{ "notebook-expanded": p.expanded }}
+      classList={{ "notebook-expanded": p.expanded, "notebook-mini": mini() }}
       data-note-theme={p.theme}
       aria-label="Personal note"
       onFocusOut={(e) => {
@@ -353,6 +492,7 @@ export function NoteDialog(p: Props) {
         onClose={p.close}
         customHeading={
           <>
+            <Show when={drawers()}><DrawerButton side="recent" /></Show>
             <h2 class="notebook-note-title">
               <Show when={p.note?.driveFileUrl} fallback={<Icon name="sticky" />}>
                 {url => <a class="notebook-title-drive-link" href={url()} target="_blank" rel="noopener"
@@ -374,56 +514,20 @@ export function NoteDialog(p: Props) {
                   onInput={(e) => p.update("title", e.currentTarget.value)} />
               </Show>
             </h2>
+            <Show when={drawers() && headingRows().length > 0}><DrawerButton side="outline" /></Show>
             <div class="notebook-note-tools">
-              <Show when={samplerDefaults(key())}>
-                <IconButton
-                  label="Reset sampler to default"
-                  class="notebook-sampler-reset"
-                  icon="arrow-counterclockwise"
-                  disabled={locked() || working()}
-                  onClick={() => void run(p.resetSampler)}
-                >Reset sampler</IconButton>
+              <Show when={mini() || mobile()} fallback={<><Metadata /><NoteActions /></>}>
+                <OverflowMenu label="More note actions">
+                  <Show when={!mini() && !p.floating}><MiniButton /></Show>
+                  <Metadata />
+                  <NoteActions />
+                </OverflowMenu>
               </Show>
-              <Show when={edit()}><NoteMetadataActions /></Show>
-              <IconButton
-                label="Choose note background"
-                icon="palette"
-                aria-expanded={panel() === "theme"}
-                onClick={() => toggle("theme")}
-              />
-              <Show when={p.signed && p.note}>
-                <IconButton
-                  label="Share note"
-                  icon="share"
-                  disabled={working()}
-                  onClick={() => {
-                    toggle("share");
-                    if (panel() === "share") void run(() => sharing("GET"));
-                  }}
-                />
-              </Show>
-              <IconButton
-                label={locked() ? "Unlock note" : "Lock note"}
-                icon={locked() ? "lock" : "unlock"}
-                aria-pressed={locked()}
-                onClick={() => {
-                  leaveEditor();
-                  lock(!locked());
-                  setEditTags(false);
-                  setPanel("");
-                }}
-              />
-              <IconButton
-                data-note-edit-control
-                label="Print / Save as PDF"
-                icon="printer"
-                disabled={!p.note || working()}
-                onClick={() => void run(async () => {
-                  const source = key(), text = markdown(), note = p.note!;
-                  const { printNote } = await import("./note-print");
-                  await printNote(note, text, () => dialog.open && key() === source);
-                })}
-              />
+            </div>
+            <div class="notebook-window-controls">
+              <IconButton label="Minimize note" icon="dash" disabled={!p.note}
+                onClick={() => p.float("minimized")} />
+              <Show when={!mobile() && !mini() && !p.floating}><MiniButton /></Show>
               <IconButton
                 data-note-edit-control
                 label={p.expanded ? "Exit full screen" : "Expand note"}
@@ -519,47 +623,32 @@ export function NoteDialog(p: Props) {
         </section>
       </Show>
       <div class="notebook-note-workspace">
-        <Show when={p.expanded}>
-          <aside
-            class="notebook-note-rail ux-menu-list"
-            classList={{ "notebook-rail-closed": !recent() }}
-          >
-            <button
-              class="notebook-rail-heading"
-              aria-label="Recent notes"
-              aria-expanded={recent()}
-              onClick={() => setRecent(!recent())}
-            >
-              <Icon name={recent() ? "chevron-left" : "chevron-right"} />
-              <span>Recent notes</span>
+        <Show when={showRails()}>
+          <NoteRail side="recent" mobile={mobile()}>
+            <button class="ux-secondary-action" data-note-edit-control onClick={() => selectRecent()}>
+              <Icon name="plus" /> New note
             </button>
-            <Show when={recent()}>
-              <button class="ux-secondary-action" data-note-edit-control onClick={() => p.open()}>
-                <Icon name="plus" /> New note
-              </button>
-              <For
-                each={[...p.notes].sort((a, b) =>
-                  String(b.updated_at || "").localeCompare(
-                    String(a.updated_at || ""),
-                  ),
-                )}
-              >
-                {(n) => (
-                  <button
-                    class="dropdown-item notebook-rail-item"
-                    aria-current={n.source_key === key() ? "page" : undefined}
-                    onClick={() => p.open(n)}
-                  >
-                    <Icon name="sticky" /> {n.title || n.source_title}
-                  </button>
-                )}
-              </For>
-              <Show when={p.more}>
-                <button onClick={p.loadMore}>More notes</button>
-              </Show>
-              <NoteRailSize side="recent" />
+            <For
+              each={[...p.notes].sort((a, b) =>
+                String(b.updated_at || "").localeCompare(
+                  String(a.updated_at || ""),
+                ),
+              )}
+            >
+              {(n) => (
+                <button
+                  class="dropdown-item notebook-rail-item"
+                  aria-current={n.source_key === key() ? "page" : undefined}
+                  onClick={() => selectRecent(n)}
+                >
+                  <Icon name="sticky" /> {n.title || n.source_title}
+                </button>
+              )}
+            </For>
+            <Show when={p.more}>
+              <button onClick={p.loadMore}>More notes</button>
             </Show>
-          </aside>
+          </NoteRail>
         </Show>
         <section
           ref={paper}
@@ -585,6 +674,7 @@ export function NoteDialog(p: Props) {
             <div class="notebook-note-meta">
               <Show when={edit()}>
                 <MarkdownToolbar editTools label="Note formatting" styleId="notebook-format-style"
+                  onWheel={scrollFormatting}
                   format={(command, value) => mountedEditor?.format(command, value)} />
               </Show>
               <Show when={!edit()}><NoteMetadataActions /></Show>
@@ -725,41 +815,28 @@ export function NoteDialog(p: Props) {
             </Show>
           </Show>
         </section>
-        <Show when={p.expanded && headingRows().length}>
-          <aside
-            ref={followCurrentHeading}
-            class="notebook-note-rail notebook-heading-rail ux-menu-list"
-            classList={{ "notebook-rail-closed": !outline() }}
-          >
-            <button
-              class="notebook-rail-heading"
-              aria-label="On this note"
-              aria-expanded={outline()}
-              onClick={() => setOutline(!outline())}
-            >
-              <Icon name={outline() ? "chevron-right" : "chevron-left"} />
-              <span>On this note</span>
-            </button>
-            <Show when={outline()}>
-              <For each={headingRows()}>
-                {(h, index) => (
-                  <button
-                    class="dropdown-item notebook-rail-item"
-                    style={{
-                      "padding-inline-start": (h.depth - 1) * 0.6 + 0.5 + "rem",
-                    }}
-                    aria-current={
-                      activeHeading() === index() ? "location" : undefined
-                    }
-                    onClick={() => jumpToHeading(index())}
-                  >
-                    <small>H{h.depth}</small> {h.text}
-                  </button>
-                )}
-              </For>
-              <NoteRailSize side="outline" />
-            </Show>
-          </aside>
+        <Show when={showRails() && headingRows().length > 0}>
+          <NoteRail side="outline" mobile={mobile()}>
+            <For each={headingRows()}>
+              {(h, index) => (
+                <button
+                  class="dropdown-item notebook-rail-item"
+                  style={{
+                    "padding-inline-start": (h.depth - 1) * 0.6 + 0.5 + "rem",
+                  }}
+                  aria-current={
+                    activeHeading() === index() ? "location" : undefined
+                  }
+                  onClick={() => {
+                    drawer("outline")?.close();
+                    jumpToHeading(index());
+                  }}
+                >
+                  <small>H{h.depth}</small> {h.text}
+                </button>
+              )}
+            </For>
+          </NoteRail>
         </Show>
       </div>
       <Show when={p.note?.conflict}>
@@ -768,80 +845,95 @@ export function NoteDialog(p: Props) {
           <button onClick={p.keepBoth}>Keep both versions</button>
         </div>
       </Show>
+      <span class="notebook-save-status" role="status">{p.status}</span>
       <footer class="notebook-note-footer">
-        <IconButton
-          icon="sticky"
-          label="My Notebook"
-          onClick={() => {
-            p.close();
-            if (location.pathname !== "/notebook") location.assign("/notebook");
-          }}
-        />
-        <Show when={p.note && tags()}>
-          <div class="notebook-note-tags">
-            <Show
-              when={editTags() && !locked()}
-              fallback={
-                <button
-                  aria-label="Edit note tags"
-                  disabled={locked()}
-                  onClick={() => setEditTags(true)}
-                >
-                  <Show when={noteTags().length} fallback="Add tags">
-                    <For each={noteTags()}>
-                      {(t) => <span class="ux-pill">{t}</span>}
-                    </For>
-                  </Show>
-                </button>
-              }
-            >
-              <NoteTagInput initial={p.note?.tags || []} inline={noteBodyTags(body(), [])}
-                notes={p.notes} signed={p.signed}
-                commit={values => { p.update("tags", values); setEditTags(false); }} />
-            </Show>
-          </div>
-          <Show when={noteTags().length && !locked()}><IconButton label="Rename tag" icon="pencil" onClick={() => setRenameFrom(noteTags()[0])} /></Show>
-        </Show>
-        <span role="status">{p.status}</span>
-        <label class="notebook-zoom">
-          Text size{" "}
-          <input
-            type="range"
-            min="75"
-            max="200"
-            step="5"
-            value={zoom()}
-            onInput={(e) => setZoom(+e.currentTarget.value)}
-          />{" "}
-          {zoom()}%
-        </label>
-        <Show when={p.note?.updated_at || p.note?.created_at}>
-          <IconButton
-            label="Note dates"
-            icon="info-circle"
-            onClick={() => toggle("dates")}
-          />
-        </Show>
         <IconButton
           label={tags() ? "Hide tags" : "Show tags"}
           icon="tags"
           aria-expanded={tags()}
           onClick={() => setTags(!tags())}
         />
-        <IconButton
-          label="Download Markdown"
-          icon="download"
-          disabled={!p.note}
-          onClick={() => void run(download)}
-        />
-        <Show when={p.note?.version || p.note?.dirty}>
-          <IconButton
-            label="Delete note"
-            icon="trash"
-            disabled={locked() || working()}
-            onClick={() => void run(p.remove)}
-          />
+        <div ref={tagSpace} class="notebook-tag-space">
+          <Show when={p.note && tags()}>
+            <div class="notebook-note-tags">
+              <Show
+                when={editTags() && !locked()}
+                fallback={
+                  <button
+                    aria-label="Edit note tags" title={noteTags().join(", ")}
+                    disabled={locked()}
+                    onClick={() => setEditTags(true)}
+                  >
+                    <Show when={noteTags().length} fallback="Add tags">
+                      <For each={noteTags().slice(0, tagLimit())}>
+                        {(t) => <span class="ux-pill" dir="auto">{t}</span>}
+                      </For>
+                      <Show when={noteTags().length > tagLimit()}>
+                        <span class="ux-pill notebook-tag-count">+{noteTags().length - tagLimit()}</span>
+                      </Show>
+                    </Show>
+                  </button>
+                }
+              >
+                <NoteTagInput initial={p.note?.tags || []} inline={noteBodyTags(body(), [])}
+                  notes={p.notes} signed={p.signed}
+                  commit={values => { p.update("tags", values); setEditTags(false); }} />
+              </Show>
+            </div>
+          </Show>
+        </div>
+        <Show when={mini() && !locked()}>
+          <IconButton class="notebook-preview-toggle" label={edit() ? "Preview" : "Edit"}
+            icon={edit() ? "eye" : "pencil"} onClick={() => edit() ? leaveEditor() : setEdit(true)}>
+            <span>{edit() ? "Preview" : "Edit"}</span>
+          </IconButton>
         </Show>
+        <OverflowMenu label="Text size" trigger={<>Aa <Icon name="chevron-down" /></>}>
+          <label class="notebook-zoom">
+            Text size{" "}
+            <input
+              type="range"
+              min="75"
+              max="200"
+              step="5"
+              value={zoom()}
+              onInput={(e) => setZoom(+e.currentTarget.value)}
+            />{" "}
+            {zoom()}%
+          </label>
+        </OverflowMenu>
+        <OverflowMenu label="More notebook actions">
+          <IconButton
+            icon="sticky"
+            label="My Notebook"
+            onClick={() => {
+              p.close();
+              if (location.pathname !== "/notebook") location.assign("/notebook");
+            }}
+          />
+          <Show when={noteTags().length && !locked()}><IconButton label="Rename tag" icon="pencil" onClick={() => setRenameFrom(noteTags()[0])} /></Show>
+          <Show when={p.note?.updated_at || p.note?.created_at}>
+            <IconButton
+              label="Note dates"
+              icon="info-circle"
+              onClick={() => toggle("dates")}
+            />
+          </Show>
+          <IconButton
+            label="Download Markdown"
+            icon="download"
+            disabled={!p.note}
+            onClick={() => void run(download)}
+          />
+          <Show when={p.note?.version || p.note?.dirty}>
+            <IconButton
+              label="Delete note"
+              icon="trash"
+              disabled={locked() || working()}
+              onClick={() => void run(p.remove)}
+            />
+          </Show>
+        </OverflowMenu>
         <IconButton
           data-note-edit-control
           label="Save note"

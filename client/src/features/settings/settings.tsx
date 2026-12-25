@@ -159,7 +159,7 @@ export function Settings() {
     translations: "/reader/quran/settings/translations",
     tafsirs: "/reader/quran/settings/tafsirs",
   };
-  const [catalog] = createResource(mounted, async () => {
+  const [catalog] = createResource(() => mounted() && (signed() || auth() ? "account" : "guest"), async () => {
     const result: Record<string, { items: Row[]; error?: string }> = {};
     await Promise.all(
       Object.entries(catalogPaths).map(async ([key, path]) => {
@@ -335,9 +335,9 @@ export function Settings() {
   return (
     <>
       <PageMetadata title={loc.pathname.startsWith("/quran") ? "Quran settings" : "Settings"} description="Manage your account settings." robots="noindex,follow" />
-      <SectionNavigation navRef={el => navigation = el} class="settings-navigation section-picker"
-        label="Settings sections" caption="Category" pickerLabel="Settings category" placeholder="Choose category"
-        locationLinks items={destinations} onSelect={id => { location.hash = id; }} />
+      <SectionNavigation navRef={el => navigation = el} class="settings-navigation"
+        label="Settings sections" caption="Category" placeholder="Choose category"
+        locationLinks items={destinations} />
       <main class="settings-layout section-rail-layout ui-sidebar-page ux-system">
         <header class="ux-page-heading">
           <h1 class="ux-page-title">Settings</h1>

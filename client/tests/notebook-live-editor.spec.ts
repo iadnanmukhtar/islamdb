@@ -426,10 +426,14 @@ test("Arabic uses the notebook preview's Kitab scale while editing", async ({pag
   const live = editor.locator(".notebook-arabic");
   await expect(live).toHaveCount(2);
   const size = await live.first().evaluate(el => getComputedStyle(el).fontSize);
-  await expect(live.last()).toHaveCSS("font-size", size);
+  // Standalone RTL lines use 1.4em, mixed lines use 1.3em.
+  const standalone = await live.last().evaluate(el => getComputedStyle(el).fontSize);
+  expect(parseFloat(standalone) / parseFloat(size)).toBeCloseTo(1.4 / 1.3);
   await expect(live.first()).toHaveCSS("font-family", /Kitab/);
   await page.getByLabel("Save note").click();
-  await expect(page.locator(".notebook-note-preview .notebook-arabic").first()).toHaveCSS("font-size", size);
+  const preview = page.locator(".notebook-note-preview .notebook-arabic");
+  await expect(preview.first()).toHaveCSS("font-size", size);
+  await expect(preview.last()).toHaveCSS("font-size", standalone);
 });
 
 test("blockquotes retain their side border in rendered and editable lines", async ({page}) => {

@@ -1,3 +1,5 @@
+import { onTranslationSession } from "../account/google-sign-in";
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { createStudyReading } from "./study-reading";
 import { AyahTabs } from "./ayah-tabs";
 import { NotFound } from "../../shared/not-found";
@@ -30,7 +32,7 @@ const base = "/quran/translations";
 
 async function loadTranslations(reference: string) {
   const [study, comparison] = await Promise.all([
-    loadStudy("/quran:" + reference, "en-khattab"),
+    loadStudy("/quran:" + reference, defaultTranslationAlias),
     shareRows("/pages" + base + "/quran:" + reference),
   ]);
   return { study, entries: comparison.items, reference };
@@ -48,7 +50,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
   const [updating, setUpdating] = createSignal(false);
   let dragged = "";
   function applyPreferences(saved?: Row) {
-    preference.setPreferred(saved?.preferredAlias || "en-khattab");
+    preference.setPreferred(saved?.preferredAlias || defaultTranslationAlias);
     setDisabled(saved?.disabledAliases || []);
     setOrder(saved?.order || []);
   }
@@ -72,7 +74,7 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
     previous: study.previous ? base + study.previous : undefined,
     next: study.next ? base + study.next : undefined,
   }));
-  const fixedAlias = "en-saheeh-intl";
+  const fixedAlias = defaultTranslationAlias;
   const ranked = (alias: string) => {
     const index = order().indexOf(alias);
     return index < 0 ? Infinity : index;
@@ -184,11 +186,12 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
 }
 
 export function QuranTranslations(p: { reference: string }) {
-  const [catalog] = createResource(() => load("/catalog/translation").catch(() => undefined));
+  const [catalog, {refetch: reloadBooks}] = createResource(() => load("/catalog/translation").catch(() => undefined));
   const [result, {refetch}] = readerResource(() => p.reference, async reference => {
     try { return { data: await loadTranslations(reference) }; }
     catch (e) { return { error: (e as Error).message, status: (e as Row).status || 503 }; }
   });
+  onTranslationSession(() => { void reloadBooks(); void refetch(); });
   return <Show when={result()} keyed>{r => r.status === 404 || r.status === 416 ? <NotFound status={r.status}/> : r.data ? <TranslationReader data={r.data} books={catalog()?.books || []}/> :
     <section role="alert"><HttpStatusCode code={r.status}/>{r.error} <button onClick={() => refetch()}>Retry</button></section>
   }</Show>;

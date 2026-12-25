@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const [path, width] of [
   ["/quran", 1320],
-  ["/quran/en-khattab", 390],
+  ["/quran/en-saheeh-intl", 390],
   ["/quran/tafsir/saadi", 360],
 ] as const) {
   test("Quran introduction articles from " + path, async ({ page }) => {

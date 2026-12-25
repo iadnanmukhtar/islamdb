@@ -7,7 +7,7 @@ const routes = {
     "/search/filters", "/library/shelves", "/pages/bukhari", "/hadith-toc", "/reader/hadith/bukhari/outline",
     "/reader/quran/drawer", "/reader/quran/contents", "/reader/quran/navigation", "/pages/quran:1:1",
     "/reader/quran/script/indo-pak?surah=1", "/reader/quran/text/uthmani/28", "/reader/quran/page-data/604",
-    "/reader/quran/script/warsh?refs=1:1", "/pages/quran/en-khattab/quran:1:1", "/pages/quran:1:1-7",
+    "/reader/quran/script/warsh?refs=1:1", "/pages/quran/en-saheeh-intl/quran:1:1", "/pages/quran:1:1-7",
     "/reader/quran/page-data/1", "/reader/quran/page-batch/1,2", "/pages/quran/1", "/reader/quran/audio/1/1",
     "/proxy/quran-audio/passage?s=1&from=1&to=2", "/library/articles", "/blog/archive/cards",
     "/reader/quran/settings/translations", "/reader/quran/settings/tafsirs", "/pages/books?type=hadith&limit=2",

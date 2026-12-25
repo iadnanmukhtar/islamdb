@@ -123,8 +123,8 @@ for (const width of [390, 1440]) {
     const work = "/sharh/mukhtalif-ibnqutaybah";
     await page.goto(work);
     const collections = page.getByRole("navigation", {name: "Book collections"});
-    if (width < 992) await expect(collections.getByRole("combobox")).toHaveValue("sharh");
-    else await expect(collections.locator("[aria-current=page]")).toHaveText("Sharḥ");
+    if (width < 992) await expect(collections.locator("summary")).toContainText("Sharḥ");
+    else await expect(collections.locator(":scope > a[aria-current=page]")).toHaveText("Sharḥ");
 
     const details = page.getByRole("button", {name: "Book details"});
     const read = page.getByRole("link", {name: "Read commentary on Bukhari"});

@@ -1,3 +1,4 @@
+import { visibleTranslation } from "../quran/translationAccess.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import bookGroups from "./services/BookGroups.js";
@@ -37,7 +38,7 @@ export async function libraryShelves(quran: boolean) {
   });
   if (quran) {
     const tafsir = tafsirModule;
-    const trans = books.filter((b) => b.type === "trans"),
+    const trans = books.filter((b) => b.type === "trans" && visibleTranslation(b.alias)),
       tafsirs: typeof books = tafsir.catalogOrder(
         books.filter((b) => b.type === "tafsir"),
       );

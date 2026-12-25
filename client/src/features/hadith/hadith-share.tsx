@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { containDialogArrowKey, dismissDialogBackdrop } from "../reader/dialog-events";
 import { Dynamic } from "solid-js/web";
 import { SourceLocation } from "./canonical-location";
@@ -100,7 +101,7 @@ export default function HadithShare(p: {
       .join(" ");
   const [edition, setEdition] = createSignal({
     alias: baseAlias(),
-    name: item().translationName || "Khattab",
+    name: item().translationName || "Sahih International",
     text: quran() ? baseText() : item().body_en || "",
     lang: "en",
   });
@@ -332,8 +333,8 @@ export default function HadithShare(p: {
           const disabled = new Set<string>(preferences.disabledAliases || []);
           const choices: Row[] = [...(result.items || [])].sort(
             (a, b) =>
-              Number(b.alias === "en-saheeh-intl") -
-                Number(a.alias === "en-saheeh-intl") ||
+              Number(b.alias === defaultTranslationAlias) -
+                Number(a.alias === defaultTranslationAlias) ||
               Number(disabled.has(a.alias)) - Number(disabled.has(b.alias)) ||
               (order.get(a.alias) ?? Infinity) -
                 (order.get(b.alias) ?? Infinity),
@@ -342,7 +343,7 @@ export default function HadithShare(p: {
           const alias =
             baseAlias() ||
             devicePreferences().translations?.preferredAlias ||
-            "en-khattab";
+            defaultTranslationAlias;
           if (choices.some((b: Row) => b.alias === alias))
             void chooseEdition(alias, choices);
         })

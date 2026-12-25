@@ -18,6 +18,13 @@ export function onSessionReady(load: () => void) {
   createEffect(on(signInVersion, () => load()));
 }
 
+// Server renders are anonymous. Refresh account-only editions after hydration or sign-in.
+export function onTranslationSession(refresh: () => void) {
+  onSessionReady(() => {
+    if (auth()) refresh();
+  });
+}
+
 async function persistentToken(token: string) {
   if (!token.startsWith("hdb1.")) return token;
   const { data } = await request("/login/persistent", "POST", undefined, {

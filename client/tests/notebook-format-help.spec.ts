@@ -11,7 +11,9 @@ for (const width of [390,1440]) test("Notebook formatting guide at " + width, as
   await expect(shareIcon).toHaveCount(1);
   expect(await shareIcon.evaluate(icon => getComputedStyle(icon, "::before").maskImage)).toContain("url(");
   if (width < 992) {
-    await page.getByRole("combobox", {name:"Guide topic"}).selectOption("share-a-read-only-note");
+    const topics = page.getByRole("navigation", { name: "Guide sections" });
+    await topics.locator("summary").click();
+    await topics.locator('a[href="#share-a-read-only-note"]:visible').click();
     await expect(page.locator("#share-a-read-only-note")).toBeInViewport();
   } else {
     const rail = await page.getByRole("complementary", {name:"Guide topics"}).boundingBox();
@@ -101,7 +103,7 @@ test("help navigation follows the visible topic while scrolling in either direct
     }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-    await expect(page.getByRole("combobox", { name: "Guide topic" })).toHaveValue((await headings.last().getAttribute("id"))!);
+    await expect(page.locator(".help-navigation .chapter-headings-current")).toHaveText(await headings.last().innerText());
     await expect(page).toHaveURL(new RegExp("/help/" + slug + "$"));
   }
 });

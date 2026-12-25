@@ -1,3 +1,4 @@
+import { khattabAlias } from "../../../../shared/quran-translation";
 import { readerApiPath } from "../../shared/api-path";
 import { readerHref } from "../../shared/reader-link";
 import { agentPolicy } from "../../shared/agent-policy";
@@ -14,7 +15,7 @@ import { useLocation } from "@solidjs/router";
 import "./book-details.css";
 
 import { For, Show, createEffect, createSignal, on, onMount } from "solid-js";
-import {json, type Row} from "../../shared/data";
+import {fetchApi, json, type Row} from "../../shared/data";
 import { BookDescription } from "../library/book-description";
 import { html } from "../../shared/text";
 import { Icon } from "../../shared/icon";
@@ -63,6 +64,17 @@ export function BookDetails(p: {
   const location = useLocation();
   const origin = isServer ? new URL(getRequestEvent()!.request.url).origin : window.location.origin;
   const download = (format: string) => origin + readerApiPath("/books/" + encodeURIComponent(p.book.alias) + "/download." + format);
+  async function downloadEdition(event: MouseEvent, format: string) {
+    if (p.book.alias !== khattabAlias) return;
+    event.preventDefault();
+    const response = await fetchApi("/books/" + khattabAlias + "/download." + format);
+    if (!response.ok) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = khattabAlias + "." + format;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  }
   let disclosure!: HTMLDetailsElement;
   const [hydrated, setHydrated] = createSignal(false);
   onMount(() => {
@@ -195,9 +207,9 @@ export function BookDetails(p: {
       </details>
       <nav class="toc-downloads" aria-label="Download book">
         <Icon name="download" /><span>Download</span>
-        <a href={download("json")} download="" aria-label="Download book as JSON">JSON</a>
+        <a href={download("json")} onClick={event => void downloadEdition(event, "json")} download="" aria-label="Download book as JSON">JSON</a>
         <span aria-hidden="true">·</span>
-        <a href={download("epub")} download="" aria-label="Download book as EPUB">EPUB</a>
+        <a href={download("epub")} onClick={event => void downloadEdition(event, "epub")} download="" aria-label="Download book as EPUB">EPUB</a>
       </nav>
       <nav class="toc-actions" aria-label="Book actions">
         <a class="ux-secondary-action toc-epub-link" href={readerHref("/epub/" + encodeURIComponent(p.book.alias))}>

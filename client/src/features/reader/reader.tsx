@@ -1,3 +1,5 @@
+import { onTranslationSession } from "../account/google-sign-in";
+import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { NotFound } from "../../shared/not-found";
 import { bookPath } from "../../../../shared/book-path";
 import { bookRedirectHref } from "../../shared/book-redirect";
@@ -170,10 +172,10 @@ export function Reader() {
   const [chapterInfo] = readerResource(chapter, async (n) =>
     n ? load("/pages/quran/" + n + "?limit=100").catch(() => null) : null,
   );
-  const [preferred, setPreferred] = createSignal("en-khattab");
+  const [preferred, setPreferred] = createSignal(defaultTranslationAlias);
   onMount(() =>
     setPreferred(
-      devicePreferences().translations?.preferredAlias || "en-khattab",
+      devicePreferences().translations?.preferredAlias || defaultTranslationAlias,
     ),
   );
   const translation = () => work() || preferred();
@@ -196,9 +198,13 @@ export function Reader() {
   const translationName = () =>
     translations()?.items?.find((w: Row) => w.alias === translation())
       ?.shortName_en || translation();
-  const [translations] = createResource(study, () =>
+  const [translations, {refetch: reloadBooks}] = createResource(study, () =>
     load("/pages/quran/translations?limit=100").catch(() => null),
   );
+  onTranslationSession(() => {
+    if (study()) void reloadBooks();
+    if (path().includes(khattabAlias) || path() === "/quran/translations") void refetch();
+  });
   const [translated] = readerResource(
     () => {
       const visible = rows();

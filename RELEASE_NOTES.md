@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### Scrollable notebook formatting toolbar
+
+- Narrow note editors keep every formatting tool in one horizontally scrollable row. Swipe, use a trackpad or mouse wheel, or tab through the controls to reach Markdown help and the remaining tools. Verified touch scrolling in Chrome at 320, 390 and 646px in full-screen and mini editors. Seven targeted browser tests and the client TypeScript check passed.
+
+### Mobile notebook drawers and ad-free editing
+
+- Below 768px, Recent notes slides in from the left and On this note from the right. Both start closed, leaving the full writing area available. Selecting an entry, tapping outside or pressing Escape closes the drawer. Secondary header controls are in More, and desktop sidebars remain resizable. Notebook pages skip AdSense, and visible note editors suppress ads on the underlying page, including in mini mode. Verified drawer placement, scrolling, selection and desktop resizing in Chrome, and checked the Quran 2:255 ad slot when opening, minimizing and restoring a mini note.
+
+### Shared mobile section menus
+
+- Below 992px, Books and book contents, Settings and Quran Settings, Help guides and Credits use the same dropdown as Feed and Hadith headings. The labels remain Collection, Category and Topic. Desktop links and sidebars stay in place. Verified in Chrome at 320, 991, 992 and 1280px, including sticky Settings navigation, collection switching, topic jumps and scroll tracking. The client type check and 13 targeted browser tests passed, including opening Markdown help from the formatting toolbar on phones.
+
+### Quran translation defaults and access
+
+- Sahih International now leads the Quran translation shelf and carries the Default label in Settings. Study, comparisons, Mushaf practice, dictionary examples, sharing, search and public Quran links use it by default. Existing valid reader choices remain available. Khattab appears only after sign-in. Guests with a saved Khattab preference fall back to Sahih International, and guest APIs, downloads, search and the public MCP catalog exclude Khattab. Account-specific responses stay out of shared reader caches. Verified both TypeScript checks, 28 server tests and 27 guest/member API checks against the book catalog and search index. Inspected Settings, Study and the Quran shelf in Chrome and verified mobile and desktop comparisons, saved preferences and account controls in Playwright.
+
+### Floating notebook
+
+- Opening another notebook card or reader note keeps earlier minimized drafts in the dock. Switching mini editors parks the previous draft, and closing one leaves the others available. Prefilled titles and citations use the existing draft save path when floated. Remote notes remain available for retry after connectivity failures. Verified the original card-switch failure and fix in Chrome, checked desktop and phone layouts, and tested duplicate titles, reloads, overflow, full-screen changes and a simulated server failure.
+
+- Minimize several notes into a row of folded-corner icons. Hover, focus or long-press an icon to preview the title, excerpt and tags. Click or tap to reopen a note in a small editor while browsing, or expand it to full screen. A +N menu holds additional notes. On phones the editor opens as a bottom sheet. The same tab remembers the minimized notes and active mini editor across reloads without storing draft text in session storage. Window controls stay beside the title. The footer keeps the small Save checkmark on one row with tags, Aa for text size and a More menu for file and notebook actions. Extra tags collapse into a count without a scrollbar. The editor clears the library support button, and outline jumps account for the editor toolbar. Verified in Chrome at 11 widths from 320 to 1280px, including navigation, reload, draft editing, account isolation and full-screen transitions. Checked five-tag footers at eight widths, including 320px and 490px, in both mini and full-screen modes. Checked six drafts in Chrome, including mobile long-press previews, overflow selection and restoring a different draft after reload.
+
+### Community feed navigation
+
+- Below 992px, Community now uses the same dropdown as Hadith headings. The bar shows Feed on the left and the current destination on the right. Desktop links stay in place. Verified the mobile layout, active destination, Escape key and Following navigation in Chrome, checked the 991px and 992px boundary, and ran the client type check.
+
+### Community layouts
+
+- Community keeps the feed and profiles in one column below 992px, with contributors underneath. Article and feed columns now share a 740px maximum, and the article sidebar adapts to available space. On narrow phones, the site name clears the theme control and article covers give the byline more room and contrast. Verified in Chrome across 320–1400px, including both sides of the 768px, 992px and 1400px transitions. All 11 Community browser tests passed after updating the owner-edit test to wait for signed-in controls.
+
 ### Tafsir ayah headers
 
 - Removed English verse references before the Arabic text. The Arabic end markers link to Quran Study and retain keyboard navigation and current-ayah highlighting. Verified Tabari 83:7–11 in Chrome at 400 and 1280 pixels and opened 83:7 with Enter.

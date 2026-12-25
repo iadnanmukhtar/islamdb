@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { FormSwitch } from "../../shared/form-switch";
 import { BookSizeIndicator } from "../reader/book-contents-heading";
 import { For, Show } from "solid-js";
@@ -26,8 +27,8 @@ export function SettingsCatalog(p: {
     item.reciter_name || item.shortName_en || item.name_en;
   const hidden = (): string[] => p.prefs[disabledKey] || [];
   const preferred = () =>
-    p.prefs[preferredKey] || (audio ? "juhani" : "en-khattab");
-  const fixed = (key: string) => !audio && !tafsir && key === "en-saheeh-intl";
+    p.prefs[preferredKey] || (audio ? "juhani" : defaultTranslationAlias);
+  const fixed = (key: string) => !audio && !tafsir && key === defaultTranslationAlias;
   let dragged = "";
   function orderedItems(language: string) {
     const items = p.items.filter((item) => !language || item.lang === language);
@@ -164,6 +165,7 @@ export function SettingsCatalog(p: {
                     </strong>
                     <small>{metadata}</small>
                   </Show>
+                  <Show when={fixed(key)}><small class="translation-default">Default</small></Show>
                 </div>
                 <div class="settings-catalog-actions">
                   <Show when={!audio && !fixed(key)}>

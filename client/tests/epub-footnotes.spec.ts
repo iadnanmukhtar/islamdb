@@ -16,7 +16,7 @@ const fontSize = (text: Locator) => text.evaluate(el => parseFloat(getComputedSt
 
 for (const size of [70, 100, 150]) {
   test(`translation footnotes and previews stay at 80% of prose at ${size}% book size`, async ({page}) => {
-    await openBook(page, "en-khattab?page=3", size);
+    await openBook(page, "en-saheeh-intl?page=3", size);
     const passage = page.locator(".epub-subpassage").first();
     const expected = .8 * await fontSize(passage.locator(".epub-commentary p:has(.footnote-ref)"));
     expect(await fontSize(passage.locator("aside p"))).toBeCloseTo(expected, 2);

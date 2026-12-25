@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 test("direct invocation links hide standalone audio and mixed ranges start at the first numbered ayah", async ({ page }) => {
   const hero = page.locator(".quran-study-hero");
-  const base = "/quran/en-khattab/quran:";
+  const base = "/quran/en-saheeh-intl/quran:";
   for (const path of [base + "1:0", "/quran/translations/quran:1:0"]) {
     await page.goto(path);
     await expect(hero).toBeVisible();
@@ -28,7 +28,7 @@ test("direct invocation links hide standalone audio and mixed ranges start at th
 });
 
 test("translation contents keep subsection links in the same order as Study", async ({ page }) => {
-  const base = "/quran/en-khattab";
+  const base = "/quran/en-saheeh-intl";
   await page.goto(base + "?toc=surahs");
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   for (const [surah, passage] of [[2, 10], [10, 2]]) {
@@ -56,11 +56,11 @@ test("Juz navigation resolves the opening ayah for Tafsir and its containing pas
   const pages = "/api/v1/pages/quran/";
   const tafsir = await request.get(pages + "tafsir/mokhtasar/juz/2");
   expect(await tafsir.json()).toMatchObject({ start: 142, canonicalHref: "/quran/tafsir/mokhtasar/quran:2:142" });
-  const study = await request.get(pages + "en-khattab/juz/2");
-  expect(await study.json()).toMatchObject({ canonicalHref: "/quran/en-khattab/2/10" });
+  const study = await request.get(pages + "en-saheeh-intl/juz/2");
+  expect(await study.json()).toMatchObject({ canonicalHref: "/quran/en-saheeh-intl/2/10" });
   for (const [mode, book, href] of [
     ["tafsir", "mokhtasar", "/quran/tafsir/mokhtasar/quran:2:142"],
-    ["study", "en-khattab", "/quran/en-khattab/2/10"],
+    ["study", "en-saheeh-intl", "/quran/en-saheeh-intl/2/10"],
   ]) {
     const jump = await request.get("/quran/navigate", {
       params: { mode, book, ref: "2:142", destination: "passage" }, maxRedirects: 0,

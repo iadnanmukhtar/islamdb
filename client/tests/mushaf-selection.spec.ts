@@ -30,7 +30,7 @@ for (const width of [390, 800, 1440]) {
       await expect(marquee).toContainText("Follow our faith");
       await expect(
         marquee.locator(".quran-mushaf-marquee-credit").first(),
-      ).toContainText("Khattab");
+      ).toContainText("Saheeh Int'l");
       expect(
         await marquee
           .locator(".quran-mushaf-marquee-track")

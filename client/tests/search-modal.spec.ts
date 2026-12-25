@@ -118,7 +118,7 @@ test("Quran study and Mushaf open search in their reading context", async ({page
   await page.goto("/quran/1/1");
   await page.getByRole("button",{name:"Search the library",exact:true}).click();
   const dialog = page.locator(".command-search-dialog");
-  await expect(dialog.getByRole("button",{name:"Search within Khattab"})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Search within Saheeh Int'l"})).toBeVisible();
   await expect(dialog.getByLabel("Search scope")).toHaveValue("quran");
   await page.keyboard.press("Escape");
   await page.goto("/quran/page/2");

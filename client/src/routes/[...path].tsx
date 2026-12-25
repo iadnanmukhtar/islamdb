@@ -12,7 +12,8 @@ import { ErrorBoundary, Switch, Match, Show, createMemo, createResource, sharedC
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
 import { getRequestEvent, isServer } from "solid-js/web";
 import { Meta } from "@solidjs/meta";
-import Notebook from "../features/notebook/notebook";
+import { notebookPath } from "../shared/below-content-ad";
+import { NotebookPage } from "../features/notebook/note-host";
 import Community from "../features/community/community";
 import Memorizer from "../features/memorization/memorizer";
 import { Library } from "../features/library/library";
@@ -161,8 +162,8 @@ export default function Page() {
         <Match when={/^\/(quran\/)?notebook\/shared\//.test(path())}>
           <Shared />
         </Match>
-        <Match when={/^\/(quran\/)?notebook$/.test(path())}>
-          <Notebook />
+        <Match when={notebookPath.test(path())}>
+          <NotebookPage />
         </Match>
         <Match when={path() === "/quran/review"}>
           <Memorizer />

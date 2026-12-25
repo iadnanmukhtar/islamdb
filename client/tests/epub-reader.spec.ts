@@ -71,7 +71,7 @@ test("full-screen fallback keeps the text in view and lets Aa and Contents handl
   await page.addInitScript(() => {
     Element.prototype.requestFullscreen = async () => { throw new Error("Fullscreen unavailable"); };
   });
-  await open(page, "en-khattab?page=17&leaf=3");
+  await open(page, "en-saheeh-intl?page=17&leaf=3");
   const original = page.url();
   const enter = page.getByRole("button", {name:"Enter full screen"});
   await enter.click();
@@ -161,7 +161,7 @@ test("Book details and Contents stay aligned with the title at 70% book size", a
 
 test("Book details returns to the title's own page after turning EPUB pages", async ({page}) => {
   for (const [alias, destination, viewport] of [
-    ["en-khattab", "/quran/en-khattab", desktop],
+    ["en-saheeh-intl", "/quran/en-saheeh-intl", desktop],
     ["en-easy-tajwid", "/quran/tafsir/easy-tajwid", phone],
   ] as const) {
     await page.setViewportSize(viewport);
@@ -192,7 +192,7 @@ test("Book details returns to the title's own page after turning EPUB pages", as
 });
 
 test("Quran translations follow the website's passages and titled subpassages", async ({page}) => {
-  await open(page, "en-khattab?page=3");
+  await open(page, "en-saheeh-intl?page=3");
   const first = page.locator(".epub-entry").first();
   await expect(first.locator(".epub-invocation")).toHaveCount(1);
   await expect(first.locator(".epub-basmalah")).toHaveCount(0);
@@ -215,16 +215,16 @@ test("Quran translations follow the website's passages and titled subpassages", 
   await expect(groups.locator("h4")).toHaveText([
     "2:1–5 Scripture guides those who heed the unseen", "2:6–7 Warnings fail when defiance seals hearts",
   ]);
-  await expect(groups.last().locator("h4 a")).toHaveAttribute("href", /\/quran\/en-khattab\/2\/1\/2$/);
+  await expect(groups.last().locator("h4 a")).toHaveAttribute("href", /\/quran\/en-saheeh-intl\/2\/1\/2$/);
   await expect(groups.first().locator(".epub-source .quran-ayah")).toHaveCount(5);
   await expect(groups.last().locator(".epub-source .quran-ayah")).toHaveCount(2);
   await expect(groups.locator(".epub-commentary p")).toHaveCount(2);
   await expect(first.locator(".epub-verse")).toHaveText(["1","2","3","4","5","6","7"]);
-  await expect(first.locator(".epub-verse").last()).toHaveAttribute("href", /\/quran\/en-khattab\/quran:2:7$/);
-  await expect(page.locator(".epub-folio a").first()).toHaveAttribute("href", /\/quran\/en-khattab\/2\/1$/);
-  await open(page, "en-khattab?page=16");
+  await expect(first.locator(".epub-verse").last()).toHaveAttribute("href", /\/quran\/en-saheeh-intl\/quran:2:7$/);
+  await expect(page.locator(".epub-folio a").first()).toHaveAttribute("href", /\/quran\/en-saheeh-intl\/2\/1$/);
+  await open(page, "en-saheeh-intl?page=16");
   await expect(page.locator(".epub-folio a").first()).toHaveText("2:1–7");
-  await open(page, "en-khattab?page=17");
+  await open(page, "en-saheeh-intl?page=17");
   await expect(page.locator(".epub-folio a").first()).toHaveText("2:8–20");
   await page.getByRole("button", {name:"Contents",exact:true}).click();
   const chapters = page.locator(".epub-chapter");
@@ -236,7 +236,7 @@ test("Quran translations follow the website's passages and titled subpassages", 
 
 test("a note and its backlink turn phone pages without scrolling past the book", async ({page}) => {
   await page.setViewportSize(phone);
-  await open(page, "en-khattab?page=10&leaf=1");
+  await open(page, "en-saheeh-intl?page=10&leaf=1");
   const marker = page.locator(".epub-entry").first().locator(".footnote-ref").last();
   const note = page.locator((await marker.getAttribute("href"))!);
   await marker.click();
@@ -252,7 +252,7 @@ test("a note and its backlink turn phone pages without scrolling past the book",
 
 test("Aa fits more text on a phone without resizing the site and remembers the setting across books", async ({page}) => {
   await page.setViewportSize(phone);
-  await open(page, "en-khattab?page=3");
+  await open(page, "en-saheeh-intl?page=3");
   const trigger = page.getByRole("button", {name:"Book text size"});
   const slider = page.getByRole("slider", {name:"Book text size"});
   const sizes = () => page.evaluate(() => {
@@ -283,14 +283,14 @@ test("Aa fits more text on a phone without resizing the site and remembers the s
   await expect(slider).toHaveValue("100");
   await page.locator(".epub-toolbar h1").click();
   await expect(slider).toBeHidden();
-  await open(page, "en-khattab?page=3");
+  await open(page, "en-saheeh-intl?page=3");
   await expect(trigger).toContainText("100%");
   expect((await sizes()).content).toEqual(before.content);
 });
 
 test("resizing a continuation follows its text and keeps page turns in browser history", async ({page}) => {
   await page.setViewportSize(phone);
-  await open(page, "en-khattab?page=17&leaf=3");
+  await open(page, "en-saheeh-intl?page=17&leaf=3");
   const trigger = page.getByRole("button", {name:"Book text size"});
   const slider = page.getByRole("slider", {name:"Book text size"});
   const original = page.url();

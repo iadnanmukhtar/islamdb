@@ -54,7 +54,7 @@ test("the reader redirects pages between production hosts and serves shared reso
   const quran = "quran.islamunlocked.com";
   const hadith = "hadithunlocked.com";
   for (const [host, path, target] of [
-    [hadith, "/quran/en-khattab?toc=surahs", "https://" + quran + "/quran/en-khattab?toc=surahs"],
+    [hadith, "/quran/en-saheeh-intl?toc=surahs", "https://" + quran + "/quran/en-saheeh-intl?toc=surahs"],
     ["www." + hadith, "/quran:2:255", "https://" + quran + "/quran:2:255"],
     [hadith, "/passage:2:255", "https://" + quran + "/passage:2:255"],
     [quran, "/muslim?book=1", "https://" + hadith + "/muslim?book=1"],
@@ -70,10 +70,10 @@ test("the reader redirects pages between production hosts and serves shared reso
       expect(response.headers().location).toBe(target);
     }
   }
-  const short = await request.get("/en-khattab?toc=surahs", { headers: { Host: quran }, maxRedirects: 0 });
+  const short = await request.get("/en-saheeh-intl?toc=surahs", { headers: { Host: quran }, maxRedirects: 0 });
   expect(short.status()).toBe(301);
   expect(new URL(short.headers().location).hostname).toBe(quran);
-  expect(new URL(short.headers().location).pathname).toBe("/quran/en-khattab");
+  expect(new URL(short.headers().location).pathname).toBe("/quran/en-saheeh-intl");
   for (const host of [quran, hadith]) {
     for (const path of ["/api/v1/health", "/quran/api/v1/health", "/offline", "/robots.txt", "/quran.webmanifest"]) {
       const response = await request.get(path, { headers: { Host: host }, maxRedirects: 0 });
@@ -94,7 +94,7 @@ test("Quran reader HTML links directly to the owning host for catalogs, EPUB, he
     ["/quran", [hadith + "/books?tafsir"]],
     ["/quran/translations/quran:15:43", [hadith + "/books?translation", "/quran/settings"]],
     ["/quran/tafsir/nasafi", [hadith + "/epub/nasafi"]],
-    ["/quran/en-khattab", [hadith + "/epub/en-khattab"]],
+    ["/quran/en-saheeh-intl", [hadith + "/epub/en-saheeh-intl"]],
     ["/quran/review", [hadith + "/help/mudhakkir"]],
   ] as const) {
     const response = await request.get(path, { headers, maxRedirects: 0 });

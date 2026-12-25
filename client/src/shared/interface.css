@@ -258,11 +258,11 @@ aside {
 }
 .public-info a, .reader-workspace h1, .reader-workspace .ui-toolbar {overflow-wrap:anywhere;}
 
-.collection-nav select, .ui-mobile-search { display:none; }
+.ui-mobile-search { display:none; }
 .ui-detail-dialog { max-height:80dvh; overflow:auto; padding:1rem; }
 .ui-detail-dialog > button:first-child { float:right; }
 @media(max-width:991px) {
-  .collection-nav select,.ui-mobile-search { display:block; }
+  .ui-mobile-search { display:block; }
 }
 
 .ui-disclosure-summary { list-style: none; cursor: pointer; }

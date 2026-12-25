@@ -5,7 +5,8 @@ import forbiddenPage from "../public/access-errors/403.html?raw";
 import { canStartReader } from "./shared/reader-startup";
 import { apiOrigin } from "./shared/api-origin";
 import { communityAccessCookie, isFilteredCommunityWall } from "../../shared/community-access";
-import { adSensePublisher } from "./shared/below-content-ad";
+import { getRequestEvent } from "solid-js/web";
+import { adSensePublisher, notebookPath } from "./shared/below-content-ad";
 import { cacheReaderHtml } from "./shared/corpus-html.server";
 import { createHandler, StartServer } from "@solidjs/start/server";
 import { eventHandler, getRequestURL } from "vinxi/http";
@@ -28,8 +29,8 @@ const render = createHandler(
             <meta name="google-adsense-account" content={adSensePublisher} />
             <meta charset="utf-8" />
             <script innerHTML={`if ((${canStartReader.toString()})()) document.documentElement.setAttribute("data-reader-starting", "");`} />
-            <script async crossorigin="anonymous"
-              src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adSensePublisher}`} />
+            {!notebookPath.test(new URL(getRequestEvent()!.request.url).pathname) && <script async crossorigin="anonymous"
+              src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adSensePublisher}`} />}
             <meta
               name="viewport"
               content="width=device-width, initial-scale=1"

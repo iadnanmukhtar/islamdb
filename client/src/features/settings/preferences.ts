@@ -1,10 +1,14 @@
+import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { auth, json, type Row } from "../../shared/data";
 import { chooseScript } from "./reader-settings";
 
 const key = "islamdb-reader-preferences";
 export function devicePreferences(): Row {
   try {
-    return JSON.parse(localStorage.getItem(key) || "{}") || {};
+    const prefs = JSON.parse(localStorage.getItem(key) || "{}") || {};
+    if (prefs.translations?.preferredAlias === khattabAlias && !auth())
+      prefs.translations.preferredAlias = defaultTranslationAlias;
+    return prefs;
   } catch {
     return {};
   }

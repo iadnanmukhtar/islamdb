@@ -20,7 +20,7 @@ test("Quran navigation loads route modules and styles from the shared build", as
     page.on("response", r => {
       if (r.url().includes("/_build/") && !r.ok()) failures.push(r.url());
     });
-    await page.goto("/quran/en-khattab", { waitUntil: "domcontentloaded" });
+    await page.goto("/quran/en-saheeh-intl", { waitUntil: "domcontentloaded" });
     await expect(page.locator("#toc-details-toggle")).toHaveAttribute("aria-expanded", "false");
     const initial = assets.length;
     // Solid Router preloads the linked EPUB route and Vite loads its JS and CSS dependencies.
@@ -28,7 +28,7 @@ test("Quran navigation loads route modules and styles from the shared build", as
     await expect.poll(() => assets.slice(initial).some(path => path.endsWith(".css"))).toBe(true);
     await page.getByRole("link", { name: "Start reading" }).click();
     await expect(page.locator("main.quran-study-layout")).toBeVisible();
-    expect(await page.evaluate(() => new URL(performance.getEntriesByType("navigation")[0].name).pathname)).toBe("/quran/en-khattab");
+    expect(await page.evaluate(() => new URL(performance.getEntriesByType("navigation")[0].name).pathname)).toBe("/quran/en-saheeh-intl");
     expect(initial).toBeGreaterThan(0);
     const navigation = assets.slice(initial);
     expect(navigation.some(path => path.endsWith(".js"))).toBe(true);
@@ -47,7 +47,7 @@ test("Quran service worker precaches shared assets and serves the offline docume
     const path = new URL(r.url()).pathname;
     if (path.includes("/_build/")) builds.push(path);
   });
-  await page.goto("/quran/en-khattab", { waitUntil: "domcontentloaded" });
+  await page.goto("/quran/en-saheeh-intl", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => navigator.serviceWorker.controller);
   const cached = await page.evaluate(async () => {
     const keys = await Promise.all((await caches.keys()).map(async name => (await caches.open(name)).keys()));
@@ -68,18 +68,18 @@ test("Quran service worker precaches shared assets and serves the offline docume
         tx.oncomplete = () => resolve();
         tx.onabort = () => reject(tx.error);
       });
-      return keys.result.some(key => String(key).split("?")[0] === "/pages/quran/en-khattab");
+      return keys.result.some(key => String(key).split("?")[0] === "/pages/quran/en-saheeh-intl");
     } finally { db.close(); }
   })).toBe(true);
   await context.setOffline(true);
-  const fallback = await page.goto("/quran/en-khattab/2/1", { waitUntil: "domcontentloaded" });
+  const fallback = await page.goto("/quran/en-saheeh-intl/2/1", { waitUntil: "domcontentloaded" });
   expect(fallback?.fromServiceWorker()).toBe(true);
   const html = await fallback!.text();
   expect(html).toContain('id="offline-entry"');
   expect(html).toMatch(/<script type="module"[^>]*src="\/_build\/assets\//);
   expect(builds.filter(path => path.startsWith("/quran/_build/"))).toEqual([]);
-  await page.goto("/quran/en-khattab");
-  await expect(page.getByRole("heading", {name: "The Clear Quran", exact: true})).toBeVisible();
+  await page.goto("/quran/en-saheeh-intl");
+  await expect(page.getByRole("heading", {name: "Translation: Saheeh International", exact: true})).toBeVisible();
   const hadith = await request.get("/muslim");
   expect(await hadith.text()).toMatch(/<script type="module"[^>]*src="\/_build\/assets\//);
 });

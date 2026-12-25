@@ -1,3 +1,5 @@
+import { auth, accountHeaders } from "../../shared/data";
+import { khattabAlias } from "../../../../shared/quran-translation";
 import { textColorStyles } from "../../../../shared/markdown-color";
 import { readerApiPath } from "../../shared/api-path";
 import { readerHref } from "../../shared/reader-link";
@@ -190,7 +192,8 @@ function digitsText(ref: string) {
 }
 
 export async function openPublication(alias: string, signal: AbortSignal) {
-  const response = await fetch(readerApiPath("/books/" + encodeURIComponent(alias) + "/download.epub"), {signal});
+  const session = alias === khattabAlias && auth();
+  const response = await fetch(readerApiPath("/books/" + encodeURIComponent(alias) + "/download.epub"), {signal, headers: session ? accountHeaders(session) : undefined});
   if (!response.ok) throw Error("Unable to download this EPUB.");
   const archive = await JSZip.loadAsync(await response.arrayBuffer());
   const parser = new DOMParser();

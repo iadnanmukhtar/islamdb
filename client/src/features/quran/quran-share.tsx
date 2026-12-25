@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
 import { createEffect, createSignal, on, Show } from "solid-js";
 import { load, type Row } from "../../shared/data";
@@ -52,7 +53,7 @@ export function QuranShare(p: {
         const selected =
           alias ||
           devicePreferences().translations?.preferredAlias ||
-          "en-khattab";
+          defaultTranslationAlias;
         const key = [reference, selected, field].join("/");
         if (record() && lastKey === key) return;
         setRecord(undefined);

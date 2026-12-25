@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import mushafBooks from "./services/QuranMushafBooks.js";
 import { ayahReadings } from "./ayahReadings.js";
 import { riwayat, pageEdition } from "../../../shared/riwayat.js";
@@ -41,7 +42,7 @@ quranRoutes.get(["/reader/quran/dictionary", "/reader/quran/dictionary/:word"], 
 quranRoutes.get("/reader/quran/dictionary/:word{/:sense}/verses", async (req, res) => {
   const offset = integer(String(req.query.offset ?? 0), 0, 6236);
   const {page,positions,nextOffset,referenceLabel,chapter}=await dictionarySamples(req.params.word, offset,req.params.sense);
-  const verses = await dictionaryVerses(page, String(req.query.work || "en-khattab"));
+  const verses = await dictionaryVerses(page, String(req.query.work || defaultTranslationAlias));
   res.json({ items: verses.map(v=>{
     const highlights = positions.get(v.ref);
     // Warsh omits هو at 57:24 and reads وأن instead of أو أن at 40:26. Use the corpus reading when that word is requested.

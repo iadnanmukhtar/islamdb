@@ -80,7 +80,7 @@ for (const width of [1240, 390]) {
     await expect(dialog.locator(".ayah-dialog-heading")).toContainText("20:24 Ṭā Hā");
     await expect(dialog.locator(".ayah-dialog-hero-translation")).toContainText("Bridges");
     const names = dialog.locator(".ayah-translation-entry summary strong");
-    await expect(names).toContainText(["Khattab", "Saheeh Int'l", "Bridges"]);
+    await expect(names).toContainText(["Saheeh Int'l", "Bridges"]);
     await dialog.getByLabel("Next ayah").click();
     await expect(dialog).toHaveAccessibleName("Translations of Quran 20:25");
     await expect(dialog.getByLabel("Open full page")).toHaveAttribute("href", "/quran/translations/quran:20:25");
@@ -335,7 +335,7 @@ test("a keyboard lookup scrolls independently, restores focus and opens the cano
   await expect(ayat.nth(5)).toBeAttached();
   const later = ayat.nth(5);
   await expect(later.locator(".quran-study-attribution")).toHaveText(
-    "— Khattab",
+    "— Saheeh Int'l",
   );
   const translations = later.getByRole("button", { name: /View translations/ });
   const ref = (await later

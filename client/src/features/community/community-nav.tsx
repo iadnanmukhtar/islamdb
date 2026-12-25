@@ -1,7 +1,7 @@
 import { onSessionReady } from "../account/google-sign-in";
 import { SectionNavigation } from "../../shared/section-navigation";
 import { createSignal, Show, onCleanup } from "solid-js";
-import { useLocation, useNavigate } from "@solidjs/router";
+import { useLocation } from "@solidjs/router";
 import { auth, json } from "../../shared/data";
 
 const sections = [
@@ -13,8 +13,7 @@ const sections = [
 ];
 
 export function CommunityNav() {
-  const loc = useLocation(),
-    go = useNavigate();
+  const loc = useLocation();
   const [count, setCount] = createSignal(0),
     [moderator, setModerator] = createSignal(false);
   onSessionReady(() => {
@@ -58,7 +57,7 @@ export function CommunityNav() {
     label, value: url, href: url, get current() { return current(url); },
     get badge() { return badge(url); }, get badgeLabel() { return count() + " unread alerts"; },
   }));
-  return <SectionNavigation label="Community sections" caption="Community" pickerLabel="Community section"
+  return <SectionNavigation label="Community sections" caption="Feed"
     mobileAction={<Show when={/^\/(?:quran\/)?notebook$/.test(loc.pathname)}><span id="notebook-filter-trigger" /></Show>}
-    placeholder="Choose section" items={moderator() ? destinations : destinations.slice(0, -1)} onSelect={url => go(url)} />;
+    placeholder="Choose section" items={moderator() ? destinations : destinations.slice(0, -1)} />;
 }

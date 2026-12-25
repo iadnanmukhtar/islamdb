@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import { sendCachedReader } from "../../http/readerCache.js";
 import { helpGuides } from "../../../shared/help-guides.js";
 import communitySitemap from "../community/services/CommunitySitemap.js";
@@ -81,8 +82,8 @@ async function paths(key: string, tafsirs: Work[], sharhs: Work[]) {
       rows("SELECT DISTINCT page_number FROM quran_mushaf_pages ORDER BY page_number"),
     ]);
     return ["/quran", "/quran/review",
-      ...verses.flatMap(v => ["/quran/en-khattab/quran:" + v.num, "/quran/translations/quran:" + v.num]),
-      ...sections.map(h => "/quran/en-khattab/" + Number(h.h1) + "/" + Number(h.h2)),
+      ...verses.flatMap(v => ["/quran/" + defaultTranslationAlias + "/quran:" + v.num, "/quran/translations/quran:" + v.num]),
+      ...sections.map(h => "/quran/" + defaultTranslationAlias + "/" + Number(h.h1) + "/" + Number(h.h2)),
       ...pages.flatMap(p => ["/quran/page/" + p.page_number, "/quran/page/" + p.page_number + "?memorize"]),
       ...await bookUrls(tafsir.visibleTranslationsSync())];
   }
@@ -132,7 +133,7 @@ async function sitemap(key: string) {
       const record = /^\/([^/:]+):/.exec(r.url);
       return !record || record[1] === "quran" || visible.has(record[1]);
     }).map((r: Work) => ({
-      path: r.url.replace(/^\/quran:/, "/quran/en-khattab/quran:"), modified: r.modified,
+      path: r.url.replace(/^\/quran:/, "/quran/" + defaultTranslationAlias + "/quran:"), modified: r.modified,
     }));
     return {entries};
   }

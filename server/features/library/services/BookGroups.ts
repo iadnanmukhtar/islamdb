@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation.js";
 import Books from "./Books.js";
 type Book = (typeof runtime.books)[number];
 interface Group {
@@ -31,8 +32,10 @@ function translationGroups(books: Book[]) {
 }
 
 function modernTranslationShelf<T extends Book>(visibleBooks: T[]) {
-	return visibleBooks.filter(book => translationCentury(book) === 21)
-		.sort((a, b) => a.ordinal - b.ordinal || a.id - b.id);
+	// The featured shelf starts with the default even when its publication predates 2001.
+	return visibleBooks.filter(book => book.alias === defaultTranslationAlias || translationCentury(book) === 21)
+		.sort((a, b) => Number(b.alias === defaultTranslationAlias) - Number(a.alias === defaultTranslationAlias)
+			|| a.ordinal - b.ordinal || a.id - b.id);
 }
 
 // Group metadata belongs to each books row in properties.searchGroups.

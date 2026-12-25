@@ -120,7 +120,7 @@ test("a short report shows its linked final section without menu counts", async 
 });
 
 test("Quran Study lists subsections beneath their parent and preserves the selected work", async ({page}) => {
-  for (const prefix of ["/quran", "/quran/en-khattab"]) {
+  for (const prefix of ["/quran", "/quran/en-saheeh-intl"]) {
     await page.goto(prefix + "/2/14");
     const rail = page.getByRole("navigation", {name:"Chapter headings"});
     const parent = rail.locator('a[aria-current="location"]');

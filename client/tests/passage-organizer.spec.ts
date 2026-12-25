@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const study = "/quran/en-khattab/2/1";
+const study = "/quran/en-saheeh-intl/2/1";
 const organizer = "Organize passages";
 const revision = "initial-outline";
 const conflict = "Another editor changed this surah.";
@@ -86,7 +86,7 @@ async function openOrganizer(page: Page, menu: string, stale = false) {
 for (const pending of [false, true]) test("splitting the final passage disconnects " +
   (pending ? "an in-flight request for" : "an appended copy of") + " the next surah", async ({ page }) => {
   await mockAdmin(page);
-  const base = "/quran/en-khattab/";
+  const base = "/quran/en-saheeh-intl/";
   const [outline, last] = await Promise.all([loadOutline(page, 113), loadOutline(page, 114)]);
   const release = Promise.withResolvers<void>();
   let reads = 0;
@@ -175,7 +175,7 @@ test("a new opening subsection updates the Study dialog, selection and recitatio
     requested = new URL(r.request().url());
     return r.fulfill({ json: { audio: [] } });
   });
-  await page.goto("/quran/en-khattab/2/2");
+  await page.goto("/quran/en-saheeh-intl/2/2");
   const body = page.locator(".quran-study-passage").first();
   const select = body.getByRole("button", { name: "Select ayat" });
   await select.click();
@@ -333,7 +333,7 @@ async function confirmAction(button: Locator, accept: boolean) {
 test("separating the invocation hides playback only for 1:0", async ({ page }) => {
   await mockAdmin(page);
   const outline = await loadOutline(page, 1);
-  const base = "/quran/en-khattab/1/";
+  const base = "/quran/en-saheeh-intl/1/";
   const release = Promise.withResolvers<void>();
   await page.route("**/quran-audio/passage?**", async r => {
     await release.promise;

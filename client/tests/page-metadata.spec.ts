@@ -14,7 +14,7 @@ test("reading breadcrumbs use absolute links on the owning host and end at the c
     ["/history:466", ["/", "/history", "/history:466"]],
     ["/quran/tafsir/shanqiti", ["/quran", "/quran/tafsir/shanqiti"]],
     ["/quran/tafsir/iji/quran:73:1-19", ["/quran", "/quran/tafsir/iji", "/quran/tafsir/iji/quran:73:1-19"]],
-    ["/quran:15:43", ["/quran", "/quran/en-khattab", "/quran/en-khattab/quran:15:43"]],
+    ["/quran:15:43", ["/quran", "/quran/en-saheeh-intl", "/quran/en-saheeh-intl/quran:15:43"]],
   ] as const) {
     const host = path.startsWith("/quran") ? "quran.islamunlocked.com" : "hadithunlocked.com";
     const response = await request.get(path, { headers: { Host: host, "X-Forwarded-Proto": "https" }, maxRedirects: 0 });
@@ -100,7 +100,7 @@ test("crawler HTML identifies the selected Quran translation before hydration", 
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   await page.goto("/quran:2:255?utm_source=reader");
   await expect(page).toHaveTitle(/Surah al-Baqarah 2:255/);
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/quran/en-khattab/quran:2:255");
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/quran/en-saheeh-intl/quran:2:255");
   const title = await page.title();
   const description = await page.locator('meta[name="description"]').getAttribute("content");
   expect(description).toMatch(/^al-Baqarah 2:255: Allah!/);

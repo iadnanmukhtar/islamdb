@@ -1,3 +1,5 @@
+import { khattabAlias } from "../../../shared/quran-translation.js";
+import { memberTranslations } from "../quran/translationAccess.js";
 import type { SearchParams } from "meilisearch";
 import { rows } from "../../db.js";
 import { reportSuffix } from "../hadith/virtualReport.js";
@@ -37,7 +39,9 @@ type RankedHit = Document & { matchedReference?: string };
 export function scopedSearch(operation: string, scope: Scope) {
   const run = corpusSearch(operation);
   return async (options: Omit<SearchParams, "filter" | "attributesToSearchOn">, extra?: string) => {
-    const filter = extra ? [...scope.filter, extra] : scope.filter;
+    const filter = [...scope.filter];
+    if (extra) filter.push(extra);
+    if (!memberTranslations()) filter.push("book != " + JSON.stringify(khattabAlias));
     const lookup = (ref?: string) => run(scope.query, {
       ...options, attributesToSearchOn: scope.attributes,
       filter: ref ? [...filter, "references = " + JSON.stringify(ref)] : filter,

@@ -136,15 +136,16 @@ for (const width of [390, 1440]) {
       await expect(
         page.getByRole("link", { name: "Draft reflection" }),
       ).toHaveAttribute("href", "/community/write?edit=21");
-      if (width < 992)
-        await page
-          .getByLabel("Community section", { exact: true })
-          .selectOption("/community/following");
-      else
-        await page
-          .getByRole("navigation", { name: "Community sections" })
-          .getByRole("link", { name: /Following/ })
-          .click();
+      const sections = page.getByRole("navigation", { name: "Community sections" });
+      if (width < 992) {
+        const trigger = sections.locator("summary");
+        await expect(trigger).toContainText("Feed");
+        await trigger.click();
+        await page.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
+        await trigger.click();
+      }
+      await sections.getByRole("link", { name: /Following/ }).click();
       await expect(
         page.getByText("Writer replied on A reflection.", { exact: false }),
       ).toBeVisible();

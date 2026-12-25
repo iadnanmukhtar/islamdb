@@ -61,7 +61,7 @@ test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 900 }, hasTouch: true });
   test("a slow opening translation leaves the previous passage on screen", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
-    const translation = "**/api/v1/pages/quran/en-khattab/quran:1:1";
+    const translation = "**/api/v1/pages/quran/en-saheeh-intl/quran:1:1";
     let resume!: () => void;
     const paused = new Promise<void>(resolve => { resume = resolve; });
     await page.route(translation, async route => {

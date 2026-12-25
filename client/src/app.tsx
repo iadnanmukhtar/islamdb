@@ -21,6 +21,7 @@ import "./shell/site-shell.css";
 import "./features/library/book-library.css";
 import "./features/memorization/memorization.css";
 import "./features/notebook/notebook.css";
+import { NoteHost } from "./features/notebook/note-host";
 import "./features/markdown-editor/markdown-editor.css";
 import "./features/community/community.css";
 import "./shared/markdown-tables.css";
@@ -97,7 +98,7 @@ export default function App() {
         <PageHeadProvider>
           <HttpHeader name="Cache-Control" value="private, no-store" />
           <SiteHead />
-          <ReadingCatalogProvider><BookPaginationProvider><QuranAudioProvider>
+          <ReadingCatalogProvider><BookPaginationProvider><QuranAudioProvider><NoteHost>
             <Shell />
             <PageFlush /><AdminSaveNotices />
             <div class="page-body">
@@ -107,7 +108,7 @@ export default function App() {
               <div id="below-content-ad" />
             </div>
             <Footer />
-          </QuranAudioProvider></BookPaginationProvider></ReadingCatalogProvider>
+          </NoteHost></QuranAudioProvider></BookPaginationProvider></ReadingCatalogProvider>
         </PageHeadProvider>
       )}
     >

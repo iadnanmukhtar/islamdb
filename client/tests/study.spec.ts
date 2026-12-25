@@ -423,10 +423,11 @@ test("Hadith source detail uses the displayed reference and source ID for signed
   await page.route("**/api/v1/likes/**", route => route.fulfill({json:{likes:0,liked:false}}));
   await page.route("**/api/v1/comments/**", route => route.fulfill({json:[]}));
   await page.route("**/api/v1/login/session", route => route.fulfill({ json: { user: { uid: "fixture" } } }));
-  await page.route("**/api/v1/study/notes?source=item%3A95542&context=1", route => route.fulfill({json:{note:{markdown:"Source note",version:1}}}));
+  await page.route("**/api/v1/study/notes?source=item%3A237122&context=1", route => route.fulfill({json:{note:{markdown:"Source note",version:1}}}));
   await page.goto("/ibnrajab50:11");
   const card = page.locator(".hadith-source-record");
-  await expect(card.getByRole("link",{name:"ibnrajab50:11",exact:true})).toBeVisible();
+  await expect(card).toContainText("(ibnrajab50:11)");
+  await expect(card.locator(".reading-actions").first()).not.toHaveAttribute("data-guest", "");
   await card.getByLabel("Add note").click();
   await expect(page.getByLabel("Live Markdown note",{exact:true})).toHaveText("Source note");
   await page.getByRole("dialog",{name:"Personal note"}).getByRole("button",{name:"Close",exact:true}).click();
@@ -483,8 +484,8 @@ test("signed-in explanation bookmark, note and reflection stay attached to the S
   expect(await mask()).not.toBe(outline);
   expect(saved).toBe(true);
   await footer.getByLabel("Add note").click();
-  await expect(footer.getByLabel("Live Markdown note",{exact:true})).toHaveText("Explanation note");
-  await footer.getByRole("button",{name:"Close",exact:true}).click();
+  await expect(page.getByLabel("Live Markdown note",{exact:true})).toHaveText("Explanation note");
+  await page.getByRole("dialog",{name:"Personal note"}).getByRole("button",{name:"Close",exact:true}).click();
   await footer.getByLabel("View reflections").click();
   await expect(footer.getByLabel("Your reflection")).toBeVisible();
 });

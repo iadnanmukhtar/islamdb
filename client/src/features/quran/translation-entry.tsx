@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
 import { FormSwitch } from "../../shared/form-switch";
@@ -9,7 +10,7 @@ import { passageFragments } from "../reader/passage-text";
 import { savePreference } from "../settings/preferences";
 
 export function translationPreference() {
-  const [preferred, setPreferred] = createSignal("en-khattab");
+  const [preferred, setPreferred] = createSignal(defaultTranslationAlias);
   const [saving, setSaving] = createSignal(false);
   const [error, setError] = createSignal("");
   async function prefer(alias: string) {

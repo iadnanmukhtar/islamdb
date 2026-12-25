@@ -1,3 +1,4 @@
+import { khattabAlias } from "../../../shared/quran-translation.js";
 import type { Connection, RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { HttpError } from "../../db.js";
@@ -27,7 +28,7 @@ export async function exportBook(conn: PoolConnection, alias: string) {
   const [books] = await conn.execute<ExportBook[]>(`SELECT id,alias,type,name,name_en,author,author_en,b.virtual,b.surah_dir,
     COALESCE(CAST(content_lastmod AS CHAR),'') revision FROM books b
     WHERE alias=? AND ${exportableBook} LIMIT 1`, [alias]);
-  if (!books.length) throw new HttpError(404, "Book not found");
+  if (!books.length || (books[0].alias === khattabAlias && alias !== khattabAlias)) throw new HttpError(404, "Book not found");
   books[0].revision += ":introduction-chapter-v1";
   if (books[0].type === "sharh") books[0].revision += ":sharh-placement-v1";
   // EPUB chapters and their contents follow the cached JSON entry stream.

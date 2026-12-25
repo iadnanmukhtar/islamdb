@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import {
   createMemo,
@@ -217,7 +218,7 @@ export function AyahDialog(p: {
   }
   const open: OpenAyahDialog = (ref, view) => {
     setChosen(ref);
-    setPreferred(devicePreferences().translations?.preferredAlias || "en-khattab");
+    setPreferred(devicePreferences().translations?.preferredAlias || defaultTranslationAlias);
     setWork(selectedTafsir());
     setError("");
     setTab(view);

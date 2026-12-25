@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { dictionaryVerseBody, verseTokens } from "../../../../shared/dictionary-verse";
 import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
@@ -85,7 +86,7 @@ export function StudyEntries(p: StudyProps & { kind: string; label: string }) {
         "/" +
         (kind === "phrases" ? "phrase-groups" : kind) +
         "?offset=" +
-        offset() + "&work=" + encodeURIComponent(p.work || "en-khattab"),
+        offset() + "&work=" + encodeURIComponent(p.work || defaultTranslationAlias),
     async (key) => {
       try {
         return { ...(await load(key)), error: "" } as Row;

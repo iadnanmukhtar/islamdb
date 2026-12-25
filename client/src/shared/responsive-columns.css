@@ -44,21 +44,18 @@
     display: block;
     margin: 1rem 1.5rem 5rem;
   }
-  .section-picker .collection-mobile {
-    margin: 0;
-    display: flex;
-    width: 100%;
-    justify-content: space-between;
-    align-items: center;
+}
+
+.collection-nav.chapter-sections > details { display: none; }
+@media (max-width: 991.98px) {
+  :where(.collection-nav.chapter-sections) { position: relative; z-index: 4; }
+  .site-section-nav.collection-nav.chapter-sections {
+    overflow: visible;
+    min-height: 0;
+    padding: 0;
+    background: white;
   }
-  .section-picker .collection-mobile select {
-    display: block;
-    width: auto;
-    height: 2rem;
-    padding-block: 0;
-    appearance: auto;
-  }
-  .section-picker > a {
-    display: none;
-  }
+  .collection-nav.chapter-sections > details { display: block; flex: 1; min-width: 0; }
+  .collection-nav.chapter-sections > a { display: none; }
+  .collection-nav.chapter-sections td a { display: block; }
 }

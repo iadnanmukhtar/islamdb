@@ -1,5 +1,6 @@
+import { SectionMenu } from "./section-menu";
 import { CountPill } from "./count-pill";
-import { For, Show, createSignal, onMount, type JSX } from "solid-js";
+import { For, Show, type JSX } from "solid-js";
 
 export interface SectionDestination {
   label: string;
@@ -11,41 +12,33 @@ export interface SectionDestination {
   badgeLabel?: string;
 }
 
-/** Desktop links and the phone picker represent the same destinations. */
+/** Desktop links and the mobile menu represent the same destinations. */
 export function SectionNavigation(p: {
   label: string;
-  pickerLabel: string;
   caption: string;
   items: SectionDestination[];
-  onSelect: (value: string) => void;
   placeholder?: string;
   class?: string;
   locationLinks?: boolean;
   mobileAction?: JSX.Element;
   navRef?: (el: HTMLElement) => void;
 }) {
-  const [ready, setReady] = createSignal(false);
-  onMount(() => setReady(true));
-  return <nav ref={p.navRef} class={"site-section-nav collection-nav " + (p.class || "")} aria-label={p.label}>
-    <label class="collection-mobile">{p.caption}{" "}
-      <select aria-label={p.pickerLabel} disabled={!ready() || !p.items.some(item => !item.disabled)}
-        onChange={event => p.onSelect(event.currentTarget.value)}>
-        <Show when={p.placeholder && !p.items.some(item => item.current && !item.disabled)}>
-          <option value="" selected disabled>{p.placeholder}</option>
-        </Show>
-        <For each={p.items}>{item =>
-          <option value={item.value} selected={item.current && !item.disabled} disabled={item.disabled}>
-            {item.label}{item.badge && " (" + item.badge + ")"}
-          </option>
-        }</For>
-      </select>
-    </label>
+  const current = () => p.items.find(item => item.current && !item.disabled);
+  const link = (item: SectionDestination, desktop = false) => (
+    <a href={item.href} classList={{ current: desktop && item.current }}
+      aria-current={item.current ? (p.locationLinks ? "location" : "page") : undefined}>
+      {item.label}<Show when={item.badge}> <CountPill label={item.badgeLabel}>{item.badge}</CountPill></Show>
+    </a>
+  );
+  return <nav ref={p.navRef} class={"site-section-nav collection-nav chapter-sections " + (p.class || "")} aria-label={p.label}>
+    <SectionMenu label={p.caption} current={current()?.label || p.placeholder || ""} activeId={current()?.value || ""}>
+      <table><tbody>
+        <For each={p.items}>{item => <Show when={!item.disabled}>
+          <tr aria-current={item.current ? "page" : undefined}><td>{link(item)}</td></tr>
+        </Show>}</For>
+      </tbody></table>
+    </SectionMenu>
     {p.mobileAction}
-    <For each={p.items}>{item => <Show when={!item.disabled}>
-      <a href={item.href} classList={{ current: item.current }}
-        aria-current={item.current ? (p.locationLinks ? "location" : "page") : undefined}>
-        {item.label}<Show when={item.badge}> <CountPill label={item.badgeLabel}>{item.badge}</CountPill></Show>
-      </a>
-    </Show>}</For>
+    <For each={p.items}>{item => <Show when={!item.disabled}>{link(item, true)}</Show>}</For>
   </nav>;
 }

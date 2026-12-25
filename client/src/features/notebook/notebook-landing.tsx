@@ -1,3 +1,4 @@
+import { excerpt } from "./note-excerpt";
 import { HelpLink } from "../../shared/help-link";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { PageMetadata } from "../../shared/page-metadata";
@@ -33,21 +34,6 @@ const general: Row = {
 };
 const normalize = (s: string) =>
   s.normalize("NFKD").replace(/[\p{M}ـʿʾ]/gu, "").toLowerCase();
-
-function excerpt(markdown: string, html?: string) {
-  let text = markdown;
-  if (typeof html === "string") {
-    const body = new DOMParser().parseFromString(html, "text/html").body;
-    body.querySelectorAll("button").forEach((button) => button.remove());
-    body
-      .querySelectorAll("p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,tr,br")
-      .forEach((el) => el.append(" "));
-    text = body.textContent;
-  }
-  text = (text || "").replace(/\s+/g, " ").trim();
-  if (text.length > 220) return text.slice(0, 220).trimEnd() + "…";
-  return text;
-}
 
 export function NotebookLanding(p: {
   owner: string;

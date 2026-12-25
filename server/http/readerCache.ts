@@ -54,6 +54,10 @@ export function flushReaderTags(tags: string[]) {
 function readerAddress(identity: unknown[], bucket: string, responseVersion?: string) {
   const address = [bucket === "static" || bucket === "daily" ? "reader-static-v1" : "reader-temporary-" + readerPolicyRevision, ...identity];
   // Existing entries in these families carry the old dependency tags.
+  if (["book-settings-list", "book-catalog", "library-home", "search-control", "sitemap"].includes(String(identity[0]))
+      || (identity[0] === "page" && Array.isArray(identity[1]) && [undefined, "books", "quran"].includes(identity[1][0]))
+      || usesSearchIndex(identity[0]))
+    address.push("translation-access-v2");
   if (usesSearchIndex(identity[0]) || identity[0] === "edition-text" || identity[0] === "script-surah")
     address.push("dependency-tags-v2");
   if (responseVersion !== undefined) address.push(responseVersion);
@@ -73,7 +77,7 @@ export async function sendCachedReader<T>(res: Response, identity: unknown[], bu
   const request = queryRequest.getStore();
   const content = readerContent(identity);
   const bucket = contentBucket(content);
-  if (bucket === "dynamic") {
+  if (bucket === "dynamic" || request?.memberTranslations) {
     res.set("Cache-Control", "private, no-store").json(await build());
     return;
   }

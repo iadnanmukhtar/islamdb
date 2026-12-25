@@ -115,10 +115,10 @@ export function MudhakkirLanding(props: { signed: boolean }) {
           </div>
           <div class="quran-study-hero-translation" lang="en">
             <sup>29:49</sup>
-            {" "}But this ˹Quran˺ is ˹a set of˺ clear revelations preserved in
-            the hearts of those gifted with knowledge.{" "}
+            {" "}Rather, it [i.e., the Qur’ān] is distinct verses [preserved] within
+            the breasts of those who have been given knowledge.{" "}
             <span class="quran-study-attribution">
-              — Dr. Mustafa Khattab, The Clear Quran
+              — Sahih International
             </span>
           </div>
           <aside

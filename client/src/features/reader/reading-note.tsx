@@ -1,4 +1,5 @@
-import Notebook from "../notebook/notebook";
+import { onMount } from "solid-js";
+import { useNoteHost } from "../notebook/note-host";
 
 export function ReminderNote(p: {
   id: number;
@@ -6,16 +7,18 @@ export function ReminderNote(p: {
   source?: { key: string; url: string };
   close: () => void;
 }) {
-  return (
-    <Notebook
-      source={{
+  const host = useNoteHost();
+  onMount(() => {
+    host.open({
+      source: {
         source_key: p.source?.key || "item:" + p.id,
         source_title: p.reference,
         source_url: p.source?.url || "/" + p.reference,
         version: 0,
         markdown: "",
-      }}
-      close={p.close}
-    />
-  );
+      },
+    });
+    p.close();
+  });
+  return null;
 }

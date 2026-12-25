@@ -102,7 +102,7 @@ export function noteOutline(
         if (members(parent).some((el) => el.contains(heading)))
           collapsed.delete(parent);
       fold();
-      heading.scrollIntoView({ block: "start" });
+      paper.scrollTop += heading.getBoundingClientRect().top - paper.getBoundingClientRect().top;
       active(heading);
     },
     dispose() {

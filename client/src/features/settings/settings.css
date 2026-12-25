@@ -193,6 +193,8 @@
   cursor: grab;
 }
 .settings-catalog-entry .settings-catalog-actions {
+  flex-wrap: nowrap;
+  gap: 0.25rem;
   justify-content: space-between;
 }
 .settings-catalog-actions .form-switch {
@@ -277,3 +279,10 @@
 .settings-advanced-review .settings-limits-hide,
 .settings-advanced-review[open] .settings-limits-show { display: none; }
 .settings-advanced-review[open] .settings-limits-hide { display: inline; }
+
+.settings-catalog-text .translation-default {
+  display: block;
+  text-transform: none;
+  font-weight: 700;
+  color: var(--ux-accent);
+}

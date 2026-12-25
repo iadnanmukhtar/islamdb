@@ -1,3 +1,4 @@
+import { restrictedTranslation } from "../../../shared/quran-translation.js";
 import { dictionaryRevision } from "../../../shared/dictionary-key.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
@@ -15,7 +16,7 @@ import { bookReminder, libraryShelves, latestHomeArticles, randomReading } from 
 import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
 
 export const libraryRoutes = Router();
-const translationShelfRevision = "ordinal-v1";
+const translationShelfRevision = "default-translation-v2";
 
 libraryRoutes.get("/hadith-toc", (_req, res) => sendCachedReader(res, ["hadith-toc"], async () => ({ topics: canonicalTopics, sources: canonicalSources }), canonicalTocRevision));
 libraryRoutes.get("/books/:alias/canonical-toc/reader-outline{/:chapter}", async (req,res) => {
@@ -42,7 +43,7 @@ libraryRoutes.get("/books/:alias/download.:format", async (req, res) => {
   const { file, digest, edition, name } = await bookDownload(alias, format);
   try {
     res.attachment(name).type(format === "json" ? "application/json" : "application/epub+zip")
-      .set("Cache-Control", "public, no-cache").set("ETag", 'W/"' + digest + '-' + edition + '"');
+      .set("Cache-Control", restrictedTranslation(alias) ? "private, no-store" : "public, no-cache").set("ETag", 'W/"' + digest + '-' + edition + '"');
     if (req.fresh) return res.status(304).end();
     res.set("Content-Length", String((await file.stat()).size));
     if (req.method === "HEAD") return res.end();

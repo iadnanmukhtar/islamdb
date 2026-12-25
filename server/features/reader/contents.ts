@@ -1,3 +1,4 @@
+import { publicDescription } from "../quran/translationAccess.js";
 import { attachHadithExplanations, attachHeadingExplanations } from "../sharh/readerExplanations.js";
 import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
@@ -59,7 +60,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       const [details] = await rows(`SELECT ${bookDetails},b.source FROM books b WHERE b.id=?`, [owner.id]);
       const introductions = await introductionTitles(owner.id);
       return {
-        book: { ...owner, ...details, type: role },
+        book: { ...owner, ...details, description: publicDescription(details.description), type: role },
         introductions,
         headings: await list(
           `SELECT ${headingFields} FROM toc t

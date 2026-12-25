@@ -1,3 +1,4 @@
+import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import { gunzipSync } from "node:zlib";
 import { pageNotes, studyNotes } from "./qiraat.js";
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
@@ -36,7 +37,7 @@ export async function dictionaryVerses(refs: string[], alias: string):Promise<Re
     if (error instanceof HttpError && error.status === 404) return undefined;
     throw error;
   });
-  const work = preferred?.lang === "en" ? preferred : await book("en-khattab", "trans");
+  const work = preferred?.lang === "en" ? preferred : await book(defaultTranslationAlias, "trans");
   const verses = await rows(`SELECT ${verseFields}
     FROM hadiths d ${translationJoin}
     WHERE d.bookId=0 AND d.num IN (${refs.map(() => "?").join(",")})
@@ -45,8 +46,8 @@ export async function dictionaryVerses(refs: string[], alias: string):Promise<Re
   // Only attribute text we actually obtained from a translation book.
   for (const verse of verses) verse.text_en = verse.text_en?.trim();
   const missing = verses.filter(v => !v.text_en).map(v => v.ref);
-  const fallback = work.alias !== "en-khattab" && missing.length
-    ? await dictionaryVerses(missing, "en-khattab") : [];
+  const fallback = work.alias !== defaultTranslationAlias && missing.length
+    ? await dictionaryVerses(missing, defaultTranslationAlias) : [];
   return verses.map(v => fallback.find(row => row.ref === v.ref) ?? {
     ...v,
     body: dictionaryVerseBody(v.ref, v.body),
@@ -187,7 +188,7 @@ export async function quranResource(req: Request) {
            AND EXISTS (SELECT 1 FROM quran_mutashabihat_occurrences m WHERE m.phrase_id=o.phrase_id AND m.hadith_id<>h.id)) AS phrases
         FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref]))[0]);
       if (kind === "similar" || kind === "phrase-groups") {
-        const work = await book(String(req.query.work || "en-khattab"), "trans");
+        const work = await book(String(req.query.work || defaultTranslationAlias), "trans");
         if (kind === "similar")
           return list(`SELECT ${verseFields},s.matched_words_count,s.coverage,s.similarity_score
             FROM hadiths h JOIN books b ON h.bookId=b.id JOIN hadiths_sim s ON s.hadithId1=h.id

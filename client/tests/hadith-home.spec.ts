@@ -142,7 +142,7 @@ for (const width of [390, 1440]) {
   test("Hadith and Quran use the same cover selection and clearing behavior at " + width, async ({page}) => {
     await page.setViewportSize({width, height:900});
     await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
-    for (const [path, query] of [["/quran","khattab"], ["/","nawawi"]]) {
+    for (const [path, query] of [["/quran","saheeh"], ["/","nawawi"]]) {
       await page.goto(path);
       const shelf = page.locator(".library-shelf");
       const neighbor = shelf.locator(".library-volume").nth(1);

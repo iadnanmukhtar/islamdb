@@ -1,3 +1,4 @@
+import { publicDescription } from "../quran/translationAccess.js";
 import { bookPath } from "../../../shared/book-path.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import bookGroups from "./services/BookGroups.js";
@@ -71,7 +72,7 @@ export async function bookCatalog(collection: string) {
     death: b.death,
     deathLabel: b.translationDeathLabel || (b.death ? "d. " + String(b.death).replace(/^d\.\s*/i,"") + (/\b(?:AH|H|CE)\b|هـ/i.test(b.death) ? "" : type==="trans" ? " CE" : " AH") : ""),
     publication: [b.published_year && "Pub. " + b.published_year,b.publisher].filter(Boolean).join(", "),
-    description: b.description,
+    description: publicDescription(b.description),
     title: b.title,
     title_en: b.title_en,
     shortName: b.shortName,
