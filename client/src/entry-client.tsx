@@ -1,3 +1,4 @@
+import { browserStorage } from "./shared/browser-storage";
 import { watchArticleCase } from "./shared/article-prefix";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
 import { canStartReader } from "./shared/reader-startup";
@@ -34,6 +35,15 @@ function startReader() {
   } catch { /* Some browsers disable storage. */ }
   window.addEventListener("storage", event => {
     if (event.storageArea === localStorage && (event.key === "islamdb-session" || event.key === null)) location.reload();
+  });
+  // A frozen history entry can miss the storage event when another tab signs out.
+  const savedSession = () => browserStorage("localStorage")?.getItem("islamdb-session");
+  let sessionAtHide: string | null | undefined;
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) sessionAtHide = savedSession();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted && sessionAtHide !== savedSession()) location.reload();
   });
   mount(() => <StartClient />, document.getElementById("app")!);
   const disconnect = watchArticleCase();

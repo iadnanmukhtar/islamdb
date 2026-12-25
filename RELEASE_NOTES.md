@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Signed-out Quran library and search
+
+- Khattab stays hidden from signed-out readers in the Quran library, All Books, shelf search and book groups, even when the browser restores an older catalog. Translation lists refresh after account verification. Returning to a saved page after signing out in another tab reloads it. Old search filters no longer expose the edition through recent searches, Edit search, sorting or pagination. Verified in Chrome with a saved Khattab preference, a stale shelf response after sign-out and a direct filtered search link.
+
 ### Scrollable notebook formatting toolbar
 
 - Narrow note editors keep every formatting tool in one horizontally scrollable row. Swipe, use a trackpad or mouse wheel, or tab through the controls to reach Markdown help and the remaining tools. Verified touch scrolling in Chrome at 320, 390 and 646px in full-screen and mini editors. Seven targeted browser tests and the client TypeScript check passed.

@@ -20,9 +20,9 @@ export function onSessionReady(load: () => void) {
 
 // Server renders are anonymous. Refresh account-only editions after hydration or sign-in.
 export function onTranslationSession(refresh: () => void) {
-  onSessionReady(() => {
-    if (auth()) refresh();
-  });
+  createEffect(on(() => signedInUser()?.uid, uid => {
+    if (uid) refresh();
+  }));
 }
 
 async function persistentToken(token: string) {

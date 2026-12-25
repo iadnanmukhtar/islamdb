@@ -1,4 +1,5 @@
-import { onTranslationSession } from "../account/google-sign-in";
+import { restrictedTranslation } from "../../../../shared/quran-translation";
+import { onTranslationSession, signedInUser } from "../account/google-sign-in";
 import { useReadingCatalog } from "../quran/reading-catalog";
 import { Dynamic } from "solid-js/web";
 import { readerHref } from "../../shared/reader-link";
@@ -143,13 +144,18 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   const [tab, setTab] = createSignal(0),
     [filter, setFilter] = createSignal(""),
     [index, setIndex] = createSignal(0);
+  // Recheck restored shelves and directory rows when account state changes.
+  const visibleBooks = (rows: Row[]) => signedInUser() ? rows :
+    rows.filter(book => !restrictedTranslation(book.alias || ""));
   const title = () =>
-      p.catalog
-        ? collection()[2]
-        : p.quran
-          ? "Quranic studies library"
-          : "Hadith library",
-    shelves = () => data()?.shelves || [];
+    p.catalog
+      ? collection()[2]
+      : p.quran
+        ? "Quranic studies library"
+        : "Hadith library";
+  const shelves = createMemo<Row[]>(() => (data()?.shelves || []).map((shelf: Row) => ({
+    ...shelf, books: visibleBooks(shelf.books),
+  })));
   const selectedShelf = () => {
     if (p.catalog || p.quran || shelves()[tab()]?.books.length) return tab();
     return shelves().findIndex((s: Row) => s.books.length);
@@ -178,8 +184,10 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   const filtered = () => !!(filter() || group() || size() || badge());
   const [detail, setDetail] = createSignal<Row>();
   let details!: HTMLDialogElement;
-  const groups = (): Row[] => data()?.groups || [];
-  const catalogBooks = (): Row[] => data()?.books || [];
+  const groups = createMemo<Row[]>(() => (data()?.groups || []).map((group: Row) =>
+    signedInUser() ? group : { ...group, aliases: group.aliases.filter((alias: string) => !restrictedTranslation(alias)) }
+  ));
+  const catalogBooks = createMemo(() => visibleBooks(data()?.books || []));
   const inlineBook = (b: Row) => b.type === "mushaf" || b.type === "dictionary";
   const editingBook = (b: Row) => inlineBook(b) && editorEnabled("book", b.id);
   const metadata = (b: Row, field: string, text: string, action?: string) =>
@@ -487,7 +495,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
         <Show when={p.catalog}>
           <Show when={group()}>
             <button class="ux-pill" onClick={e => applyCatalogFacet(e, "", badge())}>
-              {data()?.groups?.find((g: Row) => g.id === group())?.label} <Icon name="x-lg" />
+              {groups().find((g: Row) => g.id === group())?.label} <Icon name="x-lg" />
             </button>
           </Show>
           <Show when={badge()}>

@@ -1,3 +1,4 @@
+import { visibleSearchParams } from "./search-params";
 import { onTranslationSession } from "../account/google-sign-in";
 import { readerHref } from "../../shared/reader-link";
 import { CanonicalLocation, SourceLocation } from "../hadith/canonical-location";
@@ -248,7 +249,7 @@ function ResultStream(p: {
   const loc = useLocation();
   function pageHref(offset?: number | null) {
     if (offset == null) return;
-    const query = new URLSearchParams(loc.search);
+    const query = visibleSearchParams(loc.search);
     query.delete("offset");
     query.set("o", String(offset));
     return loc.pathname + "?" + query;
@@ -391,7 +392,7 @@ function ResultStream(p: {
 export function SearchResults() {
   const loc = useLocation(),
     go = useNavigate();
-  const params = () => new URLSearchParams(loc.search),
+  const params = () => visibleSearchParams(loc.search),
     term = () => params().get("q") || "";
   const quran = () => loc.pathname.startsWith("/quran");
   const [catalog, { refetch }] = createResource(

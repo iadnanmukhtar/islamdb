@@ -1,3 +1,4 @@
+import { visibleSearchParams } from "./search-params";
 import { createEffect, createSignal, For, Show } from "solid-js";
 import "./recent-searches.css";
 
@@ -26,7 +27,10 @@ export function RecentSearches(p: { current?: string; onSelect?: () => void }) {
         history.push(url.pathname + url.search);
         if (history.length === 6) break;
       }
-      setRecent(current ? history.slice(1) : history);
+      setRecent((current ? history.slice(1) : history).map(entry => {
+        const url = new URL(entry, location.origin);
+        return url.pathname + "?" + visibleSearchParams(url.search);
+      }));
       if (current) localStorage.setItem(key, JSON.stringify(history));
     } catch {
       setRecent([]);

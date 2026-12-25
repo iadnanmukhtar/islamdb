@@ -1,3 +1,4 @@
+import { visibleSearchParams } from "./search-params";
 import { onTranslationSession } from "../account/google-sign-in";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { dictionaryKey, isIlYasin } from "../../../../shared/dictionary-key";
@@ -117,7 +118,7 @@ export function SearchModal(p: {
     return [...unique.values()];
   });
   const isQuran = () => /^\/quran(?:[:/]|$)/.test(loc.pathname);
-  const params = () => new URLSearchParams(loc.search);
+  const params = () => visibleSearchParams(loc.search);
   const isResult = () =>
     ["/", "/quran"].includes(loc.pathname) && params().has("q");
   const allOptions = createMemo(() => [

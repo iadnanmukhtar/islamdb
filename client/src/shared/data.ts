@@ -341,7 +341,8 @@ async function readPage(path: string): Promise<Row> {
   const cacheable = !isServer && !privateTranslationRead(path) && !readerEditMode() && sharedRead;
   const revision = cacheable ? await pageRevision().catch(() => undefined) : undefined;
   const cached = revision !== undefined ? await db.pages.get(path).catch(() => undefined) : undefined;
-  const expectedRevision = dictionaryResource(path) ? readerRevision + dictionaryRevision : readerRevision;
+  const expectedRevision = dictionaryResource(path) ? readerRevision + dictionaryRevision :
+    translationCollection(path) ? readerRevision + "-guest-translations-v2" : readerRevision;
   const current = cached?.readerRevision === expectedRevision &&
     (cached.retention === "static" || cached.retention === "daily" && cached.day === sunnahDay());
   async function forgetCachedResponse() {
