@@ -4,39 +4,39 @@ import { openMushafPage } from "./page-turn";
 test.use({hasTouch:true});
 
 for (const view of ["Study", "Translations", "Mushaf Study", "Page"]) {
-  test("Qiraat shares page 10 explanations in " + view, async ({page}, info) => {
+  test("Qiraat shares page 367 explanations in " + view, async ({page}, info) => {
     await page.setViewportSize({width: view === "Study" ? 1280 : 390,height:900});
     await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
-    await openMushafPage(page, view === "Study" ? "/quran:2:67" : view === "Translations" ? "/quran/translations/quran:2:67" : "/quran/page/10");
+    await openMushafPage(page, view === "Study" ? "/quran:26:1" : view === "Translations" ? "/quran/translations/quran:26:1" : "/quran/page/367");
     if (view === "Page") {
-      await page.getByRole("button",{name:"10 Qira’at notes for page 10",exact:true}).first().click();
+      await page.getByRole("button",{name:"10 Qira’at notes for page 367",exact:true}).first().click();
     } else {
       if (view === "Mushaf Study") {
-        const trigger = page.getByLabel("More actions for Quran 2:67",{exact:true}).first();
+        const trigger = page.getByLabel("More actions for Quran 26:1",{exact:true}).first();
         await trigger.evaluate(el => el.scrollIntoView({block:"center",behavior:"instant"}));
         await trigger.tap();
         await page.getByRole("menuitem",{name:"Study",exact:true}).tap();
       }
       await page.getByRole("tab",{name:"Qiraat",exact:true}).first().click();
     }
-    const word = page.getByRole("button",{name:/الآية 67، الكلمة 13 /}).first();
+    const word = page.getByRole("button",{name:/الآية 1، الكلمة 1 /}).first();
     await expect(page.getByText("Word notes", {exact:true})).toHaveCount(0);
     await expect(word).toHaveCSS("flex-grow", "0");
     await word.click();
     const panel = word.locator("..").locator("..");
-    await expect(panel.locator(".qiraat-excerpt")).toContainText("لغة تميم وأسد وقيس");
+    await expect(panel.locator(".qiraat-excerpt")).toHaveCount(0);
+    await expect(panel.getByText(/وإظهار نون/)).toHaveCount(1);
+    await expect(panel).toContainText("باقي الرواة");
     await panel.screenshot({animations:"disabled",path:info.outputPath("unified.png")});
-    await panel.getByText("النص الكامل للملاحظة").click();
-    await expect(panel.locator(".qiraat-excerpt details")).toContainText("إبدال الهمزة واواً");
-    await panel.getByRole("button",{name:/الآية 67، الكلمة 7 /}).click();
-    await expect(panel.locator(".qiraat-excerpt")).not.toContainText("تميم");
     if (view !== "Page") {
       await expect(page.locator(".qiraat-original")).toHaveCount(0);
       return;
     }
     await page.locator(".qiraat-original summary").click();
-    await expect(page.locator(".qiraat-original a").first()).toHaveAttribute("href",/#page=18$/);
-    await expect(page.locator(".qiraat-original").first()).toContainText("من الأصول");
+    await expect(page.locator(".qiraat-original a").first()).toHaveAttribute("href",/#page=375$/);
+    const original = page.locator(".qiraat-original").first();
+    await expect(original).toContainText("سكت أبو جعفر على حروفه");
+    await expect(original).toContainText("المدغم الصغير");
   });
 }
 
@@ -69,7 +69,7 @@ test("Mushaf Study shows the same Warsh word detail on mobile", async ({page}, i
   await details.getByRole("button",{name:/الآية 7، الكلمة 4 /}).tap();
   await expect(details).toBeVisible();
   await expect(details).toContainText("الإدغام الكبير");
-  await expect(details.locator(".qiraat-excerpt").first()).toContainText("588");
+  await expect(details.locator(".qiraat-excerpt")).toHaveCount(0);
   expect(await modal.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(modal.locator(".qiraat-original")).toHaveCount(0);
   await details.screenshot({path:info.outputPath("mobile.png")});

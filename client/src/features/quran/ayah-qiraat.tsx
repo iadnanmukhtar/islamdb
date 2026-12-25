@@ -1,3 +1,4 @@
+import { WordSelector } from "./word-selector";
 import { readerResource } from "../admin/reader-refresh";
 import { QiraatNote } from "./qiraat-note";
 import { createEffect, createSignal, For, onMount, Show } from "solid-js";
@@ -10,7 +11,6 @@ type WordReading = {
   position: number;
   markdown?: string;
   word: string;
-  excerpts?: { page:number; kind:string; text:string; summary?:string }[];
   sections: { label: string; lines: string[] }[];
 };
 
@@ -52,16 +52,10 @@ export function AyahQiraat(p: { surah: string; items: WordReading[]; range: bool
   });
   return (
     <div class="ayah-qiraat" dir="rtl" lang="ar">
-      <div class="d-flex flex-wrap gap-2 mb-2">
-        <For each={p.items}>{item =>
-          <button type="button" class="btn" classList={{ "btn-primary": selected() === item, "btn-outline-secondary": selected() !== item }} aria-pressed={selected() === item}
-            aria-label={`الآية ${item.ayah}، الكلمة ${item.position} ${item.word}`}
-            onClick={() => select(item)}>
-            {p.range && <sup>{item.ayah} </sup>}
-            {item.word || "الكلمة " + item.position}
-          </button>
-        }</For>
-      </div>
+      <WordSelector items={p.items} selected={selected()} select={select}
+        label={item => `الآية ${item.ayah}، الكلمة ${item.position} ${item.word}`}>
+        {item => <>{p.range && <sup>{item.ayah} </sup>}{item.word || "الكلمة " + item.position}</>}
+      </WordSelector>
       <Show when={selected()} keyed>{item =>
         <WordQiraatDetails surah={p.surah} item={item}/>
       }</Show>
@@ -72,29 +66,18 @@ export function AyahQiraat(p: { surah: string; items: WordReading[]; range: bool
 function WordQiraatDetails(p: {surah:string; item:WordReading}) {
   const item = p.item;
   return (
-    <>
-      <Show when={item.sections.length || item.markdown}>
-        <QiraatNote id={p.surah + ":" + item.ayah + ":" + item.position} markdown={item.markdown}
-          label={`Edit Qira’at for ${p.surah}:${item.ayah} · ${item.word || item.position}`}>
-          <For each={item.sections}>{section =>
-            <div>
-              <Show when={!section.label.startsWith("الحالة العامة")}>
-                <strong>{section.label}</strong>
-              </Show>
-              <For each={section.lines}>{line => <div>{line}</div>}</For>
-            </div>
-          }</For>
-        </QiraatNote>
-      </Show>
-      <For each={item.excerpts}>{note =>
-        <aside class="qiraat-excerpt">
-          <small>{note.kind} · فرش القراءات العشر · <span class="text-nowrap">ص {note.page}</span></small>
-          <Show when={note.summary} fallback={<div>{note.text}</div>}>
-            <div>{note.summary}</div>
-            <details><summary>النص الكامل للملاحظة</summary>{note.text}</details>
-          </Show>
-        </aside>
-      }</For>
-    </>
+    <Show when={item.sections.length || item.markdown}>
+      <QiraatNote id={p.surah + ":" + item.ayah + ":" + item.position} markdown={item.markdown}
+        label={`Edit Qira’at for ${p.surah}:${item.ayah} · ${item.word || item.position}`}>
+        <For each={item.sections}>{section =>
+          <div>
+            <Show when={!section.label.startsWith("الحالة العامة")}>
+              <strong>{section.label}</strong>
+            </Show>
+            <For each={section.lines}>{line => <div>{line}</div>}</For>
+          </div>
+        }</For>
+      </QiraatNote>
+    </Show>
   );
 }

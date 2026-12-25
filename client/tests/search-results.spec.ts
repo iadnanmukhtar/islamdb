@@ -274,3 +274,26 @@ for (const [path, width] of [["/", 1280], ["/quran", 390]] as const) {
     expect(requests).toEqual([requests[0], requests[0]]);
   });
 }
+
+test("general Quran search includes surah introductions without widening narrower filters", async ({ request }) => {
+  const phrase = encodeURIComponent("ومحورها إثبات وحدانية الله");
+  const target = "/quran/introduction/112";
+  async function urls(scope: string) {
+    const response = await request.get("/api/v1/search" + scope + "&q=" + phrase);
+    expect(response.ok()).toBe(true);
+    const { items } = await response.json();
+    return items.map((item: { url: string }) => item.url);
+  }
+  for (const scope of ["?b=quran", "?view=results&area=quran", "?view=results&b=quran",
+    "/suggestions?area=quran&b=quran&part=index"]) {
+    expect(await urls(scope)).toContain(target);
+  }
+  for (const scope of ["?view=results&b=translations", "?b=quran&corpus=quran"]) {
+    expect(await urls(scope)).not.toContain(target);
+  }
+  const sorted = (await urls("?view=results&area=quran&b=quran&sort=canonical&limit=100"))
+    .filter((url: string) => url.startsWith("/quran/introduction/"))
+    .map((url: string) => Number(url.split("/").at(-1)));
+  expect(sorted).toContain(112);
+  expect(sorted).toEqual([...sorted].sort((a, b) => a - b));
+});

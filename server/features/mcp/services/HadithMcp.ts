@@ -14,6 +14,7 @@ import {
 import type { Metadata } from "../../hadith/services/researchInventory.js";
 import type { RowDataPacket } from "mysql2";
 import type { toolProviders } from "../providers.js";
+import { gharibVerse } from "../../quran/gharib.js";
 import { lookupWord } from "../word.js";
 import { HttpError } from "../../../db.js";
 type CorpusRow = Omit<RowDataPacket, "constructor">;
@@ -25,6 +26,7 @@ type Context = Partial<ReturnType<typeof toolProviders>> & {
 type Args = Parameters<typeof Research.research>[1] &
   Parameters<typeof BookCatalog.call>[1] & {
     word?: string;
+    include_gharib?: boolean;
     offset?: number;
     max_chars?: number;
     books?: string[];
@@ -1030,6 +1032,7 @@ async function lookupAyah(args: Args, urls: Urls, fetchOptions: FetchOptions) {
     throw new Error(`Quran ${surah}:${ayah} was not found.`);
   return result(
     {
+      ...(args.include_gharib === true ? { gharib: gharibVerse(surah + ":" + ayah) } : {}),
       ayah: normalizeScriptureItem(response.data[0], urls.quran, {
         detail: true,
       }),

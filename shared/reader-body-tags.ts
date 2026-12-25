@@ -31,7 +31,6 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
     if (resource === "mushaf-qiraat") return ["qiraat:page:" + Number(first)];
     if (resource === "qiraat") {
       tags.add("quran:reading-names");
-      for (const page of (data as {pages?: number[]})?.pages ?? []) tags.add("qiraat:page:" + page);
       for (let ayah = Number(start); ayah >= 1 && ayah <= Number(end) && ayah <= 286; ayah++)
         tags.add("qiraat:" + Number(first) + ":" + ayah);
       return [...tags];

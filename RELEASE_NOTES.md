@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Midnight Apps launcher
+
+- The hamburger opens a searchable grid with shortcuts to Sharḥ, History and Help. Edit pins selects up to six favorites in order, stored separately for guests and each account on this device. The floating support button stays behind the drawer.
+- Verified with the client TypeScript check and local Chrome at 390px and 1200px. Checked pinning, removal, the six-pin limit, persistence after reload, Memorize filtering and navigation to Quran Dictionary.
+
+### Quran search includes surah introductions
+
+- General Quran searches and suggestions now include the 114 surah introductions alongside ayahs. Canonical sorting places each introduction before its surah’s verses. Explicit ayah and translation filters keep their existing scope. Verified the indexed URLs and tested Al-Ikhlas introduction text in local search, suggestions, canonical sorting and narrower filters.
+
+### Gharib al-Quran in Study and the Quran Dictionary
+
+- Quran Study and Mushaf Study share the Gloss tab for 4,775 ayahs. Browse all expressions or filter with the Qiraat word selector. Study, the dictionary and word lookups show all explanations with their books and authors together. Linked words retain their color without underlines. The dictionary groups 10,364 explanations by 3,048 vocalized lemmas, opens word lookups at the selected ayah, hides repeated contextual citations and restores focus after closing. Phrases and uncertain matches stay in Study. Dictionary search and MCP word lookup include the explanations. MCP ayah lookup accepts `include_gharib`.
+- Al-Khudayri’s al-Siraj is consolidated with Quranpedia’s four works. The retired khadiri catalog entry remains hidden with all original passages preserved. Credits identify QuranEnc’s fuller text at 17:101, 25:65 and 43:49. Old tafsir links lead to Study or the dictionary, and saved tafsir choices fall back to Mokhtasar.
+- To rebuild, run `node --import tsx scripts/prepare-gharib.mjs manifest.json meanings.json.gz review.json` then `node scripts/build-gharib.mjs review.json` after review. Verified the December 25 checksum, all 20,211 explanations and corpus links, source coverage, the public catalog and search retirement, MCP lookups, both TypeScript projects, and desktop and mobile Chrome coverage for Study, Mushaf, dictionary, Qiraat and Credits.
+
+### Quran home search
+
+- Searching from /quran opens the same library search and results as / with Quran and Translation preselected. Older Quran search links also offer the full filter list. Clear all keeps the query and searches the whole library. Verified both entry points visually in Chrome with “mercy” and passed two Playwright tests covering suggestions, default filters, legacy links and clearing filters.
+
+### Surah introductions and metadata
+
+- All 114 introductions retain their URLs and now combine e-Quran and Quranpedia sections with 754 links to Quran Study. Dataset names and dates appear in Credits only. Scholarly references remain in the text. Each introduction opens with a Soft Midnight snapshot showing revelation type, ayahs, words and revelation order. The brief uses reader ayah totals and Quranpedia’s other values. The four classification differences are flagged. The count tables for 34 and 58 and the invalid range in 21 are withheld.
+- The stage, prepare and apply scripts in `scripts/` audit original introductions, render the drafts and guard transactional updates and rollback against intervening edits. Keep `var/surah-review` for the original text and audit. Verified exact reconstruction of 114 originals, all saved articles and search document URLs, all rendered range links, client TypeScript and 13 Chrome tests covering desktop, mobile and Credits. Visually checked Soft Midnight on desktop, mobile and in dark mode.
+
+### Consolidated Qiraat word notes
+
+- Quran Study, Translations, Mushaf Study and the Mushaf 10 icon share one word explanation with grouped transmitter names. The original Farsh and Usul remain in the expandable full-page notes under the 10 icon. Quranpedia’s December 22 dump supplies 276 uniquely matched word positions with identical groupings across all 20 transmitters. Other positions retain existing word rules and editorial corrections take priority. Credits lists both sources. Verified page 367 in all four views in Chrome, Warsh word details on mobile, playback controls and scripts, inline edits, source fallback, Credits links and both TypeScript projects.
+
 ### Signed-out Quran library and search
 
 - Khattab stays hidden from signed-out readers in the Quran library, All Books, shelf search and book groups, even when the browser restores an older catalog. Translation lists refresh after account verification. Returning to a saved page after signing out in another tab reloads it. Old search filters no longer expose the edition through recent searches, Edit search, sorting or pagination. Verified in Chrome with a saved Khattab preference, a stale shelf response after sign-out and a direct filtered search link.

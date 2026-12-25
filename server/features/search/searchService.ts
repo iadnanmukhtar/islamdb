@@ -275,6 +275,9 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
             ? "community"
             : value;
       if (!corpora.includes(value) && catalog.get(value)?.type === "hadith") aliases.push(value);
+      // The general Quran selection includes its authored surah articles.
+      // Keep explicit corpus filters and ayah-first ranking independent.
+      if (value === "quran") clauses.add('(corpus = "intro" AND book = "quran")');
       clauses.add(
         corpora.includes(value)
           ? "corpus = " + JSON.stringify(corpus)

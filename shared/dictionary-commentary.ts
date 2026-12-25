@@ -8,7 +8,7 @@ export type MaaniMeaning = {
   meaning: string;
   references: string[];
 };
-type Quotation = { text: string; attribution?: string; phrase?: string };
+type Quotation = { ordinal?: number; text: string; attribution?: string; phrase?: string };
 type Source = {
   commentary?: string[];
   scholars?: Quotation[];

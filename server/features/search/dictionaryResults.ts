@@ -1,3 +1,4 @@
+import { gharibLemma } from "../quran/gharib.js";
 import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import { logFailure } from "../../logFailure.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
@@ -38,6 +39,7 @@ export function dictionaryDocument(item: WordDetail) {
     ...parts.contexts.map((q) =>
       [q.phrase, q.text, q.attribution].filter(Boolean).join(" "),
     ),
+    ...(item.gharib ?? []).map(g => [g.text, g.meaning, g.source].join(" ")),
     ...parts.linguistic,
     ...parts.quranic,
     item.morphology,
@@ -137,6 +139,13 @@ async function refresh() {
       glosses: [choice.gloss.toLowerCase()],
       english: [choice.gloss],
     });
+  }
+  for (const group of latest.gharibGroups()) {
+    const gharib = gharibLemma(group.lemma);
+    const item = latest.catalog.get(group.primary);
+    if (!item || !gharib.length || updated.has(group.path)) continue;
+    const doc = dictionaryDocument({ ...item, path: group.path, gharib });
+    citationHeadings.push({ ...doc, primary: "", glosses: [], details: searchableFields(gharib.map(g => g.meaning)) });
   }
   documents = base;
   corrected = updated;

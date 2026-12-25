@@ -1,8 +1,9 @@
 import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import { gunzipSync } from "node:zlib";
-import { pageNotes, studyNotes } from "./qiraat.js";
+import { pageNotes, wordNotes } from "./qiraat.js";
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
-import { dictionaryLinks } from "./dictionary.js";
+import { gharibVerse } from "./gharib.js";
+import { dictionaryLinks, gharibStudy } from "./dictionary.js";
 import * as search from "../search/catalogSuggestions.js";
 import * as cheerioModule from "cheerio";
 import { editionPart } from "./scriptText.js";
@@ -164,13 +165,14 @@ export async function quranResource(req: Request) {
       const surah = integer(parts[0], 1, 114);
       const start = integer(parts[1], 1, 286);
       const end = integer(parts[2], start, 286);
-      return studyNotes(surah, start, end);
+      return { items: await wordNotes(surah, start, end) };
     }
     case "ayah-study": {
       if(parts.length!==3)break;
       const surah=integer(parts[0],1,114), ayah=integer(parts[1],0,286), kind=parts[2];
       if(kind==="words") return corpusLinks(await list("SELECT w.id,word,text,meaning_en,root,lemma,dictionary_word"+corpusFrom+"WHERE surah=? AND ayah=? ORDER BY word,id",[surah,ayah],page));
       const ref=surah+":"+ayah;
+      if (kind === "gharib") return {items: await gharibStudy(ref)};
       if (kind === "grammar") {
         const { default: grammar } = await import("./grammar.json", { with: { type: "json" } });
         const encoded = required(grammar.chapters[surah - 1][ayah - 1]);
@@ -182,11 +184,11 @@ export async function quranResource(req: Request) {
         const entry = source.entries[ref as keyof typeof source.entries];
         return { ...required(entry), title: source.title, author: source.author };
       }
-      if(kind==="counts") return required((await rows(`
+      if(kind==="counts") return {gharib: gharibVerse(ref).length, ...required((await rows(`
         SELECT (SELECT COUNT(*) FROM hadiths_sim s WHERE s.hadithId1=h.id AND ${similarAyat}) AS similar,
           (SELECT COUNT(DISTINCT o.phrase_id) FROM quran_mutashabihat_occurrences o WHERE o.hadith_id=h.id
            AND EXISTS (SELECT 1 FROM quran_mutashabihat_occurrences m WHERE m.phrase_id=o.phrase_id AND m.hadith_id<>h.id)) AS phrases
-        FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref]))[0]);
+        FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref]))[0])};
       if (kind === "similar" || kind === "phrase-groups") {
         const work = await book(String(req.query.work || defaultTranslationAlias), "trans");
         if (kind === "similar")

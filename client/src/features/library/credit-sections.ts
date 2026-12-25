@@ -18,7 +18,7 @@ export const sourceSections = [
       },
       {
         id: "tafsir", title: "Tafsir",
-        description: `Arabic commentaries include [al-Tafsir al-Muharrar](/quran/tafsir/dorar-t) from ${source("dorar")} and [al-Tafsir al-Manar](/quran/tafsir/rida) from ${source("shamela")}. ${source("quranEnc")} supplied [al-Shawi](/quran/tafsir/shawi), [al-Yasir](/quran/tafsir/yasir) and [Gharib al-Quran](/quran/tafsir/khadiri). Selected tafsirs also came from ${source("qul", "QUL")}.`,
+        description: `Arabic commentaries include [al-Tafsir al-Muharrar](/quran/tafsir/dorar-t) from ${source("dorar")} and [al-Tafsir al-Manar](/quran/tafsir/rida) from ${source("shamela")}. ${source("quranEnc")} supplied [al-Shawi](/quran/tafsir/shawi) and [al-Yasir](/quran/tafsir/yasir). Selected tafsirs also came from ${source("qul", "QUL")}.`,
       },
       {
         id: "english-commentary", title: "English commentary",
@@ -26,15 +26,15 @@ export const sourceSections = [
       },
       {
         id: "word-meanings", title: "Word meanings and grammar",
-        description: `The ${source("corpus")} provides word meanings and grammar for [Quran Study](/quran/1/1) and the [Quran Dictionary](/quran/dictionary). Contextual meanings come from ${source("eQuran")} and Arabic definitions from ${source("surahQuran")}. The Grammar tab uses [The Quranic Treebank](https://github.com/NoorBayan/Quranic) by NoorBayan via ${source("quranpedia")}.`,
+        description: `The ${source("corpus")} provides word meanings and grammar for [Quran Study](/quran/1/1) and the [Quran Dictionary](/quran/dictionary). [Gharib al-Quran](/quran/dictionary) combines four works from [Quranpedia](https://quranpedia.net/dumps) with al-Khudayri’s fuller explanations from QuranEnc. Contextual meanings come from ${source("eQuran")} and Arabic definitions from ${source("surahQuran")}. The Grammar tab uses [The Quranic Treebank](https://github.com/NoorBayan/Quranic) by NoorBayan via ${source("quranpedia")}.`,
       },
       {
         id: "surahs", title: "Surah introductions and related ayat",
-        description: `${source("eQuran")} supplied surah outlines, introductions and reports on revelation. Introductions for [Ibn Kathir](/quran/tafsir/ibn-kathir) and [Maududi](/quran/tafsir/maududi) come from ${source("alim")}. ${source("mukhtasar")} provided the introductions and objectives in [its tafsir](/quran/tafsir/mokhtasar). ${source("qul", "QUL")} supplied links between [similar ayat](/quran/1/1).`,
+        description: `${source("eQuran")} supplied surah outlines, introductions and reports on revelation. [Quranpedia’s surah data](https://quranpedia.net/dumps) (2026-12-22) added overviews, names, objectives, thematic ranges, virtues, Prophetic practice, revelation reports and traditional ayah counts. The brief uses the reader’s ayah total and Quranpedia’s classification, word count and revelation order. Introductions for [Ibn Kathir](/quran/tafsir/ibn-kathir) and [Maududi](/quran/tafsir/maududi) come from ${source("alim")}. ${source("mukhtasar")} provided the introductions and objectives in [its tafsir](/quran/tafsir/mokhtasar). ${source("qul", "QUL")} supplied links between [similar ayat](/quran/1/1).`,
       },
       {
         id: "qiraat", title: "Qira’at",
-        description: `The page notes on the ten readings come from [فرش القراءات العشر من طريق الشاطبية والدرة](https://files.quranpedia.net/attachments/documents/BOOK_27159_1.pdf) by أبو العلاء محمد أبو العلاء via ${source("quranpedia")}. ${source("surahQuran")} explains variant readings for individual ayat. ${source("nquran")} provides scripts and recordings for comparing Qiraat in [Quran Study](/quran/2/3).`,
+        description: `The page notes on the ten readings come from [فرش القراءات العشر من طريق الشاطبية والدرة](https://files.quranpedia.net/attachments/documents/BOOK_27159_1.pdf) by أبو العلاء محمد أبو العلاء via ${source("quranpedia")}. Word notes use [Quranpedia’s Qiraat data](https://quranpedia.net/dumps) (2026-12-22) where the word and transmitter groups match ${source("surahQuran")}. Other word notes retain the SurahQuran explanations. ${source("nquran")} provides scripts and recordings for comparing Qiraat in [Quran Study](/quran/2/3).`,
       },
       {
         id: "recitations", title: "Quran recordings",

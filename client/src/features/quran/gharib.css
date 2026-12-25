@@ -1,0 +1,7 @@
+.gharib-list { margin-block: .85rem; }
+.gharib-entry { padding-block: .6rem; }
+.gharib-entry + .gharib-entry { border-top: 1px solid var(--bs-border-color); }
+.gharib-entry [lang="ar"], .gharib-list [lang="ar"] button { font-family: Kitab, serif; font-size: 1.35rem; line-height: 1.7; }
+.gharib-entry small { display: block; font-size: 1.05rem; color: var(--bs-secondary-color); }
+.gharib-entry > div + div { margin-block-start: .375rem; }
+.gharib-entry strong a { text-decoration: none; }

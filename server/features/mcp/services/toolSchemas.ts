@@ -526,7 +526,7 @@ const OUTPUT_SCHEMAS: Readonly<Record<string, Fields>> = Object.freeze({
     },
     ["word", "entry", "matches", "offset", "next_offset", "total"],
   ),
-  lookup_quran_ayah: errorAwareOutputSchema({ ayah: SCRIPTURE_ITEM_SCHEMA }, [
+  lookup_quran_ayah: errorAwareOutputSchema({ ayah: SCRIPTURE_ITEM_SCHEMA, gharib: {type:"array", items:{type:"object"}} }, [
     "ayah",
   ]),
   search_quran: searchOutputSchema({}, SCRIPTURE_ITEM_SCHEMA),
@@ -687,7 +687,7 @@ export const TOOLS = Object.freeze([
   tool(
     "lookup_quran_word",
     "Look up a Quran word",
-    "Look up an Arabic Quran word with or without vowel marks. Returns dictionary meanings, morphology, context and corpus occurrences. For an English gloss, root or spelling without an exact entry, choose a candidate and look up its Arabic word. Use lookup_quran_ayah for the full verse.",
+    "Look up an Arabic Quran word with or without vowel marks. Returns dictionary meanings, morphology, contextual Gharib al-Quran explanations by lemma and corpus occurrences. For an English gloss, root or spelling without an exact entry, choose a candidate and look up its Arabic word. Use lookup_quran_ayah for the full verse.",
     {
       type: "object",
       properties: {
@@ -718,7 +718,7 @@ export const TOOLS = Object.freeze([
   tool(
     "lookup_quran_ayah",
     "Look up Quran ayah",
-    "Retrieve the exact Arabic text, English translation, headings, and canonical URL for one Quran ayah. For explanations of its meaning, use research_quran_ayah to consult major available tafsirs and research its concepts in hadith and shuruh before synthesizing.",
+    "Retrieve the exact Arabic text, English translation, headings, and canonical URL for one Quran ayah. Set include_gharib for attributed Arabic word and phrase explanations. For explanations of its meaning, use research_quran_ayah to consult major available tafsirs and research its concepts in hadith and shuruh before synthesizing.",
     {
       type: "object",
       properties: {
@@ -733,6 +733,7 @@ export const TOOLS = Object.freeze([
           minimum: 0,
           description: "Ayah number. Ayah 0 is valid only for Surah 1.",
         },
+        include_gharib: { type: "boolean", description: "Include Gharib al-Quran from the available works." },
       },
       required: ["surah", "ayah"],
       additionalProperties: false,
@@ -966,6 +967,7 @@ export function validateToolArguments(name: string, args: unknown) {
 }
 
 function validateSchemaValue(name: string, value: unknown, schema: Property) {
+  if (schema.type === "boolean" && typeof value !== "boolean") throw new Error(`${name} must be a boolean.`);
   if (schema.type === "string") {
     if (typeof value !== "string") throw new Error(`${name} must be a string.`);
     if (schema.maxLength !== undefined && value.length > schema.maxLength)

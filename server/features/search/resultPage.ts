@@ -420,6 +420,8 @@ export async function resultPage(
   );
   if (filters.sort === "canonical" && filters.area === "quran") {
     const address = (hit: Document) => {
+      const intro = hit.url.match(/^\/quran\/introduction\/(\d+)$/);
+      if (intro) return +intro[1] * 1000;
       const match = hit.url.match(/quran:(\d+):(\d+)/);
       return match ? +match[1] * 1000 + +match[2] : Number.MAX_SAFE_INTEGER;
     };

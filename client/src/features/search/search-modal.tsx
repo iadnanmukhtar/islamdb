@@ -19,7 +19,7 @@ import {
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import sanitize from "sanitize-html";
 import { json, type Row } from "../../shared/data";
-import { toggleFilter, SearchFilters, sources, broad, quranSources, type Section, type Filter } from "./search-filters";
+import { toggleFilter, SearchFilters, sources, broad, searchFilters, isQuranScope, quranScopeFilters, type Section, type Filter } from "./search-filters";
 import { devicePreferences } from "../settings/preferences";
 import "./search-modal.css";
 
@@ -73,8 +73,8 @@ export function SearchModal(p: {
   const [selected, setSelected] = createSignal<Filter[]>([]);
   const [expanded, setExpanded] = createSignal(false),
     [find, setFind] = createSignal("");
-  const [term, setTerm] = createSignal(""),
-    [area, setArea] = createSignal("hadith");
+  const [term, setTerm] = createSignal("");
+  const area = () => isQuranScope(selected()) ? "quran" : "hadith";
   const [bookMode, setBookMode] = createSignal(false),
     [focused, setFocused] = createSignal(false);
   const [query, setQuery] = createSignal(""),
@@ -120,7 +120,7 @@ export function SearchModal(p: {
   const isQuran = () => /^\/quran(?:[:/]|$)/.test(loc.pathname);
   const params = () => visibleSearchParams(loc.search);
   const isResult = () =>
-    ["/", "/quran"].includes(loc.pathname) && params().has("q");
+    ["/", "/quran", "/quran/"].includes(loc.pathname) && params().has("q");
   const allOptions = createMemo(() => [
     ...broad,
     ...sections().flatMap((g) =>
@@ -132,7 +132,7 @@ export function SearchModal(p: {
   const [displayedBook, setDisplayedBook] = createSignal<Filter>();
   const [readerWork, setReaderWork] = createSignal("");
   const current = createMemo(() => {
-    if (isResult()) return;
+    if (isResult() || /^\/quran\/?$/.test(loc.pathname)) return;
     const path = loc.pathname;
     return (
       displayedBook() || allOptions().find(
@@ -145,11 +145,10 @@ export function SearchModal(p: {
       allOptions().find(
         (o) => o.field === "tafsir" && o.value === readerWork(),
       ) ||
-      (path === "/quran" || path.startsWith("/quran/page/") ? broad[0] :
+      (path.startsWith("/quran/page/") ? broad[0] :
         path.startsWith("/quran/translations/") ? { ...broad[0], label: "quran" } : undefined)
     );
   });
-  const quranScopeFilters = broad.filter(f => f.value === "quran" || f.value === "translations");
   const scope = () =>
     !selected().length
       ? "all"
@@ -178,24 +177,10 @@ export function SearchModal(p: {
   function choose(filters: Filter[]) {
     setDismissed(false);
     setSelected(filters);
-    setArea(
-      filters.length &&
-        filters.every(
-          (f) => f.field === "tafsir" || quranSources.includes(f.value),
-        )
-        ? "quran"
-        : "hadith",
-    );
     remember();
   }
   function pick(value: string) {
-    choose(
-      broad.filter(
-        (f) =>
-          f.value === value ||
-          (value === "quran" && f.value === "translations"),
-      ),
-    );
+    choose(value === "quran" ? quranScopeFilters : broad.filter(f => f.value === value));
     requestAnimationFrame(() => { if (dialog.open) input.focus(); });
   }
   function toggle(option: Filter, section?: string) {
@@ -228,17 +213,7 @@ export function SearchModal(p: {
     setBookMode(!!document.querySelector(".quran-mushaf-book[open]"));
     const reset = previousLocation !== key || editResults;
     if (reset) {
-      const filters: Filter[] = [];
-      if (isResult()) {
-        for (const field of ["b", "tafsir", "book", "category", "corpus"])
-          for (const value of params().getAll(field))
-            filters.push({ field, value, label: value });
-        if (!filters.length && isQuran()) filters.push(...broad.filter(f => quranSources.includes(f.value)));
-      } else if (isQuran()) {
-        filters.push(...quranScopeFilters);
-      }
-      setSelected(filters);
-      setArea(isQuran() ? "quran" : "hadith");
+      setSelected(isResult() ? searchFilters(params(), loc.pathname) : isQuran() ? quranScopeFilters : []);
       setExpanded(false);
       setFind("");
       previousLocation = key;
@@ -246,7 +221,6 @@ export function SearchModal(p: {
 
     if (quranScope && !bookMode()) {
       setSelected(quranScopeFilters);
-      setArea("quran");
     }
     let saved = "";
     try {
@@ -437,7 +411,7 @@ export function SearchModal(p: {
         <DialogHeading titleId="command-search-title" closeLabel="Close search" onClose={() => dialog.close()}>
           {bookMode() ? "Search Quran" : "Search the library"}
         </DialogHeading>
-        <form method="get" action={area() === "quran" ? "/quran" : "/"} onSubmit={submit}>
+        <form method="get" action={area() === "quran" && returnMode() ? "/quran" : "/"} onSubmit={submit}>
           <Show when={area() === "quran" && returnMode()}>
             {mode => <input type="hidden" name="mode" value={mode()} />}
           </Show>

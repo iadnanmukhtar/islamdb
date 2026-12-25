@@ -936,7 +936,11 @@ test("37:130 retains the original script in one lookup target", async ({
           ? "اِلْيَاسِيْنَ"
           : "إِلْ يَاسِينَ",
     );
-    await name.press("Enter");
+    if (field === "body_warsh") {
+      // Enter on a reading variant can select Qiraat. Use the dictionary action.
+      await name.hover();
+      await page.getByRole("button", {name: /^Look up word:/}).click();
+    } else await name.press("Enter");
     await expect(page.locator("#lookup-corpus")).toContainText("إِلْ يَاسِينَ");
     await page.keyboard.press("Escape");
   }

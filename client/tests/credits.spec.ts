@@ -51,7 +51,8 @@ test("Every credited key is in the catalog and book links resolve to reader path
     const catalog = await request.get("/api/v1/catalog/" + name);
     expect(catalog.ok()).toBeTruthy();
     for (const book of (await catalog.json()).books) {
-      keys.add(book.id ?? book.alias);
+      if (book.id != null) keys.add(book.id);
+      if (book.alias) keys.add(book.alias);
       destinations.add(book.href);
     }
   }
@@ -75,6 +76,8 @@ test("Content types link every contributor and keep separate roles for shared so
     if ("url" in contributor) expect(links).toContainEqual([contributor.name, contributor.url]);
     else await expect(content).toContainText(contributor.name);
   }
+  await expect(content.getByRole("link", { name: "Quranpedia’s surah data" })).toHaveAttribute("href", "https://quranpedia.net/dumps");
+  await expect(content.getByRole("link", { name: "Quranpedia’s Qiraat data" })).toHaveAttribute("href", "https://quranpedia.net/dumps");
   const dorar = content.locator(".credit-entry").filter({ hasText: "Dorar al-Saniyyah" });
   await expect(dorar.locator("h3")).toHaveText(["Tafsir", "Commentary"]);
 });

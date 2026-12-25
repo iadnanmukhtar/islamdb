@@ -76,3 +76,22 @@ main.book-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-sta
 }
 .book-contents-layout .ux-rail-search { margin-block: .5rem; }
 .book-contents-layout .ux-rail-search input { margin: 0; }
+
+.book-introduction .surah-brief {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .75rem 0;
+  margin: .75rem 0 1.25rem;
+  padding: .75rem;
+  background: color-mix(in srgb, var(--ux-midnight-deep) 8%, var(--bs-body-bg));
+  color: var(--ux-midnight-deep);
+  border-radius: .625rem;
+  font: .8125rem/1.45 var(--ux-font-ui);
+  text-align: center;
+}
+.surah-brief dt { font-weight: 400; }
+.surah-brief dd { margin: 0; font-size: 1.3125rem; font-weight: 700; }
+[data-bs-theme="dark"] .book-introduction .surah-brief { background: var(--ux-secondary-fill); color: var(--ux-secondary-ink); }
+@media (max-width: 540px) {
+  .book-introduction .surah-brief { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

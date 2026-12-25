@@ -21,6 +21,8 @@ import {
   morphologyBody,
   referenceQuery,
 } from "./dictionary-references.js";
+import { gharibKey } from "../../../shared/gharib.js";
+import { gharibLemma, gharibVerse } from "./gharib.js";
 import type { MaaniMeaning } from "../../../shared/dictionary-commentary.js";
 import { rows } from "../../db.js";
 import { applyDictionaryEdits, dictionaryEdits } from "./dictionary-edits.js";
@@ -223,6 +225,17 @@ export async function dictionaryLinks(items: Record<string, any>[]) {
   }
 }
 
+export async function gharibStudy(ref: string) {
+  const { families } = await getCorpus();
+  const [surah, ayah] = ref.split(":");
+  const words = await rows("SELECT id,word FROM quran_corpus_words WHERE surah=? AND ayah=?", [surah, ayah]);
+  const paths = new Map(words.map(w => [w.word, families.byId.get(w.id)]));
+  return gharibVerse(ref).map(entry => {
+    const family = entry.word && paths.get(entry.word);
+    return family && family.lemma === entry.lemma?.normalize("NFC") ? {...entry, path:family.path} : entry;
+  });
+}
+
 async function entries() {
   const {
     words: base,
@@ -319,6 +332,7 @@ export async function dictionaryCatalog() {
     resolve,
     choices,
     choicesFor,
+    gharibGroups: () => new Set(families.byId.values()),
     citationHeadings: () => families.headingGroups.map(headingChoice),
     batchSize: version === dictionaryRevision ? 500 : 48,
   };
@@ -397,6 +411,7 @@ export async function browseDictionary(letter: string, offset: number) {
 }
 
 export type WordDetail = Entry & {
+  gharib?: ReturnType<typeof gharibLemma>;
   counts?: { forms: number; occurrences: number; surahs: number; ayahs: number };
   corpus?: CorpusAnalysis[];
   path?: string;
@@ -538,6 +553,7 @@ async function dictionaryDetail(
   }
   const forms = await dictionaryDetails(members);
   const citations = new Set(group.refs.map(references.label));
+  const gharib = gharibLemma(group.lemma);
   for (const form of forms) {
     if ((families.byWord.get(form.word)?.length ?? 0) < 2) continue;
     const variant = group.forms.get(form.word)!;
@@ -565,10 +581,11 @@ async function dictionaryDetail(
     ...item,
     label: references.label(item.ref) ?? item.ref,
   }));
-  return applyDictionaryEdits({
+  const detail = applyDictionaryEdits({
     ...forms[0],
     ...group.heading,
     root: group.root,
+    gharib,
     path: group.path,
     tabs,
     part: group.part,
@@ -582,6 +599,20 @@ async function dictionaryDetail(
     // Supplementary spellings supply definitions, not additional Quran forms.
     ...dictionaryStatistics(refs, group.occurrences.length, group.forms.size, references),
   }, snapshot.edits);
+  // Hide redundant Ma'ani citations only after applying edits. Keep original
+  // field ordinals so a neighboring inline edit cannot change its target.
+  const overlaps = gharib.filter(e => e.overlap);
+  if (overlaps.length) for (const form of detail.forms ?? []) {
+    form.context = form.context.flatMap((item, ordinal) => {
+      if (!item.phrase || !item.attribution) return [{...item, ordinal}];
+      const duplicates = new Set(overlaps.filter(e =>
+        gharibKey(e.text) === gharibKey(item.phrase!) && gharibKey(e.meaning) === gharibKey(item.text)
+      ).map(e => references.label(e.ref)));
+      const attribution = item.attribution.split("، ").filter(label => !duplicates.has(label)).join("، ");
+      return attribution ? [{...item, ordinal, attribution}] : [];
+    });
+  }
+  return detail;
 }
 
 export async function dictionarySamples(

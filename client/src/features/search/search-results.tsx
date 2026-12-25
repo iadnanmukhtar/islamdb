@@ -33,7 +33,7 @@ import { HadithDetailLink } from "../hadith/hadith-detail-link";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import {
   broad,
-  quranSources,
+  isQuranScope, filterKeys, searchFilters,
   SearchFilters,
   toggleFilter,
   type Filter,
@@ -41,7 +41,6 @@ import {
 } from "./search-filters";
 import "./search-results.css";
 
-const filterKeys = ["b", "tafsir", "book", "corpus", "category"];
 const kinds: Record<string, string> = {
   quran: "Quran · Ayah",
   translation: "Quran · Translation",
@@ -394,27 +393,22 @@ export function SearchResults() {
     go = useNavigate();
   const params = () => visibleSearchParams(loc.search),
     term = () => params().get("q") || "";
-  const quran = () => loc.pathname.startsWith("/quran");
   const [catalog, { refetch }] = createResource(
     () => json("/search/filters") as Promise<Section[]>,
   );
   const sections = () => (catalog.error ? [] : catalog() || []);
   const selected = createMemo(() =>
-    filterKeys.flatMap((field) =>
-      params()
-        .getAll(field)
-        .map((value) => ({
-          field,
-          value,
-          label:
-            (field === "b" && broad.find((f) => f.value === value)?.label) ||
-            sections()
-              .filter((s) => s.field === field || field === "book")
-              .flatMap((s) => s.options)
-              .find((o) => o.value === value)?.label ||
-            value,
-        })),
-    ),
+    searchFilters(params(), loc.pathname).map(({ field, value }) => ({
+      field,
+      value,
+      label:
+        (field === "b" && broad.find((f) => f.value === value)?.label) ||
+        sections()
+          .filter((s) => s.field === field || field === "book")
+          .flatMap((s) => s.options)
+          .find((o) => o.value === value)?.label ||
+        value,
+    })),
   );
   const [find, setFind] = createSignal(""),
     [open, setOpen] = createSignal(false);
@@ -428,16 +422,10 @@ export function SearchResults() {
     const query = withoutOffset();
     for (const key of filterKeys) query.delete(key);
     for (const f of filters) query.append(f.field, f.value);
-    go(loc.pathname + "?" + query);
+    if (!isQuranScope(filters)) query.delete("sort");
+    go((filters.length ? loc.pathname : "/") + "?" + query);
   }
-  const canSort = () =>
-    quran() ||
-    (selected().length > 0 &&
-      selected().every(
-        (f) =>
-          f.field === "tafsir" ||
-          (f.field === "b" && quranSources.includes(f.value)),
-      ));
+  const canSort = () => isQuranScope(selected());
   const sortHref = (canonical: boolean) => {
     const query = withoutOffset();
     if (canonical) query.set("sort", "canonical");
@@ -446,6 +434,9 @@ export function SearchResults() {
   };
   const resultQuery = () => {
     const query = params();
+    if (!filterKeys.some(key => query.has(key))) {
+      for (const f of selected()) query.append(f.field, f.value);
+    }
     query.set("view", "results");
     if (canSort()) query.set("area", "quran");
     else query.delete("area");
@@ -461,7 +452,7 @@ export function SearchResults() {
   const editSearch = () => window.dispatchEvent(new Event("islamdb-edit-search"));
   return (
     <main class="search-results-layout ui-sidebar-page ux-system">
-      <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + (loc.pathname === "/quran" ? "” across the Quran and tafsir." : "” across Hadith, Sharh, History, Tafsir, Quran, Blog, and Community posts and articles.")} robots="noindex,follow" />
+      <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + "” in the library."} robots="noindex,follow" />
       <Show when={!current()?.status} fallback={
         <section class="search-results-outage" aria-labelledby="search-outage-heading">
           <HttpStatusCode code={current()?.status || 503} />
@@ -557,7 +548,6 @@ export function SearchResults() {
             has={(field, value) =>
               selected().some((f) => f.field === field && f.value === value)
             }
-            quran={quran()}
             error={catalog.error}
             retry={() => refetch()}
             toggle={(option, section) =>

@@ -151,7 +151,7 @@ main.home-library {
 @media(max-width:991px) {
   .ui-mobile-search input { width:100%; }
 }
-.library-support { z-index: 1050; right: 18px; bottom: 18px; width: 64px; padding: 0; }
+.library-support { z-index: 1030; right: 18px; bottom: 18px; width: 64px; padding: 0; }
 .library-support .library-support-toggle { width: 64px; height: 64px; padding: 0; border: 0; background: #f6f6f8; box-shadow: 0 4px 8px #0003; touch-action: pan-y; cursor: grab; }
 .library-support .library-support-remove { position: absolute; top: -5px; right: -5px; padding: 0; border: 2px solid white; width: 22px; height: 22px; background: #333; color: white; font: 700 12px/1 var(--ux-font-ui); }
 .library-support iframe { position: absolute; right: 0; bottom: 72px; width: min(420px, calc(100vw - 36px)); height: min(600px, calc(100dvh - 175px)); border: 0; border-radius: 10px; background: white; box-shadow: -6px 0 30px #0d0c221a; }

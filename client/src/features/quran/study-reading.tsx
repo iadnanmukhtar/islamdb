@@ -38,7 +38,7 @@ export function MushafVerse(p: { verse: Row; text: SheetText; field: string; wor
   const content = () => <span data-script={p.field}>
     <Show when={t.readingReady() && (p.field !== "body_warsh" || t.warshText())}
       fallback={<span role="alert" lang="en" dir="ltr">{loading() ? "Loading ayah…" : "Qiraat unavailable"}</span>}>
-      <VerseTokens tokens={tokens()} />
+      <VerseTokens reference={p.verse.num} tokens={tokens()} />
     </Show>
   </span>;
   // Imported variants have no editable ayah column. Never offer to save them over Hafs.

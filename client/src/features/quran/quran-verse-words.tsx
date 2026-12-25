@@ -92,7 +92,7 @@ export function ArabicVerse(p: {
   return (
     <span data-script={field()}>
       <span data-quran-copy={portableAyah(p.verse)}>
-        <VerseTokens tokens={tokens()} />
+        <VerseTokens reference={p.verse.num} tokens={tokens()} />
       </span>
       <Show when={p.marker}>
         {" "}
@@ -117,7 +117,7 @@ export function RuleLines(p: { rule: ReadingRule }) {
   </span>;
 }
 
-export function VerseTokens(p: { tokens: { text: JSX.Element; word?: Row; rule?: ReadingRule; selectRule?: () => void; highlight?: boolean }[] }) {
+export function VerseTokens(p: { reference: string; tokens: { text: JSX.Element; word?: Row; rule?: ReadingRule; selectRule?: () => void; highlight?: boolean }[] }) {
   const { preview, hide, leave, open, Tooltip } = createWordTranslation();
   return (
     <>
@@ -131,6 +131,7 @@ export function VerseTokens(p: { tokens: { text: JSX.Element; word?: Row; rule?:
           >
             <span
               class="quran-corpus-word"
+              data-dictionary-ref={p.reference}
               data-dictionary-path={token.word?.dictionary_url}
               data-dictionary-word={
                 token.word?.dictionary_word || token.word?.text
@@ -182,11 +183,15 @@ export function createWordTranslation() {
   const [lookup, setLookup] = createSignal("");
   let origin: HTMLElement | undefined;
   function closeLookup() {
-    // The popup button has gone away. Return to its word without showing
-    // the translation again in response to the focus event.
-    if (origin?.isConnected) origin.focus({ preventScroll: true });
-    origin = undefined;
+    // Solid reconciles the inline words when the portal disappears. Restore
+    // focus after that move, without reopening the translation on focus.
+    const target = origin;
     setLookup("");
+    queueMicrotask(() => {
+      if (origin !== target || lookup()) return;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+      origin = undefined;
+    });
   }
   function open(target: HTMLElement) {
     origin = target;
@@ -209,7 +214,7 @@ export function createWordTranslation() {
   }
   function preview(target: HTMLElement, meaning: string, delay = 750, rule?: ReadingRule) {
     clearTimeout(timer);
-    if (lookup() || target === tip()?.target) return;
+    if (lookup() || target === origin || target === tip()?.target) return;
     // A diagonal move to the info icon may cross an adjacent word. Keep
     // the current popup clickable until the next hover actually settles.
     timer = setTimeout(() => setTip({ target, meaning, rule }), delay);
@@ -218,7 +223,7 @@ export function createWordTranslation() {
   const Tooltip = () => (
     <>
       <Show when={lookup()}>
-        {(word) => <DictionaryModal path={word()} close={closeLookup} />}
+        {(word) => <DictionaryModal reference={origin?.dataset.dictionaryRef} path={word()} close={closeLookup} />}
       </Show>
       <Show when={tip()} keyed>
         {(active) => {

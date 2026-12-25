@@ -61,7 +61,7 @@ export function dictionaryFields(row: WordDetail, changes?: Corrections) {
     }
     for (const section of ["scholars", "context"] as const) {
       form[section].forEach((item, index) => {
-        const key = dictionaryEditField(form.word, section, index);
+        const key = dictionaryEditField(form.word, section, item.ordinal ?? index);
         // The attribution of a context is a linked āyah, not free text.
         form[section][index] = { ...item, text: read(key, item.text) };
         if (section === "scholars" && item.attribution)

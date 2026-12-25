@@ -17,6 +17,7 @@ import { BookPage } from "./book-page";
 import { SourceHeadingRail } from "./source-heading-rail";
 import { BookHeadingMenu, positionHeadingMenu } from "./book-heading-menu";
 import { createReaderLanguage, type ColumnLanguage } from "../hadith/language-columns";
+import { SurahBrief } from "../quran/surah-brief";
 import { IntroductionColumns } from "./introduction-columns";
 import { BookBreadcrumbs, headingDigits } from "./book-headings";
 import { formatHeadingNumber as number } from "./book-heading-number";
@@ -106,6 +107,7 @@ export function IntroductionArticles(p: {
               <InlineText kind="heading" id={r.id} field="title">{r.title}</InlineText>
             </h2>
           </div>
+          <Show when={book().alias === "quran"}><SurahBrief surah={Number(r.sourceH2 ?? r.h2)} /></Show>
           <IntroductionColumns row={r} language={p.language} onLanguageChange={p.onLanguageChange} />
           <IntroductionBookmark label="Bookmark this introduction" location={{key:"intro:" + r.id, metadata:{
             type:"intro", title:r.title_en || "Introduction", titleAr:r.title, ref:book().shortName_en,

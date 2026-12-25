@@ -29,7 +29,7 @@
 .mushaf-qiraat .ui-dialog-heading {
   z-index: 3;
 }
-.qiraat-excerpt, .qiraat-original {
+.qiraat-original {
   border-top: 1px solid var(--line);
   padding-block-start: .55rem;
   margin-block-start: .7rem;
@@ -37,11 +37,11 @@
   font: 1.2rem/1.75 Kitab, serif;
   overflow-wrap: anywhere;
 }
-.qiraat-excerpt small, .qiraat-original > a {
+.qiraat-original > a {
   font-size: .94rem;
   color: var(--bs-link-color);
 }
-.qiraat-original summary, .qiraat-excerpt summary {
+.qiraat-original summary {
   font-size: 1rem;
   font-weight: 600;
 }

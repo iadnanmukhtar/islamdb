@@ -17,8 +17,8 @@ export function selectedTafsir() {
     sessionStorage.getItem(key) ||
     sessionStorage.getItem("quranTafsirAlias") ||
     defaultTafsir;
-  // Maʿānī moved into the dictionary. Neither can serve a Tafsir passage.
-  if (alias === "maani" || alias === "quran-dictionary") {
+  // Maʿānī and Gharib moved into the dictionary. Neither can serve a Tafsir passage.
+  if (alias === "khadiri" || alias === "maani" || alias === "quran-dictionary") {
     rememberTafsir(defaultTafsir);
     return defaultTafsir;
   }

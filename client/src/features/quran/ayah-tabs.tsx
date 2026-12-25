@@ -5,6 +5,7 @@ import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
 import { AyahQiraat, createQiraat } from "./ayah-qiraat";
 import { AyahRecitations } from "./ayah-recitations";
+import { GharibStudy } from "./gharib";
 import { AyahGrammar } from "./ayah-grammar";
 import { StudyEntries } from "./ayah-study";
 
@@ -12,6 +13,7 @@ const tabs = [
   { kind: "similar", label: "Similar ayat", icon: "intersect" },
   { kind: "phrases", label: "Mutashabihat", icon: "subtract" },
   { kind: "qiraat", label: "Qiraat", icon: "headphones" },
+  { kind: "gharib", label: "Gloss", icon: "book" },
   { kind: "grammar", label: "Grammar", icon: "diagram-3" },
   { kind: "abrogation", label: "Abrogation", icon: "book" },
 ] as const;
@@ -47,6 +49,7 @@ export function AyahTabs(p: {
     ref => load("/reader/quran/ayah-study/" + ref.replace(":", "/") + "/counts").catch(() => undefined),
   );
   const available = () => tabs.filter(({ kind }) => {
+    if (kind === "gharib") return ready() && p.verses.length === 1 && Number(counts()?.gharib) > 0;
     if (kind === "grammar" || kind === "abrogation")
       return ready() && !!p.work && p.verses.length === 1 &&
         (kind === "grammar" ? /^[1-9]\d*:[1-9]\d*$/.test(first().num) : abrogationRefs.has(first().num));
@@ -86,6 +89,9 @@ export function AyahTabs(p: {
         <div role="tabpanel" id={id} hidden={!selected()} aria-labelledby={selected() && id + selected()!.kind}>
           <Show when={selected()} keyed>{tab =>
             <Switch>
+              <Match when={tab.kind === "gharib"}>
+                <GharibStudy reference={first().num}/>
+              </Match>
               <Match when={tab.kind === "grammar"}>
                 <AyahGrammar reference={first().num}/>
               </Match>

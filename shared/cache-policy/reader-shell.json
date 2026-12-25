@@ -90,6 +90,16 @@
           "Sirah",
           "/ibnhisham",
           "madani.svg"
+        ],
+        [
+          "Sharḥ",
+          "/books?sharh",
+          "chat-left-text"
+        ],
+        [
+          "History",
+          "/books?history",
+          "clock-history"
         ]
       ]
     },
@@ -145,6 +155,11 @@
           "Settings",
           "/settings",
           "gear"
+        ],
+        [
+          "Help",
+          "/help",
+          "question-circle"
         ]
       ]
     }

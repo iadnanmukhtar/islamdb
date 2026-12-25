@@ -1,3 +1,4 @@
+import { GharibDictionary } from "./gharib";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import {
   containDialogArrowKey,
@@ -316,7 +317,7 @@ function DictionaryLinks(p: { data: DictionaryEntry }) {
   );
 }
 
-export function DictionaryModal(p: { path: string; close: () => void }) {
+export function DictionaryModal(p: { reference?: string; path: string; close: () => void }) {
   const dictionaryTitle = useDictionaryTitle();
   const [selection, select] = createSignal("");
   const entry = createDictionaryEntry(() => selection() || p.path);
@@ -352,7 +353,7 @@ export function DictionaryModal(p: { path: string; close: () => void }) {
           />
         </header>
         <div class="dictionary-modal-body">
-          <DictionaryDetail entry={entry} selectedPath={canonicalPath()} onSelect={select} modal />
+          <DictionaryDetail entry={entry} selectedPath={canonicalPath()} onSelect={select} reference={p.reference} modal />
         </div>
       </dialog>
     </Portal>
@@ -391,7 +392,7 @@ function DictionaryList(p: {
         {(item, i) => (
           <li>
             <p>
-              <InlineText block kind="dictionary" id={p.editId} field={field(i())}
+              <InlineText block kind="dictionary" id={p.editId} field={field(item.ordinal ?? i())}
                 label={`Edit ${p.inline ? "context" : "scholarly view"} ${i() + 1} for ${p.word}`}>
                 <Show when={item.phrase}>
                   <strong>{item.phrase}</strong>{" "}
@@ -530,6 +531,7 @@ function createDictionaryEntry(path: () => string) {
 function DictionaryDetail(p: {
   entry: ReturnType<typeof createDictionaryEntry>;
   modal?: boolean;
+  reference?: string;
   selectedPath?: string;
   onSelect?: (path: string) => void;
 }) {
@@ -616,6 +618,12 @@ function DictionaryDetail(p: {
                       only={only()}
                       onChange={change}
                     />
+                  </Show>
+                  <Show when={row.gharib?.length}>
+                    <section class="hadith-metadata">
+                      <div class="passage-heading"><h2>Gharib al-Quran</h2><h2 lang="ar" dir="rtl">غريب القرآن</h2></div>
+                      <GharibDictionary items={row.gharib} reference={p.reference}/>
+                    </section>
                   </Show>
                   <For each={available}>
                     {([slug, en, ar, texts, translation]) => (

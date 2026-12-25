@@ -56,6 +56,7 @@ export async function lookupWord(
     statistics: item.statistics,
     counts: item.counts,
     ...dictionaryCommentary(item),
+    gharib: item.gharib,
     ayah_count: item.counts?.ayahs ?? new Set(item.refs).size,
     occurrences: occurrences.slice(offset, next).map((o) => {
       const [surah, ayah] = o.ref.split(":");

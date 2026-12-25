@@ -29,7 +29,7 @@ for (const [path, width] of [
     await expect(page.locator(".chapter-heading-title")).toHaveText(["Introduction", "المقدمة"]);
     await expect(page.locator("article .passage-heading h2").first()).toContainText("1. al-Fātiḥah");
     await expect(page.locator("article h2").getByRole("link", { name: "Study", exact: true })).toHaveAttribute("href", "/quran/1/1");
-    await expect(page.locator("article .passage-columns")).toContainText("لماذا سميت سورة الفاتحة");
+    await expect(page.locator("article .passage-columns")).toContainText("أسماء السورة وسبب التسمية");
     await expect(page.locator('article a[href*="e-quran.com"]')).toHaveCount(0);
     await page.goBack();
     await expect(toc.locator("tr")).toHaveCount(114);
@@ -80,4 +80,22 @@ test("Study opens the surah belonging to each introduction article", async ({ pa
   await page.goto("/hisn/introduction/1");
   await expect(page.locator("article .passage-heading")).toBeVisible();
   await expect(study).toHaveCount(0);
+});
+
+test("Surah brief and thematic outline follow the current article", async ({ page }) => {
+  for (const [surah, width, values, ref] of [
+    [112, 1280, ["Makki", "4", "15", "22"], "112:1-4"],
+    [12, 390, ["Makki", "111", "1,794", "53"], "12:59-98"],
+  ] as const) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/quran/introduction/" + surah);
+    const article = page.locator("#article-" + surah);
+    const cells = article.locator(".surah-brief dd");
+    await expect(cells).toHaveText([...values]);
+    const rows = await cells.evaluateAll(items => new Set(items.map(el => el.getBoundingClientRect().top)).size);
+    expect(rows).toBe(width < 540 ? 2 : 1);
+    await expect(article.locator("h3").first()).toContainText("نبذة عن السورة");
+    await expect(article.locator('a[href*="quranpedia.net"], .notebook-subtext')).toHaveCount(0);
+    await expect(article.locator('a[href="/quran:' + ref + '"]')).toHaveCount(1);
+  }
 });

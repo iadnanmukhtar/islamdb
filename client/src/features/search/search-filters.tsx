@@ -19,7 +19,20 @@ export const broad: Filter[] = sources.map(([value, label]) => ({
   label,
   field: "b",
 }));
-export const quranSources = ["quran", "translations", "tafsir"];
+export const quranScopeFilters = broad.filter(f => f.value === "quran" || f.value === "translations");
+export const filterKeys = ["b", "tafsir", "book", "corpus", "category"];
+export function searchFilters(params: URLSearchParams, pathname: string): Filter[] {
+  const filters = filterKeys.flatMap(field =>
+    params.getAll(field).map(value => ({ field, value, label: value }))
+  );
+  return !filters.length && /^\/quran\/?$/.test(pathname) ? quranScopeFilters : filters;
+}
+
+export function isQuranScope(filters: Filter[]) {
+  return filters.length > 0 && filters.every(f =>
+    f.field === "tafsir" || (f.field === "b" && ["quran", "translations", "tafsir"].includes(f.value))
+  );
+}
 const normalize = (s: string) =>
   s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
@@ -54,7 +67,6 @@ export function SearchFilters(p: {
   setFind: (value: string) => void;
   has: (field: string, value: string) => boolean;
   toggle: (option: Filter, section?: string) => void;
-  quran?: boolean;
   error: unknown;
   retry: () => void;
 }) {
@@ -84,7 +96,6 @@ export function SearchFilters(p: {
         <For
           each={broad.filter(
             (o) =>
-              (!p.quran || quranSources.includes(o.value)) &&
               normalize(o.label).includes(normalize(p.find)),
           )}
         >
@@ -96,7 +107,7 @@ export function SearchFilters(p: {
           Retry loading books
         </button>
       </Show>
-      <For each={p.sections.filter((g) => !p.quran || g.field === "tafsir")}>
+      <For each={p.sections}>
         {(group) => {
           const options = () =>
             group.options

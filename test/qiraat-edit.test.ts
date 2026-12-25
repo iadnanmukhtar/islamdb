@@ -4,7 +4,7 @@ import { readerBodyTags, readerResponseTags } from "../shared/reader-body-tags.j
 
 process.env.ISLAMDB_MYSQL_URL = "mysql://fixture@127.0.0.1:1/islamdb_test";
 const { pool } = await import("../server/db.js");
-const { editQiraat, saveQiraat } = await import("../server/features/quran/qiraat.js");
+const { editQiraat, saveQiraat, preferredRule } = await import("../server/features/quran/qiraat.js");
 
 test("word edits use the selected position, preserve the import and reject stale drafts", async t => {
   t.mock.method(pool, "query", async () => [{}]);
@@ -60,4 +60,24 @@ test("ayah and page edits invalidate only the matching notes and ranges", () => 
     assert.deepEqual(readerBodyTags({}, ["quran-lookup", path]), expected);
     assert.deepEqual(readerResponseTags("/reader/quran" + path, {}), expected);
   }
+});
+
+test("verified word groups replace only the checked source revision", () => {
+  const entry = { word: "طسم", position: 1, sections: [
+    { label: "الحالة العامة", lines: [
+      "أبو جعفر: قرأ بالسكت على حروف الهجاء، مع ترك الإمالة.",
+      "شعبة عن عاصم وَالكسائي وَخلف العاشر: أمال الطاء، وأدغم السين في الميم.",
+      "حمزة: أمال الطاء، وأظهر السين عند الميم.",
+      "باقي الرواة: ترك إمالة الطاء، وأدغموا السين في الميم.",
+    ] },
+    { label: "عند متابعة القراءة (الوصل):", lines: ["لا خلاف بين القراء في هذا الموضع"] },
+  ] };
+  const preferred = preferredRule("26:1:1", entry);
+  assert.equal(preferred.sections.length, 1);
+  assert.deepEqual(preferred.sections[0].lines.map(line => line.split(":")[0]),
+    ["أبو جعفر", "شعبة عن عاصم وَالكسائي وَخلف العاشر", "حمزة", "باقي الرواة"]);
+  assert.match(preferred.sections[0].lines[2], /وإظهار نون/);
+  assert.equal(preferredRule("26:1:2", entry), entry);
+  entry.sections[0].lines.push("تصحيح");
+  assert.equal(preferredRule("26:1:1", entry), entry);
 });

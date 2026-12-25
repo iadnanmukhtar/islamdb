@@ -1,6 +1,5 @@
-import { qiraatAnchors } from "./qiraat-anchors.js";
-import QuranMushaf from "./services/QuranMushaf.js";
-import { additionalNotes, indexExcerpts, type Excerpt } from "./qiraat-excerpts.js";
+import { ruleKey } from "./qiraat-key.js";
+import verified from "./quranpedia-qiraat.json" with { type: "json" };
 import { vocalizeAttribution } from "./readingAttributions.js";
 import mushafBooks from "./services/QuranMushafBooks.js";
 import type { ResultSetHeader } from "mysql2/promise";
@@ -13,6 +12,17 @@ type Reading = {
   sections: { label: string; lines: string[] }[];
   markdown?: string;
 };
+
+const readingsByWord: Record<string, {key:string; lines:string[]}> = verified.rules;
+
+export function preferredRule(ref: string, entry: Reading): Reading {
+  const match = readingsByWord[ref];
+  if (!match || !entry.sections || ruleKey(entry) !== match.key) return entry;
+  return {
+    ...entry, source: "https://quranpedia.net/dumps/qiraat.json.gz",
+    sections: [{ label: entry.sections[0].label, lines: match.lines }],
+  };
+}
 
 // Store only editorial changes. Reimporting readings never overwrites a correction.
 let schema: Promise<void> | undefined;
@@ -49,7 +59,7 @@ async function rawWordNotes(surah: number, start: number, end: number) {
   if (rules.length !== end - start + 1) throw new HttpError(404, "Qira’at unavailable");
   return rules.flatMap(({ ayah, readings, edits }) =>
     (readings as Reading[]).map(entry => ({
-      ...entry, ayah,
+      ...preferredRule([surah, ayah, entry.position].join(":"), entry), ayah,
       ...(edits?.[entry.position] != null && { markdown: edits[entry.position] as string }),
     })));
 }
@@ -121,47 +131,4 @@ export async function saveQiraat(id: string, changes: unknown, uid: string) {
     if (!result.affectedRows) throw conflict;
   }
   return ref;
-}
-
-// Load whole sheets so uniqueness is checked across the page even for a
-// single-ayah request. Page edits replace the printed text before matching.
-export async function studyNotes(surah: number, start: number, end: number) {
-  const [base, first, last] = await Promise.all([
-    wordNotes(surah, start, end), QuranMushaf.pageForRef(surah, start),
-    QuranMushaf.pageForRef(surah, end, {last:true}),
-  ]);
-  const items: (Reading & {ayah:number; excerpts?: Excerpt[]})[] = base;
-  const pages: number[] = [];
-  if (!first || !last) return {items, pages};
-  for (let page = first; page <= last; page++) pages.push(page);
-  const [anchors, edits, {default: book}] = await Promise.all([
-    qiraatAnchors(first, last),
-    rows(`SELECT ref,markdown FROM quran_qiraat_edits WHERE word_position=0
-      AND ref IN (${pages.map(() => "?").join(",")})`, pages.map(page => "page:" + page)),
-    import("./qiraat-notes.json", {with:{type:"json"}}),
-  ]);
-  const byPosition = new Map(items.map(item => [item.ayah + ":" + item.position, item]));
-  for (const page of pages) {
-    const words = anchors.get(page) ?? [];
-    const markdown = edits.find(e => e.ref === "page:" + page)?.markdown;
-    const excerpts = indexExcerpts({...book.pages[page-1], markdown}, words);
-    for (const {ref,text} of words) {
-      const [chapter,ayah,position] = ref.split(":").map(Number);
-      if (chapter !== surah || ayah < start || ayah > end) continue;
-      const notes = excerpts.get(ref);
-      if (!notes) continue;
-      const id = ayah + ":" + position;
-      let item = byPosition.get(id);
-      if (!item) {
-        item = {ayah, position, word:text, sections:[]};
-        byPosition.set(id,item);
-        items.push(item);
-      }
-      const lines = item.markdown?.split("\n") ?? item.sections.flatMap(section => section.lines);
-      const extra = additionalNotes(notes, lines);
-      if (extra.length) (item.excerpts ??= []).push(...extra);
-    }
-  }
-  items.sort((a,b) => a.ayah-b.ayah || a.position-b.position);
-  return {items,pages};
 }

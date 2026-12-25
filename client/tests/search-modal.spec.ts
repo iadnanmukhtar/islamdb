@@ -89,14 +89,20 @@ for (const width of [390, 1280]) {
 
 test("Quran home searches Quran by default for suggestions and Enter", async ({ page }) => {
   await page.goto("/quran");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting", "");
   await page.getByRole("button", { name: "Search the library", exact: true }).click();
   const dialog = page.locator(".command-search-dialog");
   const input = dialog.getByRole("searchbox", { name: "Search the library" });
+  await expect(dialog.getByLabel("Search scope")).toHaveValue("quran");
+  await expect(dialog.getByText("Search within Quran")).toHaveCount(0);
   await input.fill("mercy");
-  await expect(dialog.locator(".command-search-match").first()).toHaveAttribute("href", /^\/quran:/);
+  await expect(dialog.locator('.command-search-match[href^="/quran"]').first()).toBeVisible();
   await input.press("Enter");
-  await expect(page).toHaveURL(url => url.pathname === "/quran" && url.searchParams.get("q") === "mercy");
-  await expect(page.locator("article a").first()).toHaveAttribute("href", /^\/quran:/);
+  await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("q") === "mercy");
+  expect(new URL(page.url()).searchParams.getAll("b")).toEqual(["quran", "translations"]);
+  await expect(page.locator('.search-result a[href^="/quran"]').first()).toBeVisible();
+  await page.getByText("Clear all", { exact: true }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get("q") === "mercy" && !url.searchParams.has("b"));
 });
 
 test("bilingual ayah suggestions use each language's font and direction", async ({ page }) => {
@@ -203,13 +209,12 @@ test("the displayed work supplies the search shortcut before filters load", asyn
   await page.route("**/api/v1/search/filters", route => route.fulfill({ json: [] }));
   for (const [path, name, field, alias] of [
     ["/bukhari/1/1", "Bukhari", "b", "bukhari"],
-    ["/quran", "Quran", "b", "quran"],
     ["/quran/en-pickthall/2/1", "Pickthall", "tafsir", "en-pickthall"],
     ["/quran/tafsir/mokhtasar/quran:2:143", "Mokhtasar", "tafsir", "mokhtasar"],
     ["/sharh/mukhtalif-ibnqutaybah/bukhari:182", "Taʾwīl Mukhtalif al-Ḥadīth", "b", "mukhtalif-ibnqutaybah"],
   ]) {
     await page.goto(path);
-    if (path !== "/quran") await expect(page.locator('[data-search-book="' + alias + '"]')).toBeVisible();
+    await expect(page.locator('[data-search-book="' + alias + '"]')).toBeVisible();
     await page.getByRole("button", { name: "Search the library", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Search the library" });
     await expect(dialog.getByLabel("Search scope")).toHaveValue(path.startsWith("/quran") ? "quran" : "all");
@@ -394,4 +399,16 @@ test("catalog suggestions stay selected as unique indexed destinations arrive", 
   await oldFinished;
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toHaveAttribute("href", "/newer");
+});
+
+test("Quran home legacy links allow all library filters", async ({page}) => {
+  await page.setViewportSize({width:1280, height:850});
+  await page.goto("/quran?q=mercy");
+  const filters = page.locator("#search-results-filters");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting", "");
+  for (const name of ["Quran", "Translation"])
+    await expect(filters.getByRole("checkbox", {name, exact:true})).toBeChecked();
+  await expect(filters.getByRole("checkbox", {name:"Hadith", exact:true})).toBeEnabled();
+  await page.getByText("Clear all", {exact:true}).click();
+  await expect(page).toHaveURL(/\/\?q=mercy$/);
 });

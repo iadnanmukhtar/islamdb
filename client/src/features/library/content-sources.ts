@@ -81,7 +81,8 @@ export const contributors = {
     name: "QuranEnc", url: "https://quranenc.com/",
     contributions: [
       ...editions("English translation", quranEnc, { 100351: "english_saheeh", 100352: "english_rwwad", 100353: "english_hilali_khan" }),
-      ...editions("Arabic text", quranEnc, { 100354: "arabic_nafahat", 100355: "arabic_yaseer", 100356: "arabic_seraj" }),
+      ...editions("Arabic text", quranEnc, { 100354: "arabic_nafahat", 100355: "arabic_yaseer" }),
+      { book: "quran-dictionary", material: "Gharib al-Quran · al-Khudayri", url: quranEnc + "arabic_seraj" },
     ],
   },
   qul: { name: "Quranic Universal Library (QUL)", url: "https://qul.tarteel.ai/" },
@@ -121,7 +122,10 @@ export const contributors = {
     ...quranCorpus,
     contributions: works("Word meanings and grammar", "quran-dictionary"),
   },
-  quranpedia: { name: "Quranpedia", url: "https://quranpedia.net/" },
+  quranpedia: {
+    name: "Quranpedia", url: "https://quranpedia.net/",
+    contributions: [{ book: "quran-dictionary", material: "Gharib al-Quran", url: "https://quranpedia.net/dumps" }],
+  },
   surahQuran: {
     name: "SurahQuran", url: "https://surahquran.com/",
     contributions: works("Arabic definitions", "quran-dictionary"),

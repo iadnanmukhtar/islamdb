@@ -16,6 +16,11 @@ export function bookRedirectHref(target: string, incoming: URLSearchParams, hash
 // Resolve old reader URLs before choosing the host for the destination.
 export function readerAlias(pathname: string, search: string) {
   const path = pathname.replace(/\/+$/, "");
+  const retired = /^\/(?:quran\/)?tafsir\/khadiri(?:\/(?:quran:)?(\d+)(?:[:/](\d+))?)?$/.exec(path);
+  if (retired) {
+    const target = retired[2] && quranStudyPath(retired[1] + ":" + retired[2]);
+    return { path: (target || (retired[1] ? "/quran/" + retired[1] : "/quran/dictionary")) + search, status: 301 };
+  }
   const passage = /^\/(?:quran\/)?([1-9]\d{0,2})(?::|%3[Aa])([1-9]\d{0,2})(?:-([1-9]\d{0,2}))?$/.exec(path);
   if (passage) {
     const [, surah, start, end] = passage;

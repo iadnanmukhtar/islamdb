@@ -7,7 +7,7 @@ import { Icon } from "../shared/icon";
 export { Icon } from "../shared/icon";
 import { CommunityNav } from "../features/community/community-nav";
 import { QuranAudioDock, useQuranAudio } from "../features/quran/quran-study-audio";
-import { promptGoogleSignIn } from "../features/account/google-sign-in";
+import { AppsLauncher } from "./apps-launcher";
 import { GoogleHeader } from "../features/account/google-header";
 import { createSunnahReminder } from "../features/hadith/sunnah-reminder";
 import { SearchModal } from "../features/search/search-modal";
@@ -25,7 +25,7 @@ import {
   onCleanup,
 } from "solid-js";
 import { useBeforeLeave, useIsRouting, useLocation, useNavigate } from "@solidjs/router";
-import { auth, json } from "../shared/data";
+import { json } from "../shared/data";
 import { QuranReadingModeBar, useQuranModeHref } from "../features/quran/quran-reading-mode-bar";
 import { chooseScript } from "../features/settings/reader-settings";
 
@@ -58,8 +58,6 @@ export function Shell() {
   });
   let openSearch!: (quranScope?:boolean, editResults?:boolean) => void;
   const bookCollection = () => loc.pathname === "/books" || (/^\/sharh\/[^/]+\/?$/.test(loc.pathname) && !new URLSearchParams(loc.search).has("q"));
-  let menuClose!: HTMLButtonElement;
-  const [signedIn, setSignedIn] = createSignal(false);
   function menuCurrent(url: string) {
     if (url === "/quran/dictionary") return loc.pathname === url || loc.pathname.startsWith(url + "/");
     if (url === "/settings") return ["/settings", "/quran/settings"].includes(loc.pathname);
@@ -187,8 +185,7 @@ export function Shell() {
       <header class="unlocked-header ux-masthead">
         <div class="unlocked-mast">
           <button type="button" aria-label="Open menu" aria-controls="offcanvas-topnav"
-            data-bs-toggle="offcanvas" data-bs-target="#offcanvas-topnav"
-            onClick={() => setSignedIn(!!auth())}>
+            data-bs-toggle="offcanvas" data-bs-target="#offcanvas-topnav">
             <Icon name="list" />
           </button>
           <a class="unlocked-brand" href={blogArticle() ? "/blog" : site().home}>
@@ -258,39 +255,7 @@ export function Shell() {
         </div>
       </header>
       <Show when={quran()}><QuranNavigationDrawer /></Show>
-      <nav id="offcanvas-topnav" class="offcanvas offcanvas-start" tabindex="-1" aria-labelledby="menu-title">
-        <div class="offcanvas-header">
-          <h5 id="menu-title" class="offcanvas-title fs-4">Menu</h5>
-          <button type="button" class="btn-close" ref={menuClose} aria-label="Close menu" data-bs-dismiss="offcanvas" />
-        </div>
-        <div class="offcanvas-body">
-          <For each={menu()}>{({group, items}) => (
-            <section class="ux-menu-group ux-menu-list">
-              <h2>{group}</h2>
-              <ul>
-                <Show when={group === "Personal" && !signedIn()}>
-                  <li><button type="button" class="dropdown-item" data-bs-dismiss="offcanvas" onClick={() => {
-                    menuClose.closest(".offcanvas")?.addEventListener("hidden.bs.offcanvas", promptGoogleSignIn, { once: true });
-                  }}>
-                    <i class="app-menu-icon bi bi-person" aria-hidden="true" /> Sign in with Google
-                  </button></li>
-                </Show>
-                <For each={items}>{([label, url, icon]) => (
-                <li hidden={!signedIn() && (label === "Profile" || label === "My Notebook")}>
-                  <a href={menuHref(label, url)} rel={menuMode(url) ? "external" : undefined}
-                    aria-current={menuCurrent(url) ? "page" : undefined}
-                    onClick={e => { if (!e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) menuClose.click(); }}>
-                    {icon.endsWith(".svg")
-                      ? <img class="app-menu-icon app-menu-icon-img" src={"/static/img/" + icon} alt="" />
-                      : <i class={"app-menu-icon bi bi-" + icon} aria-hidden="true" />}
-                    {label}
-                  </a>
-                </li>
-              )}</For></ul>
-            </section>
-          )}</For>
-        </div>
-      </nav>
+      <AppsLauncher groups={menu()} href={menuHref} current={menuCurrent} mode={menuMode} />
       <SearchModal bind={open => {openSearch=open;}} onLabel={setSearchLabel}/>
       <sunnah.Dialog />
       <Show when={!audio.scope()} fallback={<QuranAudioDock/>}><nav class="reading-dock" aria-label="Reading controls">
