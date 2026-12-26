@@ -209,7 +209,7 @@ export function BookIntroduction(p: { data: Row }) {
     <IntroductionMenu navigation={navigation} />
     <BookPage layout="reader" {...searchBookContext(book(), quran() ? "tafsir" : "b")}
       class="book-introduction" data-tafsir-navigation={tafsir()?.navigationSlug}>
-      <PageMetadata {...introductionMetadata(book(), base())}
+      <PageMetadata coverBook={book()} {...introductionMetadata(book(), base())}
         title={[article() && number(article().h2) + ". " + (title(article()) || "Introduction"), book().name_en, "Introduction"].filter(Boolean).join(" | ")}
         previous={navigation.pagination().previous} next={navigation.pagination().next} />
       <section class="col-lg" ref={content}>

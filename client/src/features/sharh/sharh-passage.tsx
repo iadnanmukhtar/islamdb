@@ -143,7 +143,7 @@ export function SharhPassage(p: {data: Row; url: string}) {
     <Suspense><Show when={selected()}><BookHeadingMenu navRef={setHeadingsBar} current={selected().title_en || selected().title || "Section"}
       activeId={Number(flat() ? chapter()?.id : selected().id)} items={items()} href={railHref} canOpen={h => !!railHref(h)}/></Show></Suspense>
     <BookPage layout="reader" {...searchBookContext(current().book, "b")} ref={main} class="sharh-layout ux-system">
-    <PageMetadata entity={{ "@type": "CreativeWork", "@id": active().url.split("?")[0] + "#commentary", name: pageTitle(),
+    <PageMetadata coverBook={current().book} entity={{ "@type": "CreativeWork", "@id": active().url.split("?")[0] + "#commentary", name: pageTitle(),
       isPartOf: bookEntity(current().book, "/sharh/" + encodeURIComponent(current().book.alias)),
       about: current().kind === "hadith" ? { "@id": "/" + current().items[0].parentBook + ":" + current().items[0].parentNumber + "#passage" } : undefined }}
       title={pageTitle()} description={title(current().book) + " — " + referenceLabel() + ": " + current().items.map((row: Row) => row.text_en || row.text).join(" ")}

@@ -449,7 +449,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
         data-reader-quran-ref={d().surah + ":" + verse()}
         data-tafsir-navigation={isLocalReverseTafsir(d().book) ? d().book.slug : undefined}
       >
-        <PageMetadata entity={{ "@type": "CreativeWork", "@id": d().canonicalHref + "#commentary", name: title(),
+        <PageMetadata coverBook={d().book} entity={{ "@type": "CreativeWork", "@id": d().canonicalHref + "#commentary", name: title(),
           isPartOf: bookEntity(d().book, workPath(d())), about: quranPassage(d().chapter, range(d())) }}
           title={title()} description={"Tafsir " + (d().book.shortName_en || d().book.name_en).replace(/^Tafsir\s+/i, "") + " — " + d().chapter.title_en + " " + range(d()) + ": " + (d().items[0]?.text_en || d().items[0]?.html_en || d().items[0]?.text || d().items[0]?.html_ar || "")}
           path={d().canonicalHref} article modified={revision()} previous={d().navigation.prev} next={d().navigation.next} />

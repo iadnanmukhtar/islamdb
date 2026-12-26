@@ -68,7 +68,7 @@ function Contents(p: {data: Row}) {
   }));
   return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} data-reader-quran-book={translation ? book.alias : undefined}
     data-tafsir-navigation={!translation && isLocalReverseTafsir(book) ? book.slug : undefined} class={translation ? "translation-contents" : "tafsir-contents"}>
-    <PageMetadata entity={bookEntity(book, base)} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
+    <PageMetadata coverBook={book} entity={bookEntity(book, base)} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
       description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
       path={base} previous={p.data.previous?.href} next={p.data.next?.href} />
     <section class="col-lg">

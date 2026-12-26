@@ -15,10 +15,17 @@ export async function latestHomeArticles() {
   return { articles: await homeArticles.latest(), articlesUnavailable: false };
 }
 
-export async function libraryShelves(quran: boolean) {
-  const books = await rows(
+export function shelfBooks() {
+  return rows(
     "SELECT id,ordinal,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0 ORDER BY ordinal,id",
   );
+}
+
+export async function libraryShelves(quran: boolean) {
+  return arrangeShelves(await shelfBooks(), quran);
+}
+
+export function arrangeShelves(books: Awaited<ReturnType<typeof shelfBooks>>, quran: boolean) {
   const groups = bookGroups;
   const select = (aliases: string[]) =>
     aliases

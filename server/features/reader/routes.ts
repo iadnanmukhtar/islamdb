@@ -176,7 +176,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     : parts.includes("introduction") ? "book-introduction-articles-v3"
     : parts[0] === "sharh" ? "sharh-introduction-navigation-v4"
     : parts[0] === "quran" && (/^\d+$/.test(parts[1]) || parts.at(-2) === "juz") ? passageResponseVersion
-    : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-order-v5" : parts.length === 2 ? "quran-book-details-v2" : "public-markdown")
+    : parts[0] === "quran" ? (parts[1] === "tafsir" ? "tafsir-book-cover-v6" : parts.length === 2 ? "quran-book-details-v2" : "public-markdown")
     : bookHeading && parts[1] !== "canonical" ? "book-heading-introductions-v4-" + canonicalTocRevision
     : parts.length === 1 && reference?.length === 1 ? "book-contents-intros-v1-" + canonicalTocRevision
     : reference?.length === 2 && reference[0] === standaloneHistoryAlias ? "history-passage-v2-" + appSettings.search.itemsPerPage

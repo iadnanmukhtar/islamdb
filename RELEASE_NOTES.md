@@ -2,8 +2,18 @@
 
 ## Unreleased
 
+### Book link previews
+
+- Shared book, introduction, chapter and passage links now show a square shelf cover with the same Arabic title as the shelf and the catalog’s short Arabic author name. Missing bylines are omitted. Changes to the shelf title, short author or book type give shared links a new image URL. Cached PNGs require revalidation. The text wraps inside a padded gold frame. Covers use the shelf’s Kitab Medium for titles and Kitab Regular for authors, with Noto Naskh Arabic for words containing unsupported letters such as پ. Verified 512×512 rendering for 122 catalog records, checked Makki’s renamed cover in Chrome, tested URL changes and matching contents and passage previews, compared the exported lettering with browser-rendered Kitab in Chrome and passed local Playwright checks for crawler metadata, PNG delivery and Quran branding.
+
+### Fada’il al-A‘mal
+
+- Added tashkīl to all 205 Arabic headings in [Fada’il al-A‘mal](/fadail) and corrected three transcription errors against printed pages 23, 76 and 83. Verified the public chapter and section lists and all 205 indexed titles, checked the rendered Arabic in Chrome, and confirmed that English headings, canonical assignments and all 884 report links were unchanged.
+
 ### Al-Adab al-Mufrad
 
+- Updated 209 Arabic reports against Shamela 9647, including the names in 530, 698 and 975, the boundaries of 309 and 506, the transmission in 704, and 50 continuations including Anas’s comment in 352. Restored the truncated ending in 377. The three disputed names follow the EPUB, which abbreviates their chains. English still reflects the earlier edition. Verified all 1,326 records after commit, including unchanged English and notes and refreshed database search fields for each update.
+- Reviewed 426 additional reports against the supplied Shamela 9647 EPUB and updated 175 Arabic records, ignoring honorific differences. Moved the dialogue in [513](/adab:513) out of the chain and removed a stray letter in [780](/adab:780). Literal EPUB readings in [910](/adab:910), [934](/adab:934) and [991](/adab:991) differ from the earlier text. Verified all 1,326 records after commit, including unchanged English and notes, and checked the database search fields for every update.
 - Physical books support the same collapsible Note / ملاحظة as virtual books. Apply `server/sql/hadith-editorial-notes.sql` before running the updated reader or search indexer. [Al-Adab al-Mufrad](/adab) retains its Sunnah.com import credit and adds Shamela 9647 for 225 Arabic notes on 178 reports and wording changes in 133 reports. Nine heading notes appear on the first report under their heading.
 - Checked all 1,326 saved records for unchanged chains, English and original footnotes. Verified the Arabic search field for each change and checked [report 6](/adab:6), the collapsed and expanded note on [report 25](/adab:25), and the [first chapter](/adab/1) in local Chrome. The English of report 6 still reflects the earlier reading.
 

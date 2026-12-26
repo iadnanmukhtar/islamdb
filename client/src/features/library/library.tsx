@@ -1,3 +1,4 @@
+import { volumeIcons } from "../../../../shared/volume-icons";
 import { restrictedTranslation } from "../../../../shared/quran-translation";
 import { onTranslationSession, signedInUser } from "../account/google-sign-in";
 import { useReadingCatalog } from "../quran/reading-catalog";
@@ -49,7 +50,6 @@ async function jsonGet(path: string) {
   }
   return json(path);
 }
-const volumeIcons: Record<string, string> = { sharh: "book", mushaf: "book", trans: "translate", tafsir: "tafsir", dictionary: "journal-bookmark", hadith: "book", history: "clock-history", sirah: "clock-history" };
 function catalogRailName(book: Row): string {
   return book.railName || book.shortName_en || book.name_en || book.shortName || book.name || book.alias || "";
 }

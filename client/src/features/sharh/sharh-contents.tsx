@@ -90,7 +90,7 @@ export function SharhContents() {
       <p role="alert">Unable to load Sharḥ contents.</p>
       <button onClick={() => refetch()}>Retry</button>
     </section>}</Show>}>{d => <BookPage layout="contents" {...searchBookContext(d().book, "b")} class="sharh-contents">
-    <PageMetadata entity={bookEntity(d().book, "/sharh/" + encodeURIComponent(d().book.alias))} title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
+    <PageMetadata coverBook={d().book} entity={bookEntity(d().book, "/sharh/" + encodeURIComponent(d().book.alias))} title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
       path={"/sharh/" + encodeURIComponent(d().book.alias) + (params.book && d().source ? "?book=" + encodeURIComponent(d().source.alias) : "")} />
     <section class="col-lg">
       <BookContentsHeading book={d().book} title={label(d().book)} arabic={d().book.shortName || d().book.name} />

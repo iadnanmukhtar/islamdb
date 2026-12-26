@@ -11,6 +11,7 @@ import { exportableBook } from "./bookExportData.js";
 import { HttpError, pageOf, required, rows } from "../../db.js";
 import { initialize } from "../study/studyGateway.js";
 import { bookCatalog } from "./bookCatalog.js";
+import { bookCover } from "./bookCover.js";
 import { bookReminder, libraryShelves, latestHomeArticles, randomReading } from "./libraryHome.js";
 
 import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
@@ -31,6 +32,11 @@ libraryRoutes.get("/books/:alias/canonical-toc/headings", async (req, res) =>
   sendCachedReader(res, ["canonical-headings", req.params.alias], () => canonicalHeadings(req.params.alias), canonicalTocRevision));
 libraryRoutes.get("/books/:alias/canonical-toc", async (req, res) =>
   sendCachedReader(res, ["canonical-entries", req.params.alias], () => canonicalEntries(req.params.alias), canonicalTocRevision));
+
+libraryRoutes.get("/books/:alias/cover.png", async (req, res) => {
+  const png = await bookCover(req.params.alias);
+  res.type("png").set("Cache-Control", "public, no-cache").send(png);
+});
 
 libraryRoutes.get("/books/:alias/formats", async (req, res) => {
   required((await rows(`SELECT id FROM books WHERE alias=? AND ${exportableBook} LIMIT 1`, [req.params.alias]))[0]);

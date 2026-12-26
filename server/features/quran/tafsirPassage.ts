@@ -161,6 +161,7 @@ async function loadPassage(work: NonNullable<Awaited<ReturnType<typeof tafsirMod
     book: {
       id,
       alias: work.alias,
+      authorShortName: work.authorShortName,
       slug,
       source: work.source,
       type,

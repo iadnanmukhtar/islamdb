@@ -55,7 +55,7 @@ export function HadithDetail(p: { data: Row }) {
   const sectionTitle = () => sections().find(([id]) => id === active())?.[1] || (active() === "comments" ? "Reflection" : "Hadith");
   return (
     <>
-      <PageMetadata entity={{ "@type": "CreativeWork", "@id": "/" + b().alias + ":" + encodeURIComponent(number()) + "#passage",
+      <PageMetadata coverBook={b()} entity={{ "@type": "CreativeWork", "@id": "/" + b().alias + ":" + encodeURIComponent(number()) + "#passage",
         name: reference(), identifier: b().alias + ":" + number(), isPartOf: hadithContext(b(), d().context || []) }}
         title={[b().name_en + " " + number(), d().item.title_en || d().context?.at(-1)?.title_en].filter(Boolean).join(" — ")}
         description={reference() + ": " + (d().item.body_en || d().item.body || "")}
@@ -529,7 +529,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   });
   return (
     <>
-      <PageMetadata {...metadata()} path={canonicalSection()} previous={pagination().previous} next={pagination().next} modified={revision()} />
+      <PageMetadata coverBook={active().book} {...metadata()} path={canonicalSection()} previous={pagination().previous} next={pagination().next} modified={revision()} />
       <Show when={!introduction()} fallback={<IntroductionMenu navigation={introNavigation} />}>
         <BookHeadingMenu current={headingTitle(selectedHeading())} activeId={activeId()} items={menuHeadings()}
           href={railUrl} canOpen={p.initial.contentsHref ? () => true : undefined} loading={sections.loading || chapters.loading} tools={<BookPrint book={p.initial.book} page={active()}/>} />

@@ -1,0 +1,1 @@
+export const volumeIcons: Record<string, string> = { sharh: "book", mushaf: "book", trans: "translate", tafsir: "tafsir", dictionary: "journal-bookmark", hadith: "book", history: "clock-history", sirah: "clock-history" };

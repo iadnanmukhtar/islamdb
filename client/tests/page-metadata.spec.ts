@@ -230,10 +230,11 @@ test("Quran branding follows direct requests, client navigation and Back", async
         website: JSON.parse(html.querySelector('script[type="application/ld+json"]')?.textContent || "{}")["@graph"]?.[0],
       };
     }, await response.text());
+    const preview = path.includes("/tafsir/") ? "/api/v1/books/mokhtasar/cover.png" : "/pwa/quran-512.png";
     expect(doc).toMatchObject({
       logo: "/static/img/quran-logo2.svg", footer: "/static/img/quran-logo2.svg", icon: "/static/img/quran-logo2.svg",
       touch: "/static/img/quran-apple-touch-icon.png", manifest: "/quran.webmanifest", site: "Quran Unlocked",
-      social: expect.stringMatching(/\/pwa\/quran-512\.png$/), twitter: expect.stringMatching(/\/pwa\/quran-512\.png$/),
+      social: expect.stringContaining(preview), twitter: expect.stringContaining(preview),
     });
     if (!path.includes("?memorize")) expect(doc.website).toMatchObject({name: "Quran Unlocked", url: expect.stringMatching(/\/quran$/)});
   }
@@ -326,4 +327,28 @@ test("search state does not expose an internal search URL", async ({ request }) 
     expect(html).toContain("Search is temporarily unavailable");
     expect(html).not.toContain('"/search?q=');
   }
+});
+
+test("book links expose shelf covers before hydration", async ({ request, baseURL }) => {
+  const covers = new Map<string, string>();
+  for (const [path, alias] of [["/quran/tafsir/makki", "makki"], ["/quran/tafsir/makki/quran:2:143", "makki"],
+    ["/bukhari", "bukhari"], ["/bukhari:7174", "bukhari"],
+    ["/bukhari/10/29", "bukhari"], ["/quran/tafsir/mokhtasar/quran:2:143", "mokhtasar"]]) {
+    const html = await (await request.get(path)).text();
+    const image = html.match(/<meta[^>]+property="og:image"[^>]*content="([^"]+)"/)?.[1] || "";
+    expect(image.split("?")[0]).toBe(baseURL + "/api/v1/books/" + alias + "/cover.png");
+    expect(new URL(image).searchParams.get("v")).toMatch(/^[a-z0-9]+$/);
+    expect(image).toBe(covers.get(alias) ?? image);
+    covers.set(alias, image);
+    for (const tag of ["og:image", "twitter:image"]) {
+      const meta = html.match(new RegExp('<meta[^>]+(?:property|name)="' + tag + '"[^>]*>'))?.[0];
+      expect(meta, path).toContain('content="' + image + '"');
+    }
+    const response = await request.get(image);
+    expect(response.headers()["content-type"]).toContain("image/png");
+    expect(response.headers()["cache-control"]).toContain("no-cache");
+    const png = await response.body();
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([512, 512]);
+  }
+  expect((await request.get("/api/v1/books/no-such-book/cover.png")).status()).toBe(404);
 });

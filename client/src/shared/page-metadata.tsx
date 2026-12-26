@@ -1,3 +1,4 @@
+import { bookCoverPath, type CoverBook } from "../../../shared/book-cover";
 import { installTextColor } from "../../../shared/markdown-color.js";
 import { BelowContentAd } from "./below-content-ad";
 import { isQuranPath, siteBrand } from "./site-brand";
@@ -48,7 +49,7 @@ function StructuredData(p: { json: string }) {
 }
 
 export function PageMetadata(p: {
-  title: string; description: string; path?: string; image?: string; imageAlt?: string; largeImage?: boolean;
+  title: string; description: string; path?: string; image?: string; imageAlt?: string; coverBook?: CoverBook; largeImage?: boolean;
   robots?: string; article?: boolean; modified?: string; published?: string;
   previous?: string; next?: string; entity?: Entity; pageType?: string;
 }) {
@@ -59,7 +60,7 @@ export function PageMetadata(p: {
   const site = () => siteBrand(loc.pathname);
   const brand = () => /^\/blog(?:\/|$)/.test(loc.pathname) ? "Pearls of the Deep" : site().name;
   const image = () => {
-    const fallback = site().image;
+    const fallback = bookCoverPath(p.coverBook) || site().image;
     try {
       const url = new URL(p.image || fallback, origin);
       if (["https:", "http:"].includes(url.protocol)) return url.href;
@@ -88,7 +89,7 @@ export function PageMetadata(p: {
     <Meta property="og:description" content={description()} />
     <Meta property="og:type" content={p.article ? "article" : "website"} />
     <Meta property="og:image" content={image()} />
-    <Meta property="og:image:alt" content={p.imageAlt || brand()} />
+    <Meta property="og:image:alt" content={p.imageAlt || (p.coverBook?.alias ? p.title : brand())} />
     <Show when={!p.image}>
       <Meta property="og:image:type" content="image/png" />
       <Meta property="og:image:width" content="512" />
@@ -100,7 +101,7 @@ export function PageMetadata(p: {
     <Show when={p.article && p.published}><Meta property="article:published_time" content={p.published!} /></Show>
     <Meta name="twitter:card" content={p.largeImage ? "summary_large_image" : "summary"} />
     <Meta name="twitter:image" content={image()} />
-    <Meta name="twitter:image:alt" content={p.imageAlt || brand()} />
+    <Meta name="twitter:image:alt" content={p.imageAlt || (p.coverBook?.alias ? p.title : brand())} />
     <Meta name="twitter:title" content={p.title} />
     <Meta name="twitter:description" content={description()} />
   </>;

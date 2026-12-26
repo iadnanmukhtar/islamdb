@@ -496,7 +496,7 @@ export function Reader() {
                 }}
               >
                 <Show when={result()?.status === 200 && !data().canonicalHref}>
-                  <PageMetadata entity={mainEntity()} title={title()} description={[name(book()), name(data().heading), rows()[0]?.text_en || rows()[0]?.body_en].filter(Boolean).join(" — ") || title()} />
+                  <PageMetadata coverBook={book()} entity={mainEntity()} title={title()} description={[name(book()), name(data().heading), rows()[0]?.text_en || rows()[0]?.body_en].filter(Boolean).join(" — ") || title()} />
                 </Show>
                 <BookHeadingRail class="reader-rail col-lg-3 order-lg-2" label="Reader contents" title={
                     study()
