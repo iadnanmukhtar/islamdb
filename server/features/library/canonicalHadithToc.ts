@@ -8,6 +8,7 @@ import { canonicalTopics, canonicalSources, ancestors, projection } from "./cano
 export { canonicalTopics, canonicalSources };
 import { HttpError, list, rows, type Page } from "../../db.js";
 import { editionNote } from "../search/sources.js";
+import { cachedReader } from "../../http/readerCache.js";
 import { book } from "./books.js";
 
 export async function canonicalHeadings(alias: string) {
@@ -26,6 +27,7 @@ const supported = (owner: Awaited<ReturnType<typeof book>>) =>
   owner.type === "hadith" && (owner.virtual || canonicalSources.includes(owner.alias));
 
 type SourceBook = Awaited<ReturnType<typeof book>>;
+export const canonicalOutlineKey = (alias: string) => ["canonical-outline", alias];
 export async function canonicalOutline(alias: string) {
   return sourceOutline(await book(alias));
 }
@@ -114,7 +116,8 @@ export function selectCanonicalHeadings(headings: Awaited<ReturnType<typeof cano
 }
 async function readerHeadings(owner: SourceBook) {
   const {alias} = owner;
-  const {topics} = await sourceOutline(owner);
+  // Share the full outline with the outline endpoint across pages and menu levels.
+  const {topics} = await cachedReader(canonicalOutlineKey(alias), () => sourceOutline(owner), canonicalTocRevision);
   return topics.map(t => {
     const coordinates = t.code.split(".").map(Number);
     const href = "/" + encodeURIComponent(alias) + "/canonical/" + t.id;

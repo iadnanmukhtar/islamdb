@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Hadith Index performance
+
+- Canonical reading pages and contents menus now reuse the full outline for each book, avoiding repeated counts across the Hadith Index. Verified with a local cache and production reads. Three concurrent requests returned the same 405 headings with one count query, and a warm request took 2 ms without recounting. TypeScript and all 16 Hadith Index and reader cache tests passed.
+
 ### Book link previews
 
 - Shared book, introduction, chapter and passage links now show a square shelf cover with the same Arabic title as the shelf and the catalog’s short Arabic author name. Missing bylines are omitted. Changes to the shelf title, short author or book type give shared links a new image URL. Cached PNGs require revalidation. The text wraps inside a padded gold frame. Covers use the shelf’s Kitab Medium for titles and Kitab Regular for authors, with Noto Naskh Arabic for words containing unsupported letters such as پ. Verified 512×512 rendering for 122 catalog records, checked Makki’s renamed cover in Chrome, tested URL changes and matching contents and passage previews, compared the exported lettering with browser-rendered Kitab in Chrome and passed local Playwright checks for crawler metadata, PNG delivery and Quran branding.

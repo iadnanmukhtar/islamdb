@@ -14,7 +14,7 @@ import { bookCatalog } from "./bookCatalog.js";
 import { bookCover } from "./bookCover.js";
 import { bookReminder, libraryShelves, latestHomeArticles, randomReading } from "./libraryHome.js";
 
-import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
+import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutlineKey, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
 
 export const libraryRoutes = Router();
 const translationShelfRevision = "default-translation-v2";
@@ -25,7 +25,7 @@ libraryRoutes.get("/books/:alias/canonical-toc/reader-outline{/:chapter}", async
   await sendCachedReader(res, ["canonical-reader-outline", alias, chapter], async () => ({items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}), canonicalTocRevision);
 });
 libraryRoutes.get("/books/:alias/canonical-toc/outline", async (req, res) =>
-  sendCachedReader(res, ["canonical-outline", req.params.alias], () => canonicalOutline(req.params.alias), canonicalTocRevision));
+  sendCachedReader(res, canonicalOutlineKey(req.params.alias), () => canonicalOutline(req.params.alias), canonicalTocRevision));
 libraryRoutes.get("/books/:alias/canonical-toc/topic/:topic", async (req, res) =>
   sendCachedReader(res, ["canonical-topic", req.params.alias, req.params.topic, pageOf(req.query)], () => canonicalChapter(req.params.alias,req.params.topic,pageOf(req.query)), canonicalTocRevision));
 libraryRoutes.get("/books/:alias/canonical-toc/headings", async (req, res) =>
