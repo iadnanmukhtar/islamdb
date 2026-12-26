@@ -11,7 +11,7 @@ import { attachOriginalSections, decorateHadiths, headingPath } from "./hadithNa
 import { canonicalVirtualReport, reportSuffix } from "./virtualReport.js";
 import { sharhJoin } from "../search/sources.js";
 import { book } from "../library/books.js";
-import { sourceBookFields, textFields } from "../reader/fields.js";
+import { editorialFields, editorialJoin, sourceBookFields, textFields } from "../reader/fields.js";
 
 export function relatedHadiths(item: { id: number; part?: string }) {
   return rows(
@@ -42,7 +42,7 @@ async function findReport(owner: Awaited<ReturnType<typeof book>>, num: string) 
   const select = owner.virtual
     ? `SELECT ${textFields},h.books,h.remark,${sourceBookFields},v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
        JOIN hadiths h ON h.id=v.hadithId JOIN books source ON source.id=h.bookId WHERE v.bookId=?`
-    : `SELECT ${textFields},h.books,h.remark,h.num displayNumber FROM hadiths h WHERE h.bookId=?`;
+    : `SELECT ${textFields},h.books,h.remark,h.num displayNumber,${editorialFields} FROM hadiths h ${editorialJoin} WHERE h.bookId=?`;
   const order = owner.virtual ? "v.ordinal,v.id" : "h.ordinal,h.id";
   let [match] = await rows(
     `${select} AND ${numberColumn}=? ORDER BY ${order} LIMIT 1`,

@@ -184,9 +184,13 @@ export function WallEntry(p: {
         }
         fallback={excerpt(r.excerpt)}
       >
-        {(body) => kind === "comment"
-          ? <FormattedBody rendered={body()} prefix={`feed-${r.activity}-${r.id}`} />
-          : <div class="prose" classList={{ "community-article-excerpt": kind === "article" }} dir="auto" innerHTML={html(body())} />}
+        {(body) => (
+          <FormattedBody
+            rendered={body()}
+            prefix={`feed-${r.activity}-${r.id}`}
+            class={kind === "article" ? "community-article-excerpt" : undefined}
+          />
+        )}
       </Show>
       <Show when={media.slides.length && !r.title}>
         <a href={href}>Read post</a>

@@ -44,6 +44,8 @@ for (const width of [390, 1440]) {
     };
     await page.goto("/quran/tafsir/mokhtasar/quran:2:255");
     const reference = await metrics(".tafsir-commentary .hadith-explanation-columns");
+    expect(parseFloat(reference[0].lineHeight)).toBeCloseTo(parseFloat(reference[0].fontSize) * (width < 768 ? 1.55 : 1.58));
+    expect(parseFloat(reference[1].lineHeight)).toBeCloseTo(parseFloat(reference[1].fontSize) * 1.58);
     const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
     for (const [path, roots] of [
       ["/quran/12/introduction", ["main .passage-columns"]],
@@ -62,6 +64,7 @@ for (const width of [390, 1440]) {
           expect(column.headings).toEqual([1.55,1.36,1.22,1.12,1.06,1]);
         }
         expect(parseFloat(ar.fontSize)).toBeCloseTo(rem * 1.3 * 1.2);
+        expect(parseFloat(ar.lineHeight)).toBeCloseTo(parseFloat(ar.fontSize) * 1.58);
       }
     }
   });

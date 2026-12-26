@@ -46,7 +46,7 @@ export const sourceSections = [
     id: "hadith", name: "Hadith", entries: [
       {
         id: "collections", title: "Collections",
-        description: `${source("hdith")} supplied Arabic collections including [Musannaf Ibn Abi Shaybah](/ibnabishaybah) and [Musannaf Abd al-Razzaq](/abdalrazzaq). Arabic editions of [Bulugh al-Maram](/bulugh), [Riyad al-Salihin](/riyad) and [Topical Musnad Ahmad](/ahmad-topical) came from ${source("shamela")}. ${source("sunnah")} supplied [Shamail](/shamail) and selected reports in Riyad al-Salihin.`,
+        description: `${source("hdith")} supplied Arabic collections including [Musannaf Ibn Abi Shaybah](/ibnabishaybah) and [Musannaf Abd al-Razzaq](/abdalrazzaq). Arabic editions of [Bulugh al-Maram](/bulugh), [Riyad al-Salihin](/riyad) and [Topical Musnad Ahmad](/ahmad-topical) came from ${source("shamela")}. ${source("turath")} supplied the Arabic text and scanned edition of [Fada’il al-A‘mal](/fadail). ${source("sunnah")} supplied [Shamail](/shamail) and selected reports in Riyad al-Salihin.`,
       },
       {
         id: "headings", title: "Chapter headings and hadith titles",

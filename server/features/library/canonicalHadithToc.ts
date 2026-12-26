@@ -1,7 +1,7 @@
 import { attachHadithExplanations } from "../sharh/readerExplanations.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { indexCounts, indexOccurrences } from "./hadithIndex.js";
-import { textFields, sourceBookFields } from "../reader/fields.js";
+import { editorialFields, editorialJoin, textFields, sourceBookFields } from "../reader/fields.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import { attachOriginalSections, decorateHadiths } from "../hadith/hadithNavigation.js";
 import { canonicalTopics, canonicalSources, ancestors, projection } from "./canonicalHadithLocation.js";
@@ -58,7 +58,7 @@ async function topicEntries(owner: SourceBook, topic: string, page: Page) {
     const occurrences = await indexOccurrences(ids, page);
     if (!occurrences.length) throw new HttpError(page.offset ? 416 : 404, "No entries at this heading");
     const visible = occurrences.slice(0, page.size);
-    const data = await rows(`SELECT ${textFields},h.books,h.remark FROM hadiths h
+    const data = await rows(`SELECT ${textFields},h.books,h.remark,${editorialFields} FROM hadiths h ${editorialJoin}
       WHERE h.id IN (${visible.map(() => "?").join(",")})`, visible.map(row => row.entryId));
     const records = new Map(data.map(row => [row.id, row]));
     const items = visible.map(({bookId, alias, name, name_en, shortName, shortName_en, entryId, topic}) => {
@@ -74,8 +74,8 @@ async function topicEntries(owner: SourceBook, topic: string, page: Page) {
   }
   const p = projection(!!owner.virtual);
   const result = await list(`SELECT ${textFields},h.books,h.remark,${p.topic} canonicalTopic
-    ${owner.virtual ? ",v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en," + sourceBookFields : ""}
-    FROM ${p.from} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : ""}
+    ${owner.virtual ? ",v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en," + sourceBookFields : "," + editorialFields}
+    FROM ${p.from} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : editorialJoin}
     JOIN hadith_canonical_topics ct ON ct.id=${p.topic}
     WHERE ${p.entry}.bookId=? AND ct.id IN (${ids.map(() => "?").join(",")})
     ORDER BY ct.ordinal,${p.order}`, [owner.id,...ids],page);

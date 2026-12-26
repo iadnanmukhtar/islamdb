@@ -86,10 +86,15 @@ export const contributors = {
     ],
   },
   qul: { name: "Quranic Universal Library (QUL)", url: "https://qul.tarteel.ai/" },
+  turath: {
+    name: "Turath", url: "https://app.turath.io/book/4425",
+    contributions: works("Arabic text and print scan", 100462),
+  },
   shamela: {
     name: "Shamela", url: "https://shamela.ws/",
     contributions: [
       ...editions("Arabic edition", shamela, { 12: 1733, 100435: 31307, 100436: 96495, 100437: 124910 }),
+      ...editions("Editorial notes and selected Arabic readings", shamela, { 15: 9647 }),
       ...editions("Grading notes", shamela, { 8: 25794 }),
       ...works("Arabic edition", 11, 18, 50, 61, 100382, 100406, 100407, 100408, 100414, 100415,
         100419, 100420, 100421, 100422, 100423, 100430, 100431, 100432, 100433, 100438, 100439),
@@ -98,6 +103,7 @@ export const contributors = {
   sunnah: {
     name: "Sunnah.com", url: "https://sunnah.com/",
     contributions: [
+      ...editions("Original import", "https://sunnah.com/", { 15: "adab" }),
       ...editions("Collection", "https://sunnah.com/", { 32: "shamail" }),
       ...editions("Selected reports", "https://sunnah.com/", { 61: "riyadussalihin" }),
       ...editions("Chapter headings", "https://sunnah.com/", {

@@ -14,3 +14,7 @@ export const verseStamp = `SHA2(JSON_ARRAY(${verseFields}),256)`;
 export function readerProjection(fields: string, quranOnly = false) {
   return fields.split(",").map(column => (quranOnly ? `IF(b.type='quran',${column},NULL)` : column) + " AS reader_" + column.split(".")[1]).join(",");
 }
+
+// Physical editions own their annotations independently of virtual collections.
+export const editorialFields = "editorial.note,editorial.note_en";
+export const editorialJoin = "LEFT JOIN hadith_editorial_notes editorial ON editorial.hadith_id=h.id";

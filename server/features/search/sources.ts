@@ -68,7 +68,8 @@ const editionNoteText = `JSON_UNQUOTE(JSON_EXTRACT(${editionNote},'$.note'))`;
 const reportText = "h.chain,h.body,h.chain_en,h.body_en";
 const visibleRecord = "b.hidden=0 AND b.type IN ('quran','hadith','sirah')";
 export const reportBody = `CONCAT_WS('\n',${reportText})`;
-export const reportNotes = `IF(b.type='hadith' AND b.hidden=0,CONCAT_WS('\n',h.footnote,h.footnote_en),'')`;
+export const reportNotes = `IF(b.type='hadith' AND b.hidden=0,CONCAT_WS('\n',h.footnote,h.footnote_en,
+  (SELECT CONCAT_WS('\n',n.note,n.note_en) FROM hadith_editorial_notes n WHERE n.hadith_id=h.id)),'')`;
 const reportOriginal = `CONCAT_WS('\n',${reportText},IF(b.hidden=0,h.footnote,NULL),IF(b.hidden=0,h.footnote_en,NULL))`;
 export const reportTitle = "CONCAT_WS(' ',h.title,h.title_en,IF(b.hidden=0,b.shortName_en,NULL),IF(b.hidden=0,h.num,NULL))";
 

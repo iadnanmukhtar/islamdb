@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS hadith_editorial_notes (
+  hadith_id INT NOT NULL PRIMARY KEY,
+  note MEDIUMTEXT,
+  note_en MEDIUMTEXT,
+  source_url VARCHAR(512) NOT NULL,
+  FOREIGN KEY (hadith_id) REFERENCES hadiths(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

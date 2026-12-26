@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Al-Adab al-Mufrad
+
+- Physical books support the same collapsible Note / ملاحظة as virtual books. Apply `server/sql/hadith-editorial-notes.sql` before running the updated reader or search indexer. [Al-Adab al-Mufrad](/adab) retains its Sunnah.com import credit and adds Shamela 9647 for 225 Arabic notes on 178 reports and wording changes in 133 reports. Nine heading notes appear on the first report under their heading.
+- Checked all 1,326 saved records for unchanged chains, English and original footnotes. Verified the Arabic search field for each change and checked [report 6](/adab:6), the collapsed and expanded note on [report 25](/adab:25), and the [first chapter](/adab/1) in local Chrome. The English of report 6 still reflects the earlier reading.
+
+### Community feed formatting
+
+- Formatted posts and article excerpts now use the same Markdown renderer as the detail page. Links keep their color and underline, and feed controls no longer override heading or small-text styles. Arabic text uses the same font as the full post.
+- Compared the Quran announcement in the feed and on its detail page in Chrome at 390px and 1440px. Added profile feed checks for link contrast, underlining and nested bold text.
+
+### Book descriptions
+
+- Removed the automatic credit line, “Digital source under review” message and “All credits” link from catalog dialogs and reader details. Kept the existing spacing and the footer link to [Sources and credits](/credits). Visually checked Fadail in both views and verified the Turath link on Credits. All six Chrome credits tests passed, including navigation at 390px and 1240px.
+
+### Fada’il al-A‘mal
+
+- Added Fada’il al-A‘mal to Beginner Books and renamed Personal Development to Tazkiyah, keeping the existing filter ID. Verified all three memberships, including Compilations, in the public catalog and checked the homepage shelves and search filters.
+- Included Fada’il al-A‘mal in Sunnah of the Day. Checked all 877 eligible bilingual references and verified that the local reminder returns both languages and the canonical topic for [Fadail 1a](/fadail:1a).
+- Added al-Maqdisi’s [Fada’il al-A‘mal](/fadail) under Compilations and credited Turath for the Arabic text and scan. Arabic notes identify 70 reports and 29 endings supplied from the printed scan with page references. Compared all 255 digital pages in Turath and Shamela, checked all 205 headings against 90 canonical topics, and verified all 884 reader entries and their indexed notes against 866 existing source reports. Checked the live catalog, canonical outline and sample entries including [report 10](/fadail:10).
+
+### Compact Arabic reading text
+
+- Surah, book and chapter introductions, Tafsir, Shurūḥ and hadith use the original hadith line height of 1.58 for Arabic body text. English retains 1.58 on desktop and 1.55 on mobile. Heading and font sizes are unchanged.
+- Verified both languages in Chrome at 390px and 1440px, including commentary dialogs and passage zoom.
+
 ### Quranpedia content in MySQL
 
 - The reader, dictionary, search and MCP now load Quranpedia material from MySQL. Gloss, Grammar, concise Iʿrab, Abrogation, surah briefs, Qiraat notes and corrections, numbering and the riwayat comparison no longer require packaged content files. Existing introductions, similar ayahs, Mutashabihat and riwayah pages retain their database tables.

@@ -1,3 +1,4 @@
+import { editorialFields, editorialJoin } from "../reader/fields.js";
 import { khattabAlias } from "../../../shared/quran-translation.js";
 import type { Connection, RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
@@ -124,7 +125,7 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
       v.note,v.note_en,${texts} FROM hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId
       WHERE v.bookId=? ORDER BY v.ordinal,v.id`;
   } else {
-    sql = `SELECT h.id,h.num,h.ordinal,h.h1,h.h2,h.h3,${texts} FROM hadiths h WHERE h.bookId=? ORDER BY h.ordinal,h.id`;
+    sql = `SELECT h.id,h.num,h.ordinal,h.h1,h.h2,h.h3,${editorialFields},${texts} FROM hadiths h ${editorialJoin} WHERE h.bookId=? ORDER BY h.ordinal,h.id`;
   }
   // mysql2 exposes the callback connection behind its promise wrapper for row streaming.
   const raw = conn.connection as unknown as Connection;

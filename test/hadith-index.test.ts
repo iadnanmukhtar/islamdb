@@ -50,7 +50,7 @@ test("the index follows new original heading mappings without borrowing virtual 
 
 test("each new source heading has one known canonical destination", () => {
   const topics = new Set(data.topics.map(topic => topic.id));
-  for (const [alias, count] of [["nasai-kubra", 4467], ["matalib", 1380], ["ahmad-topical", 2814]] as const) {
+  for (const [alias, count] of [["nasai-kubra", 4467], ["matalib", 1380], ["ahmad-topical", 2814], ["fadail", 205]] as const) {
     const groups = data.sources[alias];
     for (const id of Object.keys(groups)) assert.ok(topics.has(id), id);
     const headings = Object.values(groups).flat();

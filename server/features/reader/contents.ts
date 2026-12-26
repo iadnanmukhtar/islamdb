@@ -8,7 +8,7 @@ import { historySequence, adjacentHistoryChapter } from "../hadith/historySequen
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { authoredIntroduction, readingHeading } from "../search/sources.js";
 import { book } from "../library/books.js";
-import { headingFields, sourceBookFields, textFields } from "./fields.js";
+import { editorialFields, editorialJoin, headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
 import { passageHeading, quranHeadingOrder } from "../quran/studyOutline.js";
 import { tafsirIntroduction } from "../quran/tafsirContents.js";
@@ -185,8 +185,8 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     : where.replace(" AND t.quran_subdivision IS NULL", "") +
       (chapterOpening ? " AND t.tocId=? AND t.ordinal BETWEEN ? AND ?" : "");
   const items = await list(
-    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2${owner.virtual ? `,${sourceBookFields},t.num displayNumber,t.id virtualId,t.ref_num virtualReference,t.note,t.note_en` : ""} FROM ${table} t
-    JOIN hadiths h ON h.id=t.${owner.virtual ? "hadithId" : "id"} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : ""} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
+    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2${owner.virtual ? `,${sourceBookFields},t.num displayNumber,t.id virtualId,t.ref_num virtualReference,t.note,t.note_en` : "," + editorialFields} FROM ${table} t
+    JOIN hadiths h ON h.id=t.${owner.virtual ? "hadithId" : "id"} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : editorialJoin} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
     subsection ? [owner.id, parts[0], parts[1], subsection.start, subsection.end]
       : chapterOpening ? [...args, heading.id, current.firstOrdinal, current.lastOrdinal] : args,
     page,

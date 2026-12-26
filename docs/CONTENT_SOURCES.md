@@ -1,5 +1,11 @@
 # IslamDB content sources
 
+### Addition on 25 December 2026
+
+[Fada’il al-A‘mal](/fadail) (100462) uses [Turath 4425](https://app.turath.io/book/4425). All 255 digital pages matched [Shamela 4425](https://shamela.ws/book/4425) after normalizing the Arabic and honorifics. The Islamic University of Madinah scan (100949.pdf) supplied 70 reports and 29 endings identified in the notes. The printed edition has no report numbers. The reader follows the digital sequence and leaves 178 and 454 unused. It distinguishes parallel reports from the compiler’s own wording.
+
+### Earlier inventory
+
 Research inventory · 20 December 2026 · 159 distinct catalog entries
 
 All six reader catalogs returned 160 placements. Yusuf Ali appears in two. The 164 database rows include the shared Quran record and eight works outside these catalogs. The reader adds the dictionary and three Mushafs. All 34 sharḥ entries are in scope even though their database rows carry a hidden flag.
@@ -55,7 +61,7 @@ The links on book titles open the reader. The [credits page](../client/src/route
 | [Forty Hadith of al-Nawawi](https://hadithunlocked.com/nawawi40) | 100428 | Partial | Report links by Adnan Mukhtar (IslamDB). See the collections below. | Confirm the compilation edition independently of its commentaries and hadith links. |
 | [Jami al-Ulum wa-al-Hikam](https://hadithunlocked.com/ibnrajab50) | 57 | Partial | Report links by Adnan Mukhtar (IslamDB). See the collections below. | Confirm the compilation edition independently of its commentaries and hadith links. |
 | [Riyad al-Salihin](https://hadithunlocked.com/riyad) | 61 | Source | Arabic compilation via [Shamela](https://shamela.ws/) (EPUB). Selected missing reports checked against [Sunnah.com](https://sunnah.com/riyadussalihin). | Riyad EPUB import and repair-riyad-missing-sunnah.js. The al-Fahl EPUB used for comparison names Shamela. Verify the precise edition before naming it. |
-| [al-Adab al-Mufrad](https://hadithunlocked.com/adab) | 15 | Open | — | The early Sunnah.com-style dataset includes al-Adab. Verify whether it supplied the current book. |
+| [al-Adab al-Mufrad](https://hadithunlocked.com/adab) | 15 | Source | Original import from [Sunnah.com](https://sunnah.com/adab), confirmed by the owner. | The current English includes later revisions. Editorial notes and selected Arabic wording from [Shamela EPUB 9647](https://shamela.ws/book/9647), edited by Samir ibn Amin al-Zuhayri, Maktabat al-Ma‘arif, 1419 AH / 1998. Retained the full existing chains. Report 6 now differs from its English translation. |
 | [Shamail li-al-Tirmidhi](https://hadithunlocked.com/shamail) | 32 | Source | Collection from [Sunnah.com](https://sunnah.com/shamail). | Book URL. HDITH supplied additional records. [HDITH](https://hdith.com/encyclopedia/book/b-33) metadata for 415 records. |
 | [al-Lulu wa-al-Marjan](https://hadithunlocked.com/lulu-marjan) | 50 | Source | Arabic compilation via [Shamela](https://shamela.ws/) (EPUB). Reports linked to [Sahih al-Bukhari](https://hadithunlocked.com/bukhari). | import-lulu-marjan-epub.js. The book pairs Bukhari and Muslim, while current links resolve to Bukhari. |
 | [Mishkat al-Masabih](https://hadithunlocked.com/mishkat) | 100419 | Source | Arabic compilation via [Shamela](https://shamela.ws/) (EPUB). | EPUB import with checksum for مشكاة المصابيح.epub. |

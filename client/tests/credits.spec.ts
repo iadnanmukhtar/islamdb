@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const width of [390, 1240]) {
-  test("Credits navigation and book attribution at " + width, async ({ page }) => {
+  test("Credits navigation and book descriptions at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 840 });
     await page.goto("/books?tafsir");
     await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
@@ -16,10 +16,11 @@ for (const width of [390, 1240]) {
     else await expect(collections.getByRole("link", { name: "Tafsir", exact: true })).toBeVisible();
     await page.getByRole("button", { name: /Book details: .*Muharrar/ }).first().click();
     const dialog = page.locator(".book-catalog-dialog");
-    const credit = dialog.locator(".book-credits");
-    await expect(credit).toHaveText("Arabic text from Dorar al-Saniyyah · All credits");
-    await expect(credit.getByText("Dorar al-Saniyyah")).toHaveAttribute("href", "https://dorar.net/tafseer");
-    await credit.getByText("All credits").click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(".book-credits")).toHaveCount(0);
+    await expect(dialog).not.toContainText("All credits");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await page.locator('footer a[href="/credits"]').click();
     await expect(page).toHaveURL(/\/credits$/);
     await expect(page.getByRole("heading", { name: "Sources and credits" })).toBeVisible();
     await expect(page.locator(".credit-section h2")).toHaveText([
@@ -40,7 +41,8 @@ for (const width of [390, 1240]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator(".credit-entry").getByText("al-Tafsir al-Muharrar").click();
     await page.locator("#toc-details-toggle").click();
-    await expect(page.locator("#book-details .book-credits")).toHaveText("Arabic text from Dorar al-Saniyyah · All credits");
+    await expect(page.locator("#book-details")).toBeVisible();
+    await expect(page.locator("#book-details .book-credits")).toHaveCount(0);
   });
 }
 
@@ -94,15 +96,12 @@ test("Short final sections keep the selected topic at the bottom of the page", a
   }
 });
 
-test("Primary and supplementary material have separate credits", async ({page}) => {
-  await page.goto("/ibnkhuzaymah");
-  const source = page.locator("#book-details .book-credits");
-  await expect(source.getByText("HDITH")).toHaveAttribute("href", "https://hdith.com/encyclopedia/book/b-11");
-  await page.goto("/bukhari");
-  await expect(source).toContainText("Chapter headings from Sunnah.com");
-  await expect(source).toContainText("Hadith metadata from HDITH");
-  await page.goto("/quran/tafsir/tabari");
-  await expect(source).toContainText("Digital source under review");
-  await page.goto("/sharh/sharh-hisn");
-  await expect(source.getByText("Shamela")).toHaveAttribute("href", "https://shamela.ws/book/96495");
+test("Book details omit attribution and the missing-source fallback", async ({ page }) => {
+  for (const path of ["/fadail", "/bukhari", "/quran/tafsir/tabari", "/sharh/sharh-hisn"]) {
+    await page.goto(path);
+    const details = page.locator("#book-details");
+    await expect(details).toBeAttached();
+    await expect(details.locator(".book-credits")).toHaveCount(0);
+    await expect(details).not.toContainText(/Digital source under review|All credits/);
+  }
 });

@@ -66,12 +66,13 @@ export function HadithCard(p: {
     const sourceReference = () => (p.chapter || p.full) && r().virtualId && r().sourceAlias
       ? r().sourceAlias + ":" + r().num
       : undefined;
-    const virtualNote = () => (
-      <InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>
-        <PassageField row={r()} field={"note"+suffix} preserveLines={p.chapter}
-          prefix={p.chapter ? `virtual-${r().virtualId}-${lang}-note` : "note-" + (r().virtualId || r().id) + lang} />
-      </InlineText>
+    const noteContent = () => (
+      <PassageField row={r()} field={"note"+suffix} preserveLines={p.chapter}
+        prefix={p.chapter ? `${r().virtualId ? "virtual" : "hadith"}-${r().virtualId || r().id}-${lang}-note` : "note-" + (r().virtualId || r().id) + lang} />
     );
+    const editorialNote = () => r().virtualId
+      ? <InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>{noteContent()}</InlineText>
+      : r()["note" + suffix]?.trim() && noteContent();
     const collapsibleNote = () => (
       <details open={noteOpen()} onToggle={event => setNoteOpen(event.currentTarget.open)}>
         <summary>
@@ -80,7 +81,7 @@ export function HadithCard(p: {
             {plainMarkdownLine(r()["note" + suffix].trim().split(/\r?\n/, 1)[0])}
           </span>
         </summary>
-        {virtualNote()}
+        {editorialNote()}
       </details>
     );
     const sourceNote = () => r()["footnote" + suffix];
@@ -154,11 +155,11 @@ export function HadithCard(p: {
           </footer>
         </Show>
         <Show when={p.chapter} fallback={
-          <Show when={p.full && !p.embedded && r().virtualId && r()["note" + suffix]?.trim()} fallback={virtualNote()}>
+          <Show when={p.full && !p.embedded && r()["note" + suffix]?.trim()} fallback={editorialNote()}>
             <footer class="footnote hadith-virtual-note" lang={lang}>{collapsibleNote()}</footer>
           </Show>
         }>
-          <Show when={r().virtualId && r()["note" + suffix]?.trim()}>
+          <Show when={r()["note" + suffix]?.trim()}>
             <aside class="hadith-virtual-note" lang={lang}>{collapsibleNote()}</aside>
           </Show>
         </Show>

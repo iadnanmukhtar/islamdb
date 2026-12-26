@@ -151,7 +151,7 @@
 .passage-columns > section[lang="ar"],
 .reader-commentary .prose.arabic,
 .reader-commentary [lang="ar"] .reminder-explanation-body {
-  font: 400 var(--section-arabic)/1.8 Kitab, serif;
+  font: 400 var(--section-arabic)/1.58 Kitab, serif;
 }
 .passage-columns :is(.prose, .hadith-narrator) {
   font: inherit;

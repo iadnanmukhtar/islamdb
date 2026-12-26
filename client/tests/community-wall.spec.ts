@@ -362,13 +362,18 @@ for (const width of [390, 1440]) {
       } else if (pathname.endsWith("/feed")) {
         expect(searchParams.get("author")).toBe(handle);
         expect(searchParams.get("scope")).toBe("everyone");
-        data = { items: [{ author, id: 8, activity: "post", kind: "note", status: "published", excerpt: "Today’s reflection on gratitude.", url: "/community/p/8" }], hasMore: false };
+        data = { items: [{ author, id: 8, activity: "post", kind: "note", status: "published", feedHtml: '<p>Today’s reflection on <a href="/quran/2/152"><strong>gratitude</strong></a>.</p>', url: "/community/p/8" }], hasMore: false };
       } else data = { contributors: [] };
       await route.fulfill({ json: data });
     });
     await page.reload();
     await expect(wall.getByText("@" + handle)).toBeVisible();
     await expect(wall.locator(".community-wall-entry")).toContainText("Today’s reflection on gratitude.");
+    const body = wall.locator(".community-wall-entry .community-reading-body");
+    const link = body.getByRole("link", { name: "gratitude" });
+    await expect(link).toHaveCSS("text-decoration-line", "underline");
+    await expect(link).not.toHaveCSS("color", await body.evaluate(el => getComputedStyle(el).color));
+    await expect(link.locator("strong")).toBeVisible();
     const follow = wall.getByRole("button", { name: "Follow " + author.name, exact: true });
     const railFollow = page.locator(".community-wall-rail").getByRole("button", { name: "Follow " + author.name, exact: true });
     await expect(follow).toBeVisible();
