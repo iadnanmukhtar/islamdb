@@ -1,3 +1,4 @@
+import { historyFor } from "../features/account/reader-history";
 import { DictionaryPage } from "../features/quran/dictionary";
 import { NotFound } from "../shared/not-found";
 import { isPublicPage, readerAlias } from "../shared/book-redirect";
@@ -8,7 +9,7 @@ import { EmailUnsubscribe } from "../features/account/email-unsubscribe";
 import { EmailPreferences } from "../features/account/personal";
 import { PublicPage } from "../features/public-pages/public-pages";
 import { Navigate, useLocation } from "@solidjs/router";
-import { ErrorBoundary, Switch, Match, Show, createMemo, createResource, sharedConfig } from "solid-js";
+import { ErrorBoundary, Switch, Match, onMount, createSignal, Show, createMemo, createResource, sharedConfig } from "solid-js";
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
 import { getRequestEvent, isServer } from "solid-js/web";
 import { Meta } from "@solidjs/meta";
@@ -23,13 +24,18 @@ import { QuranTranslations } from "../features/quran/quran-translations";
 import { QuranStudyPage } from "../features/quran/quran-study";
 import { studyAddress } from "../features/quran/quran-study-data";
 import { Reader } from "../features/reader/reader";
-import { json } from "../shared/data";
+import { auth, json } from "../shared/data";
 import { PagePending } from "../shared/page-pending";
 import { FormattedBody } from "../shared/formatted-body";
-function resumeMushafPage() {
-  const cookies = isServer ? getRequestEvent()?.request.headers.get("cookie") : document.cookie;
-  const page = Number(cookies?.match(/(?:^|;\s*)quranMushafPage=(\d{1,3})(?:;|$)/)?.[1]);
-  return page >= 1 && page <= 604 ? page : 1;
+// The bearer session is available only after hydration.
+function ResumeMushaf() {
+  const loc = useLocation();
+  const [page, setPage] = createSignal<number>();
+  onMount(async () => {
+    const history = await historyFor(auth()?.uid);
+    setPage(history.page ?? 1);
+  });
+  return <Show when={page()}><Navigate href={"/quran/page/" + page() + loc.search + loc.hash} /></Show>;
 }
 
 function Shared() {
@@ -126,7 +132,7 @@ export default function Page() {
         <Match when={studyAddress(path()) && !new URLSearchParams(loc.search).has("q")}><QuranStudyPage/></Match>
         <Match when={path() === "/quran/page"}>
           <HttpHeader name="Cache-Control" value="private, no-store" />
-          <Navigate href={"/quran/page/" + resumeMushafPage() + loc.search + loc.hash} />
+          <ResumeMushaf />
         </Match>
         <Match when={["/settings", "/quran/settings"].includes(path())}>
           <Settings />

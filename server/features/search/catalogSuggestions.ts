@@ -19,7 +19,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v10";
+export const catalogResponseVersion = "catalog-references-v12-study";
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];

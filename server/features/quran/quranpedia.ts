@@ -13,8 +13,12 @@ export async function sourceRecords<T>(dataset: string, ref?: string): Promise<R
 }
 
 export async function sourceEntry<T>(dataset: string, ref: string) {
+  return required(await optionalSourceEntry<T>(dataset, ref));
+}
+
+export async function optionalSourceEntry<T>(dataset: string, ref: string) {
   const [entry] = await rows(`SELECT r.payload, m.payload AS meta FROM quranpedia_records r
     JOIN quranpedia_records m ON m.dataset=r.dataset AND m.reference='@'
     WHERE r.dataset=? AND r.reference=?`, [dataset,ref]);
-  return { data: required(entry).payload as T, meta: entry.meta };
+  return entry && { data: entry.payload as T, meta: entry.meta };
 }

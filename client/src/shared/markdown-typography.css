@@ -44,7 +44,11 @@ body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose,
 
 /* Paragraph and list spacing in reflowable books belongs to the book layout. */
 body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose) {
-  & hr { margin-block: 2rem; }
+  & hr {
+    border-top: 1px solid currentColor;
+    opacity: .45;
+    margin-block: 2rem;
+  }
   & :is(p,li):not(:lang(ar),[dir="rtl"]) { line-height: var(--markdown-leading); }
   & p { margin-block: 0 1rem; }
   & mark { background: #ffe680; color: #302a1b; padding: .05em 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }

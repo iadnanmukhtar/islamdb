@@ -187,8 +187,28 @@ contentEditing.get("/qiraat/:id", async (req, res) => {
   res.json(await editQiraat(req.params.id));
 });
 contentEditing.patch("/qiraat/:id", async (req, res) => {
-  const ref = await saveQiraat(req.params.id, req.body?.changes, req.user!.uid);
-  await refreshAfterSave(res, ["qiraat:" + ref], "Qira’at", req.params.id);
+  const { prepareEditIndex, queueEditIndex, scheduleEditIndex } = await import("../search/contentIndex.js");
+  const id = req.params.id;
+  if (id.startsWith("page:")) {
+    const ref = await saveQiraat(id, req.body?.changes, req.user!.uid);
+    return refreshAfterSave(res, ["qiraat:" + ref], "Qira’at", id);
+  }
+  await prepareEditIndex();
+  const conn = await pool.getConnection();
+  let ref: string;
+  try {
+    await conn.beginTransaction();
+    ref = await saveQiraat(id, req.body?.changes, req.user!.uid, conn);
+    const job = await queueEditIndex(conn, emptyEditScope(), {kind:"studyReading", id:ref}, true);
+    await conn.commit();
+    scheduleEditIndex(job);
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+  await refreshAfterSave(res, ["qiraat:" + ref], "Qira’at", id);
 });
 
 contentEditing.get("/quran-passages/:surah", async (req, res) => {

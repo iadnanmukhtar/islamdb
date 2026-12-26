@@ -152,7 +152,7 @@ export function SearchModal(p: {
   const scope = () =>
     !selected().length
       ? "all"
-      : selected().length === 2 && has("b", "quran") && has("b", "translations")
+      : selected().length === quranScopeFilters.length && quranScopeFilters.every(o => has(o.field, o.value))
         ? "quran"
         : selected().length === 1 && broad.some((o) => has("b", o.value))
           ? selected()[0].value
@@ -314,7 +314,8 @@ export function SearchModal(p: {
           "/quran/page/" +
           row.mushaf_page +
           "?ayah=" +
-          String(row.ref).replace(/^quran:/, "")
+          String(row.ref).replace(/^quran:/, "") +
+          (row.url?.includes("?tab=") ? "&" + row.url.split("?")[1] : "")
         );
       if (returnMode() === "tafsir" && tafsirMode() && row.type === "Ayah")
         return "/quran/tafsir/" + tafsirMode() + "/" + row.ref;
@@ -330,7 +331,7 @@ export function SearchModal(p: {
   }
   function follow(row: Row) {
     dialog.close();
-    if (bookMode() && row.type !== "Mushaf") {
+    if (bookMode() && row.type !== "Mushaf" && !row.url?.includes("?tab=")) {
       const detail = {
         page: Number(row.mushaf_page),
         ref: String(row.ref)

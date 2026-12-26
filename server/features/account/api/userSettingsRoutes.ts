@@ -43,6 +43,14 @@ async function verifyGoogle(req: express.Request, res: express.Response, next: e
   }
 }
 
+router.get('/history', verifyGoogle, async (req, res) => {
+  res.json(await UserSettings.getHistory(req.user!.uid));
+});
+
+router.post('/history', verifyGoogle, async (req, res) => {
+  res.json(await UserSettings.recordHistory(req.user!, req.body));
+});
+
 router.get('/', verifyGoogle, async function (req, res) {
   if (!req.user) {
     res.json({ settings: {} });

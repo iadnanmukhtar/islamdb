@@ -23,7 +23,7 @@ export async function searchIndexSettings() {
   return {
     searchableAttributes: ["title", "normalized_text", "sourceText", "virtualText", ...books.map(bookAttribute)],
     filterableAttributes: ["corpus", "book", "category", {
-      attributePatterns: ["references", "virtualReferences.id", "virtualReferences.book"],
+      attributePatterns: ["studyId", "studyOwner", "references", "virtualReferences.id", "virtualReferences.book"],
       features: { facetSearch: false, filter: { equality: true, comparison: false } },
     }],
     displayedAttributes: ["*"],

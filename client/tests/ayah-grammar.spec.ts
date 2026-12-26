@@ -24,7 +24,7 @@ for (const modal of [false, true]) {
     await sections.first().locator("summary").click();
     await expect(sections.first()).toHaveAttribute("open", "");
     if (!modal) {
-      await expect(sections).toHaveCount(5);
+      await expect(sections.locator("summary strong")).toHaveText(["الإعراب المختصر", "الإعراب المفصل", "الصرف", "الفوائد"]);
       await expect(sections.first()).toContainText("بدل مجرور");
       await sections.nth(1).locator("summary").click();
       await expect(sections.nth(1)).toContainText("نعت");

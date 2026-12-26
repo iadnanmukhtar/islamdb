@@ -51,7 +51,7 @@ export function AyahQiraat(p: { surah: string; items: WordReading[]; range: bool
     if (focus) select(p.items.find(i => [p.surah,i.ayah,i.position].join(":") === focus.ref));
   });
   return (
-    <div class="ayah-qiraat" dir="rtl" lang="ar">
+    <div data-study-entry={selected() && ["reading", p.surah, selected().ayah, selected().position].join("_")} class="ayah-qiraat" dir="rtl" lang="ar">
       <WordSelector items={p.items} selected={selected()} select={select}
         label={item => `الآية ${item.ayah}، الكلمة ${item.position} ${item.word}`}>
         {item => <>{p.range && <sup>{item.ayah} </sup>}{item.word || "الكلمة " + item.position}</>}

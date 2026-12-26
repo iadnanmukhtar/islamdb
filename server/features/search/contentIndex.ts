@@ -163,6 +163,15 @@ async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: 
       const present = new Set(documents.map(doc => doc.sourceId));
       const removed = batch.filter(id => !present.has(id));
       const tasks = [];
+      if (name === "commentary" && (removed.length || documents.some(doc => doc.studyOwner))) {
+        // Replacing a passage may also remove or renumber study sections.
+        const previous = await index.getDocuments({
+          filter: "studyOwner IN " + JSON.stringify(batch), fields:["id"], limit:10000,
+        });
+        const next = new Set(documents.map(doc => doc.id));
+        const stale = previous.results.map(doc => doc.id).filter(id => !next.has(id));
+        if (stale.length) tasks.push(await index.deleteDocuments(stale));
+      }
       for (const docs of documentBatches(documents))
         tasks.push(await index.addDocuments(docs, { primaryKey: "id" }));
       if (removed.length)
@@ -208,7 +217,16 @@ export async function runEditIndex(id: string) {
       const [locked] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [key]);
       if (Number(locked[0].ok) !== 1) return false;
       const bodyOnly = payload.selector?.bodyOnly === true;
-      if (payload.selector?.kind === "quranPassages") {
+      if (payload.selector?.kind === "studyReading") {
+        const { readingDocuments } = await import("./studyDocuments.js");
+        const [surah, ayah] = payload.selector.id.split(":").map(Number);
+        const documents = [];
+        for await (const doc of readingDocuments(surah, ayah, ayah)) documents.push(doc);
+        const client = searchClient("write");
+        const task = await client.index(indexName).addDocuments(documents);
+        const result = await client.tasks.waitForTask(task.taskUid, {timeout:120000});
+        if (result.status !== "succeeded") throw Error("Qiraat indexing failed");
+      } else if (payload.selector?.kind === "quranPassages") {
         // A passage save includes its neighbors. Keep this durable job until
         // Meili confirms the repaired documents by readback under the same lock.
         const { repairPassageIndex } = await import("./passageIntegrity.js");
@@ -227,7 +245,7 @@ export async function runEditIndex(id: string) {
           : payload;
         await updateSearch(scope, conn, payload.selector?.kind === "grades", bodyOnly);
       }
-      await invalidateReaderCache(bodyOnly ? searchIndexTag : undefined);
+      await invalidateReaderCache(bodyOnly || payload.selector?.kind === "studyReading" ? searchIndexTag : undefined);
     }
     if (payload) {
       await forgetReaderEdit(id);

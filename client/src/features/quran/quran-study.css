@@ -427,9 +427,6 @@
   }
 }
 
-.ayah-disclosures .ui-disclosure-summary { display:flex; align-items:center; gap:.4rem; font-weight:var(--ux-heading-weight); color:var(--c-accent, #2c9be5); }
-.ayah-disclosures .ui-disclosure-summary::after { margin-inline-start:auto; }
-
 .quran-related-list { display:grid; gap:.85rem; margin-top:.85rem; text-align:start; color:var(--bs-body-color); font:var(--ux-body-weight) 15px/1.58 var(--ux-font-ui); }
 .quran-related-ayah, .quran-related-phrase { min-width:0; padding:.85rem; border:1px solid var(--line); border-radius:.55rem; background:var(--bs-body-bg); }
 .quran-related-ayah > a { display:inline-block; margin-bottom:.35rem; font-weight:700; text-decoration:none; }
@@ -445,7 +442,6 @@
 .quran-related-list footer { margin-top:.45rem; font-size:.75rem; color:var(--bs-secondary-color); }
 :is(.ayah-disclosures, .ayah-tabs) .quran-related-matches { margin-top:.65rem; padding:.65rem 0 0; }
 .quran-related-matches .quran-related-list { margin-top:.75rem; gap:.75rem; }
-.quran-related-matches .quran-related-ayah { background:var(--bs-tertiary-bg); padding:.75rem; border:0; border-radius:.45rem; }
 .quran-study-verse-text p + p::before {
   content: "";
   display: block;
@@ -487,10 +483,22 @@
   container-type: inline-size;
   text-align: start;
 }
+.ayah-tabs .study-word-selector > .btn[aria-pressed] {
+  color: var(--study-ink);
+  background: var(--study-bg);
+  border: 1px solid var(--study-border);
+  font: 1.35rem/1.7 Kitab, serif;
+
+  &:hover, &[aria-pressed="true"] { border-color: var(--study-ink); }
+  &[aria-pressed="true"] { box-shadow: inset 0 -2px var(--study-ink); }
+  &:focus-visible { outline: 2px solid var(--study-ink); outline-offset: 2px; }
+}
 .ayah-tabs .ux-view-selector.ux-view-selector-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
+  justify-content: center;
+  padding: 4px;
+  gap: 4px;
   background: var(--bs-tertiary-bg);
 }
 .ayah-tabs .ux-view-selector .ux-view-option {
@@ -503,13 +511,28 @@
   padding-inline: .35rem;
 }
 .ayah-tabs .ux-view-selector .ux-view-option[aria-selected="true"] {
-  background: var(--bs-body-bg);
-  color: var(--bs-link-color);
+  background: var(--study-bg);
+  color: var(--study-ink);
   border-color: transparent;
   box-shadow: 0 1px 4px #1b325228;
 }
 @container (max-width: 525px) {
-  .ayah-tabs .ux-view-selector .ux-view-option { flex-basis: 45%; }
+  .ayah-tabs .ux-view-selector .ux-view-option {
+    flex: 0 0 calc(50% - 2px);
+    min-width: 0;
+    padding-inline: 2px;
+  }
+}
+@container (max-width: 280px) {
+  .ayah-tabs .ux-view-selector .ux-view-option { flex-basis: 100%; }
+}
+@container (min-width: 526px) {
+  .ayah-tabs .ux-view-selector:has(> :nth-child(7)) .ux-view-option {
+    min-width: 0;
+    font-size: 12px;
+    padding-inline: 2px;
+    gap: 3px;
+  }
 }
 @media (max-width: 575.98px) {
   .ayah-tabs { margin-inline: -2rem; }
@@ -550,12 +573,13 @@
 .riwayah-forms { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 .riwayah-forms bdi { margin-left: .3rem; font: 1.5rem/1.6 Hafs, serif; }
 
-.ayah-abrogation {
-  padding: 1rem;
-  text-align: right;
-  font: var(--ayah-body-ar)/1.65 Kitab, serif;
+.ayah-tabs .quran-related-matches { padding-top: 0; }
+.ayah-irab:has(> .ayah-abrogation) { margin-block-start: 12px; }
+.ayah-tabs .ayah-irab > .ayah-abrogation {
+  display: block;
+  padding: 14px 12px;
 }
-.ayah-abrogation header { margin-bottom: .75rem; font-size: 1rem; }
+.ayah-tabs .ayah-abrogation .book-ayah.text-primary { color: var(--study-ink) !important; }
 
 .ayah-grammar-scroll { overflow-x: auto; }
 .ayah-grammar {
@@ -569,8 +593,9 @@
   text-align: start;
   border-bottom: 1px solid var(--bs-border-color);
 }
+.ayah-grammar th { color: var(--study-ink); }
 .ayah-grammar thead {
-  background: var(--bs-tertiary-bg);
+  background: var(--study-bg);
   font-size: 1.0625rem;
 }
 @container (max-width: 525px) {
@@ -578,22 +603,24 @@
   .ayah-grammar :is(th, td) { padding-inline: .18rem; overflow-wrap: normal; }
 }
 
-.ayah-irab {
-  border-bottom: 1px solid var(--bs-border-color);
-  font: 1.25rem/1.65 Kitab, serif;
-  padding-inline: .65rem;
-}
+.ayah-irab { font: 1.25rem/1.65 Kitab, serif; }
 .ayah-irab summary {
   display: flex;
   align-items: center;
   gap: .5rem;
-  padding-block: .5rem;
   list-style: none;
 }
 .ayah-irab summary::-webkit-details-marker { display: none; }
 .ayah-irab summary > :first-child { font-size: .8rem; }
 .ayah-irab[open] summary > :first-child { transform: rotate(-90deg); }
 .ayah-irab small { margin-inline-start: auto; color: var(--bs-secondary-color); }
+.ayah-irab summary.ayah-source-below {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+.ayah-irab .ayah-source-below small { grid-column: 2; margin-inline-start: 0; }
 .ayah-irab bdi { font-size: .9rem; }
 .ayah-irab > :is(.prose, .ayah-irab-plain) { font: var(--ayah-body-ar)/1.65 Kitab, serif; padding: .5rem; }
 .ayah-irab-plain { white-space: pre-line; }
@@ -611,3 +638,5 @@
   font-size: inherit;
   line-height: inherit;
 }
+.ayah-tabs [data-study-entry] { scroll-margin-top: 10rem; }
+::highlight(ayah-study-match) { background: var(--bs-highlight-bg, #fff3cd); color: var(--bs-highlight-color, #212529); }

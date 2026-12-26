@@ -1,30 +1,37 @@
-import { onMount, createEffect, type Signal, createResource, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import { useLocation } from "@solidjs/router";
+import { revealStudyEntry } from "./study-search-target";
+import { onCleanup, onMount, createEffect, type Signal, createResource, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
 import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
 import { AyahQiraat, createQiraat } from "./ayah-qiraat";
 import { AyahRecitations } from "./ayah-recitations";
 import { GharibStudy } from "./gharib";
+import { AyahRhetoric } from "./ayah-rhetoric";
+import { AyahDisclosure } from "./ayah-disclosure";
 import { AyahGrammar } from "./ayah-grammar";
 import { StudyEntries } from "./ayah-study";
 
 const tabs = [
-  { kind: "similar", label: "Similar ayat", icon: "intersect" },
+  { kind: "similar", label: "Similar", icon: "intersect" },
   { kind: "phrases", label: "Mutashabihat", icon: "subtract" },
   { kind: "qiraat", label: "Qiraat", icon: "headphones" },
   { kind: "gharib", label: "Gloss", icon: "book" },
   { kind: "grammar", label: "Grammar", icon: "diagram-3" },
+  { kind: "rhetoric", label: "Rhetoric", icon: "feather" },
   { kind: "abrogation", label: "Abrogation", icon: "book" },
 ] as const;
 
 function Abrogation(p: { reference: string }) {
-  const [entry] = createResource(() => p.reference,
-    ref => load("/reader/quran/ayah-study/" + ref.replace(":", "/") + "/abrogation"));
-  return <Show when={entry()} fallback="Loading…">{item =>
-    <article class="ayah-abrogation" lang="ar" dir="rtl">
-      <header><strong class="text-primary">{item().title} · {item().author}</strong>　ص {Number(item().page).toLocaleString("ar-EG")}</header>
-      <div innerHTML={item().text}/>
-    </article>}
+  const [entry, { refetch }] = createResource(() => p.reference,
+    ref => load("/reader/quran/ayah-study/" + ref.replace(":", "/") + "/abrogation").catch(() => null));
+  return <Show when={!entry.loading} fallback={<p role="status">Loading abrogation…</p>}>
+    <Show when={entry()} keyed fallback={<button type="button" class="btn btn-link" onClick={() => refetch()}>Retry loading abrogation</button>}>
+      {item => <AyahDisclosure open stacked entryId={"abrogation_" + p.reference.replace(":", "_")}
+        title={item.title} author={item.author + " · ص " + Number(item.page).toLocaleString("ar-EG")}>
+        <div class="ayah-abrogation prose" innerHTML={item.text}/>
+      </AyahDisclosure>}
+    </Show>
   </Show>;
 }
 
@@ -37,6 +44,7 @@ export function AyahTabs(p: {
   versePrefix?: string;
 }) {
   const id = createUniqueId();
+  const location = useLocation();
   // Cached Study HTML may predate the local index. Add the tab after hydration.
   const [ready, setReady] = createSignal(false);
   onMount(() => setReady(true));
@@ -48,10 +56,11 @@ export function AyahTabs(p: {
     ref => load("/reader/quran/ayah-study/" + ref.replace(":", "/") + "/counts").catch(() => undefined),
   );
   const available = () => tabs.filter(({ kind }) => {
-    if (kind === "gharib") return ready() && p.verses.length === 1 && Number(counts()?.gharib) > 0;
-    if (kind === "grammar" || kind === "abrogation")
+    if (kind === "gharib" || kind === "rhetoric" || kind === "abrogation")
+      return ready() && p.verses.length === 1 && Number(counts()?.[kind]) > 0;
+    if (kind === "grammar")
       return ready() && !!p.work && p.verses.length === 1 &&
-        (kind === "grammar" ? /^[1-9]\d*:[1-9]\d*$/.test(first().num) : Number(counts()?.abrogation) > 0);
+        /^[1-9]\d*:[1-9]\d*$/.test(first().num);
     if (kind === "qiraat") return !!p.stop || (!rules.loading && hasNotes());
     return !counts.loading && Number(counts()?.[kind]) > 0;
   });
@@ -61,7 +70,29 @@ export function AyahTabs(p: {
       setSelected(tab);
       p.openQiraat?.[1](tab?.kind === "qiraat");
     }
+    const [reading, setReading] = createSignal<{ref:string}>();
     createEffect(() => { if (p.focus) select(tabs[2]); });
+    let last = "";
+    createEffect(() => {
+      if (!ready() || !p.work) return;
+      const params = new URLSearchParams(location.search);
+      const key = params.get("entry");
+      const target = params.get("ayah") || location.pathname.split("quran:")[1];
+      if (!key || target !== first().num || last === location.search) return;
+      const tab = available().find(t => t.kind === params.get("tab"));
+      if (!tab) return;
+      last = location.search;
+      select(tab);
+      if (tab.kind === "qiraat") setReading({ref:key.slice("reading_".length).replaceAll("_", ":")});
+    });
+    createEffect(() => {
+      if (!ready() || !selected()) return;
+      const params = new URLSearchParams(location.search);
+      const key = params.get("entry");
+      if (!key || selected()?.kind !== params.get("tab") || last !== location.search) return;
+      const panel = document.getElementById(id);
+      if (panel) onCleanup(revealStudyEntry(panel, key, params.get("highlight")));
+    });
     return <Show when={available().length > 0}>
       <div class="ayah-tabs">
         <div class="ux-view-selector ux-view-selector-tabs" role="tablist" aria-label="Ayah study">
@@ -94,13 +125,16 @@ export function AyahTabs(p: {
               <Match when={tab.kind === "grammar"}>
                 <AyahGrammar reference={first().num}/>
               </Match>
+              <Match when={tab.kind === "rhetoric"}>
+                <AyahRhetoric reference={first().num}/>
+              </Match>
               <Match when={tab.kind === "abrogation"}>
                 <Abrogation reference={first().num}/>
               </Match>
               <Match when={tab.kind === "qiraat"}>
                 <Show when={hasNotes()}>
                   <div class="qiraat-source">
-                    <AyahQiraat surah={first().num.split(":")[0]} items={rules()!} focus={p.focus} range={p.verses.length > 1}/>
+                    <AyahQiraat surah={first().num.split(":")[0]} items={rules()!} focus={p.focus || reading()} range={p.verses.length > 1}/>
                   </div>
                 </Show>
                 <Show when={p.stop}>

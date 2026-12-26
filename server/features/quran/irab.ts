@@ -30,14 +30,23 @@ export function jadwalSections(text: string) {
 export async function irab(surah: number, ayah: number) {
   const ref = `${surah}:${ayah}`;
   const concise = (await sourceRecords<string>("mujtaba", ref))[ref];
-  const passages = await rows(`SELECT c.text,c.ayahFrom,c.ayahTo FROM hadiths_commentary c
+  return [
+    ...(concise ? [{entryId:"mujtaba_"+surah+"_"+ayah, title:"الإعراب المختصر", author:"أحمد الخراط", plain:concise}] : []),
+    ...await jadwalForTab(surah, ayah, "grammar"),
+  ];
+}
+
+export async function jadwalForTab(surah: number, ayah: number, tab: "grammar" | "rhetoric") {
+  const passages = await rows(`SELECT c.id,c.text,c.ayahFrom,c.ayahTo FROM hadiths_commentary c
     JOIN books b ON b.id=c.bookId WHERE b.alias=? AND c.surah=? AND ? BETWEEN c.ayahFrom AND c.ayahTo
     ORDER BY c.passageNum,c.id`, [jadwalAlias, surah, ayah]);
-  return [
-    ...(concise ? [{title:"الإعراب المختصر", author:"أحمد الخراط", plain:concise}] : []),
-    ...passages.flatMap(row => jadwalSections(row.text).map(section => ({
-      ...section, author:"محمود صافي",
+  return passages.flatMap(row => jadwalSections(row.text)
+    .map((section,i) => ({...section, entryId:"jadwal_"+row.id+"_"+i}))
+    .filter(section => (section.title === "البلاغة") === (tab === "rhetoric"))
+    .map(section => ({
+      ...section,
+      title: tab === "rhetoric" ? "البلاغة · الجدول في إعراب القرآن الكريم" : section.title,
+      author: "محمود صافي",
       range: row.ayahFrom === row.ayahTo ? undefined : `${surah}:${row.ayahFrom}–${row.ayahTo}`,
-    }))),
-  ];
+    })));
 }

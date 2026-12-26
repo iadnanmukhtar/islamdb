@@ -222,6 +222,30 @@
   line-height: 1.8rem;
 }
 
+/* Share the search palette without recoloring result badges or other actions. */
+:is(.recent-searches, .command-search-pills) .ux-pill,
+.search-results-filter-toggle {
+  --ux-secondary-ink: #344f6d;
+  --ux-secondary-fill: #eef1f5;
+  --ux-border: #dbe0ea;
+
+  [data-bs-theme="dark"] & {
+    --ux-secondary-ink: #dce9f7;
+    --ux-secondary-fill: #263547;
+    --ux-border: #435973;
+  }
+}
+
+.command-search-pills .ux-pill {
+  --ux-secondary-fill: #e1eaf3;
+  --ux-border: #cfdaea;
+
+  [data-bs-theme="dark"] & {
+    --ux-secondary-fill: #314963;
+    --ux-border: #516c87;
+  }
+}
+
 .command-search-pills {
   align-items: center;
   display: flex;

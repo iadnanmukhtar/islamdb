@@ -2,29 +2,30 @@
 dialog.sunnah-dialog {
   width: min(48rem, calc(100% - 2rem));
   max-width: calc(100% - 2rem - 6px);
-  padding: 1rem;
+  padding: 12px;
   border-radius: .75rem;
 }
 .sunnah-dialog::backdrop { background: rgb(0 0 0 / 50%); }
 .sunnah-dialog .ui-dialog-heading { margin: 0; min-height: 44px; }
 .sunnah-dialog .ui-dialog-heading h2 { display: flex; align-items: center; gap: .45em; }
 .sunnah-card {
-  margin-top: 1.5rem;
-  padding: 1rem;
+  margin-top: 8px;
+  padding: 10px;
   border: 1px solid rgb(128 128 128 / 16%);
   border-radius: .75rem;
   box-shadow: 0 .25rem .75rem rgb(0 0 0 / 12%);
 }
-.sunnah-excerpt { padding-inline: .75rem; font: var(--ux-body-weight) var(--content-size-lead, clamp(16px, 1.6vw, 20px))/1.55 var(--ux-font-ui); }
-.sunnah-excerpt[lang="ar"] { font: 400 1.85rem/1.85 Kitab, serif; }
+.sunnah-excerpt { padding-inline: 2px; font: var(--ux-body-weight) 17px/1.5 var(--ux-font-ui); }
+.sunnah-excerpt[lang="ar"] { font: 400 24px/1.6 Kitab, serif; }
 .sunnah-excerpt + .sunnah-excerpt { margin-top: .5rem; }
 .sunnah-excerpt > a { color: inherit; text-decoration: none; }
 .sunnah-excerpt > a:is(:hover, :focus-visible) { color: var(--bs-link-color); }
 .sunnah-reference { font-size: .92em; overflow-wrap: anywhere; }
-.sunnah-actions { display: flex; gap: .5rem; margin: 1rem 0 0; padding: .75rem .75rem 0; border-top: 1px solid var(--line); }
+.sunnah-actions { display: flex; gap: .5rem; margin: 10px 0 0; padding: 8px .75rem 0; border-top: 1px solid var(--line); }
 .sunnah-actions :is(a, button) { display: grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: .25rem; font-size: 1rem; border: 0; background: transparent; color: #5e6068; border-radius: .5rem; }
 .sunnah-actions :is(a, button):hover { background: var(--bs-secondary-bg); }
 @media (max-width: 576px) {
-  .sunnah-excerpt[lang="ar"] { font-size: 1.55rem; }
+  .sunnah-excerpt { font-size: 14px; }
+  .sunnah-excerpt[lang="ar"] { font-size: 20px; }
   .sunnah-actions { justify-content: space-between; padding-inline: 0; }
 }

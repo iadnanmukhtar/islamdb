@@ -1,3 +1,5 @@
+import { readerHistory, recentSearches, validPage } from "../../../../shared/reader-history.js";
+import type { RowDataPacket } from "mysql2";
 import { normalizeNotebookTheme } from "../../../../shared/notebook-theme.js";
 import { normalizeIdArray, normalizeAliasArray, normalizeTafsirBookmarkArray } from "../bookmarkKeys.js";
 type User = {uid: string; email?: string | null};
@@ -65,6 +67,7 @@ function normalizeQuranScript(value: unknown) {
 
 function normalizeSettings(settings: unknown) {
   const source = object(settings);
+  delete source.readerHistory; // Private activity has its own endpoint and update lifecycle.
   const quran = object(source.quran);
   delete quran.dismissedHelpTours;
   const quranSettings = {
@@ -274,6 +277,41 @@ async function saveNotebookFloating(user: User, input: unknown) {
   return state;
 }
 
+async function getHistory(uid: string) {
+  const rows = await runtime.query(`SELECT settings_json FROM ${TABLE} WHERE user_uid=${MySQL.escape(uid)}`);
+  return readerHistory(parseSettings(rows[0]?.settings_json).readerHistory);
+}
+
+async function recordHistory(user: User, input: unknown) {
+  const { page, search } = object(input);
+  const href = recentSearches([search])[0];
+  if (!(validPage(page) && search === undefined || href && page === undefined))
+    throw httpErrors(400, "Invalid reader history entry.");
+
+  // Lock only this account while merging concurrent visits from different devices.
+  const connection = await runtime.dbPool.promise().getConnection();
+  try {
+    await connection.beginTransaction();
+    await connection.execute(`INSERT INTO ${TABLE} (user_uid, user_email, settings_json)
+      VALUES (?, ?, JSON_OBJECT()) ON DUPLICATE KEY UPDATE user_uid=user_uid`, [user.uid, user.email || null]);
+    const [rows] = await connection.execute<RowDataPacket[]>(
+      `SELECT settings_json FROM ${TABLE} WHERE user_uid=? FOR UPDATE`, [user.uid]);
+    const history = readerHistory(parseSettings(rows[0].settings_json).readerHistory);
+    if (validPage(page)) history.page = page;
+    else history.searches = recentSearches([href, ...history.searches]);
+    await connection.execute(`UPDATE ${TABLE} SET settings_json=JSON_SET(
+      COALESCE(settings_json, JSON_OBJECT()), '$.readerHistory', CAST(? AS JSON)) WHERE user_uid=?`,
+      [JSON.stringify(history), user.uid]);
+    await connection.commit();
+    return history;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 async function saveSettings(loginUser: User | string, settings: unknown) {
   const user = normalizeUser(loginUser);
   if (!user.uid) throw new Error('Missing Google user id');
@@ -287,7 +325,9 @@ async function saveSettings(loginUser: User | string, settings: unknown) {
     VALUES (${uidSql}, ${emailSql}, CAST(${settingsSql} AS JSON))
     ON DUPLICATE KEY UPDATE
       user_email=VALUES(user_email),
-      settings_json=JSON_SET(VALUES(settings_json), '$.notebookFloating', COALESCE(JSON_EXTRACT(settings_json, '$.notebookFloating'), CAST('null' AS JSON)))
+      settings_json=JSON_SET(VALUES(settings_json),
+        '$.readerHistory', COALESCE(JSON_EXTRACT(settings_json, '$.readerHistory'), JSON_OBJECT()),
+        '$.notebookFloating', COALESCE(JSON_EXTRACT(settings_json, '$.notebookFloating'), CAST('null' AS JSON)))
   `);
   return normalized;
 }
@@ -297,6 +337,8 @@ export default {
   getSettings,
   isAdminUser,
   normalizeSettings,
+  getHistory,
+  recordHistory,
   saveNotebookFloating,
   saveSettings
 };

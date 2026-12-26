@@ -203,7 +203,7 @@ test("a missing printed number resolves its first variant only after an exact in
     assert.equal(hit.url, num === "1" ? "/riyad:1" : "/riyad:945a");
     assert.equal(sql.mock.callCount(), num === "1" ? 0 : 1);
   }
-  assert.deepEqual(filters, ['1','945','945a'].map(num => ['references = "riyad:' + num + '"']));
+  assert.deepEqual(filters, ['1','945','945a'].map(num => ['book != "en-khattab"', 'references = "riyad:' + num + '"']));
   const scope = hadithSearchScope("riyad:945a", ["riyad"]);
   const stale = { ...doc, virtualReferences: doc.virtualReferences.slice(0, 1) };
   assert.deepEqual(await projectSearchHits([stale as import("../server/features/search/searchService.js").Document], scope), []);

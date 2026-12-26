@@ -1,3 +1,4 @@
+import { studyFilter, studyLabel } from "../../../shared/study-search.js";
 import { canonicalIntroductionPath } from "../../../shared/book-path.js";
 import { escapeHtml } from "./html.js";
 import * as searchModule from "./catalogSuggestions.js";
@@ -129,11 +130,11 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
   for (const hit of items) {
     if (matches.has(hit.url)) continue;
     const ref = hit.url.match(/(?:^|\/)(quran:\d+:\d+(?:-\d+)?)(?:$|\?)/)?.[1];
-    const type = hit.corpus === "quran" ? "Ayah" : hit.corpus === "translation" ? "Translation" : hit.corpus;
+    const type = hit.corpus === "ayah_study" ? studyLabel(hit.category) || "Ayah Study" : hit.corpus === "quran" ? "Ayah" : hit.corpus === "translation" ? "Translation" : hit.corpus;
     const book = catalog.get(hit.book);
     const surah = ref ? surahs.find(ref.split(":")[1]) : null;
     const row = {
-      url: hit.url, ref, is_quran: !!ref, type, label: hit.title, fragment: hit.snippet,
+      url: hit.corpus === "ayah_study" ? hit.url + "&highlight=" + encodeURIComponent(term) : hit.url, ref, is_quran: !!ref, type, label: hit.title, fragment: hit.snippet,
       lang: /\p{Script=Arabic}/u.test(term) ? "ar" : "en",
       metadata_ar: [book?.shortName, surah?.name_ar].filter(Boolean).join(" · "),
       metadata_en: [ref || hit.url.slice(1), book?.shortName_en || hit.book].filter(Boolean).join(" · "),
@@ -152,6 +153,10 @@ export interface Document extends HadithFields {
   title: string;
   original: string;
   normalized_text: string;
+  studyOwner?: string;
+  subtype?: string;
+  author?: string;
+  tab?: string;
   canonicalTopic?: string;
   canonicalTitle?: string;
   canonicalTitleEn?: string;
@@ -263,12 +268,20 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
         .filter((v) => !corpora.includes(v))
         .map((v) => catalog.get(v)?.type),
     );
+    if (books.some(value => value !== "ayah_study" && studyFilter(value)))
+      specificTypes.add("tafsir");
     for (const alias of commentaries) {
       const type = catalog.get(alias)?.type;
       if (type) specificTypes.add(type === "trans" ? "translations" : type);
     }
     for (const value of books) {
+      const study = studyFilter(value);
+      if (study) {
+        clauses.add(study);
+        continue;
+      }
       if (corpora.includes(value) && specificTypes.has(value)) continue;
+      if (value === "tafsir") clauses.add('corpus = "ayah_study"');
       const corpus =
         value === "translations"
           ? "translation"

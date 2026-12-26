@@ -1,3 +1,4 @@
+import { studyTypes } from "../../../shared/study-search.js";
 import tafsirModule from "../quran/services/Tafsir.js";
 import bookGroups from "../library/services/BookGroups.js";
 import runtime from "../../runtime.js";
@@ -54,6 +55,14 @@ export async function modalCatalog() {
     },
     { title: "Hadith Books", field: "b", options: works("hadith") },
     { title: "Sharh Books", field: "b", options: works("sharh") },
+    {
+      title: "Ayah Study",
+      field: "b",
+      options: Object.entries(studyTypes).map(([key, label]) => ({
+        value: "study-" + key,
+        label,
+      })),
+    },
     {
       title: "Tafsir Book Groups",
       field: "tafsir",

@@ -87,8 +87,43 @@
 .facing-pages > div {width:50%; text-align:center;}
 .facing-pages .mushaf {margin:0; max-width:none;}
 @media(max-width:700px){.facing-pages {display:block;} .facing-pages > div {width:100%;}}
-.ayah-disclosures details {border-top:1px solid var(--line);padding:.45rem 0}
-.ayah-disclosures summary {cursor:pointer}
+/* Ayah Study shares one header treatment across source and audio controls. */
+.ayah-disclosures > details, .ayah-irab { margin-block: 6px; }
+:is(.ayah-disclosures, .ayah-tabs) .ui-disclosure-summary {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+:is(.ayah-disclosures, .ayah-tabs) .ui-disclosure-summary::after { margin-inline-start: auto; }
+:is(.ayah-disclosures, .ayah-tabs) {
+  --study-ink: var(--markdown-heading-color, var(--markdown-heading-light));
+  --study-border: #dbe0ea;
+  --study-bg: #eef1f5; /* Mist Blue */
+  --study-hover: #d3ddea;
+
+  [data-bs-theme="dark"] & {
+    --study-border: color-mix(in srgb, var(--study-ink) 22%, var(--bs-body-bg));
+    --study-bg: color-mix(in srgb, var(--study-ink) 9%, var(--bs-body-bg));
+    --study-hover: var(--study-border);
+  }
+
+  & :is(.ui-disclosure-summary, .ayah-irab > summary, .recitation-toggle,
+        .quran-related-phrase-text, .ayah-recitations > header) {
+    --body-icon-ink: var(--study-ink);
+    --body-icon-hover: var(--study-hover);
+    padding: 7px 12px;
+    border: 1px solid var(--study-border);
+    border-radius: .5rem;
+    color: var(--study-ink);
+    background: var(--study-bg);
+    overflow-wrap: anywhere;
+  }
+
+  & :is(summary, .recitation-toggle) { cursor: pointer; }
+  & :is(.ui-disclosure-summary, .ayah-irab > summary > strong, .recitation-toggle > strong) { font-weight: 700; }
+  & .recitation-toggle[aria-expanded] { padding-inline-end: 2rem; }
+  & .recitation-toggle:has(.inline-source-editing) { padding-top: 1.55rem; }
+}
 .reader-passage.selected-ayah > .prose {background:#fff4d2}
 .verse-reader .sr-reading-title {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .verse-reader .reader-passage > .prose:not(.arabic) {font-size:1.04rem;line-height:1.65}

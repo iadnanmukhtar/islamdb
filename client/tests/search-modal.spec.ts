@@ -99,7 +99,7 @@ test("Quran home searches Quran by default for suggestions and Enter", async ({ 
   await expect(dialog.locator('.command-search-match[href^="/quran"]').first()).toBeVisible();
   await input.press("Enter");
   await expect(page).toHaveURL(url => url.pathname === "/" && url.searchParams.get("q") === "mercy");
-  expect(new URL(page.url()).searchParams.getAll("b")).toEqual(["quran", "translations"]);
+  expect(new URL(page.url()).searchParams.getAll("b")).toEqual(["quran", "tafsir", "translations"]);
   await expect(page.locator('.search-result a[href^="/quran"]').first()).toBeVisible();
   await page.getByText("Clear all", { exact: true }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("q") === "mercy" && !url.searchParams.has("b"));
@@ -195,7 +195,11 @@ test("Quran suggestions keep the current Mushaf or Tafsir destination", async ({
     const dialog = page.locator(".command-search-dialog");
     await expect(dialog.getByLabel("Search scope")).toHaveValue("quran");
     await dialog.locator(".command-search-input").fill("الرحمن");
-    const match = dialog.locator(".command-search-match").nth(1);
+    // Dictionary and catalog suggestions can precede the first ayah.
+    const selector = path.startsWith("/quran/page/")
+      ? '[href^="/quran/page/"][href*="?ayah="]'
+      : '[href^="/quran/tafsir/mokhtasar/quran:"]';
+    const match = dialog.locator(".command-search-match" + selector).first();
     await expect(match).toHaveAttribute("href", destination, { timeout: 20000 });
     await expect(match.locator('small span[lang="ar"]')).toHaveAttribute("dir", "rtl");
     await expect(match.locator('small span[lang="en"]')).toHaveAttribute("dir", "ltr");
@@ -331,7 +335,7 @@ test("autocomplete respects intersections, exact references and Quran text scope
   expect(mixed.map(row => row.url)).toContain("/bukhari:100");
   const text = await suggestions("q=الرحمن&b=quran&area=quran");
   expect(text.length).toBeGreaterThan(0);
-  expect(text.every(row => ["Ayah", "Surah"].includes(row.type))).toBeTruthy();
+  expect(text.every(row => ["Ayah", "Surah", "intro"].includes(row.type))).toBeTruthy();
   expect((await suggestions("q=Pickthall&b=quran&area=quran")).map(row => row.type)).not.toContain("Translation");
 });
 
@@ -360,6 +364,7 @@ test("a general source keeps the selected Tafsir group's membership on reload", 
 });
 
 test("catalog suggestions stay selected as unique indexed destinations arrive", async ({ page }) => {
+  await page.route("**/reader/quran/dictionary?**", route => route.fulfill({ json: { items: [], total: 0 } }));
   const catalog = Array.from({ length: 10 }, (_, i) => ({
     type: "Book", url: "/book-" + i, label: "Book " + i,
   }));
@@ -411,4 +416,32 @@ test("Quran home legacy links allow all library filters", async ({page}) => {
   await expect(filters.getByRole("checkbox", {name:"Hadith", exact:true})).toBeEnabled();
   await page.getByText("Clear all", {exact:true}).click();
   await expect(page).toHaveURL(/\/\?q=mercy$/);
+});
+
+test("parent sources expand their groups and preserve selected children", async ({ page }, info) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search the library", exact: true }).click();
+  const dialog = page.locator(".command-search-dialog");
+  await dialog.getByRole("button", { name: "Search filters" }).click();
+  const groups = dialog.locator(".command-search-filter-group[open] summary > span:first-child");
+  const source = (value: string) => dialog.locator('.command-search-source-options input[value="' + value + '"]');
+  for (const [value, titles] of Object.entries({
+    hadith: ["Hadith Book Groups", "Hadith Books"],
+    sharh: ["Sharh Books"],
+    tafsir: ["Ayah Study", "Tafsir Book Groups", "Tafsir Books"],
+    translations: ["Translations"],
+    sirah: ["History Books"],
+  })) {
+    await source(value).check();
+    await expect(groups).toHaveText(titles);
+    if (value === "hadith") await dialog.screenshot({ path: info.outputPath("hadith.png") });
+    await groups.first().click();
+    await expect(groups).toHaveText(titles.slice(1));
+    await source(value).uncheck();
+    await expect(groups).toHaveCount(0);
+  }
+  await source("hadith").check();
+  await dialog.getByRole("checkbox", { name: "Bukhari", exact: true }).check();
+  await source("hadith").uncheck();
+  await expect(groups).toHaveText(["Hadith Books"]);
 });

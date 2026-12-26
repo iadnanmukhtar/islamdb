@@ -14,4 +14,5 @@ export type GharibEntry = {
   word?: number;
   overlap?: boolean;
   path?: string;
+  entryId?: string;
 };

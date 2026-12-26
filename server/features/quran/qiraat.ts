@@ -2,7 +2,7 @@ import { ruleKey } from "./qiraat-key.js";
 import { sourceEntry, type PageNotes } from "./quranpedia.js";
 import { vocalizeAttribution } from "./readingAttributions.js";
 import mushafBooks from "./services/QuranMushafBooks.js";
-import type { ResultSetHeader } from "mysql2/promise";
+import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
 import { HttpError, integer, pool, required, rows } from "../../db.js";
 
 type Reading = {
@@ -101,7 +101,7 @@ export async function editQiraat(id: string) {
   return { fields: { note: note.markdown ?? note.text } };
 }
 
-export async function saveQiraat(id: string, changes: unknown, uid: string) {
+export async function saveQiraat(id: string, changes: unknown, uid: string, db: Pick<PoolConnection,"execute"> = pool) {
   const change = Array.isArray(changes) && changes.length === 1 && changes[0];
   if (change?.field !== "note" || typeof change.original !== "string" ||
       typeof change.value !== "string" || !change.value.trim())
@@ -115,7 +115,7 @@ export async function saveQiraat(id: string, changes: unknown, uid: string) {
   // Compare again in the write itself, including two concurrent first edits.
   if (markdown === undefined) {
     try {
-      await pool.execute(
+      await db.execute(
         "INSERT INTO quran_qiraat_edits (ref, word_position, markdown, updated_by) VALUES (?,?,?,?)",
         [ref, position, change.value, uid],
       );
@@ -124,7 +124,7 @@ export async function saveQiraat(id: string, changes: unknown, uid: string) {
       throw error;
     }
   } else {
-    const [result] = await pool.execute<ResultSetHeader>(
+    const [result] = await db.execute<ResultSetHeader>(
       "UPDATE quran_qiraat_edits SET markdown=?, updated_by=? WHERE ref=? AND word_position=? AND BINARY markdown=?",
       [change.value, uid, ref, position, current],
     );

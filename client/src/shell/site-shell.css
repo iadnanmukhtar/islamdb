@@ -164,6 +164,12 @@
   padding: 0.18rem 0.28rem;
   border-radius: 0.55rem;
 }
+.site-mode-divider {
+  flex: none;
+  height: 1rem;
+  margin-inline: 2px;
+  border-inline-end: 1px solid #aab2bd;
+}
 @media (width > 800px) {
   .site-mode-switcher select.quran-reader-mode-picker { display: none; }
 }

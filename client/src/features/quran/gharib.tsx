@@ -7,7 +7,7 @@ import { WordSelector } from "./word-selector";
 import "./gharib.css";
 
 function Explanation(p: { entry: GharibEntry; showWord: boolean }) {
-  return <div dir="rtl" lang="ar">
+  return <div data-study-entry={p.entry.entryId} dir="rtl" lang="ar">
     <Show when={p.showWord}>
       <strong class="text-primary">
         <Show when={p.entry.path} fallback={p.entry.text}>

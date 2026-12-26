@@ -154,7 +154,8 @@ function privateTranslationRead(path: string) {
   return path.toLowerCase().includes(khattabAlias) || (translationCollection(path) && !!auth());
 }
 
-export async function fetchApi(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
+type ApiOptions = Pick<RequestInit, "cache" | "headers" | "keepalive">;
+export async function fetchApi(path: string, method = "GET", body?: unknown, options?: ApiOptions) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
   const headers = new Headers(options?.headers);
@@ -173,6 +174,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   if (body !== undefined) headers.set("Content-Type", binary ? "application/octet-stream" : "application/json");
   const url = (isServer ? apiOrigin() : "") + readerApiPath(path);
   const init: RequestInit = {
+    keepalive: options?.keepalive,
     cache: options?.cache ?? (!isServer && (readerEditMode() || privateTranslationRead(path)) ? "no-store" :
       activeReaderRefreshes && method === "GET" ? "reload" : translationCollection(path) ? "no-cache" : undefined),
     method,
@@ -206,7 +208,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
     throw error;
   }
 }
-export async function request(path: string, method = "GET", body?: unknown, options?: Pick<RequestInit, "cache" | "headers">) {
+export async function request(path: string, method = "GET", body?: unknown, options?: ApiOptions) {
   const res = await fetchApi(path, method, body, options);
   const cache = res.headers.get("cache-control") || "";
   const policy = res.headers.get("x-reader-retention");

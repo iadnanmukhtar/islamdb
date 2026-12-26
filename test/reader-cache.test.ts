@@ -430,3 +430,25 @@ test("a page flush refreshes only its traced keys and shared rows, preserving un
   for (const key of [book, outline, ["shared"]]) assert.equal((await read(key, 2)).version, 2);
   for (const key of unrelated) assert.equal((await read(key, 2)).version, 1);
 });
+
+test("search responses stay with their index in a shared cache", async t => {
+  const directory = await mkdtemp(join(tmpdir(), "islamdb-search-cache-"));
+  const original = settings.publication.stateDir;
+  const meili = settings.search.meilisearch;
+  const index = meili.index;
+  settings.publication.stateDir = directory;
+  t.after(async () => {
+    settings.publication.stateDir = original;
+    meili.index = index;
+    await rm(directory, {recursive:true, force:true});
+  });
+  for (const kind of ["search-results", "search", "suggestions", "autocomplete"]) {
+    const read = (n: number) => cachedReader([kind, {q:"لام الجحود", b:"study-grammar"}], async () => n);
+    meili.index = index;
+    assert.equal(await read(0), 0);
+    meili.index = index + "_sample";
+    assert.equal(await read(6), 6);
+    meili.index = index;
+    assert.equal(await read(7), 0);
+  }
+});

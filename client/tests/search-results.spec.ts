@@ -256,7 +256,8 @@ for (const [path, width] of [["/", 1280], ["/quran", 390]] as const) {
       return fail ? route.fulfill({status: 503, body: "Service unavailable"}) :
         route.fulfill({json: {items: [], total: 0, nextOffset: null}});
     });
-    await page.goto(path + "?q=mercy&limit=invalid");
+    // Keep Quran edits on this route so the browser intercepts the retry request.
+    await page.goto(path + "?q=mercy&limit=invalid" + (path === "/quran" ? "&mode=study" : ""));
     const heading = page.getByRole("heading", {name: "Search is temporarily unavailable"});
     await expect(heading).toBeVisible();
     await page.getByRole("button", {name: "Edit search"}).click();
@@ -297,3 +298,41 @@ test("general Quran search includes surah introductions without widening narrowe
   expect(sorted).toContain(112);
   expect(sorted).toEqual([...sorted].sort((a, b) => a - b));
 });
+
+for (const [path, width] of [["/quran", 390], ["/", 320]] as const) {
+  test("mobile filters stay below the header at " + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 640 });
+    await page.goto(path + "?q=mercy&b=tafsir");
+    const toggle = page.locator(".search-results-filter-toggle");
+    const panel = page.locator(".search-results-filter-list");
+    await expect(page.locator(".search-result").first()).toBeVisible();
+    await expect(toggle.locator(".badge")).toHaveText("1");
+    const gap = await toggle.evaluate(el => {
+      const badge = el.querySelector(".badge")!.getBoundingClientRect();
+      const chevron = el.querySelector(".bi-chevron-down")!.getBoundingClientRect();
+      return chevron.left - badge.right;
+    });
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(16);
+    await expect(panel).toBeHidden();
+    const pinned = () => expect.poll(() => toggle.evaluate(el => {
+      const top = el.getBoundingClientRect().top;
+      return Math.abs(top - document.querySelector(".ux-masthead")!.getBoundingClientRect().bottom);
+    })).toBeLessThan(10);
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await pinned();
+    await page.screenshot({ path: info.outputPath("closed.png") });
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    await expect(panel.locator("summary").first()).toContainText("Ayah Study");
+    await page.evaluate(() => window.scrollBy(0, 350));
+    await pinned();
+    await page.screenshot({ path: info.outputPath("open.png") });
+    await panel.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await expect(panel.locator("summary").last()).toBeInViewport();
+    await pinned();
+    await toggle.click();
+    await expect(panel).toBeHidden();
+    await pinned();
+  });
+}

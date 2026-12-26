@@ -1,3 +1,4 @@
+import { quranSources, studyFilter } from "../../../../shared/study-search";
 import { CountPill } from "../../shared/count-pill";
 import { For, Show } from "solid-js";
 import { FilterSearch } from "../../shared/filter-search";
@@ -11,6 +12,17 @@ export const sources = [
   ["blog", "Blog"],
   ["community", "Community"],
 ];
+const parentSource: Record<string, string> = {
+  "Hadith Book Groups": "hadith",
+  "Hadith Books": "hadith",
+  "Sharh Books": "sharh",
+  "Ayah Study": "tafsir",
+  "Tafsir Book Groups": "tafsir",
+  "Tafsir Books": "tafsir",
+  Translations: "translations",
+  "History Books": "sirah",
+};
+
 export type Option = { value: string; label: string; path?: string };
 export type Section = { title: string; field: string; options: Option[] };
 export type Filter = Option & { field: string };
@@ -19,18 +31,18 @@ export const broad: Filter[] = sources.map(([value, label]) => ({
   label,
   field: "b",
 }));
-export const quranScopeFilters = broad.filter(f => f.value === "quran" || f.value === "translations");
+export const quranScopeFilters = broad.filter(f => quranSources.includes(f.value));
 export const filterKeys = ["b", "tafsir", "book", "corpus", "category"];
 export function searchFilters(params: URLSearchParams, pathname: string): Filter[] {
   const filters = filterKeys.flatMap(field =>
-    params.getAll(field).map(value => ({ field, value, label: value }))
+    params.getAll(field).map(value => ({ field, value, label: value === "ayah_study" ? "Ayah Study" : value }))
   );
   return !filters.length && /^\/quran\/?$/.test(pathname) ? quranScopeFilters : filters;
 }
 
 export function isQuranScope(filters: Filter[]) {
   return filters.length > 0 && filters.every(f =>
-    f.field === "tafsir" || (f.field === "b" && ["quran", "translations", "tafsir"].includes(f.value))
+    f.field === "tafsir" || (f.field === "b" && (quranSources.includes(f.value) || !!studyFilter(f.value)))
   );
 }
 const normalize = (s: string) =>
@@ -50,6 +62,8 @@ export function toggleFilter(
     );
   }
   let keep = selected;
+  if (option.field === "b" && option.value === "tafsir") keep = keep.filter(f => !studyFilter(f.value));
+  else if (studyFilter(option.value)) keep = keep.filter(f => f.value !== "ayah_study" && f.value !== "tafsir");
   if (option.field === "tafsir")
     keep = keep.filter((f) => !["tafsir", "translations"].includes(f.value));
   if (option.field === "b" && ["tafsir", "translations"].includes(option.value))
@@ -63,6 +77,7 @@ export function toggleFilter(
 
 export function SearchFilters(p: {
   sections: Section[];
+  activeFirst?: boolean;
   find: string;
   setFind: (value: string) => void;
   has: (field: string, value: string) => boolean;
@@ -70,6 +85,11 @@ export function SearchFilters(p: {
   error: unknown;
   retry: () => void;
 }) {
+  const active = (group: Section) => p.has("b", parentSource[group.title]) ||
+    group.options.some(option => p.has(group.field, option.value));
+  const groups = () => p.activeFirst
+    ? [...p.sections].sort((a, b) => Number(active(b)) - Number(active(a)))
+    : p.sections;
   function checkbox(o: Option, field: string, section?: string) {
     return (
       <label class="command-search-book-option" title={o.label}>
@@ -107,7 +127,7 @@ export function SearchFilters(p: {
           Retry loading books
         </button>
       </Show>
-      <For each={p.sections}>
+      <For each={groups()}>
         {(group) => {
           const options = () =>
             group.options
@@ -124,8 +144,9 @@ export function SearchFilters(p: {
           return (
             <details
               class="command-search-filter-details command-search-filter-group"
+              data-source={group.title === "Ayah Study" ? "study" : undefined}
               hidden={!!p.find && !options().length}
-              open={(!!p.find && options().length > 0) || count() > 0}
+              open={(!!p.find && options().length > 0) || active(group)}
             >
               <summary>
                 <span>{group.title}</span>

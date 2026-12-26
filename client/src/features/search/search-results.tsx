@@ -1,9 +1,11 @@
+import { studyLabel } from "../../../../shared/study-search";
 import { visibleSearchParams } from "./search-params";
 import { onTranslationSession } from "../account/google-sign-in";
 import { readerHref } from "../../shared/reader-link";
 import { CanonicalLocation, SourceLocation } from "../hadith/canonical-location";
 import { RecentSearches } from "./recent-searches";
 import { PageMetadata } from "../../shared/page-metadata";
+import { CountPill } from "../../shared/count-pill";
 import { SelectedFilterPills } from "../../shared/selected-filter-pills";
 
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
@@ -42,6 +44,7 @@ import {
 import "./search-results.css";
 
 const kinds: Record<string, string> = {
+  ayah_study: "Ayah Study",
   quran: "Quran · Ayah",
   translation: "Quran · Translation",
   tafsir: "Tafsir",
@@ -94,7 +97,7 @@ function SearchResult(p: {
     !p.only || lang === p.only || !bodies.some((f) => f.lang === p.only);
   const sourcePreview = () => {
     const previews: Row[] = (r.sourcePreviews || []).filter(isSearchLanguage);
-    if (p.only) return previews.find(preview => preview.lang === p.only);
+    if (p.only && !r.study) return previews.find(preview => preview.lang === p.only);
     return previews.find(preview => preview.matched) || previews[0];
   };
   const ayahs = () => (
@@ -142,7 +145,11 @@ function SearchResult(p: {
     <article class="search-result" classList={{"search-result-word": String(r.id).startsWith("dictionary:")}} data-result-kind={r.corpus}>
       <header class="search-result-header">
         <span class="ux-pill">{kind}</span>
-        <Show when={r.author}>
+        <Show when={r.study}>
+          <span class="ux-pill">{studyLabel(r.study.category)}</span>
+          <a href={href}>Quran {r.reference}</a>
+        </Show>
+        <Show when={!r.study && r.author}>
           <span dir="auto">{r.author}</span>
         </Show>
         <Show when={r.publishedAt}>
@@ -172,8 +179,9 @@ function SearchResult(p: {
               <Show when={!article && r.corpus !== "catalog"}>
                 <div class="search-result-reference">
                   <a href={href}>
+                    <Show when={r.study}><bdi>{r.study.subtype}</bdi> · </Show>
                     <bdi>{f.lang === "ar" ? r.bookAr || r.book : r.book}</bdi>
-                    <Show when={!r.sourceReference}>{" "}<bdi>
+                    <Show when={!r.sourceReference && !r.study}>{" "}<bdi>
                       {f.lang === "ar"
                         ? String(r.reference || "").replace(/\d/g, (d) =>
                             String.fromCharCode(1632 + Number(d)),
@@ -181,6 +189,7 @@ function SearchResult(p: {
                         : r.reference}
                     </bdi></Show>
                   </a>
+                  <Show when={r.study && r.author}><span class="text-secondary">{r.author}</span></Show>
                   <Show when={r.sourceReference}>{source =>
                     <a href={readerHref(source().href)} class="search-result-source-reference"><bdi>({f.lang === "ar" ? source().ar : source().en})</bdi></a>
                   }</Show>
@@ -321,9 +330,6 @@ function ResultStream(p: {
               {p.filters()}
               <div class="search-results-meta">
                 {p.sort()}
-                <p class="search-results-count">
-                  {data().total.toLocaleString("en-US")} results found
-                </p>
               </div>
             </div>
             <Show when={pageHref(data().previousOffset)}>
@@ -389,6 +395,22 @@ function ResultStream(p: {
 }
 
 export function SearchResults() {
+  let layout!: HTMLElement;
+  const [mobile, setMobile] = createSignal(false);
+  onMount(() => {
+    const screen = window.matchMedia("(max-width: 991.98px)");
+    const syncMobile = () => setMobile(screen.matches);
+    syncMobile();
+    screen.addEventListener("change", syncMobile);
+    onCleanup(() => screen.removeEventListener("change", syncMobile));
+    const header = document.querySelector(".ux-masthead");
+    if (!header) return;
+    const measure = () => layout.style.setProperty("--search-header-height", header.getBoundingClientRect().height + "px");
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    measure();
+    onCleanup(() => observer.disconnect());
+  });
   const loc = useLocation(),
     go = useNavigate();
   const params = () => visibleSearchParams(loc.search),
@@ -398,7 +420,7 @@ export function SearchResults() {
   );
   const sections = () => (catalog.error ? [] : catalog() || []);
   const selected = createMemo(() =>
-    searchFilters(params(), loc.pathname).map(({ field, value }) => ({
+    searchFilters(params(), loc.pathname).map(({ field, value, label }) => ({
       field,
       value,
       label:
@@ -407,7 +429,7 @@ export function SearchResults() {
           .filter((s) => s.field === field || field === "book")
           .flatMap((s) => s.options)
           .find((o) => o.value === value)?.label ||
-        value,
+        label,
     })),
   );
   const [find, setFind] = createSignal(""),
@@ -451,7 +473,7 @@ export function SearchResults() {
   const current = () => result()?.query === resultQuery() ? result() : undefined;
   const editSearch = () => window.dispatchEvent(new Event("islamdb-edit-search"));
   return (
-    <main class="search-results-layout ui-sidebar-page ux-system">
+    <main ref={layout} class="search-results-layout ui-sidebar-page ux-system">
       <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + "” in the library."} robots="noindex,follow" />
       <Show when={!current()?.status} fallback={
         <section class="search-results-outage" aria-labelledby="search-outage-heading">
@@ -536,12 +558,18 @@ export function SearchResults() {
               aria-controls="search-results-filters"
               onClick={() => setOpen(!open())}
             >
+              <i class="bi bi-funnel" aria-hidden="true" />
               Search filters
+              <Show when={selected().length}>
+                <CountPill>{selected().length}</CountPill>
+              </Show>
+              <i class="bi bi-chevron-down" aria-hidden="true" />
             </button>
         }
       >
         <div id="search-results-filters" classList={{ open: open() }}>
           <SearchFilters
+            activeFirst={mobile()}
             sections={sections()}
             find={find()}
             setFind={setFind}

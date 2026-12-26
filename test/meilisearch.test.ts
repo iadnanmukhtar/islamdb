@@ -235,9 +235,9 @@ test("Quran suggestions query only the scoped Meilisearch index", async t => {
   const previous = settings.search.meilisearch;
   settings.search.meilisearch = {...previous, host: "http://meili.test", searchKey: "fixture"};
   t.after(() => { settings.search.meilisearch = previous; });
-  t.mock.method(pool, "execute", async () => [[{
+  t.mock.method(pool, "execute", async (sql: string) => sql.includes("quran_reading_names") ? [[]] : [[{
     id: 0, type: "quran", alias: "quran", shortName: "القرآن", shortName_en: "Quran",
-  }]]);
+  }, { id: 1, type: "dictionary", alias: "quran-dictionary" }]]);
   t.mock.method(pool, "query", async () => [[]]);
   const term = "لا تدري لعل الله";
   const request = t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -247,7 +247,7 @@ test("Quran suggestions query only the scoped Meilisearch index", async t => {
     assert.equal(body.matchingStrategy, "all");
     assert.equal(body.facets, undefined);
     assert.equal(body.limit, 10);
-    assert.deepEqual(body.filter, ['(corpus = "quran")']);
+    assert.deepEqual(body.filter, ['((corpus = "intro" AND book = "quran") OR corpus = "quran")', 'book != "en-khattab"']);
     return Response.json({hits: [{
       id: "record_21", sourceId: "21", corpus: "quran", book: "quran",
       title: "At-Talaq", original: term, url: "/quran:65:1",

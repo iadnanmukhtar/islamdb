@@ -176,6 +176,7 @@ quranRoutes.use("/reader/quran", async (req, res) => {
     }
     await sendCachedReader(res, ["quran-lookup", req.path, req.query], build,
       qiraat ? "qiraat-words-v5"
+        : kind === "ayah-study" && /\/(counts|grammar|rhetoric)$/.test(req.path) ? "ayah-jadwal-v2"
         : kind === "ayah-study" && /\/(similar|phrase-groups)$/.test(req.path) ? "related-ayah-titles-v1"
         : revision);
   }

@@ -60,6 +60,8 @@ function readerAddress(identity: unknown[], bucket: string, responseVersion?: st
     address.push("translation-access-v2");
   if (usesSearchIndex(identity[0]) || identity[0] === "edition-text" || identity[0] === "script-surah")
     address.push("dependency-tags-v2");
+  // Preview and serving APIs can share a state directory but query different indexes.
+  if (usesSearchIndex(identity[0])) address.push(settings.search.meilisearch.index);
   if (responseVersion !== undefined) address.push(responseVersion);
   return address;
 }

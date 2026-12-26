@@ -2,6 +2,85 @@
 
 ## Unreleased
 
+### Search result count removed
+
+Search pages no longer show the total beside the sorting controls. Verified in Chrome at 420px and 1280px that filters remain visible and the sorting controls stay right-aligned. The client TypeScript check passed.
+
+### Recent searches and Mushaf position across devices
+
+Signed-in readers can reopen their six most recent distinct searches with filters and resume the last Mushaf page on another device. Practice and review leave the reading position unchanged. Manual bookmarks remain independent. Guest history stays on the device and is not imported into an account.
+
+Verified with client and server TypeScript checks, history validation tests, Chrome tests with two isolated sessions sharing a simulated account and separate guest checks, and a temporary MySQL table covering profile updates, bookmark preservation and account isolation.
+
+### Mist Blue search controls
+
+- The sticky mobile Search filters bar places its slate count beside the right chevron. Recent searches use Mist Blue and active filter pills use a deeper blue across the search dialog, results pages and shared filter controls. Checked the light and dark pill colors in Chrome. Eight focused browser tests passed, including count alignment at 320px and 390px.
+
+### Sticky mobile search filters
+
+- The full-width Search filters bar stays below the mobile navigation while results scroll. It shows the active count and opens a separately scrollable menu with selected groups first. Desktop keeps the sidebar. Verified open and closed scrolling on 320px general search and 390px Quran results, the last filter, desktop group order and retry after an outage in Chrome. The client type check and local build passed.
+
+### Mist Blue in Ayah Study
+
+- Expanded bands and Gloss and Qiraat word selectors use the Grammar header’s Mist Blue background and Slate Blue text. A stronger outline marks the selected word. Similar and Mutashabihat now use the same outlined cards with regular bilingual reference links. Checked desktop and mobile at 2:234 on port 3006. Five browser tests passed, including comparisons of rendered colors and card styles.
+
+### Ayah Study tab spacing
+
+- All seven tabs fit on one row at desktop reading width. On phones, a lone last tab stays centered at the same width as its neighbors. Very narrow panels stack the tabs. Abrogation now has space above its heading and consistent insets around the Arabic text. Checked 2:234 on port 3006 at 1320, 390 and 320 pixels. Four browser tests passed for tab alignment, in-place loading, keyboard navigation and Qiraat selection.
+
+### Shorter Ayah Study tab label
+
+- The Similar ayat tab now reads “Similar” and keeps its icon and count. Checked desktop and mobile layouts at 2:234 on port 3006. Three browser tests passed for related ayat, keyboard navigation and Qiraat selection.
+
+### Search filter groups
+
+- Selecting Hadith, Sharh, Tafsir, Translation or History opens its subgroups in the search dialog and results sidebar. Clearing the parent closes groups without individual selections. The existing chevrons still work manually. Verified all eight groups in Chrome, including retaining Bukhari after clearing Hadith and narrowing Tafsir to Grammar. The client type check and local build passed.
+
+### Ayah Study search
+
+- General and Quran searches now support separate Grammar, Rhetoric, Qiraat, Gloss and Abrogation entries. The Ayah Study filter group narrows results by type. Each result shows both badges, its Quran reference, the Tafsir-style Arabic ayah preview, source and matching excerpt. Results and suggestions open the corresponding study tab and entry, including in the Mushaf modal, with matching words highlighted in supported browsers.
+- Rebuilding search splits Al-Jadwal into sections instead of returning a duplicate Tafsir hit. الفوائد stays under Grammar. Shared notes retain their ayah references, and word-level Qiraat indexing uses the reader’s preferred readings and saved corrections. The edit queue refreshes affected documents.
+- Verified 78,582 unique study documents in an isolated build and tested a separate sample index. Both TypeScript checks, local builds, 47 focused server tests and 15 Chrome checks passed, including result-to-entry navigation for each type and mobile Mushaf Study.
+- The main Tafsir filter includes Ayah Study and expands its five types directly above Tafsir Book Groups. Selecting an individual type narrows the search. Quran results and suggestions share the same Quran, Tafsir and Translation defaults. Verified the expanded filters, switching between Tafsir and Grammar, and the Quran search form in Chrome.
+- Published 78,582 Ayah Study documents to the shared production index. Verified every ID, category, ayah reference and link before replacing 3,257 Al-Jadwal Tafsir search entries. The source text remains intact. On the local reader, the quoted Grammar query "لام الجحود" returned 32 matches. Both TypeScript checks, 61 focused server tests and 26 Chrome checks passed. Autocomplete tests account for dictionary and surah introduction results.
+
+### Search cache isolation
+
+- Readers sharing a cache now keep results, suggestions and autocomplete separate by Meilisearch index. All 14 reader cache tests passed. Before publication, alternating the same Grammar search for لام الجحود twice in Chrome consistently returned zero results on the main index and six on the study sample.
+
+### Sunnah of the Day
+
+- The reminder takes up less space with tighter spacing and smaller Arabic and English text, especially on phones. Verified in Chrome with the updated stylesheet at 320, 390 and 1280 pixels, including a long reminder on the narrowest screen.
+
+### Consistent Ayah Study headers and in-place Abrogation
+
+- The matching-ayat control, Qiraat, Grammar, Rhetoric and Abrogation share light headers. Abrogation opens below the tabs and keeps the reader in place while loading or retrying. Checked all six tabs in desktop light and mobile dark views at 2:234. Verified delayed responses at 1320 and 390 pixels and ran the Grammar and Qiraat browser tests including Mushaf Study.
+
+### Compact Midnight Qiraat menu
+
+The open Qiraat menu uses tighter bilingual rows and highlights the selected reading in Midnight. The Qiraat and Script toolbar controls retain their original appearance. A short vertical line separates Script from the reading modes.
+
+Rebuilt and restarted the local reader. Verified in Chrome on /quran:2:144 at 1280, 390 and 320 pixels that the divider fits after Script, both toolbar controls have transparent backgrounds and the selected Qiraat row retains the Midnight gradient.
+
+### Removed the duplicate Qiraat tafsir
+
+- Removed the standalone Qiraat tafsir from the catalog and search. Verified that the production catalog and search return no matching tafsir, all 6,222 passage rows are gone, and the 277 separate Quranpedia Qiraat records remain.
+
+### Bilingual surah references and verse endings
+
+- All 114 introductions now compare five verse-counting traditions. Sabaʾ and al-Mujādilah have their missing counts restored. Eight other comparisons record corrections or alternative totals. Linked examples in 74 introductions show how verse endings can differ even when totals agree. Quran numbering and reader URLs are unchanged.
+- English headings follow the Arabic section structure. Both languages link to the same HadithDB records within each surah. Added 94 links, retaining printed references and distinguishing parallel reports and differences in wording.
+- Verified all 114 bilingual database records and search documents, 980 sections per language, rendered references and footnotes, and 522 distinct HadithDB destinations. Checked seven introductions through MCP and five in Chrome across desktop and mobile. The audit and guarded backups are in `var/surah-audit/`.
+
+
+### Ayah Study Rhetoric
+
+- Quran Study and the Mushaf Study modal show Rhetoric after Grammar when the selected ayah has Arabic notes. Entries load on demand and share Grammar’s chevrons. The first opens automatically and each source remains visible when collapsed. The December 26 Quranpedia import retained 9,323 distinct notes across 3,944 ayahs after screening media captions and possible Tadabbur wa Amal overlaps. Al-Jadwal’s 974 البلاغة sections now open first in Rhetoric with the book title, author, ayah range and footnotes preserved. Grammar retains the remaining sections. This adds 805 ayahs for 4,749 total. Verified database readback, local builds, TypeScript, nine Chrome tests and desktop and mobile screenshots.
+
+### Markdown dividers
+
+- Horizontal rules in notes and other Markdown content now use the surrounding text color at 45% opacity for clearer separation. Verified visually in Chrome with the updated stylesheet across all four shared Markdown containers in light and dark themes. The 1px thickness and spacing are unchanged.
+
 ### Hadith Index performance
 
 - Canonical reading pages and contents menus now reuse the full outline for each book, avoiding repeated counts across the Hadith Index. Verified with a local cache and production reads. Three concurrent requests returned the same 405 headings with one count query, and a warm request took 2 ms without recounting. TypeScript and all 16 Hadith Index and reader cache tests passed.

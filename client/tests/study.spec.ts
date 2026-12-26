@@ -894,6 +894,6 @@ test("Mutashabihat counts words past pause signs and opens the reordered match",
 test("Similar ayat includes the reviewed reverse link", async ({ page }) => {
   await page.goto("/quran:43:3");
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
-  await page.getByRole("tab", { name: /Similar ayat/ }).click();
+  await page.getByRole("tab", { name: /^Similar\s*\d*$/ }).click();
   await expect(page.locator(".ayah-tabs").getByRole("link", { name: "Quran 12:2" })).toBeVisible();
 });

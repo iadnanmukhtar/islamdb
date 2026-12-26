@@ -1,8 +1,5 @@
 .ayah-recitations, .qiraat-source {
-  background: var(--bs-tertiary-bg);
-  padding: .75rem .9rem;
   margin-top: .8rem;
-  border-radius: .55rem;
   font: .88rem/1.5 var(--ux-font-ui);
   text-align: start;
 }
@@ -11,13 +8,12 @@
   align-items: center;
   gap: .65rem;
 }
-.ayah-recitations > header { justify-content: space-between; flex-wrap: wrap; padding-bottom: .65rem; }
+.ayah-recitations > header { justify-content: space-between; flex-wrap: wrap; }
 .ayah-recitations select { width: auto; }
-.recitation { padding-block: .32rem; border-top: 1px solid var(--line); }
-.recitation-toggle { flex: 1; flex-wrap: wrap; text-align: start; background: none; border: 0; color: inherit; padding: .25rem 0; }
-.recitation-toggle small { color: var(--bs-link-color); padding: .1rem .5rem; background: var(--bs-secondary-bg); border-radius: 1rem; }
+.recitation { padding-block: .32rem; }
+.recitation-toggle { flex: 1; flex-wrap: wrap; text-align: start; position: relative; min-width: 0; }
+.recitation-toggle small { color: var(--study-ink); padding: .1rem .5rem; background: var(--bs-body-bg); border-radius: 1rem; }
 .recitation-toggle > span { margin-left:auto; }
-.recitation-toggle:has(.inline-source-editing) { padding-top: 1.55rem; }
 .recitation-toggle [lang=ar] { font: 1.2rem/1.5 Kitab,serif; }
 .recitation-heading {
   display: grid;
@@ -69,8 +65,7 @@
 .recitation > img:first-of-type { margin-top: .6rem; }
 .recitation > img:last-of-type { margin-bottom: .6rem; }
 .recitation-heading .btn .bi { --body-icon-surface-ink: currentColor; margin: 0; }
-.recitation-toggle { position: relative; padding-inline-end: 1.4rem; min-width: 0; }
-.recitation-toggle > .bi { position: absolute; inset-inline-end: 0; }
+.recitation-toggle > .bi { position: absolute; inset-inline-end: .65rem; }
 .recitation-toggle small { text-transform: none; letter-spacing: normal; }
 @container (max-width: 27rem) {
   .recitation-toggle { gap: .2rem .6rem; }

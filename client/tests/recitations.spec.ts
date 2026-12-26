@@ -58,8 +58,8 @@ test("hero tabs keep related ayat and readings inline", async ({page}) => {
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const hero = page.locator(".ayah-tabs");
   const tabs = hero.getByRole("tab");
-  await expect(tabs).toHaveText([/Similar ayat/, /Mutashabihat/, "Qiraat", "Grammar"]);
-  await expect(tabs.locator(".bi")).toHaveCount(4);
+  await expect(tabs).toHaveText([/^Similar\s*\d*$/, /Mutashabihat/, "Qiraat", "Gloss", "Grammar", "Rhetoric"]);
+  await expect(tabs.locator(".bi")).toHaveCount(6);
   await tabs.first().click();
   await expect(hero.locator(".quran-related-ayah").first()).toBeVisible();
   await tabs.first().press("ArrowRight");
@@ -75,7 +75,7 @@ test("Study word selection opens Qiraat and filtering keeps the selected edition
   await page.goto("/quran:1:4?riwayah=khalaf-hamzah");
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const hero = page.locator(".quran-study-hero");
-  await hero.getByRole("tab", {name:/Similar ayat/}).waitFor();
+  await hero.getByRole("tab", {name:/^Similar\s*\d*$/}).waitFor();
   await hero.locator(".arabic [data-riwayah-layer]").first().click();
   await expect(hero.locator(".recitation-rule[data-selected] .riwayah-forms")).toContainText("Ḥafṣ");
   await expect(hero.getByRole("combobox",{name:"Filter Qiraat"})).toHaveValue("changes");

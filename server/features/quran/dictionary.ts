@@ -1,3 +1,4 @@
+import { glossKey } from "./studyKeys.js";
 import { readFile, stat } from "node:fs/promises";
 import { root } from "../../../scripts/config.js";
 import {
@@ -232,7 +233,7 @@ export async function gharibStudy(ref: string) {
   const paths = new Map(words.map(w => [w.word, families.byId.get(w.id)]));
   return (await gharibVerse(ref)).map(entry => {
     const family = entry.word && paths.get(entry.word);
-    return family && family.lemma === entry.lemma?.normalize("NFC") ? {...entry, path:family.path} : entry;
+    return {...entry, entryId:glossKey(entry), ...(family && family.lemma === entry.lemma?.normalize("NFC") && {path:family.path})};
   });
 }
 

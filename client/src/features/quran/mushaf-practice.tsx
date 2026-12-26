@@ -275,6 +275,8 @@ export function MushafPage(p: {
   });
   onMount(() => {
     if (p.leaf || !focusRef()) return;
+    if (!p.practice && loc.query.entry && loc.query.tab && p.words.some(w => ref(w) === focusRef()))
+      setStudyPath("/quran:" + focusRef());
     const target = leaf.querySelector<HTMLElement>(
       '[data-ayah="' + CSS.escape(focusRef()!) + '"]',
     );

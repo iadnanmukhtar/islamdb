@@ -92,6 +92,7 @@ export function QuranReadingModeBar() {
           {([id, name]) => <option value={id} selected={scriptValue() === id}>{name}</option>}
         </For>
       </select>
+      <span class="site-mode-divider" aria-hidden="true" />
       <select class="quran-reader-mode-picker" classList={{ "current-mode": !!currentMode() }} aria-label="Reader mode" onChange={e => {
         const destination = e.currentTarget.value;
         e.currentTarget.selectedIndex = modes.findIndex(([, label]) => label === currentMode()) + 1;

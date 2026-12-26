@@ -1,3 +1,4 @@
+import { studyDocuments } from "../server/features/search/studyDocuments.js";
 import { buildIndexDocuments, documentBatches } from "../server/features/search/indexDocuments.js";
 import { checkPassageIndex, passageRevision } from "../server/features/search/passageIntegrity.js";
 import { CANONICAL_AYAH_COUNTS } from "@hadithdb/quran-review-core";
@@ -152,6 +153,23 @@ export async function syncSearch(args: string[]) {
           verifiedRevision = await passageRevision(lock);
           await verifyPassages();
         }
+        // Shared passages have already been split by the commentary projector.
+        const sampleRefs = new Set(["1:2", "1:3", "1:5", "2:5", "2:255", "4:137", "10:41"]);
+        const studyIds = new Set<string>();
+        let buffer: Document[] = [];
+        async function flushStudy() {
+          for (const docs of documentBatches(buffer)) await enqueue("study", studyIds.size, docs);
+          buffer = [];
+        }
+        for await (const doc of studyDocuments()) {
+          if (sample && !doc.references.some(ref => sampleRefs.has(ref))) continue;
+          if (studyIds.has(doc.id)) throw Error("Duplicate study entry " + doc.id);
+          studyIds.add(doc.id);
+          buffer.push(doc);
+          if (buffer.length >= batchSize) await flushStudy();
+        }
+        await flushStudy();
+        await drain("study", studyIds.size);
         await acquirePublicationLock(lock, target);
       }
       let count = 0;
@@ -159,7 +177,7 @@ export async function syncSearch(args: string[]) {
         sample && name === "record"
           ? ["b.type='quran'", "b.type='hadith'", "b.type='sirah'"]
           : sample && name === "commentary"
-            ? ["b.type='tafsir'", "b.type='trans'"]
+            ? ["b.type='tafsir'", "b.type='trans'", "b.alias='irab-al-quran' AND (c.surah=1 OR (c.surah=4 AND c.ayahFrom=137))"]
             : ["TRUE"];
       for (const predicate of predicates) {
         let cursor = "0";

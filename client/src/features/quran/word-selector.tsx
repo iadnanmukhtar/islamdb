@@ -8,7 +8,7 @@ export function WordSelector<T>(p: {
   label?: (item: T) => string;
   children: (item: T) => JSX.Element;
 }) {
-  return <div class="d-flex flex-wrap gap-2 mb-2" dir={p.references ? "ltr" : "rtl"} lang={p.references ? "en" : "ar"}>
+  return <div class="d-flex flex-wrap gap-2 mb-2" classList={{ "study-word-selector": !p.references }} dir={p.references ? "ltr" : "rtl"} lang={p.references ? "en" : "ar"}>
     <For each={p.items}>{item =>
       <button type="button" class="btn"
         classList={{ "btn-sm": p.references, "btn-primary": p.selected === item, "btn-outline-secondary": p.selected !== item }}

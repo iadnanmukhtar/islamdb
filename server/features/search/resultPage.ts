@@ -1,3 +1,4 @@
+import { corpusSearch } from "./client.js";
 import { canonicalIntroductionPath } from "../../../shared/book-path.js";
 import { dictionaryResults, interleaveWords, wordResult } from "./dictionaryResults.js";
 import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
@@ -89,6 +90,28 @@ async function hydrate(
     hits.filter((h) => h.corpus === "community").map((h) => [h.id, h.revision]),
   );
   const details = new Map<string, Record<string, any>>();
+  // Fetch the full notes for just the current page, not the entire ranked list.
+  const studyIds = hits.filter(hit => hit.corpus === "ayah_study").map(hit => hit.id);
+  if (studyIds.length) {
+    const page = await corpusSearch("study_entries")("", {
+      filter: ['corpus = "ayah_study"', "studyId IN " + JSON.stringify(studyIds)],
+      attributesToRetrieve: ["id","original","author","subtype","category","tab","references"],
+      limit: studyIds.length,
+    });
+    for (const note of page.hits) {
+      const refs = note.references!;
+      const [surah, ayahFrom] = refs[0].split(":").map(Number);
+      // A shared thematic note may link distant ayat. Only Jadwal spans a continuous passage.
+      const ayahTo = note.id.startsWith("study_jadwal_") ? Number(refs.at(-1)!.split(":")[1]) : ayahFrom;
+      details.set(note.id, {
+        surah, ayahFrom, ayahTo,
+        ar: note.original,
+        reference: refs[0] + (ayahTo > ayahFrom ? "-" + ayahTo : ""),
+        author: note.author,
+        study: { category: note.category, subtype: note.subtype, tab: note.tab },
+      });
+    }
+  }
   await Promise.all(
     Object.entries(fields).map(async ([type, select]) => {
       const ids = hits
@@ -182,6 +205,13 @@ async function hydrate(
               encodeURIComponent(filters.tafsirMode) +
               hit.url;
         }
+        if (row.study) {
+          if (filters.mode === "mushaf") {
+            const page = await quranMushaf.pageForRef(row.surah, row.ayahFrom);
+            if (page) url = "/quran/page/" + page + "?ayah=" + row.surah + ":" + row.ayahFrom + "&" + url.split("?")[1];
+          }
+          url += "&highlight=" + encodeURIComponent(q);
+        }
         const en = row.en;
         const reference =
           row.reference ||
@@ -233,7 +263,7 @@ async function hydrate(
             html: snippet(searchText(text), q, hit.corpus === "quran"),
           }));
         const sourcePreviews = [];
-        if (hit.corpus === "tafsir" && ayahs.length) {
+        if ((hit.corpus === "tafsir" || row.study) && ayahs.length) {
           const passage = ayahs
             .map(
               (v) =>
@@ -285,6 +315,7 @@ async function hydrate(
           postKind: row.postKind,
           isBlog: Boolean(Number(row.isBlog)),
           author: row.author,
+          study: row.study,
           publishedAt: row.publishedAt,
           fragments,
         };
@@ -429,7 +460,7 @@ export async function resultPage(
       const match = hit.url.match(/quran:(\d+):(\d+)/);
       return match ? +match[1] * 1000 + +match[2] : Number.MAX_SAFE_INTEGER;
     };
-    const kinds = ["quran", "translation", "tafsir"];
+    const kinds = ["quran", "translation", "tafsir", "ayah_study"];
     hits.sort(
       (a, b) =>
         address(a) - address(b) ||

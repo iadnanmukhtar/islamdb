@@ -1,3 +1,5 @@
+import { signedInUser } from "../account/google-sign-in";
+import { historyFor } from "../account/reader-history";
 import { ComparisonPage } from "./mushaf-comparison";
 import { quranWork } from "../../shared/structured-data";
 import { PageMetadata } from "../../shared/page-metadata";
@@ -15,7 +17,7 @@ import {
 } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { createLocationBookmarks } from "../account/location-bookmark";
-import { json, load, type Row } from "../../shared/data";
+import { auth, json, load, type Row } from "../../shared/data";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { publishBookPagination } from "../reader/book-pagination";
 import { ayahNumber, headingPath } from "./quran-study-data";
@@ -128,9 +130,12 @@ export function MushafReader(p: { initial: Row }) {
     return first.surah + ":" + first.ayah + "-" + last.surah + ":" + last.ayah;
   };
   let rememberedPage = 0;
+  let rememberedOwner: string | undefined;
   function rememberPage(page: number) {
-    if (practice || page === rememberedPage) return;
-    document.cookie = "quranMushafPage=" + page + "; Path=/; Max-Age=31536000; SameSite=Lax";
+    const uid = auth()?.uid;
+    if (practice || (page === rememberedPage && uid === rememberedOwner)) return;
+    void historyFor(uid, { page });
+    rememberedOwner = uid;
     rememberedPage = page;
   }
   function syncAddress(page: number) {
@@ -234,6 +239,9 @@ export function MushafReader(p: { initial: Row }) {
     if (!new URLSearchParams(loc.search).has("script")) return;
     const url = new URL(window.location.href);
     if (url.pathname.startsWith("/quran/page/")) canonicalizeMushafScript(url);
+  });
+  createEffect(() => {
+    if (signedInUser()?.uid) rememberPage(untrack(currentPage));
   });
   onMount(() => {
     rememberPage(currentPage());
