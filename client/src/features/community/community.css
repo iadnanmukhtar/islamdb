@@ -446,3 +446,32 @@ body:has(.community-writer) .reading-dock { display: none; }
 .community-article-excerpt,
 .notebook-live-editor .notebook-live-token,
 :is(.community-reading-page, .community-wall-entry) .community-reading-body { font-family:CommunityTextArabic,var(--ux-font-ui); }
+
+.prose .community-link-preview > a.community-preview-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-block: .875rem;
+  padding: .875rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: .75rem;
+  color: var(--c-primary);
+  text-decoration: none;
+  font: 1rem/1.4 var(--ux-font-ui);
+  overflow-wrap: anywhere;
+}
+.prose .community-preview-card > img {
+  flex: none;
+  width: min(90px, 24%);
+  height: auto;
+  max-height: 128px;
+  object-fit: contain;
+  margin: 0;
+}
+.community-preview-card > span { min-width: 0; }
+.community-preview-card > span > span { display: block; margin-block: .375rem; font-size: .875rem; color: var(--bs-secondary-color); }
+.community-preview-card > span > b { display: block; font-size: .875rem; color: var(--ux-accent); }
+.community-preview-card:is(:hover, :focus-visible) b { text-decoration: underline; }
+@media (max-width: 767.98px) {
+  .community-preview-card > img { align-self: flex-start; }
+}

@@ -1,3 +1,4 @@
+import { linkPreviews } from "./link-previews";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { PageMetadata, latestRevision, PageUpdated, renderedText } from "../../shared/page-metadata";
 import { FormattedBody } from "../../shared/formatted-body";
@@ -295,7 +296,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                 <time datetime={r.publishedAt}>{dateLabel}</time>
               </header>
             </Show>
-            <FormattedBody ref={el => body=el} rendered={r.html} />
+            <FormattedBody ref={el => { body = el; linkPreviews(el); }} rendered={r.html} />
             <div class="community-tags">
               <For each={tags}>
                 {(tag) => (

@@ -1,3 +1,4 @@
+import { linkPreviews } from "./link-previews";
 import { readerHref } from "../../shared/reader-link";
 import { ActivityTime } from "../../shared/activity-time";
 import { OverflowMenu } from "../../shared/overflow-menu";
@@ -274,7 +275,7 @@ export function WallEntry(p: {
           </EntryCover>
         </Show>
         <Show when={media.rest}>
-          <div class="prose" innerHTML={media.rest} />
+          <div ref={linkPreviews} class="prose" innerHTML={media.rest} />
         </Show>
         <div class="community-tags">
           <For

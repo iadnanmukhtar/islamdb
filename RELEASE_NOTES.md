@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Community link previews
+
+Standalone links in Community notes and the feed now show a cover when available, title, description and original link label. Link labels use the theme accent. Thumbnails align with the top of the text on mobile and stay centered on desktop. Adjacent repeats of the same raw URL collapse into one card. Links remain usable if metadata fails. Verified the Fadail al-Aamal post and feed in Chrome at 390 and 1440 pixels. Three browser tests passed, including a simulated preview outage, and the client type check passed.
+
+### Virtual books prefer matching Sunan al-Nasa’i reports
+
+Updated 102 references from al-Sunan al-Kubra to Sunan al-Nasa’i and removed 23 redundant Kubra variants from Riyad and Bulugh. Existing Sunan entries retain their numbers. Verified all replacements, removals and retained entries in production reader snapshots and checked that all six linked commentaries follow the correct reports.
+
 ### Search result count removed
 
 Search pages no longer show the total beside the sorting controls. Verified in Chrome at 420px and 1280px that filters remain visible and the sorting controls stay right-aligned. The client TypeScript check passed.

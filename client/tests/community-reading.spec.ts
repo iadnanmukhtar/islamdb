@@ -221,3 +221,41 @@ test("published article footnotes preview on touch and follow the link on a seco
     await expect(tip).toHaveCount(0);
   } finally { await context.close(); }
 });
+
+for (const width of [390, 1440]) {
+  test("Community standalone links show one full preview at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+    await page.goto("/community/p/1938df31-3add-46c9-aa69-a9e3f73e9087");
+    const link = page.locator('.community-reading-body a[href="https://hadithunlocked.com/fadail"]');
+    await expect(link).toHaveCount(1);
+    await expect(link.locator("strong")).toContainText("Fadail al-Aamal");
+    await expect(link.locator("span > span")).not.toBeEmpty();
+    await expect(link.locator("b")).toContainText("Explore Fadail al-Aamal");
+    await link.scrollIntoViewIfNeeded();
+    await expect(link.locator("img")).toBeVisible();
+    const offset = await link.evaluate(async el => {
+      const image = el.querySelector("img")!;
+      await image.decode();
+      const cover = image.getBoundingClientRect();
+      const copy = el.querySelector("span")!.getBoundingClientRect();
+      return innerWidth < 768 ? cover.top - copy.top
+        : (cover.top + cover.bottom - copy.top - copy.bottom) / 2;
+    });
+    expect(Math.abs(offset)).toBeLessThan(1);
+    await link.evaluate(el => el.style.setProperty("--ux-accent", "rgb(12, 34, 56)"));
+    await expect(link.locator("b")).toHaveCSS("color", "rgb(12, 34, 56)");
+    expect(await link.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBeTruthy();
+  });
+}
+
+test("Community links stay usable when metadata fails", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.route("**/community/link-preview?*", route => route.fulfill({ status: 503 }));
+  const failed = page.waitForResponse(response => response.url().includes("/community/link-preview?"));
+  await page.goto("/community/p/1938df31-3add-46c9-aa69-a9e3f73e9087");
+  await failed;
+  const link = page.locator(".community-reading-body .community-link-preview a");
+  await expect(link).toHaveText("Explore Fadail al-Aamal");
+  await expect(link).toHaveAttribute("href", "https://hadithunlocked.com/fadail");
+});

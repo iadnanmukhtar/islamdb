@@ -76,7 +76,7 @@ export function wallMedia(cover: string, markup: string) {
     allowedAttributes: {
       span: ["style"],
       a: ["href", "data-preview-url"],
-      div: ["data-preview-url"],
+      div: ["data-preview-url", { name: "class", values: ["community-link-preview"] }],
       img: ["src", "alt"],
     },
     onOpenTag: (name, attrs) => {
@@ -109,7 +109,7 @@ export function wallMedia(cover: string, markup: string) {
       !!videoSlide(frame.attribs["data-preview-url"] || "") ||
       (frame.tag === "p" && !frame.text.trim() && !frame.mediaChildren.length),
   });
-  return { slides, rest: html(rest) };
+  return { slides, rest: html(rest, true) };
 }
 
 export function CommunityImage(p: {
