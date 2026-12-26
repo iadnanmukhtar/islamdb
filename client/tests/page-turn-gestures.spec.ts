@@ -6,7 +6,7 @@ test.beforeEach(async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
 });
 
-test("a phone swipe turns one EPUB leaf and a bookmark tap still works", async ({page, browserName}) => {
+test("horizontal phone swipes leave continuous reading in place and bookmark taps still work", async ({page, browserName}) => {
   test.skip(browserName !== "chromium", "Native touch injection needs CDP");
   await page.setViewportSize({width:390, height:844});
   await page.goto("/epub/bukhari?page=2");
@@ -20,7 +20,8 @@ test("a phone swipe turns one EPUB leaf and a bookmark tap still works", async (
     await touch.send("Input.dispatchTouchEvent", {type:"touchEnd", touchPoints:[]});
   };
   await swipe(300, 100);
-  await expect(page).toHaveURL(/page=2&leaf=1$/);
+  await expect(page).toHaveURL(/page=2$/);
+  await expect(spread.locator(".epub-scroll")).toBeVisible();
   await swipe(100, 300);
   await expect(page).toHaveURL(/page=2$/);
   const bookmark = spread.locator(".epub-sheet-tools button");
@@ -86,3 +87,37 @@ test("a Mushaf swipe suppresses the follow-up click and the next tap still selec
   await word.tap();
   await expect(spread.getByRole("complementary", {name:"Translation of Quran 2:139"})).toBeVisible();
 });
+
+for (const mushaf of [false, true]) {
+  test(`${mushaf ? "Mushaf" : "EPUB"} turns once per swipe despite uneven momentum`, async ({page}) => {
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    if (mushaf) {
+      await openMushafPage(page, "/quran/page/21");
+      await page.locator('[data-mushaf-page="21"] .quran-mushaf-opener').click();
+    } else await page.goto("/epub/fadail?page=4");
+    const spread = page.locator(mushaf ? ".quran-mushaf-spread:not([data-page-turn] *)" : '.epub-reader > .epub-spread[aria-busy="false"]');
+    await expect(spread).toBeVisible();
+    const swipe = (direction:number) => spread.evaluate(async (el, sign) => {
+      for (const delta of [72,54,32,20,34,22,18,11,19,14,10,8,6,-2,2,1]) {
+        el.dispatchEvent(new WheelEvent("wheel", {deltaX:sign * delta, bubbles:true, cancelable:true}));
+        await new Promise(requestAnimationFrame);
+      }
+    }, direction * (mushaf ? -1 : 1));
+    const first = mushaf ? "/quran/page/23" : "/epub/fadail?page=4&leaf=2";
+    await swipe(1);
+    await expect(page).toHaveURL(first);
+    // Low momentum ticks must neither turn a page nor block the next swipe.
+    await spread.evaluate(async el => {
+      for (let i = 0; i < 16; i++) {
+        el.dispatchEvent(new WheelEvent("wheel", {deltaX:4, bubbles:true, cancelable:true}));
+        await new Promise(requestAnimationFrame);
+      }
+    });
+    await expect(page).toHaveURL(first);
+    await swipe(1);
+    await expect(page).toHaveURL(mushaf ? "/quran/page/25" : "/epub/fadail?page=5&leaf=1");
+    await page.waitForTimeout(110);
+    await swipe(-1);
+    await expect(page).toHaveURL(first);
+  });
+}

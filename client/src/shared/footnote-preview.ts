@@ -101,13 +101,15 @@ export function installFootnotePreview() {
       // In a scrolling introduction the address may already point at a single
       // article. A native hash navigation would replace the mounted chapter.
       const link = element(event)?.closest<HTMLAnchorElement>("a[href^='#']");
-      const article = link?.closest("[data-article-url]");
+      const article = link?.closest("[data-article-url], .epub-scroll");
       if (link && article && !event.button && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
         const target = document.getElementById(link.hash.slice(1));
         if (target && article.contains(target)) {
           event.preventDefault();
           history.replaceState(history.state, "", link.hash);
-          target.scrollIntoView({behavior: "instant"});
+          if (article.matches(".epub-scroll")) {
+            article.scrollTop += target.getBoundingClientRect().top - article.getBoundingClientRect().top - 8;
+          } else target.scrollIntoView({behavior: "instant"});
         }
       }
       event.stopPropagation();

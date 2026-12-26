@@ -145,6 +145,7 @@
 .book-contents-layout .toc-details > .toc-actions {
   grid-area: 1 / 4;
   justify-self: end;
+  gap: 18px;
   align-items: stretch;
   flex-wrap: nowrap;
   text-align: center;
@@ -153,7 +154,15 @@
 }
 
 .book-contents-layout .toc-actions .toc-epub-link {
-  border-color: var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--muted, #60667b);
+  font-size: 14px;
+  font-weight: 400;
+  text-decoration: none;
   white-space: nowrap;
 }
 
@@ -161,6 +170,7 @@
   padding-block-end: 0.25rem;
 }
 
+.book-contents-layout .toc-epub-link:hover,
 .book-contents-layout .toc-details-toolbar > summary:hover {
   text-decoration: underline;
   text-underline-offset: 0.15em;
@@ -173,7 +183,7 @@
     flex-wrap: wrap;
     margin-bottom: .3rem;
   }
-  .book-contents-layout .toc-actions a {
+  .book-contents-layout .toc-actions .ux-primary-action {
     flex: 1 1 auto;
     font-size: .98rem;
     padding-inline: .6rem;
@@ -189,5 +199,5 @@
 
 @container (max-width: 336px) {
   .book-contents-layout .toc-downloads { grid-area: 3 / 1 / 4 / -1; justify-self: start; }
-  .book-contents-layout .toc-actions a { font-size: .88rem; padding-inline: .37rem; }
+  .book-contents-layout .toc-actions .ux-primary-action { font-size: .88rem; padding-inline: .37rem; }
 }

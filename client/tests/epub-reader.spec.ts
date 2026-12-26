@@ -24,7 +24,6 @@ async function open(page: Page, path: string) {
 }
 
 test("a missing chapter exits full screen and Retry reopens it at the same position", async ({page}) => {
-  await page.setViewportSize(phone);
   const incomplete = new JSZip();
   incomplete.file("book/nav.xhtml", '<nav><a href="details.xhtml" data-items="details">Book details</a><a href="1.xhtml" data-items="entry-1">Chapter</a></nav>');
   incomplete.file("book/details.xhtml", '<article id="details"><h1>Bukhari</h1></article>');
@@ -76,7 +75,7 @@ test("full-screen fallback keeps the text in view and lets Aa and Contents handl
   const enter = page.getByRole("button", {name:"Enter full screen"});
   await enter.click();
   await expect(page.locator(".ux-masthead")).toBeHidden();
-  await expect.poll(() => Number(new URL(page.url()).searchParams.get("leaf"))).toBeLessThan(3);
+  await expect(page.locator(".epub-scroll")).toBeVisible();
   await page.getByRole("button", {name:"Book text size"}).click();
   const slider = page.getByRole("slider", {name:"Book text size"});
   await expect(slider).toBeFocused();
@@ -120,19 +119,19 @@ test("a phone bookmark restores a long entry and the contents dialog owns arrow 
   await page.setViewportSize(phone);
   await open(page, "bukhari?page=2");
   await expect(page.locator(".epub-sheet")).toHaveCount(1);
-  await page.locator(".reading-dock [rel=next]").click();
-  await expect(page).toHaveURL(/page=2&leaf=1/);
-  const bookmark = page.getByRole("button", {name:/^Bookmark Sahih/});
+  const viewport = page.locator(".epub-scroll");
+  await viewport.evaluate(el => el.scrollTop = 280);
+  const bookmark = page.locator(".epub-sheet-tools button");
   await bookmark.click();
-  await page.keyboard.press("ArrowLeft");
-  await expect(page).toHaveURL(/page=2$/);
+  await viewport.evaluate(el => el.scrollTop = 0);
+  await expect(bookmark).toHaveAttribute("aria-pressed","false");
   await page.getByRole("button", {name:"Contents",exact:true}).click();
   await page.keyboard.press("ArrowRight");
   await expect(page).toHaveURL(/page=2$/);
   await page.keyboard.press("Escape");
   await page.getByRole("button", {name:"Bookmarks",exact:true}).click();
   await page.locator(".epub-mark button").first().click();
-  await expect(page).toHaveURL(/page=2&leaf=1/);
+  await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBeCloseTo(280,0);
   await expect(bookmark).toHaveAttribute("aria-pressed","true");
 });
 
@@ -168,7 +167,11 @@ test("Book details returns to the title's own page after turning EPUB pages", as
     await open(page, alias + "?page=2");
     const details = page.getByRole("link", {name:"Back to book details"});
     await expect(details).toHaveAttribute("href", destination);
-    await page.locator(".reading-dock [rel=next]").click();
+    if (viewport === phone) {
+      await page.locator(".epub-scroll").evaluate(el => el.scrollTop = el.scrollHeight);
+      await page.locator(".epub-flow").nth(1).locator(".epub-entry").first().evaluate(el => el.scrollIntoView({block:"start"}));
+    }
+    else await page.locator(".reading-dock [rel=next]").click();
     await expect(page).not.toHaveURL(/\?page=2$/);
     await details.click();
     await expect(page).toHaveURL(destination);
@@ -176,7 +179,11 @@ test("Book details returns to the title's own page after turning EPUB pages", as
     const epub = actions.getByRole("link", {name:"Read as EPUB"});
     const start = actions.getByRole("link", {name:"Start reading"});
     await expect(epub).toHaveAttribute("href", "/epub/" + alias);
-    await expect(epub).toHaveClass(/ux-secondary-action/);
+    await expect(epub).not.toHaveClass(/ux-secondary-action/);
+    await expect(epub).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(epub).toHaveCSS("border-top-width", "0px");
+    const fontSize = (el:Element) => parseFloat(getComputedStyle(el).fontSize);
+    expect(await epub.evaluate(fontSize)).toBeLessThan(await start.evaluate(fontSize));
     await expect(start).toHaveClass(/ux-primary-action/);
     await page.evaluate(() => document.fonts.ready);
     const left = (await epub.boundingBox())!, right = (await start.boundingBox())!;
@@ -234,18 +241,16 @@ test("Quran translations follow the website's passages and titled subpassages", 
   await expect(first.locator(".epub-basmalah")).toHaveCount(0);
 });
 
-test("a note and its backlink turn phone pages without scrolling past the book", async ({page}) => {
+test("a note and its backlink scroll on phones without scrolling past the book", async ({page}) => {
   await page.setViewportSize(phone);
   await open(page, "en-saheeh-intl?page=10&leaf=1");
   const marker = page.locator(".epub-entry").first().locator(".footnote-ref").last();
   const note = page.locator((await marker.getAttribute("href"))!);
   await marker.click();
   await expect(note).toBeInViewport();
-  await expect(page).toHaveURL(/leaf=2#/);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await note.locator(".footnote-backref").click();
   await expect(marker).toBeInViewport();
-  await expect(page).toHaveURL(/leaf=1#/);
   expect(await page.evaluate(() => scrollY)).toBe(0);
   await expect(page.locator(".epub-folio")).toHaveText("2:1–7");
 });
@@ -260,7 +265,7 @@ test("Aa fits more text on a phone without resizing the site and remembers the s
     return {
       controls:["html",".epub-toolbar h1",".reading-dock"].map(font),
       content:[".epub-source",".epub-commentary p",".epub-subpassage h4","aside p"].map(font),
-      width:document.querySelector(".epub-flow")!.scrollWidth,
+      height:document.querySelector(".epub-flow")!.scrollHeight,
     };
   });
   const before = await sizes();
@@ -272,7 +277,7 @@ test("Aa fits more text on a phone without resizing the site and remembers the s
   await expect(page).toHaveURL(/page=3$/);
   const after = await sizes();
   expect(after.controls).toEqual(before.controls);
-  expect(after.width).toBeLessThan(before.width);
+  expect(after.height).toBeLessThan(before.height);
   after.content.forEach((value, i) => expect(value).toBeLessThan(before.content[i]));
   await slider.press("Escape");
   await expect(slider).toBeHidden();
@@ -288,27 +293,23 @@ test("Aa fits more text on a phone without resizing the site and remembers the s
   expect((await sizes()).content).toEqual(before.content);
 });
 
-test("resizing a continuation follows its text and keeps page turns in browser history", async ({page}) => {
+test("resizing a legacy continuation preserves the mobile reading position", async ({page}) => {
   await page.setViewportSize(phone);
   await open(page, "en-saheeh-intl?page=17&leaf=3");
   const trigger = page.getByRole("button", {name:"Book text size"});
   const slider = page.getByRole("slider", {name:"Book text size"});
   const original = page.url();
-  const leaf = () => Number(new URL(page.url()).searchParams.get("leaf"));
+  const viewport = page.locator(".epub-scroll");
+  const scroll = () => viewport.evaluate(el => el.scrollTop);
+  const initial = await scroll();
+  expect(initial).toBeGreaterThan(0);
   await trigger.click();
-  await expect(slider).toBeFocused();
-  await page.keyboard.press("End");
-  await expect.poll(leaf).toBeGreaterThan(3);
-  await page.keyboard.press("Home");
-  await expect.poll(leaf).toBeLessThan(3);
+  await slider.press("End");
+  await expect.poll(scroll).toBeGreaterThan(initial);
+  await slider.press("Home");
+  await expect.poll(scroll).toBeLessThan(initial);
   await page.getByRole("button", {name:"Reset to 100%"}).click();
-  await expect(page).toHaveURL(original);
-  await expect(slider).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await page.keyboard.press("ArrowRight");
-  await expect.poll(leaf).toBe(4);
-  await page.goBack();
+  await expect.poll(async () => Math.abs(await scroll() - initial)).toBeLessThan(24);
   await expect(page).toHaveURL(original);
 });
 
@@ -327,10 +328,7 @@ test("sharh and history give each language its own page and stack on phones", as
       await expect(flow.first().locator(".epub-lead")).toHaveCount(1);
     }
     await page.setViewportSize(phone);
-    await expect(flow).toHaveCount(1);
-    await expect(flow.locator(".epub-entry")).toHaveCount(2);
-    await page.keyboard.press("ArrowRight");
-    await expect(page).toHaveURL(/leaf=1/);
+    await expect(page.locator(".epub-scroll .epub-flow").first().locator(".epub-entry")).toHaveCount(2);
   }
 });
 
@@ -375,9 +373,71 @@ test("EPUB turns from the spine, mirrors Arabic pages and respects reduced motio
   await page.setViewportSize(phone);
   await open(page, "bukhari?page=2");
   await page.keyboard.press("ArrowRight");
-  await expectPageTurn(page, "left", true);
-  await page.emulateMedia({reducedMotion:"reduce"});
-  await page.keyboard.press("ArrowLeft");
-  await expect(page).toHaveURL(/page=2$/);
+  await expect(page.locator(".epub-scroll")).toBeVisible();
   await expect(page.locator("[data-page-turn]")).toHaveCount(0);
+});
+
+test("Fadail advances through the introduction to 1a on desktop", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await open(page, "fadail?page=2");
+  const folio = page.locator(".epub-folio").first();
+  await expect(folio).toHaveText("Introduction");
+  const seen = new Set<number>();
+  while (await folio.textContent() === "Introduction") {
+    const x = await page.locator(".epub-flow").first().evaluate(el => el.getBoundingClientRect().x);
+    expect(seen.has(x), page.url()).toBe(false);
+    seen.add(x);
+    const next = page.locator(".reading-dock [rel=next]");
+    const href = await next.getAttribute("href");
+    await next.click();
+    await expect(page).toHaveURL(href!);
+    await expect(page.locator(".epub-spread")).toHaveAttribute("aria-busy", "false");
+  }
+  await expect(folio).toHaveText(/Fadail al-Aamal 1a$/);
+});
+
+test.describe("mobile Fadail", () => {
+  test.use({hasTouch:true, isMobile:true, viewport:phone});
+  test("vertical touch scrolling crosses the introduction once and continues into 1b", async ({page}) => {
+    await open(page,"fadail?page=2");
+    const viewport = page.locator(".epub-scroll");
+    await expect(page.locator(".reading-dock [data-paging]").first()).toBeHidden();
+    const session = await page.context().newCDPSession(page);
+    for (const y of [620,540,460,380,300,0]) {
+      await session.send("Input.dispatchTouchEvent",{type:y===620?"touchStart":y?"touchMove":"touchEnd",touchPoints:y?[{x:200,y}]:[]});
+    }
+    await expect.poll(() => viewport.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await viewport.evaluate(el => el.scrollTop = el.firstElementChild!.scrollHeight - 300);
+    const flows = viewport.locator(".epub-flow");
+    await expect(flows.nth(1)).toBeInViewport();
+    await expect(flows.first()).toBeInViewport();
+    for (const [i,number] of ["1a","1b"].entries()) {
+      const entry = flows.nth(1).locator(".epub-entry").nth(i);
+      await entry.evaluate(el => el.scrollIntoView({block:"start"}));
+      await expect(page.locator(".epub-folio")).toHaveText("Fadail al-Aamal " + number);
+    }
+    await expect(flows).toHaveCount(2);
+    await expect(page.locator("[data-page-turn]")).toHaveCount(0);
+  });
+});
+
+test("Fadail page turns only lay out entries intersecting each spread", async ({page}) => {
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await open(page, "fadail?page=4");
+  const live = page.locator(".epub-reader > .epub-spread .epub-entry");
+  const count = await live.count();
+  expect(count).toBeGreaterThan(2);
+  for (const key of ["ArrowRight", "ArrowLeft"]) {
+    await page.keyboard.press(key);
+    const copies = await page.waitForFunction(() => {
+      const spreads = document.querySelectorAll("[data-page-turn] > .epub-spread");
+      if (spreads.length === 3) return Array.from(spreads, spread => spread.querySelectorAll(".epub-entry").length);
+    });
+    for (const entries of await copies.jsonValue()) {
+      expect(entries).toBeGreaterThan(0);
+      expect(entries).toBeLessThanOrEqual(2);
+    }
+    await expect(page.locator("[data-page-turn]")).toHaveCount(0);
+    await expect(live).toHaveCount(count);
+  }
 });

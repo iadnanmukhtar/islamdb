@@ -2,6 +2,61 @@
 
 ## Unreleased
 
+### Hadith book browsing
+
+Chapter cards keep the grade visible and omit attribution and chain classification. A single collapsed row groups the source and canonical breadcrumbs with “also in” links. Footnotes, notes and locations start collapsed and expand independently inline from one-line previews with blue chevrons aligned under the grade dots. Virtual notes use the same compact spacing without the sidebar indent. English and Arabic labels remain available to screen readers. Opening or closing either language updates both columns for that hadith. Individual hadith pages retain their full metadata. Verified with the client TypeScript check and Chrome on port 3006 at 1280px and 390px using Bukhari 1/1 and the individual Bukhari 1 page. Checked one-line previews, independent expansion and keyboard collapse in Tirmidhi 2, Abu Dawud 5090 and Riyad 0.01. On Riyad 1/1, confirmed that the virtual note and location chevrons line up with the grade dot in both languages at both widths, collapsed and expanded.
+
+### Hadith attributes and notes
+
+Arabic classifications, grades and source references are 18% smaller. In both languages, footnotes, editorial notes and virtual notes now match the attributes’ font size and line spacing. Hadith body sizes are unchanged. Verified in Chrome on the rebuilt local reader using Bukhari 1 and Abu Dawud 5090, plus sample note and nested footnote markup at 1280px and 390px.
+
+### Admin hadith revision
+
+The admin Revise action and the IslamDB revision skill now share instructions for speaker attribution, paragraph breaks and ALA-LC prayer transliterations followed by their meanings. Admin revisions stop before saving if the model mixes bold asterisks with underscores. Verified the TypeScript build, two compiled regression tests, skill validation and a read-only prompt for Abu Dawud 5090.
+
+### Fadail and Mujtaba quotation and prayer review
+
+Revised 455 shared reports across 229 Mujtaba and 253 Fadail entries. Separated speaker changes and narrator notes, removed a duplicate note in Abu Dawud 5090 and marked all three prayers there as Prophetic speech. The revision skill now uses triple asterisks for Prophetic recitations and a blank line before each meaning. Verified 5,774 paragraphs across 1,219 reports with the reader’s Markdown renderer, including 308 Prophetic recitations and 68 other recitations. Checked Abu Dawud 5090 visually in Chrome.
+
+### Clearer reading choices on book pages
+
+- Start reading remains the primary button. Read as EPUB is now a smaller, muted inline link with a book icon and a 44 px tap target. Inspected Fadail in Chrome at desktop and phone widths and verified the action styles and destinations on translation and tafsir pages in Playwright.
+
+### Hadith paragraphs
+
+- Arabic and English narrations and chains now start new paragraphs at 3,705 single line breaks across 1,337 hadiths. Verified every updated field against the expected text and checked the live reader for separate paragraphs in Bukhari 110 and preserved emphasis in Bukhari 1423.
+
+### One turn per trackpad swipe
+
+- The desktop EPUB and Mushaf readers ignore uneven momentum and small reversals after a page turn. Trailing ticks no longer keep the next swipe blocked. Replayed the same wheel sequence in Chrome on Fadail and Mushaf with animation enabled. Both advanced one spread instead of three. All six gesture tests passed on the rebuilt local reader, including follow-up swipes in both directions and mobile scrolling mode.
+
+### Mujtaba 3 dialogue
+
+Separated the speakers in Arabic and English and marked the Prophet’s words after the embedded chain. Added this case to the revision skill’s checks. Verified both quotation spans in the public reader, the saved Arabic letters and vowel marks, the compilation snapshot and the search document.
+
+### Faster EPUB page turns on wide screens
+
+- Page turns now lay out only the entries visible on each animated spread. The live chapter and animation timing stay unchanged. In local Chrome checks on Fadail, the first moving frame on three within-chapter turns arrived after 36–78 ms, down from 166–194 ms. Opening a new section still requires layout. Visually inspected the turn and passed four Playwright checks covering forward and backward turns, Arabic direction, mobile scrolling and Fadail navigation.
+
+### Continuous EPUB reading on phones
+
+- Below 760 px, readers scroll vertically inside the parchment and the next section loads automatically. Mobile bookmarks save the position within a passage, footnotes and return links scroll inside the book, and the guide describes the new controls. Wider screens retain facing pages and page turns.
+- Verified in Chrome with simulated touch scrolling from the Fadail introduction through 1a into 1b, visually inspected the transition at 390 × 844, and checked desktop pagination, bookmarks, Contents, text resizing, full screen and footnote navigation in Playwright. Client type checking passed. Five existing translation and footnote assertions also failed on the previous build.
+
+### Hadith revision skill and recited prayers
+
+The local `islamdb-revise-hadith` skill reads the editor’s bilingual revision prompt directly from the application. It pairs each quoted dhikr or dua with an ALA-LC transliteration followed by the English meaning in italic parentheses, following Abu Dawud 832. Validated the skill, checked the server types and loaded all 1,219 distinct sources in Fadail and Mujtaba through its read-only helper.
+
+Revised 1,187 shared reports, including chain boundaries, speaker changes and placement of scholarly notes. The two collections now include 355 recitation and meaning pairs across 257 distinct reports. Restored the opening of Ibn Umar’s dream and all three repetitions of his plea in Fadail 74b. Verified all 1,267 placements against saved fields, compared Arabic letters and vowel marks across chains, texts and notes, confirmed titles and grading IDs were preserved, checked all updated search documents and inspected 28 rendered pairs on six public pages.
+
+### Tighter paragraph spacing in reader content
+
+Hadith, Notebook, Community and other shared prose views now use an 8px paragraph gap, including between paragraphs within a list item. Rebuilt and restarted the local reader and verified 8px Arabic and English paragraph margins in Chrome on Abu Dawud 832 at 390px and 1280px. Checked computed margins in all four shared content styles.
+
+### Spiritual titles and hadith formatting in Fadail and Mujtaba
+
+Added 991 English titles while retaining existing editorial titles. Revised punctuation, paragraph breaks or quotation formatting in 727 source reports, including transliteration and meaning for selected duas. Filled eight missing English translations. The changes follow shared reports into their source books and other compilations. Verified all 884 Fadail and 383 Mujtaba entries against the saved reports and checked that Arabic wording, vowel marks, chains, notes and grading IDs were preserved. Confirmed all 1,060 updated search titles and both reader snapshots, refreshed the production cache and checked public pages including Fadail 259, 275 and 276 and Mujtaba 380.
+
 ### Community link previews
 
 Standalone links in Community notes and the feed now show a cover when available, title, description and original link label. Link labels use the theme accent. Thumbnails align with the top of the text on mobile and stay centered on desktop. Adjacent repeats of the same raw URL collapse into one card. Links remain usable if metadata fails. Verified the Fadail al-Aamal post and feed in Chrome at 390 and 1440 pixels. Three browser tests passed, including a simulated preview outage, and the client type check passed.

@@ -5,6 +5,7 @@ import mysql from "mysql";
 import Utils from "../../reader/services/Utils.js";
 import debugModule from "../../reader/services/Debug.js";
 
+import { checkRevisionMarkup, revisionRules } from "../../../../skills/islamdb-revise-hadith/references/revision.js";
 import translationRecords from "./translationRecords.js";
 import runtime from "../../../runtime.js";
 
@@ -76,6 +77,9 @@ async function reviseHadith(item: Report, options: Options = {}) {
 		assertChainEnglishNarratorList(item, chain_en);
 	if (!skipArabicRevision)
 		assertArabicDiacriticsPreserved(item, chain, body, footnote);
+
+	if (options.source === 'admin_revise')
+		checkRevisionMarkup([body, body_en, footnote, footnote_en]);
 
 	var updates = [];
 	if (!skipArabicRevision) {
@@ -288,7 +292,7 @@ function buildRevisionRequestData(item: Report, needsTitle: boolean, options: Op
 	};
 }
 
-function buildRevisionMessages(item: Report, needsTitle: boolean, options: Options = {}) {
+export function buildRevisionMessages(item: Report, needsTitle = shouldRegenerateTitle(item.title_en), options: Options = {}) {
 	options = options || {};
 	var skipArabicRevision = shouldSkipArabicRevision(options);
 	var skipArabicInstruction = skipArabicRevision
@@ -363,7 +367,7 @@ Always use ᴿᴬ instead of spelling out "may Allah be pleased with him/her/the
 After the name Allah, use ﷻ instead of spelled-out honorifics such as "the Exalted", "the Almighty", "the All-Mighty", and similar variants where that honorific is intended.
 For title_en, if title generation is not needed return an empty string.
 If it is needed and the Arabic title is present, provide a concise summarized English rendering of that Arabic title in sentence case rather than a word-for-word gloss.
-If it is needed and there is no Arabic title, infer a concise English title in sentence case from the corrected body.`
+If it is needed and there is no Arabic title, infer a concise English title in sentence case from the corrected body.${options.source === 'admin_revise' ? revisionRules : ''}`
 			},
 			{
 				role: 'user',

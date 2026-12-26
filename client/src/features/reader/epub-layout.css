@@ -30,7 +30,6 @@
 .epub-flow [id] { scroll-margin-block-start: 100dvh; }
 .epub-flow :target { background-color: color-mix(in srgb, var(--epub-gold) 14%, transparent); }
 .epub-flow .epub-entry:not([dir]) { direction: ltr; }
-.epub-viewport[data-sequential] .epub-entry + .epub-entry { break-before: column; }
 
 /* Keep the navigation controls on one line, independent of the book typography. */
 .epub-reader button, .epub-toolbar a { background: transparent; border: 0; color: inherit; font: inherit; padding: .45rem .65rem; border-radius: .3rem; }
@@ -147,3 +146,27 @@ body:has(.epub-reader[data-fullscreen]) {
     & .reading-size-toggle { min-width: 0; padding: .2rem; gap: .28rem; }
   }
 }
+
+.epub-viewport.epub-scroll {
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--epub-rule) transparent;
+}
+.epub-scroll .epub-flow {
+  height: auto;
+  columns: auto;
+  transform: none;
+  display: flow-root;
+}
+.epub-scroll .epub-flow [id] { scroll-margin-block-start: .5rem; }
+.epub-scroll .epub-flow + .epub-flow::before,
+.epub-scroll .epub-entry + .epub-entry::before {
+  content: "";
+  display: block;
+  width: 45%;
+  margin: 1.5rem auto;
+  border-top: 1px solid var(--epub-rule);
+}
+.epub-sheet:has(.epub-scroll) .epub-folio { display: none; }
+body:has(.epub-scroll) .reading-dock [data-paging] { display: none; }

@@ -33,6 +33,8 @@ export function HadithCard(p: {
   context?: Row[];
   canonicalBook?: Row;
 }) {
+  const [locationsOpen, setLocationsOpen] = createSignal(false);
+  const [footnoteOpen, setFootnoteOpen] = createSignal(false);
   const [noteOpen, setNoteOpen] = createSignal(false);
   const [only, setOnly] = createSignal<ColumnLanguage>();
   const language = () => p.chapter ? p.sectionLanguage : only();
@@ -44,6 +46,7 @@ export function HadithCard(p: {
     url = () => "/" + ref();
   const showRuling = () => p.reminder || p.full || p.similar;
   const historyBook = () => p.book.type === "sirah";
+  const compactChapter = () => p.chapter && !historyBook();
   const bookReading = () => p.chapter || p.contentsReminder;
   const available = (suffix: string) =>
     !bookReading() || passageHasLanguage(r(), suffix);
@@ -73,31 +76,84 @@ export function HadithCard(p: {
     const editorialNote = () => r().virtualId
       ? <InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>{noteContent()}</InlineText>
       : r()["note" + suffix]?.trim() && noteContent();
-    const collapsibleNote = () => (
-      <details open={noteOpen()} onToggle={event => setNoteOpen(event.currentTarget.open)}>
-        <summary>
-          {arabic ? "ملاحظة" : "Note"}
-          <span class="virtual-note-preview" aria-hidden="true">
-            {plainMarkdownLine(r()["note" + suffix].trim().split(/\r?\n/, 1)[0])}
-          </span>
+    const disclosure = (label: string, preview: string, open: () => boolean, toggle: (value: boolean) => void, content: () => JSX.Element) => (
+      <details class="hadith-disclosure" open={open()} onToggle={event => toggle(event.currentTarget.open)}>
+        <summary aria-label={label}>
+          <span class="virtual-note-preview" aria-hidden="true">{preview}</span>
         </summary>
-        {editorialNote()}
+        {content()}
       </details>
     );
+    const previewLine = (text: string) => plainMarkdownLine(text.trim().split(/\r?\n/, 1)[0]);
+    const collapsibleNote = () => disclosure(
+      arabic ? "ملاحظة" : "Note",
+      previewLine(r()["note" + suffix]),
+      noteOpen, setNoteOpen, editorialNote,
+    );
+    const hasSource = () => p.context?.length && !(p.context[0].topic && r().canonicalPath?.length);
+    const headings = () => (p.context || []).filter(h => p.reminder || p.full || h["title" + suffix]).reverse();
+    const otherBooks = () => arabic ? [] : alsoIn();
+    const locationPreview = () => [
+      hasSource() && (headings()[0]?.["title" + suffix] || p.book["name" + suffix] || p.book.alias),
+      r().canonicalPath?.map((topic: Row) => topic["title" + suffix]).join(" › "),
+      otherBooks().length && "also in: " + otherBooks().map(b => b.alias).join(" "),
+    ].filter(Boolean).join(" · ");
+    const locations = () => (
+      <>
+        <Show when={hasSource()}>
+          <SourceLocation class="reminder-context" book={p.book} arabic={arabic} shorten={p.reminder || p.full}
+            showBook={!historyBook()} headings={headings()} />
+        </Show>
+        <CanonicalLocation path={r().canonicalPath} book={p.canonicalBook || p.book} arabic={arabic} />
+        <Show when={otherBooks().length}>
+          <small>
+            also in:{" "}
+            <For each={otherBooks()}>
+              {(b) => (
+                <>
+                  <a
+                    href={
+                      inlineRuling()
+                        ? "/" + b.alias
+                        : "/" + b.alias + ":" + b.num
+                    }
+                  >
+                    {b.alias}
+                  </a>{" "}
+                </>
+              )}
+            </For>
+          </small>
+        </Show>
+      </>
+    );
     const sourceNote = () => r()["footnote" + suffix];
-    const plainChapterNote = () => p.chapter && !historyBook() && sourceNote()?.trim()
+    const plainChapterNote = () => compactChapter() && sourceNote()?.trim()
       && !/\[\^|\^\[/.test(sourceNote());
     const editNotes = () => editorEnabled("item", r().id);
-    const separateNote = () => plainChapterNote() || editNotes();
     const prefix = () => (p.chapter && historyBook() ? "sirah-" : "hadith-") + (r().virtualId || r().id) + "-" + lang;
     // The API renders linked definitions with the body so their anchors match.
     const linkedFragments = () => {
-      if (!editNotes() || !/^ {0,3}\[\^[^\]]+\]:/m.test(sourceNote() || "")) return;
+      if (!(compactChapter() || editNotes()) || !/^ {0,3}\[\^[^\]]+\]:/m.test(sourceNote() || "")) return;
       const rendered = r().rendered?.["body" + suffix] as string | undefined;
       const boundary = rendered?.indexOf('<hr class="footnotes-sep"') ?? -1;
       if (rendered && boundary >= 0)
         return { body: rendered.slice(0, boundary), notes: rendered.slice(boundary) };
     };
+    const collapseFootnote = () => plainChapterNote() || (compactChapter() && linkedFragments());
+    const separateNote = () => collapseFootnote() || editNotes();
+    const footnoteContent = () => (
+      <InlineText block kind="item" id={r().id} field={"footnote"+suffix}>
+        <Show when={linkedFragments()} fallback={
+          <Show when={sourceNote() && !r().rendered?.["footnote"+suffix] && /^ {0,3}\[\^[^\]]+\]:/m.test(sourceNote())}
+            fallback={<PassageField row={r()} field={"footnote"+suffix} prefix={"footnote-" + r().id + lang} preserveLines />}>
+            {sourceNote()}
+          </Show>
+        }>
+          {parts => <FormattedBody rendered={parts().notes} prefix={prefix()} lang={lang} />}
+        </Show>
+      </InlineText>
+    );
     const body = () => r()["body" + suffix],
       chain = () =>
         p.full || historyBook()
@@ -142,20 +198,21 @@ export function HadithCard(p: {
         </InlineText>
         <Show when={separateNote()}>
           <footer class="footnote" classList={{ "chapter-source-footnote": p.chapter }} lang={lang} title="Ḥadīth Footnote">
-            <InlineText block kind="item" id={r().id} field={"footnote"+suffix}>
-              <Show when={linkedFragments()} fallback={
-                <Show when={sourceNote() && !r().rendered?.["footnote"+suffix] && /^ {0,3}\[\^[^\]]+\]:/m.test(sourceNote())}
-                  fallback={<PassageField row={r()} field={"footnote"+suffix} prefix={"footnote-" + r().id + lang} preserveLines />}>
-                  {sourceNote()}
-                </Show>
-              }>
-                {parts => <FormattedBody rendered={parts().notes} prefix={prefix()} lang={lang} />}
-              </Show>
-            </InlineText>
+            <Show when={collapseFootnote()} fallback={footnoteContent()}>
+              {disclosure(
+                arabic ? "حاشية" : "Footnote",
+                previewLine(sourceNote().trim().replace(/^\[\^[^\]]+\]:\s*/, "")),
+                footnoteOpen, setFootnoteOpen, footnoteContent,
+              )}
+            </Show>
           </footer>
         </Show>
         <Show when={p.chapter} fallback={
-          <Show when={p.full && !p.embedded && r()["note" + suffix]?.trim()} fallback={editorialNote()}>
+          <Show when={p.full && !p.embedded && r()["note" + suffix]?.trim()} fallback={
+            <Show when={r()["note" + suffix]?.trim() || r().virtualId}>
+              <div class="hadith-editorial-note">{editorialNote()}</div>
+            </Show>
+          }>
             <footer class="footnote hadith-virtual-note" lang={lang}>{collapsibleNote()}</footer>
           </Show>
         }>
@@ -164,7 +221,7 @@ export function HadithCard(p: {
           </Show>
         </Show>
         <div class="hadith-card-footer">
-          <Show when={!p.embedded}><small class="hadith-classification">
+          <Show when={!p.embedded && !compactChapter()}><small class="hadith-classification">
             {[
               r().hdithClassification?.attribution,
               ...(r().hdithClassification?.chainCategories || []),
@@ -191,30 +248,12 @@ export function HadithCard(p: {
               </small>
             )}
           </For>
-          <Show when={p.context?.length && !(p.context[0].topic && r().canonicalPath?.length)}>
-            <SourceLocation class="reminder-context" book={p.book} arabic={arabic} shorten={p.reminder || p.full}
-              showBook={!historyBook()} headings={p.context!.filter(h => p.reminder || p.full || h["title" + suffix]).slice().reverse()} />
-          </Show>
-          <CanonicalLocation path={r().canonicalPath} book={p.canonicalBook || p.book} arabic={arabic} />
-          <Show when={!arabic && alsoIn().length}>
-            <small>
-              also in:{" "}
-              <For each={alsoIn()}>
-                {(b) => (
-                  <>
-                    <a
-                      href={
-                        inlineRuling()
-                          ? "/" + b.alias
-                          : "/" + b.alias + ":" + b.num
-                      }
-                    >
-                      {b.alias}
-                    </a>{" "}
-                  </>
-                )}
-              </For>
-            </small>
+          <Show when={compactChapter()} fallback={locations()}>
+            <Show when={locationPreview()}>
+              <div class="hadith-locations">
+                {disclosure(arabic ? "المواضع" : "Locations", locationPreview(), locationsOpen, setLocationsOpen, locations)}
+              </div>
+            </Show>
           </Show>
           {toolbar?.()}
         </div>

@@ -74,6 +74,16 @@ export function measureBook(spread: HTMLElement, section: EpubSection, columns: 
     const i = entryAt(column);
     return {index:section.entries[i].index, leaf:column - starts[i]};
   }
+  // Hadith and translation entries start on fresh columns. Keep whole entries
+  // for line breaking, but avoid laying out the entire chapter in each copy.
+  function prepareTurn(copy: HTMLElement, current: number) {
+    if (section.entries.length < 2) return;
+    const flow = copy.querySelector(".epub-flow")!;
+    const from = entryAt(current);
+    const through = entryAt(Math.min(count - 1, current + width - 1));
+    flow.replaceChildren(...Array.from(flow.children).slice(from, through + 1));
+    copy.style.setProperty("--epub-turn", (-sign * (current - starts[from]) * step) + "px");
+  }
   function view(target: Position) {
     const article = section.entries.findLastIndex(entry => entry.index <= target.index);
     // A continuation saved at a smaller page size can now fit on the first
@@ -97,5 +107,5 @@ export function measureBook(spread: HTMLElement, section: EpubSection, columns: 
     return {previous, next, leaves, current, headingIndex:heading?.index ?? target.index,
       translate:(-sign * current * step) + "px"};
   }
-  return {view, columnOf, position, width, section, focusVisibleLinks, readingStart};
+  return {view, prepareTurn, columnOf, position, width, section, focusVisibleLinks, readingStart};
 }

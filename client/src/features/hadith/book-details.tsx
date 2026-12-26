@@ -212,7 +212,7 @@ export function BookDetails(p: {
         <a href={download("epub")} onClick={event => void downloadEdition(event, "epub")} download="" aria-label="Download book as EPUB">EPUB</a>
       </nav>
       <nav class="toc-actions" aria-label="Book actions">
-        <a class="ux-secondary-action toc-epub-link" href={readerHref("/epub/" + encodeURIComponent(p.book.alias))}>
+        <a class="toc-epub-link" href={readerHref("/epub/" + encodeURIComponent(p.book.alias))}>
           <Icon name="book" /> Read as EPUB
         </a>
         <Show when={p.start}>

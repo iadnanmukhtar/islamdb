@@ -44,18 +44,29 @@ export function attachPageTurnGestures(
     e.stopPropagation();
   }, {capture:true, signal});
 
-  // Trackpads emit a burst of wheel events, including momentum after release.
-  let lastWheel = 0, distance = 0, turned = false;
+  // Wheel events have no reliable gesture boundary. Latch after one turn:
+  // uneven momentum and brief reversals are still part of the same swipe.
+  const quietMs = 100;
+  let lastWheel = 0, lastInput = 0, distance = 0, turned = false;
   element.addEventListener("wheel", e => {
-    if (e.ctrlKey || e.defaultPrevented || !horizontal(e.deltaX, e.deltaY) || onControl(e.target)) return;
-    e.preventDefault();
-    if (e.timeStamp - lastWheel > 180) {
+    if (e.ctrlKey || e.defaultPrevented || !horizontal(e.deltaX, e.deltaY)) return;
+    const dx = e.deltaX * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+    // A new spread can put a link under the pointer during momentum. Keep
+    // tracking the burst there, but never initiate a turn over a control.
+    const control = onControl(e.target);
+    if (!control) e.preventDefault();
+    // Ignore the small trailing ticks without extending the latch indefinitely.
+    const quiet = e.timeStamp - lastWheel > quietMs;
+    lastWheel = e.timeStamp;
+    if (turned && !quiet && Math.abs(dx) <= 4) return;
+    if (e.timeStamp - lastInput > quietMs) {
       distance = 0;
       turned = false;
     }
-    lastWheel = e.timeStamp;
-    distance += e.deltaX * (e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
-    if (!turned && Math.abs(distance) > 45) {
+    lastInput = e.timeStamp;
+    if (control || turned) return;
+    distance += dx;
+    if (Math.abs(distance) > 45) {
       turned = true;
       swipe(-distance);
     }

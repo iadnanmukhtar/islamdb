@@ -8,6 +8,7 @@
   --markdown-footnote-scale: .84;
   --markdown-footnote-size: calc(var(--markdown-footnote-scale) * 1em);
   --markdown-leading: 1.58;
+  --markdown-paragraph-gap: 8px;
 }
 /* Notebook paper can stay light independently of the site theme. */
 @media screen {
@@ -50,13 +51,13 @@ body :is(.notebook-markdown, .content-markdown, .community-reading-body, .prose)
     margin-block: 2rem;
   }
   & :is(p,li):not(:lang(ar),[dir="rtl"]) { line-height: var(--markdown-leading); }
-  & p { margin-block: 0 1rem; }
+  & p { margin-block: 0 var(--markdown-paragraph-gap); }
   & mark { background: #ffe680; color: #302a1b; padding: .05em 0; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   & .notebook-underline { text-decoration: underline; text-underline-offset: .15em; }
   & :is(ul, ol) { padding-inline: 0; margin-block: 0 1rem; }
   & li { margin-block: 0; margin-inline-start: 1.6em; }
   & li > :is(p,ul,ol) { margin-block: 0; }
-  & li > p + p { margin-block-start: 1rem; }
+  & li > p + p { margin-block-start: var(--markdown-paragraph-gap); }
   & blockquote {
     margin: 1rem 0;
     padding: 0;

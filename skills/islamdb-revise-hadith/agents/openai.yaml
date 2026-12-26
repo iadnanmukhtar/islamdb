@@ -1,0 +1,4 @@
+interface:
+  display_name: "IslamDB Hadith Revision"
+  short_description: "Apply the IslamDB reader’s bilingual hadith revision prompt"
+  default_prompt: "Use $islamdb-revise-hadith to revise this hadith using the reader’s prompt."

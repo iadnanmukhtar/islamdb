@@ -1,7 +1,8 @@
 // A single EPUB text flow can span both leaves. Clip visual copies at the
 // spine so neither animation moves the live links or changes pagination.
-function paper(spread: HTMLElement) {
+function paper(spread: HTMLElement, prepare?: (copy: HTMLElement) => void) {
   const copy = spread.cloneNode(true) as HTMLElement;
+  prepare?.(copy);
   // The selected translation, word menus and dialogs belong to the live UI.
   for (const overlay of copy.querySelectorAll(".quran-mushaf-marquee, dialog, [popover]")) overlay.remove();
   for (const el of copy.querySelectorAll("[id], [data-ayah], [data-mushaf-page]")) {
@@ -12,7 +13,7 @@ function paper(spread: HTMLElement) {
   return copy;
 }
 
-export function createPageTurn() {
+export function createPageTurn(prepare?: (copy: HTMLElement) => void) {
   let pending: {stage: HTMLElement; outgoing: HTMLElement; right: boolean; single: boolean} | undefined;
   let layer: HTMLElement | undefined;
   function cancel() {
@@ -34,7 +35,7 @@ export function createPageTurn() {
       top: spread.offsetTop + "px", left: spread.offsetLeft + "px",
       width: rect.width + "px", height: rect.height + "px",
     });
-    const outgoing = paper(spread);
+    const outgoing = paper(spread, prepare);
     if (single) stage.dataset.single = "";
     stage.append(outgoing);
     spread.after(stage);
@@ -47,7 +48,7 @@ export function createPageTurn() {
     const {stage, outgoing, right, single} = pending;
     pending = undefined;
     if (!spread.isConnected || matchMedia("(prefers-reduced-motion: reduce)").matches) return cancel();
-    const incoming = paper(spread);
+    const incoming = paper(spread, prepare);
     if (!single) {
       const leftHalf = "inset(0 50% 0 0)", rightHalf = "inset(0 0 0 50%)";
       const stationary = outgoing.cloneNode(true) as HTMLElement;

@@ -9,10 +9,10 @@
 }
 .reminder-grade-dot {
   display: inline-block;
-  width: 0.42em;
-  height: 0.42em;
+  width: var(--grade-dot-size, .42em);
+  height: var(--grade-dot-size, .42em);
   border-radius: 50%;
-  margin-inline-end: 0.45em;
+  margin-inline-end: var(--grade-dot-gap, .45em);
   vertical-align: middle;
 }
 .home-reading-layout [data-guest] .discussion-disclosure summary { color: #8a8a8a; }

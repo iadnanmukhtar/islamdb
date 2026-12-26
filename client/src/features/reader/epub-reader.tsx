@@ -12,16 +12,17 @@ import { DialogHeading } from "../../shared/dialog-heading";
 import { Icon } from "../../shared/icon";
 import { readerHref } from "../../shared/reader-link";
 import { openPublication, type EpubHeading } from "./epub-publication";
+import { EpubScroll, type ScrollPosition } from "./epub-scroll";
 import { EpubContents } from "./epub-contents";
 import { measureBook, type Position } from "./epub-layout";
 import "../quran/quran-surah-heading.css";
 import "./epub-reader.css";
 import "./epub-layout.css";
 
-type Mark = {id:string; label:string; leaf?:number};
+type Mark = {id:string; label:string; leaf?:number; progress?:number};
 
 function sameMark(a:Mark, b:Mark) {
-  return a.id === b.id && (a.leaf || 0) === (b.leaf || 0);
+  return a.id === b.id && (a.progress || 0) === (b.progress || 0) && (a.leaf || 0) === (b.leaf || 0);
 }
 
 function fitSpread(element: HTMLElement, reflow: () => void) {
@@ -77,7 +78,7 @@ export function EpubReader(p: {alias:string}) {
   let drawer!: HTMLDialogElement;
   onMount(() => {
     const mq = matchMedia("(min-width: 760px)");
-    const resize = () => setColumns(mq.matches ? 2 : 1);
+    const resize = () => { setColumns(mq.matches ? 2 : 1); resetScroll(); };
     resize();
     mq.addEventListener("change", resize);
     onCleanup(() => mq.removeEventListener("change", resize));
@@ -91,32 +92,50 @@ export function EpubReader(p: {alias:string}) {
   const [book, {refetch}] = createResource(mounted, () => openPublication(p.alias, abort.signal));
   const total = () => book.error ? 0 : (book()?.pages.length || 0);
   const offset = () => Math.max(0, Math.min(total()-1, Math.trunc(Number(params.page)) - 1 || 0));
+  const mobile = () => columns() === 1;
+  const [visibleRow,setVisibleRow] = createSignal<ScrollPosition>();
+  const [start,setStart] = createSignal<number>();
+  const [jump,setJump] = createSignal<{index?:number; leaf?:number; progress?:number}>({});
+  function resetScroll(index?:number, leaf?:number, progress?:number) {
+    setStart(index == null ? undefined : book()?.pages[index]?.section);
+    setVisibleRow(undefined);
+    setJump({index,leaf,progress});
+  }
+  function trackScroll(position:ScrollPosition) {
+    setStart(sectionIndex());
+    setVisibleRow(position);
+    if (position.heading !== offset() || params.leaf)
+      setParams({page:position.heading ? String(position.heading+1) : undefined, leaf:undefined}, {scroll:false,replace:true});
+  }
   // Retrying a damaged chapter needs a fresh archive, even at the same index.
-  const sectionIndex = createMemo(() => book.loading || book.error ? undefined : book()?.pages[offset()]?.section);
+  const sectionIndex = createMemo(() => book.loading || book.error ? undefined : (mobile() ? start() : undefined) ?? book()?.pages[offset()]?.section);
   const [section] = createResource(sectionIndex, index => book()!.section(index));
   const [layout, setLayout] = createSignal<ReturnType<typeof measureBook>>();
   const [revision, reflow] = createSignal(0, {equals:false});
-  const motion = createPageTurn();
+  const motion = createPageTurn(copy => {
+    const visible = view();
+    if (visible) layout()!.prepareTurn(copy, visible.current);
+  });
   let spread!: HTMLDivElement;
   let sizeAnchor: Range | undefined;
   function mountSpread(element: HTMLDivElement) {
     spread = element;
     fitSpread(element, () => { motion.cancel(); reflow(0); });
-    onCleanup(attachPageTurnGestures(element, turn, () => !!section()?.rtl));
+    createEffect(() => { if (!mobile()) onCleanup(attachPageTurnGestures(element, turn, () => !!section()?.rtl)); });
     onCleanup(motion.cancel);
     // On a failed chapter the retry screen replaces the spread and toolbar.
     onCleanup(releaseScreen);
   }
   const tracks = createMemo(() => {
     const flows = section.error ? undefined : section()?.flows;
-    return columns() === 1 ? [flows?.join("")] : [flows?.[0], flows?.[1]];
+    return [flows?.[0], flows?.[1]];
   });
   createEffect(() => {
     revision();
     textSize.value();
     const current = section.error ? undefined : section();
     const count = columns();
-    if (!current || section.loading) return;
+    if (mobile() || !current || section.loading) return;
     // Wait until Solid has placed all tracks and the dock has sized the spread.
     const frame = requestAnimationFrame(() => {
       if (!spread?.isConnected) return;
@@ -132,7 +151,7 @@ export function EpubReader(p: {alias:string}) {
   });
   const view = createMemo(() => {
     const measured = layout();
-    if (!measured || section.error || section.loading || measured.section !== section()) return;
+    if (mobile() || !measured || section.error || section.loading || measured.section !== section()) return;
     const leaf = params.leaf === "last" ? "last" : Math.trunc(Number(params.leaf)) || 0;
     return measured.view({index:offset(),leaf});
   });
@@ -187,9 +206,10 @@ export function EpubReader(p: {alias:string}) {
     if (pos.leaf) query.set("leaf",String(pos.leaf));
     return "/epub/" + encodeURIComponent(p.alias) + (query.size ? "?" + query : "");
   }
-  function go(index: number, leaf?: Position["leaf"]) {
+  function go(index: number, leaf?: Position["leaf"], progress = 0) {
     if (index >= total() && index) return;
     sizeAnchor = undefined;
+    if (mobile()) resetScroll(index,Number(leaf) || 0,progress);
     setParams({page:index ? String(index + 1) : undefined, leaf:leaf ? String(leaf) : undefined}, {scroll:false});
     if (drawer?.open) drawer.close();
   }
@@ -223,7 +243,7 @@ export function EpubReader(p: {alias:string}) {
     }
     const fragment = () => reveal(document.getElementById(location.hash.slice(1)));
     const focused = (event: FocusEvent) => reveal(event.target instanceof Element ? event.target : null);
-    const clearAnchor = () => { sizeAnchor = undefined; motion.cancel(); };
+    const clearAnchor = () => { if (mobile()) resetScroll(); sizeAnchor = undefined; motion.cancel(); };
     window.addEventListener("popstate", clearAnchor);
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("hashchange", fragment);
@@ -267,19 +287,23 @@ export function EpubReader(p: {alias:string}) {
             </button>
           </div>
         </header>
-        <div ref={mountSpread} class="epub-spread" aria-label="Book pages" aria-busy={!view()}
+        <div ref={mountSpread} class="epub-spread" aria-label="Book pages" aria-busy={mobile() ? !visibleRow() || section.loading : !view()}
           style={{"--epub-turn":view()?.translate, "--epub-unit":textSize.scale() + "rem"}}>
           <For each={columns() === 2 ? [0,1] : [0]}>{side => {
             const leaf = () => view()?.leaves[side];
-            const current = () => leaf()?.entry;
+            const current = () => mobile() ? visibleRow()?.entry : leaf()?.entry;
             const mark = createMemo(() => {
+              if (mobile()) {
+                const row = visibleRow();
+                if (row) return {id:row.entry.id,label:row.entry.label,progress:row.progress};
+              }
               const visible = leaf();
               if (!visible) return;
               const {id, label} = visible.entry;
               return {id, label, leaf:Number(visible.position.leaf) || 0};
             });
-            return <section class="epub-sheet" data-blank={leaf() ? undefined : ""}
-              aria-label={current()?.label} tabindex={leaf() ? 0 : -1}>
+            return <section class="epub-sheet" data-blank={current() ? undefined : ""}
+              aria-label={current()?.label} tabindex={current() ? 0 : -1}>
               <div class="epub-sheet-tools">
                 <small title={current()?.chapter}>{side === 0 && columns() === 2 ? publication().title : current()?.chapter}</small>
                 <Show when={mark()}>{item => {
@@ -291,12 +315,18 @@ export function EpubReader(p: {alias:string}) {
                 }}</Show>
               </div>
               <div class="epub-text">
-                <Show when={tracks()[side]}>{html =>
-                  <div class="epub-viewport" data-wide={columns() === 2 && !tracks()[1] ? "" : undefined}
-                    data-sequential={columns() === 1 && section()?.flows.length === 2 ? "" : undefined}>
+                <Show when={mobile()} fallback={<Show when={tracks()[side]}>{html =>
+                  <div class="epub-viewport" data-wide={!tracks()[1] ? "" : undefined}>
                     <div class="epub-flow" dir={section()?.rtl ? "rtl" : "ltr"} innerHTML={html()}/>
                   </div>
-                }</Show>
+                }</Show>}>
+                  <Show when={!section.loading && section()} keyed>{first =>
+                    <Show when={jump()} keyed>{target =>
+                      <EpubScroll book={publication()} first={first} index={target.index ?? offset()} leaf={target.leaf ?? (Number(params.leaf) || 0)}
+                        progress={target.progress || 0} update={trackScroll}/>
+                    }</Show>
+                  }</Show>
+                </Show>
               </div>
               <div class="epub-folio"><a href={current()?.href} title={current()?.label}>{current()?.folio}</a></div>
             </section>;
@@ -309,11 +339,11 @@ export function EpubReader(p: {alias:string}) {
             <Show when={marks().length} fallback={<p>Use the bookmark icon on a passage to save it here.</p>}>
               <For each={marks()}>{mark => {
                 const index = publication().indices.get(mark.id) ?? -1;
-                return <div class="epub-mark"><button disabled={index < 0} onClick={() => go(index, mark.leaf)}>{mark.label}{mark.leaf ? " · " + (mark.leaf + 1) : ""}</button>
+                return <div class="epub-mark"><button disabled={index < 0} onClick={() => go(index, mark.leaf, mark.progress)}>{mark.label}{mark.progress ? " · " + Math.round(mark.progress/100) + "%" : mark.leaf ? " · " + (mark.leaf + 1) : ""}</button>
                   <button aria-label={"Remove bookmark for " + mark.label} onClick={() => bookmark(mark)}><Icon name="trash"/></button></div>;
               }}</For>
             </Show>}>
-            <EpubContents chapters={publication().chapters} index={view()?.headingIndex ?? offset()}
+            <EpubContents chapters={publication().chapters} index={visibleRow()?.heading ?? view()?.headingIndex ?? offset()}
               selection={selectedHeading} select={heading => { selectedHeading = heading; go(heading.index); }}/>
           </Show>
         </dialog>
