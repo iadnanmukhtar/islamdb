@@ -1,4 +1,5 @@
-import { noteFingerprint } from "./note-version";
+import { checkpoint, sameContent, versionsOf } from "./note-history";
+import { draftMetadata, noteFingerprint } from "./note-version";
 import { noteBodyTags } from "./note-renderer";
 import { splitNoteFrontmatter } from "./note-frontmatter";
 import type { NoteChange } from "./note-search";
@@ -19,11 +20,13 @@ export async function startDeviceNotebook() {
 }
 
 export async function cacheNotes(owner: string, notes: Row[]) {
-  await db.transaction("rw", db.notes, async () => {
+  await db.transaction("rw", db.notes, db.noteHistory, async () => {
     for (const note of notes) {
       const saved = await db.notes.get([owner, note.source_key]);
-      if (!saved?.dirty && (!saved || BigInt(saved.version || 0) <= BigInt(note.version || 0)))
+      if (!saved?.dirty && (!saved || BigInt(saved.version || 0) <= BigInt(note.version || 0))) {
+        if (saved && !sameContent(saved, note)) await checkpoint(saved);
         await db.notes.put({ ...note, owner });
+      }
     }
   });
 }
@@ -43,7 +46,7 @@ export async function syncNotebookCards(owner: string) {
   if (!Array.isArray(result.keys) || !Array.isArray(result.notes))
     throw Error("The notebook returned an unreadable list. Please retry.");
   const keys = new Set(result.keys);
-  await db.transaction("rw", db.notes, async () => {
+  await db.transaction("rw", db.notes, db.noteHistory, async () => {
     const unchanged = async (key: string) => {
       const before = previous.get(key);
       const current = await db.notes.get([owner, key]);
@@ -51,11 +54,17 @@ export async function syncNotebookCards(owner: string) {
         current?.revision === before?.revision && current?.driveFileUrl === before?.driveFileUrl;
     };
     for (const note of result.notes) {
-      if (await unchanged(note.source_key)) await db.notes.put({...note, owner});
+      if (await unchanged(note.source_key)) {
+        const before = previous.get(note.source_key);
+        if (before && !sameContent(before, note)) await checkpoint(before);
+        await db.notes.put({...note, owner});
+      }
     }
     for (const note of snapshot) {
-      if (!keys.has(note.source_key) && await unchanged(note.source_key))
+      if (!keys.has(note.source_key) && await unchanged(note.source_key)) {
+        await versionsOf(owner, note.source_key).delete();
         await db.notes.delete([owner, note.source_key]);
+      }
     }
   });
   return Number(result.skipped) || 0;
@@ -66,7 +75,7 @@ export async function syncNotebookCards(owner: string) {
 export async function saveReplacements(owner: string, changes: NoteChange[]) {
   const hashes = await Promise.all(changes.map(({note}) => note.baseHash ||
     (!note.dirty && note.version ? noteFingerprint(note) : undefined)));
-  return db.transaction("rw", db.notes, async () => {
+  return db.transaction("rw", db.notes, db.noteHistory, async () => {
     const originals = await db.notes.bulkGet(changes.map(({note}) => [owner, note.source_key]));
     if (owner !== "device" && auth()?.uid !== owner) throw Error("Your notebook account changed.");
     const updated = changes.map(({note, markdown}, i) => {
@@ -79,8 +88,9 @@ export async function saveReplacements(owner: string, changes: NoteChange[]) {
         throw Error("A note changed or has a conflict. Reopen the search before replacing.");
       const body = splitNoteFrontmatter(markdown).body;
       return {...saved, markdown, html: undefined, hashtags: noteBodyTags(body, saved.tags || []),
-        baseHash: saved.baseHash || hashes[i], dirty: true, edit: crypto.randomUUID()};
+        baseHash: saved.baseHash || hashes[i], ...draftMetadata(owner, saved)};
     });
+    for (const original of originals) if (original) await checkpoint(original);
     await db.notes.bulkPut(updated);
     return updated;
   });

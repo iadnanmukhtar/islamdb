@@ -15,7 +15,7 @@ interface DriveState {
 interface ShadowState { enabled: boolean; pending: number }
 
 // Scope Drive and Picker callbacks to the mounted Settings panel.
-export function mountDrive(root: HTMLElement) {
+export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void) {
   void loadGoogleServices().catch(() => {});
   let state: DriveState | null = null,
     working = false,
@@ -33,6 +33,7 @@ export function mountDrive(root: HTMLElement) {
     return notebookJson("/notebook/drive" + path, method, body);
   }
   function paint() {
+    onReady?.(!!state?.connected && state.migrated && !state.needsDriveAccess && !message);
     for (const button of importButtons) {
       button.hidden = !state?.connected || !state?.migrated;
       button.disabled = working || !!state?.needsDriveAccess;
@@ -397,8 +398,24 @@ export function mountDrive(root: HTMLElement) {
         }
       });
   }
+  const recheck = () => {
+    if (working) return;
+    generation++;
+    message = "";
+    void refresh();
+  };
+  if (onReady) {
+    window.addEventListener("focus", recheck);
+    window.addEventListener("online", recheck);
+    document.addEventListener("notebookDriveDisconnected", recheck);
+    document.addEventListener("notebookDriveConnected", recheck);
+  }
   refresh();
   return () => {
+    window.removeEventListener("focus", recheck);
+    window.removeEventListener("online", recheck);
+    document.removeEventListener("notebookDriveDisconnected", recheck);
+    document.removeEventListener("notebookDriveConnected", recheck);
     generation++;
   };
 }

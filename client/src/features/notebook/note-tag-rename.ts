@@ -1,6 +1,7 @@
+import { checkpoint } from "./note-history";
 import { normalizeSearch } from "../../../../shared/notebook-tags";
 import Dexie from "dexie";
-import { noteFingerprint } from "./note-version";
+import { draftMetadata, noteFingerprint } from "./note-version";
 import { db, type Row } from "../../shared/data";
 import { splitNoteFrontmatter } from "./note-frontmatter";
 import { noteBodyTags } from "./note-renderer";
@@ -46,7 +47,7 @@ export async function renameNotebookTag(owner: string, old: string, name: string
   const key = normalizeSearch(old), target = normalizeSearch(name);
   if (!key || !target || name.length > 200 || !/^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*$/u.test(name))
     throw Error("Use letters, numbers, underscores or hyphens for the tag name.");
-  return db.transaction("rw", db.notes, async () => {
+  return db.transaction("rw", db.notes, db.noteHistory, async () => {
     const changed: Row[] = [];
     for (const note of await db.notes.where("owner").equals(owner).toArray()) {
       if (!cardTags(note).some(label => normalizeSearch(label) === key)) continue;
@@ -65,8 +66,9 @@ export async function renameNotebookTag(owner: string, old: string, name: string
       }
       if (next === body && tags === manual) continue;
       const baseHash = note.baseHash || (!note.dirty && note.version ? await Dexie.waitFor(noteFingerprint(note)) : undefined);
+      await checkpoint(note);
       changed.push({...note, tags, baseHash, markdown: header + next, html: undefined, hashtags: noteBodyTags(next,tags),
-        dirty: true, edit: crypto.randomUUID()});
+        ...draftMetadata(owner, note)});
     }
     await db.notes.bulkPut(changed);
     return changed.map(note => note.source_key as string);

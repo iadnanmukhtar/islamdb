@@ -208,7 +208,7 @@ test("notebook outages and server lock timeouts leave the draft ready to retry",
   await page.goto("/notebook?note_source=general%3Aoutage");
   const d = page.getByRole("dialog", {name:"Personal note"});
   await d.getByLabel("Title", {exact:true}).fill("Retained draft");
-  const status = d.locator("footer [role=status]");
+  const status = d.locator(".notebook-save-status");
   await expect(status).toContainText("Saved on this device. The notebook server didn’t respond in time.");
   for (const [cause, message] of [["proxy", "temporarily unavailable"], ["unreachable", "Couldn’t reach the notebook server"]]) {
     failure = cause;
@@ -476,7 +476,7 @@ test("notebook reload reuses unchanged cards and reconciles changed and deleted 
   const dialog = page.getByRole("dialog",{name:"Personal note"});
   await dialog.getByLabel("Title",{exact:true}).fill("Edited here");
   await dialog.getByLabel("Save note").click();
-  await expect(dialog.locator("footer [role=status]")).toContainText("Synced");
+  await expect(dialog.locator(".notebook-save-status")).toContainText("Synced");
   await dialog.getByRole("button",{name:"Close",exact:true}).click();
   await expect(page.getByRole("button",{name:"Open note: Edited here"})).toBeVisible();
   expect(await unchanged!.evaluate(button => button.isConnected)).toBe(true);

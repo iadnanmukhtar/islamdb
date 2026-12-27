@@ -1,3 +1,39 @@
+.notebook-app-card {
+  position:relative;
+  --dismiss-size:44px;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:.65rem .85rem;
+  padding:.95rem 1rem;
+  padding-inline-end:calc(var(--dismiss-size) + .9rem);
+  border:1px solid var(--bs-border-color);
+  border-radius:var(--ux-card-radius);
+  background:var(--bs-tertiary-bg);
+}
+.notebook-app-card strong { display:block; margin-bottom:.12rem; font-size:1.08rem; }
+.notebook-app-card .ux-secondary-action { font-size:.9rem; }
+.notebook-app-dismiss {
+  position:absolute;
+  inset-inline-end:.25rem;
+  width:var(--dismiss-size);
+  height:var(--dismiss-size);
+  padding:0;
+  border:0;
+  border-radius:var(--ux-card-radius);
+  background:transparent;
+  font-size:1.1rem;
+}
+@media (max-width:650px) {
+  .notebook-app-card { grid-template-columns:auto minmax(0,1fr); align-items:start; padding-inline-end:1rem; }
+  .notebook-app-dismiss { top:0; }
+  .notebook-app-card strong {
+    padding-inline-end:calc(var(--dismiss-size) - .75rem);
+    min-height:calc(var(--dismiss-size) - .95rem);
+  }
+  .notebook-app-card .ux-secondary-action { grid-column:2; justify-self:start; }
+}
+
 /* Keep the notebook navigation distinct from the selected paper theme. */
 .notebook-app, .notebook-workspace {
   --site-fixed-header-height: 60px;
@@ -58,3 +94,36 @@
   .notebook-workspace .notebook-rail-actions button { min-height:44px; }
   .notebook-app-bar { padding-inline:.65rem; }
 }
+
+.notebook-install-banner {
+  display:flex;
+  flex:none;
+  align-items:center;
+  justify-content:center;
+  gap:.65rem;
+  position:relative;
+  min-height:44px;
+  padding-inline:3rem;
+  background:#203154;
+  color:white;
+  font:500 .84rem/1.2 var(--ux-font-ui);
+  --body-icon-surface-ink:white;
+}
+.notebook-install-banner :is(a,button) {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:44px;
+  padding:0;
+  border:0;
+  background:none;
+  color:inherit;
+  font:inherit;
+  font-weight:600;
+  text-decoration:underline;
+}
+.notebook-install-close { position:absolute; inset-inline-end:.25rem; width:44px; }
+@media (max-width:575.98px) {
+  .notebook-install-banner { justify-content:start; padding-inline-start:.6rem; font-size:.8rem; }
+}
+@media print { .notebook-install-banner { display:none; } }

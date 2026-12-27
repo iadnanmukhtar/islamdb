@@ -25,3 +25,12 @@ export async function noteFingerprint(note: Row) {
     byte.toString(16).padStart(2, "0"),
   ).join("");
 }
+
+// Drive supplies account timestamps. Device-only notes have no server clock.
+export function draftMetadata(owner: string, previous: Row) {
+  const now = owner === "device" ? new Date().toISOString() : undefined;
+  return {
+    owner, dirty: true, edit: crypto.randomUUID(),
+    ...(now && {created_at: previous.created_at || now, updated_at: now}),
+  };
+}

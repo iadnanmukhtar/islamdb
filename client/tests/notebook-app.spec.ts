@@ -5,12 +5,20 @@ const editor = (page: Page) => page.getByRole("textbox", {name: "Live Markdown n
 const title = (page: Page) => page.getByRole("textbox", {name: "Title", exact:true});
 const button = (page: Page, name: string) => page.getByRole("button", {name, exact:true});
 
+async function connectDrive(page: Page, connected = true) {
+  const context = page.context();
+  await context.addInitScript(() => localStorage.setItem("islamdb-session", JSON.stringify({uid:"fixture", token:"fixture"})));
+  await context.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"fixture"}}}));
+  await context.route("**/api/v1/notebook/cards", r => r.fulfill({json:{keys:[],notes:[]}}));
+  await context.route("**/api/v1/notebook/drive", r => r.fulfill({json:{connected,migrated:true}}));
+}
+
 async function mockAccount(page: Page) {
   await page.evaluate(() => localStorage.setItem("islamdb-session", JSON.stringify({uid:"fixture", token:"fixture"})));
   const note = {source_key:"general:fixture", title:"Member", markdown:"From Drive", source_title:"General note", version:1};
   await page.route("**/api/v1/login/session", route => route.fulfill({json:{user:{uid:"fixture"}}}));
   await page.route("**/api/v1/notebook/cards", route => route.fulfill({json:{keys:[note.source_key],notes:[note]}}));
-  await page.route("**/api/v1/study/notes**", route => route.fulfill({json:{note}}));
+  await page.route("**/api/v1/study/notes**", route => route.request().method() === "PUT" ? route.fallback() : route.fulfill({json:{note}}));
 }
 
 test.beforeEach(async ({page}) => {
@@ -41,6 +49,81 @@ test("Notebook has its own install identity on both readers, while normal pages 
   }
   await page.goto("/help/notebook");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+});
+
+for (const [base, width] of [["/notebook", 1200], ["/quran/notebook", 390]] as const) {
+  test("My Notebook highlights the reader's app and installation guide at " + base, async ({page}) => {
+    await connectDrive(page);
+    const viewport = {width, height:800};
+    await page.setViewportSize(viewport);
+    await page.goto(base);
+    const card = page.locator(".notebook-app-card");
+    await expect(card).toBeInViewport({ratio:1});
+    await expect(card).toContainText("Write offline in a separate window.");
+    const guideOpened = page.waitForEvent("popup");
+    await card.getByRole("link", {name:"How to install"}).click();
+    const guide = await guideOpened;
+    await guide.setViewportSize(viewport);
+    await expect(guide).toHaveURL("/help/notebook#install-notebook");
+    await expect(guide.locator("#install-notebook")).toBeInViewport();
+    await guide.close();
+
+    const appOpened = page.waitForEvent("popup");
+    await card.getByRole("link", {name:"Open app"}).click();
+    const workspace = await appOpened;
+    await workspace.setViewportSize(viewport);
+    await expect(workspace).toHaveURL(base + "/app");
+    await expect(editor(workspace)).toBeVisible();
+    await expect(workspace.locator(".notebook-install-banner")).toBeVisible();
+    if (width < 992) await button(workspace, "Recent notes").click();
+    await button(workspace, "All notes").click();
+    await expect(workspace.getByRole("heading", {name:"All notes"})).toBeVisible();
+    await expect(workspace.locator(".notebook-app-card")).toHaveCount(0);
+    await expect(workspace.locator(".notebook-install-banner")).toBeVisible();
+    await workspace.close();
+    await expect(page).toHaveURL(base);
+  });
+}
+
+const dismissAppCard = (page: Page) => button(page, "Dismiss Notebook app highlight for this session");
+
+test("dismissing the app highlight lasts for the tab session", async ({page, context}) => {
+  await connectDrive(page);
+  await page.goto("/notebook");
+  await dismissAppCard(page).press("Enter");
+  await expect(page.locator(".notebook-app-card")).toHaveCount(0);
+  await page.reload();
+  await expect(button(page, "New note")).toBeVisible();
+  await expect(page.locator(".notebook-app-card")).toHaveCount(0);
+
+  const fresh = await context.newPage();
+  await fresh.setViewportSize({width:375,height:760});
+  await fresh.goto("/notebook");
+  const close = dismissAppCard(fresh);
+  await expect(close).toBeVisible();
+  const target = await close.boundingBox();
+  const install = await fresh.getByRole("link", {name:"How to install"}).boundingBox();
+  expect(target!.y + target!.height).toBeLessThanOrEqual(install!.y);
+  await close.click();
+  await expect(fresh.locator(".notebook-app-card")).toHaveCount(0);
+  await expect(fresh.getByRole("link", {name:"Notebook help"})).toBeVisible();
+  await fresh.close();
+});
+
+test("the app highlight can still close when session storage writes fail", async ({page}) => {
+  await connectDrive(page);
+  await page.goto("/quran/notebook");
+  await expect(dismissAppCard(page)).toBeVisible();
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (this === sessionStorage) throw new DOMException("Full", "QuotaExceededError");
+      write.call(this, key, value);
+    };
+  });
+  await dismissAppCard(page).click();
+  await expect(page.locator(".notebook-app-card")).toHaveCount(0);
+  await expect(button(page, "New note")).toBeVisible();
 });
 
 test("switch, search, browse by tag and reopen the last saved note", async ({page}) => {
@@ -188,3 +271,217 @@ test("creating a Community post leaves the source note open in the app", async (
   await expect(page).toHaveURL(app);
   await expect(editor(page)).toHaveText("From Drive");
 });
+
+async function trackUploads(page: Page, failFirst = false) {
+  await page.goto(app);
+  await mockAccount(page);
+  const uploads: string[] = [];
+  await page.context().route("**/api/v1/study/notes", route => {
+    const draft = route.request().postDataJSON();
+    uploads.push(draft.markdown);
+    if (failFirst && uploads.length === 1) return route.fulfill({status:503, json:{error:"Drive unavailable"}});
+    return route.fulfill({json:{note:{...draft, version:2}}});
+  });
+  return uploads;
+}
+
+test("a failed account autosave retries without another edit or network event", async ({page}) => {
+  const uploads = await trackUploads(page, true);
+  await page.goto(app + "?note_source=general%3Afixture");
+  await editor(page).fill("Retry while online");
+  await expect(page.getByText(/Drive unavailable/).first()).toBeVisible();
+  await expect(page.getByText("Synced to your notebook.", {exact:true}).first()).toBeVisible({timeout:10000});
+  expect(uploads).toEqual(["Retry while online", "Retry while online"]);
+});
+
+for (const alreadyOpen of [false, true]) test("offline changes sync from " +
+  (alreadyOpen ? "an already open" : "a newly opened") + " reader page", async ({page, context}) => {
+  const uploads = await trackUploads(page);
+  await page.goto(app + "?note_source=general%3Afixture");
+  await expect(editor(page)).toHaveText("From Drive");
+  const reader = await context.newPage();
+  await reader.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
+  await reader.route("**/api/v1/login/session", route => route.fulfill({json:{user:{uid:"fixture"}}}));
+  if (alreadyOpen) await reader.goto("/about");
+  await context.setOffline(true);
+  await editor(page).fill("Saved offline");
+  await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
+  expect(uploads).toEqual([]);
+  await page.close();
+  await context.setOffline(false);
+  if (!alreadyOpen) await reader.goto("/about");
+  await expect.poll(() => uploads).toEqual(["Saved offline"]);
+  await expect(reader.locator(".notebook-workspace")).toHaveCount(0);
+});
+
+test("reconnecting uploads only the latest offline edit and clears the queue", async ({page, context}) => {
+  const uploads = await trackUploads(page);
+  await page.goto(app + "?note_source=general%3Afixture");
+  await expect(editor(page)).toHaveText("From Drive");
+  await context.setOffline(true);
+  await editor(page).fill("Offline draft");
+  await editor(page).fill("Latest offline change");
+  await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("Synced to your notebook.", {exact:true}).first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("notebook-pending:fixture"))).toBeNull();
+  expect(uploads).toEqual(["Latest offline change"]);
+});
+
+test("connecting Drive retries pending edits without waiting for the backoff timer", async ({page}) => {
+  const uploads = await trackUploads(page, true);
+  await page.goto(app + "?note_source=general%3Afixture");
+  await editor(page).fill("Drive reconnected");
+  await expect(page.getByText(/Drive unavailable/).first()).toBeVisible();
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent("notebookDriveConnected")));
+  await expect.poll(() => uploads.length, {timeout:3000}).toBe(2);
+  await expect(page.getByText("Synced to your notebook.", {exact:true}).first()).toBeVisible();
+});
+
+test("install prompts require Drive and use the browser install event when available", async ({page}) => {
+  await page.goto("/notebook");
+  await expect(button(page,"New note")).toBeVisible();
+  await expect(page.locator(".notebook-app-card")).toHaveCount(0);
+  await connectDrive(page, false);
+  await page.goto(app);
+  await expect(editor(page)).toBeVisible();
+  const banner = page.locator(".notebook-install-banner");
+  await expect(banner).toHaveCount(0);
+  await connectDrive(page);
+  await page.reload();
+  await expect(banner).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(Object.assign(new Event("beforeinstallprompt", {cancelable:true}),
+    {prompt: async () => ({outcome:"accepted"})})));
+  await button(page,"Install Notebook").click();
+  await expect(banner).toHaveCount(0);
+  await page.reload();
+  await expect(editor(page)).toBeVisible();
+  await expect(banner).toHaveCount(0);
+});
+
+test("two windows refresh shared edits and recover a previous version separately", async ({page,context}) => {
+  await page.goto(app);
+  await title(page).fill("Shared draft");
+  await editor(page).fill("Original paragraph");
+  await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(app);
+  await expect(editor(other)).toContainText("Original paragraph");
+  await editor(other).fill("Second paragraph");
+  await expect(editor(page)).toContainText("Second paragraph");
+  await page.getByLabel("More notebook actions").click();
+  await button(page,"Version history").click();
+  const panel = page.locator(".notebook-history");
+  await panel.getByText("Compare with current").first().click();
+  await expect(panel).toContainText("Original paragraph");
+  await expect(panel).toContainText("Second paragraph");
+  await panel.getByText("Recover as copy").first().click();
+  await expect(title(page)).toHaveValue("Shared draft (recovered)");
+  await expect(editor(page)).toContainText("Original paragraph");
+  await expect(editor(other)).toContainText("Second paragraph");
+});
+
+test("focus refreshes a clean note and a Drive conflict keeps both edits", async ({page}) => {
+  await connectDrive(page);
+  let remote = {source_key:"general:shared", title:"Shared", markdown:"First", version:1};
+  await page.route("**/api/v1/notebook/cards", r => r.fulfill({json:{keys:[remote.source_key],notes:[remote]}}));
+  await page.route("**/api/v1/study/notes**", r => {
+    if (r.request().method() !== "PUT") return r.fulfill({json:{note:remote}});
+    const draft = r.request().postDataJSON();
+    if (draft.source_key === remote.source_key)
+      return r.fulfill({status:409,json:{error:"Note changed elsewhere."}});
+    return r.fulfill({json:{note:{...draft,version:1}}});
+  });
+  await page.goto(app + "?note_source=general%3Ashared");
+  await expect(editor(page)).toContainText("First");
+  remote = {...remote, version:2, markdown:"From another device"};
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(editor(page)).toContainText("From another device");
+  await editor(page).fill("My changes");
+  remote = {...remote, version:3, markdown:"Competing changes"};
+  await button(page,"Keep both versions").click();
+  await expect(title(page)).toHaveValue("Shared (local copy)");
+  await expect(editor(page)).toContainText("My changes");
+  await page.goto(app + "?note_source=general%3Ashared");
+  await expect(editor(page)).toContainText("Competing changes");
+});
+
+test("a write arriving before the other window's notification forks the stale input", async ({page}) => {
+  await page.goto(app);
+  await title(page).fill("Race");
+  await editor(page).fill("Before");
+  await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
+  // Use raw IndexedDB to commit the competing edit without notifying Dexie yet.
+  await page.evaluate(() => new Promise<void>((resolve,reject) => {
+    const request = indexedDB.open("islamdb");
+    request.onsuccess = () => {
+      const tx = request.result.transaction("notes","readwrite");
+      const notes = tx.objectStore("notes");
+      const all = notes.getAll();
+      all.onsuccess = () => notes.put({...all.result.find(n => n.title === "Race"),
+        edit:crypto.randomUUID(),markdown:"Other window"});
+      tx.oncomplete = () => { request.result.close(); resolve(); };
+      tx.onabort = () => reject(tx.error);
+    };
+  }));
+  await editor(page).fill("This window");
+  await expect(title(page)).toHaveValue("Race (local copy)");
+  await expect(editor(page)).toContainText("This window");
+  await page.getByRole("button",{name:"Race",exact:true}).click();
+  await expect(editor(page)).toContainText("Other window");
+});
+
+test("the banner dismisses per session and stays hidden in standalone mode", async ({page,context}) => {
+  await connectDrive(page);
+  await page.goto(app);
+  await button(page,"Dismiss install banner for this session").click();
+  await page.reload();
+  await expect(editor(page)).toBeVisible();
+  await expect(page.locator(".notebook-install-banner")).toHaveCount(0);
+  const installed = await context.newPage();
+  await installed.addInitScript(() => Object.defineProperty(navigator,"standalone",{value:true}));
+  const drive = installed.waitForResponse("**/api/v1/notebook/drive");
+  await installed.goto(app);
+  await drive;
+  await expect(editor(installed)).toBeVisible();
+  await expect(installed.locator(".notebook-install-banner")).toHaveCount(0);
+});
+
+test("version history retains the last twenty checkpoints across reloads", async ({page}) => {
+  await page.goto(app);
+  await title(page).fill("History test");
+  for (let i=1; i<=23; i++) await editor(page).fill("x".repeat(i*3));
+  await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
+  await page.reload();
+  await expect(editor(page)).toContainText("x".repeat(69));
+  await page.getByLabel("More notebook actions").click();
+  await button(page,"Version history").click();
+  await expect(page.locator(".notebook-history details")).toHaveCount(20);
+  await expect(page.locator(".notebook-history pre").first()).toContainText("x".repeat(66));
+});
+
+for (const base of ["/notebook", "/quran/notebook"]) {
+  test("site and app share edits, history and deletion at " + base, async ({page,context}) => {
+    await page.goto(base + "?title=Across%20windows");
+    await editor(page).fill("Written on the site");
+    await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
+    const workspace = await context.newPage();
+    await workspace.goto(base + "/app");
+    await expect(title(workspace)).toHaveValue("Across windows");
+    await expect(editor(workspace)).toContainText("Written on the site");
+    await editor(workspace).fill("Revised in the app");
+    await expect(editor(page)).toContainText("Revised in the app");
+    await editor(page).fill("Back on the site");
+    await expect(editor(workspace)).toContainText("Back on the site");
+    await workspace.getByLabel("More notebook actions").click();
+    await button(workspace,"Version history").click();
+    await expect(workspace.locator(".notebook-history pre").first()).toContainText("Revised in the app");
+    await button(workspace,"Close version history").click();
+    await page.getByLabel("More notebook actions").click();
+    page.once("dialog", dialog => dialog.accept());
+    await button(page,"Delete note").click();
+    await expect(editor(page)).toHaveCount(0);
+    await expect(workspace.getByRole("heading",{name:"All notes"})).toBeVisible();
+    await expect(button(workspace,"Open note: Across windows")).toHaveCount(0);
+  });
+}

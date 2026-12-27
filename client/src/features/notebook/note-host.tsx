@@ -1,10 +1,11 @@
 import { isNotebookApp, notebookPath } from "../../shared/notebook-path";
 import { AdsSuppressed } from "../../shared/below-content-ad";
-import { createContext, createEffect, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from "solid-js";
+import { createContext, createEffect, createSignal, onCleanup, onMount, Show, untrack, useContext, type ParentProps } from "solid-js";
 import { auth, sessionKey, type Row } from "../../shared/data";
 import { browserStorage } from "../../shared/browser-storage";
 import { signedInUser } from "../account/google-sign-in";
 import Notebook from "./notebook";
+import { onSyncOpportunity } from "./notebook-sync";
 import { NoteDock } from "./note-dock";
 
 export type FloatingMode = "mini" | "minimized";
@@ -33,6 +34,21 @@ function readWindows(): Windows | undefined {
 }
 
 export function NoteHost(props: ParentProps) {
+  // Keep pending edits syncing when a reading dialog closes. The marker is
+  // only a startup hint for other reader pages. IndexedDB owns the drafts.
+  const [syncing, setSyncing] = createSignal<string>();
+  const pendingKey = (uid: string) => "notebook-pending:" + uid;
+  function pending(uid: string, value: boolean) {
+    if (!uid || uid === "device" || uid !== auth()?.uid) return;
+    const next = value ? uid : undefined;
+    if (untrack(syncing) === next) return;
+    setSyncing(next);
+    try {
+      const storage = browserStorage("localStorage");
+      if (value) storage?.setItem(pendingKey(uid), "1");
+      else storage?.removeItem(pendingKey(uid));
+    } catch { /* Opening Notebook still checks IndexedDB directly. */ }
+  }
   const [landing, mount] = createSignal<HTMLElement>();
   const [request, open] = createSignal<NoteRequest>();
   const [active, setActive] = createSignal<false | "visible" | "minimized">(false);
@@ -67,10 +83,18 @@ export function NoteHost(props: ParentProps) {
     if (saved.keys.includes(key)) open({source:drafts.get(key) ?? {source_key:key}, restore:true});
   }
   function checkAccount() {
+    if (syncing() && syncing() !== account()) setSyncing(undefined);
     if (windows() && windows()?.owner !== account()) persist();
   }
   onMount(() => {
     if (isNotebookApp(location.pathname)) return;
+    // A different tab may have saved offline edits and closed since page load.
+    function resumePending() {
+      if (syncing() || landing() || active()) return;
+      const uid = auth()?.uid;
+      if (uid && browserStorage("localStorage")?.getItem(pendingKey(uid))) setSyncing(uid);
+    }
+    resumePending();
     const saved = readWindows();
     if (saved?.mini && location.search && notebookPath.test(location.pathname)) saved.mini = undefined;
     persist(saved);
@@ -79,6 +103,7 @@ export function NoteHost(props: ParentProps) {
       if (!event.key || event.key === sessionKey) checkAccount();
     };
     window.addEventListener("storage", changed);
+    onSyncOpportunity(resumePending);
     onCleanup(() => window.removeEventListener("storage", changed));
   });
   createEffect(() => { signedInUser(); checkAccount(); });
@@ -90,9 +115,9 @@ export function NoteHost(props: ParentProps) {
       <NoteDock owner={saved().owner} keys={saved().keys} mini={saved().mini}
         drafts={drafts} restore={restore} />
     }</Show>
-    <Show when={landing() || request() || active()}>
+    <Show when={landing() || request() || active() || syncing()}>
       <Notebook landing={landing()} request={request()} consume={() => open(undefined)}
-        active={setActive} remember={remember} />
+        active={setActive} remember={remember} pending={pending} />
     </Show>
   </Host.Provider>;
 }

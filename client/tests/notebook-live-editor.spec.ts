@@ -666,14 +666,23 @@ for (const width of [390, 1280]) test("gutter centers on the first visual row an
   await page.setViewportSize({width, height:900});
   await page.goto("/notebook?title=Gutter");
   const editor = page.getByLabel("Live Markdown note");
-  await editor.fill("\n".repeat(30) + [
+  const source = "\n".repeat(30) + [
     "-# Secondary text in English والعربية.", "", "Wrapped text ".repeat(30), "",
     "> Quoted paragraph.", "> Second quoted line.", ">", "> # Large quoted words",
     "> > ### Nested quoted words", "> > Smaller quotation with **bold**.", ">", "> - Quoted bullet",
-  ].join("\n"));
+  ].join("\n");
+  // Insert the exact source through CodeMirror, preserving all leading blank lines.
+  await editor.focus();
+  await editor.evaluate((root, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", text);
+    root.dispatchEvent(new ClipboardEvent("paste", {clipboardData, bubbles:true, cancelable:true}));
+  }, source);
   await editor.press("ControlOrMeta+End");
   await page.getByLabel("Title", {exact:true}).focus();
   await page.evaluate(() => document.fonts.ready);
+  // Focusing the title can scroll the last gutter cell out of the virtualized viewport.
+  await page.locator(".notebook-note-paper").evaluate(el => { el.scrollTop = el.scrollHeight; });
   const errors = () => editor.evaluate(root => {
     const labels = [...root.closest(".cm-editor")!.querySelectorAll<HTMLElement>(".cm-lineNumbers .cm-gutterElement")];
     const quote = [...root.querySelectorAll(".cm-line")].find(line => line.textContent === "Quoted paragraph.");

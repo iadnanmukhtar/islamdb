@@ -1,5 +1,6 @@
+import { NoteHistoryPanel } from "./note-history-panel";
 import { GoogleHeader } from "../account/google-header";
-import { NotebookBrand } from "./notebook-app";
+import { NotebookBrand, NotebookInstallBanner, type NotebookInstall } from "./notebook-app";
 import { FilterSearch } from "../../shared/filter-search";
 import { normalizeSearch } from "../../../../shared/notebook-tags";
 import { OverflowMenu } from "../../shared/overflow-menu";
@@ -30,7 +31,7 @@ import { NoteTagInput } from "./note-tag-input";
 import { LinkedNotes } from "./note-links";
 import { NoteRail, railLabels, type Rail } from "./note-rail";
 import { NumberedNoteBody } from "./note-lines";
-import { matchesNote, mostRecent, notebookOrder, type NotebookSearch } from "./note-search";
+import { matchesNote, notebookOrder, type NotebookSearch } from "./note-search";
 import { EditorView } from "@codemirror/view";
 import { noteOutline } from "./note-outline";
 import { DialogHeading } from "../../shared/dialog-heading";
@@ -67,6 +68,7 @@ type Props = {
   floating?: FloatingMode;
   float: (mode: FloatingMode) => void;
   app: boolean;
+  install: NotebookInstall;
   expanded: boolean;
   more: boolean;
   status: string;
@@ -79,6 +81,8 @@ type Props = {
   tidyFootnotes: () => void;
   save: () => Promise<boolean | undefined>;
   resetSampler: () => Promise<void>;
+  owner: string;
+  recover: (version: Row) => Promise<void>;
   keepBoth: () => Promise<void>;
   remove: () => Promise<void>;
   loadMore: () => void;
@@ -218,7 +222,7 @@ export function NoteDialog(p: Props) {
   const [query, setQuery] = createSignal("");
   const recent = createMemo(() => {
     const term = normalizeSearch(query().trim());
-    return p.notes.filter(note => matchesNote(note, term)).sort(p.app ? notebookOrder : mostRecent);
+    return p.notes.filter(note => matchesNote(note, term)).sort(notebookOrder);
   });
   function selectRecent(note?: Row) {
     setQuery("");
@@ -517,6 +521,7 @@ export function NoteDialog(p: Props) {
         }
       }}
     >
+      <Show when={p.app}><NotebookInstallBanner install={p.install} /></Show>
       <DialogHeading
         onClose={p.close}
         hideClose={p.app}
@@ -945,6 +950,8 @@ export function NoteDialog(p: Props) {
             />
           </Show>
           <IconButton
+            label="Version history" icon="clock-history" onClick={() => toggle("history")} />
+          <IconButton
             label="Download Markdown"
             icon="download"
             disabled={!p.note}
@@ -974,6 +981,10 @@ export function NoteDialog(p: Props) {
       <Show when={renameFrom()}>{initial => <NoteTagRenameDialog initial={initial()}
         tags={notebookTagCounts([...p.notes.filter(n => n.source_key !== p.note?.source_key), ...(p.note ? [p.note] : [])])}
         close={() => setRenameFrom("")} rename={async (old,name) => p.setStatus(await p.renameTag(old,name))} />}</Show>
+      <Show when={panel() === "history" && p.note}>
+        <NoteHistoryPanel note={p.note!} owner={p.owner} close={() => setPanel("")}
+          recover={version => void run(() => p.recover(version))} />
+      </Show>
       <Show when={panel() === "dates"}>
         <div class="notebook-note-panel">
           Created {p.note?.created_at} · Updated {p.note?.updated_at}

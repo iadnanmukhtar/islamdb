@@ -25,6 +25,7 @@ class Library extends Dexie {
   pages!: Table<Cached, string>;
   pageEpoch!: Table<{id: string; revision: number}, string>;
   notes!: Table<Row, [string, string]>;
+  noteHistory!: Table<Row, number>;
   notebookStarts!: Table<{owner: string}, string>;
   reviews!: Table<Row, string>;
   constructor(name: string) {
@@ -40,6 +41,7 @@ class Library extends Dexie {
       tx.table("pages").toCollection().modify({retention: "lru"}));
     this.version(5).stores({}).upgrade(tx => tx.table("pages").clear());
     this.version(6).stores({ pages: "key,used,[retention+used],retention,contentPolicy" });
+    this.version(7).stores({ noteHistory: "++id,[owner+source_key]" });
   }
 }
 const previousLibraryName = "islamdb-study";
@@ -52,7 +54,7 @@ db.on("ready", async destination => {
   const source = new Library(previousLibraryName);
   const marker = "migrated:" + previousLibraryName;
   // An exclusive upgrade asks older reader tabs to close their connections.
-  source.version(7).stores({});
+  source.version(8).stores({});
   try {
     await source.open();
     await destination.transaction("rw", destination.tables, async tx => {

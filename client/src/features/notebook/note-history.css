@@ -1,0 +1,15 @@
+.notebook-history {
+  flex:none; max-height:45dvh; overflow:auto; background:var(--note-paper);
+  border-top:1px solid var(--note-edge); padding:.5rem 1rem; font-size:.86rem;
+}
+.notebook-history :is(header,summary,footer) {
+  display:flex; align-items:center; justify-content:space-between; gap:.5rem;
+}
+.notebook-history header { font-size:1.1rem; font-weight:600; }
+.notebook-history header button { width:44px; height:44px; border:0; background:none; color:inherit; }
+.notebook-history summary { padding:.7rem 0; font-weight:600; }
+.notebook-history details { border-top:1px solid var(--note-edge); }
+.notebook-history pre { padding:.7rem; background:color-mix(in srgb,currentColor 5%,transparent); font:inherit; color:inherit; white-space:pre-wrap; overflow-wrap:anywhere; }
+.notebook-history footer { flex-wrap:wrap; margin-bottom:.7rem; }
+.notebook-history footer button { font-size:.83rem; }
+@media print { .notebook-history { display:none; } }

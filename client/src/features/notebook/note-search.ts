@@ -6,7 +6,7 @@ export function matchesNote(note: Row, query: string) {
   return !query || normalizeSearch([note.source_title, note.title, note.markdown].join(" ")).includes(query);
 }
 
-export function mostRecent(a: Row, b: Row) {
+function mostRecent(a: Row, b: Row) {
   return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
 }
 

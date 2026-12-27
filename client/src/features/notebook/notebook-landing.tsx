@@ -1,5 +1,5 @@
 import { GoogleHeader } from "../account/google-header";
-import { NotebookBrand } from "./notebook-app";
+import { NotebookAppCard, NotebookBrand, NotebookInstallBanner, type NotebookInstall } from "./notebook-app";
 import { normalizeSearch as normalize } from "../../../../shared/notebook-tags";
 import { matchesNote, notebookOrder } from "./note-search";
 import { excerpt } from "./note-excerpt";
@@ -39,6 +39,7 @@ const general: Row = {
 
 export function NotebookLanding(p: {
   app: boolean;
+  install: NotebookInstall;
   hidden: boolean;
   owner: string;
   theme: string;
@@ -120,7 +121,8 @@ export function NotebookLanding(p: {
   const lifetime = createMemo(() => Math.max(stats()?.lifetime_created || 0,
     ...owned().map(n => Number(n.lifetime_created) || 0)));
   createEffect(() => {
-    if (signed()) onCleanup(untrack(() => mountDrive(drive)));
+    p.install.setReady(false);
+    if (signed()) onCleanup(untrack(() => mountDrive(drive, p.install.setReady)));
   });
   onMount(() => {
     setTrigger(document.getElementById("notebook-filter-trigger") || undefined);
@@ -211,6 +213,7 @@ export function NotebookLanding(p: {
   return (
     <>
     <Show when={p.app}>
+      <Show when={!p.hidden}><NotebookInstallBanner install={p.install} /></Show>
       <header class="notebook-app-bar" hidden={p.hidden}>
         <NotebookBrand />
         <span id="notebook-filter-trigger" />
@@ -254,6 +257,7 @@ export function NotebookLanding(p: {
               disabled={!ready() || downloading()} onClick={download} />
           </div>
         </header>
+        <Show when={!p.app}><NotebookAppCard install={p.install} /></Show>
         <div ref={drive}>
           <div
             class="notebook-drive-panel small mb-3"

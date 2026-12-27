@@ -149,7 +149,7 @@ for (const version of [40, 50, 60]) test("upgrading reader database " + version 
       return await Promise.all([db.version, tx.objectStore("pages").indexNames.contains("contentPolicy"),
         count("pages", "/fixture/old-row"), count("notes"), count("reviews", "example"), count("notebookStarts", "guest"), count("pageEpoch", "pages")]);
     } finally { db.close(); }
-  })).toEqual([60, true, version >= 50 ? 1 : 0, 70, 1, 1, 1]);
+  })).toEqual([70, true, version >= 50 ? 1 : 0, 70, 1, 1, 1]);
   await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).map(db => db.name))).not.toContain("islamdb-study");
 });
 

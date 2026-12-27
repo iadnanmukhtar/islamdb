@@ -48,6 +48,32 @@ for (const width of [390,1440]) test("Notebook formatting guide at " + width, as
   await expect((await opened).getByRole("heading", {name:"Markdown guide", exact:true})).toBeVisible();
 });
 
+test("Notebook browser instructions work on a phone without JavaScript", async ({ browser, baseURL }) => {
+  const page = await browser.newPage({baseURL, javaScriptEnabled:false, viewport:{width:375,height:812}});
+  try {
+    await page.goto("/help/notebook#install-notebook");
+    const instructions = page.locator(".notebook-install");
+    await expect(instructions.locator("details[open] summary")).toHaveText("Google Chrome");
+    await expect(instructions.getByText(/Install page as app/)).toBeVisible();
+    for (const [name, steps] of [
+      ["Safari", /Add to Dock/],
+      ["Microsoft Edge", /Install this site as an app/],
+      ["Mozilla Firefox", /Add automatically/],
+    ] as const) {
+      const summary = instructions.getByText(name, {exact:true});
+      const action = instructions.getByText(steps);
+      await expect(action).toBeHidden();
+      await summary.click();
+      await expect(action).toBeVisible();
+      await summary.press("Enter");
+      await expect(action).toBeHidden();
+    }
+    expect(await instructions.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  } finally {
+    await page.close();
+  }
+});
+
 test("Notebook installation links open each reader's standalone editor and keep the guide open", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/help/notebook#install-notebook");

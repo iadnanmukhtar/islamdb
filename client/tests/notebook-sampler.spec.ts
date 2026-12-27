@@ -53,22 +53,23 @@ for (const width of [390,1440]) test("sampler formatting follows the source hier
     sizes.push(report.sizes);
     if (mode.includes("live")) {
       const assertRowAlignment = async () => {
-        await dialog.locator(".notebook-live-editor dt").first().scrollIntoViewIfNeeded();
+        // A resize can remount the virtualized rows outside the viewport.
+        await paper.evaluate(async el => {
+          for (let top = 0; top < el.scrollHeight; top += el.clientHeight / 2) {
+            el.scrollTop = top;
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+            if (el.querySelector('[data-note-line="100"]')) break;
+          }
+        });
+        await dialog.locator(".notebook-live-editor dt").first().evaluate(el =>
+          el.scrollIntoView({block:"nearest"}));
         await expect.poll(() => dialog.evaluate(root => {
           const rows = Array.from(root.querySelectorAll(".notebook-numbered-widget [data-note-row]"));
           return rows.map(row => Array.from(root.querySelectorAll("[data-note-line]")).find(label =>
             Math.abs(label.getBoundingClientRect().top - row.getBoundingClientRect().top) < 2)?.textContent);
         })).toEqual(["95","97","98","100","101","102"]);
       };
-      // Scroll back from the virtualized tail to the table and glossary.
-      await paper.evaluate(async el => {
-        for (let top = 0; top < el.scrollHeight; top += el.clientHeight / 2) {
-          el.scrollTop = top;
-          await new Promise(requestAnimationFrame);
-          await new Promise(requestAnimationFrame);
-          if (el.querySelector('[data-note-line="100"]')) break;
-        }
-      });
       await assertRowAlignment();
       await page.setViewportSize({width:width === 390 ? 1440 : 390,height:900});
       await assertRowAlignment();
