@@ -9,15 +9,25 @@ function cached(uid?: string): ReaderHistory {
   try {
     const storage = browserStorage("localStorage");
     if (uid) return readerHistory(JSON.parse(storage?.getItem("reader-history:" + uid) || "null"));
-    const searches = JSON.parse(storage?.getItem(guestKey) || "[]");
+    const raw = storage?.getItem(guestKey);
+    const searches = JSON.parse(raw || "[]");
     const page = Number(document.cookie.match(/(?:^|;\s*)quranMushafPage=(\d{1,3})(?:;|$)/)?.[1]);
-    return readerHistory({ searches, page });
+    const history = readerHistory({ searches, page });
+    const cleaned = JSON.stringify(history.searches);
+    if (raw && raw !== cleaned) {
+      try { storage?.setItem(guestKey, cleaned); } catch { /* Read-only storage. */ }
+    }
+    return history;
   } catch {
     return { searches: [] };
   }
 }
 
 export function historyFor(uid?: string, entry?: { search: string } | { page: number }) {
+  if (entry && "search" in entry) {
+    const search = recentSearches([entry.search])[0];
+    entry = search ? { search } : undefined;
+  }
   const sync = async () => {
     if (uid !== auth()?.uid) return { searches: [], page: undefined };
     let history = cached(uid);

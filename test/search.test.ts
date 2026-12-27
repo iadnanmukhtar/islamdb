@@ -118,3 +118,11 @@ test("Arabic phrases vary a single article or pronoun and preserve explicit synt
   for (const query of ['"حياة خيرا لي"', "حياة خيرا -لي", "حياة خيرا", "book حياة خيرا"])
     assert.deepEqual(arabicPhrases(normalize(query)), []);
 });
+
+test("copied RTL search links share the clean phrase and cache key", async () => {
+  const { searchParams } = await import("../server/features/search/routes.js");
+  const q = "وبارك عليكما وجمع بينكما في خير";
+  const marked = new URLSearchParams("q=%E2%80%8Fوبارك+عليكما+وجمع+بينكما+في+خير&b=hadith");
+  assert.deepEqual(searchParams(Object.fromEntries(marked)), { q, b: "hadith" });
+  assert.equal(searchParams({ q: '\u2067"وَبارك\u200f عليك"\u2069' }).q, '"وَبارك عليك"');
+});

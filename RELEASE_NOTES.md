@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Copied Arabic search links
+
+- Search results, suggestions and autocomplete ignore invisible bidirectional controls before matching and cache lookup. Verified the reported link with a leading right-to-left mark and its clean equivalent returned identical results starting with Bulugh 979a on the rebuilt local reader. Recent searches now clean links before storage and merge duplicate queries while retaining the newest filters. Existing guest history is repaired on read and account history is cleaned on read and persisted on the next history update. Verified storage, reopening the saved link and revisiting the marked URL in Chrome. All 30 history and search tests passed.
+
 ### Quran references in search results
 
 - Study results show one pill for the result type and retain the linked study title and author without the provider label. Quran, translation, Tafsir and study results pair the Surah short name with the verse number or range. Referenced verses wrap in the standard Hafs font with a numbered marker for each ayah. The search response cache version changed so earlier previews are refreshed. Verified bilingual references, all five study destinations, mobile and desktop wrapping, highlighted matches and multi-ayah markers in Chrome. Client and server type checks and nine search unit tests passed.

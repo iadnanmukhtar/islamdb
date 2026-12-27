@@ -1,3 +1,4 @@
+import { cleanSearchQuery } from "../../../../shared/search-query";
 import { historyFor } from "../account/reader-history";
 import { auth } from "../../shared/data";
 import { signedInUser } from "../account/google-sign-in";
@@ -22,10 +23,10 @@ export function RecentSearches(p: { current?: string; onSelect?: () => void }) {
     });
   });
   const recent = createMemo(() => {
-    const current = p.current && new URL(p.current, "https://localhost").searchParams.get("q")?.trim().toLowerCase();
+    const current = p.current && cleanSearchQuery(new URL(p.current, "https://localhost").searchParams.get("q") ?? "").toLowerCase();
     return entries().flatMap(entry => {
       const url = new URL(entry, location.origin);
-      if (current && url.searchParams.get("q")?.trim().toLowerCase() === current) return [];
+      if (current && url.searchParams.get("q")?.toLowerCase() === current) return [];
       return [url.pathname + "?" + visibleSearchParams(url.search)];
     });
   });
