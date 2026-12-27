@@ -1,3 +1,5 @@
+import { signedInUser } from "../features/account/google-sign-in";
+import { khattabAlias } from "../../../shared/quran-translation";
 import { historyFor } from "../features/account/reader-history";
 import { DictionaryPage } from "../features/quran/dictionary";
 import { NotFound } from "../shared/not-found";
@@ -13,7 +15,7 @@ import { ErrorBoundary, Switch, Match, onMount, createSignal, Show, createMemo, 
 import { HttpHeader, HttpStatusCode } from "@solidjs/start";
 import { getRequestEvent, isServer } from "solid-js/web";
 import { Meta } from "@solidjs/meta";
-import { notebookPath } from "../shared/below-content-ad";
+import { notebookPath } from "../shared/notebook-path";
 import { NotebookPage } from "../features/notebook/note-host";
 import Community from "../features/community/community";
 import Memorizer from "../features/memorization/memorizer";
@@ -115,6 +117,9 @@ export default function Page() {
         </Match>
         <Match when={/^\/quran\/?$/.test(path()) && new URLSearchParams(loc.search).has("q")}><SearchResults/></Match>
         <Match when={alias()}>{target => <Navigate href={target().path + loc.hash}/>}</Match>
+        <Match when={path().startsWith("/quran/") && path().split("/")[2] === khattabAlias && !signedInUser()}>
+          <NotFound guestTranslation />
+        </Match>
         <Match when={!new URLSearchParams(loc.search).has("q") && path().match(/^\/quran\/translations\/(?:quran:|passage:)?(\d+)[:/](\d+)\/?$/)}>
           {match => <QuranTranslations reference={match()[1] + ":" + match()[2]}/>}
         </Match>

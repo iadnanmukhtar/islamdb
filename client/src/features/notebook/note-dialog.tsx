@@ -1,3 +1,7 @@
+import { GoogleHeader } from "../account/google-header";
+import { NotebookBrand } from "./notebook-app";
+import { FilterSearch } from "../../shared/filter-search";
+import { normalizeSearch } from "../../../../shared/notebook-tags";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import type { FloatingMode } from "./note-host";
 import { HelpLink } from "../../shared/help-link";
@@ -26,7 +30,7 @@ import { NoteTagInput } from "./note-tag-input";
 import { LinkedNotes } from "./note-links";
 import { NoteRail, railLabels, type Rail } from "./note-rail";
 import { NumberedNoteBody } from "./note-lines";
-import type { NotebookSearch } from "./note-search";
+import { matchesNote, mostRecent, notebookOrder, type NotebookSearch } from "./note-search";
 import { EditorView } from "@codemirror/view";
 import { noteOutline } from "./note-outline";
 import { DialogHeading } from "../../shared/dialog-heading";
@@ -62,6 +66,7 @@ type Props = {
   theme: string;
   floating?: FloatingMode;
   float: (mode: FloatingMode) => void;
+  app: boolean;
   expanded: boolean;
   more: boolean;
   status: string;
@@ -210,7 +215,13 @@ export function NoteDialog(p: Props) {
   const drawers = () => mobile() && !mini();
   const showRails = () => p.expanded || drawers();
   const drawer = (side: Rail) => dialog.querySelector<HTMLDialogElement>(`.notebook-drawer[data-side="${side}"]`);
+  const [query, setQuery] = createSignal("");
+  const recent = createMemo(() => {
+    const term = normalizeSearch(query().trim());
+    return p.notes.filter(note => matchesNote(note, term)).sort(p.app ? notebookOrder : mostRecent);
+  });
   function selectRecent(note?: Row) {
+    setQuery("");
     drawer("recent")?.close();
     if (!note || note.source_key !== key()) p.open(note);
   }
@@ -308,6 +319,24 @@ export function NoteDialog(p: Props) {
             ).href
           : "",
       );
+  }
+  async function createPost() {
+    const destination = "/community/write?source=" + encodeURIComponent(key());
+    if (!p.app) {
+      if (await p.save()) location.assign(destination);
+      return;
+    }
+    // Open during the click so a slow save cannot trigger the popup blocker.
+    const writer = window.open("about:blank", "_blank");
+    if (!writer) throw Error("Allow pop-ups to open the Community editor.");
+    writer.opener = null;
+    try {
+      if (await p.save()) writer.location.replace(destination);
+      else writer.close();
+    } catch (error) {
+      writer.close();
+      throw error;
+    }
   }
   async function download() {
     const text = p.signed
@@ -469,7 +498,7 @@ export function NoteDialog(p: Props) {
     <dialog
       ref={dialog}
       class="ui-dialog notebook-note-dialog ux-system"
-      classList={{ "notebook-expanded": p.expanded, "notebook-mini": mini() }}
+      classList={{ "notebook-workspace": p.app, "notebook-expanded": p.expanded, "notebook-mini": mini() }}
       data-note-theme={p.theme}
       aria-label="Personal note"
       onFocusOut={(e) => {
@@ -479,7 +508,7 @@ export function NoteDialog(p: Props) {
       }}
       onCancel={(e) => {
         e.preventDefault();
-        p.expanded ? p.expand(false) : p.close();
+        p.expanded && !p.app ? p.expand(false) : p.close();
       }}
       onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
@@ -490,8 +519,10 @@ export function NoteDialog(p: Props) {
     >
       <DialogHeading
         onClose={p.close}
+        hideClose={p.app}
         customHeading={
           <>
+            <Show when={p.app && !mobile()}><NotebookBrand /></Show>
             <Show when={drawers()}><DrawerButton side="recent" /></Show>
             <h2 class="notebook-note-title">
               <Show when={p.note?.driveFileUrl} fallback={<Icon name="sticky" />}>
@@ -518,13 +549,13 @@ export function NoteDialog(p: Props) {
             <div class="notebook-note-tools">
               <Show when={mini() || mobile()} fallback={<><Metadata /><NoteActions /></>}>
                 <OverflowMenu label="More note actions">
-                  <Show when={!mini() && !p.floating}><MiniButton /></Show>
+                  <Show when={!p.app && !mini() && !p.floating}><MiniButton /></Show>
                   <Metadata />
                   <NoteActions />
                 </OverflowMenu>
               </Show>
             </div>
-            <div class="notebook-window-controls">
+            <Show when={p.app} fallback={<div class="notebook-window-controls">
               <IconButton label="Minimize note" icon="dash" disabled={!p.note}
                 onClick={() => p.float("minimized")} />
               <Show when={!mobile() && !mini() && !p.floating}><MiniButton /></Show>
@@ -536,7 +567,7 @@ export function NoteDialog(p: Props) {
                 disabled={!p.note}
                 onClick={() => p.expand(!p.expanded)}
               />
-            </div>
+            </div>}><GoogleHeader notebook /></Show>
           </>
         }
       />
@@ -608,16 +639,7 @@ export function NoteDialog(p: Props) {
               Stop sharing
             </button>
           </Show>
-          <button
-            onClick={() =>
-              void run(async () => {
-                if (await p.save())
-                  location.assign(
-                    "/community/write?source=" + encodeURIComponent(key()),
-                  );
-              })
-            }
-          >
+          <button disabled={working()} onClick={() => void run(createPost)}>
             Create a Community post
           </button>
         </section>
@@ -625,16 +647,19 @@ export function NoteDialog(p: Props) {
       <div class="notebook-note-workspace">
         <Show when={showRails()}>
           <NoteRail side="recent" mobile={mobile()}>
-            <button class="ux-secondary-action" data-note-edit-control onClick={() => selectRecent()}>
-              <Icon name="plus" /> New note
-            </button>
-            <For
-              each={[...p.notes].sort((a, b) =>
-                String(b.updated_at || "").localeCompare(
-                  String(a.updated_at || ""),
-                ),
-              )}
-            >
+            <Show when={p.app}>
+              <FilterSearch icon="search" label="Search notes" value={query()} onChange={setQuery} />
+            </Show>
+            <div class="notebook-rail-actions">
+              <button class={p.app ? "ux-primary-action" : "ux-secondary-action"} data-note-edit-control onClick={() => selectRecent()}>
+                <Icon name="plus" /> New note
+              </button>
+              <Show when={p.app}>
+                <button class="ux-secondary-action" onClick={p.close}><Icon name="list" /> All notes</button>
+              </Show>
+            </div>
+            <Show when={query() && !recent().length}><p class="small" role="status">No matching notes.</p></Show>
+            <For each={recent()}>
               {(n) => (
                 <button
                   class="dropdown-item notebook-rail-item"
@@ -845,7 +870,7 @@ export function NoteDialog(p: Props) {
           <button onClick={p.keepBoth}>Keep both versions</button>
         </div>
       </Show>
-      <span class="notebook-save-status" role="status">{p.status}</span>
+      <span class="notebook-save-status" role="status">{p.note && p.status}</span>
       <footer class="notebook-note-footer">
         <IconButton
           label={tags() ? "Hide tags" : "Show tags"}
@@ -908,7 +933,7 @@ export function NoteDialog(p: Props) {
             label="My Notebook"
             onClick={() => {
               p.close();
-              if (location.pathname !== "/notebook") location.assign("/notebook");
+              if (!p.app && location.pathname !== "/notebook") location.assign("/notebook");
             }}
           />
           <Show when={noteTags().length && !locked()}><IconButton label="Rename tag" icon="pencil" onClick={() => setRenameFrom(noteTags()[0])} /></Show>

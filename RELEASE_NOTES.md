@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Standalone Notebook
+
+- Install Notebook from either reader to write in its own window without the site navigation. Search Recent notes, start a note, browse All notes by tag or jump to headings. The app resumes the last saved note for the current account or device even with extra launch parameters. Direct note links take priority and missing notes show one error. Reading links and the Community editor open separately. Wiki links stay in Notebook.
+- The Help index and [My Notebook guide](/help/notebook#install-notebook) introduce the app with links for both readers and Chrome instructions for computers, Android, iPhone and iPad. The guide distinguishes the app from the site’s mini editor and explains phone controls, device drafts, Drive sync, sharing and exports.
+- After an online visit, the app can edit notes stored on that reader’s site while offline. Signed-out drafts stay separate from account notes. Verified Chrome installation and standalone launch in a temporary profile, offline editing and relaunch on both readers, and offline Markdown export. Inspected desktop and phone layouts and checked guide navigation, launch links and the guide without JavaScript. All 35 focused Chrome tests, the local production build and the client type check passed. Account and Community tests used simulated data.
+
+### Quran citations in Sharḥ translations
+
+- Corrected 357 Quran links in 192 English explanations across 18 works. The links now open the cited ayah or range, including 12 ranges that previously opened only the first ayah. English Sharḥ edits, translations and revisions for hadiths and headings now convert legacy links when the label and destination agree. Study section links without a verse label and links to specific Tafsir or translation editions stay intact.
+- Verified all 219 referenced ayat against the production Quran, compared all 192 updated rows and search documents, and checked links on 23 live pages. Followed 7:170, 75:3–4 and 9:95–96 in Chrome. The server type check and 13 citation, editing and cache tests passed.
+
+### Recovery for older reader links and missing covers
+
+- Slash links such as `/11/2` and `/tafseer/11/2` open Quran Study section 2 of Surah 11 (ayahs 15–24). If a section is missing, the error page can suggest an ayah. Missing subsections offer their verified parent section. Archived error links retain the requested edition and heading numbers. Explicit references such as `/11:2` open the ayah. Encoded passage links, old Quran error links and copied references with trailing spaces also recover.
+- Guests opening Khattab links get the standard 404 page with a link to the same passage in Sahih International, the default translation. If a reference is invalid, the link offers the verified parent section or the default translation’s contents. The passage opens only when selected. A verified session restores Khattab at the original URL.
+- Old Misc and Similar Hadiths links open verified collection entries and reports. Moved commentary links follow the current source when the commentary exists there. New Misc source links stay in the public collection. Old tags open search, activity pages open Community and retired feeds open the Atom feed. Public commentary covers, legacy EPUB downloads and imported images used in published posts resolve again.
+- Replayed seven days of production 404s against local routing and the current catalog. Verified 4,620 hadith and commentary requests against sitemap destinations and generated all 28 requested commentary covers. All six current sitemap paths that logged a 404 returned 200 on live retest. Rebuilt the reader and verified the revised routes with the client type check, seven unit tests and seven Chrome tests. Replayed 124 archived section error requests and checked missing subsections against the current outline. Checked guest 404s at desktop and phone widths, followed the links for a verse, range, section and book, and verified simulated member access.
+
 ### Search filter visibility
 
 - With one primary category checked, the search dialog and results page show only its related sections. All primary checkboxes remain available. Clearing the category or checking a second one restores the full list, including previously selected books. Verified all eight categories and selection changes in Chrome, inspected desktop and mobile layouts, and passed 10 browser tests, the client type check and the local build.

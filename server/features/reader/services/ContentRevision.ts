@@ -3,6 +3,7 @@ import createError from "http-errors";
 import Utils from "./Utils.js";
 import Books from "../../library/services/Books.js";
 import Tafsir from "../../quran/services/Tafsir.js";
+import { normalizeSharhCitations } from "../../sharh/quranCitations.js";
 import { pool } from "../../../db.js";
 import type { RowDataPacket } from "mysql2";
 interface Options { model?: string; reasoning_effort?: string; userId?: string }
@@ -49,6 +50,8 @@ async function prepare(type: keyof typeof TYPES, value: unknown, options: Option
 		definition = { ...definition, fields: ["text", "text_en"] };
 	const result = await requestRevision(source, definition, options);
 	const revised = normalizedFields(definition.fields, result);
+	if (type === "hdith_sharh" || type === "hdith_toc_sharh")
+		revised.text_en = normalizeSharhCitations(revised.text_en);
 	const fields = source.commentary_type === "tafsir" ? revised : normalizeMarkdownFootnotes(definition, revised);
 	validateRevision(source, definition, fields);
 	return { source, fields, definition, id };

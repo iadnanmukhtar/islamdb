@@ -1,3 +1,4 @@
+import { notebookBase } from "./shared/notebook-path";
 import { migrateWarshScript } from "./shared/mushaf-url";
 import { readerHostRedirect, sitemapHostRedirect } from "./shared/site-brand";
 import { bookRedirectHref, isPublicPage, readerAlias } from "./shared/book-redirect";
@@ -27,6 +28,19 @@ export default createMiddleware({
     if (path.startsWith("/quran/api/")) return;
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!["GET", "HEAD"].includes(request.method)) return;
+    // Each reader origin keeps its own account, storage and install scope.
+    const notebook = notebookBase(path);
+    if (path === notebook + "/manifest.webmanifest") {
+      const app = notebook + "/app";
+      return new Response(request.method === "HEAD" ? null : JSON.stringify({
+        id: app, name: "Notebook", short_name: "Notebook",
+        start_url: app, scope: notebook, display: "standalone",
+        theme_color: "#24355e", background_color: "#fafafa",
+        icons: [192, 512].map(size => ({
+          src: `/static/img/pwa/notebook-${size}.png`, sizes: `${size}x${size}`, type: "image/png",
+        })),
+      }), {headers: {"Content-Type": "application/manifest+json"}});
+    }
     const alias = readerAlias(path, url.search);
     if (alias) return pageRedirect(new URL(alias.path, url), alias.status);
     const api = apiOrigin();

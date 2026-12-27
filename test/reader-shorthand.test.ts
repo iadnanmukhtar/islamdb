@@ -19,10 +19,10 @@ test("leave invalid references, headings, canonical paths and unrelated URLs alo
     assert.equal(readerAlias(path, ""), undefined, path);
 });
 
-test("old tafseer links and bare slash addresses point at a validated ayah", () => {
-  assert.deepEqual(readerAlias("/tafseer/11/2", "?lang=ar"), {path: "/quran:11:2?lang=ar", status: 301});
-  assert.equal(readerAlias("/3/116/", "")?.path, "/quran:3:116");
-  assert.equal(readerAlias("/2/255-257", "")?.path, "/quran:2:255-257");
+test("old tafseer links and bare slash addresses preserve section semantics", () => {
+  assert.deepEqual(readerAlias("/tafseer/11/2", "?lang=ar"), {path: "/quran/11/2?lang=ar", status: 302});
+  assert.equal(readerAlias("/3/116/", "")?.path, "/quran/3/116");
+  assert.equal(readerAlias("/2/255-257", "")?.path, undefined);
   for (const path of ["/tafseer/1/8", "/1/8", "/2/3-1", "/3/116/7", "/quran/3/116", "/0001/1"])
     assert.equal(readerAlias(path, ""), undefined, path);
 });
@@ -36,4 +36,21 @@ test("retired activity pages, tags and copied chapter URLs keep their scope", ()
   assert.equal(readerAlias("/quran/tag/faith", "")?.path, "/quran?q=faith");
   for (const path of ["/blog/liked", "/tag/other/path", "/tag/%2F", "//tag/faith", "/highlights/edit"])
     assert.equal(readerAlias(path, ""), undefined, path);
+});
+
+test("only well-formed historical error links and encoded passages are recovered", () => {
+  assert.equal(readerAlias("/quran/error", "?status=404&ref=%2Fquran%2F10%2F21")?.path, "/quran/10/21");
+  assert.equal(readerAlias("/quran/error/404/quran/translations/4/92", "")?.path, "/quran/translations/quran:4:92");
+  assert.equal(readerAlias("/quran/en-khattab/quran%3A17%3A23-24", "")?.path, "/quran/en-khattab/quran:17:23-24");
+  for (const ref of ["//example.org", "/quran/1/8", "/quran/2/3/4", "/quran/2/3?next=other"])
+    assert.equal(readerAlias("/quran/error", "?status=404&ref=" + encodeURIComponent(ref)), undefined);
+});
+
+test("archived section errors retain edition and heading numbers, encoded verses retain ayah semantics", () => {
+  assert.deepEqual(readerAlias("/quran/error/410/quran/en-ghali/18/11", "?lang=ar"),
+    {path: "/quran/en-ghali/18/11?lang=ar", status: 302});
+  assert.equal(readerAlias("/quran/error/410/quran/49/2/4", "")?.path, "/quran/49/2/4");
+  assert.equal(readerAlias("/quran/error/410//invalid/49/2", ""), undefined);
+  assert.equal(readerAlias("/quran%3A11%3A2", "")?.path, "/quran:11:2");
+  assert.equal(readerAlias("/quran/en-khattab/passage%3A11%3A2", "")?.path, "/quran/en-khattab/quran:11:2");
 });

@@ -4,7 +4,6 @@ import { Portal } from "solid-js/web";
 export const adSensePublisher = "ca-pub-1199080602686133";
 
 export const AdsSuppressed = createContext<() => boolean>(() => false);
-export const notebookPath = /^\/(?:quran\/)?notebook\/?$/;
 
 export function BelowContentAd() {
   const suppressed = useContext(AdsSuppressed);

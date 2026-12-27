@@ -22,6 +22,7 @@ import { Router, type Response } from "express";
 import type { RowDataPacket } from "mysql2/promise";
 import { HttpError, integer, pool, required, rows } from "../../db.js";
 import { bookIntro, sharhJoin } from "../search/sources.js";
+import { normalizeSharhCitations } from "../sharh/quranCitations.js";
 
 const bilingual = (...fields: string[]) =>
   fields.flatMap((field) => [field + "_en", field]);
@@ -308,6 +309,12 @@ contentEditing.patch(route, async (req, res) => {
     quranHeading = kind === "heading" && Number(record.ownerId) === 0;
     if (record.commentaryType === "tafsir" && changes.some(c => c.field.startsWith("footnotes")))
       throw new HttpError(400, "Put tafsir footnote definitions in the passage text.");
+    if (kind === "sharh" || kind === "headingSharh") {
+      for (const change of changes) {
+        if (change.field === "text_en")
+          change.value = normalizeSharhCitations(change.value);
+      }
+    }
     if (kind === "ayah") {
       for (const change of changes) {
         if (["body", "body_ar_alt", "body_indopak", "body_warsh"].includes(change.field))

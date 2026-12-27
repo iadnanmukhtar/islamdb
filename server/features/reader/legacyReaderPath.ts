@@ -1,4 +1,5 @@
 import { restrictedTranslation } from "../../../shared/quran-translation.js";
+import { importedAttachmentPath } from "../community/articles.js";
 import { rows } from "../../db.js";
 import { canonicalVirtualReport } from "../hadith/virtualReport.js";
 import { exportableBook } from "../library/bookExportData.js";
@@ -37,7 +38,7 @@ export async function readerRedirect(path: string) {
     const alias = collections.get(misc[2]);
     if (alias) return virtualReportPath(alias, misc[3], misc[1]);
   }
-  const similar = /^\/reader\/hadith\/([a-z][\w-]*)\/similar\/(i?\d+(?:[.-]\d+)?[a-z]*)\/?$/.exec(path);
+  const similar = /^\/reader\/hadith\/([a-z][\w-]*)\/similar\/(i?\d[\da-z.-]{0,14})\/?$/.exec(path);
   if (similar) {
     const [, alias, number] = similar;
     const [entry] = await rows(`SELECT h.num FROM books b JOIN hadiths h ON h.bookId=b.id
@@ -53,13 +54,7 @@ export async function readerRedirect(path: string) {
   if (/^\/blog\/Attachments\/[^/]+\.(?:jpe?g|png|webp)$/i.test(path)) {
     let legacy: string;
     try { legacy = decodeURIComponent(path.slice("/blog/".length)); } catch { return ""; }
-    // Only expose an unambiguous imported asset still used in a published post.
-    const media = await rows(
-      "SELECT DISTINCT i.media_id FROM community_blog_media_imports i WHERE i.legacy_path=? AND EXISTS (" +
-      "SELECT 1 FROM community_posts p WHERE p.author_uid=i.user_uid AND p.status='published' AND " +
-      "(p.public_cover_url=CONCAT('/community/media/',i.media_id) OR LOCATE(CONCAT('/community/media/',i.media_id),p.public_markdown)>0)) LIMIT 2",
-      [legacy]);
-    if (media.length === 1) return "/api/v1/community/media/" + media[0].media_id;
+    return importedAttachmentPath(legacy);
   }
   return "";
 }

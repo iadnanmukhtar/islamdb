@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import { Show, type JSX } from "solid-js";
 import { Icon } from "./icon";
 
 export function DialogPageControls(p: {
@@ -31,14 +31,17 @@ export function DialogHeading(p: {
   disabled?: boolean;
   titleId?: string;
   bootstrap?: boolean;
+  hideClose?: boolean;
   autofocus?: boolean;
   onClose: () => void;
 }) {
   return (
     <header class={p.bootstrap ? "modal-header" : "ui-dialog-heading"}>
       {p.customHeading ?? <h2 id={p.titleId} class={p.bootstrap ? "modal-title" : undefined}>{p.children}</h2>}
-      <button type="button" class="btn-close" disabled={p.disabled} aria-label={p.closeLabel || "Close"} autofocus={p.autofocus}
-        onClick={p.onClose} />
+      <Show when={!p.hideClose}>
+        <button type="button" class="btn-close" disabled={p.disabled} aria-label={p.closeLabel || "Close"} autofocus={p.autofocus}
+          onClick={p.onClose} />
+      </Show>
     </header>
   );
 }

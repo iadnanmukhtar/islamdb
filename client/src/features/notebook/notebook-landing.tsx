@@ -1,3 +1,7 @@
+import { GoogleHeader } from "../account/google-header";
+import { NotebookBrand } from "./notebook-app";
+import { normalizeSearch as normalize } from "../../../../shared/notebook-tags";
+import { matchesNote, notebookOrder } from "./note-search";
 import { excerpt } from "./note-excerpt";
 import { HelpLink } from "../../shared/help-link";
 import { OverflowMenu } from "../../shared/overflow-menu";
@@ -32,10 +36,10 @@ const general: Row = {
   markdown: "",
   version: 0,
 };
-const normalize = (s: string) =>
-  s.normalize("NFKD").replace(/[\p{M}ـʿʾ]/gu, "").toLowerCase();
 
 export function NotebookLanding(p: {
+  app: boolean;
+  hidden: boolean;
   owner: string;
   theme: string;
   localNotes: Row[];
@@ -62,6 +66,7 @@ export function NotebookLanding(p: {
   const [revision, reload] = createSignal(0);
   const [online, setOnline] = createSignal(true);
   const signed = () => !!p.owner && p.owner !== "device";
+  const canWrite = () => p.app || signed();
   let drive!: HTMLDivElement,
     sentinel!: HTMLDivElement;
   const owned = createMemo(() => p.localNotes.filter(note => note.owner === p.owner));
@@ -75,18 +80,17 @@ export function NotebookLanding(p: {
   const filtered = createMemo(() => {
     const search = normalize(query().trim()), label = normalize(tag().trim().replace(/^#/, ""));
     return owned().filter(note =>
-      (!search || normalize([note.source_title, note.title, note.markdown].join(" ")).includes(search)) &&
+      matchesNote(note, search) &&
       (!label || cardTags(note).some((t: string) => normalize(t) === label))
-    ).sort((a, b) => Number(!!b.dirty) - Number(!!a.dirty) ||
-      String(b.updated_at || "").localeCompare(String(a.updated_at || "")) ||
-      a.source_key.localeCompare(b.source_key));
+    ).sort(notebookOrder);
   });
   const visible = createMemo(() => {
+    if (p.hidden) return [];
     const notes = filtered();
     return notes.length || query().trim() || tag().trim() || status() ? notes.slice(0, limit()) : [general];
   });
   function checkMore() {
-    if (sentinel?.isConnected && limit() < filtered().length &&
+    if (!p.hidden && sentinel?.isConnected && limit() < filtered().length &&
         sentinel.getBoundingClientRect().top < innerHeight + 300) setLimit(n => n + 12);
   }
   createEffect(() => { query(); tag(); setLimit(12); });
@@ -174,7 +178,7 @@ export function NotebookLanding(p: {
         clearLabel="Clear tag filter"
         value={tag()}
         onChange={setTag}
-        disabled={!signed()}
+        disabled={!canWrite()}
       />
       <ul class="notebook-tag-list">
         <For
@@ -188,7 +192,7 @@ export function NotebookLanding(p: {
             <li><button
               type="button"
               class="notebook-tag-option"
-              style={{"font-size": (0.875 + 0.45 * t.prominence) + "rem",
+              style={p.app ? undefined : {"font-size": (0.875 + 0.45 * t.prominence) + "rem",
                 "font-weight": Math.round(400 + 350 * t.prominence)}}
               title={t.count + (t.count === 1 ? " note" : " notes")}
               aria-current={tag() === t.tag ? "true" : undefined}
@@ -196,6 +200,7 @@ export function NotebookLanding(p: {
               onClick={() => setTag(t.tag)}
             >
               <span class="notebook-tag-label" dir="auto">{t.tag}</span>
+              <Show when={p.app}><small aria-hidden="true">{t.count}</small></Show>
               <span class="visually-hidden">, {t.count} {t.count === 1 ? "note" : "notes"}</span>
             </button></li>
           )}
@@ -204,15 +209,24 @@ export function NotebookLanding(p: {
     </aside>
   );
   return (
+    <>
+    <Show when={p.app}>
+      <header class="notebook-app-bar" hidden={p.hidden}>
+        <NotebookBrand />
+        <span id="notebook-filter-trigger" />
+        <Show when={!p.hidden}><GoogleHeader notebook /></Show>
+      </header>
+    </Show>
     <main
+      hidden={p.hidden}
       class="container notebook-landing ux-system"
       data-note-theme={p.theme}
     >
-      <PageMetadata title="My notebook" description="Your private reading notes" robots="noindex,nofollow" />
+      <PageMetadata title={p.app ? "Notebook" : "My notebook"} description="Your private reading notes" robots="noindex,nofollow" />
       <section aria-label="Private notes">
         <header class="notebook-heading ux-page-heading d-flex align-items-center justify-content-between mb-3">
           <div>
-            <h1 class="ux-page-title mb-0">My notebook</h1>
+            <h1 class="ux-page-title mb-0">{p.app ? "All notes" : "My notebook"}</h1>
             <Show when={stats()}>
               {(s) => (
                 <p
@@ -232,7 +246,7 @@ export function NotebookLanding(p: {
             </Show>
           </div>
           <div class="notebook-tools">
-            <button type="button" class="ux-primary-action" onClick={() => signed() ? p.open() : setPrompt(true)}>
+            <button type="button" class="ux-primary-action" onClick={() => canWrite() ? p.open() : setPrompt(true)}>
               <Icon name="plus" /> New note
             </button>
             <HelpLink guide="notebook" class="ux-secondary-action" label="Notebook help" />
@@ -266,14 +280,14 @@ export function NotebookLanding(p: {
             </button>
           </div>
         </div>
-        <Show when={!signed()}>
+        <Show when={!canWrite()}>
           <p id="notebook-signin" class="text-muted mb-3">
             Sign in to save your notes.
           </p>
         </Show>
-        <p class="small text-muted mb-3">
+        <Show when={!p.app}><p class="small text-muted mb-3">
           Write a note here, or use the <Icon name="sticky" /> note icon beside a hadith, an ayah, or a passage of tafsir as you read.
-        </p>
+        </p></Show>
         <FilterSearch
           class="mb-3"
           label="Search notes"
@@ -281,7 +295,7 @@ export function NotebookLanding(p: {
           clearLabel="Clear note search"
           value={query()}
           onChange={setQuery}
-          disabled={!signed()}
+          disabled={!canWrite()}
         />
         <p class="notebook-list-status" role="status">
           {status() || (!visible().length ? "No matching notes." : "")}
@@ -299,8 +313,8 @@ export function NotebookLanding(p: {
                 <article class="notebook-tile">
                   <button
                     class="notebook-tile-open"
-                    disabled={!signed() && note() === general}
-                    aria-describedby={!signed() && note() === general ? "notebook-signin" : undefined}
+                    disabled={!canWrite() && note() === general}
+                    aria-describedby={!canWrite() && note() === general ? "notebook-signin" : undefined}
                     aria-label={"Open note: " + (note().title || note().source_title)}
                     onClick={() => p.open(note() === general ? { ...general } : note())}
                   >
@@ -388,5 +402,6 @@ export function NotebookLanding(p: {
         />
       </Show>
     </main>
+    </>
   );
 }

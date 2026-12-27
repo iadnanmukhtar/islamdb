@@ -31,7 +31,7 @@
         "static/img/bookbinding-grain.webp",
         "static/img/quran/mudhakkir.svg",
         "*.webmanifest",
-        "static/img/pwa/quran-*.png",
+        "static/img/pwa/{quran,notebook}-*.png",
         "static/img/*apple-touch-icon.png"
       ]
     }

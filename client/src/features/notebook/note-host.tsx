@@ -1,4 +1,5 @@
-import { AdsSuppressed, notebookPath } from "../../shared/below-content-ad";
+import { isNotebookApp, notebookPath } from "../../shared/notebook-path";
+import { AdsSuppressed } from "../../shared/below-content-ad";
 import { createContext, createEffect, createSignal, onCleanup, onMount, Show, useContext, type ParentProps } from "solid-js";
 import { auth, sessionKey, type Row } from "../../shared/data";
 import { browserStorage } from "../../shared/browser-storage";
@@ -69,6 +70,7 @@ export function NoteHost(props: ParentProps) {
     if (windows() && windows()?.owner !== account()) persist();
   }
   onMount(() => {
+    if (isNotebookApp(location.pathname)) return;
     const saved = readWindows();
     if (saved?.mini && location.search && notebookPath.test(location.pathname)) saved.mini = undefined;
     persist(saved);

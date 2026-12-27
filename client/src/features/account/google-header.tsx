@@ -41,10 +41,12 @@ function GoogleOneTap() {
   return null;
 }
 
-export function GoogleHeader() {
+export function GoogleHeader(p: { notebook?: boolean }) {
   const location = useLocation();
   const [guest, setGuest] = createSignal(false);
   onMount(() => {
+    // The standalone notebook owns its session check and offers explicit sign-in.
+    if (p.notebook) return;
     void currentUser().then(user => setGuest(!user)).catch(error => {
       if (error?.status === 401) setGuest(true);
     });

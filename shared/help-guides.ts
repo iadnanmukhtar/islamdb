@@ -5,7 +5,7 @@ export const helpGuides = {
   },
   notebook: {
     path: "/help/notebook", title: "My Notebook guide",
-    description: "Create and organize notes, link passages, attach files, and share or download your writing.",
+    description: "Write and organize notes as you read, or install Notebook to write in its own window.",
   },
   community: {
     path: "/help/community", title: "Community guide",

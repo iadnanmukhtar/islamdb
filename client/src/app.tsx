@@ -1,3 +1,4 @@
+import { isNotebookApp, notebookBase, notebookPath } from "./shared/notebook-path";
 import { isFilteredCommunityWall } from "../../shared/community-access";
 import { auth } from "./shared/data";
 import { agentPolicy } from "./shared/agent-policy";
@@ -13,7 +14,7 @@ import { PageHeadProvider } from "./shared/page-head-provider";
 import { Link, Meta, Title } from "@solidjs/meta";
 import { HttpHeader } from "@solidjs/start";
 import { installFootnotePreview } from "./shared/footnote-preview";
-import { Suspense, createEffect, onCleanup, onMount } from "solid-js";
+import { type ParentProps, Show, Suspense, createEffect, onCleanup, onMount } from "solid-js";
 import "./shared/icons.css";
 import "./shared/base.css";
 import "./shared/interface.css";
@@ -59,6 +60,9 @@ import { Shell, Footer } from "./shell/unlocked-shell";
 function SiteHead() {
   const location = useLocation();
   const brand = () => siteBrand(location.pathname);
+  const app = () => isNotebookApp(location.pathname);
+  const manifest = () => notebookPath.test(location.pathname)
+    ? notebookBase(location.pathname) + "/manifest.webmanifest" : brand().manifest;
   useBeforeLeave(event => {
     if (event.defaultPrevented || typeof event.to !== "string") return;
     const url = new URL(event.to, window.location.href);
@@ -76,12 +80,25 @@ function SiteHead() {
   });
   useGoogleAnalytics();
   return <>
-    <Title>{brand().websiteName}</Title>
-    <Link rel="icon" type="image/svg+xml" href={brand().logo} />
-    <Link rel="apple-touch-icon" href={brand().touchIcon} />
-    <Link rel="manifest" href={brand().manifest} />
+    <Title>{app() ? "Notebook" : brand().websiteName}</Title>
+    <Link rel="icon" type="image/svg+xml" href={app() ? "/static/img/notebook.svg" : brand().logo} />
+    <Link rel="apple-touch-icon" href={app() ? "/static/img/pwa/notebook-192.png" : brand().touchIcon} />
+    <Link rel="manifest" href={manifest()} />
     <Meta name="ai-agent-instructions" content={agentPolicy} />
-    <Meta name="application-name" content={brand().name} />
+    <Meta name="application-name" content={app() ? "Notebook" : brand().name} />
+  </>;
+}
+
+function ReaderFrame(p: ParentProps) {
+  const loc = useLocation();
+  const app = () => isNotebookApp(loc.pathname);
+  return <>
+    <Show when={!app()}><Shell /><PageFlush /><AdminSaveNotices /></Show>
+    <div class="page-body" classList={{"notebook-app": app()}}>
+      <Suspense fallback={<PagePending />}>{p.children}</Suspense>
+      <Show when={!app()}><div id="below-content-ad" /></Show>
+    </div>
+    <Show when={!app()}><Footer /></Show>
   </>;
 }
 
@@ -99,15 +116,7 @@ export default function App() {
           <HttpHeader name="Cache-Control" value="private, no-store" />
           <SiteHead />
           <ReadingCatalogProvider><BookPaginationProvider><QuranAudioProvider><NoteHost>
-            <Shell />
-            <PageFlush /><AdminSaveNotices />
-            <div class="page-body">
-              <Suspense fallback={<PagePending />}>
-                {p.children}
-              </Suspense>
-              <div id="below-content-ad" />
-            </div>
-            <Footer />
+            <ReaderFrame>{p.children}</ReaderFrame>
           </NoteHost></QuranAudioProvider></BookPaginationProvider></ReadingCatalogProvider>
         </PageHeadProvider>
       )}

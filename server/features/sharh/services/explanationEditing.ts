@@ -16,6 +16,7 @@ import {
 import HadithHeadingSharh from "./HadithHeadingSharh.js";
 import Sharh from "./Sharh.js";
 import SharhBooks from "./SharhBooks.js";
+import { normalizeSharhCitations } from "../quranCitations.js";
 
 const sources = {
   hadith: {
@@ -162,6 +163,8 @@ async function updateEntry(
           "The translation service returned an empty explanation. Please try again.",
         );
     }
+    if (col === "text_en" && typeof edit.value === "string")
+      edit.value = normalizeSharhCitations(edit.value);
     await write(
       `UPDATE ${table} SET ${col}=${sqlPreserveWhitespace(edit.value)} WHERE id=${id}`,
     );

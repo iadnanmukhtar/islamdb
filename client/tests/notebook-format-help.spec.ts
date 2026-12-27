@@ -6,6 +6,12 @@ for (const width of [390,1440]) test("Notebook formatting guide at " + width, as
   await page.goto("/notebook");
   await expect(page.getByRole("link", {name:"Notebook help"})).toHaveAttribute("href", "/help/notebook");
   await page.goto("/help/notebook");
+  const install = page.locator("#install-notebook");
+  await expect(install).toBeInViewport();
+  await expect(install).toHaveText("Install the Notebook app");
+  const topic = width < 992 ? ".help-navigation .chapter-headings-current" : '.help-rail a[aria-current="location"]';
+  await expect(page.locator(topic)).toHaveText("Install the Notebook app");
+  expect(await page.locator("main.help-page").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.getByRole("heading", {name:"Start a note"})).toBeVisible();
   const shareIcon = page.locator("#share-a-read-only-note + p .bi-share");
   await expect(shareIcon).toHaveCount(1);
@@ -40,6 +46,22 @@ for (const width of [390,1440]) test("Notebook formatting guide at " + width, as
   const opened = page.waitForEvent("popup");
   await page.getByRole("link", {name:"Markdown help",exact:true}).click();
   await expect((await opened).getByRole("heading", {name:"Markdown guide", exact:true})).toBeVisible();
+});
+
+test("Notebook installation links open each reader's standalone editor and keep the guide open", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/help/notebook#install-notebook");
+  for (const [name, path] of [["Ḥadīth Unlocked", "/notebook"], ["Quran Unlocked", "/quran/notebook"]]) {
+    const link = page.getByRole("link", {name: "Open on " + name});
+    const opened = page.waitForEvent("popup");
+    await link.click();
+    const app = await opened;
+    await expect(app).toHaveURL(path + "/app");
+    await expect(app.locator('link[rel="manifest"]')).toHaveAttribute("href", path + "/manifest.webmanifest");
+    await expect(app.getByLabel("Live Markdown note")).toBeVisible();
+    await app.close();
+    await expect(page).toHaveURL(/\/help\/notebook#install-notebook$/);
+  }
 });
 
 test("a local note shows its video card before the footnotes", async ({ page }) => {

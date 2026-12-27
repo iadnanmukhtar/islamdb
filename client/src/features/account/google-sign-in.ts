@@ -1,3 +1,4 @@
+import { isNotebookApp } from "../../shared/notebook-path";
 import { readerEditMode } from "../../shared/browser-storage";
 import { batch, createEffect, createSignal, on } from "solid-js";
 import { auth, json, request, sessionKey, type Row } from "../../shared/data";
@@ -157,6 +158,7 @@ export async function signOut() {
   finally {
     clearSession();
     setAccountEditMode(false);
+    if (isNotebookApp(location.pathname)) return location.replace(location.pathname);
     location.replace(["/quran/review", "/mudhakkir"].includes(location.pathname) ? "/quran/review" : "/");
   }
 }

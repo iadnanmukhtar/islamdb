@@ -1,9 +1,12 @@
+import { parseRef } from "@hadithdb/quran-review-core";
+import { studyAddress } from "../features/quran/quran-study-data";
+import { defaultTranslationAlias, khattabAlias } from "../../../shared/quran-translation";
 import { Meta, Title } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
 import { HttpStatusCode } from "@solidjs/start";
 import { createResource, Show } from "solid-js";
 import { collections } from "../features/library/collections";
-import { load } from "./data";
+import { load, type Row } from "./data";
 import { Icon } from "./icon";
 import "./not-found.css";
 
@@ -13,6 +16,18 @@ function missing(kind: string, reference: string, book: Link & { name: string },
   const subject = kind.toLowerCase() + (reference ? " " + reference : "");
   return { title: kind + " not found", message: `We couldn’t find ${subject} in ${book.name}.`,
     primary: book, secondary };
+}
+
+// A removed subsection can still have a readable parent. Never infer an
+// ayah from either heading number or link back to the missing subsection.
+async function studySection(surah: number, section: number, child?: number) {
+  if (!parseRef(surah, section)) return;
+  const outline = await load("/reader/quran/study-outline/" + surah).catch(() => undefined);
+  const headings = outline?.headings?.filter((h: Row) => Number(h.h2) === section);
+  if (!headings?.some((h: Row) => h.level === 2)) return;
+  const base = "/" + surah + "/" + section;
+  return child && headings.some((h: Row) => h.level === 3 && Number(h.h3) === child)
+    ? base + "/" + child : base;
 }
 
 async function recover(path: string): Promise<Recovery> {
@@ -63,6 +78,12 @@ async function recover(path: string): Promise<Recovery> {
       const entry = await load("/pages" + href + "?limit=1").catch(() => undefined);
       if (entry?.items?.some((row: {num?: string}) => row.num === verse[2] + ":" + verse[3]))
         return page({ label: "Open Quran " + verse[2] + ":" + verse[3] + (work ? " in " + work.name : ""), href }, "Did you mean this ayah?", work || quran);
+    }
+    const study = studyAddress(path);
+    if (study?.child && study.section && (!study.work || work)) {
+      const parent = await studySection(study.surah, study.section);
+      if (parent) return page({ label: "Open section " + study.surah + "." + study.section,
+        href: (work ? work.href : "/quran") + parent }, "This passage could not be found at the requested address.", work || quran);
     }
     const surah = /(?:^\/(?:quran|passage):|\/(?:quran|passage):|^\/quran\/(?:tafsir\/)?(?:[a-z][\w-]*\/)?)(\d+)(?:[:/]|$)/.exec(path)?.[1];
     if (surah && +surah > 0 && +surah <= 114) {
@@ -116,9 +137,29 @@ async function knownBook(path: string): Promise<(Link & { name: string }) | unde
   }
 }
 
-export function NotFound(p: { status?: number }) {
+async function guestTranslation(path: string): Promise<Recovery> {
+  const suffix = path.slice(("/quran/" + khattabAlias).length);
+  const address = studyAddress(path);
+  const verse = address?.start && address.end && address.end >= address.start &&
+    parseRef(address.surah, address.start) && parseRef(address.surah, address.end)
+    ? suffix.split(":").slice(1).join(":") : undefined;
+  const section = address?.section
+    ? await studySection(address.surah, address.section, address.child)
+    : /^\/[1-9]\d{0,2}$/.test(suffix) && parseRef(suffix.slice(1), 1) ? suffix : undefined;
+  const target = "/quran/" + defaultTranslationAlias + (verse ? suffix : section || "");
+  const subject = verse ? (verse.includes("-") ? "the same ayahs" : "the same ayah")
+    : section ? section === suffix ? "the same passage" : "the parent section" : "the Quran";
+  return {
+    ...page({ label: verse ? "Open Quran " + verse : section ? "Open this passage" : "Open the Quran", href: target },
+      "This translation is unavailable to guests. Open " + subject + " in Sahih International, the default translation.",
+      { label: "Browse translations", href: "/books?translation" }),
+    detail: "Sahih International",
+  };
+}
+
+export function NotFound(p: { status?: number; guestTranslation?: boolean }) {
   const loc = useLocation();
-  const [result] = createResource(() => loc.pathname, recover);
+  const [result] = createResource(() => loc.pathname, path => p.guestTranslation ? guestTranslation(path) : recover(path));
   return <main class="reader-not-found">
     <HttpStatusCode code={p.status || 404}/><Meta name="robots" content="noindex,follow"/>
     <Show when={result()}>{r => <>

@@ -1,5 +1,20 @@
+import { normalizeSearch } from "../../../../shared/notebook-tags";
 import type { Row } from "../../shared/data";
 import { splitNoteFrontmatter } from "./note-frontmatter";
+
+export function matchesNote(note: Row, query: string) {
+  return !query || normalizeSearch([note.source_title, note.title, note.markdown].join(" ")).includes(query);
+}
+
+export function mostRecent(a: Row, b: Row) {
+  return String(b.updated_at || "").localeCompare(String(a.updated_at || ""));
+}
+
+// Unsynced drafts may have no server timestamp yet.
+export function notebookOrder(a: Row, b: Row) {
+  return Number(!!b.dirty) - Number(!!a.dirty) || mostRecent(a, b) ||
+    a.source_key.localeCompare(b.source_key);
+}
 
 export type NoteChange = { note: Row; markdown: string };
 export type NotebookSearch = {

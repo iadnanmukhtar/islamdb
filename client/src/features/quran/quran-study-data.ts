@@ -40,8 +40,6 @@ export async function loadStudyWords(surah: number, first: number, last: number)
 
 export async function loadStudy(path: string, alias: string) {
   const address = studyAddress(path)!;
-  // Scoped navigation and dialogs must use the edition actually loaded.
-  if (address.work) address.work = alias;
   const { surah, work } = address;
   if (address.start != null && address.end! < address.start)
     throw Object.assign(Error("Invalid Quran range"), { status: 416 });

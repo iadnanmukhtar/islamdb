@@ -40,3 +40,18 @@ for (const kind of ["hadith", "heading"] as const) {
     assert.equal(writes[2], `DELETE FROM ${table} WHERE id=93`);
   });
 }
+
+test("Sharh revisions repair English citations before checking new link targets", async t => {
+  const { default: revision } = await import("../server/features/reader/services/ContentRevision.js");
+  const { default: axios } = await import("axios");
+  const text = "شرح";
+  const text_en = "[Baqarah 2:255](https://quran.islamunlocked.com/quran/2/255)";
+  t.mock.method(runtime, "query", async () => [{ id: 7, text }]);
+  t.mock.method(axios, "post", async () => ({
+    data: { choices: [{ message: { content: JSON.stringify({ text, text_en }) } }] },
+  }));
+  for (const kind of ["hdith_sharh", "hdith_toc_sharh"] as const) {
+    const { fields } = await revision.prepare(kind, 7, { model: "fixture" });
+    assert.deepEqual(fields, { text, text_en: "[Baqarah 2:255](https://quran.islamunlocked.com/quran:2:255)" });
+  }
+});

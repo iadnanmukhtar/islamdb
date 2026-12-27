@@ -1,3 +1,5 @@
+import { isNotebookApp } from "../../shared/notebook-path";
+import { lastNote, rememberNote, useNotebookLinks } from "./notebook-app";
 import { Portal } from "solid-js/web";
 import type { FloatingMode, NoteRequest } from "./note-host";
 import { samplerDefaults } from "./sampler-defaults";
@@ -41,7 +43,10 @@ export default function Notebook(
   },
 ) {
   const loc = useLocation();
+  const app = () => isNotebookApp(loc.pathname);
+  if (app()) useNotebookLinks();
   const filters = { query: "", tag: "" };
+  const [starting, setStarting] = createSignal(app());
   const [expanded, setExpanded] = createSignal(false);
 
   const [floating, setFloating] = createSignal<FloatingMode>();
@@ -95,7 +100,7 @@ export default function Notebook(
     ++routeGeneration;
     const syncing = syncPendingNote();
     leaveNoteRoute();
-    props.remember(owner(), current()?.source_key);
+    if (!app()) props.remember(owner(), current()?.source_key);
     setFloating(undefined);
     setEditing(false);
     setCurrent(undefined);
@@ -114,12 +119,14 @@ export default function Notebook(
     if (note) setCurrent(note);
     else blank();
     setEditing(true);
-    if (expanded()) expand(true);
+    if (app() && location.search) history.replaceState(history.state, "", loc.pathname);
+    else if (expanded()) expand(true);
   }
   async function openStored(selected?: Row, mode?: FloatingMode) {
     // Never publish a new window mode against the outgoing note while loading.
     const activate = (note?: Row) => batch(() => {
       open(note);
+      setStarting(false);
       setFloating(mode);
     });
     const request = ++routeGeneration;
@@ -189,6 +196,16 @@ export default function Notebook(
   const [remoteBacklinks, setRemoteBacklinks] = createSignal<Row[]>();
   const backlinkSource = createMemo(() => current()?.source_key);
   const title = createMemo(() => current()?.title || "");
+  // The live query confirms the first local write. An untouched blank draft
+  // should never displace the previous note on the next launch.
+  const savedAppNote = createMemo(() => {
+    const key = app() && backlinkSource();
+    return key && list().some(note => note.source_key === key) ? key : undefined;
+  });
+  createEffect(() => {
+    const key = savedAppNote();
+    if (key) rememberNote(owner(), key);
+  });
   function accountOwnsNotebook() {
     return !!owner() && owner() === auth()?.uid;
   }
@@ -484,7 +501,7 @@ export default function Notebook(
       blank("![[" + cite.replace(/^\//, "") + "]]");
       setEditing(true);
     }
-    if (!source && key && current()) {
+    if (!source && key && current() && !app()) {
       expand(true);
       returnUrl = loc.pathname;
     }
@@ -522,12 +539,22 @@ export default function Notebook(
       if (props.landing && auth() && navigator.onLine)
         await currentUser().catch(() => null);
       if (!auth()) await startDeviceNotebook();
-      setOwner(auth()?.uid || "device");
+      const uid = auth()?.uid || "device";
+      setOwner(uid);
+      const generation = routeGeneration;
       await refresh();
+      // A note link starts editing before its lookup. Other query parameters
+      // should not keep a normal app launch from restoring the last note.
+      if (app() && uid === owner() && generation === routeGeneration && !editing()) {
+        const previous = lastNote(uid, list());
+        // The initial snapshot is already local. Refresh the selected note in
+        // the background without waiting on Drive before showing the editor.
+        void openStored(previous).catch(e => { setStarting(false); setStatus(e.message); });
+      } else setStarting(false);
 
       if (accountOwnsNotebook() && navigator.onLine && list().some((note) => note.dirty))
         await flush();
-    })().catch((e) => setStatus(e.message));
+    })().catch(e => { setStarting(false); setStatus(e.message); });
   });
   createEffect(() => {
     const request = props.request;
@@ -556,7 +583,7 @@ export default function Notebook(
     if (isOpen && backlinkSource()) {
       const mode = floating();
       const key = backlinkSource();
-      untrack(() => props.remember(owner(), key, mode, current()));
+      if (!app()) untrack(() => props.remember(owner(), key, mode, current()));
     }
   });
   createEffect(() => {
@@ -619,8 +646,10 @@ export default function Notebook(
       const retained = mediaIds(fields.markdown);
       for (const id of mediaIds(previous.markdown)) if (!retained.has(id)) removed.add(id);
     }
+    const edited = app() && owner() === "device" ? new Date().toISOString() : undefined;
     const note: Row = {
       ...previous,
+      ...(edited && {created_at: previous.created_at || edited, updated_at: edited}),
       ...(removed.size && {removed_media: [...removed]}),
       ...("markdown" in fields && { html: undefined }),
       ...("attachments" in fields && {
@@ -749,6 +778,8 @@ export default function Notebook(
     <>
       <Show when={props.landing} keyed>{target => <Portal mount={target}>
         <NotebookLanding
+          app={app()}
+          hidden={app() && (starting() || editing())}
           filters={filters}
           owner={owner()}
           theme={theme()}
@@ -774,7 +805,8 @@ export default function Notebook(
           setTheme={setTheme}
           floating={floating()}
           float={float}
-          expanded={expanded()}
+          app={app()}
+          expanded={app() || expanded()}
           expand={expand}
           close={close}
           open={open}
