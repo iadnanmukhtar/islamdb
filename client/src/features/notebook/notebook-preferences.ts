@@ -1,4 +1,4 @@
-import { normalizeNotebookTheme } from "../../../../shared/notebook-theme";
+import { normalizeNotebookTheme } from "../../../../shared/notebook-theme.js";
 
 export function notebookPreferences(value?: Record<string, unknown> | null) {
   const size = value?.textSize;

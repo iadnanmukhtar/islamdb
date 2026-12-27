@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Deployment build
+
+- Fixed TypeScript error TS2835 when the server build compiles the Notebook preferences test. The preferences helper now imports the shared theme with the file extension Node requires. Reproduced the failure and verified the fix with a clean server build, the compiled preferences test and the reader type check.
+
 ### Notebook install suggestions
 
 - Dismissing either install suggestion hides both the My Notebook card and the app banner across existing and new tabs and windows for the current browser session on that reader. Both suggestions stay hidden across visits in the same browser profile when the browser identifies the matching installed Notebook, confirms installation or opens it standalone. Returning to an open note rechecks installation and hides the banner without reloading the note, even if the browser missed the installation event. A new browser install offer clears a stale installation marker. Verified with the production build and browser tests covering both reader manifests, session cookie expiry, blocked cookies, simulated installation signals and cross-tab updates.
