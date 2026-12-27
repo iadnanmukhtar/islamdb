@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Arabic phrase search
+
+- Arabic-only queries now use Meilisearch’s Arabic locale. Mixed-language queries retain automatic detection. Unquoted Arabic searches of 3–10 words prioritize the original phrase and try up to eight alternatives that change an article, attached particle or pronoun on one word. Verified both supplications and Quran 4:11, 4:12 and 5:106 against the live index with local code. Checked pagination, facet counts and locale selection, and ran the search and Meilisearch tests.
+
 ### Hadith book browsing
 
 Chapter cards keep the grade visible and omit attribution and chain classification. A single collapsed row groups the source and canonical breadcrumbs with “also in” links. Footnotes, notes and locations start collapsed and expand independently inline from one-line previews with blue chevrons aligned under the grade dots. Virtual notes use the same compact spacing without the sidebar indent. English and Arabic labels remain available to screen readers. Opening or closing either language updates both columns for that hadith. Individual hadith pages retain their full metadata. Verified with the client TypeScript check and Chrome on port 3006 at 1280px and 390px using Bukhari 1/1 and the individual Bukhari 1 page. Checked one-line previews, independent expansion and keyboard collapse in Tirmidhi 2, Abu Dawud 5090 and Riyad 0.01. On Riyad 1/1, confirmed that the virtual note and location chevrons line up with the grade dot in both languages at both widths, collapsed and expanded.

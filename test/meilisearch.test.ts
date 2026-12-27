@@ -244,10 +244,15 @@ test("Quran suggestions query only the scoped Meilisearch index", async t => {
     const req = new Request(input, init);
     assert.equal(new URL(req.url).hostname, "meili.test");
     const body = await req.json();
-    assert.equal(body.matchingStrategy, "all");
-    assert.equal(body.facets, undefined);
-    assert.equal(body.limit, 10);
-    assert.deepEqual(body.filter, ['((corpus = "intro" AND book = "quran") OR corpus = "quran")', 'book != "en-khattab"']);
+    assert.equal(body.federation.limit, 10);
+    assert.equal(body.federation.facetsByIndex, undefined);
+    assert.equal(body.queries[1].q, '"' + term + '"');
+    for (const query of body.queries) {
+      assert.equal(query.indexUid, previous.index);
+      assert.deepEqual(query.locales, ["ara"]);
+      assert.equal(query.matchingStrategy, "all");
+      assert.deepEqual(query.filter, ['((corpus = "intro" AND book = "quran") OR corpus = "quran")', 'book != "en-khattab"']);
+    }
     return Response.json({hits: [{
       id: "record_21", sourceId: "21", corpus: "quran", book: "quran",
       title: "At-Talaq", original: term, url: "/quran:65:1",
@@ -391,4 +396,22 @@ test("a citation in a commentary-only search stays a full text query", async t =
   assert.equal(hadith.reference, undefined);
   assert.equal(hadith.query, "bukhari 1");
   assert.deepEqual(hadith.filter, ['corpus = "sharh"']);
+});
+
+test("only Arabic-only text defaults to the Arabic search locale", async t => {
+  const { corpusSearch } = await import("../server/features/search/client.js");
+  const previous = settings.search.meilisearch;
+  settings.search.meilisearch = { ...previous, host: "http://meili.test", searchKey: "fixture" };
+  t.after(() => { settings.search.meilisearch = previous; });
+  const locales: unknown[] = [];
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = await new Request(input, init).json();
+    locales.push(body.locales);
+    return Response.json({ hits: [] });
+  });
+  const run = corpusSearch("test");
+  for (const query of ["حياة", '"بارك عليك"', "book حياة", "life", "", "١٢٣"])
+    await run(query, {});
+  await run("حياة", { locales: ["eng"] });
+  assert.deepEqual(locales, [["ara"], ["ara"], undefined, undefined, undefined, undefined, ["eng"]]);
 });

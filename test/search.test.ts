@@ -96,3 +96,25 @@ test("Quran indexing uses alternate Arabic only for search and retains the reade
     assert.equal(toDocument("record", { ...row, ...override }).normalized_text, "خاص\ntranslation\nnote\nجذر");
   }
 });
+
+test("Arabic phrases vary a single article or pronoun and preserve explicit syntax", async () => {
+  const { arabicPhrases } = await import("../server/features/search/arabicPhrases.js");
+  for (const [left, right] of [
+    ["وبارك عليك وجمع", "بارك عليك وجمع"],
+    ["للكتاب فضل عظيم", "الكتاب فضل عظيم"],
+    ["حياة خيرا لي وتوفني", "الحياة خيرا لي وتوفني"],
+    ["وبارك عليكما وجمع بينكما في خير", "وبارك عليك وجمع بينكما في خير"],
+  ]) {
+    for (const [query, expected] of [[left, right], [right, left]]) {
+      const phrases = arabicPhrases(normalize(query));
+      assert.equal(phrases[0], normalize(query));
+      assert.ok(phrases.includes(normalize(expected)));
+      assert.ok(phrases.length <= 9);
+      assert.equal(new Set(phrases).size, phrases.length);
+      for (const variant of phrases.slice(1))
+        assert.equal(variant.split(" ").filter((word, i) => word !== phrases[0].split(" ")[i]).length, 1);
+    }
+  }
+  for (const query of ['"حياة خيرا لي"', "حياة خيرا -لي", "حياة خيرا", "book حياة خيرا"])
+    assert.deepEqual(arabicPhrases(normalize(query)), []);
+});
