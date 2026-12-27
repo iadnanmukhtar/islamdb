@@ -20,7 +20,7 @@ searchRoutes.get("/search", async (req, res) => {
       limit: filters.limit ?? String(settings.search.itemsPerPage),
       offset: filters.offset ?? filters.o,
     });
-    const revision = searchModule.catalogResponseVersion + "-dictionary-" + await dictionaryVersion();
+    const revision = searchModule.catalogResponseVersion + "-ayahs-v2-dictionary-" + await dictionaryVersion();
     await sendCachedReader(res, ["search-results", filters, page], () => resultPage(req.query.q, filters, page), revision);
     return;
   }

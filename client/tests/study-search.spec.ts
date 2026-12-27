@@ -17,10 +17,14 @@ for (const [type, query] of [
     if (mobile) params.set("mode", "mushaf");
     await page.goto("/quran?" + params);
     const result = page.locator('[data-result-kind="ayah_study"]').first();
-    await expect(result.locator(".ux-pill")).toHaveText(["Ayah Study", type]);
-    await expect(result.locator(".search-result-source-preview")).toContainText("۝");
+    await expect(result.locator(".ux-pill")).toHaveText([type]);
+    await expect(result.locator("header a")).toHaveText(/^(?!Quran ).+ \d+:\d+/);
+    const preview = result.locator(".search-result-source-preview");
+    await expect(preview).toHaveCSS("font-family", /Hafs/);
+    await expect(preview.locator(".quran-ayah-end-marker").first()).toHaveText(/۝[٠-٩]+/);
     await expect(result.locator(".search-result-excerpt mark").first()).toBeVisible();
     const link = result.locator(".search-result-reference a").first();
+    await expect(link).not.toContainText(" · ");
     const target = new URL((await link.getAttribute("href"))!, page.url());
     const entry = target.searchParams.get("entry");
     expect(entry).toBeTruthy();
@@ -41,6 +45,7 @@ for (const [type, query] of [
 test("Tafsir expands Ayah Study and can be narrowed to Grammar", async ({ page }, info) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.goto("/quran?" + new URLSearchParams({ q: "لام الجحود", b: "tafsir" }));
+  await expect(page.locator("html[data-reader-starting]")).toHaveCount(0);
   const rail = page.locator(".search-results-filter-list");
   const group = rail.locator("details").filter({ hasText: "Ayah Study" }).last();
   await expect(group.getByText("Grammar", { exact: true })).toBeVisible();
@@ -49,7 +54,7 @@ test("Tafsir expands Ayah Study and can be narrowed to Grammar", async ({ page }
   await rail.screenshot({ path: info.outputPath("filters.png") });
   await group.getByText("Grammar", { exact: true }).click();
   await expect(page).toHaveURL(url => url.searchParams.getAll("b").join() === "study-grammar");
-  await expect(page.locator('[data-result-kind="ayah_study"]').first().locator(".ux-pill")).toHaveText(["Ayah Study", "Grammar"]);
+  await expect(page.locator('[data-result-kind="ayah_study"]').first().locator(".ux-pill")).toHaveText(["Grammar"]);
   await rail.locator('input[value="tafsir"]').first().check();
   await expect(page).toHaveURL(url => url.searchParams.getAll("b").join() === "tafsir");
 });

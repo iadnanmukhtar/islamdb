@@ -1,7 +1,7 @@
 import { corpusSearch } from "./client.js";
 import { canonicalIntroductionPath } from "../../../shared/book-path.js";
 import { dictionaryResults, interleaveWords, wordResult } from "./dictionaryResults.js";
-import { verseScriptBody, verseScriptEnding } from "../../../shared/verse-script.js";
+import { verseScriptBody } from "../../../shared/verse-script.js";
 import communityName from "../community/services/CommunityName.js";
 import quranMushaf from "../quran/services/QuranMushaf.js";
 import arabic from "../reader/services/Arabic.js";
@@ -39,26 +39,29 @@ const fields: Record<string, string> = {
   article: `${sources.article.fields},p.id sourceId,a.name author,a.custom_name customName,p.published_at publishedAt`,
 };
 
-// Only expand a source excerpt when the displayed commentary also contains the match.
-function sourcePreview(
-  text: string,
-  lang: string,
+function normalizedWords(value: string) {
+  return normalize(value).match(/[\p{L}\p{N}]+/gu)?.join(" ") || "";
+}
+
+function containsPhrase(text: string, phrase: string) {
+  return (" " + normalizedWords(text) + " ").includes(" " + phrase + " ");
+}
+
+// Highlight the source only when the displayed commentary also contains the match.
+function quotedPhrase(
   query: string,
   fragments: { html: string }[],
 ) {
-  const words = (value: string) =>
-    normalize(value).match(/[\p{L}\p{N}]+/gu) || [];
-  const phrase = words(query).join(" ");
-  const quoted =
-    phrase &&
-    fragments.some((fragment) => {
-      const plain = fragment.html.replace(/<\/?mark>/g, "");
-      return (
-        fragment.html.includes("<mark>") &&
-        (" " + words(plain).join(" ") + " ").includes(" " + phrase + " ")
-      );
-    });
-  if (quoted) {
+  const phrase = normalizedWords(query);
+  const quoted = phrase && fragments.some(({ html }) =>
+    html.includes("<mark>") && containsPhrase(html.replace(/<\/?mark>/g, ""), phrase)
+  );
+  return quoted ? phrase : "";
+}
+
+function sourcePreview(text: string, lang: string, query: string, fragments: { html: string }[]) {
+  const phrase = quotedPhrase(query, fragments);
+  if (phrase) {
     const tokens = [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)];
     const terms = phrase.split(" ");
     const normalized = tokens.map((token) => normalize(token[0]));
@@ -217,8 +220,16 @@ async function hydrate(
           row.reference ||
           ref?.[0].slice(6) ||
           (hit.corpus === "sharh" ? hit.url.split("/").at(-1) : "");
+        const surahNumber = row.surah || ref?.[1];
+        const surah = surahNumber && surahsModule.find(surahNumber);
+        const quranReference = surah && {
+          en: surah.name_en + " " + reference,
+          ar: surah.name_ar + " " + arabic.toArabicDigits(String(reference)),
+        };
         let sourceReference;
-        if (row.sourceNumber || (hit.corpus === "tafsir" && ref)) {
+        if (hit.corpus === "tafsir" && quranReference) {
+          sourceReference = { ...quranReference, href: "/quran:" + reference };
+        } else if (row.sourceNumber || (hit.corpus === "tafsir" && ref)) {
           const number = String(row.sourceNumber || reference);
           const arabicNumber = arabic.toArabicDigits(number);
           sourceReference = {
@@ -258,21 +269,15 @@ async function hydrate(
           : [];
         const fragments = Object.entries({ en, ar: row.ar })
           .filter(([, text]) => text?.trim())
-          .map(([lang, text]) => ({
-            lang,
-            html: snippet(searchText(text), q, hit.corpus === "quran"),
-          }));
+          .map(([lang, text]) => {
+            const plain = searchText(text);
+            const body = hit.corpus === "quran" && lang === "ar" ? verseScriptBody(plain) : plain;
+            return { lang, html: snippet(body, q, hit.corpus === "quran") };
+          });
         const sourcePreviews = [];
-        if ((hit.corpus === "tafsir" || row.study) && ayahs.length) {
-          const passage = ayahs
-            .map(
-              (v) =>
-                v.text +
-                " " + verseScriptEnding(Number(v.ref.split(":")[1])),
-            )
-            .join(" ");
-          sourcePreviews.push(sourcePreview(passage, "ar", q, fragments));
-        }
+        const previewAyahs = hit.corpus === "tafsir" || row.study;
+        const phrase = previewAyahs && quotedPhrase(q, fragments);
+        const highlight = phrase && ayahs.some(v => containsPhrase(v.text, phrase));
         for (const [lang, body] of [
           ["ar", row.sourceAr],
           ["en", row.sourceEn],
@@ -308,7 +313,10 @@ async function hydrate(
               }
             : undefined,
           reference,
-          ayahs: hit.corpus === "translation" ? ayahs : [],
+          quranReference,
+          ayahs: previewAyahs
+            ? ayahs.map(v => ({ ref: v.ref, html: snippet(v.text, highlight ? q : "", true) }))
+            : hit.corpus === "translation" ? ayahs : [],
           sourcePreviews,
           titleEn: row.titleEn && snippet(searchText(row.titleEn), q, true),
           titleAr: row.titleAr && snippet(searchText(row.titleAr), q, true),

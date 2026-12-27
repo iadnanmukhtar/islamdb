@@ -23,7 +23,7 @@ import {
 } from "solid-js";
 import { json, type Row } from "../../shared/data";
 import { html } from "../../shared/text";
-import { verseScriptBody, verseScriptEnding } from "../../../../shared/verse-script";
+import { verseScriptEnding } from "../../../../shared/verse-script";
 import {
   LanguageColumns,
   type ColumnLanguage,
@@ -44,7 +44,6 @@ import {
 import "./search-results.css";
 
 const kinds: Record<string, string> = {
-  ayah_study: "Ayah Study",
   quran: "Quran · Ayah",
   translation: "Quran · Translation",
   tafsir: "Tafsir",
@@ -97,15 +96,29 @@ function SearchResult(p: {
     !p.only || lang === p.only || !bodies.some((f) => f.lang === p.only);
   const sourcePreview = () => {
     const previews: Row[] = (r.sourcePreviews || []).filter(isSearchLanguage);
-    if (p.only && !r.study) return previews.find(preview => preview.lang === p.only);
+    if (p.only) return previews.find(preview => preview.lang === p.only);
     return previews.find(preview => preview.matched) || previews[0];
   };
+  const ending = (ref: string) => (
+    <>{"\u00a0"}<span class="quran-ayah-end-marker" dir="rtl">{verseScriptEnding(Number(ref.split(":")[1]))}</span></>
+  );
+  const label = (lang: string) => {
+    if (r.study) return r.study.subtype;
+    const bookName = lang === "ar" ? r.bookAr || r.book : r.book;
+    if (r.sourceReference) return bookName;
+    const ref = r.quranReference?.[lang];
+    if (ref) return r.corpus === "quran" ? ref : bookName + " · " + ref;
+    const number = lang === "ar"
+      ? String(r.reference || "").replace(/\d/g, d => String.fromCharCode(1632 + Number(d)))
+      : r.reference;
+    return [bookName, number].filter(Boolean).join(" ");
+  };
   const ayahs = () => (
-    <div class="search-result-ayahs" lang="ar" dir="rtl">
+    <div class="search-result-ayahs" classList={{"search-result-source-preview": !!r.study || r.corpus === "tafsir"}} lang="ar" dir="rtl">
       <For each={r.ayahs}>
         {(v: Row) => (
           <>
-            {verseScriptBody(v.text)}{"\u00a0"}<span class="quran-ayah-end-marker" dir="rtl">{verseScriptEnding(Number(v.ref.split(":")[1]))}</span>{" "}
+            {v.html ? <span innerHTML={html(v.html)} /> : v.text}{ending(v.ref)}{" "}
           </>
         )}
       </For>
@@ -115,7 +128,10 @@ function SearchResult(p: {
   const body = (f: Row) => <>
     <Show when={f.ayahs}>{ayahs()}</Show>
     <Show when={f.html}>
-      <div class="search-result-excerpt" innerHTML={html(f.html)} />
+      <div class="search-result-excerpt">
+        <span innerHTML={html(f.html)} />
+        <Show when={r.corpus === "quran" && f.lang === "ar" && r.quranReference}>{ending(r.reference)}</Show>
+      </div>
     </Show>
     <Show when={r.context?.[f.lang === "ar" ? "ar" : "en"]}>
       <Show when={r.corpus === "hadith"} fallback={<a class="passage-context" href={readerHref(r.context.href)}>
@@ -144,10 +160,9 @@ function SearchResult(p: {
   return (
     <article class="search-result" classList={{"search-result-word": String(r.id).startsWith("dictionary:")}} data-result-kind={r.corpus}>
       <header class="search-result-header">
-        <span class="ux-pill">{kind}</span>
+        <span class="ux-pill">{r.study ? studyLabel(r.study.category) : kind}</span>
         <Show when={r.study}>
-          <span class="ux-pill">{studyLabel(r.study.category)}</span>
-          <a href={href}>Quran {r.reference}</a>
+          <a href={href}>{r.quranReference?.en || r.reference}</a>
         </Show>
         <Show when={!r.study && r.author}>
           <span dir="auto">{r.author}</span>
@@ -169,7 +184,7 @@ function SearchResult(p: {
           lang={preview().lang} dir={preview().lang === "ar" ? "rtl" : "ltr"}
           innerHTML={html(preview().html)} />
       }</Show>
-      <Show when={r.ayahs?.length && !parallelAyahs && p.only !== "en"}>
+      <Show when={r.ayahs?.length && !parallelAyahs && (p.only !== "en" || r.study)}>
         {ayahs()}
       </Show>
       <div class="ui-reading-columns search-result-columns" dir="ltr">
@@ -179,15 +194,7 @@ function SearchResult(p: {
               <Show when={!article && r.corpus !== "catalog"}>
                 <div class="search-result-reference">
                   <a href={href}>
-                    <Show when={r.study}><bdi>{r.study.subtype}</bdi> · </Show>
-                    <bdi>{f.lang === "ar" ? r.bookAr || r.book : r.book}</bdi>
-                    <Show when={!r.sourceReference && !r.study}>{" "}<bdi>
-                      {f.lang === "ar"
-                        ? String(r.reference || "").replace(/\d/g, (d) =>
-                            String.fromCharCode(1632 + Number(d)),
-                          )
-                        : r.reference}
-                    </bdi></Show>
+                    <bdi>{label(f.lang)}</bdi>
                   </a>
                   <Show when={r.study && r.author}><span class="text-secondary">{r.author}</span></Show>
                   <Show when={r.sourceReference}>{source =>
@@ -226,7 +233,7 @@ function SearchResult(p: {
       }</Show>
       <Show when={!fragments.length}>
         <a href={href}>
-          {r.book} {r.reference}
+          {label("en")}
         </a>
       </Show>
       <Show when={r.record}>
@@ -339,7 +346,7 @@ function ResultStream(p: {
               when={[
                 ...data().items,
                 ...pages().flatMap((page) => page.items),
-              ].some((row) => row.fragments.filter(isSearchLanguage).length > 1 || row.ayahs?.length)}
+              ].some((row) => row.fragments.filter(isSearchLanguage).length > 1 || (row.corpus === "translation" && row.ayahs?.length))}
             >
               <LanguageColumns
                 label="Search result languages"

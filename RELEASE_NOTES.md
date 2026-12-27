@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Quran references in search results
+
+- Study results show one pill for the result type and retain the linked study title and author without the provider label. Quran, translation, Tafsir and study results pair the Surah short name with the verse number or range. Referenced verses wrap in the standard Hafs font with a numbered marker for each ayah. The search response cache version changed so earlier previews are refreshed. Verified bilingual references, all five study destinations, mobile and desktop wrapping, highlighted matches and multi-ayah markers in Chrome. Client and server type checks and nine search unit tests passed.
+
 ### Arabic phrase search
 
 - Arabic-only queries now use Meilisearch’s Arabic locale. Mixed-language queries retain automatic detection. Unquoted Arabic searches of 3–10 words prioritize the original phrase and try up to eight alternatives that change an article, attached particle or pronoun on one word. Verified both supplications and Quran 4:11, 4:12 and 5:106 against the live index with local code. Checked pagination, facet counts and locale selection, and ran the search and Meilisearch tests.

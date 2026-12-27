@@ -9,6 +9,7 @@ test("search results preserve bilingual rows, reader actions and the active filt
 }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.goto("/?q=test&b=bukhari&limit=8");
+  await expect(page.locator("html[data-reader-starting]")).toHaveCount(0);
   const rail = page.getByRole("complementary", { name: "Search filters" });
   await expect(
     rail.getByRole("button", { name: "Search filters" }),
@@ -72,6 +73,7 @@ test("phone Quran results retain canonical order, edition links and inline verse
   await expect(ayahs).toContainText(/۝[٠-٩]+/);
   await expect(ayahs.locator("button, a, [tabindex], [role=menu], [aria-haspopup]")).toHaveCount(0);
   const link = rows.first().locator(".search-result-reference a").first();
+  await expect(link).toHaveText(/ · .+ \d+:\d+/);
   const href = await link.getAttribute("href");
   await link.click();
   await expect(page).toHaveURL(new URL(href!, page.url()).href);
@@ -89,6 +91,7 @@ test("empty searches keep edit and clear controls available", async ({
   page,
 }) => {
   await page.goto("/?q=xzxzqvnevermatching&b=blog");
+  await expect(page.locator("html[data-reader-starting]")).toHaveCount(0);
   await expect(page.getByText("No matching records.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit search" })).toBeVisible();
   await page.getByRole("button", { name: "Clear all", exact: true }).click();
@@ -125,7 +128,7 @@ test("an English-only excerpt spans both bilingual titles", async ({page}) => {
   expect((await excerpt.boundingBox())!.width).toBeCloseTo((await row.locator(".search-result-columns").boundingBox())!.width, 0);
 });
 
-test("commentary matches keep source previews compact unless the source phrase matches", async ({page}) => {
+test("Quran previews keep complete verses and hadith previews stay compact unless matched", async ({page}) => {
   for (const width of [1280,390]) {
     await page.setViewportSize({width,height:850});
     for (const [path,alias,q,reference,matched] of [
@@ -140,7 +143,11 @@ test("commentary matches keep source previews compact unless the source phrase m
       await expect(preview).toBeVisible();
       await expect(preview.locator("button, a")).toHaveCount(0);
       if (matched) await expect(preview.locator("mark").first()).toBeVisible();
-      else {
+      if (path === "/quran") {
+        await expect(preview).toHaveCSS("font-family", /Hafs/);
+        await expect(preview.locator(".quran-ayah-end-marker")).toHaveText(["۝١", "۝٢", "۝٣"]);
+        await expect(row.locator(".search-result-source-reference").first()).toContainText(/[^\s(]+ ٢٩:١-٣/);
+      } else if (!matched) {
         await expect(preview).toHaveCSS("text-overflow","ellipsis");
         expect(await preview.evaluate(el => el.clientHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))).toBe(true);
       }
@@ -168,7 +175,7 @@ test("a translated Sharh title cannot hide the only available commentary", async
 test("Sharh and Tafsir link separately to the commentary and its source", async ({page}) => {
   const cases = [
     ["/?b=tirmidhi-mubarakfuri&q=الأمثل+فالأمثل", "/sharh/tirmidhi-mubarakfuri/tirmidhi:2398", "/tirmidhi:2398", /ترمذي/u, "٢٣٩٨"],
-    ["/quran?tafsir=qurtubi&q=وهي+مكية+كلها+في+قول+الحسن", "/quran/tafsir/qurtubi/quran:29:1-3", "/quran:29:1-3", /القران/u, "٢٩:١-٣"],
+    ["/quran?tafsir=qurtubi&q=وهي+مكية+كلها+في+قول+الحسن", "/quran/tafsir/qurtubi/quran:29:1-3", "/quran:29:1-3", /العنكبوت/u, "٢٩:١-٣"],
   ] as const;
   for (const [url, commentary, source, book, number] of cases) {
     await page.goto(url);
@@ -186,12 +193,12 @@ test("Sharh and Tafsir link separately to the commentary and its source", async 
 
 test("Tantawi shows the quoted wording and Back restores the search position", async ({page}) => {
   const query = "فَإِنْ كَانَ فِي دِينِهِ صُلْبًا اشْتَدَّ بَلاَؤُهُ";
-  await page.goto("/?b=sharh&b=tafsir&limit=2&q=" + encodeURIComponent(query));
+  await page.goto("/?b=sharh&b=tafsir&limit=6&q=" + encodeURIComponent(query));
   const results = page.locator(".search-result");
   const tantawi = results.filter({has: page.locator('a[href="/quran/tafsir/wasit/quran:3:186"]')}).first();
   const excerpt = await tantawi.locator(".search-result-excerpt").innerText();
   expect(excerpt.replace(/\p{M}/gu, "")).toMatch(/كان دينه صلبا اشتد بلاؤه/);
-  for (const link of [tantawi.locator(".search-result-reference a").first(), results.nth(3).locator(".search-result-reference a").first()]) {
+  for (const link of [tantawi.locator(".search-result-reference a").first(), results.nth(7).locator(".search-result-reference a").first()]) {
     if (!(await link.count())) await page.getByRole("button", {name:"Load more results"}).click();
     await link.evaluate(el => el.scrollIntoView({block:"center", behavior:"instant"}));
     const top = await link.evaluate(el => el.getBoundingClientRect().top);
@@ -258,6 +265,7 @@ for (const [path, width] of [["/", 1280], ["/quran", 390]] as const) {
     });
     // Keep Quran edits on this route so the browser intercepts the retry request.
     await page.goto(path + "?q=mercy&limit=invalid" + (path === "/quran" ? "&mode=study" : ""));
+    await expect(page.locator("html[data-reader-starting]")).toHaveCount(0);
     const heading = page.getByRole("heading", {name: "Search is temporarily unavailable"});
     await expect(heading).toBeVisible();
     await page.getByRole("button", {name: "Edit search"}).click();
@@ -336,3 +344,10 @@ for (const [path, width] of [["/quran", 390], ["/", 320]] as const) {
     await pinned();
   });
 }
+
+test("Quran hits use bilingual surah references and one numbered ending", async ({ page }) => {
+  await page.goto("/quran?q=نستعين&b=quran");
+  const row = page.locator('[data-result-kind="quran"]').filter({has: page.locator('a[href="/quran:1:5"]')}).first();
+  await expect(row.locator(".search-result-reference a")).toHaveText(["al-Fātiḥah 1:5", /ف.*ت.*ح.*ة ١:٥/]);
+  await expect(row.locator(".quran-ayah-end-marker")).toHaveText(["۝٥"]);
+});
