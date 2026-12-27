@@ -15,9 +15,12 @@ export async function latestHomeArticles() {
   return { articles: await homeArticles.latest(), articlesUnavailable: false };
 }
 
-export function shelfBooks() {
+export function shelfBooks(coverAlias?: string) {
+  // Public Sharh pages have covers even though they are absent from the home shelves.
+  const extra = coverAlias ? " OR (type='sharh' AND alias=?)" : "";
   return rows(
-    "SELECT id,ordinal,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0 ORDER BY ordinal,id",
+    "SELECT id,ordinal,alias,type,size,lang,name,name_en,shortName_en,shortName,title,author,author_en,authorShortName,authorShortName_en,published_year,death,properties FROM books WHERE hidden=0" + extra + " ORDER BY ordinal,id",
+    coverAlias ? [coverAlias] : [],
   );
 }
 

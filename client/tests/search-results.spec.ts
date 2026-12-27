@@ -332,7 +332,9 @@ for (const [path, width] of [["/quran", 390], ["/", 320]] as const) {
     await page.screenshot({ path: info.outputPath("closed.png") });
     await toggle.click();
     await expect(panel).toBeVisible();
-    await expect(panel.locator("summary").first()).toContainText("Ayah Study");
+    await expect(panel.locator("summary:visible > span:first-child")).toHaveText([
+      "Ayah Study", "Tafsir Book Groups", "Tafsir Books",
+    ]);
     await page.evaluate(() => window.scrollBy(0, 350));
     await pinned();
     await page.screenshot({ path: info.outputPath("open.png") });

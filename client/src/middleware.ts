@@ -44,17 +44,18 @@ export default createMiddleware({
     const match = /^(\/quran)?\/sitemap(?:-([\w-]+))?\.(xml|txt)$/.exec(path);
     if (!match) {
       const destination = request.headers.get("sec-fetch-dest");
-      if (!isPublicPage(path.replace(/\/+$/, "")) &&
+      const attachment = path.startsWith("/blog/Attachments/");
+      if (attachment || (!isPublicPage(path.replace(/\/+$/, "")) &&
           (!destination || ["document", "iframe", "empty"].includes(destination)) &&
-          /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|$)/.test(path) &&
-          !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path)) {
+          /^\/(?:quran\/(?:tafsir\/)?|tafsir\/)?[a-z][a-z0-9_-]*(?:[:/]|\.epub$|$)/.test(path) &&
+          !/^\/(?:api|community|admin|blog|books|settings|help|notebook|bookmarks|_build|offline)(?:\/|$)/.test(path))) {
         const response = await fetch(api + "/api/v1/reader/book-redirect?path=" + encodeURIComponent(path), { headers: originHeaders }).catch(() => null);
         const resolution = response?.ok ? await response.json() : undefined;
         event.locals.bookRoute = { pathname: path, knownBook: resolution?.knownBook };
         const target = resolution?.path;
         if (target && target !== path && /^\/(?!\/)/.test(target)) {
           const canonical = new URL(bookRedirectHref(target, url.searchParams), url);
-          return pageRedirect(canonical);
+          return pageRedirect(canonical, attachment ? 302 : 301);
         }
       }
       const otherHost = readerHostRedirect(url);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Search filter visibility
+
+- With one primary category checked, the search dialog and results page show only its related sections. All primary checkboxes remain available. Clearing the category or checking a second one restores the full list, including previously selected books. Verified all eight categories and selection changes in Chrome, inspected desktop and mobile layouts, and passed 10 browser tests, the client type check and the local build.
+
 ### Copied Arabic search links
 
 - Search results, suggestions and autocomplete ignore invisible bidirectional controls before matching and cache lookup. Verified the reported link with a leading right-to-left mark and its clean equivalent returned identical results starting with Bulugh 979a on the rebuilt local reader. Recent searches now clean links before storage and merge duplicate queries while retaining the newest filters. Existing guest history is repaired on read and account history is cleaned on read and persisted on the next history update. Verified storage, reopening the saved link and revisiting the marked URL in Chrome. All 30 history and search tests passed.

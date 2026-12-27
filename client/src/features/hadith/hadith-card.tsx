@@ -170,7 +170,7 @@ export function HadithCard(p: {
           <Show when={sourceReference()}>
             <span class="hadith-virtual-reference">({collectionLabel()})</span>{" "}
           </Show>
-          <a href={sourceReference() ? "/" + sourceReference() : url()} title={p.chapter ? r()["title" + suffix] || body() || chain() : undefined}>
+          <a href={sourceReference() && r().sourceAlias !== "misc" ? "/" + sourceReference() : url()} title={p.chapter ? r()["title" + suffix] || body() || chain() : undefined}>
             {sourceReference()
               ? arabic ? (r().sourceShortName || r().sourceAlias) + ":" + arabicHadithNumber(String(r().num)) : sourceReference()
               : collectionLabel()}

@@ -87,9 +87,14 @@ export function SearchFilters(p: {
 }) {
   const active = (group: Section) => p.has("b", parentSource[group.title]) ||
     group.options.some(option => p.has(group.field, option.value));
-  const groups = () => p.activeFirst
-    ? [...p.sections].sort((a, b) => Number(active(b)) - Number(active(a)))
-    : p.sections;
+  const groups = () => {
+    const selected = broad.filter(source => p.has(source.field, source.value));
+    if (selected.length === 1)
+      return p.sections.filter(group => parentSource[group.title] === selected[0].value);
+    return p.activeFirst
+      ? [...p.sections].sort((a, b) => Number(active(b)) - Number(active(a)))
+      : p.sections;
+  };
   function checkbox(o: Option, field: string, section?: string) {
     return (
       <label class="command-search-book-option" title={o.label}>

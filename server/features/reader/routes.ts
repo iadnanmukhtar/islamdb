@@ -15,7 +15,8 @@ import { HttpError, pageOf, settings as appSettings } from "../../db.js";
 import { articles, importedArticleId } from "../community/articles.js";
 import { similarHadithCards } from "../hadith/hadith.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
-import { book, bookIdentity, canonicalBookPath, catalog } from "../library/books.js";
+import { book, bookIdentity, catalog } from "../library/books.js";
+import { readerRedirect } from "./legacyReaderPath.js";
 import { catalogResponseVersion } from "../search/catalogSuggestions.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
@@ -58,14 +59,14 @@ readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
   const requested = String(req.query.path || "");
-  const path = canonicalBookPath(requested);
+  const path = await readerRedirect(requested);
   const alias = requested.slice(1).split(/[:/]/, 1)[0].toLowerCase();
   res.json({ path, knownBook: !!path || runtime.booksByAlias.has(alias) });
 });
 readerRoutes.get("/pages{/*path}", async (req, res) => {
   const parts = req.params.path || [];
   await initialize();
-  const canonical = canonicalBookPath("/" + parts.join("/"));
+  const canonical = await readerRedirect("/" + parts.join("/"));
   if (canonical) return res.json({canonicalHref:canonical});
   const bookHeading =
     parts.length > 1 &&

@@ -418,30 +418,47 @@ test("Quran home legacy links allow all library filters", async ({page}) => {
   await expect(page).toHaveURL(/\/\?q=mercy$/);
 });
 
-test("parent sources expand their groups and preserve selected children", async ({ page }, info) => {
+test("one primary source shows only its groups and preserves selected children", async ({ page }, info) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Search the library", exact: true }).click();
   const dialog = page.locator(".command-search-dialog");
   await dialog.getByRole("button", { name: "Search filters" }).click();
   const groups = dialog.locator(".command-search-filter-group[open] summary > span:first-child");
+  const visibleGroups = dialog.locator(".command-search-filter-group:visible summary > span:first-child");
+  const sources = dialog.locator(".command-search-source-options input:visible");
   const source = (value: string) => dialog.locator('.command-search-source-options input[value="' + value + '"]');
+  await expect(visibleGroups).toHaveCount(8);
   for (const [value, titles] of Object.entries({
     hadith: ["Hadith Book Groups", "Hadith Books"],
     sharh: ["Sharh Books"],
     tafsir: ["Ayah Study", "Tafsir Book Groups", "Tafsir Books"],
     translations: ["Translations"],
     sirah: ["History Books"],
+    quran: [],
+    blog: [],
+    community: [],
   })) {
     await source(value).check();
+    await expect(sources).toHaveCount(8);
+    await expect(visibleGroups).toHaveText(titles);
     await expect(groups).toHaveText(titles);
     if (value === "hadith") await dialog.screenshot({ path: info.outputPath("hadith.png") });
-    await groups.first().click();
-    await expect(groups).toHaveText(titles.slice(1));
+    if (titles.length) {
+      await groups.first().click();
+      await expect(groups).toHaveText(titles.slice(1));
+    }
     await source(value).uncheck();
+    await expect(visibleGroups).toHaveCount(8);
     await expect(groups).toHaveCount(0);
   }
   await source("hadith").check();
   await dialog.getByRole("checkbox", { name: "Bukhari", exact: true }).check();
+  await expect(visibleGroups).toHaveText(["Hadith Book Groups", "Hadith Books"]);
+  await source("sirah").check();
+  await expect(visibleGroups).toHaveCount(8);
   await source("hadith").uncheck();
+  await expect(visibleGroups).toHaveText(["History Books"]);
+  await source("sirah").uncheck();
+  await expect(dialog.getByRole("checkbox", { name: "Bukhari", exact: true })).toBeChecked();
   await expect(groups).toHaveText(["Hadith Books"]);
 });

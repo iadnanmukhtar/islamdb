@@ -1,4 +1,4 @@
-import { onTranslationSession } from "../account/google-sign-in";
+import { onTranslationSession, signedInUser } from "../account/google-sign-in";
 import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { createStudyReading } from "./study-reading";
 import { StudyHero, translationFields } from "./study-hero";
@@ -751,9 +751,14 @@ export function QuranStudyPage() {
   });
   const catalog = "/pages/quran/translations?limit=100";
   const [books, {refetch: reloadBooks}] = createResource(() => load(catalog).catch(() => undefined));
+  // Documents render anonymously. Keep the requested URL so a verified
+  // session can restore the member edition after hydration.
+  const studyAlias = () => {
+    const alias = studyAddress(loc.pathname)?.work || preferred();
+    return alias === khattabAlias && !signedInUser() ? defaultTranslationAlias : alias;
+  };
   const [result, { refetch }] = createResource(
-    () =>
-      [loc.pathname, studyAddress(loc.pathname)?.work || preferred()] as const,
+    () => [loc.pathname, studyAlias()] as const,
     async ([path, alias]) => {
       try {
         return { page: await loadStudy(path, alias), alias };
@@ -765,17 +770,11 @@ export function QuranStudyPage() {
       }
     },
   );
-  onTranslationSession(() => {
-    void reloadBooks();
-    if (studyAddress(loc.pathname)?.work === khattabAlias) void refetch();
-  });
+  onTranslationSession(() => void reloadBooks());
   // Also fill the device cache on a direct server-rendered visit.
   onMount(() => {
     void load(catalog).catch(() => {});
-    void loadStudy(
-      loc.pathname,
-      studyAddress(loc.pathname)?.work || preferred(),
-    ).catch(() => {});
+    void loadStudy(loc.pathname, studyAlias()).catch(() => {});
   });
   return (
     <Show when={result()} keyed>

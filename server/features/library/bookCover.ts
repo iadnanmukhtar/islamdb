@@ -41,7 +41,7 @@ export async function renderCover(book: { type: string; name: string; authorShor
 }
 
 export async function bookCover(alias: string) {
-  const books = (await shelfBooks()).filter(b => !restrictedTranslation(b.alias));
+  const books = (await shelfBooks(alias)).filter(b => !restrictedTranslation(b.alias));
   const book = books.find(b => b.alias === alias);
   if (!book) throw new HttpError(404, "Book not found");
   const { shelves } = arrangeShelves(books, ["tafsir", "trans"].includes(book.type));
