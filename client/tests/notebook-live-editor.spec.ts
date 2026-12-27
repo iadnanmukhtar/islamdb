@@ -278,7 +278,7 @@ test("opening a saved note from the Notebook list survives a slow or failed deta
   }
   await expect(
     page.getByRole("dialog", { name: "Personal note" }),
-  ).toContainText("temporarily unavailable");
+  ).toContainText("This notebook request didn’t complete.");
   await expect(editor).toHaveText(note.markdown);
 });
 

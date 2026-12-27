@@ -2,9 +2,25 @@
 
 ## Unreleased
 
+### Notebook install suggestions
+
+- Dismissing either install suggestion hides both the My Notebook card and the app banner across existing and new tabs and windows for the current browser session on that reader. Both suggestions stay hidden across visits in the same browser profile when the browser identifies the matching installed Notebook, confirms installation or opens it standalone. Returning to an open note rechecks installation and hides the banner without reloading the note, even if the browser missed the installation event. A new browser install offer clears a stale installation marker. Verified with the production build and browser tests covering both reader manifests, session cookie expiry, blocked cookies, simulated installation signals and cross-tab updates.
+
+### Notebook settings
+
+- Open the gear in All notes or the app editor to preview six colors, text size and line numbers. Close to discard changes or save to share the appearance with the site. Preferences save to your account when signed in and on this device otherwise. Offline preferences are cached separately for each account. Switching accounts closes unsaved previews, and saving a panel preserves changes made elsewhere to untouched controls. Turn off Reopen last note to start in All notes. Direct note links still open the requested note. The panel also includes Restore defaults, Google Drive, Markdown file setup and Notebook help. Verified with a production build, client type checks, preference tests and desktop and phone browser checks covering account switches, cached startup and edits from another device.
+
 ### Home Screen sign-in
 
-- On iOS and iPadOS 17.2 or later, adding Hadith Unlocked, Quran Unlocked or Notebook to the Home Screen while signed in can carry the same session into the app. Each successful session check renews a secure, host-only recovery cookie for up to 400 days. The app retries after reconnecting, and signing out revokes the shared session. Previously installed apps may need one sign-in. Verified simulated cookie-only installs, relaunches, sign-out and revoked copies over local HTTPS in WebKit and Chrome. Chrome also covered offline startup, reconnection and sign-out during recovery. API tests checked same-origin access and current account permissions.
+- On iOS and iPadOS 17.2 or later, adding Hadith Unlocked, Quran Unlocked or Notebook to the Home Screen while signed in can carry that session into the app. Existing installations may need one sign-in. Successful checks renew a secure, host-only cookie for up to 400 days. Apps retry interrupted checks, use tab storage if persistent writes fail and check for sign-out when returning to the foreground. A later sign-in or sign-out takes priority over pending recovery. The Quran library stays in place while member translations load. Verified cookie transfer and revocation over local HTTPS with simulated accounts. Chrome and mobile WebKit tests covered relaunches, damaged storage, offline recovery, account changes, sign-out and scroll position during a delayed refresh. API checks covered same-origin access and current permissions.
+
+### Notebook Markdown files
+
+- Installed Notebook apps on both readers can open local `.md` files in supported desktop browsers. Choose **More notebook actions → Open .md files** or use **All notes** for optional default-app instructions and a file picker. Operating-system file launches bypass setup. Local edits stay separate from Notebook sync. **Save file** checks for outside changes before writing, and **Download copy** is available when the original cannot be updated. Verified Chrome manifest parsing, simulated launches, browser file writes, external edit protection, UTF-8 and line endings. OS defaults were left unchanged.
+
+### Notebook sync feedback
+
+- The site and app editors show when an edit is saved locally, when the next sync attempt is due and when sync succeeds. **Sync now** retries the open note without leaving edit mode. Offline edits show that sync resumes on reconnection. A single failed request no longer implies a server outage, and one note’s background failure no longer blocks or mislabels another note. Verified manual and automatic retries, reconnecting two offline drafts, simulated proxy and lock failures, and phone and desktop layouts in Chrome.
 
 ### Notebook workspace
 

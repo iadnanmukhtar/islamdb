@@ -3,6 +3,19 @@ import { auth, json, type Row } from "../../shared/data";
 import { chooseScript } from "./reader-settings";
 
 const key = "islamdb-reader-preferences";
+export const notebookCacheKey = (uid?: string) => uid ? key + ":notebook:" + uid : key;
+
+export function cachedNotebook(uid?: string) {
+  if (!uid) return devicePreferences().notebook;
+  try { return JSON.parse(localStorage.getItem(notebookCacheKey(uid)) || "null"); }
+  catch { return null; }
+}
+
+export function cacheNotebook(uid: string, values: unknown) {
+  try { localStorage.setItem(notebookCacheKey(uid), JSON.stringify(values ?? {})); }
+  catch { /* A successful account save still applies when storage is unavailable. */ }
+}
+
 export function devicePreferences(): Row {
   try {
     const prefs = JSON.parse(localStorage.getItem(key) || "{}") || {};
@@ -43,6 +56,11 @@ export async function savePreferences(group: string, fields: Row) {
   const saved = session
     ? (await json("/user-settings", "PUT", { settings: next })).settings
     : next;
+  if (session?.uid !== auth()?.uid) throw new Error("Account changed while saving settings.");
+  if (session && group === "notebook") {
+    cacheNotebook(session.uid, saved.notebook);
+    return saved;
+  }
   // Only reader preferences belong in device storage.
   const device = { ...devicePreferences(), [group]: saved[group] };
   apply(device);

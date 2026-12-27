@@ -1,5 +1,5 @@
 import { browserStorage, sessionKey } from "./shared/browser-storage";
-import { isInstalledApp, restoreInstalledSession } from "./features/account/installed-session";
+import { isInstalledApp, restoreInstalledSession, watchInstalledSession } from "./features/account/installed-session";
 import { resumeInstalledSession } from "./features/account/google-sign-in";
 import { watchArticleCase } from "./shared/article-prefix";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
@@ -36,7 +36,7 @@ function startReader() {
     ]);
   } catch { /* Some browsers disable storage. */ }
   window.addEventListener("storage", event => {
-    if (event.storageArea === localStorage && (event.key === sessionKey || event.key === null)) location.reload();
+    if (event.storageArea === browserStorage("localStorage") && (event.key === sessionKey || event.key === null)) location.reload();
   });
   // A frozen history entry can miss the storage event when another tab signs out.
   const savedSession = () => browserStorage("localStorage")?.getItem(sessionKey);
@@ -67,7 +67,7 @@ function startReader() {
 // Its capture browser and embedded copies only need the server-rendered reader.
 if (canStartReader()) {
   if (isInstalledApp()) {
-    window.addEventListener("online", resumeInstalledSession);
+    watchInstalledSession(resumeInstalledSession);
     void restoreInstalledSession().then(startReader);
   } else startReader();
 }

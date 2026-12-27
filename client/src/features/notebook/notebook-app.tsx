@@ -1,9 +1,9 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { browserStorage } from "../../shared/browser-storage";
 import { HelpLink } from "../../shared/help-link";
 import { IconButton } from "../../shared/icon-button";
-import { notebookBase } from "../../shared/notebook-path";
+import { isNotebookApp, notebookBase, notebookPath } from "../../shared/notebook-path";
 import { notebookOrder } from "./note-search";
 import type { Row } from "../../shared/data";
 import "./notebook-app.css";
@@ -32,35 +32,130 @@ interface InstallEvent extends Event {
   prompt(): Promise<{outcome: "accepted" | "dismissed"}>;
 }
 
-export function createNotebookInstall(app: boolean) {
-  const key = app ? "hadithdb:notebookBannerDismissed" : "hadithdb:notebookAppCardDismissed";
+type RelatedApp = {platform: string; id?: string; url?: string};
+type InstallNavigator = Navigator & {
+  standalone?: boolean;
+  getInstalledRelatedApps?: () => Promise<RelatedApp[]>;
+};
+
+export function createNotebookInstall() {
+  const route = useLocation();
   const [visible, setVisible] = createSignal(false);
   const [ready, setReady] = createSignal(false);
   const [prompt, setPrompt] = createSignal<InstallEvent>();
-  function dismiss() {
+  const dismissalKey = () => notebookBase(route.pathname) === "/notebook"
+    ? "notebook_install_dismissed" : "quran_notebook_install_dismissed";
+  let channel: BroadcastChannel | undefined;
+  let dismissed = false;
+  function hideSuggestion() {
+    dismissed = true;
     setVisible(false);
-    try { browserStorage("sessionStorage")?.setItem(key, "1"); }
-    catch { /* The prompt still closes when storage is unavailable. */ }
+    setPrompt(undefined);
   }
-  onMount(() => {
+  function dismiss() {
+    hideSuggestion();
+    // Without an expiry the browser owns the lifetime across tabs and windows.
+    try { document.cookie = dismissalKey() + "=1; Path=/; SameSite=Lax"; }
+    catch { /* The prompt still closes when cookies are unavailable. */ }
+    channel?.postMessage("dismiss");
+  }
+  // The note host can stay mounted when navigating between reader pages.
+  createEffect(() => {
+    const path = route.pathname;
+    setVisible(false);
+    setPrompt(undefined);
+    if (!notebookPath.test(path)) return;
+    const base = notebookBase(path);
+    const key = "notebook-installed:" + base;
+    const nav = navigator as InstallNavigator;
     const browser = matchMedia("(display-mode: browser)");
-    if (!browser.matches || (navigator as Navigator & {standalone?: boolean}).standalone) return;
-    try { if (browserStorage("sessionStorage")?.getItem(key) === "1") return; }
-    catch { /* Session storage is optional. */ }
-    setVisible(true);
+    const standalone = matchMedia("(display-mode: standalone)");
+    const store = browserStorage("localStorage");
+    let installed = false, revision = 0;
+    dismissed = false;
+    const cookie = dismissalKey() + "=1";
+    const checkDismissal = () => {
+      try { if (document.cookie.split(/;\s*/).includes(cookie)) hideSuggestion(); }
+      catch { /* Cookies may be blocked. */ }
+    };
+    try {
+      channel = new BroadcastChannel(dismissalKey());
+      channel.onmessage = event => { if (event.data === "dismiss") hideSuggestion(); };
+    } catch { /* Recheck the cookie on focus in browsers without channels. */ }
+    checkDismissal();
+    try { installed = store?.getItem(key) === "1"; }
+    catch { /* Detection still works without persistent storage. */ }
+    const display = () => setVisible(browser.matches && !nav.standalone && !installed && !dismissed);
+    function update(value: boolean) {
+      revision++;
+      installed = value;
+      if (value) setPrompt(undefined);
+      display();
+    }
+    function remember(value: boolean) {
+      update(value);
+      try {
+        if (value) store?.setItem(key,"1");
+        else store?.removeItem(key);
+      } catch { /* The current page still knows the install state. */ }
+    }
+    const confirmed = () => remember(true);
+    const mode = () => {
+      if (standalone.matches || nav.standalone) confirmed();
+      else display();
+    };
     const capture = (e: Event) => {
-      if (!app || !visible()) return;
+      // A fresh install offer also clears a stale marker after uninstall.
+      remember(false);
+      if (!isNotebookApp(path) || dismissed) return;
       e.preventDefault();
       setPrompt(e as InstallEvent);
     };
-    const hide = () => setVisible(false);
-    browser.addEventListener("change", hide);
+    const changed = (e: StorageEvent) => {
+      if (e.key !== key) return;
+      update(e.newValue === "1");
+    };
+    async function detect() {
+      if (standalone.matches || nav.standalone) return confirmed();
+      if (!nav.getInstalledRelatedApps) return display();
+      const current = ++revision;
+      try {
+        const apps = await nav.getInstalledRelatedApps();
+        if (current !== revision) return;
+        const matches = (value: string | undefined, suffix: string) =>
+          value === base + suffix || value === location.origin + base + suffix;
+        if (apps.some(item => item.platform === "webapp" &&
+          (matches(item.id,"/app") || matches(item.url,"/manifest.webmanifest")))) return confirmed();
+      } catch { /* Some browsers restrict detection. Keep any previous confirmation. */ }
+      if (current === revision) display();
+    }
+    // An installation elsewhere may not dispatch appinstalled in this window.
+    function resume() {
+      if (document.hidden) return;
+      checkDismissal();
+      if (!dismissed && !installed) void detect();
+    }
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
+    browser.addEventListener("change", mode);
+    standalone.addEventListener("change", mode);
+    window.addEventListener("storage", changed);
     window.addEventListener("beforeinstallprompt", capture);
-    window.addEventListener("appinstalled", dismiss);
+    window.addEventListener("appinstalled", confirmed);
+    void detect();
     onCleanup(() => {
-      browser.removeEventListener("change", hide);
+      revision++;
+      channel?.close();
+      channel = undefined;
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
+      browser.removeEventListener("change", mode);
+      standalone.removeEventListener("change", mode);
+      window.removeEventListener("storage", changed);
       window.removeEventListener("beforeinstallprompt", capture);
-      window.removeEventListener("appinstalled", dismiss);
+      window.removeEventListener("appinstalled", confirmed);
     });
   });
   async function install() {
@@ -70,7 +165,7 @@ export function createNotebookInstall(app: boolean) {
     try { if ((await event.prompt()).outcome === "accepted") dismiss(); }
     catch { /* Fall back to the installation guide. */ }
   }
-  return {show: () => ready() && visible(), setReady, prompt, install, dismiss};
+  return {show: () => ready() && visible(), ready, setReady, prompt, install, dismiss};
 }
 
 export type NotebookInstall = ReturnType<typeof createNotebookInstall>;

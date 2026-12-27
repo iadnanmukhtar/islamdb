@@ -26,6 +26,7 @@ export default function LiveMarkdownEditor(p: {
   notebook?: NotebookSearch;
   openWiki?: (title: string) => void;
   plainText?: boolean;
+  localFile?: boolean;
   numbered?: boolean;
   label?: string;
   id?: string;
@@ -271,7 +272,7 @@ export default function LiveMarkdownEditor(p: {
             return hint;
           } : "Write your note…"),
           p.plainText ? [] : liveMarkdown,
-          expandReference.of(expand),
+          p.localFile ? [] : expandReference.of(expand),
           p.plainText ? [] : pairEmphasis,
           p.search ? autocompletion({
             override: [
@@ -350,7 +351,7 @@ export default function LiveMarkdownEditor(p: {
             if (update.transactions.some(tr => tr.annotation(Transaction.remote))) return;
             const doc = update.state.doc;
             p.change(doc.sliceString(0, undefined, separator));
-            if (p.plainText || !update.transactions.some(tr => tr.isUserEvent("input.type") ||
+            if (p.localFile || p.plainText || !update.transactions.some(tr => tr.isUserEvent("input.type") ||
                 tr.isUserEvent("input.paste") || tr.annotation(Transaction.userEvent) === "input")) return;
             update.changes.iterChanges((_from, _to, start, _end, inserted) => {
               let newline = start;

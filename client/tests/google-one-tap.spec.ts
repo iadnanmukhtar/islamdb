@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+test.use({serviceWorkers: "block"});
+
 async function mockGoogle(page: Page) {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
   await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
@@ -69,13 +71,18 @@ test.describe("avatar touch target", () => {
   });
 });
 
-test("Google credentials establish a session and sign-out restores the guest header", async ({ page }) => {
+test("Google credentials establish a session and sign-out restores the guest header", async ({ page, browserName }) => {
   await mockGoogle(page);
   const user = { uid: "test-user", name: "Test Reader", photo: "/static/img/logo2.svg" };
   await page.route("**/api/v1/login/google", async route => {
     const { credential, g_csrf_token } = route.request().postDataJSON();
     expect(credential).toBe("test-credential");
-    expect(await route.request().headerValue("cookie")).toContain("g_csrf_token=" + g_csrf_token);
+    const header = await route.request().headerValue("cookie");
+    if (browserName === "webkit" && header === null) {
+      // WebKit may add cookies after Playwright intercepts the request.
+      const cookies = await page.context().cookies(route.request().url());
+      expect(cookies.find(cookie => cookie.name === "g_csrf_token")?.value).toBe(g_csrf_token);
+    } else expect(header).toContain("g_csrf_token=" + g_csrf_token);
     await route.fulfill({ json: { user, userId: user.uid, token: "hdb1.fixture" } });
   });
   await page.route("**/api/v1/login/persistent", async route => {
@@ -93,6 +100,17 @@ test("Google credentials establish a session and sign-out restores the guest hea
   await page.getByRole("button", {name: "Open menu"}).click();
   await page.locator("#offcanvas-topnav").getByRole("button", {name: "Sign in with Google"}).click();
   await expect(accountDialog).toBeVisible();
+  const shelf = page.locator(".library-shelf");
+  await expect(shelf).toBeVisible();
+  // Hold the member edition refresh open to catch a page-wide loading fallback.
+  let release!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/library/quran", async route => {
+    if (await route.request().headerValue("authorization")) await hold;
+    await route.continue();
+  });
+  const memberRequest = page.waitForRequest(async request =>
+    request.url().endsWith("/api/v1/library/quran") && !!(await request.headerValue("authorization")));
   const position = await page.evaluate(() => {
     document.documentElement.style.scrollBehavior = "auto";
     window.scrollTo(0, 220);
@@ -102,6 +120,14 @@ test("Google credentials establish a session and sign-out restores the guest hea
   const url = page.url();
   await accountDialog.getByRole("button", {name: "Continue with Google"}).click();
   await expect(accountDialog).toHaveCount(0);
+  const refresh = await memberRequest;
+  try {
+    await expect(shelf).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(position.y);
+  } finally {
+    release();
+  }
+  await (await refresh.response())?.finished();
   await expect(page).toHaveURL(url);
   expect(await page.evaluate(() => ({ y: window.scrollY, documentStart: performance.timeOrigin }))).toEqual(position);
   await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();
@@ -172,7 +198,7 @@ test("Mudhakkir landing presents the guide and opens progress after sign-in", as
   await page.goto("/mudhakkir");
   await expect(page).toHaveURL(/\/quran\/review$/);
   const landing = page.locator(".quran-memorization-welcome");
-  await expect(landing.getByRole("heading", { name: "How Quran memorization works" })).toBeVisible();
+  await expect(landing.getByRole("region", { name: "How Quran memorization works" })).toBeVisible();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
     const cards = landing.locator(".quran-memorization-welcome-feature");

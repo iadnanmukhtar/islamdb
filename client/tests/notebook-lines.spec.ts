@@ -209,11 +209,14 @@ test("notebook outages and server lock timeouts leave the draft ready to retry",
   const d = page.getByRole("dialog", {name:"Personal note"});
   await d.getByLabel("Title", {exact:true}).fill("Retained draft");
   const status = d.locator(".notebook-save-status");
-  await expect(status).toContainText("Saved on this device. The notebook server didn’t respond in time.");
-  for (const [cause, message] of [["proxy", "temporarily unavailable"], ["unreachable", "Couldn’t reach the notebook server"]]) {
+  await expect(status).toContainText("Saved on this device. Retrying sync in");
+  for (const cause of ["proxy", "unreachable"]) {
     failure = cause;
-    await d.getByLabel("Save note").click();
-    await expect(status).toContainText(message);
+    const request = page.waitForRequest(r => r.method() === "PUT" && r.url().endsWith("/study/notes"));
+    await d.getByRole("button",{name:"Sync now"}).click();
+    await request;
+    await expect(status).toContainText("Retrying sync in");
+    await expect(status).not.toContainText("unavailable");
     await expect(d.getByRole("button", {name:"Keep both versions"})).toHaveCount(0);
   }
   failure = "";
@@ -233,7 +236,7 @@ test("the notebook list explains a service outage and Retry reloads it", async (
     ? r.fulfill({json:{notes:[], keys:[]}})
     : r.fulfill({status:503, json:{error:"Service unavailable"}}));
   await page.goto("/notebook");
-  const message = page.getByText("The notebook server is temporarily unavailable. Try again in a moment.", {exact:true});
+  const message = page.getByText("This notebook request didn’t complete. Try again in a moment.", {exact:true});
   await expect(message).toBeVisible();
   available = true;
   await page.getByRole("button", {name:"Retry", exact:true}).click();

@@ -1,4 +1,5 @@
-import { GoogleHeader } from "../account/google-header";
+import { downloadFile } from "./markdown-files";
+import { NotebookAccount, type NotebookSettings } from "./notebook-settings";
 import { NotebookAppCard, NotebookBrand, NotebookInstallBanner, type NotebookInstall } from "./notebook-app";
 import { normalizeSearch as normalize } from "../../../../shared/notebook-tags";
 import { matchesNote, notebookOrder } from "./note-search";
@@ -39,11 +40,12 @@ const general: Row = {
 
 export function NotebookLanding(p: {
   app: boolean;
+  openFiles: () => void;
   install: NotebookInstall;
   wizard: DriveWizardController;
   hidden: boolean;
   owner: string;
-  theme: string;
+  settings: NotebookSettings;
   localNotes: Row[];
   filters: { query: string; tag: string };
   open: (note?: Row) => void;
@@ -153,12 +155,7 @@ export function NotebookLanding(p: {
     setDownloading(true);
     try {
       const response = await notebookResponse("/notebook/download");
-      const url = URL.createObjectURL(await response.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "My Notebook.zip";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile("My Notebook.zip", await response.blob());
     } catch (error) {
       setStatus((error as Error).message);
     } finally {
@@ -217,13 +214,13 @@ export function NotebookLanding(p: {
       <header class="notebook-app-bar" hidden={p.hidden}>
         <NotebookBrand />
         <span id="notebook-filter-trigger" />
-        <Show when={!p.hidden}><GoogleHeader notebook /></Show>
+        <Show when={!p.hidden}><NotebookAccount settings={p.settings} /></Show>
       </header>
     </Show>
     <main
       hidden={p.hidden}
       class="container notebook-landing ux-system"
-      data-note-theme={p.theme}
+      data-note-theme={p.settings.active().theme}
     >
       <PageMetadata title={p.app ? "Notebook" : "My notebook"} description="Your private reading notes" robots="noindex,nofollow" />
       <section aria-label="Private notes">
@@ -252,6 +249,11 @@ export function NotebookLanding(p: {
             <button type="button" class="ux-primary-action" onClick={() => canWrite() ? p.open() : setPrompt(true)}>
               <Icon name="plus" /> New note
             </button>
+            <Show when={p.app}>
+              <button class="ux-secondary-action" type="button" onClick={p.openFiles}>
+                <Icon name="markdown" /> Open .md files
+              </button>
+            </Show>
             <HelpLink guide="notebook" class="ux-secondary-action" label="Notebook help" />
             <IconButton class="ux-secondary-action" label="Download notebook as ZIP" icon="download"
               disabled={!ready() || downloading()} onClick={download} />

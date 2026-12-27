@@ -35,6 +35,13 @@ test("Notebook has its own install identity on both readers, while normal pages 
     expect(response.headers()["content-type"]).toContain("application/manifest+json");
     const manifest = await response.json();
     expect(manifest).toMatchObject({name:"Notebook", id:prefix + app, scope:base, start_url:prefix + app, display:"standalone"});
+    expect(manifest.related_applications).toEqual([{
+      platform:"webapp",url:base + "/manifest.webmanifest",id:new URL(prefix + app,response.url()).href,
+    }]);
+    expect(manifest.file_handlers).toEqual([{
+      action:prefix + app, name:"Markdown document",
+      accept:{"text/markdown":[".md"]}, launch_type:"multiple-clients",
+    }]);
     for (const icon of manifest.icons) {
       const image = await request.get(icon.src);
       expect(image.headers()["content-type"]).toContain("image/png");
@@ -87,10 +94,18 @@ for (const [base, width] of [["/notebook", 1200], ["/quran/notebook", 390]] as c
 
 const dismissAppCard = (page: Page) => button(page, "Dismiss Notebook app highlight for this session");
 
-test("dismissing the app highlight lasts for the tab session", async ({page, context}) => {
+test("one dismissal covers the card and banner across a browser session", async ({page, context}) => {
   await connectDrive(page);
   await page.goto("/notebook");
+  const workspace = await context.newPage();
+  await workspace.goto(app);
+  const banner = workspace.locator(".notebook-install-banner");
+  await expect(banner).toBeVisible();
   await dismissAppCard(page).press("Enter");
+  await expect(banner).toHaveCount(0);
+  await workspace.close();
+  const cookie = (await context.cookies()).find(c => c.name === "notebook_install_dismissed");
+  expect(cookie?.expires).toBe(-1);
   await expect(page.locator(".notebook-app-card")).toHaveCount(0);
   await page.reload();
   await expect(button(page, "New note")).toBeVisible();
@@ -99,6 +114,11 @@ test("dismissing the app highlight lasts for the tab session", async ({page, con
   const fresh = await context.newPage();
   await fresh.setViewportSize({width:375,height:760});
   await fresh.goto("/notebook");
+  await expect(button(fresh,"New note")).toBeVisible();
+  await expect(dismissAppCard(fresh)).toHaveCount(0);
+  // Simulate the end of the browser session without clearing the account.
+  await context.clearCookies({name:"notebook_install_dismissed"});
+  await fresh.reload();
   const close = dismissAppCard(fresh);
   await expect(close).toBeVisible();
   const target = await close.boundingBox();
@@ -110,16 +130,12 @@ test("dismissing the app highlight lasts for the tab session", async ({page, con
   await fresh.close();
 });
 
-test("the app highlight can still close when session storage writes fail", async ({page}) => {
+test("the app highlight can still close when cookies are blocked", async ({page}) => {
   await connectDrive(page);
   await page.goto("/quran/notebook");
   await expect(dismissAppCard(page)).toBeVisible();
   await page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) {
-      if (this === sessionStorage) throw new DOMException("Full", "QuotaExceededError");
-      write.call(this, key, value);
-    };
+    Object.defineProperty(document,"cookie",{set(){ throw new DOMException("Blocked","SecurityError"); }});
   });
   await dismissAppCard(page).click();
   await expect(page.locator(".notebook-app-card")).toHaveCount(0);
@@ -289,7 +305,7 @@ test("a failed account autosave retries without another edit or network event", 
   const uploads = await trackUploads(page, true);
   await page.goto(app + "?note_source=general%3Afixture");
   await editor(page).fill("Retry while online");
-  await expect(page.getByText(/Drive unavailable/).first()).toBeVisible();
+  await expect(page.getByText(/Retrying sync in/).first()).toBeVisible();
   await expect(page.getByText("Synced to your notebook.", {exact:true}).first()).toBeVisible({timeout:10000});
   expect(uploads).toEqual(["Retry while online", "Retry while online"]);
 });
@@ -321,6 +337,8 @@ test("reconnecting uploads only the latest offline edit and clears the queue", a
   await context.setOffline(true);
   await editor(page).fill("Offline draft");
   await editor(page).fill("Latest offline change");
+  await expect(page.locator(".notebook-save-status")).toContainText("Sync will resume when you’re online.");
+  await expect(button(page,"Sync now")).toHaveCount(0);
   await expect(page.getByText("Saved on this device.", {exact:true}).first()).toBeVisible();
   await context.setOffline(false);
   await expect(page.getByText("Synced to your notebook.", {exact:true}).first()).toBeVisible();
@@ -332,7 +350,7 @@ test("connecting Drive retries pending edits without waiting for the backoff tim
   const uploads = await trackUploads(page, true);
   await page.goto(app + "?note_source=general%3Afixture");
   await editor(page).fill("Drive reconnected");
-  await expect(page.getByText(/Drive unavailable/).first()).toBeVisible();
+  await expect(page.getByText(/Retrying sync in/).first()).toBeVisible();
   await page.evaluate(() => document.dispatchEvent(new CustomEvent("notebookDriveConnected")));
   await expect.poll(() => uploads.length, {timeout:3000}).toBe(2);
   await expect(page.getByText("Synced to your notebook.", {exact:true}).first()).toBeVisible();
@@ -434,10 +452,21 @@ test("a write arriving before the other window's notification forks the stale in
 test("the banner dismisses per session and stays hidden in standalone mode", async ({page,context}) => {
   await connectDrive(page);
   await page.goto(app);
+  const secondNote = await context.newPage();
+  await secondNote.goto(app);
+  const secondBanner = secondNote.locator(".notebook-note-dialog .notebook-install-banner");
+  await expect(secondBanner).toBeVisible();
   await button(page,"Dismiss install banner for this session").click();
+  await expect(secondBanner).toHaveCount(0);
+  await secondNote.close();
   await page.reload();
   await expect(editor(page)).toBeVisible();
   await expect(page.locator(".notebook-install-banner")).toHaveCount(0);
+  const fresh = await context.newPage();
+  await fresh.goto("/notebook");
+  await expect(button(fresh,"New note")).toBeVisible();
+  await expect(dismissAppCard(fresh)).toHaveCount(0);
+  await context.clearCookies({name:"notebook_install_dismissed"});
   const installed = await context.newPage();
   await installed.addInitScript(() => Object.defineProperty(navigator,"standalone",{value:true}));
   const drive = installed.waitForResponse("**/api/v1/notebook/drive");
@@ -670,3 +699,127 @@ for (const base of ["/notebook", app]) test("Drive setup resumes a blocked note 
   await expect(title(page)).toHaveValue("Original link");
   await expect(editor(page)).toContainText("Recovered body");
 });
+
+test("a failed background note does not report an outage for the open note or block its upload", async ({page,context}) => {
+  await page.goto(app);
+  await mockAccount(page);
+  const attempts: string[] = [];
+  await context.route("**/api/v1/study/notes", route => {
+    const draft = route.request().postDataJSON();
+    attempts.push(draft.markdown);
+    if (draft.markdown === "Other offline edit")
+      return route.fulfill({status:409,json:{error:"Another notebook operation is in progress. Please retry."}});
+    return route.fulfill({json:{note:{...draft,version:2}}});
+  });
+  await page.goto(app + "?note_source=general%3Afixture");
+  await expect(editor(page)).toHaveText("From Drive");
+  await context.setOffline(true);
+  await editor(page).fill("Other offline edit");
+  await expect(page.getByText("Saved on this device.",{exact:true}).first()).toBeVisible();
+  await button(page,"New note").click();
+  await title(page).fill("Open note");
+  await editor(page).fill("Active offline edit");
+  await expect(page.getByText("Saved on this device.",{exact:true}).first()).toBeVisible();
+  await context.setOffline(false);
+  await expect.poll(() => attempts).toContain("Other offline edit");
+  await expect.poll(() => attempts).toContain("Active offline edit");
+  await expect(page.locator(".notebook-save-status")).toContainText("Synced to your notebook.");
+  await expect(editor(page)).toHaveText("Active offline edit");
+});
+
+for (const base of ["/notebook", app]) test("Sync now retries just the latest edit without closing " + base, async ({page}) => {
+  const uploads = await trackUploads(page,true);
+  await page.goto(base + "?note_source=general%3Afixture");
+  await editor(page).fill("Manual retry");
+  const line = page.locator(".notebook-save-status");
+  await expect(line).toContainText(/Retrying sync in [1-5]s/);
+  await expect(line).not.toContainText("unavailable");
+  const first = await line.innerText();
+  await expect.poll(() => line.innerText(), {timeout:2500}).not.toBe(first);
+  await button(page,"Sync now").click();
+  await expect(line).toHaveText("Synced to your notebook.",{timeout:2000});
+  await expect(button(page,"Sync now")).toHaveCount(0);
+  await expect(editor(page)).toHaveText("Manual retry");
+  expect(uploads).toEqual(["Manual retry","Manual retry"]);
+});
+
+test("a second failed attempt displays the longer backoff and a newer edit supersedes it", async ({page}) => {
+  await page.goto(app);
+  await mockAccount(page);
+  const uploads: string[] = [];
+  await page.route("**/api/v1/study/notes", route => {
+    const draft = route.request().postDataJSON();
+    uploads.push(draft.markdown);
+    if (uploads.length < 3) return route.fulfill({status:502, body:"Bad Gateway"});
+    return route.fulfill({json:{note:{...draft,version:2}}});
+  });
+  await page.goto(app + "?note_source=general%3Afixture");
+  await editor(page).fill("Waiting");
+  const line = page.locator(".notebook-save-status");
+  await expect(line).toContainText(/Retrying sync in [1-5]s/);
+  await expect(line).toContainText(/Retrying sync in (10|9|8)s/,{timeout:10000});
+  await editor(page).fill("Newest draft");
+  await expect(line).toHaveText("Synced to your notebook.");
+  expect(uploads).toEqual(["Waiting","Waiting","Newest draft"]);
+});
+
+test("installed Notebook suppresses both suggestions only for the matching reader", async ({page}) => {
+  await connectDrive(page);
+  await page.addInitScript(() => Object.defineProperty(navigator,"getInstalledRelatedApps",{
+    value:async () => [{platform:"webapp",id:location.origin + "/notebook/app"}],
+  }));
+  await page.goto("/notebook");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("notebook-installed:/notebook"))).toBe("1");
+  await expect(button(page,"New note")).toBeVisible();
+  await expect(page.locator(".notebook-app-card")).toHaveCount(0);
+  await page.goto(app);
+  await expect(editor(page)).toBeVisible();
+  await expect(page.locator(".notebook-install-banner")).toHaveCount(0);
+  await page.goto("/quran/notebook");
+  await expect(page.locator(".notebook-app-card")).toBeVisible();
+});
+
+test("install confirmation reaches other tabs and a new offer clears stale state", async ({page,context}) => {
+  await connectDrive(page);
+  await context.addInitScript(() => Object.defineProperty(navigator,"getInstalledRelatedApps",{
+    value:async () => { throw Error("unavailable"); },
+  }));
+  await page.goto("/notebook");
+  const card = page.locator(".notebook-app-card");
+  await expect(card).toBeVisible();
+  const other = await context.newPage();
+  await other.goto(app);
+  await expect(other.locator(".notebook-install-banner")).toBeVisible();
+  await other.evaluate(() => window.dispatchEvent(new Event("appinstalled")));
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(button(page,"New note")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("beforeinstallprompt")));
+  await expect(card).toBeVisible();
+  await expect(other.locator(".notebook-install-banner")).toBeVisible();
+});
+
+for (const path of [app, "/quran" + app]) {
+  test("open note checks for a newly installed app on return at " + path, async ({page}) => {
+    await connectDrive(page);
+    await page.addInitScript(() => Object.defineProperty(navigator,"getInstalledRelatedApps",{
+      value: async () => sessionStorage.getItem("fixture-installed")
+        ? [{platform:"webapp",id:location.origin + location.pathname}] : [],
+    }));
+    await page.goto(path);
+    await expect(editor(page)).toBeVisible();
+    const banner = page.locator(".notebook-note-dialog .notebook-install-banner");
+    await expect(banner).toBeVisible();
+    const before = await editor(page).innerText();
+    await page.evaluate(() => {
+      sessionStorage.setItem("fixture-installed","1");
+      window.dispatchEvent(new Event("focus"));
+    });
+    await expect(banner).toHaveCount(0);
+    expect(await editor(page).innerText()).toBe(before);
+    await page.reload();
+    await expect(editor(page)).toBeVisible();
+    await expect(banner).toHaveCount(0);
+  });
+}

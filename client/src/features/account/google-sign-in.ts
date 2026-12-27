@@ -1,8 +1,9 @@
 import { isNotebookApp } from "../../shared/notebook-path";
-import { restoreInstalledSession } from "./installed-session";
-import { readerEditMode } from "../../shared/browser-storage";
-import { batch, createEffect, createSignal, on } from "solid-js";
-import { auth, json, request, sessionKey, type Row } from "../../shared/data";
+import { restoreInstalledSession, retryInstalledSession } from "./installed-session";
+import { saveSession } from "../../shared/session-storage";
+import { browserStorage, readerEditMode } from "../../shared/browser-storage";
+import { batch, createEffect, createSignal, on, startTransition } from "solid-js";
+import { auth, json, request, type Row } from "../../shared/data";
 
 type Identity = typeof google.accounts.id;
 const identity = () => window.google?.accounts?.id;
@@ -22,8 +23,9 @@ export function onSessionReady(load: () => void) {
 
 // Server renders are anonymous. Refresh account-only editions after hydration or sign-in.
 export function onTranslationSession(refresh: () => void) {
-  createEffect(on(() => signedInUser()?.uid, uid => {
-    if (uid) refresh();
+  createEffect(on(() => signedInUser()?.uid, (uid, previous) => {
+    // Keep the mounted page and its scroll position while member editions load.
+    if (uid && uid !== previous) void startTransition(refresh);
   }));
 }
 
@@ -31,14 +33,15 @@ async function persistentToken(token: string) {
   if (!token.startsWith("hdb1.")) return token;
   const { data } = await request("/login/persistent", "POST", undefined, {
     headers: { Authorization: "Bearer " + token },
+    signal: AbortSignal.timeout(10000),
   });
+  if (!data?.token) throw Error("Could not save the account session.");
   return data.token as string;
 }
 
 function clearSession() {
   // Record the logout so another tab cannot restore an old tab-scoped session.
-  localStorage.setItem(sessionKey, "null");
-  sessionStorage.removeItem(sessionKey);
+  saveSession(null);
   setSignedInUser(null);
 }
 
@@ -52,30 +55,48 @@ export function currentUser() {
       if (auth()?.token !== token) return null;
       if (upgraded !== token) {
         token = upgraded;
-        localStorage.setItem(sessionKey, JSON.stringify({ ...session, token }));
+        saveSession({ ...session, token });
       }
-      const { user } = await json("/login/session");
+      const { data: { user } } = await request("/login/session", "GET", undefined, {
+        cache: "no-store", signal: AbortSignal.timeout(10000),
+      });
       if (auth()?.token !== token) return null;
-      if (!user) clearSession();
-      else if (session.admin !== (user.admin === true)) {
-        localStorage.setItem(sessionKey, JSON.stringify({ ...session, token, admin: user.admin === true }));
+      if (user === null || (user?.uid && user.uid !== session.uid)) {
+        clearSession();
+        return null;
+      }
+      if (!user?.uid) throw Error("Could not verify the account session.");
+      if (session.admin !== (user.admin === true)) {
+        saveSession({ ...session, token, admin: user.admin === true });
       }
       setSignedInUser(user);
       return user;
     } catch (error) {
-      if ((error as { status?: number }).status === 401 && auth()?.token === token) clearSession();
+      if (auth()?.token === token) {
+        if ((error as { status?: number }).status === 401) clearSession();
+        else retryInstalledSession();
+      }
       throw error;
     }
   })().finally(() => { checking = undefined; });
 }
 
 // A launch without a connection may have skipped either recovery or validation.
+let resuming = false;
 export async function resumeInstalledSession() {
-  if (signedInUser() || signingIn || checking) return;
-  await restoreInstalledSession();
-  if (signedInUser() || signingIn) return;
-  const user = await currentUser().catch(() => null);
-  if (user) advanceSignIn(version => version + 1);
+  if (resuming || signingIn || checking) return;
+  resuming = true;
+  try {
+    const previous = signedInUser()?.uid;
+    await restoreInstalledSession();
+    if (signingIn) return;
+    // An invalid session clears the account, including on HTTP 401. Network
+    // failures keep it intact and schedule a retry in currentUser.
+    await currentUser().catch(() => null);
+    if (previous !== signedInUser()?.uid) advanceSignIn(version => version + 1);
+  } finally {
+    resuming = false;
+  }
 }
 
 export function loadGoogleServices() {
@@ -107,7 +128,7 @@ async function signIn({ credential }: { credential: string }) {
     document.cookie = "g_csrf_token=" + csrf + "; Path=/; SameSite=Strict";
     const result = await json("/login/google", "POST", { credential, g_csrf_token: csrf });
     const token = await persistentToken(result.token);
-    localStorage.setItem(sessionKey, JSON.stringify({ uid: result.userId, token, admin: result.admin === true }));
+    saveSession({ uid: result.userId, token, admin: result.admin === true });
     batch(() => {
       setSignInRequested(false);
       setSignedInUser(result.user || { uid: result.userId });
@@ -151,8 +172,9 @@ export function promptGoogleSignIn() {
 export const [accountEditMode, updateAccountEditMode] = createSignal(typeof window !== "undefined" && readerEditMode());
 export function setAccountEditMode(enabled: boolean) {
   updateAccountEditMode(enabled);
-  if (enabled) localStorage.setItem("hadithdb_edit_mode", "1");
-  else localStorage.removeItem("hadithdb_edit_mode");
+  const storage = browserStorage("localStorage");
+  if (enabled) storage?.setItem("hadithdb_edit_mode", "1");
+  else storage?.removeItem("hadithdb_edit_mode");
   document.cookie = enabled ? "editMode=1; Path=/; SameSite=Lax; Max-Age=2592000"
     : "editMode=; Path=/; SameSite=Lax; Max-Age=0";
 }

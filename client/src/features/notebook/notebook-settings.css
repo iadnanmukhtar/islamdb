@@ -1,0 +1,57 @@
+.notebook-account { display:flex; align-items:center; flex:none; gap:.15rem; }
+.notebook-account > button[aria-label="Notebook settings"],.notebook-settings .plain {
+  background:none; border:0; border-radius:8px; color:inherit; min-height:44px; min-width:44px;
+}
+.notebook-account > button[aria-label="Notebook settings"] { display:grid; place-items:center; font-size:1.15rem; }
+.notebook-settings {
+  position:fixed; inset:0 0 0 auto; margin:0; width:min(448px,100vw); max-width:100%;
+  height:100dvh; max-height:100dvh; padding:0; border:0; background:var(--bs-body-bg,#fff);
+  color:var(--bs-body-color,#203154); font:14px/1.45 var(--ux-font-ui,system-ui);
+  box-shadow:0 12px 70px #0a183836; --prefs-edge:color-mix(in srgb,currentColor 12%,transparent);
+}
+.notebook-settings[open] { display:flex; flex-direction:column; }
+.notebook-settings::backdrop { background:#15274950; }
+.notebook-settings :is(header,footer,.pref-row,.form-switch,.notebook-zoom) {
+  display:flex; align-items:center; gap:12px; justify-content:space-between;
+}
+.notebook-settings :is(header,footer) { padding:10px 22px; flex:none; }
+.notebook-settings header { border-bottom:1px solid var(--prefs-edge); }
+.notebook-settings h2 { font-size:19px; font-weight:650; margin:0; flex:1; color:inherit; }
+.notebook-settings .pref-body { overflow:auto; overscroll-behavior:contain; flex:1; padding:0 24px 18px; }
+.notebook-settings .pref-group { padding:0; margin:0; border:0; min-width:0; }
+.notebook-settings :is(legend,h3) {
+  font:600 12px/1.4 var(--ux-font-ui,system-ui); letter-spacing:.08em;
+  text-transform:uppercase; color:inherit; opacity:.78; margin:0; padding:22px 0 10px; float:none;
+}
+.notebook-settings .pref-group:not(:last-child) { border-bottom:1px solid var(--prefs-edge); padding-bottom:7px; }
+.notebook-settings .swatches { display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:4px 0 9px; }
+.notebook-settings .swatches button {
+  display:flex; gap:8px; align-items:center; justify-content:center; height:53px;
+  border:1px solid var(--note-edge); border-radius:10px; background:var(--note-paper); color:var(--note-ink);
+  text-transform:capitalize;
+}
+.notebook-settings .swatches button[aria-pressed=true] { outline:2px solid #46568f; outline-offset:1px; }
+.notebook-settings .swatches b { font:600 19px Georgia,serif; }
+.notebook-settings :is(.pref-row,.form-switch,.notebook-zoom) {
+  min-height:47px; color:inherit; text-align:start; text-decoration:none; font:inherit;
+  margin:0; padding:0; width:100%; background:none; border:0;
+}
+.notebook-settings :is(.pref-row+.pref-row,.notebook-zoom+.form-switch) { border-top:1px solid var(--prefs-edge); }
+.notebook-settings .pref-row span { display:flex; align-items:center; gap:9px; }
+.notebook-settings .pref-row span:last-child { color:inherit; opacity:.85; }
+.notebook-settings .pref-row .connected { color:#27765b; }
+.notebook-settings .notebook-zoom input { accent-color:#435488; width:min(125px,38vw); margin-inline-start:auto; }
+.notebook-settings .notebook-zoom span { min-width:42px; text-align:end; }
+.notebook-settings .form-switch input { margin:0; float:none; width:36px; height:22px; cursor:pointer; }
+.notebook-settings .form-switch input:checked { background-color:#47598e; border-color:#47598e; }
+.notebook-settings footer { border-top:1px solid var(--prefs-edge); padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+.notebook-settings [role=alert] { padding:0 22px; color:var(--bs-danger,#a02a36); }
+.notebook-settings :is(.pref-row,.plain):hover,.notebook-account > button:hover { background:color-mix(in srgb,currentColor 6%,transparent); }
+.notebook-settings :focus-visible { outline:2px solid #435488; outline-offset:2px; }
+.notebook-note-dialog[data-hide-numbers] :is(.cm-lineNumbers,.notebook-line-numbers) { display:none !important; }
+.notebook-note-dialog[data-hide-numbers] .notebook-numbered-body { --note-numbers:0rem; }
+@media(max-width:430px) {
+  .notebook-settings .pref-body { padding-inline:16px; }
+  .notebook-settings :is(header,footer) { padding-inline:14px; }
+  .notebook-settings .swatches button { gap:4px; padding:0; }
+}

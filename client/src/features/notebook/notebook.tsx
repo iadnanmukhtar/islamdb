@@ -1,3 +1,4 @@
+import { MarkdownFiles } from "./markdown-file-dialog";
 import { DriveWizard, createDriveWizard } from "./drive-wizard";
 import { checkpoint, copyNote, sameContent, versionsOf } from "./note-history";
 import { isNotebookApp } from "../../shared/notebook-path";
@@ -5,7 +6,7 @@ import { createNotebookInstall, lastNote, rememberNote, useNotebookLinks } from 
 import { Portal } from "solid-js/web";
 import type { FloatingMode, NoteRequest } from "./note-host";
 import { samplerDefaults } from "./sampler-defaults";
-import { defaultNotebookTheme, normalizeNotebookTheme } from "../../../../shared/notebook-theme";
+import { createNotebookSettings, NotebookSettingsPanel } from "./notebook-settings";
 import { splitNoteFrontmatter } from "./note-frontmatter";
 import { linksToNote, normalizeNoteTitle } from "../../../../shared/notebook-links";
 import { renderNoteFragment } from "./note-renderer";
@@ -16,11 +17,10 @@ import { draftMetadata, noteFingerprint } from "./note-version";
 import type { NoteChange } from "./note-search";
 import { renameNotebookTag } from "./note-tag-rename";
 import { cacheNotes, saveReplacements, startDeviceNotebook, syncNotebookCards } from "./notebook-cache";
-import { onSyncOpportunity } from "./notebook-sync";
+import { createSyncSchedule, onSyncOpportunity, retryableSyncError } from "./notebook-sync";
 import { NotebookLanding } from "./notebook-landing";
 import { NoteDialog } from "./note-dialog";
 
-import { devicePreferences, readPreferences } from "../settings/preferences";
 import {
   Show,
   batch,
@@ -49,7 +49,9 @@ export default function Notebook(
   const loc = useLocation();
   const app = () => isNotebookApp(loc.pathname);
   if (app()) useNotebookLinks();
-  const install = createNotebookInstall(app());
+  const install = createNotebookInstall();
+  const [fileGuide, setFileGuide] = createSignal(false);
+  const openFiles = () => setFileGuide(true);
   const filters = { query: "", tag: "" };
   const [starting, setStarting] = createSignal(app());
   const [expanded, setExpanded] = createSignal(false);
@@ -200,7 +202,7 @@ export default function Notebook(
     }
     if (stillOpen() && note !== opened) setCurrent(note);
   }
-  const [theme, setTheme] = createSignal<string>(defaultNotebookTheme);
+  const settings = createNotebookSettings();
   const [owner, setOwner] = createSignal(""),
     [list, setList] = createSignal<Row[]>([]),
     [current, setCurrent] = createSignal<Row>(),
@@ -253,13 +255,15 @@ export default function Notebook(
         }
         if (active && latest && !writing &&
             (active.edit !== latest.edit || active.version !== latest.version ||
-             active.revision !== latest.revision || !!active.conflict !== !!latest.conflict)) {
+             active.revision !== latest.revision || !!active.dirty !== !!latest.dirty || !!active.conflict !== !!latest.conflict)) {
           void db.notes.get([uid, active.source_key]).then(row => {
             if (!row || current() !== active || owner() !== uid || writing) return;
             if (!sameContent(active, row)) {
               editedMarkdownKey = undefined;
               setStatus("Updated from another window or device.");
             }
+            if (active.dirty && !row.dirty && active.edit === row.edit && !row.conflict)
+              setStatus("Synced to your notebook.");
             setCurrent(row);
           }).catch(e => setStatus(e.message));
         }
@@ -297,7 +301,7 @@ export default function Notebook(
   }
   function isCurrentEdit(draft: Row) {
     const active = current();
-    return !!active && active.source_key === draft.source_key && active.edit === draft.edit;
+    return !!active && (!draft.owner || draft.owner === owner()) && active.source_key === draft.source_key && active.edit === draft.edit;
   }
   function isSynced(draft: Row) {
     return isCurrentEdit(draft) && !current()?.dirty && !current()?.conflict;
@@ -345,6 +349,16 @@ export default function Notebook(
     return note.dirty && !note.conflict && !!(note.title?.trim() || note.markdown?.trim());
   }
   const invalid = new Map<string, string>();
+  const [uploading, setUploading] = createSignal<Row>();
+  const [failedEdit, setFailedEdit] = createSignal<string>();
+  const savedLocally = "Saved on this device.";
+  function reportUploadError(draft: Row, error: any) {
+    if (!isCurrentEdit(draft) || !current()?.dirty) return;
+    if (retryableSyncError(error)) {
+      setFailedEdit(draft.edit);
+      setStatus(savedLocally);
+    } else setStatus(savedLocally + " " + error.message);
+  }
   function needsRetry(draft: Row) {
     return canSync(draft) && (!draft.edit || invalid.get(draft.source_key) !== draft.edit);
   }
@@ -359,15 +373,16 @@ export default function Notebook(
         if (uid !== owner() || !accountOwnsNotebook()) return;
         if (!draft || !(automatic ? needsRetry(draft) : canSync(draft))) continue;
         invalid.delete(draft.source_key);
+        setUploading(draft);
         const note = await uploadDraft(draft).catch((e: any) => {
           // Validation failures belong to one draft. Keep retrying the others.
           const validation = e.status === 400 || e.status === 422 ||
             (e.status === 409 && /already have a note with this title/i.test(e.message));
           if (validation && draft.edit) invalid.set(draft.source_key, draft.edit);
           // A failure for one file must not starve other queued files.
-          if (keys || (!validation && !(e.status >= 500 && e.status < 600))) throw e;
-          if (isCurrentEdit(draft)) setStatus(e.message);
-        });
+          if (keys) throw e;
+          reportUploadError(draft, e);
+        }).finally(() => setUploading(undefined));
         if (!note) continue;
         const baseHash = await noteFingerprint(note);
         await db.transaction("rw", db.notes, async () => {
@@ -424,23 +439,38 @@ export default function Notebook(
       await pendingWrite;
       if (uid === owner() && (force || hasPending())) await flush(undefined, !force);
     } catch (error) {
-      if (uid === owner() && current()?.dirty) setStatus("Saved on this device. " + (error as Error).message);
+      // Upload failures are handled against their own draft in flush. Never
+      // label the open note with an unrelated queue or storage failure.
+      if (uid === owner() && !current()) setStatus((error as Error).message);
     } finally {
       retrying = false;
     }
   }
-  createEffect(() => {
-    if (!hasPending()) return;
-    let stopped = false;
-    let delay = 5000;
-    const run = async () => {
-      await retrySync();
-      delay = Math.min(delay * 2, 120000);
-      if (!stopped) timeout = setTimeout(run, delay);
-    };
-    let timeout = setTimeout(run, delay);
-    onCleanup(() => { stopped = true; clearTimeout(timeout); });
-  });
+  const syncSchedule = createSyncSchedule(hasPending, retrySync);
+  function pendingSync() {
+    const note = current();
+    if (!note || !accountOwnsNotebook() || !canSync(note) ||
+        (status() && status() !== savedLocally) || !list().some(row =>
+          row.source_key === note.source_key && row.edit === note.edit && row.dirty)) return;
+    if (!syncSchedule.online()) return "offline";
+    const active = uploading();
+    if (active && isCurrentEdit(active)) return "sending";
+    if (wizard.setup()) return "connect";
+    return failedEdit() === note.edit ? "retry" : "pending";
+  }
+  async function syncNow() {
+    const draft = current();
+    if (!draft || !accountOwnsNotebook() || !navigator.onLine || !canSync(draft)) return;
+    clearTimeout(timer);
+    try {
+      await pendingWrite;
+      if (!isCurrentEdit(draft)) return;
+      await flush([draft.source_key]);
+      if (isSynced(draft)) setStatus("Synced to your notebook.");
+    } catch (error) {
+      reportUploadError(draft, error);
+    }
+  }
   async function recover(version: Row) {
     await pendingWrite;
     if (version.owner !== owner() || version.source_key !== current()?.source_key)
@@ -497,7 +527,7 @@ export default function Notebook(
       savedOnDevice = true;
       await refresh();
       if (!isCurrentEdit(draft)) return false;
-      setStatus("Saved on this device.");
+      setStatus(savedLocally);
       if (accountOwnsNotebook() && navigator.onLine) {
         clearTimeout(timer);
         await flush([draft.source_key]);
@@ -507,7 +537,8 @@ export default function Notebook(
       return true;
     } catch (e: any) {
       if (draft && !isCurrentEdit(draft)) return false;
-      setStatus((savedOnDevice ? "Saved on this device. " : "Could not save on this device. ") + e.message);
+      if (savedOnDevice && draft) reportUploadError(draft, e);
+      else setStatus("Could not save on this device. " + e.message);
     }
   }
   async function selectRoute(request?: NoteRequest) {
@@ -525,7 +556,7 @@ export default function Notebook(
     }
     if (current()) {
       tidyFootnotes();
-      void syncPendingNote().catch(e => setStatus(e.message));
+      void syncPendingNote().catch(e => { if (generation === routeGeneration && !editing()) setStatus(e.message); });
       await pendingWrite;
     }
     if (generation !== routeGeneration) return;
@@ -591,28 +622,7 @@ export default function Notebook(
     }
   }
   onMount(() => {
-    let themeRequest = 0;
-    function refreshTheme() {
-      const request = ++themeRequest;
-      const uid = auth()?.uid;
-      setTheme(normalizeNotebookTheme(devicePreferences().notebook?.theme));
-      if (uid && navigator.onLine)
-        void readPreferences()
-          .then((settings) => {
-            if (request === themeRequest && uid === auth()?.uid)
-              setTheme(normalizeNotebookTheme(settings.notebook?.theme));
-          })
-          .catch(() => {});
-    }
-    function settingsChanged(event: StorageEvent) {
-      if (event.key === "islamdb-reader-preferences") refreshTheme();
-    }
-    refreshTheme();
-    window.addEventListener("storage", settingsChanged);
-    onCleanup(() => {
-      ++themeRequest;
-      window.removeEventListener("storage", settingsChanged);
-    });
+    const preferences = settings.refresh();
     let checking = false;
     async function refreshOpenNote() {
       const active = current(), uid = owner();
@@ -631,7 +641,7 @@ export default function Notebook(
     onCleanup(() => clearInterval(checkTimer));
     onSyncOpportunity(reconnected => {
       void refreshOpenNote();
-      if (reconnected) refreshTheme();
+      if (reconnected) void settings.refresh();
       void retrySync(reconnected);
     });
     (async () => {
@@ -642,9 +652,12 @@ export default function Notebook(
       setOwner(uid);
       const generation = routeGeneration;
       await refresh();
+      // Give account preferences a chance to arrive without blocking offline startup.
+      if (app() && uid !== "device" && !editing())
+        await Promise.race([preferences, new Promise(resolve => setTimeout(resolve, 1000))]);
       // A note link starts editing before its lookup. Other query parameters
       // should not keep a normal app launch from restoring the last note.
-      if (app() && uid === owner() && generation === routeGeneration && !editing()) {
+      if (app() && settings.active().reopenLast && uid === owner() && generation === routeGeneration && !editing()) {
         const previous = lastNote(uid, list());
         // The initial snapshot is already local. Refresh the selected note in
         // the background without waiting on Drive before showing the editor.
@@ -819,21 +832,11 @@ export default function Notebook(
         const forked = written.source_key !== note.source_key;
         if (forked && editedMarkdownKey === note.source_key) editedMarkdownKey = written.source_key;
         setCurrent(written);
-        setStatus(forked ? "Another window edited this note. Your edits are in a separate copy." : "Saved on this device.");
+        setStatus(forked ? "Another window edited this note. Your edits are in a separate copy." : savedLocally);
         if (accountOwnsNotebook() && navigator.onLine)
-          timer = setTimeout(
-            () =>
-              flush([written.source_key])
-                .then(() => {
-                  if (isSynced(written))
-                    setStatus("Synced to your notebook.");
-                })
-                .catch((e) => {
-                  if (isCurrentEdit(written))
-                    setStatus("Saved on this device. " + e.message);
-                }),
-            900,
-          );
+          timer = setTimeout(() => {
+            if (isCurrentEdit(written)) void syncNow();
+          }, 900);
       })
       .catch((e) => { if (isCurrentEdit(note)) setStatus(e.message); });
   }
@@ -893,12 +896,13 @@ export default function Notebook(
       <Show when={props.landing} keyed>{target => <Portal mount={target}>
         <NotebookLanding
           app={app()}
+          openFiles={openFiles}
           install={install}
           wizard={wizard}
           hidden={app() && (starting() || editing())}
           filters={filters}
           owner={owner()}
-          theme={theme()}
+          settings={settings}
           localNotes={list()}
           renameTag={renameTag}
           open={note => {
@@ -917,13 +921,16 @@ export default function Notebook(
           note={current()}
           notes={list()}
           status={status()}
+          syncState={pendingSync()}
+          retryAt={syncSchedule.deadline()}
+          syncNow={syncNow}
           setStatus={setStatus}
           signed={owner() !== "device"}
-          theme={theme()}
-          setTheme={setTheme}
+          settings={settings}
           floating={floating()}
           float={float}
           app={app()}
+          openFiles={openFiles}
           install={install}
           expanded={app() || expanded()}
           expand={expand}
@@ -979,6 +986,13 @@ export default function Notebook(
             if (isCurrentEdit(note)) close();
           }}
         />
+      </Show>
+      <Show when={app()}>
+        <Show when={settings.draft()}>
+          <NotebookSettingsPanel settings={settings} wizard={wizard} signed={accountOwnsNotebook()}
+            connected={install.ready()} openFiles={openFiles} />
+        </Show>
+        <MarkdownFiles ready={!starting()} theme={settings.active().theme} textSize={settings.size()} guide={fileGuide()} dismiss={() => setFileGuide(false)} />
       </Show>
       <Show when={!starting() && floating() !== "minimized" && wizard.visible()}>
         <DriveWizard setup={wizard.setup()!} close={wizard.dismiss} />

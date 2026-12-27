@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// These tests intercept the account API, including requests after the first load.
+test.use({serviceWorkers: "block"});
+
 const session = { uid: "installed", token: "islamdb1.installed", admin: false };
 const profile = { uid: session.uid, name: "Test Reader" };
 
@@ -72,4 +75,64 @@ test("a sign-out while recovery is pending wins over the late response", async (
   await page.goto("/about");
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting", "");
   expect(await page.evaluate(() => localStorage.getItem("islamdb-session"))).toBe("null");
+});
+
+test("recovers after temporary failures without waiting for another network change", async ({page}) => {
+  let recoveries = 0, checks = 0;
+  await page.route("**/api/v1/login/restore", route => ++recoveries === 1
+    ? route.fulfill({status: 503}) : route.fulfill({json: session}));
+  await page.route("**/api/v1/login/session", route => ++checks === 1
+    ? route.fulfill({json: {}}) : route.fallback());
+  await page.goto("/about");
+  await expect(page.getByRole("button", {name: "Profile menu"})).toBeVisible({timeout: 12000});
+  expect({recoveries, checks}).toEqual({recoveries: 2, checks: 2});
+});
+
+test("damaged storage can be recovered even when persistent writes are blocked", async ({page}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("islamdb-session", "{broken");
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "islamdb-session" && this === localStorage) throw new DOMException("Full", "QuotaExceededError");
+      return write.call(this, key, value);
+    };
+  });
+  let recoveries = 0;
+  await page.route("**/api/v1/login/restore", route => {
+    recoveries++;
+    return route.fulfill({json: session});
+  });
+  await page.goto("/about");
+  await expect(page.getByRole("button", {name: "Profile menu"})).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", {name: "Profile menu"})).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("islamdb-session")!))).toEqual(session);
+  expect(recoveries).toBe(1);
+});
+
+test("returning to an open app detects revocation without restoring a signed-out account", async ({page}) => {
+  let recoveries = 0;
+  await page.route("**/api/v1/login/restore", route => {
+    recoveries++;
+    return route.fulfill({json: session});
+  });
+  await page.goto("/about");
+  await expect(page.getByRole("button", {name: "Profile menu"})).toBeVisible();
+  await page.route("**/api/v1/login/session", route => route.fulfill({json: {user: null, loggedIn: false}}));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("button", {name: "Sign in with Google"})).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  expect(await page.evaluate(() => localStorage.getItem("islamdb-session"))).toBe("null");
+  expect(recoveries).toBe(1);
+});
+
+test("a newer account takes precedence over an in-flight recovery", async ({page}) => {
+  await page.route("**/api/v1/login/restore", async route => {
+    await page.evaluate(s => localStorage.setItem("islamdb-session", JSON.stringify(s)), session);
+    await route.fulfill({json: {uid: "earlier", token: "islamdb1.earlier"}});
+  });
+  await page.goto("/about");
+  await expect(page.getByRole("button", {name: "Profile menu"})).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("islamdb-session")!))).toEqual(session);
 });

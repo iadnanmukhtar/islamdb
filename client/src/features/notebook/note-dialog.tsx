@@ -1,6 +1,7 @@
+import { downloadFile } from "./markdown-files";
 import type { DriveWizardController } from "./drive-wizard";
 import { NoteHistoryPanel } from "./note-history-panel";
-import { GoogleHeader } from "../account/google-header";
+import { NotebookAccount, NoteColors, NoteTextSize, type NotebookSettings } from "./notebook-settings";
 import { NotebookBrand, NotebookInstallBanner, type NotebookInstall } from "./notebook-app";
 import { FilterSearch } from "../../shared/filter-search";
 import { normalizeSearch } from "../../../../shared/notebook-tags";
@@ -8,7 +9,6 @@ import { OverflowMenu } from "../../shared/overflow-menu";
 import type { FloatingMode } from "./note-host";
 import { HelpLink } from "../../shared/help-link";
 import { samplerDefaults } from "./sampler-defaults";
-import { notebookThemes } from "../../../../shared/notebook-theme";
 import { splitNoteFrontmatter } from "./note-frontmatter";
 import { normalizeNoteTitle } from "../../../../shared/notebook-links";
 import { hydrateNoteMedia, uploadNoteFile, discardNoteUpload } from "./note-media";
@@ -41,7 +41,6 @@ import { Icon } from "../../shared/icon";
 import { auth, db, type Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
 import { LinkedText, noteBodyTags, sourceOutline } from "./note-renderer";
-import { savePreference } from "../settings/preferences";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 
 
@@ -64,17 +63,20 @@ type Props = {
   backlinks: Row[];
   renameTag: (old: string, name: string) => Promise<string>;
   signed: boolean;
-  theme: string;
+  settings: NotebookSettings;
   floating?: FloatingMode;
   float: (mode: FloatingMode) => void;
   app: boolean;
+  openFiles: () => void;
   install: NotebookInstall;
   hasLanding: boolean;
   wizard: DriveWizardController;
   expanded: boolean;
   more: boolean;
   status: string;
-  setTheme: (theme: string) => void;
+  syncState?: "offline" | "sending" | "connect" | "retry" | "pending";
+  retryAt?: number;
+  syncNow: () => Promise<void>;
   setStatus: (status: string) => void;
   update: (field: string, value: unknown) => void;
   open: (note?: Row) => void;
@@ -116,7 +118,6 @@ export function NoteDialog(p: Props) {
     [panel, setPanel] = createSignal(""),
     [tags, setTags] = createSignal(true),
     [editTags, setEditTags] = createSignal(false),
-    [zoom, setZoom] = createSignal(100),
     [share, setShare] = createSignal(""),
     [working, setWorking] = createSignal(false),
     [reference, setReference] = createSignal(""),
@@ -348,14 +349,8 @@ export function NoteDialog(p: Props) {
     const text = p.signed
       ? (await json("/notebook/download", "POST", p.note)).markdown
       : markdown();
-    const url = URL.createObjectURL(
-      new Blob([text], { type: "text/markdown;charset=utf-8" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = (p.note?.title || "Note") + ".md";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadFile((p.note?.title || "Note") + ".md",
+      new Blob([text], {type:"text/markdown;charset=utf-8"}));
   }
   function openWiki(title: string) {
     void run(async () => {
@@ -505,7 +500,8 @@ export function NoteDialog(p: Props) {
       ref={dialog}
       class="ui-dialog notebook-note-dialog ux-system"
       classList={{ "notebook-workspace": p.app, "notebook-expanded": p.expanded, "notebook-mini": mini() }}
-      data-note-theme={p.theme}
+      data-note-theme={p.settings.active().theme}
+      data-hide-numbers={p.settings.active().lineNumbers ? undefined : ""}
       aria-label="Personal note"
       onFocusOut={(e) => {
         const surface = ".notebook-edit-body,.community-writer-format,.notebook-find-dialog";
@@ -574,7 +570,7 @@ export function NoteDialog(p: Props) {
                 disabled={!p.note}
                 onClick={() => p.expand(!p.expanded)}
               />
-            </div>}><GoogleHeader notebook /></Show>
+            </div>}><NotebookAccount settings={p.settings} /></Show>
           </>
         }
       />
@@ -583,23 +579,10 @@ export function NoteDialog(p: Props) {
           class="notebook-note-panel settings-themes"
           aria-label="Note background"
         >
-          <For each={notebookThemes}>
-            {(theme) => (
-              <button
-                data-note-theme={theme}
-                aria-pressed={p.theme === theme}
-                onClick={() =>
-                  void run(async () => {
-                    await savePreference("notebook", "theme", theme);
-                    p.setTheme(theme);
-                    setPanel("");
-                  })
-                }
-              >
-                {theme}
-              </button>
-            )}
-          </For>
+          <NoteColors selected={p.settings.active().theme} select={theme => void run(async () => {
+            await p.settings.saveTheme(theme);
+            setPanel("");
+          })} />
         </div>
       </Show>
       <Show when={panel() === "share"}>
@@ -685,7 +668,7 @@ export function NoteDialog(p: Props) {
         <section
           ref={paper}
           class="notebook-note-paper"
-          style={{ "--notebook-scale": String(zoom() / 100) }}
+          style={{ "--notebook-scale": String(p.settings.size() / 100) }}
         >
           <Show when={p.signed}>
             <Show when={p.hasLanding} fallback={<NoteDrive wizard={p.wizard} />}>
@@ -885,7 +868,9 @@ export function NoteDialog(p: Props) {
           <button onClick={p.keepBoth}>Keep both versions</button>
         </div>
       </Show>
-      <span class="notebook-save-status" role="status">{p.note && p.status}</span>
+      <Show when={p.syncState} fallback={<span class="notebook-save-status" role="status">{p.note && p.status}</span>}>
+        {state => <SyncStatus state={state()} deadline={p.retryAt} sync={p.syncNow} />}
+      </Show>
       <footer class="notebook-note-footer">
         <IconButton
           label={tags() ? "Hide tags" : "Show tags"}
@@ -929,18 +914,7 @@ export function NoteDialog(p: Props) {
           </IconButton>
         </Show>
         <OverflowMenu label="Text size" trigger={<>Aa <Icon name="chevron-down" /></>}>
-          <label class="notebook-zoom">
-            Text size{" "}
-            <input
-              type="range"
-              min="75"
-              max="200"
-              step="5"
-              value={zoom()}
-              onInput={(e) => setZoom(+e.currentTarget.value)}
-            />{" "}
-            {zoom()}%
-          </label>
+          <NoteTextSize value={p.settings.size()} change={p.settings.setZoom} />
         </OverflowMenu>
         <OverflowMenu label="More notebook actions">
           <IconButton
@@ -961,6 +935,9 @@ export function NoteDialog(p: Props) {
           </Show>
           <IconButton
             label="Version history" icon="clock-history" onClick={() => toggle("history")} />
+          <Show when={p.app}>
+            <IconButton label="Open .md files" icon="markdown" onClick={p.openFiles} />
+          </Show>
           <IconButton
             label="Download Markdown"
             icon="download"
@@ -1022,4 +999,31 @@ function NoteDrive(p: {wizard: DriveWizardController}) {
       </div>
     </div>
   );
+}
+
+function SyncStatus(p: {state: string; deadline?: number; sync: () => Promise<void>}) {
+  const [seconds, setSeconds] = createSignal(0);
+  createEffect(() => {
+    const deadline = p.deadline;
+    if (p.state !== "retry" || !deadline) return setSeconds(0);
+    const tick = () => setSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 500);
+    onCleanup(() => clearInterval(timer));
+  });
+  const message = () => {
+    switch (p.state) {
+      case "offline": return "Sync will resume when you’re online.";
+      case "connect": return "Connect Google Drive to sync.";
+      case "sending": return "Syncing…";
+      case "retry": return seconds() ? "Retrying sync in " + seconds() + "s." : "Retrying sync…";
+      default: return "Sync pending.";
+    }
+  };
+  return <div class="notebook-save-status notebook-sync-status">
+    <span role="status"><span>Saved on this device.</span>{" "}<span aria-live="off">{message()}</span></span>
+    <Show when={p.state === "retry" || p.state === "pending"}>
+      <button type="button" onClick={() => void p.sync()}>Sync now</button>
+    </Show>
+  </div>;
 }

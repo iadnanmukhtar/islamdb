@@ -485,3 +485,9 @@ body:has(.library-support) .notebook-dock { --dock-right:96px; }
   }
   .notebook-dock { --dock-right:.65rem; }
 }
+
+.notebook-sync-status { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex:none; }
+.notebook-sync-status button {
+  flex:none; border:0; background:none; color:inherit; font-weight:600;
+  text-decoration:underline; text-underline-offset:3px; padding:.25rem .4rem;
+}

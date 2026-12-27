@@ -148,7 +148,7 @@ test("an untitled draft cannot block item:96794 or receive its save", async ({pa
   await expect(page.getByText(/already have a note with this title/).first()).toBeVisible();
   await page.goto("/notebook?note_source=item:96794");
   await title.fill("Retry");
-  await expect(page.getByText(/Temporarily offline/).first()).toBeVisible();
+  await expect(page.getByText(/Retrying sync in/).first()).toBeVisible();
   attempts.length = 0;
   retry = true;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));

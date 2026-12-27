@@ -5,7 +5,8 @@ import { readerCachePolicy } from "../../../shared/reader-cache-policy";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order";
 import { catalogPath } from "../features/library/collections";
 import { sunnahDay } from "../../../shared/sunnah-day";
-import { browserStorage, readerEditMode, sessionKey } from "./browser-storage";
+import { readerEditMode, sessionKey } from "./browser-storage";
+import { storedSession } from "./session-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
 import { publicReaderJson, readerApiKey, readerApiPath } from "./api-path";
 import { readerResponseTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
@@ -98,20 +99,7 @@ export async function invalidateBrowserPages(tags?: readonly string[], paths: Re
 
 export { sessionKey };
 export function auth() {
-  if (isServer) return null;
-  const persistent = browserStorage("localStorage");
-  const tab = browserStorage("sessionStorage");
-  const saved = persistent?.getItem(sessionKey);
-  const legacy = tab?.getItem(sessionKey);
-  if (legacy != null && persistent) {
-    if (saved === null) persistent.setItem(sessionKey, legacy);
-    tab?.removeItem(sessionKey);
-  }
-  return JSON.parse(saved ?? legacy ?? "null") as {
-    uid: string;
-    token: string;
-    admin?: boolean;
-  } | null;
+  return isServer ? null : storedSession() ?? null;
 }
 // The edge must verify the bearer session before granting the admin rate limit.
 export function accountHeaders(session: NonNullable<ReturnType<typeof auth>>): Record<string, string> {
@@ -156,7 +144,7 @@ function privateTranslationRead(path: string) {
   return path.toLowerCase().includes(khattabAlias) || (translationCollection(path) && !!auth());
 }
 
-type ApiOptions = Pick<RequestInit, "cache" | "headers" | "keepalive">;
+type ApiOptions = Pick<RequestInit, "cache" | "headers" | "keepalive" | "signal">;
 export async function fetchApi(path: string, method = "GET", body?: unknown, options?: ApiOptions) {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw Error("Invalid API path");
@@ -177,6 +165,7 @@ export async function fetchApi(path: string, method = "GET", body?: unknown, opt
   const url = (isServer ? apiOrigin() : "") + readerApiPath(path);
   const init: RequestInit = {
     keepalive: options?.keepalive,
+    signal: options?.signal,
     cache: options?.cache ?? (!isServer && (readerEditMode() || privateTranslationRead(path)) ? "no-store" :
       activeReaderRefreshes && method === "GET" ? "reload" : translationCollection(path) ? "no-cache" : undefined),
     method,

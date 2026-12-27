@@ -35,6 +35,11 @@ export default createMiddleware({
       return new Response(request.method === "HEAD" ? null : JSON.stringify({
         id: app, name: "Notebook", short_name: "Notebook",
         start_url: app, scope: notebook, display: "standalone",
+        related_applications: [{platform:"webapp", url:path, id:new URL(app, url).href}],
+        file_handlers: [{
+          action: app, name: "Markdown document",
+          accept: {"text/markdown": [".md"]}, launch_type: "multiple-clients",
+        }],
         theme_color: "#24355e", background_color: "#fafafa",
         icons: [192, 512].map(size => ({
           src: `/static/img/pwa/notebook-${size}.png`, sizes: `${size}x${size}`, type: "image/png",
