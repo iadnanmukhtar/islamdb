@@ -1,3 +1,4 @@
+import type { DriveWizardController } from "./drive-wizard";
 import { NoteHistoryPanel } from "./note-history-panel";
 import { GoogleHeader } from "../account/google-header";
 import { NotebookBrand, NotebookInstallBanner, type NotebookInstall } from "./notebook-app";
@@ -41,7 +42,6 @@ import { auth, db, type Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
 import { LinkedText, noteBodyTags, sourceOutline } from "./note-renderer";
 import { savePreference } from "../settings/preferences";
-import { mountDrive } from "../settings/settings-drive-controls";
 import { MarkdownToolbar } from "../../shared/markdown-toolbar";
 
 
@@ -69,6 +69,8 @@ type Props = {
   float: (mode: FloatingMode) => void;
   app: boolean;
   install: NotebookInstall;
+  hasLanding: boolean;
+  wizard: DriveWizardController;
   expanded: boolean;
   more: boolean;
   status: string;
@@ -685,13 +687,21 @@ export function NoteDialog(p: Props) {
           class="notebook-note-paper"
           style={{ "--notebook-scale": String(zoom() / 100) }}
         >
+          <Show when={p.signed}>
+            <Show when={p.hasLanding} fallback={<NoteDrive wizard={p.wizard} />}>
+              <Show when={p.wizard.setup() && !p.wizard.visible()}>
+                <div class="notebook-drive-panel small">
+                  <button type="button" class="ux-secondary-action" onClick={p.wizard.open}>
+                    {p.wizard.setup()!.label}
+                  </button>
+                </div>
+              </Show>
+            </Show>
+          </Show>
           <Show
             when={p.note}
             fallback={<p role="status">{p.status || "Loading note…"}</p>}
           >
-            <Show when={p.signed}>
-              <NoteDrive />
-            </Show>
             <Show when={p.signed && key() && !key().startsWith("general")}>
               <LinkedNotes
                 source={p.note!}
@@ -994,9 +1004,9 @@ export function NoteDialog(p: Props) {
   );
 }
 
-function NoteDrive() {
+function NoteDrive(p: {wizard: DriveWizardController}) {
   let root!: HTMLDivElement;
-  onMount(() => onCleanup(mountDrive(root)));
+  onMount(() => onCleanup(p.wizard.mount(root)));
   return (
     <div ref={root}>
       <div

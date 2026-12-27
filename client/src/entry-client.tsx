@@ -1,4 +1,6 @@
-import { browserStorage } from "./shared/browser-storage";
+import { browserStorage, sessionKey } from "./shared/browser-storage";
+import { isInstalledApp, restoreInstalledSession } from "./features/account/installed-session";
+import { resumeInstalledSession } from "./features/account/google-sign-in";
 import { watchArticleCase } from "./shared/article-prefix";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
 import { canStartReader } from "./shared/reader-startup";
@@ -34,10 +36,10 @@ function startReader() {
     ]);
   } catch { /* Some browsers disable storage. */ }
   window.addEventListener("storage", event => {
-    if (event.storageArea === localStorage && (event.key === "islamdb-session" || event.key === null)) location.reload();
+    if (event.storageArea === localStorage && (event.key === sessionKey || event.key === null)) location.reload();
   });
   // A frozen history entry can miss the storage event when another tab signs out.
-  const savedSession = () => browserStorage("localStorage")?.getItem("islamdb-session");
+  const savedSession = () => browserStorage("localStorage")?.getItem(sessionKey);
   let sessionAtHide: string | null | undefined;
   window.addEventListener("pagehide", event => {
     if (event.persisted) sessionAtHide = savedSession();
@@ -63,4 +65,9 @@ function startReader() {
 
 // AdSense captures the rendered HTML before displaying its script-free copy.
 // Its capture browser and embedded copies only need the server-rendered reader.
-if (canStartReader()) startReader();
+if (canStartReader()) {
+  if (isInstalledApp()) {
+    window.addEventListener("online", resumeInstalledSession);
+    void restoreInstalledSession().then(startReader);
+  } else startReader();
+}

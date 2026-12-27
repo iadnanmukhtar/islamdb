@@ -1,4 +1,5 @@
 import { isNotebookApp } from "../../shared/notebook-path";
+import { restoreInstalledSession } from "./installed-session";
 import { readerEditMode } from "../../shared/browser-storage";
 import { batch, createEffect, createSignal, on } from "solid-js";
 import { auth, json, request, sessionKey, type Row } from "../../shared/data";
@@ -66,6 +67,15 @@ export function currentUser() {
       throw error;
     }
   })().finally(() => { checking = undefined; });
+}
+
+// A launch without a connection may have skipped either recovery or validation.
+export async function resumeInstalledSession() {
+  if (signedInUser() || signingIn || checking) return;
+  await restoreInstalledSession();
+  if (signedInUser() || signingIn) return;
+  const user = await currentUser().catch(() => null);
+  if (user) advanceSignIn(version => version + 1);
 }
 
 export function loadGoogleServices() {

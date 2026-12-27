@@ -14,8 +14,17 @@ interface DriveState {
 }
 interface ShadowState { enabled: boolean; pending: number }
 
+export interface DriveSetup {
+  label: string;
+  working: boolean;
+  migrating: boolean;
+  message: string;
+  connect: () => void;
+}
+
 // Scope Drive and Picker callbacks to the mounted Settings panel.
-export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void) {
+export function mountDrive(root: HTMLElement, onReady?: (ready: boolean, setup?: DriveSetup) => void,
+  requestSetup?: () => void) {
   void loadGoogleServices().catch(() => {});
   let state: DriveState | null = null,
     working = false,
@@ -33,7 +42,12 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void
     return notebookJson("/notebook/drive" + path, method, body);
   }
   function paint() {
-    onReady?.(!!state?.connected && state.migrated && !state.needsDriveAccess && !message);
+    const ready = !!state?.connected && state.migrated && !state.needsDriveAccess;
+    const label = state?.needsDriveAccess ? "Reconnect Google Drive"
+      : state?.connected ? "Finish moving notes" : "Connect Google Drive";
+    onReady?.(ready && !message, !ready && state?.configured ? {
+      label, working, message, connect, migrating: state.connected && !state.needsDriveAccess,
+    } : undefined);
     for (const button of importButtons) {
       button.hidden = !state?.connected || !state?.migrated;
       button.disabled = working || !!state?.needsDriveAccess;
@@ -85,11 +99,7 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void
         !state.configured ||
         (state.connected && state.migrated && !state.needsDriveAccess);
       button.disabled = working;
-      button.textContent = state.needsDriveAccess
-        ? "Reconnect Google Drive"
-        : state.connected
-          ? "Finish moving notes"
-          : "Connect Google Drive";
+      button.textContent = label;
       const folder = panel.querySelector<HTMLAnchorElement>("[data-notebook-drive-folder]");
       if (folder) {
         folder.hidden = !settingsPanel || !state.connected || !state.folderUrl;
@@ -136,7 +146,8 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void
     if (ownGeneration !== generation) return;
     message = "";
     await refresh();
-    document.dispatchEvent(new CustomEvent("notebookDriveConnected"));
+    if (ownGeneration === generation && state?.connected && state.migrated && !state.needsDriveAccess)
+      document.dispatchEvent(new CustomEvent("notebookDriveConnected"));
   }
   async function finishMigration() {
     working = true;
@@ -202,7 +213,12 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void
         }
       },
     });
-    client.requestCode();
+    try { client.requestCode(); }
+    catch {
+      working = false;
+      message = "Allow the Google Drive pop-up and try again.";
+      paint();
+    }
   }
   function loadPicker() {
     if (window.google?.picker) return Promise.resolve();
@@ -370,10 +386,11 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void
     });
   for (const button of importButtons)
     button.addEventListener("click", importFromDrive);
+  const begin = requestSetup || connect;
   for (const panel of panels) {
     panel
       .querySelector<HTMLButtonElement>("[data-notebook-drive-connect]")!
-      .addEventListener("click", connect);
+      .addEventListener("click", begin);
     panel
       .querySelector("[data-notebook-drive-disconnect]")
       ?.addEventListener("click", async () => {
@@ -412,6 +429,9 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean) => void
   }
   refresh();
   return () => {
+    for (const panel of panels)
+      panel.querySelector("[data-notebook-drive-connect]")?.removeEventListener("click", begin);
+    for (const button of importButtons) button.removeEventListener("click", importFromDrive);
     window.removeEventListener("focus", recheck);
     window.removeEventListener("online", recheck);
     document.removeEventListener("notebookDriveDisconnected", recheck);

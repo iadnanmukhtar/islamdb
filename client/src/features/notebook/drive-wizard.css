@@ -1,0 +1,21 @@
+.notebook-drive-wizard {
+  width:min(440px,92vw); max-height:90dvh; padding:clamp(18px,5vw,26px);
+  border:0; border-radius:18px; box-shadow:0 20px 70px #0a183844;
+  color:#203154; background:white; font-size:15px; line-height:1.5;
+}
+.notebook-drive-wizard::backdrop { background:rgb(17 29 55 / .46); }
+.notebook-drive-wizard h2 { font-size:24px; font-weight:650; margin:16px 0 9px; color:inherit; }
+.notebook-drive-wizard p { color:#526079; margin:0 0 18px; }
+.notebook-drive-wizard p:empty { margin:0; }
+.notebook-drive-wizard ol { background:#f2f4fa; border-radius:12px; padding:14px; display:grid; gap:11px; margin:0 0 24px; }
+.notebook-drive-wizard li { display:flex; align-items:center; gap:10px; color:#526079; }
+.notebook-drive-wizard li span { display:grid; place-content:center; flex:none; width:24px; height:24px; border-radius:50%; background:#dfe4f1; color:#354572; font-size:13px; font-weight:bold; }
+.notebook-drive-wizard li[aria-current] { color:inherit; }
+.notebook-drive-wizard li[aria-current] span { background:#25365d; color:white; }
+.notebook-drive-wizard footer { display:flex; justify-content:flex-end; gap:10px; align-items:center; flex-wrap:wrap; }
+.notebook-drive-wizard footer button { padding:10px 14px; font-size:14px; border-radius:9px; }
+.notebook-drive-wizard :is(.later,.drive-setup-close) { background:none; color:#354572; border:0; }
+.notebook-drive-wizard .drive-setup-close { position:absolute; right:12px; top:10px; width:44px; height:44px; }
+@media (max-width:400px) {
+  .notebook-drive-wizard footer { flex-direction:column-reverse; align-items:stretch; gap:2px; }
+}

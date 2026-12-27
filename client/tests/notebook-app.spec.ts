@@ -485,3 +485,188 @@ for (const base of ["/notebook", "/quran/notebook"]) {
     await expect(button(workspace,"Open note: Across windows")).toHaveCount(0);
   });
 }
+
+test("Recent notes stay readable on hover, keyboard focus and selection", async ({page}) => {
+  await page.goto(app);
+  await title(page).fill("Sidebar contrast");
+  await editor(page).fill("A draft");
+  const row = page.locator(".notebook-rail-item").filter({hasText:"Sidebar contrast"});
+  const readable = () => expect.poll(() => row.evaluate(el => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    function luminance(color: string) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0,0,1,1);
+      const [r,g,b] = Array.from(ctx.getImageData(0,0,1,1).data, value => {
+        const c = value / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126*r + 0.7152*g + 0.0722*b;
+    }
+    const rail = el.closest(".notebook-note-rail");
+    if (!rail) return 0;
+    luminance(getComputedStyle(rail).backgroundColor);
+    const bg = luminance(getComputedStyle(el).backgroundColor);
+    const fg = luminance(getComputedStyle(el).color);
+    return (Math.max(bg,fg)+0.05)/(Math.min(bg,fg)+0.05);
+  })).toBeGreaterThanOrEqual(4.5);
+  await expect(row).toHaveAttribute("aria-current","page");
+  await readable();
+  await button(page,"New note").click();
+  await row.hover();
+  await readable();
+  await page.mouse.move(0,0);
+  await row.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(row).toBeFocused();
+  await readable();
+});
+
+async function driveSetup(page: Page, state = {configured:true, connected:false, migrated:false, needsDriveAccess:false}) {
+  await connectDrive(page);
+  await page.route("**/api/v1/notebook/drive", r => r.fulfill({json:state}));
+  return state;
+}
+
+test("Drive wizard can be dismissed and reopened without losing the draft", async ({page}) => {
+  const state = await driveSetup(page);
+  await page.route("https://accounts.google.com/**", r => r.abort());
+  await page.route("**/api/v1/study/notes**", r => r.fulfill({status:503,json:{error:"Offline"}}));
+  await page.goto(app);
+  const wizard = page.locator(".notebook-drive-wizard");
+  await button(page,"Connect Google Drive").click();
+  await expect(wizard).toBeVisible();
+  await expect(wizard.locator("li")).toHaveCount(3);
+  await button(page,"Not now").click();
+  await editor(page).fill("My retained draft");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(wizard).toHaveCount(0);
+  await button(page,"Connect Google Drive").click();
+  await expect(wizard).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(editor(page)).toContainText("My retained draft");
+  await page.evaluate(() => {
+    const w = window as any;
+    w.google = {accounts:{oauth2:{initCodeClient:(config:any) => ({
+      requestCode:() => { w.oauth = config; },
+    })}}};
+  });
+  await button(page,"Connect Google Drive").click();
+  await wizard.getByRole("button",{name:"Connect Google Drive"}).click();
+  await expect(wizard.locator('[aria-current="step"]')).toContainText("Allow access");
+  await page.evaluate(() => (window as any).oauth.error_callback());
+  await expect(wizard.getByRole("status")).toContainText("cancelled or blocked");
+  await page.route("**/api/v1/notebook/drive/connect", r => {
+    state.connected = true;
+    return r.fulfill({json:state});
+  });
+  let finish!: () => void;
+  const migration = new Promise<void>(resolve => { finish = resolve; });
+  await page.route("**/api/v1/notebook/drive/migrate", async r => {
+    await migration;
+    state.migrated = true;
+    await r.fulfill({json:{done:true}});
+  });
+  await wizard.getByRole("button",{name:"Connect Google Drive"}).click();
+  await page.evaluate(() => { void (window as any).oauth.callback({code:"fixture"}); });
+  await expect(wizard.locator('[aria-current="step"]')).toContainText("Copy and verify");
+  finish();
+  await expect(wizard).toHaveCount(0);
+  await expect(page.locator(".notebook-install-banner")).toBeVisible();
+  await expect(editor(page)).toContainText("My retained draft");
+});
+
+test("the site automatically opens Drive setup on My Notebook and in the editor", async ({page}) => {
+  await driveSetup(page);
+  const wizard = page.locator(".notebook-drive-wizard");
+  await page.goto("/notebook");
+  await expect(wizard).toBeVisible();
+  await button(page,"Not now").click();
+  await button(page,"Connect Google Drive").click();
+  await expect(wizard).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page,"New note").click();
+  await expect(editor(page)).toBeVisible();
+  await expect(wizard).toHaveCount(0);
+  await page.route("**/api/v1/study/notes?*", r => r.fulfill({json:{notes:[]}}));
+  await page.goto("/quran/notebook?title=Draft");
+  await expect(wizard).toBeVisible();
+  await button(page,"Close Drive setup").click();
+  await expect(title(page)).toHaveValue("Draft");
+  await page.getByRole("dialog",{name:"Personal note"}).getByRole("button",{name:"Connect Google Drive"}).click();
+  await expect(wizard).toBeVisible();
+});
+
+test("app setup opens on request in the editor and automatically in All notes", async ({page}) => {
+  const state = await driveSetup(page);
+  state.connected = state.needsDriveAccess = true;
+  const wizard = page.locator(".notebook-drive-wizard");
+  await page.goto("/quran/notebook/app");
+  await expect(button(page,"Reconnect Google Drive")).toBeVisible();
+  await expect(wizard).toHaveCount(0);
+  await button(page,"All notes").click();
+  await expect(wizard.getByRole("heading")).toHaveText("Reconnect Google Drive");
+  await button(page,"Close Drive setup").click();
+  state.needsDriveAccess = false;
+  await page.reload();
+  await button(page,"Finish moving notes").click();
+  await expect(wizard.getByRole("heading")).toHaveText("Finish moving notes");
+  await expect(wizard.locator('[aria-current="step"]')).toContainText("Copy and verify");
+});
+
+test("offline and unavailable Drive status never trigger setup", async ({page,context}) => {
+  const state = await driveSetup(page);
+  state.configured = false;
+  await page.goto(app);
+  await expect(editor(page)).toBeVisible();
+  const wizard = page.locator(".notebook-drive-wizard");
+  await expect(wizard).toHaveCount(0);
+  state.configured = true;
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(wizard).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(button(page,"Connect Google Drive")).toBeVisible();
+  await expect(wizard).toHaveCount(0);
+  await button(page,"All notes").click();
+  await expect(wizard).toBeVisible();
+});
+
+test("a revoked Drive token offers setup without interrupting the app editor", async ({page}) => {
+  const state = await driveSetup(page);
+  state.connected = state.migrated = true;
+  await page.route("**/api/v1/study/notes**", r => {
+    state.connected = false;
+    return r.fulfill({status:428,json:{error:"Connect Google Drive to use your notebook."}});
+  });
+  await page.goto(app);
+  await expect(page.locator(".notebook-install-banner")).toBeVisible();
+  await editor(page).fill("Changed before revocation");
+  await expect(button(page,"Connect Google Drive")).toBeVisible();
+  await expect(page.locator(".notebook-drive-wizard")).toHaveCount(0);
+  await button(page,"Connect Google Drive").click();
+  await expect(page.locator(".notebook-drive-wizard")).toBeVisible();
+  await expect(page.locator(".notebook-install-banner")).toHaveCount(0);
+  await button(page,"Not now").click();
+  await expect(editor(page)).toContainText("Changed before revocation");
+});
+
+for (const base of ["/notebook", app]) test("Drive setup resumes a blocked note link at " + base, async ({page}) => {
+  const state = await driveSetup(page);
+  state.connected = true;
+  const note = {source_key:"general:locked", title:"Original link", markdown:"Recovered body", version:2};
+  await page.route("**/api/v1/study/notes?*", r => state.migrated
+    ? r.fulfill({json:{note}})
+    : r.fulfill({status:428,json:{error:"Finish moving your existing notes to Google Drive."}}));
+  await page.route("**/api/v1/notebook/drive/migrate", r => {
+    state.migrated = true;
+    return r.fulfill({json:{done:true}});
+  });
+  await page.goto(base + "?note_source=general%3Alocked");
+  const wizard = page.locator(".notebook-drive-wizard");
+  if (base === app) await button(page,"Finish moving notes").click();
+  await wizard.getByRole("button",{name:"Finish moving notes"}).click();
+  await expect(wizard).toHaveCount(0);
+  await expect(title(page)).toHaveValue("Original link");
+  await expect(editor(page)).toContainText("Recovered body");
+});

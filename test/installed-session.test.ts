@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import test from "node:test";
+import cookieParser from "cookie-parser";
+import express from "express";
+import { recoveryCookie } from "../shared/session-recovery.js";
+import { communityAccessCookie } from "../shared/community-access.js";
+
+process.env.ISLAMDB_MYSQL_URL = "mysql://fixture@127.0.0.1:1/islamdb_test";
+const { accountSessions } = await import("../server/features/study/accountSessions.js");
+const { default: loginRoutes } = await import("../server/features/account/api/loginRoutes.js");
+const { default: local } = await import("../server/features/account/services/LocalAuth.js");
+const { default: settings } = await import("../server/features/account/services/UserSettings.js");
+const { pool } = await import("../server/db.js");
+
+test("Home Screen cookies recover only an active session on the same origin", async t => {
+  const profiles = new Map<string, string>();
+  t.mock.method(pool, "query", async () => [[]]);
+  t.mock.method(pool, "execute", async (sql: string, [id, profile]: [string | Buffer, string]) => {
+    const key = Buffer.isBuffer(id) ? id.toString("hex") : id;
+    if (sql.startsWith("INSERT")) profiles.set(key, profile);
+    else if (sql.startsWith("DELETE")) profiles.delete(key);
+    else assert.match(sql, /^SELECT profile/);
+    return [profiles.has(key) ? [{profile: profiles.get(key)}] : []];
+  });
+  t.mock.method(local, "verifyToken", () => ({uid: "reader", admin: true}));
+  t.mock.method(settings, "isAdminUser", async () => false);
+  const server = express().use(cookieParser(), accountSessions, loginRoutes).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const url = "http://127.0.0.1:" + address.port;
+  const issued = await fetch(url + "/persistent", {method: "POST", headers: {authorization: "Bearer hdb1.fixture"}});
+  const {token} = await issued.json();
+  const cookie = recoveryCookie + "=" + token;
+  const authorization = "Bearer " + token;
+  function checkCookie(response: Response, cleared = false) {
+    const cookies = response.headers.getSetCookie();
+    const value = cookies.find(c => c.startsWith(recoveryCookie + "="));
+    assert.ok(value);
+    assert.ok(value.startsWith((cleared ? recoveryCookie + "=" : cookie) + ";"));
+    assert.match(value, /Path=\/;/);
+    assert.doesNotMatch(value, /Domain=/i);
+    assert.match(value, /HttpOnly/);
+    assert.match(value, /Secure/);
+    assert.match(value, /SameSite=Strict/);
+    assert.match(value, cleared ? /Expires=.*1970/ : /Max-Age=34560000/);
+    assert.ok(cookies.some(c => c.startsWith(communityAccessCookie + "=")));
+  }
+  checkCookie(issued);
+  const session = await fetch(url + "/session", {headers: {authorization}});
+  checkCookie(session);
+  const cookieOnly = await fetch(url + "/session", {headers: {cookie}});
+  assert.equal((await cookieOnly.json()).loggedIn, false);
+  const restore = (headers: Record<string,string>) => fetch(url + "/restore", {method: "POST", headers});
+  const sameOrigin = {"sec-fetch-site": "same-origin"};
+  assert.equal((await restore({cookie})).status, 403);
+  assert.equal((await restore({cookie, "sec-fetch-site": "same-site"})).status, 403);
+  assert.equal((await restore({cookie, authorization, ...sameOrigin})).status, 403);
+  assert.equal((await restore(sameOrigin)).status, 204);
+  const restored = await restore({cookie, ...sameOrigin});
+  assert.match(restored.headers.get("cache-control")!, /private, no-store/);
+  assert.deepEqual(await restored.json(), {uid: "reader", token, admin: false});
+  assert.equal(profiles.size, 1);
+  checkCookie(await fetch(url + "/logout", {method: "POST", headers: {authorization, cookie}}), true);
+  const revoked = await restore({cookie, ...sameOrigin});
+  assert.equal(revoked.status, 204);
+  checkCookie(revoked, true);
+});

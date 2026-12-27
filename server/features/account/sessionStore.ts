@@ -3,7 +3,7 @@ import { pool, rows } from "../../db.js";
 import type { AccountProfile } from "./services/LocalAuth.js";
 import userSettings from "./services/UserSettings.js";
 
-export const prefix = "islamdb1.";
+export { sessionPrefix as prefix } from "../../../shared/session-recovery.js";
 export const digest = (token: string) => createHash("sha256").update(token).digest();
 let ready: Promise<unknown> | undefined;
 export function prepare() {

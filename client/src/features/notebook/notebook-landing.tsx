@@ -24,7 +24,7 @@ import { FilterSearch } from "../../shared/filter-search";
 import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
-import { mountDrive } from "../settings/settings-drive-controls";
+import type { DriveWizardController } from "./drive-wizard";
 import { cardTags, notebookTagCounts } from "./note-tag-rename";
 import { NoteTagRenameDialog } from "./note-tag-rename-dialog";
 import { syncNotebookCards } from "./notebook-cache";
@@ -40,6 +40,7 @@ const general: Row = {
 export function NotebookLanding(p: {
   app: boolean;
   install: NotebookInstall;
+  wizard: DriveWizardController;
   hidden: boolean;
   owner: string;
   theme: string;
@@ -121,8 +122,7 @@ export function NotebookLanding(p: {
   const lifetime = createMemo(() => Math.max(stats()?.lifetime_created || 0,
     ...owned().map(n => Number(n.lifetime_created) || 0)));
   createEffect(() => {
-    p.install.setReady(false);
-    if (signed()) onCleanup(untrack(() => mountDrive(drive, p.install.setReady)));
+    if (signed()) onCleanup(untrack(() => p.wizard.mount(drive, p.install.setReady)));
   });
   onMount(() => {
     setTrigger(document.getElementById("notebook-filter-trigger") || undefined);

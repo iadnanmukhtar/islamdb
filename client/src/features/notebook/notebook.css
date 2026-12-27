@@ -301,8 +301,12 @@ body:has(.notebook-note-dialog:modal) { overflow:hidden; }
 .notebook-section-folded { display:none!important; }
 .notebook-rail-item small { flex:none; white-space:nowrap; font-size:.59rem; opacity:.52; font-variant-numeric:tabular-nums; }
 .notebook-note-rail :is(.notebook-rail-heading,.ux-secondary-action) { margin:.1rem 0; font-size:.8rem; padding:.25rem .4rem; min-height:0; }
-.notebook-note-rail .notebook-rail-item { background:transparent; color:inherit; border:0; }
-.notebook-note-rail .notebook-rail-item:is(:hover,[aria-current]) { background:color-mix(in srgb,var(--note-edge) 18%,transparent); }
+.notebook-note-dialog .notebook-note-rail button.notebook-rail-item { background:transparent; color:inherit; border:0; }
+/* The shared menu uses white text on hover. Rails use a light tint instead. */
+.notebook-note-dialog .notebook-note-rail button.notebook-rail-item:is(:hover,:focus-visible,[aria-current]) {
+  color:inherit;
+  background:color-mix(in srgb,currentColor 10%,transparent);
+}
 .notebook-rail-resize { position:absolute; top:0; bottom:0; right:0; width:6px; cursor:col-resize; touch-action:none; }
 .notebook-heading-rail .notebook-rail-resize { right:auto; left:0; }
 .notebook-note-dialog .notebook-zoom { margin-block:0; }

@@ -17,6 +17,10 @@ export async function notebookResponse(path: string, method = "GET", body?: unkn
 
   const data = await response.json().catch(() => null);
   const status = response.status;
+  // A revoked token is discovered by a Drive operation, sometimes long after
+  // the editor first checked connection status. Confirm it before prompting.
+  if (status === 428 && !path.startsWith("/notebook/drive"))
+    document.dispatchEvent(new CustomEvent("notebookDriveDisconnected"));
   let message = typeof data?.error === "string" ? data.error : data?.message;
   // The Drive store also uses 409 when its server-side lock wait expires.
   if ((status === 409 && message === "Another notebook operation is in progress. Please retry.") ||

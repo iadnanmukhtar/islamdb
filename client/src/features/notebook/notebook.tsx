@@ -1,3 +1,4 @@
+import { DriveWizard, createDriveWizard } from "./drive-wizard";
 import { checkpoint, copyNote, sameContent, versionsOf } from "./note-history";
 import { isNotebookApp } from "../../shared/notebook-path";
 import { createNotebookInstall, lastNote, rememberNote, useNotebookLinks } from "./notebook-app";
@@ -207,6 +208,7 @@ export default function Notebook(
     [offset, setOffset] = createSignal(0),
     [more, setMore] = createSignal(false);
   const [editing, setEditing] = createSignal(false);
+  const wizard = createDriveWizard(() => !app() || !editing());
   const [remoteBacklinks, setRemoteBacklinks] = createSignal<Row[]>();
   const backlinkSource = createMemo(() => current()?.source_key);
   const title = createMemo(() => current()?.title || "");
@@ -652,26 +654,40 @@ export default function Notebook(
       if (hasPending()) await retrySync();
     })().catch(e => { setStarting(false); setStatus(e.message); });
   });
+  // Retry a Drive-blocked deep link only while it is still the active request.
+  let resumeAfterDrive: (() => void) | undefined;
+  onMount(() => {
+    const resume = () => resumeAfterDrive?.();
+    document.addEventListener("notebookDriveConnected", resume);
+    onCleanup(() => document.removeEventListener("notebookDriveConnected", resume));
+  });
+  function loadSelection(request?: NoteRequest) {
+    resumeAfterDrive = undefined;
+    const uid = owner();
+    const selection = selectRoute(request);
+    const generation = routeGeneration;
+    void selection.catch(e => {
+      if (generation !== routeGeneration || owner() !== uid) return;
+      if (request?.restore) {
+        // A failed lookup is retryable. Only a confirmed missing note is removed.
+        if (!current()) props.remember(uid, request.source.source_key, "minimized");
+        return;
+      }
+      if (e.status === 428) resumeAfterDrive = () => {
+        if (generation === routeGeneration && uid === owner() && editing() && !current())
+          loadSelection(request);
+      };
+      setStatus(e.message);
+      setEditing(true);
+    }).finally(() => {
+      if (request && props.request === request) props.consume();
+    });
+  }
   createEffect(() => {
     const request = props.request;
     const search = !request && props.landing && loc.search && location.search;
     if (!owner() || (!request && !search)) return;
-    untrack(() => {
-      const selection = selectRoute(request);
-      const generation = routeGeneration;
-      void selection.catch(e => {
-        if (generation !== routeGeneration) return;
-        if (request?.restore) {
-          // A failed lookup is retryable. Only a confirmed missing note is removed.
-          if (!current()) props.remember(owner(), request.source.source_key, "minimized");
-          return;
-        }
-        setStatus(e.message);
-        setEditing(true);
-      }).finally(() => {
-        if (request && props.request === request) props.consume();
-      });
-    });
+    untrack(() => loadSelection(request));
   });
   createEffect(() => {
     const isOpen = editing();
@@ -878,6 +894,7 @@ export default function Notebook(
         <NotebookLanding
           app={app()}
           install={install}
+          wizard={wizard}
           hidden={app() && (starting() || editing())}
           filters={filters}
           owner={owner()}
@@ -892,6 +909,8 @@ export default function Notebook(
       </Portal>}</Show>
       <Show when={editing() && owner()}>
         <NoteDialog
+          hasLanding={!!props.landing}
+          wizard={wizard}
           searchNotes={searchNotes}
           replaceNotes={replaceNotes}
           renameTag={renameTag}
@@ -960,6 +979,9 @@ export default function Notebook(
             if (isCurrentEdit(note)) close();
           }}
         />
+      </Show>
+      <Show when={!starting() && floating() !== "minimized" && wizard.visible()}>
+        <DriveWizard setup={wizard.setup()!} close={wizard.dismiss} />
       </Show>
     </>
   );

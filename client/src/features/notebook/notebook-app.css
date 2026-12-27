@@ -72,12 +72,8 @@
   display:flex; flex:1 0 auto; justify-content:center; align-items:center; gap:.25rem;
   margin:0; padding:.3rem; min-height:32px; font-size:.78rem;
 }
-.notebook-workspace .notebook-note-rail .notebook-rail-item { color:inherit; }
 .notebook-workspace .notebook-note-rail:not(.notebook-heading-rail) .notebook-rail-item { padding:.44rem .4rem; }
 .notebook-workspace .notebook-drawer[data-side="recent"] .notebook-rail-heading { background:var(--notebook-rail); }
-.notebook-workspace .notebook-note-rail:not(.notebook-heading-rail) .notebook-rail-item:is(:hover,[aria-current]) {
-  background:color-mix(in srgb, currentColor 10%, transparent);
-}
 .notebook-app { background:var(--paper); }
 .notebook-app .notebook-landing { padding-top:1.8rem; max-width:1220px; }
 .notebook-app .notebook-tile-open { min-height:8.5rem; }

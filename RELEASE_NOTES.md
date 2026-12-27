@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Home Screen sign-in
+
+- On iOS and iPadOS 17.2 or later, adding Hadith Unlocked, Quran Unlocked or Notebook to the Home Screen while signed in can carry the same session into the app. Each successful session check renews a secure, host-only recovery cookie for up to 400 days. The app retries after reconnecting, and signing out revokes the shared session. Previously installed apps may need one sign-in. Verified simulated cookie-only installs, relaunches, sign-out and revoked copies over local HTTPS in WebKit and Chrome. Chrome also covered offline startup, reconnection and sign-out during recovery. API tests checked same-origin access and current account permissions.
+
+### Notebook workspace
+
+- Recent notes and outline rows keep their text and icons readable when hovered, selected or focused with the keyboard. Verified the original white-on-white failure in Chrome, inspected the corrected sidebar and checked contrast in all three states.
+- When an online, signed-in reader needs Google Drive setup, the same three-step wizard opens automatically on My Notebook, in the site editor and in the app’s All notes view. In the app editor, choose **Connect Google Drive** to start. A revoked connection prompts a fresh Drive check. If setup blocked a direct note link, Notebook retries that link after connection while it is still open. **Not now** keeps the draft open. Checked the modal on desktop and phone and simulated cancellation, retry, migration, reconnection and offline use.
+
 ### Notebook sync
 
 - The site and standalone app now use the same Recent notes order and record local edit times for typing, manual saves, replacements and tag renames. Renaming a tag also saves the earlier version. Deleting an open note closes it in the other window, and deletion checks for newer edits. A delayed page of notes is discarded after an account switch. Verified edits in both directions, shared history and deletion in Chrome on both readers. Updated browser checks for save messages and for rows rendered on demand after scrolling or resizing.

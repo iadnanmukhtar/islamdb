@@ -5,7 +5,7 @@ import { readerCachePolicy } from "../../../shared/reader-cache-policy";
 import { isLocalReverseTafsir } from "../../../shared/tafsir-order";
 import { catalogPath } from "../features/library/collections";
 import { sunnahDay } from "../../../shared/sunnah-day";
-import { browserStorage, readerEditMode } from "./browser-storage";
+import { browserStorage, readerEditMode, sessionKey } from "./browser-storage";
 import { queryLogUrl } from "../../../server/http/queryUrl";
 import { publicReaderJson, readerApiKey, readerApiPath } from "./api-path";
 import { readerResponseTags, cleanFlushPath, flushContentTags } from "../../../shared/reader-body-tags";
@@ -96,7 +96,7 @@ export async function invalidateBrowserPages(tags?: readonly string[], paths: Re
   });
 }
 
-export const sessionKey = "islamdb-session";
+export { sessionKey };
 export function auth() {
   if (isServer) return null;
   const persistent = browserStorage("localStorage");
