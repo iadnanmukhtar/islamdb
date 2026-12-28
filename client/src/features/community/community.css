@@ -111,12 +111,12 @@ main.community-wall-page { padding-inline: 0; width: min(calc(100% - 2rem), 70re
 .community-wall-page small { text-transform: none; letter-spacing: normal; }
 .community-person > div { flex: 1; }
 .community-person small { overflow-wrap: normal; }
-.community-wall-entry > .community-entry-actions { display: flex; }
+.reading-action-bar.community-feed-actions { display: flex; }
 .community-entry-actions > .community-comment-toggle { color: #185d96; font-weight: var(--ux-heading-weight); white-space: nowrap; }
 .community-entry-actions > .community-comment-toggle:hover { text-decoration: underline; }
 @media (max-width: 390px) {
-  .community-wall-entry > .community-entry-actions { column-gap: 0; }
-  .community-wall-entry > .community-entry-actions > button { min-inline-size: 2.15rem; }
+  .reading-action-bar.community-feed-actions { column-gap: 0; }
+  .reading-action-bar.community-feed-actions > button { min-inline-size: 2.15rem; }
 }
 .community-entry-gallery,
 .community-entry-gallery ~ :is(.community-tags, .community-entry-actions, .community-discussion) {

@@ -4,7 +4,7 @@ import { ActivityTime } from "../../shared/activity-time";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { FormattedBody } from "../../shared/formatted-body";
 import { WallDiscussion } from "./wall-discussion";
-import { useWallReactions, WallReactionButtons } from "./wall-reactions";
+import { useWallReactions, WallEntryActions } from "./wall-reactions";
 import { createSignal, For, Show } from "solid-js";
 import { auth, json, type Row } from "../../shared/data";
 import { arabicRunsHtml, html } from "../../shared/text";
@@ -283,38 +283,10 @@ export function WallEntry(p: {
             </Show>}
           </For>
         </div>
-        <div class="reading-action-bar community-entry-actions">
-          <Show when={r.likeSource && !privatePost}>
-            <WallReactionButtons
-              item={r}
-              reply={() => setComments(!comments())}
-              expanded={comments()}
-              removed={p.changed}
-            />
-          </Show>
-          <Show when={!privatePost && ["article", "note"].includes(kind)}>
-            <button
-              aria-label="Share"
-              title="Share"
-              onClick={() => setShare(true)}
-            >
-              <Icon name="share" />
-            </button>
-          </Show>
-          <Show when={r.likeSource && !privatePost}>
-            <button
-              class="community-comment-toggle"
-              aria-expanded={comments()}
-              onClick={() => setComments(!comments())}
-            >
-              {comments()
-                ? "Hide comments"
-                : state().commentCount
-                  ? "View comments (" + state().commentCount + ")"
-                  : "Add a comment"}
-            </button>
-          </Show>
-        </div>
+        <Show when={!privatePost}>
+          <WallEntryActions item={r} expanded={comments()} toggle={() => setComments(!comments())}
+            share={() => setShare(true)} removed={p.changed} />
+        </Show>
         <Show when={comments()}>
           <WallDiscussion
             item={r}

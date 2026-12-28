@@ -46,6 +46,36 @@ export function useWallReactions() {
   return useContext(Reactions)!;
 }
 
+export function hasShareAction(item: Row) {
+  return item.activity !== "comment" && ["article", "note"].includes(item.kind);
+}
+
+export function WallEntryActions(p: {
+  item: Row;
+  expanded: boolean;
+  toggle: () => void;
+  share: () => void;
+  removed?: () => void;
+}) {
+  const shared = useWallReactions();
+  const count = () => shared.read(p.item).commentCount;
+  return (
+    <div class="reading-action-bar community-entry-actions community-feed-actions">
+      <Show when={p.item.likeSource}>
+        <WallReactionButtons item={p.item} reply={p.toggle} expanded={p.expanded} removed={p.removed} />
+      </Show>
+      <Show when={hasShareAction(p.item)}>
+        <IconButton icon="share" label="Share" onClick={p.share} />
+      </Show>
+      <Show when={p.item.likeSource}>
+        <button type="button" class="community-comment-toggle" aria-expanded={p.expanded} onClick={p.toggle}>
+          {p.expanded ? "Hide comments" : count() ? "View comments (" + count() + ")" : "Add a comment"}
+        </button>
+      </Show>
+    </div>
+  );
+}
+
 export function WallReactionButtons(p: {
   item: Row;
   reply: () => void;

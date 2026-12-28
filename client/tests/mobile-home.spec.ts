@@ -37,9 +37,9 @@ test("guest opens public replies and keeps the selected book and post draft thro
   const home = page.locator(".home-community");
   await expect(home.locator(".home-source")).toHaveAttribute("href","/bukhari:6465");
   await expect(home.locator(".home-reply-preview")).toContainText("A morning routine.");
-  await home.getByText("1 reply").tap();
+  await home.getByRole("button",{name:"View comments (1)"}).tap();
   await expect(home.getByRole("region",{name:"Replies"})).toContainText("A morning routine.");
-  await home.getByText("1 reply").tap();
+  await home.getByRole("button",{name:"Hide comments"}).tap();
   await home.getByRole("button",{name:"Reply",exact:true}).tap();
   await expect(home.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
   await home.getByRole("button",{name:"Reply",exact:true}).tap();
@@ -60,7 +60,7 @@ test("guest opens public replies and keeps the selected book and post draft thro
   await expect(home.locator(".community-compose-link img")).toHaveAttribute("src",user.photo);
 });
 
-test("member likes and inline replies stay on the latest public post", async ({page}) => {
+test("member votes, reposts and inline replies stay on the latest public post", async ({page}) => {
   await session(page,true);
   const other = { ...post, id: 30, author: { handle:"other", name:"Other" }, excerpt:"Other question?" };
   await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[
@@ -75,10 +75,20 @@ test("member likes and inline replies stay on the latest public post", async ({p
     }
     return route.fulfill({json:{items:replies}});
   });
+  const votes: (string | null)[] = [];
   await page.route("**/api/v1/community/votes/**", route => {
     expect(route.request().url()).toMatch(/votes\/post\/29$/);
-    expect(route.request().postDataJSON()).toEqual({direction:"up"});
-    return route.fulfill({json:{liked:true,likeCount:1}});
+    const {direction} = route.request().postDataJSON();
+    votes.push(direction);
+    return route.fulfill({json:{liked:direction==="up",likeCount:Number(direction==="up"),
+      disliked:direction==="down",dislikeCount:Number(direction==="down")}});
+  });
+  const reposts: boolean[] = [];
+  await page.route("**/api/v1/community/reposts/**", route => {
+    expect(route.request().url()).toMatch(/reposts\/post\/29$/);
+    const {reposted} = route.request().postDataJSON();
+    reposts.push(reposted);
+    return route.fulfill({json:{reposted,repostCount:Number(reposted)}});
   });
   await page.goto("/");
   const home = page.locator(".home-community");
@@ -86,12 +96,95 @@ test("member likes and inline replies stay on the latest public post", async ({p
   const like = home.getByRole("button",{name:"Like",exact:true});
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed","true");
+  const dislike = home.getByRole("button",{name:"Dislike",exact:true});
+  await dislike.tap();
+  await expect(dislike).toHaveAttribute("aria-pressed","true");
+  await expect(like).toHaveAttribute("aria-pressed","false");
+  await dislike.tap();
+  await expect(dislike).toHaveAttribute("aria-pressed","false");
+  expect(votes).toEqual(["up","down",null]);
+  const repost = home.getByRole("button",{name:"Repost",exact:true});
+  await repost.tap();
+  await expect(repost).toHaveAttribute("aria-pressed","true");
+  await repost.tap();
+  await expect(repost).toHaveAttribute("aria-pressed","false");
+  expect(reposts).toEqual([true,false]);
   await home.getByRole("button",{name:"Reply",exact:true}).click();
   const reply = home.getByLabel("Write a reply");
   await reply.fill("I start after Fajr.");
   await home.getByRole("button",{name:"Post",exact:true}).click();
   await expect(home.getByRole("region",{name:"Replies"})).toContainText("I start after Fajr.");
-  await expect(home.getByText("1 reply")).toBeVisible();
+  await expect(home.getByRole("button",{name:"Reply",exact:true})).toHaveText("1");
+  await home.getByRole("button",{name:"Hide comments"}).tap();
+  await expect(home.getByRole("button",{name:"View comments (1)"})).toBeVisible();
+});
+
+test("both homepages use the Community actions at phone and desktop widths", async ({page}) => {
+  await session(page);
+  const article = {...post, kind:"article", tags:"tafsir", feedHtml:"", commentCount:0,
+    likeCount:0, dislikeCount:0, repostCount:0};
+  const reflection = {...article, kind:"comment", activity:"hadiths_comments",
+    likeSource:"hadiths_comments", url:"/bukhari:6465#comments"};
+  await page.route("**/api/v1/community/feed*", route => route.fulfill({json:{items:[article,reflection]}}));
+  await page.route("**/api/v1/community/discussion/**", route => route.fulfill({json:{items:[]}}));
+  for (const path of ["/","/quran"]) {
+    await page.goto(path);
+    const row = page.locator(".home-thread .community-entry-actions");
+    const icons = ["Like","Dislike","Reply","Repost"];
+    if (path === "/quran") icons.push("Share");
+    const buttons = row.locator("button[aria-label]");
+    await expect(buttons).toHaveCount(icons.length);
+    expect(await buttons.evaluateAll(els => els.map(el => el.ariaLabel))).toEqual(icons);
+    const comment = row.getByRole("button",{name:"Add a comment"});
+    await expect(comment).toBeVisible();
+    for (const width of [320,360,390,393,430,1440]) {
+      await page.setViewportSize({width,height:844});
+      const boxes = await buttons.evaluateAll(els => els.map(el => el.getBoundingClientRect()));
+      const spacing = boxes[1].x - boxes[0].x;
+      for (const [i,box] of boxes.entries()) {
+        expect(box.x - boxes[0].x).toBeCloseTo(i * spacing, 0);
+        expect(box.y).toBe(boxes[0].y);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      if (width >= 360) expect((await comment.boundingBox())!.y).toBe(boxes[0].y);
+      expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await comment.click();
+    await expect(row.getByRole("button",{name:"Reply"})).toHaveAttribute("aria-expanded","true");
+    await row.getByRole("button",{name:"Reply"}).click();
+    await expect(comment).toBeVisible();
+  }
+});
+
+test("mobile reaction counts wrap inside the card and refresh on sign-in", async ({page}) => {
+  await session(page);
+  let signed = false;
+  await page.route("**/api/v1/community/feed*", route => {
+    signed = !!route.request().headers().authorization;
+    return route.fulfill({json:{items:[{...post, commentCount:123, likeCount:45, dislikeCount:2,
+      repostCount:12, liked:signed, reposted:signed}]}});
+  });
+  await page.route("**/api/v1/community/discussion/**", route =>
+    route.fulfill({json:{items:[],hasMore:true,offset:50}}));
+  await page.goto("/");
+  const row = page.locator(".home-thread .community-entry-actions");
+  const toggle = row.getByRole("button",{name:"View comments (123)"});
+  await expect(toggle).toBeVisible();
+  for (const width of [320,375,390,393,430]) {
+    await page.setViewportSize({width,height:844});
+    expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await expect(toggle).toHaveCSS("white-space","nowrap");
+  }
+  const repost = row.getByRole("button",{name:"Repost",exact:true});
+  await repost.tap();
+  await expect(row.getByText("Sign-in required")).toBeVisible();
+  await row.getByRole("button",{name:"sign in",exact:true}).tap();
+  await page.getByRole("button",{name:"Continue with Google"}).click();
+  await expect(repost).toHaveAttribute("aria-pressed","true");
+  await expect(row.getByRole("button",{name:"Like",exact:true})).toHaveAttribute("aria-pressed","true");
+  expect(signed).toBe(true);
+  await expect(toggle).toBeVisible();
 });
 
 test("a revision links to the hadith and keeps replies on the revision", async ({page}) => {
@@ -128,7 +221,7 @@ test("a Quran source like uses the public cursor and opens the exact tafsir with
   await expect(card).toContainText("Test Reader liked a tafsir");
   await expect(card.locator(".home-source")).toHaveAttribute("href",like.url);
   await expect(card.locator(".home-source strong")).toHaveText("Tafsir Mokhtasar");
-  await expect(card.locator(".home-thread-actions")).toHaveCount(0);
+  await expect(card.locator(".community-entry-actions")).toHaveCount(0);
   expect(requests).toEqual(["","?offset=20&cursor=next%2F20"]);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
 });
@@ -341,7 +434,7 @@ test("compact homepage reflections keep three lines and full-size action targets
     await expect(card.locator(".home-excerpt")).toHaveCSS("-webkit-line-clamp","3");
     await expect(card.locator(".home-excerpt")).toHaveCSS("font-size","15px");
     await expect(card.locator("header .community-avatar")).toHaveCSS("width","30px");
-    await expect(card.locator(".home-thread-actions button").last()).toHaveCSS("min-height","44px");
+    await expect(card.locator(".community-entry-actions button").last()).toHaveCSS("min-height","44px");
     expect((await card.boundingBox())!.height).toBeLessThan(190);
   }
 });

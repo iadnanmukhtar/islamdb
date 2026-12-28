@@ -3,11 +3,10 @@ import { ActivityTime } from "../../shared/activity-time";
 import { auth, json, type Row } from "../../shared/data";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { Icon } from "../../shared/icon";
-import { IconButton } from "../../shared/icon-button";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { readerHref } from "../../shared/reader-link";
 import { promptGoogleSignIn, signedInUser, signInRequested } from "../account/google-sign-in";
-import { ReaderSignInPrompt } from "../account/sign-in-prompt";
+import { hasShareAction, useWallReactions, WallEntryActions, WallReactionsProvider } from "../community/wall-reactions";
 import { Avatar, CommunityComposeLink, mediaUrl } from "../community/wall-controls";
 import { WallComposer } from "../community/wall-composer";
 import { DiscussionComposer, DiscussionEntry, orderedReplies } from "../discussion/discussion";
@@ -105,7 +104,9 @@ function HomeThread(p: { topic: Conversation }) {
       </div>
       <OverflowMenu label="More actions">
         <a href={path}>{discussion ? "Open discussion" : "Open source"}</a>
-        <button onClick={() => setSharing(true)}>Share</button>
+        <Show when={!discussion || !hasShareAction(post)}>
+          <button onClick={() => setSharing(true)}>Share</button>
+        </Show>
       </OverflowMenu>
     </header>
     <Show when={compact} fallback={<>
@@ -120,7 +121,9 @@ function HomeThread(p: { topic: Conversation }) {
       </a>
     </Show>
     <Show when={discussion}>
-      <HomeDiscussion topic={p.topic} share={() => setSharing(true)} />
+      <WallReactionsProvider>
+        <HomeDiscussion topic={p.topic} share={() => setSharing(true)} />
+      </WallReactionsProvider>
     </Show>
     <Show when={sharing()}><ShareOptions title={post.shareTitle || post.title || "Community post"}
       text={text} path={post.shareUrl || post.url} close={() => setSharing(false)} /></Show>
@@ -133,14 +136,11 @@ function HomeDiscussion(p: { topic: Conversation; share: () => void }) {
   const [rows, setRows] = createSignal<Row[]>([]);
   const [more, setMore] = createSignal(0);
   const [expanded, setExpanded] = createSignal(false);
-  const [replying, setReplying] = createSignal(false);
+  const reactions = useWallReactions();
   const [draft, setDraft] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  const [prompt, setPrompt] = createSignal(false);
   const [error, setError] = createSignal("");
   const [readError, setReadError] = createSignal("");
-  const [likes, setLikes] = createSignal({ liked: false, likes: 0 });
-  const [count, setCount] = createSignal(Number(post.commentCount || 0));
   const preview = createMemo(() => rows().find(r => !r.deleted && !r.parentId));
   const [loading, setLoading] = createSignal(false);
   let readVersion = 0;
@@ -154,39 +154,37 @@ function HomeDiscussion(p: { topic: Conversation; share: () => void }) {
       const items: Row[] = offset ? [...rows(), ...page.items] : page.items;
       setRows(items);
       setMore(page.hasMore ? page.offset : 0);
-      if (!page.hasMore) setCount(items.filter(row => !row.deleted).length);
+      if (!page.hasMore) reactions.update(post, { commentCount: items.filter(row => !row.deleted).length });
     } catch {
       if (version === readVersion) setReadError("Replies could not load.");
     } finally {
       if (version === readVersion) setLoading(false);
     }
   }
-  const [loadingLikes, setLoadingLikes] = createSignal(true);
-  const originalUser = auth()?.uid;
+  // Keep the selected discussion and its draft while refreshing account-specific reactions.
+  let account = auth()?.uid;
   createEffect(on(() => signedInUser()?.uid, uid => {
+    if (uid === account || (!uid && auth())) return;
+    account = uid;
     let active = true;
     onCleanup(() => { active = false; });
-    setLoadingLikes(true);
-    void api.likes(!!uid && uid !== originalUser)
-      .then(state => { if (active) setLikes(state); })
-      .catch(() => { if (active) setLikes({ liked: false, likes: Number(post.likeCount || 0) }); })
-      .finally(() => { if (active) setLoadingLikes(false); });
+    reactions.update(post, { liked: false, disliked: false, reposted: false, busy: !!uid });
+    if (!uid) return;
+    void api.reactions()
+      .then(state => { if (active && state) reactions.update(post, state); })
+      .catch(() => { /* Leave the public counts in place if the feed is unavailable. */ })
+      .finally(() => { if (active) reactions.update(post, { busy: false }); });
   }));
   void read();
-  async function change(action: "like" | "reply") {
-    if (!signedInUser()) return setPrompt(true);
-    if (busy()) return;
+  async function reply() {
+    if (busy() || !signedInUser() || !draft().trim()) return;
     setBusy(true);
     setError("");
     try {
-      if (action === "reply") {
-        await api.reply(draft().trim());
-        setDraft("");
-        setCount(n => n + 1);
-        setExpanded(true);
-        setReplying(false);
-        await read();
-      } else setLikes(await api.like(likes().liked));
+      await api.reply(draft().trim());
+      setDraft("");
+      reactions.update(post, { commentCount: Number(reactions.read(post).commentCount || 0) + 1 });
+      await read();
     } catch (e) {
       setError((e as Error).message);
     } finally { setBusy(false); }
@@ -198,26 +196,17 @@ function HomeDiscussion(p: { topic: Conversation; share: () => void }) {
         <span dir="auto"><strong>{row().author?.name}</strong> {plainReply(row())}</span>
       </button>
     }</Show>
-    <div class="home-thread-actions">
-      <IconButton icon={likes().liked ? "heart-fill" : "heart"} label="Like"
-        aria-pressed={likes().liked} count={likes().likes} hideZero disabled={busy() || loadingLikes()} onClick={() => void change("like")} />
-      <button aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
-        <Icon name="chat-right-text" /> {count() ? count() + (count() === 1 ? " reply" : " replies") : "Replies"}
-      </button>
-      <IconButton label="Share" icon="share" onClick={p.share} />
-      <button aria-expanded={replying()} onClick={() => setReplying(!replying())}><Icon name="reply" /> Reply</button>
-    </div>
-    <Show when={prompt()}><ReaderSignInPrompt close={() => setPrompt(false)} reason="to participate in Community." /></Show>
+    <WallEntryActions item={post} expanded={expanded()} toggle={() => setExpanded(!expanded())} share={p.share} />
     <FeedbackMessage error message={error()} />
     <FeedbackMessage error message={readError()} retry={() => void read()} />
-    <Show when={replying()}><div class="home-thread-reply">
-      <Show when={signedInUser()} fallback={<div>Join the conversation.
-        <button class="ux-primary-action" onClick={promptGoogleSignIn}>Sign in</button></div>}>
-        <DiscussionComposer value={draft()} label="Write a reply" placeholder="Write a reply…"
-          inputRef={el => el.focus({ preventScroll: true })} busy={busy()} onInput={setDraft} onSubmit={() => void change("reply")} />
-      </Show>
-    </div></Show>
     <Show when={expanded()}>
+      <div class="home-thread-reply">
+        <Show when={signedInUser()} fallback={<div>Join the conversation.
+          <button class="ux-primary-action" onClick={promptGoogleSignIn}>Sign in</button></div>}>
+          <DiscussionComposer value={draft()} label="Write a reply" placeholder="Write a reply…"
+            inputRef={el => el.focus({ preventScroll: true })} busy={busy()} onInput={setDraft} onSubmit={reply} />
+        </Show>
+      </div>
       <section aria-label="Replies" class="discussion-feed">
         <Show when={loading()}><p role="status">Loading replies…</p></Show>
         <Show when={!loading() && !rows().length && !readError()}><p>Be the first to reply.</p></Show>

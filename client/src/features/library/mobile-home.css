@@ -6,6 +6,8 @@
     width: calc(100% - 2rem);
     padding: 0;
   }
+  /* Let the shared action buttons use the card inset without reducing their tap targets. */
+  .home-thread > .community-entry-actions { margin: .25rem -.35rem; max-width: none; }
   .library-homepage .library-support.over-shelf { display: none; }
   .library-homepage .library-shelf-column { padding: 0; }
   .library-homepage .home-wide-label { display: none; }
@@ -54,8 +56,5 @@
 }
 @media (max-width: 359px) {
   .library-homepage .library-shelf-tabs button { padding-inline: .2rem; }
-  .home-thread-actions { gap: .15rem; }
-  .home-thread-actions button { font-size: .82rem; gap: .2rem; }
-  .home-thread-actions button:last-child { font-size: .86rem; }
   .library-homepage :is(.home-library-heading, .quran-library-header) h1 { font-size: 1.1rem; }
 }

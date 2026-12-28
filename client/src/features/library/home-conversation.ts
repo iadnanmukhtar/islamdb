@@ -165,15 +165,12 @@ export function conversationActions({ post, feedPath }: Conversation) {
     replies(offset = 0) {
       return json("/community/discussion/" + target + "?offset=" + offset);
     },
-    async likes(refresh: boolean) {
-      const latest = refresh && (await json(feedPath)).items.find((r: Row) =>
-        r.activity === post.activity && r.id === post.id);
-      const item = latest || post;
-      return { liked: !!item.liked, likes: Number(item.likeCount || 0) };
-    },
-    async like(liked: boolean) {
-      const data = await json("/community/votes/" + target, "PUT", { direction: liked ? null : "up" });
-      return { liked: data.liked, likes: Number(data.likeCount) };
+    async reactions() {
+      const latest = (await json(feedPath)).items.find((r: Row) =>
+        r.activity === post.activity && r.likeSource === post.likeSource && (r.likeId || r.id) === id);
+      if (!latest) return;
+      const { liked, disliked, reposted, likeCount, dislikeCount, repostCount } = latest;
+      return { liked, disliked, reposted, likeCount, dislikeCount, repostCount };
     },
     reply(text: string) {
       return writePublishedContent("Reflection", "/community/discussion/" + target, "POST", { markdown: text });
