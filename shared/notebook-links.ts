@@ -1,5 +1,22 @@
+// Markdown renderers can percent-encode non-Latin heading fragments.
+export function noteFragmentId(href: string) {
+  const id = href.slice(1);
+  try { return decodeURIComponent(id); } catch { return id; }
+}
+
 export function normalizeNoteTitle(title?: string | null) {
   return (title || "").normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+// Use identical title matching for cached editor suggestions and API callers.
+export function matchingNoteTitles(notes: {title?: string | null; source_key?: string}[], query: string) {
+  const search = (value: string) => normalizeNoteTitle(value).normalize("NFKD").replace(/\p{M}/gu, "");
+  const terms = search(query).split(/\s+/).filter(Boolean);
+  return notes.flatMap(({title, source_key}) => {
+    if (!title) return [];
+    const normalized = search(title);
+    return terms.every(term => normalized.includes(term)) ? [{title, source_key}] : [];
+  }).sort((a, b) => a.title.localeCompare(b.title)).slice(0, 20);
 }
 
 // Test the destination of a rendered anchor, so examples in code and link

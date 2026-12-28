@@ -2,6 +2,7 @@ export interface FormatExample {
   name: string;
   source: string;
   hint?: string;
+  notebookPreview?: boolean;
 }
 export interface FormatTopic {
   name: string;
@@ -22,7 +23,7 @@ export const formatTopics: FormatTopic[] = [
   {name:"Headings & structure", examples:[
     {name:"Six heading levels", source:"# Chapter\n## Section\n### Topic\n#### Subtopic\n##### Detail\n###### Note"},
     {name:"Underlined headings", source:"Chapter\n=======\n\nSection\n-------",hint:"An equals underline gives level one. A hyphen underline gives level two."},
-    {name:"Heading anchors and contents", source:"@[toc]\n\n## Reading list {#reading}\n\n[Return to reading list](#reading)"},
+    {name:"Heading anchors and contents", source:"@[toc]\n\n## Reading list {#reading}\n\n[Return to reading list](#reading)",hint:"Add {#reading} at the end of a heading to give it a link target. This does not tag the note. Use @[toc] on its own line to list the headings."},
     {name:"Paragraphs and line breaks", source:"First line\nNext line\n\nNew paragraph",hint:"Leave two blank lines between blocks for extra space."},
     {name:"Divider", source:"Above\n\n---\n\nBelow",hint:"Three asterisks (***) or underscores (___) on a separate line also make a divider."},
     {name:"Private text in My Notebook", source:"%% Check this date %%\n\n%%\nDraft translation.\nVerify the source.\n%%",hint:"These annotations appear in your own note and downloaded Markdown. Sharing and printing omit them."}
@@ -42,6 +43,12 @@ export const formatTopics: FormatTopic[] = [
   {name:"Links & footnotes", examples:[
     {name:"Links and autolinks", source:'[My Notebook](/notebook "Open notebook")\n<https://example.org> · <reader@example.org>',hint:"Plain web addresses also become links. Put a URL in backticks to display it literally."},
     {name:"Reusable reference links", source:'[Read the source][edition] · [edition][] · [edition]\n\n[edition]: https://example.org "Edition"'},
+    {
+      name:"Hashtags and heading links in My Notebook",
+      notebookPreview:true,
+      source:"## Reading list {#reading}\n\nTag this note with #reading.\n\n[Return to reading list](#reading) or [#reading](#reading)",
+      hint:"The green #reading tag filters your notes. Both blue links jump to the Reading list heading, even when the link text is #reading. Only the standalone hashtag adds a tag. In a saved note, click a link to follow it. While editing, hold ⌘ on Mac or Ctrl on Windows or Linux and click."
+    },
     {name:"Internal links in My Notebook", source:"[[Reading list]] · [[Reading list|My sources]]",hint:"Type two opening brackets followed by at least two letters of a note title. A pipe lets you supply a different link label."},
     {name:"Scripture references", source:"bukhari:1\n\nquran:17:18-20",hint:"Put a reference on its own line and press Enter to expand it. Use ![[quran:1:1]] for an embedded citation."},
     {name:"Named and repeated footnotes", source:"A reading[^edition] and its variant[^edition].\n\n[^edition]: Compare both editions.\n\n    A second paragraph.",hint:"Type definitions anywhere. Preview and print collect them below the text. Named labels stay as written. The live Markdown editor tidies numeric labels when you leave editing or save. Arabic digits such as [^١] also work."},

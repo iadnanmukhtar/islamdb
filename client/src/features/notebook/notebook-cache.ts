@@ -31,6 +31,22 @@ export async function cacheNotes(owner: string, notes: Row[]) {
   });
 }
 
+// Mounting the landing page, reconnecting and restoring a floating note can
+// overlap. Only background refreshes join an existing read. Explicit bulk
+// edits must still take a new snapshot after the last local write.
+const refreshing = new Map<string, Promise<number>>();
+let lastRefresh: {owner: string; time: number} | undefined;
+export function refreshNotebookCards(owner: string, ifStale = false) {
+  const active = refreshing.get(owner);
+  if (active) return active;
+  if (ifStale && lastRefresh?.owner === owner && Date.now() - lastRefresh.time < 60000)
+    return Promise.resolve(0);
+  lastRefresh = {owner, time: Date.now()};
+  const request = syncNotebookCards(owner).finally(() => refreshing.delete(owner));
+  refreshing.set(owner, request);
+  return request;
+}
+
 // Compare the snapshot again at commit time. An edit, save or deletion in
 // another tab may have completed while Drive was listing the folder.
 export async function syncNotebookCards(owner: string) {
@@ -43,6 +59,7 @@ export async function syncNotebookCards(owner: string) {
   }
   if (auth()?.uid !== owner) throw Error("Your notebook account changed.");
   const result = await notebookJson("/notebook/cards", "POST", {versions});
+  if (auth()?.uid !== owner) throw Error("Your notebook account changed.");
   if (!Array.isArray(result.keys) || !Array.isArray(result.notes))
     throw Error("The notebook returned an unreadable list. Please retry.");
   const keys = new Set(result.keys);

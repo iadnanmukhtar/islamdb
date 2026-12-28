@@ -1,20 +1,21 @@
-import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { matchingNoteTitles } from "../../../../shared/notebook-links";
 import type { Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
 
 export function LinkedNotes(p: {
   source: Row;
+  notes: Row[];
   editingLinks: boolean;
   locked: boolean;
   open: (note: Row) => void;
   report: (message: string) => void;
 }) {
   const [related, setRelated] = createSignal<Row[]>([]);
-  const [query, setQuery] = createSignal<string>(),
-    [choices, setChoices] = createSignal<Row[]>([]);
+  const [query, setQuery] = createSignal<string>();
   const [revision, refresh] = createSignal(0),
     [busy, setBusy] = createSignal(false);
-  const source = () => p.source.source_key;
+  const source = createMemo(() => p.source.source_key);
   createEffect(() => {
     const key = source();
     revision();
@@ -29,30 +30,10 @@ export function LinkedNotes(p: {
       active = false;
     });
   });
-  createEffect(() => {
+  const choices = createMemo(() => {
     const text = query();
-    const key = source();
-    setChoices([]);
-    if (!p.editingLinks || text === undefined) return;
-    let active = true;
-    const timer = setTimeout(
-      () =>
-        void json("/notebook/links?q=" + encodeURIComponent(text.trim()))
-          .then((r) => {
-            if (active)
-              setChoices(
-                (r.notes || []).filter((n: Row) => n.source_key !== key),
-              );
-          })
-          .catch((e) => {
-            if (active) p.report(e.message);
-          }),
-      200,
-    );
-    onCleanup(() => {
-      active = false;
-      clearTimeout(timer);
-    });
+    if (!p.editingLinks || text === undefined) return [];
+    return matchingNoteTitles(p.notes.filter(n => n.version && n.source_key !== source()), text);
   });
   async function link(entry: Row) {
     if (busy()) return;

@@ -1,3 +1,4 @@
+import { createMutable } from "solid-js/store";
 import { MarkdownFiles } from "./markdown-file-dialog";
 import { DriveWizard, createDriveWizard } from "./drive-wizard";
 import { checkpoint, copyNote, sameContent, versionsOf } from "./note-history";
@@ -7,16 +8,14 @@ import { Portal } from "solid-js/web";
 import type { FloatingMode, NoteRequest } from "./note-host";
 import { samplerDefaults } from "./sampler-defaults";
 import { createNotebookSettings, NotebookSettingsPanel } from "./notebook-settings";
-import { splitNoteFrontmatter } from "./note-frontmatter";
-import { linksToNote, normalizeNoteTitle } from "../../../../shared/notebook-links";
-import { renderNoteFragment } from "./note-renderer";
+import { createBacklinks } from "./note-backlinks";
 import { mediaIds } from "../../../../shared/notebook-media";
 import { currentUser, signedInUser } from "../account/google-sign-in";
 import { noteFootnoteChanges, applyFootnoteChanges } from "./note-footnotes";
 import { draftMetadata, noteFingerprint } from "./note-version";
 import type { NoteChange } from "./note-search";
 import { renameNotebookTag } from "./note-tag-rename";
-import { cacheNotes, saveReplacements, startDeviceNotebook, syncNotebookCards } from "./notebook-cache";
+import { cacheNotes, refreshNotebookCards, saveReplacements, startDeviceNotebook, syncNotebookCards } from "./notebook-cache";
 import { canSync, matchesUploadBase, readRemoteNote, uploadDraft } from "./notebook-upload";
 import { createSyncSchedule, onSyncOpportunity, retryableSyncError } from "./notebook-sync";
 import { NotebookLanding } from "./notebook-landing";
@@ -53,7 +52,7 @@ export default function Notebook(
   const install = createNotebookInstall();
   const [fileGuide, setFileGuide] = createSignal(false);
   const openFiles = () => setFileGuide(true);
-  const filters = { query: "", tag: "" };
+  const filters = createMutable({ query: "", tag: new URLSearchParams(loc.search).get("tag") || "" });
   const [starting, setStarting] = createSignal(app());
   const [expanded, setExpanded] = createSignal(false);
 
@@ -221,12 +220,10 @@ export default function Notebook(
   const [owner, setOwner] = createSignal(""),
     [list, setList] = createSignal<Row[]>([]),
     [current, setCurrent] = createSignal<Row>(),
-    [status, setStatus] = createSignal(""),
-    [offset, setOffset] = createSignal(0),
-    [more, setMore] = createSignal(false);
+    [status, setStatus] = createSignal("");
   const [editing, setEditing] = createSignal(false);
   const wizard = createDriveWizard(() => !app() || !editing());
-  const [remoteBacklinks, setRemoteBacklinks] = createSignal<Row[]>();
+  const backlinks = createBacklinks();
   const backlinkSource = createMemo(() => current()?.source_key);
   const title = createMemo(() => current()?.title || "");
   // The live query confirms the first local write. An untouched blank draft
@@ -306,16 +303,6 @@ export default function Notebook(
       tags: [],
       version: 0,
     });
-  }
-  async function pull(page = 0) {
-    if (!accountOwnsNotebook()) return;
-    const uid = owner();
-    const r = await json("/study/notes?offset=" + page);
-    if (uid !== owner() || !accountOwnsNotebook()) return;
-    await cacheNotes(uid, r.notes);
-    setOffset(page);
-    setMore(r.hasMore);
-    await refresh();
   }
   function isCurrentEdit(draft: Row) {
     const active = current();
@@ -401,6 +388,7 @@ export default function Notebook(
     }
   }
   const syncSchedule = createSyncSchedule(hasPending, retrySync);
+  const [checking, setChecking] = createSignal<Row>();
   function syncState() {
     const note = current();
     if (!note || note.conflict || (!note.dirty && !note.version)) return;
@@ -410,7 +398,7 @@ export default function Notebook(
     if (!accountOwnsNotebook()) return "device";
     if (!note.dirty) {
       if (!syncSchedule.online()) return "cached";
-      if (unverified() === note.source_key) return "unverified";
+      if (unverified() === note.source_key) return checking() === note ? "sending" : "unverified";
       return note.driveFileUrl ? "drive" : "synced";
     }
     if (!canSync(note)) return "empty";
@@ -422,12 +410,11 @@ export default function Notebook(
     if (error) return error.retry ? "retry" : "blocked";
     return "pending";
   }
-  let checking = false;
   async function refreshOpenNote() {
     const active = current(), uid = owner();
-    if (checking || !active?.version || active.dirty || writing || !accountOwnsNotebook() ||
+    if (checking() || !active?.version || active.dirty || writing || !accountOwnsNotebook() ||
         !navigator.onLine || document.hidden) return;
-    checking = true;
+    setChecking(active);
     try {
       const note = await readRemoteNote(uid, active.source_key);
       if (current() === active) setUnverified(note ? undefined : active.source_key);
@@ -435,7 +422,7 @@ export default function Notebook(
           (note.version !== active.version || note.revision !== active.revision))
         await cacheNotes(uid, [note]);
     } catch { if (current() === active) setUnverified(active.source_key); }
-    finally { checking = false; }
+    finally { setChecking(undefined); }
   }
   async function syncNow() {
     const draft = current();
@@ -634,6 +621,7 @@ export default function Notebook(
     onCleanup(() => clearInterval(checkTimer));
     onSyncOpportunity(reconnected => {
       void refreshOpenNote();
+      if (!reconnected || !props.landing) refreshEditorCards(reconnected);
       if (reconnected) void settings.refresh();
       void retrySync(reconnected);
     });
@@ -650,7 +638,7 @@ export default function Notebook(
         await Promise.race([preferences, new Promise(resolve => setTimeout(resolve, 1000))]);
       // A note link starts editing before its lookup. Other query parameters
       // should not keep a normal app launch from restoring the last note.
-      if (app() && settings.active().reopenLast && uid === owner() && generation === routeGeneration && !editing()) {
+      if (app() && !filters.tag && settings.active().reopenLast && uid === owner() && generation === routeGeneration && !editing()) {
         const previous = lastNote(uid, list());
         // The initial snapshot is already local. Refresh the selected note in
         // the background without waiting on Drive before showing the editor.
@@ -714,38 +702,7 @@ export default function Notebook(
   });
   const back = createMemo(() => {
     const key = backlinkSource();
-    if (!key || !editing()) return [];
-    const name = title();
-    const local = list();
-    const uniqueTitle = local.some(n => n.source_key !== key && normalizeNoteTitle(n.title) === normalizeNoteTitle(name)) ? "" : name;
-    const remote = remoteBacklinks();
-    const matches = new Map((remote || []).map(n => [n.source_key, n]));
-    for (const n of local) {
-      if (n.source_key === key || (remote && !n.dirty)) continue;
-      matches.delete(n.source_key);
-      const markdown = String(n.markdown || "");
-      const {body} = splitNoteFrontmatter(markdown);
-      if (!/\[\[|notebook/i.test(body)) continue;
-      const template = document.createElement("template");
-      template.innerHTML = n.html || renderNoteFragment(body);
-      if ([...template.content.querySelectorAll("a[href]")].some(a =>
-        linksToNote(a.getAttribute("href")!, a.getAttribute("data-notebook-wiki"), key, uniqueTitle, location.origin)))
-        matches.set(n.source_key, n);
-    }
-    matches.delete(key);
-    return [...matches.values()].sort((a,b) => (a.title || a.source_title || "").localeCompare(b.title || b.source_title || ""));
-  });
-  createEffect(() => {
-    const key = backlinkSource(), name = title();
-    setRemoteBacklinks(undefined);
-    if (!editing() || !key || !accountOwnsNotebook() || !navigator.onLine) return;
-    let active = true;
-    const timer = setTimeout(() => {
-      void json("/notebook/backlinks?" + new URLSearchParams({source:key, title:name}))
-        .then(r => { if (active) setRemoteBacklinks(r.notes); })
-        .catch(() => {});
-    }, 250);
-    onCleanup(() => { active = false; clearTimeout(timer); });
+    return key && editing() ? backlinks(list(), key, title()) : [];
   });
   let timer: ReturnType<typeof setTimeout>;
   onCleanup(() => {
@@ -844,9 +801,16 @@ export default function Notebook(
         }
       });
   }
+  // Refresh suggestions when returning to a long-open notebook. Opening
+  // several notes in succession uses the same snapshot as the landing page.
+  function refreshEditorCards(force = false) {
+    if (!editing() || floating() === "minimized" || !accountOwnsNotebook() || !navigator.onLine) return;
+    void refreshNotebookCards(owner(), !force).catch(() => {
+      // A failed background check leaves local links and tags available.
+    });
+  }
   createEffect(() => {
-    if (!props.landing && expanded() && owner() !== "device" && navigator.onLine)
-      untrack(() => void pull().catch((e) => setStatus(e.message)));
+    if (backlinkSource()) refreshEditorCards();
   });
   async function prepareNotebook(action: string) {
     const uid = owner();
@@ -916,6 +880,11 @@ export default function Notebook(
       </Portal>}</Show>
       <Show when={editing() && owner()}>
         <NoteDialog
+          openTag={props.landing ? label => {
+            filters.query = "";
+            filters.tag = label;
+            close();
+          } : undefined}
           hasLanding={!!props.landing}
           wizard={wizard}
           searchNotes={searchNotes}
@@ -953,10 +922,6 @@ export default function Notebook(
           owner={owner()} recover={recover}
           resolveVersion={resolveVersion}
           backlinks={back()}
-          more={more()}
-          loadMore={() =>
-            pull(offset() + 12).catch((e) => setStatus(e.message))
-          }
           remove={async () => {
             const note = current();
             if (!note || !confirm("Delete this note?")) return;

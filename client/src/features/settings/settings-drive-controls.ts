@@ -1,3 +1,4 @@
+import { retryableSyncError } from "../notebook/notebook-sync";
 import { notebookJson } from "../notebook/notebook-request";
 import { auth } from "../../shared/data";
 import { loadGoogleServices } from "../account/google-sign-in";
@@ -114,8 +115,11 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean, setup?:
       }
     }
   }
-  async function refresh() {
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  async function refresh(attempt = 0) {
+    clearTimeout(retry);
     const ownGeneration = generation;
+    const owner = auth()?.uid;
     try {
       if (!auth()?.token) {
         state = null;
@@ -123,14 +127,24 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean, setup?:
         return;
       }
       const result = await request();
-      if (ownGeneration !== generation) return;
+      if (ownGeneration !== generation || auth()?.uid !== owner) return;
       state = result;
+      if (attempt) message = "";
       if (root.querySelector<HTMLElement>("[data-community-drive-controls]"))
         shadow = await request("/shadow");
       if (ownGeneration !== generation) return;
       paint();
     } catch (err) {
-      if (ownGeneration === generation) {
+      if (ownGeneration === generation && auth()?.uid === owner) {
+        // An upstream timeout is not a disconnection. Retry the read only,
+        // never replaying an authorization, migration or import.
+        if (!working && navigator.onLine && attempt < 2 && retryableSyncError(err)) {
+          retry = setTimeout(() => {
+            if (ownGeneration === generation && !working && auth()?.uid === owner && navigator.onLine)
+              void refresh(attempt + 1);
+          }, 2000 * (attempt + 1));
+          return;
+        }
         message = err instanceof Error ? err.message : String(err);
         paint();
       }
@@ -432,6 +446,7 @@ export function mountDrive(root: HTMLElement, onReady?: (ready: boolean, setup?:
     for (const panel of panels)
       panel.querySelector("[data-notebook-drive-connect]")?.removeEventListener("click", begin);
     for (const button of importButtons) button.removeEventListener("click", importFromDrive);
+    clearTimeout(retry);
     window.removeEventListener("focus", recheck);
     window.removeEventListener("online", recheck);
     document.removeEventListener("notebookDriveDisconnected", recheck);

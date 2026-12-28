@@ -1,3 +1,4 @@
+import { installTagLinks } from "../../../../shared/notebook-tags.js";
 import { namedNotebookFootnotes } from "../../../../shared/notebook-footnote-labels.js";
 import { sizeQuotedHeadings } from "../../../../shared/markdown-quote-headings.js";
 import { renderAyahMarkers } from "../../../../shared/ayah-markers.js";
@@ -110,6 +111,7 @@ let documentParser: ReturnType<typeof create>;
 function documentRenderer() {
   if (!documentParser) {
     documentParser = create({ references:true, footnotePrefix:'notebook' });
+    installTagLinks(documentParser);
     namedNotebookFootnotes(documentParser);
     documentParser.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
   }

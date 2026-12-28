@@ -519,3 +519,25 @@ test("editing follows the first letter on each Markdown line", async ({ page }) 
   await expect(lines.last()).toHaveCSS("direction", "rtl");
   await expect(lines.last()).toHaveCSS("text-align", "right");
 });
+
+test("hashtags filter notes independently of heading links", async ({page}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/notebook?title=Reading");
+  const editor = page.getByLabel("Live Markdown note");
+  await editor.fill("## Reading list {#reading}\n\n## درس {#درس}\n\n" + "Body\n\n".repeat(30) +
+    "#reading [#other](#درس) [Return](#reading)\n\nEnd");
+  await editor.press("ControlOrMeta+End");
+  const tag = 'a[data-notebook-tag="reading"]';
+  await expect(editor.locator(tag)).toHaveCount(1);
+  await expect(editor.locator('a[href^="#"]')).toHaveCount(2);
+  await editor.getByText("Return", {exact:true}).click({modifiers:["ControlOrMeta"]});
+  await expect(editor.locator("#reading")).toBeInViewport();
+  await page.getByRole("button", {name:"Save note", exact:true}).click();
+  const preview = page.getByLabel("Note preview");
+  await expect(preview.locator("[data-notebook-tag]")).toHaveCount(1);
+  await preview.getByText("#other", {exact:true}).click();
+  await expect(preview.locator("#درس")).toBeInViewport();
+  await preview.locator(tag).click();
+  await expect(page.locator('.notebook-tag-option[aria-pressed=true]').first()).toContainText("reading");
+  await expect(page.getByRole("button", {name:"Open note: Reading", exact:true})).toBeVisible();
+});

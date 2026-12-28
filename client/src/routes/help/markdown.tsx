@@ -12,10 +12,10 @@ const topics = formatTopics.map(topic => ({
 }));
 const publishing = { id: "community-publishing", name: "Publishing in Community" };
 
-function ExamplePreview(p: { source: string; prefix: string }) {
+function ExamplePreview(p: { source: string; prefix: string; notebookPreview?: boolean }) {
   let root!: HTMLDivElement;
   function markup() {
-    return renderNoteFragment(p.source)
+    return renderNoteFragment(p.source, p.notebookPreview)
       .replace(/\b(id="|href="#)([^"]+)"/g, (_, attr, id) => attr + p.prefix + id + '"')
       .replace(/<h([1-6])\b/g, '<div data-example-heading="$1"').replace(/<\/h[1-6]>/g, "</div>");
   }
@@ -46,7 +46,7 @@ export default function MarkdownGuide() {
         <div class="notebook-format-pair">
           <div class="notebook-format-source"><span>What to type</span><pre dir="ltr"><code>{example.source}</code></pre></div>
           <div class="notebook-format-result"><span>How it appears</span>
-            <ExamplePreview source={example.source} prefix={topic.id + "-" + index() + "-"} />
+            <ExamplePreview source={example.source} notebookPreview={example.notebookPreview} prefix={topic.id + "-" + index() + "-"} />
           </div>
         </div>
         <Show when={example.hint}><p>{example.hint}</p></Show>

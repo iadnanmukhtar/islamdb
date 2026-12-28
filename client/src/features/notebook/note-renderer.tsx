@@ -1,6 +1,6 @@
 /// <reference path="../../../../shared/markdown-plugins.d.ts" />
 import { namedNotebookFootnotes } from "../../../../shared/notebook-footnote-labels.js";
-import { notebookTags } from "../../../../shared/notebook-tags";
+import { installTagLinks, notebookTags } from "../../../../shared/notebook-tags";
 import { parseWikiLink } from "../../../../shared/notebook-links";
 import MarkdownIt from "markdown-it";
 import { installHistoryVideoPreview } from "../reader/history-video-preview";
@@ -39,6 +39,7 @@ const noteMarkdown = new MarkdownIt({ html: true, breaks: true, highlight(code, 
   return lang && hljs.getLanguage(lang) ? hljs.highlight(code, {language:lang}).value : "";
 }}).use(footnote).use(configureNotebookFormatting).use(hiddenBlocks).use(installHistoryVideoPreview);
 noteMarkdown.core.ruler.push("notebook_quoted_headings", state => sizeQuotedHeadings(state.tokens));
+installTagLinks(noteMarkdown);
 configureFootnotes(noteMarkdown);
 namedNotebookFootnotes(noteMarkdown);
 
@@ -144,7 +145,7 @@ function addContents(root: DocumentFragment) {
 }
 
 export function renderNoteFragment(source: string, underTitle = false, sharePrefix?: string) {
-  const safe = html(noteMarkdown.render(source, {prefix: sharePrefix || "notebook-local", includeHidden: !sharePrefix, videoPreviews: !sharePrefix}), true, !sharePrefix, underTitle);
+  const safe = html(noteMarkdown.render(source, {tagLinks: underTitle && !sharePrefix, prefix: sharePrefix || "notebook-local", includeHidden: !sharePrefix, videoPreviews: !sharePrefix}), true, !sharePrefix, underTitle);
   if (typeof document === "undefined" || (!source.includes("@[toc]") && !source.includes("<"))) return safe;
   const template = document.createElement("template");
   template.innerHTML = safe;

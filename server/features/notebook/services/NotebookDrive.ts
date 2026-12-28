@@ -1,5 +1,5 @@
 import { inlineImage, mediaIds, mediaUrl } from "../../../../shared/notebook-media.js";
-import { linksToNote } from "../../../../shared/notebook-links.js";
+import { linksToNote, matchingNoteTitles } from "../../../../shared/notebook-links.js";
 import { load as parseHtml } from "cheerio";
 import crypto from "crypto";
 import createError from "http-errors";
@@ -78,6 +78,9 @@ const FOLDER = "application/vnd.google-apps.folder";
 const FIELDS =
   "id,name,mimeType,trashed,parents,appProperties,version,createdTime,modifiedTime,size";
 const discoveryJobs = new Map<string, Promise<void>>();
+const scans = new Map<string, Promise<{notes: SavedNote[]; skipped: number}>>();
+const canImport = (file: DriveFile) =>
+  /\.md$/i.test(file.name || "") && !file.mimeType?.startsWith("application/vnd.google-apps.");
 const debug = debugModule("hadithdb:NotebookDrive");
 const sourceHash = (source: string) =>
   crypto.createHash("sha256").update(source).digest("hex");
@@ -349,7 +352,7 @@ async function locked<T>(uid: string, operation: () => Promise<T>, scope: "drive
       )[0][0].acquired === 1;
     if (!acquired)
       throw createError(
-        409,
+        503,
         "Another notebook operation is in progress. Please retry.",
       );
     return await operation();
@@ -651,7 +654,6 @@ async function prepareFrontmatter(body: NoteInput, previous: Partial<Note>) {
 function encode(note: Note) {
   const { markdown, title, tags, needsChecksum, ...metadata } = note;
   const custom = Frontmatter.parse(markdown);
-  // Compute when writing; subsequent reads use the stored checksum.
   // Never accept a caller-supplied checksum for new content.
   delete metadata.content_checksum;
   (metadata as Fields).cksum = revision(note);
@@ -705,11 +707,13 @@ function decode(text: unknown, source: string) {
     (typeof checksum !== "string" || !/^[a-f0-9]{64}$/.test(checksum))
   )
     throw createError(422, "The Drive note has an invalid content checksum.");
-  // Even an unchanged save upgrades older files to the canonical checksum field.
+  // A different Markdown editor may leave the original app metadata intact.
+  // Compare the actual content before acknowledging a retry or permitting a write.
+  const current = revision(note);
   return {
     ...note,
-    needsChecksum: metadata.cksum === undefined,
-    revision: checksum || revision(note),
+    needsChecksum: metadata.cksum !== current,
+    revision: current,
     created_at: metadata.created_at || null,
   };
 }
@@ -985,72 +989,23 @@ class Store {
     const id = await this.mapping(source);
     return id ? this.read(id, source) : null;
   }
-  async discover(selectedIds?: string[]) {
-    // Only inspect accessible files inside this owner's notebook folder.
-    // Files selected through Google Picker become visible under drive.file access.
+  // Called under the write lock. Recheck mappings and file identity here even
+  // when background discovery observed the file before a concurrent save.
+  async discover(selectedIds: string[]) {
     const known = await sql(
       "SELECT source_key,file_id FROM user_notebook_drive_files WHERE user_uid=?",
       [this.uid],
     );
-    const knownIds = new Set(known.map((entry) => entry.file_id));
-    const sources = new Set(known.map((entry) => entry.source_key));
-    let pageToken: string | undefined;
-    do {
-      const page: Page = selectedIds
-        ? {
-            files: await Promise.all(
-              selectedIds.map(
-                async (id) =>
-                  (
-                    await this.request(`drive/v3/files/${id}`, {
-                      params: { fields: FIELDS },
-                    })
-                  ).data,
-              ),
-            ),
-          }
-        : (
-            await this.request<Page>("drive/v3/files", {
-              params: {
-                q: `'${this.record.folder_id.replace(/['\\]/g, "\\$&")}' in parents and trashed = false`,
-                fields: `nextPageToken,files(${FIELDS})`,
-                pageSize: 1000,
-                ...(pageToken ? { pageToken } : {}),
-              },
-            })
-          ).data;
-      // Validate every selected file before writing any of them. Picker metadata is untrusted.
-      if (
-        selectedIds &&
-        page.files.some(
-          (file) =>
-            file.trashed ||
-            !file.parents?.includes(this.record.folder_id) ||
-            !/\.md$/i.test(file.name || "") ||
-            file.mimeType?.startsWith("application/vnd.google-apps."),
-        )
-      )
-        throw createError(
-          400,
-          "Choose Markdown (.md) files from your Hadith Unlocked folder.",
-        );
-      for (const file of page.files || []) {
-        if (
-          knownIds.has(file.id) ||
-          !/\.md$/i.test(file.name || "") ||
-          file.mimeType?.startsWith("application/vnd.google-apps.")
-        )
-          continue;
-        try {
-          await this.importDiscoveredFile(file, sources);
-        } catch (err) {
-          if (selectedIds || ![400, 422].includes(statusCode(err))) throw err;
-          continue;
-        }
-        knownIds.add(file.id);
-      }
-      pageToken = page.nextPageToken;
-    } while (pageToken);
+    const knownIds = new Set(known.map(entry => entry.file_id));
+    const sources = new Set(known.map(entry => entry.source_key));
+    const files = await Promise.all(selectedIds.map(async id =>
+      (await this.request(`drive/v3/files/${id}`, {params: {fields: FIELDS}})).data));
+    // Validate every selected file before writing any of them. Picker metadata is untrusted.
+    if (files.some(file => file.trashed || !file.parents?.includes(this.record.folder_id) || !canImport(file)))
+      throw createError(400, "Choose Markdown (.md) files from your Hadith Unlocked folder.");
+    for (const file of files) {
+      if (!knownIds.has(file.id)) await this.importDiscoveredFile(file, sources);
+    }
   }
   async importDiscoveredFile(file: DriveFile, sources: Set<string>) {
     const text = (
@@ -1135,7 +1090,7 @@ class Store {
     await recordCreation(this.uid, file.id);
     sources.add(source);
   }
-  scheduleDiscovery() {
+  scheduleDiscovery(candidates?: string[]) {
     const key = `${this.uid}:${this.record.folder_id}`;
     const current = discoveryJobs.get(key);
     if (current) return current;
@@ -1145,19 +1100,27 @@ class Store {
       async () => {
         let cooldown = 60000;
         try {
-          // Recheck connection inside the lock: a queued job must not use credentials
-          // retained from before a disconnect or reconnect.
-          await locked(this.uid, async () => {
-            const active = await row(this.uid);
-            if (
-              !active?.token_cipher ||
-              active.folder_id !== this.record.folder_id
-            )
-              return;
-            const store = await clientFor(this.uid);
-            await store.folder();
-            await store.discover();
-          });
+          // Listing is read-only. Never make saves wait for a folder scan or a
+          // whole batch of imports. Cards already have the candidate IDs.
+          if (!candidates) {
+            candidates = [];
+            const mappings = await sql("SELECT file_id FROM user_notebook_drive_files WHERE user_uid=?", [this.uid]);
+            const known = new Set(mappings.map(row => row.file_id));
+            for await (const file of this.folderFiles(this.record.folder_id))
+              if (!known.has(file.id) && canImport(file)) candidates.push(file.id);
+          }
+          for (const id of candidates) {
+            try {
+              await locked(this.uid, async () => {
+                const store = await clientFor(this.uid);
+                if (store.record.folder_id !== this.record.folder_id) return;
+                await store.folder();
+                await store.discover([id]);
+              });
+            } catch (error) {
+              if (![400, 404, 422].includes(statusCode(error))) throw error;
+            }
+          }
         } catch (err) {
           cooldown = 10000;
           debug.error(
@@ -1179,7 +1142,7 @@ class Store {
     do {
       const page: Page = (await this.request<Page>("drive/v3/files", {params: {
         q: `'${folder}' in parents and trashed=false`,
-        fields: "nextPageToken,incompleteSearch,files(id,version,mimeType,appProperties)",
+        fields: "nextPageToken,incompleteSearch,files(id,name,version,mimeType,appProperties)",
         pageSize: 1000, pageToken,
       }})).data;
       if (page.incompleteSearch) throw createError(503, "Drive returned an incomplete notebook listing. Please retry.");
@@ -1224,17 +1187,39 @@ class Store {
   }
   async cards(versions: Map<string, string>) {
     const folder = await this.folder();
-    this.scheduleDiscovery();
+    const candidates: string[] = [];
     const mappings = await sql("SELECT source_key,file_id FROM user_notebook_drive_files WHERE user_uid=?", [this.uid]);
     const sources = new Map<string, string>(mappings.map(row => [row.file_id, row.source_key]));
     const keys: string[] = [];
     const changed: { id: string; source: string }[] = [];
-    for await (const file of this.folderFiles(folder)) {
-      const source = sources.get(file.id);
-      if (!source || file.mimeType !== "text/markdown" || file.appProperties?.source_hash !== sourceHash(source)) continue;
+    const include = (file: DriveFile, source: string) => {
+      if (file.mimeType !== "text/markdown" || file.appProperties?.source_hash !== sourceHash(source)) return;
       keys.push(source);
       if (versions.get(file.id) !== file.version) changed.push({id: file.id, source});
+    };
+    for await (const file of this.folderFiles(folder)) {
+      const source = sources.get(file.id);
+      if (!source) {
+        if (canImport(file)) candidates.push(file.id);
+        continue;
+      }
+      sources.delete(file.id);
+      include(file, source);
     }
+    // Drive folder listings can lag a successful upload. The client drops
+    // missing keys and their history, so confirm omissions for its cached IDs.
+    const missing = [...sources].filter(([id]) => versions.has(id));
+    for (let i = 0; i < missing.length; i += 5) {
+      await Promise.all(missing.slice(i, i + 5).map(async ([id, source]) => {
+        try {
+          const file = (await this.request(`drive/v3/files/${id}`, {params: {fields: FIELDS}})).data;
+          if (!file.trashed && file.parents?.includes(folder)) include(file, source);
+        } catch (error) {
+          if (statusCode(error) !== 404) throw error;
+        }
+      }));
+    }
+    if (candidates.length) this.scheduleDiscovery(candidates);
     const notes = [];
     let skipped = 0;
     for (let i = 0; i < changed.length; i += 5) {
@@ -1249,6 +1234,18 @@ class Store {
       notes.push(...batch.filter(note => note !== null));
     }
     return {keys, notes: await notebookIntro.resolve(notes), skipped};
+  }
+  // Already-open clients can issue a burst of tags, backlinks and searches.
+  // Share only the in-flight scan, never a completed result or an export.
+  async overview() {
+    const key = JSON.stringify([this.uid, this.record.folder_id, this.record.google_sub]);
+    const pending = scans.get(key);
+    if (pending) return pending;
+    const partial = {skipped: 0};
+    const scan = this.all(partial).then(notes => ({notes, skipped: partial.skipped}))
+      .finally(() => scans.delete(key));
+    scans.set(key, scan);
+    return scan;
   }
   async all(partial?: { skipped?: number }) {
     if (partial) partial.skipped = 0;
@@ -1493,10 +1490,13 @@ async function get(uid: string, source: unknown) {
   return note ? (await notebookIntro.resolve([note]))[0] : null;
 }
 async function save(uid: string, body: NoteInput) {
-  return locked(uid, async () => {
-    const note = publicNote(await (await clientFor(uid)).save(body));
-    return { ...note, lifetime_created: await creationCount(uid) };
+  const saved = await locked(uid, async () => (await clientFor(uid)).save(body));
+  // A statistics query must not prolong the write lock or turn a completed
+  // save into another upload after a transient database failure.
+  const count = await creationCount(uid).catch(() => {
+    debug.error("Could not refresh the notebook creation count after saving.");
   });
+  return { ...publicNote(saved), lifetime_created: count };
 }
 async function remove(
   uid: string,
@@ -1521,8 +1521,8 @@ async function list(uid: string, offset = 0, query = "", tag = "") {
     filter = Notebook.normalizeSearch(tag.trim().replace(/^#/, ""));
   if (filter && !/^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*$/u.test(filter))
     throw createError(400, "Invalid hashtag.");
-  const partial = { skipped: 0 };
-  const notes = (await (await clientFor(uid)).all(partial)).filter(
+  const {notes: all, skipped} = await (await clientFor(uid)).overview();
+  const notes = all.filter(
     (note) =>
       (!search ||
         Notebook.normalizeSearch(
@@ -1541,12 +1541,13 @@ async function list(uid: string, offset = 0, query = "", tag = "") {
       notes.slice(offset, offset + 12).map((note) => publicNote(note)!),
     ),
     hasMore: notes.length > offset + 12,
-    skipped: partial.skipped,
+    skipped,
   };
 }
 async function tagList(uid: string) {
   const counts = new Map<string, {tag: string; count: number}>();
-  for (const note of await (await clientFor(uid)).all({})) {
+  const {notes} = await (await clientFor(uid)).overview();
+  for (const note of notes) {
     const seen = new Set<string>();
     for (const tag of note.hashtags) {
       const key = Notebook.normalizeSearch(tag);
@@ -1566,7 +1567,7 @@ async function links(uid: string, query = "", title?: string) {
     (title !== undefined && (typeof title !== "string" || title.length > 500))
   )
     throw createError(400, "Invalid note title.");
-  const notes = (await (await clientFor(uid)).all({})).filter(
+  const notes = (await (await clientFor(uid)).overview()).notes.filter(
     (note) => note.title,
   );
   if (title !== undefined) {
@@ -1585,31 +1586,19 @@ async function links(uid: string, query = "", title?: string) {
       );
     return { note: publicNote(matches[0]) };
   }
-  const searchTitle = (value: string | null) =>
-    normalizeTitle(value).normalize("NFKD").replace(/\p{M}/gu, "");
-  const terms = searchTitle(query).split(/\s+/).filter(Boolean);
-  return {
-    notes: notes
-      .filter((note) =>
-        terms.every((term) => searchTitle(note.title).includes(term)),
-      )
-      .sort((a, b) => a.title!.localeCompare(b.title!))
-      .slice(0, 20)
-      .map((note) => ({ title: note.title, source_key: note.source_key })),
-  };
+  return {notes: matchingNoteTitles(notes, query)};
 }
 async function backlinks(uid: string, source: unknown, title: string, origin: string) {
   const key = Notebook.key(source);
   if (title.length > 500) throw createError(400, "Invalid note title.");
-  const partial = { skipped: 0 };
-  const all = await (await clientFor(uid)).all(partial);
+  const {notes: all, skipped} = await (await clientFor(uid)).overview();
   const uniqueTitle = all.some(n => n.source_key !== key && normalizeTitle(n.title) === normalizeTitle(title)) ? "" : title;
   const matches = all.filter(n => {
     if (n.source_key === key || !n.html.includes("href=")) return false;
     const $ = parseHtml(n.html, null, false);
     return $("a[href]").toArray().some(a => linksToNote(a.attribs.href, a.attribs["data-notebook-wiki"] ?? null, key, uniqueTitle, origin));
   });
-  return { notes: await notebookIntro.resolve(matches.map(n => publicNote(n)!)), skipped: partial.skipped };
+  return { notes: await notebookIntro.resolve(matches.map(n => publicNote(n)!)), skipped };
 }
 async function related(uid: string, source: unknown) {
   Notebook.key(source);

@@ -126,13 +126,13 @@ function sourceUrl(value: unknown) {
   try { const url = new URL(value); if (allowed.includes(url.origin) && !url.username && !url.password) return value; } catch (_) { /* invalid URL */ }
   throw createError(400, 'Invalid source URL.');
 }
-function render(text: string, options: {includeHidden?: boolean} = {}) {
+function render(text: string, options: {includeHidden?: boolean; tagLinks?: boolean} = {}) {
   const body = Frontmatter.parse(text).body;
-  return contentMarkdown.finish(contentMarkdown.documentRenderer().render(body, { includeHidden: options.includeHidden !== false }), body);
+  return contentMarkdown.finish(contentMarkdown.documentRenderer().render(body, { tagLinks: options.tagLinks, includeHidden: options.includeHidden !== false }), body);
 }
 function privatePreview(text: string, tags: string[]) {
   let html;
-  try { html = render(text); }
+  try { html = render(text, {tagLinks:true}); }
   catch (_) { html = '<pre>' + contentMarkdown.documentRenderer().utils.escapeHtml(text) + '</pre>'; }
   return { html, hashtags: allTags(text, tags) };
 }

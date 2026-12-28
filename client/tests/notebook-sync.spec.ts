@@ -5,6 +5,8 @@ const link = "?note_source=" + encodeURIComponent(key);
 const app = "/notebook/app" + link;
 const editor = (page: Page) => page.getByLabel("Live Markdown note");
 const line = (page: Page) => page.locator(".notebook-sync-status");
+const spinning = (page: Page) => line(page).evaluate(el =>
+  el.getAnimations({subtree:true}).some(animation => animation.playState === "running"));
 const retry = (page: Page) => line(page).getByRole("button",{name:"Sync now"});
 const original = {
   source_key:key, title:"Test note", markdown:"Confirmed text", version:4, revision:"r4",
@@ -24,6 +26,39 @@ test.beforeEach(async ({context}) => {
 });
 
 for (const path of ["/notebook", "/notebook/app"]) {
+  test("the spinner only runs during active sync attempts on " + path, async ({page}) => {
+    await page.setViewportSize({width:path.endsWith("app") ? 390 : 1220,height:750});
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    const first = Promise.withResolvers<void>(), second = Promise.withResolvers<void>();
+    let attempts = 0;
+    await page.route("**/api/v1/study/notes", async r => {
+      if (++attempts === 1) {
+        await first.promise;
+        return r.fulfill({status:503,json:{error:"Service unavailable"}});
+      }
+      await second.promise;
+      return r.fulfill({json:{note:{...original,markdown:r.request().postDataJSON().markdown,version:5,revision:"r5"}}});
+    });
+    await page.goto(path + link);
+    await expect(line(page)).toContainText("Synced to Google Drive");
+    await editor(page).fill("Hold this upload");
+    await expect(line(page)).toContainText("Syncing…");
+    await expect.poll(() => spinning(page)).toBe(true);
+    first.resolve();
+    await expect(line(page)).toContainText("Retrying sync in");
+    await expect.poll(() => spinning(page)).toBe(false);
+    await retry(page).click();
+    await expect.poll(() => spinning(page)).toBe(true);
+    await page.emulateMedia({reducedMotion:"reduce"});
+    await expect.poll(() => spinning(page)).toBe(false);
+    await expect(line(page)).toContainText("Syncing…");
+    await page.emulateMedia({reducedMotion:"no-preference"});
+    await expect.poll(() => spinning(page)).toBe(true);
+    second.resolve();
+    await expect(line(page)).toContainText("Synced to Google Drive");
+    await expect.poll(() => spinning(page)).toBe(false);
+  });
+
   test("the last Drive save, offline draft and new confirmation stay distinct on " + path, async ({page,context}) => {
     await page.setViewportSize({width:path.endsWith("app") ? 390 : 1320,height:750});
     const updated = "2026-02-02T06:07:08.000Z";
@@ -37,6 +72,7 @@ for (const path of ["/notebook", "/notebook/app"]) {
     await expect(line(page)).toContainText("Offline");
     await editor(page).fill("Offline draft");
     await expect(line(page)).toContainText("Sync will resume");
+    expect(await spinning(page)).toBe(false);
     await expect(line(page).locator("time")).toHaveCount(0);
     await context.setOffline(false);
     await expect(line(page)).toContainText("Synced to Google Drive.");
@@ -76,8 +112,16 @@ test("an unavailable refresh keeps the cached note readable and offers a fresh c
   await expect(line(page)).toContainText("Couldn’t check");
   await expect(editor(page)).toHaveText(original.markdown);
   await page.unroute("**/api/v1/study/notes?source=**");
+  const check = Promise.withResolvers<void>();
+  await page.route("**/api/v1/study/notes?source=**", async r => {
+    await check.promise;
+    return r.fulfill({json:{note:original}});
+  });
   await retry(page).click();
+  await expect.poll(() => spinning(page)).toBe(true);
+  check.resolve();
   await expect(line(page)).toContainText("Synced to Google Drive");
+  expect(await spinning(page)).toBe(false);
 });
 
 test("an old save response never marks the next edit synced", async ({page}) => {
@@ -96,6 +140,7 @@ test("an old save response never marks the next edit synced", async ({page}) => 
   await expect(line(page)).toContainText("Syncing");
   await editor(page).fill("A newer edit");
   await expect(line(page)).toContainText("Sync pending");
+  expect(await spinning(page)).toBe(false);
   release();
   await expect(line(page)).toContainText("Synced to Google Drive");
   expect(versions).toEqual(["r4","r5"]);
@@ -217,4 +262,65 @@ test("returning to a rejected note keeps the reason visible until it is correcte
   await expect(line(page)).toContainText("already have a note");
   await title.fill("Renamed");
   await expect(line(page)).toContainText("Synced to Google Drive");
+});
+
+for (const path of ["/notebook", "/notebook/app"]) {
+  test("opening tags and editing a title reuse synced cards on " + path, async ({page}) => {
+    const scans: string[] = [];
+    const referring = {...original, source_key:"general:referring", title:"References", tags:["Research"],
+      driveFileUrl:"https://drive.google.com/file/d/referring/view", markdown:"[[Test note]]"};
+    let cards = 0;
+    await page.route("**/api/v1/notebook/cards",r => {
+      cards++;
+      return r.fulfill({json:{keys:[key,referring.source_key],notes:[original,referring]}});
+    });
+    await page.route(/\/api\/v1\/notebook\/(tags|backlinks|links)\b/, r => {
+      scans.push(r.request().url());
+      return r.fulfill({status:504});
+    });
+    await page.route("**/api/v1/study/notes", r => r.fulfill({json:{note:{
+      ...original, ...r.request().postDataJSON(), version:5, revision:"r5",
+    }}}));
+    await page.goto(path + link);
+    const backlinks = page.getByRole("navigation",{name:"Backlinks"});
+    await expect(backlinks.getByRole("button")).toHaveText("References");
+    await editor(page).press("ControlOrMeta+End");
+    await editor(page).pressSequentially(" [[ref");
+    await expect(page.locator(".cm-tooltip-autocomplete")).toContainText("References");
+    await editor(page).press("Escape");
+    await page.getByLabel("Edit note tags").click();
+    const tags = page.getByLabel("Tags separated by spaces");
+    await tags.fill("rese");
+    await expect(page.getByRole("option",{name:"Research"})).toBeVisible();
+    await tags.press("Enter");
+    await tags.press("Tab");
+    await page.getByRole("textbox",{name:"Title",exact:true}).fill("A different title");
+    await expect(backlinks).toHaveCount(0);
+    await expect(line(page)).toContainText("Synced to Google Drive");
+    expect(scans).toEqual([]);
+    expect(cards).toBe(1);
+  });
+}
+
+test("a failed Drive status read and a busy write recover without a false conflict", async ({page}) => {
+  let checks = 0;
+  const attempts: string[] = [];
+  await page.route("**/api/v1/notebook/drive", r => ++checks === 1
+    ? r.fulfill({status:500,body:"<html>Gateway error</html>"})
+    : r.fulfill({json:{configured:true,connected:true,migrated:true}}));
+  await page.route("**/api/v1/study/notes", r => {
+    const {markdown} = r.request().postDataJSON();
+    attempts.push(markdown);
+    if (attempts.length === 1)
+      return r.fulfill({status:503,json:{error:"Another notebook operation is in progress. Please retry."}});
+    return r.fulfill({json:{note:{...original,markdown,version:5,revision:"r5"}}});
+  });
+  await page.goto(app);
+  await editor(page).fill("Retained while busy");
+  await expect(line(page)).toContainText("Retrying");
+  await expect(line(page).locator("time")).toHaveCount(0);
+  await expect.poll(() => checks).toBe(2);
+  await expect(line(page)).toContainText("Synced to Google Drive", {timeout:9000});
+  await expect(page.getByRole("button",{name:"Keep this version"})).toHaveCount(0);
+  expect(attempts).toEqual(["Retained while busy","Retained while busy"]);
 });

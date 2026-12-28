@@ -10,7 +10,8 @@ import { inlineImage } from "../../../../shared/notebook-media";
 import { notebookJson } from "../notebook/notebook-request";
 import { wikiContext, wikiReplacement } from "../notebook/note-wiki";
 import { pairEmphasis, continueList, indentMarkdown } from "./live-markdown-input";
-import { anchorPosition, expandReference, referenceAt, liveMarkdown } from "./live-decorations";
+import { noteFragmentId } from "../../../../shared/notebook-links";
+import { anchorPosition, tagLinks, expandReference, referenceAt, liveMarkdown } from "./live-decorations";
 import { lineNumberAlignment } from "./line-number-alignment";
 import { NoteFindReplace } from "./find-replace";
 import { formatLiveMarkdown } from "./live-markdown-format";
@@ -24,6 +25,7 @@ export default function LiveMarkdownEditor(p: {
   paper?: HTMLElement;
   publishing?: boolean;
   notebook?: NotebookSearch;
+  openTag?: (label: string) => void;
   openWiki?: (title: string) => void;
   plainText?: boolean;
   localFile?: boolean;
@@ -205,9 +207,10 @@ export default function LiveMarkdownEditor(p: {
               event.preventDefault();
               if (!(event.metaKey || event.ctrlKey)) return true;
               const href = link.getAttribute("href") || "";
-              if (link.dataset.notebookWiki && p.openWiki) p.openWiki(link.dataset.notebookWiki);
+              if (link.dataset.notebookTag && p.openTag) p.openTag(link.dataset.notebookTag);
+              else if (link.dataset.notebookWiki && p.openWiki) p.openWiki(link.dataset.notebookWiki);
               else if (href.startsWith("#")) {
-                const at = anchorPosition(editor.state, href.slice(1));
+                const at = anchorPosition(editor.state, noteFragmentId(href));
                 if (at !== undefined) editor.dispatch({selection:{anchor:at}, effects:EditorView.scrollIntoView(at,{y:"center"})});
               } else window.open(link.href, "_blank", "noopener");
               return true;
@@ -271,6 +274,7 @@ export default function LiveMarkdownEditor(p: {
             hint.dataset.placeholder = p.placeholder || "";
             return hint;
           } : "Write your note…"),
+          tagLinks.of(!!p.openWiki),
           p.plainText ? [] : liveMarkdown,
           p.localFile ? [] : expandReference.of(expand),
           p.plainText ? [] : pairEmphasis,

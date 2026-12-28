@@ -13,7 +13,7 @@ import type { FloatingMode } from "./note-host";
 import { HelpLink } from "../../shared/help-link";
 import { samplerDefaults } from "./sampler-defaults";
 import { splitNoteFrontmatter } from "./note-frontmatter";
-import { normalizeNoteTitle } from "../../../../shared/notebook-links";
+import { noteFragmentId, normalizeNoteTitle, matchingNoteTitles } from "../../../../shared/notebook-links";
 import { hydrateNoteMedia, uploadNoteFile, discardNoteUpload } from "./note-media";
 import { FormattedBody } from "../../shared/formatted-body";
 import {
@@ -72,10 +72,10 @@ type Props = {
   app: boolean;
   openFiles: () => void;
   install: NotebookInstall;
+  openTag?: (label: string) => void;
   hasLanding: boolean;
   wizard: DriveWizardController;
   expanded: boolean;
-  more: boolean;
   status: string;
   syncState?: SyncState;
   syncError?: string;
@@ -93,7 +93,6 @@ type Props = {
   recover: (version: Row) => Promise<void>;
   resolveVersion: (keepBoth: boolean) => Promise<void>;
   remove: () => Promise<void>;
-  loadMore: () => void;
 };
 
 export function NoteDialog(p: Props) {
@@ -206,8 +205,11 @@ export function NoteDialog(p: Props) {
   createEffect(() => {
     const text = markdown(),
       source = key();
-    setRendered(p.note?.html || "");
-    if (p.note?.html || !source || !text || !p.signed || edit()) return;
+    // Older cached previews predate clickable hashtags.
+    const cached = p.note?.html || "";
+    const stale = cached && !cached.includes("data-notebook-tag=") && noteBodyTags(body(), []).length > 0;
+    setRendered(stale ? "" : cached);
+    if ((cached && !stale) || !source || !text || !p.signed || edit()) return;
     let active = true;
     const timer = setTimeout(() => {
       json("/notebook/preview", "POST", { markdown: text })
@@ -231,6 +233,10 @@ export function NoteDialog(p: Props) {
     const term = normalizeSearch(query().trim());
     return p.notes.filter(note => matchesNote(note, term)).sort(notebookOrder);
   });
+  // The reader rail still pages by twelve, from the same synced snapshot.
+  const [limit, setLimit] = createSignal(12);
+  const paged = () => p.signed && !p.hasLanding && !query();
+  const visible = createMemo(() => paged() ? recent().slice(0, limit()) : recent());
   const navigate = useNavigate();
   function allNotes() {
     const target = notebookBase(location.pathname);
@@ -292,16 +298,7 @@ export function NoteDialog(p: Props) {
     void media.ready.catch(() => {});
     onCleanup(media.destroy);
   });
-  const searchNotes = async (q: string) =>
-    p.signed && navigator.onLine
-      ? json("/notebook/links?q=" + encodeURIComponent(q))
-      : {
-          notes: p.notes
-            .filter((n) =>
-              n.title?.toLowerCase().includes(q.toLowerCase()),
-            )
-            .map((n) => ({ title: n.title })),
-        };
+  const searchNotes = async (q: string) => ({notes: matchingNoteTitles(p.notes, q)});
   function leaveEditor() {
     p.tidyFootnotes();
     setEdit(false);
@@ -380,6 +377,12 @@ export function NoteDialog(p: Props) {
   }
   function onPreviewClick(e: MouseEvent) {
     const target = e.target as Element;
+    const tag = target.closest<HTMLAnchorElement>("a[data-notebook-tag]")?.dataset.notebookTag;
+    if (tag && p.openTag && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      p.openTag(tag);
+      return;
+    }
     const wiki = target.closest<HTMLElement>("[data-notebook-wiki]");
     if (wiki?.dataset.notebookWiki) {
       e.preventDefault();
@@ -394,7 +397,7 @@ export function NoteDialog(p: Props) {
       return;
     }
     if (fragment?.startsWith("#") && fragment.length > 1) {
-      const anchor = preview.querySelector<HTMLElement>("#" + CSS.escape(fragment.slice(1)));
+      const anchor = preview.querySelector<HTMLElement>("#" + CSS.escape(noteFragmentId(fragment)));
       if (anchor) {
         e.preventDefault();
         anchor.scrollIntoView({block:"center"});
@@ -662,7 +665,7 @@ export function NoteDialog(p: Props) {
               <button class="ux-secondary-action" onClick={allNotes}><Icon name="list" /> All notes</button>
             </div>
             <Show when={query() && !recent().length}><p class="small" role="status">No matching notes.</p></Show>
-            <For each={recent()}>
+            <For each={visible()}>
               {(n) => (
                 <button
                   class="dropdown-item notebook-rail-item"
@@ -673,8 +676,8 @@ export function NoteDialog(p: Props) {
                 </button>
               )}
             </For>
-            <Show when={p.more}>
-              <button onClick={p.loadMore}>More notes</button>
+            <Show when={visible().length < recent().length}>
+              <button onClick={() => setLimit(count => count + 12)}>More notes</button>
             </Show>
           </NoteRail>
         </Show>
@@ -700,6 +703,7 @@ export function NoteDialog(p: Props) {
           >
             <Show when={p.signed && key() && !key().startsWith("general")}>
               <LinkedNotes
+                notes={p.notes}
                 source={p.note!}
                 editingLinks={panel() === "links"}
                 locked={locked()}
@@ -807,7 +811,7 @@ export function NoteDialog(p: Props) {
               <Show when={edit()}>
                 <Show when={key()} keyed>{(_key) =>
                   <Suspense>
-                    <LiveMarkdownEditor notebook={notebookSearch} numbered autofocus={!dialog?.querySelector(".notebook-title-input:focus")} upload={uploadNoteFile} discardUpload={discardNoteUpload} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
+                    <LiveMarkdownEditor notebook={notebookSearch} numbered autofocus={!dialog?.querySelector(".notebook-title-input:focus")} upload={uploadNoteFile} discardUpload={discardNoteUpload} openTag={p.openTag} openWiki={openWiki} report={p.setStatus} search={searchNotes} body={body()} caret={clickedCaret} paper={paper}
                       change={changeBody} ready={(editor, _root, view) => {
                         mountedEditor = editor;
                         setLiveView(view);
@@ -921,7 +925,7 @@ export function NoteDialog(p: Props) {
                 }
               >
                 <NoteTagInput initial={p.note?.tags || []} inline={noteBodyTags(body(), [])}
-                  notes={p.notes} signed={p.signed}
+                  notes={p.notes}
                   commit={values => { p.update("tags", values); setEditTags(false); }} />
               </Show>
             </div>

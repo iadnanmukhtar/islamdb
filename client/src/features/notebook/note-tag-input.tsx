@@ -1,12 +1,10 @@
 import { createMemo, createSignal, createUniqueId, For, onMount, Show } from "solid-js";
 import { normalizeSearch } from "../../../../shared/notebook-tags";
 import type { Row } from "../../shared/data";
-import { notebookJson } from "./notebook-request";
-import { noteBodyTags } from "./note-renderer";
-import { splitNoteFrontmatter } from "./note-frontmatter";
+import { cardTags } from "./note-tag-rename";
 
 export function NoteTagInput(p: {
-  initial: string[]; inline: string[]; notes: Row[]; signed: boolean;
+  initial: string[]; inline: string[]; notes: Row[];
   commit: (tags: string[]) => void;
 }) {
   let input!: HTMLInputElement;
@@ -15,17 +13,14 @@ export function NoteTagInput(p: {
   const [caret, setCaret] = createSignal(draft().length);
   const [active, setActive] = createSignal(0);
   const [dismissed, setDismissed] = createSignal(false);
-  const [remote, setRemote] = createSignal<string[]>([]);
   const clean = (s: string) => s.replace(/^#/, "");
   const split = (s: string) => s.split(/[\s,]+/u).map(clean).filter(Boolean);
   const known = createMemo(() => {
     const tags = new Map<string,string>();
     for (const note of p.notes) {
-      const labels: string[] = note.hashtags && !note.dirty ? note.hashtags :
-        noteBodyTags(splitNoteFrontmatter(note.markdown || "").body, note.tags || []);
-      for (const tag of labels) tags.set(normalizeSearch(tag), tag);
+      for (const tag of cardTags(note)) tags.set(normalizeSearch(tag), tag);
     }
-    for (const tag of [...p.initial, ...p.inline, ...remote()]) {
+    for (const tag of [...p.initial, ...p.inline]) {
       if (!tags.has(normalizeSearch(tag))) tags.set(normalizeSearch(tag), tag);
     }
     return tags;
@@ -64,8 +59,6 @@ export function NoteTagInput(p: {
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
     setDismissed(true);
-    if (p.signed && navigator.onLine)
-      void notebookJson("/notebook/tags").then(result => setRemote(result.tags.map((item: {tag:string}) => item.tag))).catch(() => {});
   });
   return <>
     <input ref={input} class="form-control" role="combobox" aria-autocomplete="list"

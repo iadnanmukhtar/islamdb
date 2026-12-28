@@ -106,7 +106,7 @@ export function html(value: string, article = false, privateNote = false, underT
         ol: ["start","reversed","type"], li: ["value"], details: ["open"],
       }),
       aside: article ? ["aria-label"] : [],
-      a: article ? [...(privateNote ? ["data-notebook-wiki"] : []),"href", "title", "rel", {name:"target",values:["_blank"]}] : ["href", "title"],
+      a: article ? [...(privateNote ? ["data-notebook-wiki","data-notebook-tag"] : []),"href", "title", "rel", {name:"target",values:["_blank"]}] : ["href", "title"],
       img: ["src", "alt", "loading", ...(privateNote ? ["data-note-image"] : []), ...(article ? ["width","height"] : [])],
       "*": article ? ["dir", "lang", "class", "id", "style", "title"] : ["dir", "lang"],
     },

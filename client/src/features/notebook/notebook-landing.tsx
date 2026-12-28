@@ -28,7 +28,7 @@ import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 import type { DriveWizardController } from "./drive-wizard";
 import { cardTags, notebookTagCounts } from "./note-tag-rename";
 import { NoteTagRenameDialog } from "./note-tag-rename-dialog";
-import { syncNotebookCards } from "./notebook-cache";
+import { refreshNotebookCards } from "./notebook-cache";
 
 const general: Row = {
   source_url: "/notebook",
@@ -51,12 +51,9 @@ export function NotebookLanding(p: {
   renameTag: (old: string, name: string) => Promise<string>;
 }) {
   const [renameFrom, setRenameFrom] = createSignal("");
-  const [query, setQuery] = createSignal(p.filters.query),
-    [tag, setTag] = createSignal(p.filters.tag);
-  onCleanup(() => {
-    p.filters.query = query();
-    p.filters.tag = tag();
-  });
+  const query = () => p.filters.query, tag = () => p.filters.tag;
+  const setQuery = (value: string) => { p.filters.query = value; };
+  const setTag = (value: string) => { p.filters.tag = value; };
   const [limit, setLimit] = createSignal(12);
   const [stats, setStats] = createSignal<Row>(),
     [ready, setReady] = createSignal(false);
@@ -112,7 +109,7 @@ export function NotebookLanding(p: {
     void json("/notebook/stats").then(r => {
       if (active && Number.isSafeInteger(r.lifetime_created)) setStats(r);
     }).catch(() => {});
-    void syncNotebookCards(owner).then(skipped => {
+    void refreshNotebookCards(owner).then(skipped => {
       if (!active) return;
       setStatus(skipped ? skipped + (skipped === 1 ? " note" : " notes") + " could not be loaded." : "");
       setReady(true);

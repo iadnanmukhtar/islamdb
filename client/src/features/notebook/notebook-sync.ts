@@ -20,11 +20,12 @@ export function onSyncOpportunity(sync: (reconnected: boolean) => void) {
 
 // These failures describe a single attempt. A proxy or a busy Drive operation
 // can reject a write while other notebook requests still succeed.
-export function retryableSyncError(error: {status?: number; busy?: boolean}) {
-  const status = error.status;
-  return error instanceof TypeError || status === 408 || status === 429 ||
-    error.busy === true ||
-    (status != null && status >= 500 && status < 600);
+export function retryableSyncError(error: unknown) {
+  if (error instanceof TypeError) return true;
+  if (!error || typeof error !== "object") return false;
+  const status = "status" in error ? Number(error.status) : 0;
+  return status === 408 || status === 429 || (status >= 500 && status < 600) ||
+    ("busy" in error && error.busy === true);
 }
 
 // The UI reads the deadline of the actual scheduled pass, including backoff.

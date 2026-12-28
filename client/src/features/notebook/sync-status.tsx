@@ -48,7 +48,7 @@ export function SyncStatus(p: {
   };
   const local = () => ["offline","connect","pending","retry","sending","blocked","device","empty"].includes(p.state);
   return <div class="notebook-save-status notebook-sync-status" data-confirmed={confirmed() ? "" : undefined}
-    data-busy={["saving","retry","sending","pending"].includes(p.state) ? "" : undefined}>
+    data-busy={["saving","retry","sending","pending"].includes(p.state) ? p.state : undefined}>
     <span role="status">
       <Show when={local()}><span>Saved on this device.</span>{" "}</Show>
       <span aria-live={p.state === "retry" ? "off" : undefined}>{message()}</span>

@@ -199,7 +199,7 @@ router.post('/content-preview', (req, res) => {
 router.post('/preview', (req, res) => {
   const text = req.body && req.body.markdown;
   if (typeof text !== 'string') return res.status(400).json({ error: 'Invalid Markdown.' });
-  res.json({ html: Notebook.render(text) });
+  res.json({ html: Notebook.render(text, {tagLinks:true}) });
 });
 const handleError: express.ErrorRequestHandler = (err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not access your notebook. Please try again.', code: err.code });

@@ -1,5 +1,5 @@
 import { checkpoint } from "./note-history";
-import { normalizeSearch } from "../../../../shared/notebook-tags";
+import { normalizeSearch, numericTag } from "../../../../shared/notebook-tags";
 import Dexie from "dexie";
 import { draftMetadata, noteFingerprint } from "./note-version";
 import { db, type Row } from "../../shared/data";
@@ -7,7 +7,10 @@ import { splitNoteFrontmatter } from "./note-frontmatter";
 import { noteBodyTags } from "./note-renderer";
 
 export function cardTags(note: Row): string[] {
-  if (!note.dirty && note.hashtags) return note.hashtags;
+  if (!note.dirty && note.hashtags && !(/\[[^\]\n]*#/.test(note.markdown || ""))) {
+    // Older cached notes include numbered references in the derived tags.
+    return note.hashtags.filter((tag: string) => !numericTag(tag) || note.tags?.includes(tag));
+  }
   return noteBodyTags(splitNoteFrontmatter(note.markdown || "").body, note.tags || []);
 }
 
@@ -30,7 +33,7 @@ function renameInline(body: string, key: string, name: string) {
   const prefix = "rename" + crypto.randomUUID().replace(/-/g, "");
   const hits: {pos: number; length: number; marker: string}[] = [];
   const probe = body.replace(/#([\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*)/gu, (whole, label: string, pos: number) => {
-    if (normalizeSearch(label) !== key) return whole;
+    if (numericTag(label) || normalizeSearch(label) !== key) return whole;
     const marker = prefix + hits.length;
     hits.push({pos: pos + 1, length: label.length, marker});
     return "#" + marker;
@@ -54,6 +57,8 @@ export async function renameNotebookTag(owner: string, old: string, name: string
       if (note.conflict) throw Error("Resolve the conflicting version of “" + (note.title || note.source_title) + "” before renaming this tag.");
       const {header,body} = splitNoteFrontmatter(note.markdown || "");
       const next = renameInline(body,key,name);
+      if (next !== body && numericTag(name))
+        throw Error("Inline hashtags need more than numbers. Add numeric tags in the tags field.");
       const manual: string[] = note.tags || [];
       let tags = manual;
       if (manual.some(label => normalizeSearch(label) === key)) {

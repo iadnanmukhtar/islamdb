@@ -1,3 +1,4 @@
+import { inlineTags, tagHref } from "../../../../shared/notebook-tags";
 import { readerApiPath } from "../../shared/api-path";
 import { hasInlineArabic } from "../../../../shared/markdown-inline-arabic";
 import { isNamedFootnote } from "../../../../shared/notebook-footnote-labels.js";
@@ -235,7 +236,8 @@ type Piece = {
   active?: Range<Decoration>[];
   revealOnLine?: boolean;
 };
-function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
+export const tagLinks = Facet.define<boolean>();
+function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
   const source = doc.toString();
   const pieces: Piece[] = [];
   // Marked removes one level of indentation when it tokenizes a list item.
@@ -351,16 +353,24 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
         return range.value.range(doc.lineAt(start).from);
       return range.value.range(start, physical(range.to));
     };
-    for (const piece of parsePieces(body, quoteDepth + 1)) {
+    for (const piece of parsePieces(body, tags, quoteDepth + 1)) {
       pieces.push({...piece, from: physical(piece.from), to: physical(piece.to),
         decorations: piece.decorations.map(mapRange), active: piece.active?.map(mapRange)});
     }
   }
-  function visit(t: Token, from: number, block: boolean) {
+  function visit(t: Token, from: number, block: boolean, allowTags = tags) {
     const raw = t.raw.replace(/\n+$/, ""),
       to = from + raw.length;
     if (!raw || t.type === "space") return;
     if (t.type === "text" || t.type === "escape") {
+      if (allowTags && t.type === "text") {
+        for (const match of inlineTags(raw)) {
+          const start = from + match.index, end = start + match[0].length;
+          const mark = Decoration.mark({tagName:"a", class:"notebook-live-link",
+            attributes:{href:tagHref(match[1]), "data-notebook-tag":match[1], title:"⌘/Ctrl-click to filter notes"}}).range(start,end);
+          pieces.push({from:start, to:end, decorations:[mark], active:[mark]});
+        }
+      }
       const matches = t.type === "escape" ? [Object.assign([raw], {index:0})] :
         raw.matchAll(/:[\w+-]+:|&(?:#\d+|#x[\da-f]+|[a-z][a-z0-9]+);/gi);
       for (const match of matches) {
@@ -404,7 +414,9 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
         let pos = start;
         for (const child of t.tokens) {
           if (!source.startsWith(child.raw, pos) || pos >= end) break;
-          visit(child, pos, false);
+          const visible = pos + child.raw.length > end && child.type === "text"
+            ? {...child, raw: source.slice(pos, end)} : child;
+          visit(visible, pos, false, allowTags);
           pos += child.raw.length;
         }
         return;
@@ -525,7 +537,7 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
             pos + child.raw.length > end
           )
             break;
-          visit(child, pos, false);
+          visit(child, pos, false, allowTags && !href && !wiki && t.type !== "link");
           pos += child.raw.length;
         }
       }
@@ -607,8 +619,8 @@ function parsePieces(doc: Text, quoteDepth = 0): Piece[] {
 
 const focus = StateEffect.define<boolean>();
 const pieces = StateField.define<Piece[]>({
-  create: (state) => parsePieces(state.doc),
-  update: (old, tr) => (tr.docChanged ? parsePieces(tr.newDoc) : old),
+  create: (state) => parsePieces(state.doc, !!state.facet(tagLinks)[0]),
+  update: (old, tr) => (tr.docChanged ? parsePieces(tr.newDoc, !!tr.startState.facet(tagLinks)[0]) : old),
 });
 export function anchorPosition(state: import("@codemirror/state").EditorState, id: string) {
   return state.field(pieces, false)?.find(piece => piece.anchorId === id)?.from;
