@@ -124,7 +124,7 @@ export async function homeConversation(quran: boolean, shelves: Row[]): Promise<
   let previous = "";
   try { previous = sessionStorage.getItem(key) || ""; } catch { /* Optional storage. */ }
   const [lastAuthor, lastEdit] = previous.split("|");
-  let feedPath = "/community/feed";
+  let feedPath = "/community/feed?home=1";
   let best: { item: NonNullable<ReturnType<typeof activity>>; post: Row; feedPath: string; score: number; author: string; edit: string } | undefined;
   for (let page = 0; page < 3; page++) {
     const feed = await json(feedPath).catch(error => {

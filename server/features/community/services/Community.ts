@@ -11,7 +11,7 @@ import {scopeWhere, type ActivityId, type Member, type VoteTarget, type FeedPara
 import type {RowDataPacket, QueryValues} from "mysql2";
 type Row = Omit<RowDataPacket,"constructor">;
 interface AuthorRow extends RowDataPacket {uid:string;handle:string;profile_visibility?:string}
-interface FeedOptions {scope?:string; kind?:string; author?:string; offset?:string|number; cursor?:string;category?:string;tag?:string|string[]}
+interface FeedOptions {home?:string; scope?:string; kind?:string; author?:string; offset?:string|number; cursor?:string;category?:string;tag?:string|string[]}
 interface PostInput {kind?:string; title?:string; markdown?:string; subtitle?:string; category?:string; tags?:string; action?:string; notifyEmail?:boolean; version?:number; convertToArticle?:boolean;convertToNote?:boolean;relatedArticleUrl?:string;coverUrl?:string;parentId?:ActivityId|null;commentId?:ActivityId; reason?:string; bio?:string; name?:string;handle?:string;visibility?:string;photo?:string}
 interface FeedItem extends VoteTarget {parentCategory?:string;parentTags?:string;id:ActivityId;activity:string;kind:string;title:string;url:string; html?:string; excerpt?:string;activityAt:string|number|Date; author:{handle:string;name?:string}; status?:string;publishedAt?:string;publicUpdatedAt?:string}
 
@@ -374,9 +374,12 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
   if (options.author) options = {...options, author:await canonicalHandle(options.author)};
   const author = options.author ? (await sql<AuthorRow>('SELECT uid, profile_visibility FROM community_authors WHERE handle=?', [options.author]))[0] : null;
   if (options.author) communityProfileVisibility.check(author, user);
-  const indexed = await communityActivityIndex.page(sql, {scope,kind,user,author,cursor:options.cursor,offset,...filters});
+  // Home ranks three wall pages together. Batch only the initial public window.
+  const home = options.home === "1" && scope === "everyone" && kind === "all" && !author && !offset && !options.cursor;
+  const pageSize = home ? 60 : 20;
+  const indexed = await communityActivityIndex.page(sql, {scope,kind,user,author,cursor:options.cursor,offset,pageSize,...filters});
   const selection = indexed?.ids;
-  const limit = indexed ? 21 : offset + 21;
+  const limit = (indexed ? 0 : offset) + pageSize + 1;
   const params: FeedParameters = [];
   let where = scope === 'mine' ? "p.author_uid=? AND p.status<>'deleted'" : "p.status='published'";
   if (scope === 'mine') params.push(user!.uid);
@@ -410,30 +413,37 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
   const items: FeedItem[] = posts.map(row => {
     const { html, markdown, ...summary } = postView(row, scope === 'mine');
     if (row.is_blog && row.kind === 'article' && row.status === 'published' && !summary.coverUrl) summary.coverUrl = blogCover;
-    return { ...summary, status: row.status, canEdit: !!user && row.author_uid === user.uid && !row.is_hadith_activity, mediaHtml: (summary.coverUrl ? content('![Article cover]('+encodeURI(summary.coverUrl)+')').html : '') + communityMedia.extract(html), activity: 'post', commentCount: row.comment_count, activityAt: row.status === 'published' ? row.published_at || row.updated_at : row.updated_at };
+    return { ...summary, status: row.status, canEdit: !!user && row.author_uid === user.uid && !row.is_hadith_activity, mediaHtml: home ? "" : (summary.coverUrl ? content('![Article cover]('+encodeURI(summary.coverUrl)+')').html : '') + communityMedia.extract(html), activity: 'post', commentCount: row.comment_count, activityAt: row.status === 'published' ? row.published_at || row.updated_at : row.updated_at };
   });
   for (const c of comments) items.push({ id: c.id, activity: 'comment', kind: 'comment', author: { handle: c.handle, name: communityName(c.name, c.custom_name) },
     parentCategory: c.public_category, parentTags: c.public_tags,
     title: String(c.post_title || '').trim(), excerpt: content(c.markdown).excerpt, html: content(c.markdown).html, activityAt: c.created_at,
     url: `/community/@${c.post_handle}/${c.post_id}#comment-${c.id}` });
-  if (kind === 'all' || kind === 'comment') items.push(...await communityReflections.feed(sql, { scope, user, author, limit, selection }));
-  if (['all','like','hidden'].includes(kind)) items.push(...await communityLikes.feed(sql, { scope, user, author, limit, selection, hiddenOnly:kind==='hidden' }, content));
-  if (kind === 'all' || kind === 'hidden') items.push(...await communityInteractions.feed(sql, {scope,user,author,limit,selection,hiddenOnly:kind==='hidden'},'all'));
+  const sources = {scope,user,author,limit,selection,hiddenOnly:kind==='hidden'};
+  const [reflections, likes, interactions] = await Promise.all([
+    kind === 'all' || kind === 'comment' ? communityReflections.feed(sql, sources) : [],
+    ['all','like','hidden'].includes(kind) ? communityLikes.feed(sql, sources, content) : [],
+    kind === 'all' || kind === 'hidden' ? communityInteractions.feed(sql, sources, 'all') : [],
+  ]);
+  items.push(...reflections, ...likes, ...interactions);
   items.sort((a, b) => new Date(b.activityAt).getTime() - new Date(a.activityAt).getTime() || Number(b.id) - Number(a.id) || a.activity.localeCompare(b.activity));
   const byKey = new Map(items.map(item => [item.activity + ':' + item.id, item]));
   const pageItems = indexed ? indexed.rows.map(row => {
     const item = byKey.get(row.source + ':' + row.source_id);
     if (item && !item.activityAt && row.cursor_time > '1970-01-01 00:00:00.000') item.activityAt = row.activity_at;
     return item;
-  }).filter(item=>item !== undefined) : items.slice(offset, offset + 20);
-  await communityHadithPosts.decorate(pageItems);
-  await decorateImportedArticles(pageItems);
-  await communityLikes.decorate(sql, pageItems, user);
-  await communityInteractions.decorate(sql,pageItems,user);
-  await communityVisibility.decorate(sql, pageItems, user);
-  await UserAvatar.decorateAuthors(pageItems.map(item=>item.author));
+  }).filter(item=>item !== undefined) : items.slice(offset, offset + pageSize);
+  // Interaction counts use the target IDs assigned by the likes decorator.
+  await Promise.all([
+    communityHadithPosts.decorate(pageItems),
+    decorateImportedArticles(pageItems),
+    communityLikes.decorate(sql, pageItems, user).then(() => communityInteractions.decorate(sql,pageItems,user)),
+    communityVisibility.decorate(sql, pageItems, user),
+    UserAvatar.decorateAuthors(pageItems.map(item=>item.author)),
+  ]);
   communityMedia.limitFeedPreviews(pageItems);
-  return { items: pageItems, hasMore: indexed ? indexed.hasMore : items.length > offset + 20, offset: offset + 20, ...(indexed ? {cursor:indexed.cursor} : {}) };
+  if (home) return { items: pageItems, hasMore: false, offset: pageSize };
+  return { items: pageItems, hasMore: indexed ? indexed.hasMore : items.length > offset + pageSize, offset: offset + pageSize, ...(indexed ? {cursor:indexed.cursor} : {}) };
 }
 async function recordReflectionVote(user: Member, source: string, targetId: ActivityId, direction: string) {
   if (!['hadiths_comments','blog_comments'].includes(source)) throw createError(400, 'Invalid reflection source.');

@@ -61,10 +61,12 @@ async function decorate(q: CommunityQuery,items: VoteTarget[],user?: Member | nu
     if(!matching.length) continue;
     const ids=[...new Set(matching.map(i=>i.likeId||i.id!))];
     const sourceVote=sources.includes(source);
-    const downs=await q(`SELECT ${sourceVote?'commentId':'target_id'} id,COUNT(DISTINCT user_uid) n,MAX(user_uid=?) chosen FROM ${sourceVote?source+'_votes':'community_dislikes'} WHERE ${sourceVote?"direction='down'":'source=?'} AND ${sourceVote?'commentId':'target_id'} IN (?) GROUP BY ${sourceVote?'commentId':'target_id'}`,[user?.uid||'',...(sourceVote?[]:[source]),ids]);
-    const reposts=await q('SELECT target_id id,COUNT(*) n,MAX(user_uid=?) chosen FROM community_reposts WHERE source=? AND target_id IN (?) GROUP BY target_id',[user?.uid||'',source,ids]);
     const replyTable=sourceVote?source:'community_comments', field=sourceVote?'parentId':source==='post'?'post_id':'parent_id';
-    const replies=await q(`SELECT ${field} id,COUNT(*) n FROM ${replyTable} WHERE COALESCE(deleted,0)=0 AND ${field} IN (?) GROUP BY ${field}`,[ids]);
+    const [downs,reposts,replies] = await Promise.all([
+      q(`SELECT ${sourceVote?'commentId':'target_id'} id,COUNT(DISTINCT user_uid) n,MAX(user_uid=?) chosen FROM ${sourceVote?source+'_votes':'community_dislikes'} WHERE ${sourceVote?"direction='down'":'source=?'} AND ${sourceVote?'commentId':'target_id'} IN (?) GROUP BY ${sourceVote?'commentId':'target_id'}`,[user?.uid||'',...(sourceVote?[]:[source]),ids]),
+      q('SELECT target_id id,COUNT(*) n,MAX(user_uid=?) chosen FROM community_reposts WHERE source=? AND target_id IN (?) GROUP BY target_id',[user?.uid||'',source,ids]),
+      q(`SELECT ${field} id,COUNT(*) n FROM ${replyTable} WHERE COALESCE(deleted,0)=0 AND ${field} IN (?) GROUP BY ${field}`,[ids]),
+    ]);
     for(const item of matching) {
       const id=Number(item.likeId||item.id),down=downs.find(r=>Number(r.id)===id),repost=reposts.find(r=>Number(r.id)===id);
       Object.assign(item,{dislikeCount:Number(down?.n||0),disliked:!!down?.chosen,repostCount:Number(repost?.n||0),reposted:!!repost?.chosen,commentCount:Number(replies.find(r=>Number(r.id)===id)?.n||0)});

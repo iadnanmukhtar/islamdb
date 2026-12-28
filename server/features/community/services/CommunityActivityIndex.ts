@@ -7,7 +7,7 @@ import communityFeedFilters from "./CommunityFeedFilters.js";
 
 interface FeedOptions {
   scope: string; kind: string; user?: {uid: string} | null; author?: {uid: string} | null;
-  cursor?: string; offset?: number; category: string; tag: string;
+  pageSize?: 20 | 60; cursor?: string; offset?: number; category: string; tag: string;
 }
 function scopeKey({scope,kind,user,author,category,tag}: FeedOptions) { return crypto.createHash('sha256').update(JSON.stringify([scope,kind,user?.uid || '',author?.uid||'',category||'',tag||''])).digest('hex').slice(0,24); }
 function encode(row: RowDataPacket, scope: string) {return Buffer.from(JSON.stringify({v:1,t:row.cursor_time,i:String(row.id),s:scope})).toString('base64url');}
@@ -44,7 +44,7 @@ async function page(q: (sql: string, values?: (string | number)[]) => Promise<Ro
     if(options.cursor)throw error(409,'The feed changed. Refresh to continue.');
     return null;
   }
-  const {scope,kind,user,author,cursor,offset=0}=options;
+  const {scope,kind,user,author,cursor,offset=0,pageSize=20}=options;
   const key=scopeKey(options),params: string[]=[];
   // Taxonomy filters select posts exclusively. Check publication status and
   // taxonomy on the same row without planning unrelated activity sources.
@@ -64,10 +64,10 @@ async function page(q: (sql: string, values?: (string | number)[]) => Promise<Ro
   if(cursor){const c=decode(cursor,key);where.push('(a.activity_at<? OR (a.activity_at=? AND a.id<?))');params.push(c.t,c.t,c.i);}
   // OFFSET is a bounded compatibility path for existing API clients; the UI uses cursors.
   const rows=await q(`SELECT a.id,a.source,a.source_id,a.activity_at,DATE_FORMAT(a.activity_at,'%Y-%m-%d %H:%i:%s.%f') AS raw_time FROM community_activity a
-    WHERE ${where.join(' AND ')} ORDER BY a.activity_at DESC,a.id DESC LIMIT 21 OFFSET ?`,[...params,cursor?0:offset]);
+    WHERE ${where.join(' AND ')} ORDER BY a.activity_at DESC,a.id DESC LIMIT ${pageSize + 1} OFFSET ?`,[...params,cursor?0:offset]);
   for(const row of rows)row.cursor_time=row.raw_time.slice(0,23);
-  const visible=rows.slice(0,20),ids: Record<string, (string | number)[]>={};
+  const visible=rows.slice(0,pageSize),ids: Record<string, (string | number)[]>={};
   for(const row of visible)(ids[row.source] ||= []).push(row.source_id);
-  return {rows:visible,ids,hasMore:rows.length>20,cursor:visible.length?encode(visible[visible.length-1],key):null};
+  return {rows:visible,ids,hasMore:rows.length>pageSize,cursor:visible.length?encode(visible[visible.length-1],key):null};
 }
 export default { page };

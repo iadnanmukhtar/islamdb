@@ -213,7 +213,7 @@ test("a Quran source like uses the public cursor and opens the exact tafsir with
   await page.route("**/api/v1/community/feed*", route => {
     const query = new URL(route.request().url()).search;
     requests.push(query);
-    return route.fulfill({json:query ? { items:[{...like,hiddenFromOthers:true,title:"Hidden"},like] }
+    return route.fulfill({json:query.includes("offset=") ? { items:[{...like,hiddenFromOthers:true,title:"Hidden"},like] }
       : {items:[post], hasMore:true, offset:20, cursor:"next/20"}});
   });
   await page.goto("/quran");
@@ -222,7 +222,7 @@ test("a Quran source like uses the public cursor and opens the exact tafsir with
   await expect(card.locator(".home-source")).toHaveAttribute("href",like.url);
   await expect(card.locator(".home-source strong")).toHaveText("Tafsir Mokhtasar");
   await expect(card.locator(".community-entry-actions")).toHaveCount(0);
-  expect(requests).toEqual(["","?offset=20&cursor=next%2F20"]);
+  expect(requests).toEqual(["?home=1","?offset=20&cursor=next%2F20"]);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
 });
 
@@ -266,7 +266,7 @@ for (const signed of [false, true]) {
       await expect(link).toHaveText(expected.title + " — " + expected.excerpt);
       await expect(link).toHaveAttribute("href",expected.url);
     }
-    expect(requests).toEqual(["",""]);
+    expect(requests).toEqual(["?home=1","?home=1"]);
   });
 }
 
