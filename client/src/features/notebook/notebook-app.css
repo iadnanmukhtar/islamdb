@@ -73,7 +73,7 @@
   margin:0; padding:.3rem; min-height:32px; font-size:.78rem;
 }
 .notebook-note-dialog .notebook-note-rail:not(.notebook-heading-rail) .notebook-rail-item { padding:.44rem .4rem; }
-.notebook-note-dialog .notebook-drawer[data-side="recent"] .notebook-rail-heading { background:var(--notebook-rail); }
+.notebook-note-dialog .notebook-drawer[data-side="recent"] .notebook-rail-header { background:var(--notebook-rail); }
 .notebook-app { background:var(--paper); }
 .notebook-app .notebook-landing { padding-top:1.8rem; max-width:1220px; }
 .notebook-app .notebook-tile-open { min-height:8.5rem; }

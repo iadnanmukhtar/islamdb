@@ -1,105 +1,124 @@
 .ui-dialog.hadith-share-dialog {
-  width: min(792px, calc(100vw - 1.5rem));
-  max-height: calc(100dvh - 2rem);
+  width: min(892px, 100vw - 24px);
+  height: min(755px, 100dvh - 32px);
+  max-height: 100dvh;
   padding: 0;
   border: 0;
   border-radius: 8px;
   overflow: hidden;
-  background: #f7f8f7;
-  color: #222;
+  background: white;
+  color: #1e302a;
   text-align: start;
   direction: ltr;
   font: var(--ux-body-weight) 1rem/1.35 var(--ux-font-ui);
 }
 .hadith-share-dialog[open] {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 332px;
+}
+.hadith-share-toolbar, .share-size-heading, .share-edition, .share-formats,
+.share-size > div, .hadith-share-exports {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 .hadith-share-toolbar {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  flex: none;
-  justify-content: center;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.75rem 1rem;
-  background: white;
-  border-bottom: 1px solid #d5dad1;
+  grid-column: 1/-1;
+  padding: 7px 8px 7px 18px;
+  border-bottom: 1px solid #dde4df;
+  font-size: 19px;
 }
-.hadith-share-toolbar > button:last-child {
-  margin-inline-start: auto;
-}
-.hadith-share-toolbar button,
-.hadith-share-logo button {
+.hadith-share-toolbar strong, .share-size-heading strong { margin-right: auto; }
+:is(.hadith-share-toolbar,.hadith-share-settings,.hadith-share-exports,.hadith-share-logo) button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   background: white;
-  color: #465851;
-  border: 1px solid #b5c4bb;
-  border-radius: 0.4rem;
-}
-.hadith-share-toolbar
-  button:is(
-    :hover,
-    :focus-visible,
-    [aria-pressed="true"],
-    [aria-expanded="true"]
-  ) {
-  color: #21493b;
-  background: #ecf1ed;
-  border-color: #739383;
-}
-.hadith-share-dialog :focus-visible {
-  outline: 2px solid #185d96;
-  outline-offset: 1px;
-}
-.hadith-share-toolbar button:disabled {
-  opacity: 0.55;
-}
-.hadith-share-exports,
-.hadith-share-sliders,
-.hadith-share-settings {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-}
-.hadith-share-settings {
-  min-width: 0;
-  padding: 0.35rem 0.45rem;
-  border: 1px solid #d2ded7;
+  border: 0;
   border-radius: 8px;
-  background: #f7f8f7;
+  color: #236448;
+  font: 550 14px/1.25 var(--ux-font-ui);
+  touch-action: manipulation;
 }
-.hadith-share-settings select {
-  min-width: 0;
-  max-width: 9rem;
+.hadith-share-logo button { min-width: 0; min-height: 0; border: 1px solid #b5c4bb; }
+.hadith-share-dialog button:disabled { opacity: .55; }
+.hadith-share-dialog :focus-visible { outline: 2px solid #185d96; outline-offset: 1px; }
+.hadith-share-dialog :is(.hadith-share-toolbar,.hadith-share-settings,.hadith-share-exports) .bi {
+  font-size: 16px;
+  color: inherit;
 }
-.hadith-share-settings :is(input, select) {
-  accent-color: #276448;
+.hadith-share-settings {
+  overflow: auto;
+  padding: 24px;
+  font-size: 17px;
 }
-.hadith-share-settings label {
-  margin: 0;
-  color: #35473e;
+.share-formats {
+  margin-top: 14px;
+  background: #f3f6f4;
+  border: 1px solid #dde4df;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 2px;
 }
-.hadith-share-sliders label {
-  display: grid;
-  grid-template-rows: auto auto;
-  justify-items: center;
-  gap: 0.15rem;
-  font: var(--ux-body-weight) 0.7rem/1.2 var(--ux-font-ui);
+.share-formats button { flex: 1; background: transparent; color: #475850; gap: 5px; }
+.share-formats span { font-size: 13px; font-weight: 450; }
+.share-formats button:first-child .bi { transform: scaleX(.8); }
+.share-formats button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 3px #173c2820;
+  border: 1px solid #86a696;
+  color: #205d43;
 }
-.hadith-share-sliders input {
-  width: 3.2rem;
-  height: 1rem;
-  margin: 0;
-  cursor: pointer;
+.share-size-heading {
+  margin: 24px 0 6px;
+  border-top: 1px solid #dde4df;
+  padding-top: 10px;
+}
+.share-sizes { display: grid; gap: 12px; }
+.share-size { font-size: 14px; font-weight: 500; }
+.share-size > div {
+  justify-content: space-between;
+  gap: 0;
+  margin-top: 5px;
+  border: 1px solid #c9d6ce;
+  color: #28573f;
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.share-size button { touch-action: none; --body-icon-surface-ink: #28573f; }
+.hadith-share-dialog .hadith-share-settings .share-size .bi { font-size: 21px; }
+.share-edition { margin-top: 10px; }
+.share-edition select { min-width: 0; flex: 1; font-size: 14px; }
+.hadith-share-exports {
+  margin: 0 24px;
+  padding: 12px 0 24px;
+  border-top: 1px solid #dde4df;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.share-secondary { display: contents; }
+.hadith-share-exports button { justify-content: start; gap: 12px; font-size: 15px; }
+.hadith-share-exports .ux-overflow-menu { display: none; }
+.hadith-share-exports > button[aria-label="Copy image"] {
+  justify-content: center;
+  --body-icon-surface-ink: white;
+  --body-icon-ink: white;
+  --body-icon-hover: #1e573e;
+  background: #236448;
+  color: white;
+  margin-top: 12px;
+  min-height: 48px;
+  gap: 7px;
+}
+@media (hover: hover) {
+  :is(.hadith-share-toolbar,.hadith-share-settings,.hadith-share-exports) button:enabled:hover { filter: brightness(.94); }
 }
 .hadith-share-settings .hadith-share-english-toggle {
   flex: none;
@@ -120,11 +139,9 @@
   background-color: #276448;
   border-color: #276448;
 }
-.hadith-share-format-toggle[aria-pressed="false"] .bi-square {
-  transform: scaleX(.8);
-}
 .hadith-share-body {
-  flex: 1 1 auto;
+  grid-row: 2 / -1;
+  container-type: size;
   min-height: 0;
   min-width: 0;
   overflow: auto;
@@ -136,6 +153,10 @@
   background:
     radial-gradient(ellipse at 50% 0%, rgb(234 234 245 / 12%), transparent 68%),
     var(--ux-midnight-fill);
+}
+.hadith-share-body > .hadith-share-card:not(.hadith-share-exporting) {
+  width: min(100%, 540px, max(200px, 80cqh));
+  overflow: clip;
 }
 .hadith-share-dialog .hadith-share-card {
   --share-scale: 1;
@@ -317,70 +338,73 @@
   outline-offset: 2px;
 }
 .hadith-share-dialog .hadith-share-status {
-  flex: none;
+  position: absolute;
+  left: 50%;
+  top: 64px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 94%;
+  pointer-events: none;
   margin: 0;
-  padding: 0.45rem 0.75rem;
+  padding: 8px 14px;
+  border-radius: 8px;
+  box-shadow: 0 2px 14px #0002;
   background: white;
   color: #254838;
-  font: var(--ux-body-weight) 0.9rem/1.3 var(--ux-font-ui);
+  font: var(--ux-body-weight) 14px/1.3 var(--ux-font-ui);
 }
-@media (max-width: 575.98px) {
+@media (max-width: 799px), (max-height: 620px) {
   .ui-dialog.hadith-share-dialog {
     width: 100%;
     max-width: 100vw;
     height: 100dvh;
-    max-height: 100dvh;
     margin: 0;
     border-radius: 0;
+    grid-template: auto minmax(0, 1fr) auto auto / minmax(0,1fr);
+    overflow: auto;
   }
   .hadith-share-toolbar {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    gap: 0.3rem;
-    padding: max(0.65rem, env(safe-area-inset-top)) 0.55rem 0.65rem;
+    font-size: 17px;
+    padding-block: max(4px, env(safe-area-inset-top)) 4px;
   }
-  .hadith-share-settings {
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    padding: 0.3rem;
-  }
-  .hadith-share-settings select {
-    max-width: 100%;
-  }
+  .hadith-share-dialog .hadith-share-body { grid-row: 2; padding: 12px 10px; }
+  .hadith-share-settings { padding: 10px 16px; font-size: 16px; }
+  .hadith-share-settings > strong, .share-secondary { display: none; }
+  .share-formats { margin: 0; }
+  .share-size-heading { margin: 0; border: 0; padding: 0; }
+  .share-sizes { grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); }
   .hadith-share-exports {
-    gap: 0.2rem;
+    flex-direction: row;
+    margin: 0;
+    gap: 8px;
+    padding: 11px 16px max(16px, env(safe-area-inset-bottom));
   }
-  .hadith-share-sliders {
-    width: 100%;
-    gap: 0.25rem;
+  .hadith-share-exports > button[aria-label="Copy image"] { margin: 0; order: -1; flex: 1; }
+  .hadith-share-exports > button[aria-label="Share image"], .hadith-share-exports summary {
+    justify-content: center;
+    gap: 6px;
+    color: #28573f;
+    border: 1px solid #c9d6ce;
+    padding: 0 12px;
+    height: 48px;
   }
-  .hadith-share-sliders label {
-    flex: 1;
-    min-width: 0;
-  }
-  .hadith-share-sliders input {
-    width: 100%;
-    max-width: 3.2rem;
-    min-width: 1.5rem;
-  }
-  .hadith-share-body {
-    padding: 0.75rem 0.6rem max(0.75rem, env(safe-area-inset-bottom));
-  }
-  .hadith-share-dialog .hadith-share-footer {
-    font-size: 12px;
+  .hadith-share-exports .ux-overflow-menu { display: block; }
+  .hadith-share-exports .ux-overflow-menu[open] > div {
+    inset-block: auto calc(100% + 8px);
+    width: 210px;
+    box-shadow: 0 4px 16px #0002;
   }
 }
-@media (max-width: 440px) {
-  .hadith-share-toolbar {
-    grid-template-columns: auto 1fr auto;
-  }
-  .hadith-share-settings {
-    grid-row: 2;
-    grid-column: 1/-1;
-  }
-  .hadith-share-settings .hadith-share-sliders {
-    width: auto;
-  }
+@media (max-width: 575.98px) {
+  .hadith-share-dialog .hadith-share-footer { font-size: 12px; }
+}
+@media (max-height: 700px) and (max-width: 799px) {
+  .share-edition { margin-top: 6px; }
+  .hadith-share-settings { padding-block: 6px; }
+  .hadith-share-exports { padding-block: 6px max(8px, env(safe-area-inset-bottom)); }
+}
+@media (max-height: 660px) and (max-width: 799px), (max-height: 620px) {
+  .ui-dialog.hadith-share-dialog { grid-template-rows: auto minmax(274px,1fr) auto auto; }
 }
 .hadith-share-card.hadith-share-exporting [contenteditable="true"] {
   outline: none;

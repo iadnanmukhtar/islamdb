@@ -59,6 +59,7 @@ function scrollFormatting(event: WheelEvent & { currentTarget: HTMLDivElement })
 }
 
 type Props = {
+  refreshRecent: () => Promise<void>;
   searchNotes: NotebookSearch["load"];
   replaceNotes: NotebookSearch["save"];
   note?: Row;
@@ -656,7 +657,7 @@ export function NoteDialog(p: Props) {
       </Show>
       <div class="notebook-note-workspace">
         <Show when={showRails()}>
-          <NoteRail side="recent" mobile={mobile()}>
+          <NoteRail side="recent" refresh={p.refreshRecent} mobile={mobile()}>
             <FilterSearch icon="search" label="Search notes" value={query()} onChange={setQuery} />
             <div class="notebook-rail-actions">
               <button class="ux-primary-action" data-note-edit-control onClick={() => selectRecent()}>

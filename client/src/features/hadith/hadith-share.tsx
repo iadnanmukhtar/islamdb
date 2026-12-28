@@ -1,3 +1,6 @@
+import { OverflowMenu } from "../../shared/overflow-menu";
+import { ShareSize } from "./share-size";
+import { fitShareCard, overflows } from "./share-fit";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { containDialogArrowKey, dismissDialogBackdrop } from "../reader/dialog-events";
 import { Dynamic } from "solid-js/web";
@@ -77,6 +80,11 @@ export default function HadithShare(p: {
     [en, setEn] = createSignal(100);
   const [message, setMessage] = createSignal(""),
     [busy, setBusy] = createSignal(false);
+  createEffect(() => {
+    if (!["Image copied.", "Text copied.", "Downloaded PNG."].includes(message())) return;
+    const timer = window.setTimeout(() => setMessage(""), 2400);
+    onCleanup(() => clearTimeout(timer));
+  });
   const [composer, setComposer] = createSignal<Blob>();
   const [editionBusy, setEditionBusy] = createSignal(false);
   const [editions, setEditions] = createSignal<Row[]>([]);
@@ -154,21 +162,11 @@ export default function HadithShare(p: {
       ""
     );
   }
-  function fit(target = card, contents = inner) {
-    if (!dialog?.open || !target?.isConnected) return;
-    target.style.removeProperty("--share-content-zoom");
-    let scale = 1;
-    target.style.setProperty("--share-scale", "1");
-    while (contents.scrollHeight > contents.clientHeight + 1 && scale > 0.48) {
-      scale -= 0.03;
-      target.style.setProperty("--share-scale", scale.toFixed(2));
-    }
-    // Very long passages need the references, artwork and footer to scale too.
-    let zoom = 1;
-    while (contents.scrollHeight > contents.clientHeight + 1 && zoom > 0.01) {
-      zoom *= 0.9;
-      target.style.setProperty("--share-content-zoom", String(zoom));
-    }
+  const [overflow, setOverflow] = createSignal(false);
+  let manual = false;
+  function refit() {
+    manual = false;
+    invalidate();
   }
   async function renderImage() {
     await document.fonts.ready;
@@ -187,7 +185,9 @@ export default function HadithShare(p: {
     stage.append(snapshot);
     dialog.append(stage);
     try {
-      fit(snapshot, snapshot.querySelector<HTMLDivElement>(".hadith-share-card-inner")!);
+      const content = snapshot.querySelector<HTMLElement>(".hadith-share-card-inner")!;
+      if (!manual || overflows(content)) fitShareCard(snapshot, content);
+      if (overflows(content)) throw Error("Shorten the text to fit this image.");
       const blob = await toBlob(snapshot, {
         canvasWidth: 1080,
         canvasHeight: format() === "square" ? 1080 : 1350,
@@ -217,14 +217,20 @@ export default function HadithShare(p: {
     prepared = undefined;
     cancelAnimationFrame(fitFrame);
     clearTimeout(renderTimer);
-    fitFrame = requestAnimationFrame(() => fit());
+    fitFrame = requestAnimationFrame(() => {
+      if (!dialog.open || !card.isConnected) return;
+      if (!manual) fitShareCard(card, inner);
+      setOverflow(overflows(inner));
+    });
     // Native share sheets require user activation. Prepare the latest card before the tap.
     if (
       dialog.open &&
       typeof navigator.share === "function" &&
       typeof navigator.canShare === "function"
     )
-      renderTimer = window.setTimeout(() => void image().catch(() => {}), 250);
+      renderTimer = window.setTimeout(() => {
+        if (!overflow() && dialog.open) void image().catch(() => {});
+      }, 450);
   }
   async function chooseEdition(alias: string, choices = editions()) {
     const request = ++editionRequest;
@@ -301,13 +307,13 @@ export default function HadithShare(p: {
     });
     let lastWidth = -1;
     const observer = new ResizeObserver((entries) => {
-      const width = entries[0].contentRect.width;
+      const width = entries[0].borderBoxSize[0].inlineSize;
       if (width !== lastWidth) {
         lastWidth = width;
-        invalidate();
+        refit();
       }
     });
-    observer.observe(card.parentElement!, { box: "content-box" });
+    observer.observe(card, { box: "border-box" });
     const changes = new MutationObserver(invalidate);
     changes.observe(inner, {
       subtree: true,
@@ -361,29 +367,28 @@ export default function HadithShare(p: {
   function sizeControl(lang: string) {
     const arabic = lang === "Arabic";
     const value = arabic ? ar : en;
-    return (
-      <label>
-        {lang}
-        <input
-          type="range"
-          min="0"
-          max="130"
-          step="5"
-          aria-label={lang + " text size"}
-          aria-valuetext={value() ? value() + "%" : "Off"}
-          value={value()}
-          onInput={(event) => {
-            const n = event.currentTarget.valueAsNumber;
-            if (arabic) setAr(n);
-            else {
-              setEn(n);
-              if (n) lastEnglishSize = n;
-            }
-            invalidate();
-          }}
-        />
-      </label>
-    );
+    return <ShareSize label={lang} value={value()} change={next => {
+      if (value() === next) return;
+      manual = !!value() && !!next;
+      if (arabic) setAr(next);
+      else {
+        if (next) lastEnglishSize = next;
+        setEn(next);
+      }
+      invalidate();
+    }} />;
+  }
+  function action(name: string, icon: string, label = name) {
+    return <button aria-label={name} disabled={busy() || editionBusy() || (overflow() && name !== "Copy text")}
+      onClick={() => exportCard(name)}>
+      <Icon name={icon} /> {label}
+    </button>;
+  }
+  function secondaryActions() {
+    return <>
+      {action("Copy text", "card-text")}
+      {action("Post image to Community", "people", "Post to Community")}
+    </>;
   }
   function fieldText(selector: string) {
     return Array.from(card.querySelectorAll<HTMLElement>(selector), (node) => {
@@ -515,94 +520,14 @@ export default function HadithShare(p: {
       }}
     >
       <header class="hadith-share-toolbar">
-        <button
-          title={editing() ? "Done editing" : "Edit text"}
-          aria-label={editing() ? "Done editing" : "Edit text"}
-          aria-pressed={editing()}
-          onClick={() => {
-            setEditing(!editing());
-            invalidate();
-          }}
-        >
+        <strong>Share image</strong>
+        <button aria-pressed={editing()} onClick={() => {
+          setEditing(!editing());
+          invalidate();
+        }}>
           <Icon name={editing() ? "check" : "pencil"} />
+          {editing() ? "Done editing" : "Edit text"}
         </button>
-        <div class="hadith-share-settings">
-          <Show when={quran()}>
-            <label class="form-switch hadith-share-english-toggle">
-              <input
-                type="checkbox"
-                class="form-check-input"
-                role="switch"
-                checked={en() > 0}
-                onChange={(e) => {
-                  setEn(e.currentTarget.checked ? lastEnglishSize : 0);
-                  invalidate();
-                }}
-              />{" "}
-              English
-            </label>
-            <Show when={editing() && editions().length}>
-              <select
-                aria-label="Share image translator"
-                value={edition().alias}
-                onChange={(e) => {
-                  const select = e.currentTarget;
-                  void chooseEdition(select.value).then(
-                    () => (select.value = edition().alias),
-                  );
-                }}
-              >
-                <For each={editions()}>
-                  {(b) => (
-                    <option value={b.alias}>
-                      {b.shortName_en || b.name_en}
-                    </option>
-                  )}
-                </For>
-              </select>
-            </Show>
-          </Show>
-          <div class="hadith-share-sliders">
-            <Show when={quran()}>{sizeControl("English")}</Show>
-            <Show when={arabic()}>{sizeControl("Arabic")}</Show>
-            <Show when={!quran() && english()}>
-              {sizeControl("Translation")}
-            </Show>
-          </div>
-        </div>
-        <div class="hadith-share-exports">
-          <button
-            class="hadith-share-format-toggle"
-            aria-label="Square image format"
-            aria-pressed={format() === "square"}
-            title={format() === "square" ? "Square (1:1) · Switch to portrait" : "Portrait (4:5) · Switch to square"}
-            onClick={() => {
-              setFormat(format() === "square" ? "portrait" : "square");
-              invalidate();
-            }}
-          >
-            <Icon name="square" />
-          </button>
-          <For
-            each={[
-              ["Copy text", "card-text"],
-              ["Copy image", "clipboard"],
-              ["Post image to Community", "people"],
-              ["Share image", "share"],
-            ]}
-          >
-            {([name, icon]) => (
-              <button
-                disabled={busy() || editionBusy()}
-                title={name}
-                aria-label={name}
-                onClick={() => exportCard(name)}
-              >
-                <Icon name={icon} />
-              </button>
-            )}
-          </For>
-        </div>
         <button aria-label="Close" title="Close" onClick={() => dialog.close()}>
           <Icon name="x-lg" />
         </button>
@@ -748,13 +673,76 @@ export default function HadithShare(p: {
           </div>
         </article>
       </div>
-      <Show when={message() || busy() || editionBusy()}>
+      <div class="hadith-share-settings">
+        <strong>Image format</strong>
+        <div class="share-formats">
+          <For each={["portrait", "square"] as const}>{shape => {
+            const label = shape === "portrait" ? "Portrait" : "Square";
+            return <button aria-label={label + " image format"} aria-pressed={format() === shape}
+              onClick={() => { setFormat(shape); refit(); }}>
+              <Icon name="square" /> {label} <span>{shape === "portrait" ? "4:5" : "1:1"}</span>
+            </button>;
+          }}</For>
+        </div>
+        <div class="share-size-heading">
+          <strong>Text size</strong>
+          <button onClick={refit}><Icon name="arrow-counterclockwise" /> Fit text</button>
+        </div>
+        <div class="share-sizes">
+          <Show when={arabic()}>{sizeControl("Arabic")}</Show>
+          <Show when={quran() || english()}>{sizeControl(quran() ? "English" : "Translation")}</Show>
+        </div>
+        <Show when={quran()}>
+          <div class="share-edition">
+              <label class="form-switch hadith-share-english-toggle">
+                <input
+                  type="checkbox"
+                  class="form-check-input"
+                  role="switch"
+                  checked={en() > 0}
+                  onChange={(e) => {
+                    setEn(e.currentTarget.checked ? lastEnglishSize : 0);
+                    refit();
+                  }}
+                />{" "}
+                English
+              </label>
+              <Show when={editing() && editions().length}>
+                <select
+                  aria-label="Share image translator"
+                  value={edition().alias}
+                  onChange={(e) => {
+                    const select = e.currentTarget;
+                    void chooseEdition(select.value).then(
+                      () => (select.value = edition().alias),
+                    );
+                  }}
+                >
+                  <For each={editions()}>
+                    {(b) => (
+                      <option value={b.alias}>
+                        {b.shortName_en || b.name_en}
+                      </option>
+                    )}
+                  </For>
+                </select>
+              </Show>
+          </div>
+        </Show>
+      </div>
+      <div class="hadith-share-exports">
+        <div class="share-secondary">{secondaryActions()}</div>
+        {action("Share image", "share", "Share")}
+        {action("Copy image", "clipboard")}
+        <OverflowMenu label="More sharing options">{secondaryActions()}</OverflowMenu>
+      </div>
+      <Show when={overflow() || message() || busy() || editionBusy()}>
         <p class="hadith-share-status" role="status">
           {busy()
             ? "Preparing…"
             : editionBusy()
               ? "Loading translation…"
-              : message()}
+              : overflow() ? "Text exceeds the frame. Select Fit text to share." : message()}
         </p>
       </Show>
       <Show when={composer()}>

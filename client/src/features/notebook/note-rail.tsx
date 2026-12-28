@@ -6,8 +6,22 @@ import { NoteRailSize } from "./note-rail-size";
 export type Rail = "recent" | "outline";
 export const railLabels = { recent: "Recent notes", outline: "On this note" };
 
-export function NoteRail(p: ParentProps<{ side: Rail; mobile: boolean }>) {
+export function NoteRail(p: ParentProps<{ side: Rail; mobile: boolean; refresh?: () => Promise<void> }>) {
   const [expanded, setExpanded] = createSignal(true);
+  const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal("");
+  async function refresh() {
+    if (!p.refresh || busy()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await p.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t refresh recent notes. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   const visible = () => p.mobile || expanded();
   const outline = p.side === "outline";
   let drawer: HTMLDialogElement | undefined;
@@ -20,14 +34,23 @@ export function NoteRail(p: ParentProps<{ side: Rail; mobile: boolean }>) {
       class="notebook-note-rail ux-menu-list"
       classList={{"notebook-heading-rail": outline, "notebook-rail-closed": !visible()}}
     >
-      <button class="notebook-rail-heading"
-        aria-label={(p.mobile ? "Close " : "") + railLabels[p.side]}
-        aria-expanded={p.mobile ? undefined : expanded()}
-        onClick={() => p.mobile ? drawer?.close() : setExpanded(!expanded())}>
-        <Icon name={visible() ? openChevron : closedChevron} />
-        <span>{railLabels[p.side]}</span>
-      </button>
+      <div class="notebook-rail-header">
+        <button class="notebook-rail-heading"
+          aria-label={(p.mobile ? "Close " : "") + railLabels[p.side]}
+          aria-expanded={p.mobile ? undefined : expanded()}
+          onClick={() => p.mobile ? drawer?.close() : setExpanded(!expanded())}>
+          <Icon name={visible() ? openChevron : closedChevron} />
+          <span>{railLabels[p.side]}</span>
+        </button>
+        <Show when={visible() && p.refresh}>
+          <button class="notebook-rail-refresh" aria-label="Refresh recent notes" title="Refresh recent notes"
+            disabled={busy()} aria-busy={busy()} onClick={refresh}>
+            <Icon name="arrow-clockwise" />
+          </button>
+        </Show>
+      </div>
       <Show when={visible()}>
+        <Show when={error()}><p class="small" role="alert">{error()}</p></Show>
         {p.children}
       </Show>
     </aside>

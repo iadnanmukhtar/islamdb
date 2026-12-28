@@ -83,10 +83,10 @@ test("sharing contains reader arrows and preserves native image editing keys", a
   const edit = image.getByRole("button", { name: "Edit text", exact: true });
   await edit.focus();
   await checkDialogArrows();
-  const slider = image.getByRole("slider", { name: "Translation text size" });
-  await slider.focus();
+  const spinbutton = image.getByRole("spinbutton", { name: "Translation text size" });
+  await spinbutton.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(slider).toHaveValue("95");
+  await expect(spinbutton).toHaveAttribute("aria-valuenow", "95");
   await edit.click();
   const title = image.locator("h2[contenteditable=true]");
   await title.fill("Test");
@@ -114,9 +114,10 @@ test("an edited image retains its preview on reopen and omits a hidden language 
   await editor.getByRole("button", { name: "Remove logo" }).click();
   await expect(editor.locator(".hadith-share-logo img")).toHaveCount(0);
   await editor.getByRole("button", { name: "Done editing" }).click();
-  const slider = editor.getByRole("slider", { name: /Arabic/ });
-  await slider.focus();
+  const spinbutton = editor.getByRole("spinbutton", { name: /Arabic/ });
+  await spinbutton.focus();
   await page.keyboard.press("Home");
+  await editor.getByLabel("More sharing options").click();
   await editor.getByRole("button", { name: "Copy text", exact: true }).click();
   const edited = await page.evaluate(() => navigator.clipboard.readText());
   expect(edited).toContain("My edited excerpt");
@@ -183,7 +184,7 @@ test("a selected Quran range keeps all ayahs and its explicit translation in a p
 });
 
 test("the Quran range hero exports every selected ayah in one image", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: () => false }));
   await page.goto("/quran/en-saheeh-intl/quran:3:159-160", { waitUntil: "networkidle" });
   const hero = page.locator(".quran-study-hero");
@@ -192,6 +193,10 @@ test("the Quran range hero exports every selected ayah in one image", async ({ p
   const editor = page.getByRole("dialog", { name: "Share selected ayahs", exact: true });
   await expect(editor.locator(".quran-study-ending")).toHaveText(["۝١٥٩", "۝١٦٠"]);
   await expect(editor.locator('section[lang="en"] sup')).toHaveText(["3:159", "160"]);
+  await expect(editor.locator(".hadith-share-body article")).toBeInViewport({ ratio: 0.99 });
+  await editor.getByRole("button", { name: "Decrease Arabic text size" }).click();
+  await expect(editor.getByRole("spinbutton", { name: "Arabic text size" })).toHaveText("95%");
+  await expect(editor.getByRole("spinbutton", { name: "English text size" })).toHaveText("100%");
   const ready = page.waitForEvent("download");
   await editor.getByRole("button", { name: "Share image", exact: true }).click();
   const download = await ready;
@@ -380,15 +385,15 @@ test("an image translator change affects the exported card while Post uses the r
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toContain("— Bridges");
   expect(text).not.toMatch(/\[\^\d+\]/);
-  const slider = image.getByRole("slider", { name: /English/ });
-  await slider.focus();
+  const spinbutton = image.getByRole("spinbutton", { name: /English/ });
+  await spinbutton.focus();
   await page.keyboard.press("ArrowLeft");
-  await expect(slider).toHaveValue("95");
+  await expect(spinbutton).toHaveAttribute("aria-valuenow", "95");
   const toggle = image.getByRole("switch", { name: "English" });
   await toggle.click();
-  await expect(slider).toHaveValue("0");
+  await expect(spinbutton).toHaveAttribute("aria-valuenow", "0");
   await toggle.click();
-  await expect(slider).toHaveValue("95");
+  await expect(spinbutton).toHaveAttribute("aria-valuenow", "95");
   await image.getByRole("button", { name: "Close", exact: true }).click();
   await trigger.click();
   await chooser(page).getByRole("button", { name: "Post", exact: true }).click();
@@ -516,7 +521,7 @@ test("long bilingual reports download in either exact image size with their full
   const editor = page.getByRole("dialog", { name: "Share hadith" });
   const format = editor.getByRole("button", { name: "Square image format", exact: true });
   await expect(format).toHaveAttribute("aria-pressed", "false");
-  await expect(editor.locator(".hadith-share-toolbar").getByRole("button", { name: "Square image format" })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "Portrait image format" })).toBeVisible();
   const card = editor.locator(".hadith-share-card");
   const original = await card.innerText();
   expect(original).toContain("If you are unable to hold the property");
@@ -571,8 +576,8 @@ test("Quran image copies and native shares keep the latest format, edited body a
   await editor.getByRole("button", { name: "Edit text" }).click();
   await editor.getByRole("textbox", {name:"Translation text"}).fill("My excerpt");
   await editor.getByRole("button", { name: "Done editing" }).click();
-  const slider = editor.getByRole("slider", { name: /Arabic/ });
-  await slider.focus();
+  const spinbutton = editor.getByRole("spinbutton", { name: /Arabic/ });
+  await spinbutton.focus();
   await page.keyboard.press("Home");
   const format = editor.getByRole("button", { name: "Square image format", exact: true });
   await format.focus();
@@ -580,12 +585,12 @@ test("Quran image copies and native shares keep the latest format, edited body a
   await expect(format).toHaveAttribute("aria-pressed", "true");
   await editor.getByRole("button", { name: "Copy image", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-copied-image", "1080x1080");
-  await format.press("Enter");
+  await editor.getByRole("button", { name: "Portrait image format" }).press("Enter");
   await expect(format).toHaveAttribute("aria-pressed", "false");
   await editor.getByRole("button", { name: "Share image", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-native-image", "1080x1350");
   await expect(page.locator("body")).toHaveAttribute("data-native-title", "quran:2:255");
-  await expect(slider).toHaveValue("0");
+  await expect(spinbutton).toHaveAttribute("aria-valuenow", "0");
   await expect(editor.locator('section[lang="ar"]')).toBeHidden();
   await editor.getByRole("button", { name: "Copy text", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-shared-text", /My excerpt[\s\S]*— Saheeh Int'l[\s\S]*quran:2:255/);
@@ -649,7 +654,7 @@ test("late translator options preserve Quran text already edited in either image
   await expect(translator).toHaveValue("en-saheeh-intl");
   await editor.getByRole("button", { name: "Done editing" }).click();
   await expect(editor.locator('section[lang="en"] .hadith-share-text')).toHaveText("Edited before translator choices arrived");
-  await editor.getByRole("button", { name: "Square image format", exact: true }).click();
+  await editor.getByRole("button", { name: "Portrait image format", exact: true }).click();
   await editor.getByRole("button", { name: "Copy text", exact: true }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/Edited before translator choices arrived[\s\S]*— Saheeh Int'l/);
 });
@@ -682,3 +687,46 @@ for (const [field, font, ending] of [
     await (await download).saveAs(testInfo.outputPath("card.png"));
   });
 }
+
+test("compact image controls keep manual sizes independent until Fit text", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/bukhari:13");
+  await page.locator(".hadith-source-record").getByRole("button", { name: "Share", exact: true }).click();
+  await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Share hadith" });
+  const card = editor.locator(".hadith-share-body article");
+  const arabic = editor.getByRole("spinbutton", { name: "Arabic text size" });
+  const translation = editor.getByRole("spinbutton", { name: "Translation text size" });
+  const copy = editor.getByRole("button", { name: "Copy image" });
+  const decrease = editor.getByRole("button", { name: "Decrease Arabic text size" });
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+  await expect(copy).toBeInViewport();
+  await page.evaluate(() => document.fonts.ready);
+  const english = card.locator('section[lang="en"] .hadith-share-text');
+  const size = await english.evaluate(node => getComputedStyle(node).fontSize);
+  await decrease.click();
+  await expect(arabic).toHaveText("95%");
+  await expect(translation).toHaveText("100%");
+  await expect(english).toHaveCSS("font-size", size);
+  const box = (await decrease.boundingBox())!;
+  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  await decrease.hover();
+  await page.mouse.down();
+  try {
+    await expect.poll(async () => Number(await arabic.getAttribute("aria-valuenow"))).toBeLessThan(90);
+  } finally {
+    await page.mouse.up();
+  }
+  await arabic.press("End");
+  await translation.press("End");
+  await expect(copy).toBeDisabled();
+  await expect(editor.getByRole("status")).toContainText("Fit text");
+  await editor.getByRole("button", { name: "Fit text" }).click();
+  await expect(copy).toBeEnabled();
+  await expect(arabic).toHaveText("130%");
+  await expect(translation).toHaveText("130%");
+  await page.setViewportSize({ width: 1280, height: 768 });
+  await expect(editor.getByRole("button", { name: "Post image to Community" })).toBeVisible();
+  await expect(editor.getByLabel("More sharing options")).toBeHidden();
+  await expect(card).toBeInViewport({ ratio: 0.99 });
+});

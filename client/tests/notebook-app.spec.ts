@@ -979,6 +979,26 @@ for (const path of ["/notebook",app]) for (const width of [1200,390]) {
     const recent = note.locator('[data-side="recent"]');
     await recent.getByRole("searchbox",{name:"Search notes"}).fill("Reading 31");
     await expect(recent.locator(".notebook-rail-item")).toHaveCount(1);
+    const refresh = button(page,"Refresh recent notes");
+    let release!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    await page.route("**/api/v1/notebook/cards",async route => {
+      await pending;
+      await route.fulfill({json:{keys:notes.map(n=>n.source_key),notes:[],skipped:1}});
+    },{times:1});
+    await refresh.click();
+    await expect(refresh).toBeDisabled();
+    await expect(refresh).toHaveAttribute("aria-busy","true");
+    await expect(refresh.locator(".bi")).toHaveCSS("animation-name","reader-orbit");
+    release();
+    await expect(recent.getByRole("alert")).toContainText("Try again");
+    await expect(refresh).toBeEnabled();
+    notes.push({...notes[31],source_key:"general:new",title:"Reading 31 added"});
+    await refresh.click();
+    await expect(recent.locator(".notebook-rail-item")).toHaveCount(2);
+    await expect(recent.getByRole("alert")).toHaveCount(0);
+    await expect(recent.getByRole("searchbox")).toHaveValue("Reading 31");
+    await expect(refresh).toHaveAttribute("aria-busy","false");
     await button(page,"All notes").click();
     await expect(page.locator(".notebook-landing")).toBeVisible();
   });

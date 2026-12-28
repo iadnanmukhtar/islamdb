@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Hadith and Qur’an image sharing
+
+- Choose Portrait (4:5) or Square (1:1) and tap or hold the plus and minus buttons to adjust Arabic and translation sizes independently. The preview fits text on opening and format changes, skips repeated fitting during manual adjustments and prompts you to use Fit text before exporting an overflowing card. Copy image is the primary action. Phones keep extra actions under More sharing options, and desktop shows them beside the preview. Verified in Chrome at phone and desktop sizes with long hadiths, single ayahs, selected ranges, translator changes, touch and keyboard controls, clipboard and native share simulations, and PNG downloads at 1080 × 1350 and 1080 × 1080.
+
+### Refresh recent notes
+
+- Use the refresh arrow beside Recent notes on the site or in the app to reload the list without closing the draft or clearing the search. The arrow spins while waiting and becomes available again after success or failure. Verified in Chrome on desktop and mobile layouts with device drafts and simulated Drive updates, partial failures and retries.
+
 ### Notebook list formatting
 
 - The live Markdown editor on the site and in the app now aligns wrapped text under the first word of each bullet or numbered item. Nested lists use compact, consistent indents. Repeated Markdown numbers display in sequence, and selecting a line reveals its original marker for editing. Verified alignment against saved previews in Chrome and tested nested lists, indentation and copying the original Markdown.

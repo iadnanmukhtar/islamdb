@@ -292,6 +292,14 @@ export default function Notebook(
     const notes = await db.notes.where("owner").equals(uid).toArray();
     if (owner() === uid) setList(notes);
   }
+  async function refreshRecent() {
+    const uid = owner();
+    if (uid === "device") return refresh();
+    if (!accountOwnsNotebook() || !navigator.onLine)
+      throw Error("Reconnect to refresh recent notes.");
+    if (await refreshNotebookCards(uid))
+      throw Error("Some notes couldn’t be refreshed. Try again.");
+  }
   function blank(text = "", name = "") {
     setCurrent({
       owner: owner(),
@@ -887,6 +895,7 @@ export default function Notebook(
           } : undefined}
           hasLanding={!!props.landing}
           wizard={wizard}
+          refreshRecent={refreshRecent}
           searchNotes={searchNotes}
           replaceNotes={replaceNotes}
           renameTag={renameTag}
