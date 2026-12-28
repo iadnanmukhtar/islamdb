@@ -289,3 +289,24 @@ test("post and article covers share the headline link and collapse on image fail
   await expect(link.locator("img")).toHaveCount(0);
   await expect(link).not.toHaveClass(/home-covered/);
 });
+
+test("compact homepage reflections keep three lines and full-size action targets", async ({page}) => {
+  await session(page);
+  await page.setViewportSize({width:376,height:844});
+  let url = "/bukhari:6465#comments";
+  await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[{
+    ...post, url, activity:"hadiths_comments", kind:"comment", likeSource:"hadiths_comments",
+    excerpt:"A reflection on today's reading. ".repeat(15),
+  }]}}));
+  await page.route("**/api/v1/community/discussion/**", route => route.fulfill({json:{items:[]}}));
+  for (const path of ["/", "/quran"]) {
+    if (path === "/quran") url = "/quran/translations/quran:31:19#comments";
+    await page.goto(path);
+    const card = page.locator(".home-thread");
+    await expect(card.locator(".home-excerpt")).toHaveCSS("-webkit-line-clamp","3");
+    await expect(card.locator(".home-excerpt")).toHaveCSS("font-size","15px");
+    await expect(card.locator("header .community-avatar")).toHaveCSS("width","30px");
+    await expect(card.locator(".home-thread-actions button").last()).toHaveCSS("min-height","44px");
+    expect((await card.boundingBox())!.height).toBeLessThan(190);
+  }
+});
