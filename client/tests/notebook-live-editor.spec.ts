@@ -278,7 +278,7 @@ test("opening a saved note from the Notebook list survives a slow or failed deta
   }
   await expect(
     page.getByRole("dialog", { name: "Personal note" }),
-  ).toContainText("This notebook request didn’t complete.");
+  ).toContainText("Showing a saved copy. Couldn’t check for newer edits.");
   await expect(editor).toHaveText(note.markdown);
 });
 

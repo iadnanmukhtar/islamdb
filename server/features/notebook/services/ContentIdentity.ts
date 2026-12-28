@@ -51,14 +51,14 @@ function qualifiedTitle(ref: unknown, heading: unknown) {
   const name = plain(heading), source = plain(ref);
   return source === name ? source : [source, name].filter(Boolean).join(' — ');
 }
-// Human-readable citation for notifications; URLs retain their canonical form.
+// Human-readable citation for activity and notifications; URLs retain their canonical form.
 function readableReference(value: unknown) {
   const ref = reference(value, {content: true});
   const ayah = ref.match(/(?:^|\/)(?:quran:)?(\d{1,3}):(\d{1,3}(?:-\d{1,3})?)$/);
   if (ayah) {
     const surah = (runtime.surahs || []).find(row => Number(row.num) === Number(ayah[1]));
     const name = plain(surah?.name_en || 'Quran').replace(/^al[- ]/i, '');
-    return `${name} ${ayah[1]}:${ayah[2]}`;
+    return `${name.normalize("NFD").replace(/\p{M}/gu, "")} ${ayah[1]}:${ayah[2]}`;
   }
   const hadith = ref.match(/(?:^|\/)([a-z][a-z0-9_-]*):([a-z0-9:.\-]+)$/i);
   if (hadith) {
@@ -66,16 +66,11 @@ function readableReference(value: unknown) {
     const name = plain(book?.shortName_en || book?.name_en || hadith[1].replace(/(^|[-_])([a-z])/g, (_, separator, letter) => (separator ? ' ' : '') + letter.toUpperCase()));
     return `${name} ${hadith[2]}`;
   }
-  return ref;
+  // An unrecognized path is a routing detail, never a public citation.
+  return '';
 }
 function subject(source: {title?: string; reference?: string}) {
   return [plain(source.title), plain(source.reference)].filter(Boolean).join(' · ');
-}
-function activity(row: {type?: string; ref_num?: string; source_url?: string; source_title?: string; source_text?: string}) {
-  const url = row.source_url;
-  return {title: title(row.source_title, row.source_text, 'a source passage'),
-    reference: reference(row.type === 'content' ? url : row.ref_num, {content: row.type === 'content'}),
-    ...(url ? {url} : {})};
 }
 // Source links have enough catalog metadata to render a card without fetching a
 // potentially very large reader page. This path never makes network requests.
@@ -125,4 +120,4 @@ function collectionForPath(path: string) {
   return match ? bookFor(match[1]) : null;
 }
 
-export default {readableReference, sourceLink, plain, excerpt, title, postTitle, authoredTitle, reference, label, qualifiedTitle, subject, activity, bookFor, collectionForPath};
+export default {readableReference, sourceLink, plain, excerpt, title, postTitle, authoredTitle, reference, label, qualifiedTitle, subject, bookFor, collectionForPath};

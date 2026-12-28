@@ -56,6 +56,9 @@ export async function syncNotebookCards(owner: string) {
     for (const note of result.notes) {
       if (await unchanged(note.source_key)) {
         const before = previous.get(note.source_key);
+        // An older Drive listing can arrive just after an acknowledged upload.
+        if (before && before.driveFileUrl === note.driveFileUrl &&
+            BigInt(before.version || 0) > BigInt(note.version || 0)) continue;
         if (before && !sameContent(before, note)) await checkpoint(before);
         await db.notes.put({...note, owner});
       }

@@ -5,9 +5,14 @@ export async function notebookResponse(path: string, method = "GET", body?: unkn
   try {
     response = await fetchApi(path, method, body, {
       cache: "no-store",
+      // Bound requests holding the cross-window upload lock, including the
+      // read after a version mismatch. Downloads have their own lifecycle.
+      signal: /^\/study\/notes(?:\?|$)/.test(path) ? AbortSignal.timeout(45000) : undefined,
       headers: { "X-Requested-With": "XmlHttpRequest" },
     });
   } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError")
+      throw Object.assign(Error("The note request timed out."), {status:504});
     if (!(error instanceof TypeError)) throw error;
     throw new TypeError(navigator.onLine
       ? "Couldn’t reach the notebook server. Try again in a moment."
@@ -39,6 +44,6 @@ export async function notebookJson(path: string, method = "GET", body?: unknown)
   try {
     return await response.json();
   } catch {
-    throw new Error("The notebook server returned an unreadable response. Please try again.");
+    throw Object.assign(Error("The notebook server returned an unreadable response. Please try again."), {status:502});
   }
 }

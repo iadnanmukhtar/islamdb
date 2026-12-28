@@ -118,7 +118,9 @@ test("phone drawers overlay the full writing area and dismiss after a selection"
   await expect(note.locator(".notebook-note-rail:visible")).toHaveCount(0);
   const writing = await paper.boundingBox();
   expect(writing!.width).toBe(390);
-  expect(writing!.height).toBeGreaterThan(640);
+  const statusHeight = (await note.locator(".notebook-sync-status").boundingBox())!.height;
+  expect(statusHeight).toBeLessThan(42);
+  expect(writing!.height + statusHeight).toBeGreaterThan(640);
   await recent.click();
   const left = page.getByRole("dialog",{name:"Recent notes"});
   await expect(left).toBeVisible();

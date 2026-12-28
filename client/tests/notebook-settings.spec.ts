@@ -87,6 +87,7 @@ test("account preferences apply across the site and app and preserve unrelated s
   await site.goto("/notebook?note_source=general%3Afixture");
   await expect(site.locator(".notebook-note-dialog")).toHaveAttribute("data-note-theme","paper");
   await page.goto("/notebook/app?note_source=general%3Afixture");
+  await expect(editor(page)).toHaveText(note.markdown);
   await open(page);
   await expect(panel(page)).toContainText("Connected");
   await panel(page).getByRole("button",{name:/sage/i}).click();

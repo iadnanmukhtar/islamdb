@@ -1,3 +1,4 @@
+import ActivitySource from "./CommunityActivitySource.js";
 import { installTextColor } from "../../../../shared/markdown-color.js";
 import type { RowDataPacket } from "mysql2";
 import * as cheerioModule from "cheerio";
@@ -9,7 +10,7 @@ const md = markdownIt({ html: false, linkify: true, breaks: true }).use(installT
 export function excerpt(text: string) { return load(md.render(text || ''), null, false).text().trim().replace(/\s+/g, ' ').slice(0, 280); }
 export function reflectionSource(source: string) {
   return source === "hadiths_comments"
-    ? { fields: ", ci.url AS source_url", join: "LEFT JOIN content_items ci ON c.type='content' AND ci.id=c.hadithId" }
+    ? { fields: ", " + ActivitySource.fields(), join: ActivitySource.joins("c") }
     : { fields: "", join: "" };
 }
 
@@ -17,7 +18,7 @@ export function reflectionDetails(source: string) {
   const content = reflectionSource(source);
   if (!content.join) return content;
   return {
-    fields: content.fields + `, ci.title AS content_title, h.num AS report_number,
+    fields: content.fields + `, h.num AS report_number,
       COALESCE(NULLIF(b.shortName_en,''), b.name_en) AS book_name,
       COALESCE(NULLIF(t.title_en,''), NULLIF(t.title,''), NULLIF(h.title_en,''), h.title) AS topic`,
     join: content.join + `
@@ -31,25 +32,31 @@ export function reflectionDetails(source: string) {
 
 type ReflectionRow = Omit<RowDataPacket, "constructor">;
 
-export function reflectionLink(row: ReflectionRow, source: string) {
-  const url = sourceUrl(row, source);
-  if (source === 'blog_comments') return { title: 'Discussion on ' + row.post_slug, url };
-  if (row.type !== 'content') return { title: 'Reflection on ' + (row.ref_num || row.hadithId), url };
-  const topic = excerpt(row.topic);
-  const book = [row.book_name, row.report_number].filter(Boolean).join(' ');
-  const content = excerpt(row.content_title);
-  const title = topic || book || content || 'Reflection';
-  const citation = [book, content].filter(value => value && value !== title).join(' · ');
-  return { title, citation, url };
+export function reflectionTarget(row: ReflectionRow, source: string) {
+  if (source === 'blog_comments') {
+    const slug = String(row.post_slug || '');
+    return { reference: /^\d+$/.test(slug) ? 'a blog post' : slug, url: '/blog/' + encodeURIComponent(slug) + '#blog-comments' };
+  }
+  const { reference, url } = ActivitySource.location(row);
+  const anchored = url === '/community' || url.includes('#') || row.type === 'content';
+  return { reference, url: anchored ? url : url + '#comments' };
 }
 
 export function sourceUrl(row: ReflectionRow, source: string) {
-  const blog = source === 'blog_comments';
-  if (!blog && row.type === 'content') return String(row.source_url || '/items/' + row.hadithId + '#content-item-' + row.hadithId);
-  const ref = String(row.ref_num || row.hadithId || '');
-  const quran = !blog && (row.type === 'toc' || ref.startsWith('quran:'));
-  const encodedRef = ref.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/').replace(/%3A/gi, ':');
-  const target = blog ? '/blog/' + encodeURIComponent(row.post_slug) : (quran && row.type !== 'toc' ? '/quran/translations/' : '/') + encodedRef;
-  const anchor = blog ? '#blog-comments' : row.type === 'toc' ? '#quran-passage-comments-' + row.hadithId : '#comments';
-  return target + anchor;
+  return reflectionTarget(row, source).url;
+}
+
+export function reflectionLink(row: ReflectionRow, source: string) {
+  const { reference, url } = reflectionTarget(row, source);
+  if (source === 'blog_comments') return { title: 'Discussion on ' + reference, url };
+  if (row.type !== 'content') {
+    const label = reference || ActivitySource.title(row.source_title, row.source_text);
+    return { title: label ? 'Reflection on ' + label : 'Reflection', url };
+  }
+  const topic = excerpt(row.topic);
+  const book = [row.book_name, row.report_number].filter(Boolean).join(' ');
+  const content = excerpt(row.source_title || row.content_title);
+  const title = topic || book || content || 'Reflection';
+  const citation = [book, content].filter(value => value && value !== title).join(' · ');
+  return { title, citation, url };
 }

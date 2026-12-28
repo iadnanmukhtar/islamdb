@@ -1,3 +1,4 @@
+import ActivitySource from "./CommunityActivitySource.js";
 import { pool, rows } from "../../../db.js";
 import type { RowDataPacket } from "mysql2";
 import createError from "http-errors";
@@ -60,7 +61,7 @@ function query() {
   ];
   return `WITH targets AS (${targets.join('\nUNION ALL\n')}), events AS (${events.join('\nUNION ALL\n')}),
     activity AS (
-      SELECT e.*, t.title, t.post_id, t.post_handle, t.ref_num, t.hadith_id, t.ref_type, t.post_slug,
+      SELECT e.*, t.title, t.post_id, t.post_handle, t.ref_num, t.hadith_id AS hadithId, t.ref_type AS type, t.post_slug,
         CASE WHEN e.kind IN ('like','dislike','repost') THEN t.owner_uid ELSE e.recipient_uid END AS recipient
       FROM events e JOIN targets t ON t.source=e.source AND t.id=e.target_id
       UNION ALL
@@ -68,8 +69,8 @@ function query() {
         'hadith', l.hadithId, NULL, NULL, 'Source passage', NULL, NULL, l.ref_num, l.hadithId, l.type, NULL, NULL
       FROM hadiths_likes l WHERE NOT EXISTS (SELECT 1 FROM community_hidden_activity hv WHERE hv.source='hadith_like' AND hv.source_id=l.id)
     )
-    SELECT activity.*, a.handle AS actor_handle, a.custom_name, COALESCE(a.name, activity.actor_name, 'Community member') AS name
-    FROM activity LEFT JOIN community_authors a ON a.uid=activity.actor_uid
+    SELECT activity.*, ${ActivitySource.fields()}, a.handle AS actor_handle, a.custom_name, COALESCE(a.name, activity.actor_name, 'Community member') AS name
+    FROM activity ${ActivitySource.joins("activity")} LEFT JOIN community_authors a ON a.uid=activity.actor_uid
     WHERE activity.actor_uid<>? AND activity.event_at>? AND activity.event_at<=?
       AND (activity.recipient=? OR activity.other_recipient_uid=? OR EXISTS (
         SELECT 1 FROM community_follows f WHERE f.follower_uid=? AND f.author_uid=activity.actor_uid
@@ -81,7 +82,7 @@ function query() {
 function item(row: RowDataPacket) {
   let url;
   if (row.post_id) url = `/community/@${row.post_handle}/${row.post_id}${row.source === 'comment' ? '#comment-' + row.target_id : ''}`;
-  else url = sourceUrl({ ref_num: row.ref_num, hadithId: row.hadith_id, type: row.ref_type, post_slug: row.post_slug }, row.source === 'blog_comments' ? 'blog_comments' : 'hadiths_comments');
+  else url = sourceUrl(row, row.source === 'blog_comments' ? 'blog_comments' : 'hadiths_comments');
   const name = communityName(row.name, row.custom_name);
   return { id: createHash('sha256').update(row.event_key).digest('hex'), kind: row.kind, author: { name, handle: row.actor_handle || null },
     title: row.title || 'Post', url, createdAt: row.event_at };

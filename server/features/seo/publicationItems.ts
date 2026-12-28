@@ -1,3 +1,4 @@
+import { initialize } from "../study/studyGateway.js";
 import { rows } from "../../db.js";
 import { blogUrl } from "../community/articles.js";
 import activitySource from "../community/services/CommunityActivitySource.js";
@@ -40,12 +41,12 @@ async function titles() {
 
 async function passageFavorites() {
   const data = await rows(`SELECT l.id event_id,'hadith_like' source,l.type,l.ref_num,l.hadithId,l.createdAt updated,
-    a.name,a.custom_name,${activitySource.fields('l')} FROM hadiths_likes l ${activitySource.joins('l')}
+    a.name,a.custom_name,${activitySource.fields()} FROM hadiths_likes l ${activitySource.joins('l')}
     LEFT JOIN community_authors a ON a.uid=CONVERT(l.user_uid USING utf8mb4) COLLATE utf8mb4_bin
     WHERE l.user_uid<>'' AND l.createdAt IS NOT NULL AND ${visible('hadith_like','l.id')}` + recent);
   return data.map(r => {
-    const target = activitySource.fromRow({...r, type: r.type});
-    return item(r, "Favorite", target.url || reflections.sourceUrl(r, "hadiths_comments").split("#")[0],
+    const target = activitySource.fromRow(r);
+    return item(r, "Favorite", target.url,
       "Favorited " + (target.reference || target.title), target.title);
   });
 }
@@ -68,20 +69,27 @@ async function communityInteractions(target: "post" | "comment", favorite: boole
 
 async function sourceComments(source: "hadiths_comments" | "blog_comments", favorite: boolean) {
   const blog = source === "blog_comments";
+  const metadata = reflections.reflectionSource(source);
   const actor = favorite ? "v.user_uid" : "c.user_uid";
   const data = await rows(`SELECT c.id,${blog ? "c.post_slug" : "c.type,c.ref_num,c.hadithId"},c.text,
     '${source}' source,${favorite ? "v.id" : "c.id"} event_id,${favorite ? "l.created_at" : "c.createdAt"} updated,
-    a.name,a.custom_name FROM ${source} c
+    a.name,a.custom_name${metadata.fields} FROM ${source} c ${metadata.join}
     ${blog ? "JOIN community_blog_imports b ON b.slug=c.post_slug JOIN community_posts p ON p.id=b.post_id AND p.status='published'" : ""}
     ${favorite ? `JOIN ${source}_votes v ON v.commentId=c.id AND v.direction='up'
       JOIN community_likes l ON l.source='${source}' AND l.target_id=c.id AND l.user_uid=CONVERT(v.user_uid USING utf8mb4) COLLATE utf8mb4_bin` : ""}
     LEFT JOIN community_authors a ON a.uid=CONVERT(${actor} USING utf8mb4) COLLATE utf8mb4_bin
     WHERE COALESCE(c.deleted,0)=0 AND TRIM(c.text)<>'' AND ${favorite ? visible(source+"_like","v.id") : "c.createdAt IS NOT NULL"}` + recent);
-  return data.map(r => item(r, favorite ? "Favorite" : "Comment", reflections.sourceUrl(r,source),
-    (favorite ? "Favorited comment on " : "Comment on ") + (blog ? r.post_slug : r.ref_num || r.hadithId), reflections.excerpt(r.text)));
+  return data.map(r => {
+    const target = reflections.reflectionTarget(r, source);
+    const label = target.reference || activitySource.title(r.source_title, r.source_text, "a source passage");
+    return item(r, favorite ? "Favorite" : "Comment", target.url,
+      (favorite ? "Favorited comment on " : "Comment on ") + label, reflections.excerpt(r.text));
+  });
 }
 
 export async function publicationItems() {
+  // The publication worker can run before the first reader request loads the catalog.
+  await initialize();
   const groups = await Promise.all([articles(), titles(), passageFavorites(),
     communityInteractions("post", true), communityInteractions("comment", true), communityInteractions("comment", false),
     sourceComments("hadiths_comments", false), sourceComments("blog_comments", false),

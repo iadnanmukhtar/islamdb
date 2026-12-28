@@ -17,6 +17,7 @@ import { draftMetadata, noteFingerprint } from "./note-version";
 import type { NoteChange } from "./note-search";
 import { renameNotebookTag } from "./note-tag-rename";
 import { cacheNotes, saveReplacements, startDeviceNotebook, syncNotebookCards } from "./notebook-cache";
+import { canSync, matchesUploadBase, readRemoteNote, uploadDraft } from "./notebook-upload";
 import { createSyncSchedule, onSyncOpportunity, retryableSyncError } from "./notebook-sync";
 import { NotebookLanding } from "./notebook-landing";
 import { NoteDialog } from "./note-dialog";
@@ -73,6 +74,9 @@ export default function Notebook(
     routeGeneration = 0;
   let writing = 0;
   const branches = new WeakMap<Row, Row>();
+  // If a local transaction fails, a retry still descends from the last
+  // committed parent. Treating the failed edit as committed would fork it.
+  const failedParents = new WeakMap<Row, Row>();
   let lastCheckpoint = 0;
   let checkpointSource = "";
   let pendingWrite: Promise<unknown> = Promise.resolve();
@@ -106,8 +110,19 @@ export default function Notebook(
       ? pendingWrite.then(() => flush([draft.source_key]))
       : pendingWrite;
   }
+  function waitForLocalWrite(proceed: () => void) {
+    const draft = current();
+    if (!draft || (draft.owner !== "device" && !accountOwnsNotebook())) return false;
+    if (draft.edit && localFailure() === draft.edit) return true;
+    if (!writing) return false;
+    void pendingWrite.then(() => {
+      if (isCurrentEdit(draft)) proceed();
+    }, () => { /* Keep the editor and its unsaved text visible. */ });
+    return true;
+  }
   function close() {
     tidyFootnotes();
+    if (waitForLocalWrite(close)) return;
     ++routeGeneration;
     const syncing = syncPendingNote();
     leaveNoteRoute();
@@ -121,6 +136,7 @@ export default function Notebook(
   function open(note?: Row) {
     const reopeningEditedNote = note && note.source_key === editedMarkdownKey;
     tidyFootnotes();
+    if (waitForLocalWrite(() => open(note))) return;
     if (reopeningEditedNote) note = current();
     const previousKey = current()?.source_key;
     void syncPendingNote().catch((e) => {
@@ -161,10 +177,9 @@ export default function Notebook(
     });
     if (accountOwnsNotebook() && navigator.onLine && (!note.dirty || note.conflict)) {
       try {
-        const { note: remote } = await json(
-          "/study/notes?source=" + encodeURIComponent(selected.source_key),
-        );
+        const remote = await readRemoteNote(uid, selected.source_key);
         if (!stillOpen()) return;
+        setUnverified(remote ? undefined : selected.source_key);
         if (!note.dirty && remote) {
           await cacheNotes(uid, [remote]);
           note = (await db.notes.get(key)) || remote;
@@ -196,7 +211,7 @@ export default function Notebook(
           }
         }
       } catch (error) {
-        if (stillOpen()) setStatus((error as Error).message);
+        if (stillOpen()) setUnverified(selected.source_key);
         return;
       }
     }
@@ -243,6 +258,10 @@ export default function Notebook(
       .subscribe({next: notes => {
         if (owner() !== uid) return;
         const active = current();
+        if (active?.edit && active.edit === localFailure()) {
+          setList(notes);
+          return;
+        }
         const latest = active && notes.find(n => n.source_key === active.source_key);
         // Only close an editor for a previously stored row. An untouched
         // new note has no row, and a live query can lag a local write.
@@ -262,13 +281,12 @@ export default function Notebook(
               editedMarkdownKey = undefined;
               setStatus("Updated from another window or device.");
             }
-            if (active.dirty && !row.dirty && active.edit === row.edit && !row.conflict)
-              setStatus("Synced to your notebook.");
+            if (!row.dirty) setUnverified(undefined);
             setCurrent(row);
           }).catch(e => setStatus(e.message));
         }
         setList(notes);
-        props.pending(uid, notes.some(canSync));
+        props.pending(uid, writing > 0 || notes.some(canSync));
       }, error: err => setStatus(String(err))});
     onCleanup(() => subscription.unsubscribe());
   });
@@ -306,142 +324,65 @@ export default function Notebook(
   function isSynced(draft: Row) {
     return isCurrentEdit(draft) && !current()?.dirty && !current()?.conflict;
   }
-  function matchesUploadBase(draft: Row, hash: string) {
-    return hash === draft.baseHash || draft.unconfirmedHashes?.includes(hash);
+  type Failure = {edit:string; retry:boolean; validation:boolean; message:string};
+  const [failures, setFailures] = createSignal(new Map<string, Failure>());
+  function clearFailure(source: string) {
+    if (!failures().has(source)) return;
+    const next = new Map(failures());
+    next.delete(source);
+    setFailures(next);
   }
-  // A lost response can leave Drive one save ahead of the local version.
-  // Only accept an exact match to content this draft actually tried to save.
-  async function rememberAttempt(draft: Row) {
-    const hash = await noteFingerprint(draft);
-    const key: [string,string] = [draft.owner,draft.source_key];
-    await db.transaction("rw", db.notes, async () => {
-      const saved = await db.notes.get(key);
-      if (!saved?.dirty || saved.version !== draft.version || saved.revision !== draft.revision) return;
-      const hashes = [...new Set([hash, ...(saved.unconfirmedHashes || [])])].slice(0, 3);
-      await db.notes.update(key, {unconfirmedHashes:hashes});
-    });
-  }
-  async function uploadDraft(draft: Row): Promise<Row | undefined> {
-    const {unconfirmedHashes, conflictHash, ...payload} = draft;
-    const put = (base: Row) => {
-      if (auth()?.uid !== draft.owner) throw Error("Your notebook account changed.");
-      return json("/study/notes", "PUT", {
-        ...payload,
-        version: base.version,
-        revision: base.revision,
-      });
-    };
-    try {
-      return (await put(draft)).note;
-    } catch (e: any) {
-      if (e.status !== 409 || !/changed elsewhere/i.test(e.message))
-        throw e;
-      const { note: remote } = await json(
-        "/study/notes?source=" + encodeURIComponent(draft.source_key),
-      );
-      const remoteHash = remote && (await noteFingerprint(remote));
-      if (remoteHash && remoteHash === (await noteFingerprint(draft))) {
-        return remote; // A previous save succeeded but its response was lost.
-      } else if (remoteHash && matchesUploadBase(draft, remoteHash)) {
-        return (await put(remote)).note;
-      } else {
-        await db.transaction("rw", db.notes, db.noteHistory, async () => {
-          const key: [string, string] = [draft.owner, draft.source_key];
-          const latest = await db.notes.get(key);
-          if (!latest?.dirty || latest.edit !== draft.edit) return;
-          if (remote) await checkpoint({...remote, owner: draft.owner}, true);
-          await db.notes.update(key, {conflict: true, conflictHash: remoteHash || null});
-        });
-        return;
-      }
-    }
-  }
-  function canSync(note: Row) {
-    return note.dirty && !note.conflict && !!(note.title?.trim() || note.markdown?.trim());
-  }
-  const invalid = new Map<string, string>();
   const [uploading, setUploading] = createSignal<Row>();
-  const [failedEdit, setFailedEdit] = createSignal<string>();
-  const savedLocally = "Saved on this device.";
+  const [unverified, setUnverified] = createSignal<string>();
+  const [localFailure, setLocalFailure] = createSignal<string>();
   function reportUploadError(draft: Row, error: any) {
-    if (!isCurrentEdit(draft) || !current()?.dirty) return;
-    if (retryableSyncError(error)) {
-      setFailedEdit(draft.edit);
-      setStatus(savedLocally);
-    } else setStatus(savedLocally + " " + error.message);
+    if (draft.owner !== owner()) return;
+    const validation = error.status === 400 || error.status === 422 ||
+      (error.status === 409 && /already have a note with this title/i.test(error.message));
+    setFailures(previous => new Map(previous).set(draft.source_key, {
+      edit:draft.edit, retry:retryableSyncError(error), validation, message:error.message,
+    }));
+  }
+  function failure(note = current()) {
+    if (!note) return;
+    const issue = failures().get(note.source_key);
+    return issue?.edit === note.edit ? issue : undefined;
   }
   function needsRetry(draft: Row) {
-    return canSync(draft) && (!draft.edit || invalid.get(draft.source_key) !== draft.edit);
+    return canSync(draft) && !failure(draft)?.validation;
   }
   async function flush(keys?: string[], automatic = false) {
     const uid = owner();
     if (!accountOwnsNotebook()) return;
     await navigator.locks.request("islamdb-notes-" + uid, async () => {
-      const drafts = keys
-        ? await db.notes.bulkGet(keys.map(key => [uid, key]))
-        : await db.notes.where("owner").equals(uid).toArray();
-      for (const draft of drafts) {
-        if (uid !== owner() || !accountOwnsNotebook()) return;
+      const queue: string[] = keys || (await db.notes.where("owner").equals(uid)
+        .filter(automatic ? needsRetry : canSync).primaryKeys()).map(([, source]) => source);
+      let firstError: unknown;
+      for (const source of queue) {
+        if (uid !== owner() || !accountOwnsNotebook() || !navigator.onLine) return;
+        // Read just before each upload. Other notes can change while the first request runs.
+        const draft = await db.notes.get([uid,source]);
         if (!draft || !(automatic ? needsRetry(draft) : canSync(draft))) continue;
-        invalid.delete(draft.source_key);
         setUploading(draft);
-        const note = await uploadDraft(draft).catch(async (e: any) => {
-          if (retryableSyncError(e)) await rememberAttempt(draft);
-          // Validation failures belong to one draft. Keep retrying the others.
-          const validation = e.status === 400 || e.status === 422 ||
-            (e.status === 409 && /already have a note with this title/i.test(e.message));
-          if (validation && draft.edit) invalid.set(draft.source_key, draft.edit);
-          // A failure for one file must not starve other queued files.
-          if (keys) throw e;
+        try {
+          const saved = await uploadDraft(draft);
+          if (saved) clearFailure(source);
+          if (saved && isCurrentEdit(saved)) {
+            setCurrent(saved);
+            if (!saved.dirty) setUnverified(undefined);
+          }
+        } catch (e: any) {
           reportUploadError(draft, e);
-        }).finally(() => setUploading(undefined));
-        if (!note) continue;
-        const baseHash = await noteFingerprint(note);
-        await db.transaction("rw", db.notes, async () => {
-          const key: [string, string] = [uid, draft.source_key];
-          const latest = await db.notes.get(key);
-          if (!latest || !latest.dirty || latest.conflict) return;
-          const updated =
-            latest.edit === draft.edit
-              ? {
-                  ...note,
-                  edit: draft.edit,
-                  owner: uid,
-                  dirty: false,
-                  conflict: false,
-                  acknowledgedEdit: draft.edit,
-                  baseHash,
-                }
-              : {
-                  ...latest,
-                  unconfirmedHashes: undefined,
-                  version: note.version,
-                  revision: note.revision,
-                  acknowledgedEdit: draft.edit,
-                  baseHash,
-                };
-          await db.notes.put(updated);
-          if (owner() === draft.owner && current()?.source_key === draft.source_key)
-            setCurrent((c) =>
-              c?.edit === latest.edit && latest.edit === draft.edit
-                ? updated
-                : {
-                    ...c!,
-                    version: note.version,
-                    revision: note.revision,
-                    baseHash,
-                  },
-            );
-        });
-        if (!keys && isSynced(draft))
-          setStatus("Synced to your notebook.");
+          firstError ??= e;
+        } finally { setUploading(undefined); }
       }
       await refresh();
+      if (keys && firstError) throw firstError;
     });
   }
   // A failed request can leave the browser online indefinitely. Retry only
   // while account edits are pending, with one outstanding pass per window.
-  const hasPending = createMemo(() => accountOwnsNotebook() && list().some(canSync));
+  const hasPending = createMemo(() => accountOwnsNotebook() && list().some(needsRetry));
   let retrying = false;
   async function retrySync(force = false) {
     if (retrying || !navigator.onLine || !accountOwnsNotebook()) return;
@@ -449,7 +390,7 @@ export default function Notebook(
     const uid = owner();
     retrying = true;
     try {
-      await pendingWrite;
+      await pendingWrite.catch(() => {}); // A local write failure must not block previously stored notes.
       if (uid === owner() && (force || hasPending())) await flush(undefined, !force);
     } catch (error) {
       // Upload failures are handled against their own draft in flush. Never
@@ -460,26 +401,52 @@ export default function Notebook(
     }
   }
   const syncSchedule = createSyncSchedule(hasPending, retrySync);
-  function pendingSync() {
+  function syncState() {
     const note = current();
-    if (!note || !accountOwnsNotebook() || !canSync(note) ||
-        (status() && status() !== savedLocally) || !list().some(row =>
-          row.source_key === note.source_key && row.edit === note.edit && row.dirty)) return;
+    if (!note || note.conflict || (!note.dirty && !note.version)) return;
+    if (note.edit && note.edit === localFailure()) return "unsaved";
+    if (note.dirty && !list().some(row => row.source_key === note.source_key && row.edit === note.edit && row.dirty))
+      return "saving";
+    if (!accountOwnsNotebook()) return "device";
+    if (!note.dirty) {
+      if (!syncSchedule.online()) return "cached";
+      if (unverified() === note.source_key) return "unverified";
+      return note.driveFileUrl ? "drive" : "synced";
+    }
+    if (!canSync(note)) return "empty";
     if (!syncSchedule.online()) return "offline";
     const active = uploading();
     if (active && isCurrentEdit(active)) return "sending";
-    if (wizard.setup()) return "connect";
-    return failedEdit() === note.edit ? "retry" : "pending";
+    if (wizard.setup() && failure()) return "connect";
+    const error = failure();
+    if (error) return error.retry ? "retry" : "blocked";
+    return "pending";
+  }
+  let checking = false;
+  async function refreshOpenNote() {
+    const active = current(), uid = owner();
+    if (checking || !active?.version || active.dirty || writing || !accountOwnsNotebook() ||
+        !navigator.onLine || document.hidden) return;
+    checking = true;
+    try {
+      const note = await readRemoteNote(uid, active.source_key);
+      if (current() === active) setUnverified(note ? undefined : active.source_key);
+      if (current() === active && owner() === uid && note &&
+          (note.version !== active.version || note.revision !== active.revision))
+        await cacheNotes(uid, [note]);
+    } catch { if (current() === active) setUnverified(active.source_key); }
+    finally { checking = false; }
   }
   async function syncNow() {
     const draft = current();
-    if (!draft || !accountOwnsNotebook() || !navigator.onLine || !canSync(draft)) return;
+    if (!draft || !accountOwnsNotebook() || !navigator.onLine) return;
+    if (!draft.dirty) return refreshOpenNote();
+    if (!canSync(draft)) return;
     clearTimeout(timer);
     try {
       await pendingWrite;
       if (!isCurrentEdit(draft)) return;
       await flush([draft.source_key]);
-      if (isSynced(draft)) setStatus("Synced to your notebook.");
     } catch (error) {
       reportUploadError(draft, error);
     }
@@ -500,7 +467,7 @@ export default function Notebook(
     const local = current();
     if (!local?.conflict) return;
     if (!accountOwnsNotebook() || !navigator.onLine) throw Error("Reconnect to resolve these versions.");
-    const {note: remote} = await json("/study/notes?source=" + encodeURIComponent(local.source_key));
+    const remote = await readRemoteNote(local.owner, local.source_key);
     const hash = remote ? await noteFingerprint(remote) : null;
     const copy = keepBoth ? copyNote(local, "local copy", list()) : undefined;
     const key: [string,string] = [local.owner, local.source_key];
@@ -530,7 +497,7 @@ export default function Notebook(
     if (current() !== local) return;
     if (copy) open(copy);
     else setCurrent(resolved);
-    setStatus(savedLocally);
+    setStatus("");
     await refresh();
     if (isCurrentEdit(resolved)) await syncNow();
   }
@@ -542,6 +509,10 @@ export default function Notebook(
       else tidyFootnotes(true);
       draft = current();
       if (!draft || !(draft.title?.trim() || draft.markdown?.trim())) return;
+      if (draft.edit && draft.edit === localFailure()) {
+        updateFields({});
+        draft = current()!;
+      }
       await pendingWrite;
       if (!isCurrentEdit(draft)) return false;
       if (!draft.dirty && !draft.version) {
@@ -553,12 +524,11 @@ export default function Notebook(
       savedOnDevice = true;
       await refresh();
       if (!isCurrentEdit(draft)) return false;
-      setStatus(savedLocally);
+      setStatus("");
       if (accountOwnsNotebook() && navigator.onLine) {
         clearTimeout(timer);
         await flush([draft.source_key]);
         if (!isSynced(draft)) return false;
-        setStatus("Synced to your notebook.");
       }
       return true;
     } catch (e: any) {
@@ -606,11 +576,15 @@ export default function Notebook(
           "/study/notes?source=" +
             encodeURIComponent(key) +
             (source ? "&context=1" : ""),
-        );
+        ).catch(error => {
+          if (!note?.version || !retryableSyncError(error)) throw error;
+          return {note, cached:true};
+        });
+        if (generation !== routeGeneration || uid !== owner()) return;
+        setUnverified(result.cached ? key : undefined);
         note = result.note
           ? { ...source, source_key: key, ...result.note }
           : result.source || (request?.restore ? undefined : source);
-        if (generation !== routeGeneration || uid !== owner()) return;
         if (note?.version) {
           await cacheNotes(uid, [note]);
           note = await db.notes.get([uid, key]) || note;
@@ -649,20 +623,13 @@ export default function Notebook(
   }
   onMount(() => {
     const preferences = settings.refresh();
-    let checking = false;
-    async function refreshOpenNote() {
-      const active = current(), uid = owner();
-      if (checking || !active?.version || active.dirty || writing || !accountOwnsNotebook() ||
-          !navigator.onLine || document.hidden) return;
-      checking = true;
-      try {
-        const {note} = await json("/study/notes?source=" + encodeURIComponent(active.source_key));
-        if (current() === active && owner() === uid && note?.source_key === active.source_key &&
-            (note.version !== active.version || note.revision !== active.revision))
-          await cacheNotes(uid, [note]);
-      } catch { /* Keep the cached note until the next refresh. */ }
-      finally { checking = false; }
-    }
+    const warnUnsaved = (event: BeforeUnloadEvent) => {
+      if (!writing && !localFailure()) return;
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warnUnsaved);
+    onCleanup(() => window.removeEventListener("beforeunload", warnUnsaved));
     const checkTimer = setInterval(refreshOpenNote, 60000);
     onCleanup(() => clearInterval(checkTimer));
     onSyncOpportunity(reconnected => {
@@ -811,7 +778,9 @@ export default function Notebook(
     };
     props.pending(note.owner, true);
     setCurrent(note);
-    setStatus("Saving on this device…");
+    setStatus("");
+    clearFailure(note.source_key);
+    setLocalFailure(undefined);
     clearTimeout(timer);
     const base =
       previous.baseHash ||
@@ -823,7 +792,7 @@ export default function Notebook(
     pendingWrite = pendingWrite.catch(() => {}).then(async () => {
       const baseHash = await base;
       const branch = branches.get(previous);
-      const parent = branch || previous;
+      const parent = branch || failedParents.get(previous) || previous;
       if (branch) written = {...branch, ...fields, edit: note.edit, html: undefined};
       await db.transaction("rw", db.notes, db.noteHistory, async () => {
         const saved = await db.notes.get([note.owner, parent.source_key]);
@@ -852,6 +821,9 @@ export default function Notebook(
         await db.notes.put(written);
       });
       if (written.source_key !== note.source_key) branches.set(note, written);
+    }).catch(error => {
+      failedParents.set(note, failedParents.get(previous) || previous);
+      throw error;
     }).finally(() => { writing--; });
     pendingWrite
       .then(async () => {
@@ -859,13 +831,18 @@ export default function Notebook(
         const forked = written.source_key !== note.source_key;
         if (forked && editedMarkdownKey === note.source_key) editedMarkdownKey = written.source_key;
         setCurrent(written);
-        setStatus(forked ? "Another window edited this note. Your edits are in a separate copy." : savedLocally);
+        if (forked) setStatus("Another window edited this note. Your edits are in a separate copy.");
         if (accountOwnsNotebook() && navigator.onLine)
           timer = setTimeout(() => {
             if (isCurrentEdit(written)) void syncNow();
           }, 900);
       })
-      .catch((e) => { if (isCurrentEdit(note)) setStatus(e.message); });
+      .catch((e) => {
+        if (isCurrentEdit(note)) {
+          setLocalFailure(note.edit);
+          setStatus("Could not save on this device. " + e.message);
+        }
+      });
   }
   createEffect(() => {
     if (!props.landing && expanded() && owner() !== "device" && navigator.onLine)
@@ -899,7 +876,7 @@ export default function Notebook(
     if (active && owner() === uid) setCurrent(active);
     const keys = updated.map(n => n.source_key);
     if (accountOwnsNotebook() && navigator.onLine)
-      void flush(keys).catch(e => setStatus("Saved on this device. " + e.message));
+      void flush(keys).catch(() => { /* Per-note failures are handled by flush. */ });
     return updated;
   }
   async function renameTag(old: string, name: string) {
@@ -947,7 +924,8 @@ export default function Notebook(
           note={current()}
           notes={list()}
           status={status()}
-          syncState={pendingSync()}
+          syncState={syncState()}
+          syncError={failure()?.message}
           retryAt={syncSchedule.deadline()}
           syncNow={syncNow}
           setStatus={setStatus}

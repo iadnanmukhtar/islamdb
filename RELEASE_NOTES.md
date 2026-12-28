@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Community activity references
+
+- Past and new reflections, reposts and likes now show readable references such as “Reflection on Fussilat 41:33-44” and “Abu Dawud 2146”. Passage links open the correct discussion, including from alerts. The public Atom feed and new notification emails use the same references. When the source is unavailable, activity falls back to a descriptive label without exposing a database ID. Verified against 84 active reflections and 489 source likes, checked both affected reflection titles in Atom, followed the Fussilat link in Chrome and passed the server build and 14 focused tests.
+
+### Notebook sync and recovery
+
+- The site and app keep a save status above the editor footer. Confirmed saves show their destination and the server’s save time when available. Offline drafts, cached copies, pending uploads, local write failures and rejected edits have distinct messages. Sync now retries the open note or checks for a newer copy. A failed local write keeps the editor open for recovery. Notebook records attempted uploads before sending, checks replies against the note and its text, bounds stalled requests and prevents older replies or Drive listings from replacing newer edits. Verified with the production build, client type checks, desktop and phone Chrome previews and simulated storage failures, interrupted uploads, timeouts, stale responses, account changes, conflicts and offline recovery.
+
 ### Notebook side panels
 
 - Recent notes now uses the same gray panel, search, New note and All notes controls in the site editor and Notebook app. Drag the visible grip on Recent notes or On this note to resize either panel, or focus the grip and use the arrow keys. Each side remembers its width on this device, with separate widths for phone drawers. Verified with the production build, client type check, desktop and phone Chrome previews, and browser tests for dragging after scrolling, keyboard resizing, collapsing and reopening, heading navigation, search and returning to All notes.

@@ -53,7 +53,7 @@ export default createReflectionRouter({
     return { ref: row.ref_num, type: row.type || 'hadith' };
   },
   notificationFields(row) {
-    return { ref: row.ref_num || row.hadithId, type: row.type || 'hadith', targetId: row.hadithId };
+    return { ref: row.ref_num, type: row.type || 'hadith', targetId: row.hadithId };
   },
   describe: activityEmailSource.describe,
   async afterCreate(target) {

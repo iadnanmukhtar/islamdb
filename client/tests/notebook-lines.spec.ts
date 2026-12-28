@@ -460,7 +460,8 @@ test("notebook reload reuses unchanged cards and reconciles changed and deleted 
   });
   await page.route("**/api/v1/study/notes**", r => {
     if (r.request().method() === "PUT") {
-      cards[1] = card("b","2",r.request().postDataJSON().title);
+      const draft = r.request().postDataJSON();
+      cards[1] = {...card("b","2",draft.title), markdown:draft.markdown};
       return r.fulfill({json:{note:cards[1]}});
     }
     return r.fulfill({json:{note:cards[1]}});

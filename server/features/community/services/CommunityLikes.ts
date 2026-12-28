@@ -1,4 +1,4 @@
-import { reflectionSource } from "./reflectionContent.js";
+import { reflectionSource, reflectionTarget } from "./reflectionContent.js";
 import {reflectionTables as sourceTables, scopeWhere, type ActivityId, type FeedScope, type FeedParameters, type Member, type CommunityQuery, type VoteTarget} from "./activityFeed.js";
 import communityName from "./CommunityName.js";
 import createError from "http-errors";
@@ -74,14 +74,12 @@ async function feed(q: CommunityQuery, {scope,user,author,limit,selection,hidden
   filter += ' AND '+communityVisibility.predicate("'hadith_like'",'l.id',"CONVERT(l.user_uid USING utf8mb4) COLLATE utf8mb4_bin",user?.uid,params);
   if(hiddenOnly)filter += ' AND '+communityVisibility.hiddenPredicate("'hadith_like'",'l.id');
   if (selection) { filter += ' AND l.id IN (?)'; params.push(selection.hadith_like); }
-  const rows=await q(`SELECT l.id,l.hadithId,l.type,l.ref_num,l.createdAt,l.user_uid,l.user_name,a.handle,a.name, a.custom_name,${ActivitySource.fields('l')} FROM hadiths_likes l ${ActivitySource.joins('l')} LEFT JOIN community_authors a ON a.uid=CONVERT(l.user_uid USING utf8mb4) COLLATE utf8mb4_bin
+  const rows=await q(`SELECT l.id,l.hadithId,l.type,l.ref_num,l.createdAt,l.user_uid,l.user_name,a.handle,a.name, a.custom_name,${ActivitySource.fields(true)} FROM hadiths_likes l ${ActivitySource.joins('l')} LEFT JOIN community_authors a ON a.uid=CONVERT(l.user_uid USING utf8mb4) COLLATE utf8mb4_bin
     WHERE l.user_uid IS NOT NULL AND l.user_uid<>'' ${filter} ORDER BY l.createdAt DESC,l.id DESC LIMIT ?`,[...params,limit]);
-  const reports = await ActivitySource.reportSources(rows.filter(row => !row.type || row.type === "hadith").map(row => String(row.hadithId)));
-  const reportById = new Map(reports.map(report => [String(report.id),report]));
   for (const row of rows) {
     const writer=row.handle ? {handle:row.handle,name: communityName(row.name, row.custom_name)} : await Reflections.authorFor(q,{...row,id:row.id,user_uid:row.user_uid},'hadiths_likes');
-    const source = ActivitySource.fromRow({...row, type:row.type, ...((!row.type || row.type === "hadith") && reportById.get(String(row.hadithId)))});
-    result.push({id:row.id,activity:'hadith_like',kind:'like',author:writer,title:source.title,sourceRef:source.reference,excerpt:'',activityAt:row.createdAt || null,url:source.url || Reflections.sourceUrl(row,'hadiths_comments').split('#')[0]});
+    const source = ActivitySource.fromRow(row);
+    result.push({id:row.id,activity:'hadith_like',kind:'like',author:writer,title:source.title,sourceRef:source.reference,excerpt:'',activityAt:row.createdAt || null,url:source.url});
   }
   }
   for (const source of sourceTables) {
@@ -101,10 +99,10 @@ async function feed(q: CommunityQuery, {scope,user,author,limit,selection,hidden
       ORDER BY l.created_at DESC,v.id DESC LIMIT ?`,[source,...params,limit]);
     for(const row of rows) {
       const writer=row.handle ? {handle:row.handle,name: communityName(row.name, row.custom_name)} : await Reflections.authorFor(q,{...row,id:row.id,user_uid:row.user_uid},source+'_votes');
-      const target = source === 'hadiths_comments' ? ActivitySource.fromRow({...row, type:row.type}) : null;
+      const target = reflectionTarget(row, source);
       result.push({id:row.id,activity:source+'_like',kind:'like',likeSource:source,likeId:row.commentId,author:writer,
-        title:ActivitySource.title('',row.text) || 'a comment',sourceRef:target?.reference || '',excerpt:Reflections.excerpt(row.text),
-        activityAt:row.created_at || null,url:target?.url || Reflections.sourceUrl(row,source)});
+        title:ActivitySource.title('',row.text) || 'a comment',sourceRef:target.reference,excerpt:Reflections.excerpt(row.text),
+        activityAt:row.created_at || null,url:target.url});
     }
   }
   return result;

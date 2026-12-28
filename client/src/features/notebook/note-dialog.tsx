@@ -1,3 +1,4 @@
+import { SyncStatus, type SyncState } from "./sync-status";
 import { useNavigate } from "@solidjs/router";
 import { notebookBase } from "../../shared/notebook-path";
 import { downloadFile } from "./markdown-files";
@@ -76,7 +77,8 @@ type Props = {
   expanded: boolean;
   more: boolean;
   status: string;
-  syncState?: "offline" | "sending" | "connect" | "retry" | "pending";
+  syncState?: SyncState;
+  syncError?: string;
   retryAt?: number;
   syncNow: () => Promise<void>;
   setStatus: (status: string) => void;
@@ -882,9 +884,13 @@ export function NoteDialog(p: Props) {
           </div>
         </div>
       </Show>
-      <Show when={p.syncState} fallback={<span class="notebook-save-status" role="status">{p.note && p.status}</span>}>
-        {state => <SyncStatus state={state()} deadline={p.retryAt} sync={p.syncNow} />}
+      <Show when={p.note && p.status}>
+        <span class="notebook-save-status" role="status">{p.status}</span>
       </Show>
+      <Show when={p.syncState}>{state =>
+        <SyncStatus state={state()} deadline={p.retryAt} sync={p.syncNow} error={p.syncError}
+          updated={p.note?.updated_at} connect={p.wizard.open} />
+      }</Show>
       <footer class="notebook-note-footer">
         <IconButton
           label={tags() ? "Hide tags" : "Show tags"}
@@ -1011,31 +1017,4 @@ function NoteDrive(p: {wizard: DriveWizardController}) {
       </div>
     </div>
   );
-}
-
-function SyncStatus(p: {state: string; deadline?: number; sync: () => Promise<void>}) {
-  const [seconds, setSeconds] = createSignal(0);
-  createEffect(() => {
-    const deadline = p.deadline;
-    if (p.state !== "retry" || !deadline) return setSeconds(0);
-    const tick = () => setSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
-    tick();
-    const timer = setInterval(tick, 500);
-    onCleanup(() => clearInterval(timer));
-  });
-  const message = () => {
-    switch (p.state) {
-      case "offline": return "Sync will resume when you’re online.";
-      case "connect": return "Connect Google Drive to sync.";
-      case "sending": return "Syncing…";
-      case "retry": return seconds() ? "Retrying sync in " + seconds() + "s." : "Retrying sync…";
-      default: return "Sync pending.";
-    }
-  };
-  return <div class="notebook-save-status notebook-sync-status">
-    <span role="status"><span>Saved on this device.</span>{" "}<span aria-live="off">{message()}</span></span>
-    <Show when={p.state === "retry" || p.state === "pending"}>
-      <button type="button" onClick={() => void p.sync()}>Sync now</button>
-    </Show>
-  </div>;
 }
