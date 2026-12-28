@@ -1,7 +1,7 @@
 import { downloadFile } from "./markdown-files";
 import type { DriveWizardController } from "./drive-wizard";
 import { NoteHistoryPanel } from "./note-history-panel";
-import { NotebookAccount, NoteColors, NoteTextSize, type NotebookSettings } from "./notebook-settings";
+import { NotebookAccount, NotebookSettingsButton, NoteColors, NoteTextSize, type NotebookSettings } from "./notebook-settings";
 import { NotebookBrand, NotebookInstallBanner, type NotebookInstall } from "./notebook-app";
 import { FilterSearch } from "../../shared/filter-search";
 import { normalizeSearch } from "../../../../shared/notebook-tags";
@@ -452,6 +452,10 @@ export function NoteDialog(p: Props) {
       <Show when={edit()}><NoteMetadataActions /></Show>
     </>
   );
+  const SettingsAction = () => <Show when={p.app}>
+    <hr />
+    <NotebookSettingsButton settings={p.settings} />
+  </Show>;
   const NoteActions = () => (
     <>
       <IconButton
@@ -555,6 +559,7 @@ export function NoteDialog(p: Props) {
                   <Show when={!p.app && !mini() && !p.floating}><MiniButton /></Show>
                   <Metadata />
                   <NoteActions />
+                  <SettingsAction />
                 </OverflowMenu>
               </Show>
             </div>
@@ -570,7 +575,7 @@ export function NoteDialog(p: Props) {
                 disabled={!p.note}
                 onClick={() => p.expand(!p.expanded)}
               />
-            </div>}><NotebookAccount settings={p.settings} /></Show>
+            </div>}><NotebookAccount /></Show>
           </>
         }
       />
@@ -952,6 +957,7 @@ export function NoteDialog(p: Props) {
               onClick={() => void run(p.remove)}
             />
           </Show>
+          <Show when={!mobile() && !mini()}><SettingsAction /></Show>
         </OverflowMenu>
         <IconButton
           data-note-edit-control

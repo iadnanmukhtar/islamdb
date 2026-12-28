@@ -227,7 +227,7 @@ body:has(.notebook-note-dialog:modal) { overflow:hidden; }
 @container note (width >= 360px) {
   .notebook-preview-toggle .bi { display:none; }
 }
-.notebook-note-footer .ux-overflow-menu[open] > div { inset-block:auto 100%; min-width:12rem; max-height:min(35dvh, 255px); overflow:auto; }
+.notebook-note-footer .ux-overflow-menu[open] > div { inset-block:auto 100%; min-width:12rem; max-height:min(55dvh, 360px); overflow:auto; }
 .notebook-note-footer .ux-overflow-menu > summary { min-width:36px; height:38px; gap:.3rem; font-size:.9rem; }
 .notebook-note-footer .bi-chevron-down { font-size:.65rem; }
 .notebook-note-footer .notebook-zoom { padding:.4rem; white-space:nowrap; font-size:.8rem; color:var(--bs-body-color); }
@@ -474,8 +474,15 @@ body:has(.library-support) .notebook-dock { --dock-right:96px; }
 .notebook-mini > .ui-dialog-heading { padding:.25rem .45rem; flex-wrap:nowrap; gap:0; }
 .notebook-mini .notebook-note-title { font-size:.92rem; }
 .notebook-mini .notebook-note-paper { padding:.4rem .65rem; }
+.notebook-note-dialog .ux-overflow-menu[open] > div {
+  background:var(--bs-body-bg,#fff);
+  border:1px solid var(--bs-border-color,#d4d9e2);
+  border-radius:10px;
+  box-shadow:0 6px 20px #17274826;
+}
+.notebook-note-dialog .ux-overflow-menu hr { margin:.3rem 0; border:0; border-top:1px solid var(--bs-border-color,#dce2ec); }
 .notebook-note-tools .ux-overflow-menu > summary { width:38px; height:40px; font-size:1rem; }
-.notebook-note-tools .ux-overflow-menu[open] > div { min-width:min(12rem,53vw); max-height:min(36dvh,260px,calc(var(--note-visible,100dvh) - 100px)); overflow:auto; }
+.notebook-note-tools .ux-overflow-menu[open] > div { min-width:min(12rem,53vw); max-height:min(75dvh,calc(var(--note-visible,100dvh) - 110px)); overflow:auto; }
 .notebook-note-dialog .ux-overflow-menu[open] button { min-height:36px; }
 .notebook-note-dialog .ux-overflow-menu button[aria-label]:not(.notebook-sampler-reset):has(> i:only-child)::after { content:attr(aria-label); }
 @media (max-width:575.98px) {

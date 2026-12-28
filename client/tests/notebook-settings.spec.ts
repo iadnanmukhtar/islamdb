@@ -4,6 +4,17 @@ const button = (page:Page, name:string) => page.getByRole("button",{name,exact:t
 const panel = (page:Page) => page.getByRole("dialog",{name:"Notebook settings"});
 const editor = (page:Page) => page.getByLabel("Live Markdown note");
 const open = async (page:Page) => {
+  const note = page.locator(".notebook-workspace");
+  await expect(page.locator(".notebook-account:visible")).toBeVisible();
+  if (await note.isVisible()) {
+    await expect(note.locator(".notebook-account button[aria-label='Notebook settings']")).toHaveCount(0);
+    const header = note.getByLabel("More note actions",{exact:true});
+    const trigger = await header.isVisible() ? header : note.getByLabel("More notebook actions",{exact:true});
+    await trigger.click();
+    const menu = note.locator(".ux-overflow-menu[open] > div");
+    await expect(menu).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await expect(menu.locator(":scope > hr + button:last-child")).toHaveAccessibleName("Notebook settings");
+  }
   await button(page,"Notebook settings").click();
   await expect(panel(page)).toBeVisible();
 };

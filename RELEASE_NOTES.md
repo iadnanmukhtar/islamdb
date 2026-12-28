@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Notebook editor menus
+
+- Note menus now have a solid background, border and shadow so the writing beneath stays out of the way. In the Notebook app, open the three-dot menu in the header on narrow screens or the footer on wide screens to find Notebook settings below the divider. All notes keeps its settings gear. Verified with browser checks for menu contrast, placement and opening settings at phone and desktop widths.
+
 ### Apps menu pins
 
 - Pin as many available apps as you like. The fourth pin switches the Pinned section to two columns of short rows. Removing pins down to three restores the original cards. Search stays active when you choose **Edit pins**, and pinning every app no longer shows an empty search message. Open menus follow changes from other tabs on the same reader and keep guest and account lists separate. When browser storage is blocked or full, edits last until the page reloads. Verified in Chrome by pinning and unpinning all 18 guest and 20 member apps, checking order after reloads, switching accounts and tabs, and testing search, keyboard controls, navigation and storage failures. Inspected layouts from 320px to desktop.

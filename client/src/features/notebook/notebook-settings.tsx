@@ -82,9 +82,13 @@ export function createNotebookSettings() {
 
 export type NotebookSettings = ReturnType<typeof createNotebookSettings>;
 
-export function NotebookAccount(p: {settings: NotebookSettings}) {
+export function NotebookSettingsButton(p: {settings: NotebookSettings}) {
+  return <IconButton label="Notebook settings" aria-haspopup="dialog" icon="gear" onClick={p.settings.open} />;
+}
+
+export function NotebookAccount(p: {settings?: NotebookSettings}) {
   return <div class="notebook-account">
-    <IconButton label="Notebook settings" aria-haspopup="dialog" icon="gear" onClick={p.settings.open} />
+    <Show when={p.settings}>{settings => <NotebookSettingsButton settings={settings()} />}</Show>
     <GoogleHeader notebook />
   </div>;
 }
