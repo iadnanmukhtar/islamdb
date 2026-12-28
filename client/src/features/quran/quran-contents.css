@@ -106,13 +106,6 @@
 .ux-book-toc #quran-toc-view-tabs,
 .dictionary-layout > .book-contents-tabs { margin-top: calc(1.25rem + 2px); }
 .ux-book-toc #quran-toc-view-tabs { scroll-margin-top: max(8rem, var(--reading-start, 0px) + 1rem); }
-@media (min-width: 992px) {
-  .quran-library.ux-book-toc {
-    margin-inline: 6.6667vw .9vw;
-    grid-template-columns: minmax(0, 1fr) 25vw;
-    gap: 8.2vw;
-  }
-}
 @media (max-width: 991.98px) {
   .quran-library.ux-book-toc { display: block; margin-inline: 1.5rem; }
 }

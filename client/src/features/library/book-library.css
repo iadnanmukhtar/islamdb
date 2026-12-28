@@ -3,6 +3,18 @@ main.home-library {
   max-width: none;
   margin: 1rem auto 3rem;
 }
+@media (min-width: 992px) {
+  main.home-library.library-homepage, .quran-library.ux-book-toc {
+    margin-inline: 6.6667vw .9vw;
+    grid-template-columns: minmax(0, 1fr) 25vw;
+    column-gap: 8.2vw;
+  }
+  main.home-library.library-homepage {
+    display: grid;
+    width: auto;
+    grid-template-rows: auto 1fr;
+  }
+}
 .library-shelf-column {
   min-width: 0;
 }
@@ -47,17 +59,11 @@ main.home-library {
   border: 0;
   color: #185d96;
 }
-.home-articles-rail .ui-list-entry {
-  font-size: 0.85rem;
-}
 .quran-library-header {
   padding: 0 0 0.35rem;
 }
 @media (max-width: 800px) {
   .library-shelf-toolbar .library-shelf-filter {
-    width: 100%;
-  }
-  .home-library-heading .ux-primary-action {
     width: 100%;
   }
 }
@@ -218,3 +224,43 @@ body:has(.book-catalog-dialog[open]) { overflow: hidden; }
 
 .book-catalog .library-shelf { padding-bottom: .5rem; }
 .book-catalog .library-shelf .library-volume { padding-block: 0; }
+
+/* Keep the native snap track. Only the centered book shows its wider caption.
+   The overlaid controls pass pointer events through to the shelf except at the arrows. */
+.library-homepage .library-shelf[data-deck]:not([hidden]) {
+  --home-cover: 164px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-bottom: 1rem;
+}
+.library-homepage .library-shelf[data-deck] .library-volumes {
+  grid-area: 2 / 1;
+  --deck-width: var(--home-cover);
+  width: min(490px, 100% - 112px);
+  padding-block: .25rem 0;
+  margin-bottom: 2rem;
+}
+.library-homepage .library-shelf[data-deck] :is(.library-book-title, .library-book-author) {
+  align-self: center;
+  width: 245px;
+  text-wrap: balance;
+}
+.library-homepage .library-shelf[data-deck] .library-book-title { font-size: 16px; }
+.library-homepage .library-deck-controls {
+  grid-area: 2 / 1;
+  position: relative;
+  align-items: end;
+  pointer-events: none;
+}
+.library-homepage .library-deck-controls button {
+  position: absolute;
+  inset-inline-start: 0;
+  pointer-events: auto;
+}
+.library-homepage .library-deck-controls button:last-child { inset-inline: auto 0; }
+@media (width > 700px) {
+  .library-homepage .home-library-heading { padding-block-start: 0; }
+  .library-homepage .library-deck-controls { margin: 0 auto; width: min(100%, 620px); }
+  /* Center each 44px arrow on the cover, whose height is 1.08 times its width. */
+  .library-homepage .library-deck-controls button { top: calc(.25rem + var(--home-cover) * .54 - 22px); }
+}

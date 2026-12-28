@@ -41,7 +41,10 @@ for (const width of [390, 1440]) {
     await expect(status).toHaveText("13 / 14");
     if (width === 390) await shelf.getByLabel("Toggle book search").click();
     await expect(field).toBeVisible();
-    const fieldWidth = (await field.locator("..").boundingBox())!.width;
+    const search = shelf.getByRole("search");
+    await expect(search).toBeVisible();
+    const fieldWidth = await search.evaluate(el => el.getBoundingClientRect().width);
+    expect(fieldWidth).toBeGreaterThan(0);
     await field.fill("nawawi");
     await expect(covers).toHaveCount(3);
     await expect(shelf.locator("button[aria-pressed=true]")).toHaveCount(0);
@@ -55,7 +58,7 @@ for (const width of [390, 1440]) {
     await field.fill("zzzzz");
     await expect(covers).toHaveCount(0);
     await expect(shelf).toContainText("No books match your search.");
-    expect((await field.locator("..").boundingBox())!.width).toBe(fieldWidth);
+    await expect.poll(() => search.evaluate(el => el.getBoundingClientRect().width)).toBe(fieldWidth);
     await shelf.getByLabel("Clear book search").click();
     await expect(status).toHaveText("13 / 14");
     await expect(center).toHaveAttribute("data-position","center");
@@ -125,6 +128,42 @@ test("the browser auto-opens only a changed daily sunnah", async ({page, context
   }
 });
 
+test("Hadith recent posts use the full Quran rail on desktop and follow the reminder on phones", async ({page}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
+  await page.setViewportSize({width:1440,height:850});
+  await page.goto("/quran");
+  const contents = (await page.locator(".quran-toc-rail").boundingBox())!;
+  await page.route("**/api/v1/library/articles", route => route.fulfill({json:{
+    articles:Array.from({length:25}, (_,i) => ({title:"Recent post " + i, url:"/community/p/" + i})),
+  }}));
+  await page.goto("/books?hadith");
+  await page.locator(".unlocked-brand").click();
+  const rail = page.locator(".home-articles-rail");
+  const posts = rail.getByRole("navigation", {name:"Latest articles and blog posts"});
+  await expect(posts.locator(".home-article")).toHaveCount(25);
+  // Wait for the main column to fill before scrolling. Sticky rails stop at the footer.
+  await expect(page.locator(".home-reading-heading")).toBeVisible();
+  await expect(page.locator(".home-community .community-compose-link")).toBeVisible();
+  const box = (await rail.boundingBox())!;
+  const community = (await page.locator(".home-community").boundingBox())!;
+  expect(box.x).toBeCloseTo(contents.x,0);
+  expect(box.width).toBeCloseTo(contents.width,0);
+  expect(box.y).toBeCloseTo(community.y,0);
+  expect(box.height).toBeGreaterThan(650);
+  expect(box.y + box.height).toBeLessThanOrEqual(800);
+  await posts.evaluate(el => el.scrollTop = el.scrollHeight);
+  expect(await posts.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(rail.getByRole("heading")).toBeInViewport();
+  await expect(rail.getByRole("link",{name:"Explore the community"})).toBeInViewport();
+  await page.evaluate(() => window.scrollTo({top:100,behavior:"instant"}));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect((await rail.boundingBox())!.y).toBeCloseTo(box.y,0);
+  await page.setViewportSize({width:390,height:850});
+  const reminder = (await page.locator(".home-reading-layout").boundingBox())!;
+  expect((await rail.boundingBox())!.y).toBeGreaterThanOrEqual(reminder.y + reminder.height);
+  expect(await posts.evaluate(el => el.scrollHeight - el.clientHeight)).toBe(0);
+});
+
 test("empty reminder and article regions retain independent navigation", async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen","1"));
   await page.route("**/api/v1/library-reminder", route => route.fulfill({body:"null",contentType:"application/json"}));
@@ -150,7 +189,7 @@ for (const width of [390, 1440]) {
     for (const [path, query] of [["/quran","saheeh"], ["/","nawawi"]]) {
       await page.goto(path);
       const shelf = page.locator(".library-shelf");
-      if (width === 390) await expect(page.locator(".home-community").filter({hasNot: page.locator(".home-activity-loading")})).toBeVisible();
+      await expect(page.locator(".home-community").filter({hasNot: page.locator(".home-activity-loading")})).toBeVisible();
       const neighbor = shelf.locator(".library-volume").nth(1);
       await expect(neighbor.locator(".library-book-cover .bi")).toHaveCSS("color", "rgb(239, 210, 145)");
       await neighbor.click();
@@ -215,10 +254,10 @@ test("sparse shelves, partial article metadata and reminder retry", async ({page
   await page.getByRole("button", {name:"View translations"}).click();
   const study = page.getByRole("dialog",{name:/^(Translations|Tafsir) of Quran 1:2$/});
   await expect(study.getByRole("button",{name:"Translations",exact:true})).toHaveAttribute("aria-pressed","true");
-  await study.getByLabel("Close").click();
+  await study.getByLabel("Close",{exact:true}).click();
   await page.getByRole("button", {name:"View tafsir"}).click();
   await expect(study.getByRole("button",{name:"Tafsir",exact:true})).toHaveAttribute("aria-pressed","true");
-  await study.getByLabel("Close").click();
+  await study.getByLabel("Close",{exact:true}).click();
   await page.getByRole("button",{name:"Share selected ayah"}).click();
   await page.getByRole("dialog",{name:"Share",exact:true}).getByRole("button",{name:"Image",exact:true}).click();
   await expect(page.getByRole("dialog",{name:"Share selected ayah"})).toBeVisible();
@@ -290,7 +329,10 @@ for (const width of [390, 1440]) {
     const card = page.locator(".reminder-record");
     const english = card.locator("section[lang=en]");
     await expect(english.getByRole("link",{name:"muslim:241a",exact:true})).toHaveAttribute("href","/muslim:241a");
-    await expect(english.locator(".prose p").first()).toHaveCSS("font-size","15px");
+    // English passage text is 5/6 of the responsive root font size.
+    const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+    const fontSize = await english.locator(".prose p").first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+    expect(fontSize).toBeCloseTo(rem * 5 / 6, 2);
     await expect(english.locator(".reminder-context a").first()).toHaveCSS("color","rgb(44, 155, 229)");
     await expect(english.locator(".reminder-context a").first()).toHaveAttribute("href","/muslim/2/9");
     await expect(english.locator('.reminder-context a[href="/muslim/2"]')).toBeVisible();

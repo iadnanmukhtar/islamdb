@@ -203,15 +203,50 @@ test("an empty feed leaves just the composer above the shelf", async ({page}) =>
   expect((await page.locator(".home-community-slot").boundingBox())!.height).toBeLessThan(160);
 });
 
-test("desktop and catalog visits leave the community feed unloaded", async ({page}) => {
+test("desktop homepages stack Community above the shelf and keep the discussion across resizing", async ({page}) => {
+  await session(page);
+  await page.setViewportSize({width:1440,height:900});
+  let requests = 0;
+  await page.route("**/api/v1/community/feed*", route => {
+    requests++;
+    return route.fulfill({json:{items:[{...post, tags:"topical", category:"Topical", feedHtml:""}]}});
+  });
+  await page.route("**/api/v1/community/discussion/**",route => route.fulfill({json:{items:[]}}));
+  for (const path of ["/","/quran"]) {
+    await page.goto(path);
+    const card = page.locator(".home-thread");
+    await expect(card).toContainText(post.excerpt);
+    const compose = page.locator(".home-community .community-compose-link");
+    await expect(compose).toBeVisible();
+    const button = page.getByLabel("Next book");
+    const shelf = page.locator(".library-shelf");
+    const composer = (await compose.boundingBox())!;
+    const discussion = (await card.boundingBox())!;
+    expect(discussion.y).toBeGreaterThanOrEqual(composer.y + composer.height);
+    expect(discussion.width).toBeCloseTo(composer.width, 0);
+    expect((await shelf.boundingBox())!.y).toBeGreaterThan(discussion.y + discussion.height);
+    await expect(page.getByLabel("Toggle book search")).toBeHidden();
+    await button.click();
+    await expect(shelf.getByRole("status")).toHaveText(/^2 \//);
+    await card.getByRole("button",{name:"Reply",exact:true}).click();
+    for (const width of [768,390]) {
+      await page.setViewportSize({width,height:844});
+      await expect(card.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+    await page.setViewportSize({width:1440,height:900});
+    await expect(card.getByRole("button",{name:"Sign in",exact:true})).toBeVisible();
+  }
+  expect(requests).toBe(2);
+});
+
+test("catalog visits leave the community feed unloaded at all widths", async ({page}) => {
   await mockGoogle(page);
   let requests = 0;
   await page.route("**/api/v1/community/feed*", route => { requests++; return route.fulfill({json:{items:[]}}); });
-  await page.setViewportSize({width:1440,height:900});
-  for (const path of ["/","/quran","/books?hadith"]) {
-    await page.goto(path);
-    // Resizing while still on /quran would correctly load the mobile feed.
-    if (path.includes("books")) await page.setViewportSize({width:390,height:844});
+  for (const width of [1440,390]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto("/books?hadith");
     await expect(page.locator(".library-shelf")).toBeVisible();
     await expect(page.locator(".home-community")).toHaveCount(0);
     await expect(page.getByLabel("Toggle book search")).toBeHidden();

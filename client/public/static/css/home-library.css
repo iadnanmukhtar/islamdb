@@ -72,18 +72,12 @@ main.home-library {
 }
 .library-shelf[data-layout="covers"] .library-book-title { margin-top: .5rem; }
 .library-empty { padding: 1rem 0; color: var(--ux-muted); }
-.home-reading-layout { display: grid; grid-template-columns: minmax(0,2.25fr) minmax(14rem,1fr); gap: 2rem; border-top: 1px solid var(--ux-border); padding-top: 1.35rem; }
-.home-reading-column { min-width: 0; }
+.home-reading-layout { min-width: 0; border-top: 1px solid var(--ux-border); padding-top: 1.35rem; }
 .home-reading-heading { margin-bottom: .85rem; }
 .home-reading-heading a { font: var(--ux-local-nav-font); color: var(--ux-accent); }
-.home-articles-rail { min-width: 0; padding-inline-start: 1rem; border-inline-start: 1px solid var(--ux-border); }
-.home-articles-rail > .ux-rail-title { display: block; }
-.home-library .home-articles-scroll { max-height: 32rem; }
 @media(max-width: 991.98px) {
   .library-volumes { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .home-reading-layout { grid-template-columns: minmax(0,1fr); }
-  .home-articles-rail { border: 0; padding: 0; }
-  .home-library .home-articles-scroll { max-height: none; }
+  .home-articles-rail { margin-top: 2rem; }
 }
 @media(max-width: 700px) {
   main.home-library { width: calc(100% - 2rem); }

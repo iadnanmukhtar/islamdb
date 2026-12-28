@@ -43,6 +43,7 @@ import { Icon } from "../../shared/icon";
 import { BookDescription } from "./book-description";
 import { LibrarySupport } from "./library-support";
 import { createQuranToc, normalizeContentFilter, type TocView } from "../quran/quran-toc";
+import "./home-community.css";
 import "./mobile-home.css";
 
 const HomeCommunity = lazy(() => import("./home-community"));
@@ -355,20 +356,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       save();
     });
   }
-  // Mount once on small screens so rotating the phone keeps an open draft.
-  const [showCommunity, setShowCommunity] = createSignal(false);
   const [searchOpen, setSearchOpen] = createSignal(false);
   let searchInput: HTMLInputElement | undefined;
-  onMount(() => {
-    if (p.catalog) return;
-    const phone = matchMedia("(max-width: 700px)");
-    const enable = () => setShowCommunity(true);
-    if (phone.matches) enable();
-    else {
-      phone.addEventListener("change", enable, { once: true });
-      onCleanup(() => phone.removeEventListener("change", enable));
-    }
-  });
   const shelfControls = () => <>
             <div class="library-shelf-tabs" role="group" aria-label="Book collections">
               <For each={shelves()}>
@@ -412,7 +401,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       <section class="library-shelf-column" classList={{"col-lg": p.quran || p.catalog}}>
         <Show when={!p.catalog}>
           <div class="home-community-slot">
-            <Show when={showCommunity()}><Suspense><HomeCommunity quran={!!p.quran} shelves={data()?.shelves} /></Suspense></Show>
+            <Show when={mounted()}><Suspense><HomeCommunity quran={!!p.quran} shelves={data()?.shelves} /></Suspense></Show>
           </div>
         </Show>
         <div class={p.quran ? "quran-library-header" : p.catalog ? "ux-page-heading" : "home-library-heading"}>
@@ -607,8 +596,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       </Show>
       <Show when={!p.quran && !p.catalog}>
         <div class="home-reading-layout">
-          <div>
-            <Suspense fallback={<p role="status">Loading reminder…</p>}>
+          <Suspense fallback={<p role="status">Loading reminder…</p>}>
             <Show when={reminderResult()?.error}><FeedbackMessage error message="The reminder could not load." retry={() => refetch()} retryLabel="Try again" /></Show>
             <Show when={rem()} keyed>
               {reading => <>
@@ -632,21 +620,18 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                 </Show>
               </>}
             </Show>
-            </Suspense>
-          </div>
-          <aside class="home-articles-rail">
-            <h2 class="ux-rail-title">From the community</h2>
-            <div class="home-articles-scroll">
-            <Show when={data()?.articlesUnavailable}><p role="status">Articles could not load.</p></Show>
-            <nav class="home-articles-list" aria-label="Latest articles and blog posts">
-            <For each={data()?.articles}>
-              {(r) => (
-                <HomeArticleLink article={r}/>
-              )}
-            </For></nav>
-            <a class="home-community-explore" href="/community"><Icon name="people" /> <strong>Explore the community</strong> <Icon name="arrow-right" /></a></div>
-          </aside>
+          </Suspense>
         </div>
+        <BookHeadingRail class="home-articles-rail" title="From the community"
+          label="Latest articles and blog posts" listClass="book-heading-list home-articles-scroll" followCurrent={false}>
+          <Show when={data()?.articlesUnavailable}><p role="status">Articles could not load.</p></Show>
+          <div class="home-articles-list">
+            <For each={data()?.articles}>{article => <HomeArticleLink article={article} />}</For>
+          </div>
+          <a class="home-community-explore" href="/community">
+            <Icon name="people" /> <strong>Explore the community</strong> <Icon name="arrow-right" />
+          </a>
+        </BookHeadingRail>
       </Show>
     </BookPage>
   );
