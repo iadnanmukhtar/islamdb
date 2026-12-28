@@ -333,10 +333,10 @@ async function row(uid: string) {
     await sql("SELECT * FROM user_notebook_drive WHERE user_uid=?", [uid])
   )[0];
 }
-async function locked<T>(uid: string, operation: () => Promise<T>) {
+async function locked<T>(uid: string, operation: () => Promise<T>, scope: "drive" | "media" = "drive") {
   const connection = await pool.getConnection();
   const name =
-    "notebook-drive:" +
+    `notebook-${scope}:` +
     crypto.createHash("sha256").update(uid).digest("hex").slice(0, 40);
   let acquired = false;
   try {
@@ -721,6 +721,8 @@ function filename(note: Pick<Note, "title" | "source_title" | "source_key">) {
       .trim() || "Note"
   } (${note.source_key.replace(/:/g, "-")}).md`;
 }
+// Keep only normalized titles, scoped to the owner, root and exact Drive revision.
+const titles = new Map<string, string>();
 class Store {
   constructor(
     readonly uid: string,
@@ -823,13 +825,15 @@ class Store {
   }
   async uploadMedia(name: string, mimeType: string, bytes: Buffer) {
     const root = await this.folder();
-    const folders = await this.request<Page>("drive/v3/files", {params: {
+    const findFolder = async () => (await this.request<Page>("drive/v3/files", {params: {
       q: `'${root}' in parents and trashed=false and mimeType='${FOLDER}' and name='attachments'`,
       fields: "files(id)", orderBy: "createdTime", pageSize: 1
-    }});
-    const folder = folders.data.files[0]?.id || (await this.request("drive/v3/files", {
+    }})).data.files[0]?.id;
+    // Serialize only first-time creation. Uploads do not mutate existing notes.
+    const folder = await findFolder() || await locked(this.uid, async () =>
+      await findFolder() || (await this.request("drive/v3/files", {
       method: "POST", data: {name: "attachments", parents: [root], mimeType: FOLDER}
-    })).data.id;
+      })).data.id, "media");
     const boundary = "notebook_" + crypto.randomUUID();
     const metadata = {name, mimeType, parents: [folder], appProperties: {notebook_media_root: root, notebook_media_folder: folder}};
     const uploaded = await this.request("upload/drive/v3/files", {
@@ -963,6 +967,7 @@ class Store {
       if (statusCode(err)) throw err;
       throw createError(422, "The Drive note has unreadable metadata.");
     }
+    this.rememberTitle({...note, _id: id, version: file.version});
     const etag = check.data.etag;
     return {
       ...note,
@@ -1169,13 +1174,7 @@ class Store {
     discoveryJobs.set(key, job);
     return job;
   }
-  async cards(versions: Map<string, string>) {
-    const folder = await this.folder();
-    this.scheduleDiscovery();
-    const mappings = await sql("SELECT source_key,file_id FROM user_notebook_drive_files WHERE user_uid=?", [this.uid]);
-    const sources = new Map<string, string>(mappings.map(row => [row.file_id, row.source_key]));
-    const keys: string[] = [];
-    const changed: { id: string; source: string }[] = [];
+  async *folderFiles(folder: string) {
     let pageToken: string | undefined;
     do {
       const page: Page = (await this.request<Page>("drive/v3/files", {params: {
@@ -1184,15 +1183,58 @@ class Store {
         pageSize: 1000, pageToken,
       }})).data;
       if (page.incompleteSearch) throw createError(503, "Drive returned an incomplete notebook listing. Please retry.");
-      for (const file of page.files) {
-        const source = sources.get(file.id);
-        if (!source || file.mimeType !== "text/markdown" || file.appProperties?.source_hash !== sourceHash(source)) continue;
-        keys.push(source);
-        if (versions.get(file.id) !== file.version) changed.push({id: file.id, source});
-      }
+      yield* page.files;
       pageToken = page.nextPageToken;
     } while (pageToken);
+  }
 
+  titleKey(id: string, source: string, version: string) {
+    return JSON.stringify([this.uid, this.record.folder_id, id, source, version]);
+  }
+  rememberTitle(note: Pick<SavedNote, "_id" | "source_key" | "version" | "title">) {
+    if (!note.version) return;
+    if (titles.size >= 10000) titles.delete(titles.keys().next().value!);
+    titles.set(this.titleKey(note._id, note.source_key, note.version), normalizeTitle(note.title));
+  }
+  async hasOtherTitle(source: string, title: string) {
+    const target = normalizeTitle(title);
+    const versions = new Map<string, string>();
+    for await (const file of this.folderFiles(this.record.folder_id)) {
+      if (file.mimeType === "text/markdown") versions.set(file.id, file.version);
+    }
+    const mappings = await sql("SELECT source_key,file_id FROM user_notebook_drive_files WHERE user_uid=?", [this.uid]);
+    // A listing can lag a write. Read missing mapped files directly.
+    for (let i = 0; i < mappings.length; i += 5) {
+      const matches = await Promise.all(mappings.slice(i, i + 5).map(async ({file_id, source_key}) => {
+        if (source_key === source) return false;
+        const version = versions.get(file_id);
+        const cached = version && titles.get(this.titleKey(file_id, source_key, version));
+        if (cached !== undefined) return cached === target;
+        try {
+          const note = await this.read(file_id, source_key);
+          return !!note && normalizeTitle(note.title) === target;
+        } catch (error) {
+          if (statusCode(error) !== 404) throw error;
+          return false;
+        }
+      }));
+      if (matches.includes(true)) return true;
+    }
+    return false;
+  }
+  async cards(versions: Map<string, string>) {
+    const folder = await this.folder();
+    this.scheduleDiscovery();
+    const mappings = await sql("SELECT source_key,file_id FROM user_notebook_drive_files WHERE user_uid=?", [this.uid]);
+    const sources = new Map<string, string>(mappings.map(row => [row.file_id, row.source_key]));
+    const keys: string[] = [];
+    const changed: { id: string; source: string }[] = [];
+    for await (const file of this.folderFiles(folder)) {
+      const source = sources.get(file.id);
+      if (!source || file.mimeType !== "text/markdown" || file.appProperties?.source_hash !== sourceHash(source)) continue;
+      keys.push(source);
+      if (versions.get(file.id) !== file.version) changed.push({id: file.id, source});
+    }
     const notes = [];
     let skipped = 0;
     for (let i = 0; i < changed.length; i += 5) {
@@ -1348,11 +1390,7 @@ class Store {
     if (
       (!previous ||
         normalizeTitle(previous.title) !== normalizeTitle(note.title)) &&
-      (await this.all()).some(
-        (other) =>
-          other.source_key !== source &&
-          normalizeTitle(other.title) === normalizeTitle(note.title),
-      )
+      (await this.hasOtherTitle(source, note.title))
     )
       throw createError(
         409,
@@ -1384,6 +1422,7 @@ class Store {
     }
     // A successful upload is authoritative. A subsequent GET can lag behind it
     // or observe Drive's metadata churn, leaving the editor with an old revision.
+    this.rememberTitle({...note, _id: fileId, version: uploaded.version});
     await recordCreation(this.uid, fileId);
     await indexAttachments(this.uid, note);
     await this.reconcileMedia(source, note.markdown);
@@ -1707,8 +1746,8 @@ async function exportZip(uid: string) {
   return zip.toBufferPromise();
 }
 export default {
-  uploadMedia: (uid: string, name: string, type: string, bytes: Buffer) =>
-    locked(uid, async () => (await clientFor(uid)).uploadMedia(name,type,bytes)),
+  uploadMedia: async (uid: string, name: string, type: string, bytes: Buffer) =>
+    (await clientFor(uid)).uploadMedia(name, type, bytes),
   image: async (uid: string, id: string) => (await clientFor(uid)).image(id),
   discardMedia: (uid: string, id: string) => locked(uid, async () => {
     const store = await clientFor(uid);

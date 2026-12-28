@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Notebook imports
+
+- Image uploads can proceed while Drive notes are saving. Only initial attachment folder creation takes a separate lock. Creating or renaming notes reuses previously read titles for unchanged Drive versions, reducing repeated downloads during bulk imports. Verified with nine notebook tests including lock scope, byte preservation, account isolation, changed and missing Drive listings, plus the server TypeScript check.
+
 ### Reader startup
 
 - When startup takes longer than 300 ms, a thin ring rotates around the HadithUnlocked or QuranUnlocked icon and fades away when the reader mounts. Later navigation keeps the existing progress bar. Reduced motion keeps the ring still. If scripts fail, the overlay clears after eight seconds. Verified in Chrome with delayed scripts on desktop and mobile, light and dark themes, reduced motion, a simulated fast mount and blocked scripts. The client TypeScript check passed.

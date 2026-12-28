@@ -50,9 +50,19 @@ test("Drive media stays while referenced, goes to Trash on last removal and is r
 
 test("uploads create the attachments folder once and preserve original bytes and filename", async t => {
   let created = 0;
+  let held = false;
+  const locks = t.mock.method(pool, "getConnection", async () => ({
+    query: async (sql: string, [name]: string[]) => {
+      assert.match(name, /^notebook-media:/);
+      held = sql.includes("GET_LOCK");
+      return [[{acquired:1}]];
+    },
+    release() {},
+  }));
   const bytes = Buffer.from([0, 255, 27, 34, 8, 191]);
   const client = {request: async (opts: {url:string; method?:string; data?:unknown; params?:{q?:string}}) => {
     if (opts.url.includes("/upload/")) {
+      assert.equal(held, false);
       assert.ok(Buffer.isBuffer(opts.data));
       assert.ok(opts.data.includes(bytes));
       assert.ok(opts.data.includes(Buffer.from('"parents":["folder"]')));
@@ -61,6 +71,7 @@ test("uploads create the attachments folder once and preserve original bytes and
     }
     if (opts.method === "POST") {
       assert.deepEqual(opts.data, {name:"attachments",parents:["root"],mimeType:"application/vnd.google-apps.folder"});
+      assert.equal(held, true);
       created++;
       return {data:{id:"folder"}};
     }
@@ -71,6 +82,7 @@ test("uploads create the attachments folder once and preserve original bytes and
   t.mock.method(store,"folder",async () => "root");
   for (let i = 0; i < 2; i++) assert.deepEqual(await store.uploadMedia("ملف.png","image/png",bytes),{url:mediaUrl("asset"),image:true});
   assert.equal(created,1);
+  assert.equal(locks.mock.calls.length, 1);
 });
 
 test("card sync reads bodies only for new or changed Drive files across metadata pages", async t => {
@@ -95,4 +107,25 @@ test("card sync reads bodies only for new or changed Drive files across metadata
   assert.deepEqual(result.keys, ["general:unchanged", "general:changed", "general:new"]);
   assert.deepEqual(reads.mock.calls.map(call => call.arguments[0]), ["changed","new"]);
   assert.deepEqual(result.notes.map(note => note.markdown), ["changed","new"]);
+});
+
+test("duplicate titles reuse only the same owner's listed Drive revision", async t => {
+  t.mock.method(pool, "query", async () => [[{file_id:"id", source_key:"other"}]]);
+  const store = new Notebook.Store("owner", {folder_id:"root"} as RowDataPacket, {} as OAuth2Client);
+  let version = "1";
+  t.mock.method(store, "request", async () => ({data:{files:version ? [{id:"id", version, mimeType:"text/markdown"}] : []}}));
+  const reads = t.mock.method(store, "read", async () => ({title:"Edited"}));
+  store.rememberTitle({_id:"id", source_key:"other", title:"Original", version});
+  assert.equal(await store.hasOtherTitle("new", "Original"), true);
+  assert.equal(await store.hasOtherTitle("other", "Original"), false);
+  assert.equal(reads.mock.calls.length, 0);
+  const other = new Notebook.Store("another", {folder_id:"root"} as RowDataPacket, {} as OAuth2Client);
+  other.request = store.request;
+  other.read = store.read;
+  assert.equal(await other.hasOtherTitle("new", "Original"), false);
+  version = "2";
+  assert.equal(await store.hasOtherTitle("new", "Edited"), true);
+  version = "";
+  assert.equal(await store.hasOtherTitle("new", "Edited"), true);
+  assert.equal(reads.mock.calls.length, 3);
 });
