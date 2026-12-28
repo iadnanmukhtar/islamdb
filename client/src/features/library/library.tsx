@@ -13,7 +13,7 @@ import { PageMetadata } from "../../shared/page-metadata";
 import { FeedbackMessage } from "../../shared/feedback-message";
 import { BookSizeIndicator, bookSizeLabel } from "../reader/book-contents-heading";
 import { BookPage } from "../reader/book-page";
-import { FilterSearch } from "../../shared/filter-search";
+import { FilterSearch, InlineFilter } from "../../shared/filter-search";
 import { HomeArticleLink } from "./home-article-link";
 import { BookBookmark } from "../account/location-bookmark";
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
@@ -158,6 +158,9 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       : p.quran
         ? "Quranic studies library"
         : "Hadith library";
+  const heading = () => <h1 class="ux-page-title"><Show when={p.quran} fallback={title()}>
+    <span class="home-wide-label">{title()}</span><span class="home-phone-label">Quran library</span>
+  </Show></h1>;
   const shelves = createMemo<Row[]>(() => (data()?.shelves || []).map((shelf: Row) => ({
     ...shelf, books: visibleBooks(shelf.books),
   })));
@@ -224,10 +227,10 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
     return sections.map(g => ({ label: g.label, description: g.description, books: catalogBooks().filter(b => g.aliases.includes(b.alias))
       .sort((a,b) => catalogRailName(a).localeCompare(catalogRailName(b), "en", { sensitivity: "base", numeric: true })) })).filter(g => g.books.length);
   });
-  const catalogFilter = () => (
-    <FilterSearch label="Search books in this collection" clearLabel="Clear book filter"
-      placeholder="Search books" value={filter()} onChange={setFilter} />
-  );
+  const catalogFilter = {
+    label: "Search books in this collection", clearLabel: "Clear book filter", placeholder: "Filter books",
+    get value() { return filter(); }, onChange: setFilter,
+  };
   const navigate = useNavigate();
   function applyCatalogFacet(event: MouseEvent, nextGroup = "", nextBadge = "", query = filter()) {
     if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -385,7 +388,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                   onClick={() => {
                     setSearchOpen(!searchOpen() || !!filter());
                     if (searchOpen()) searchInput?.focus();
-                  }}><Icon name="search" /></button>
+                  }}><Icon name="funnel" /></button>
               </Show>
             </div>
             <FilterSearch inputRef={el => searchInput = el} class={"library-shelf-tools" + (searchOpen() || filter() ? " is-open" : "")} inputClass="library-shelf-filter"
@@ -412,11 +415,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
             <Show when={showCommunity()}><Suspense><HomeCommunity quran={!!p.quran} shelves={data()?.shelves} /></Suspense></Show>
           </div>
         </Show>
-        <Show when={p.catalog}><div class="d-lg-none">{catalogFilter()}</div></Show>
         <div class={p.quran ? "quran-library-header" : p.catalog ? "ux-page-heading" : "home-library-heading"}>
-          <h1 class="ux-page-title"><Show when={p.quran} fallback={title()}>
-            <span class="home-wide-label">{title()}</span><span class="home-phone-label">Quran library</span>
-          </Show></h1>
+          {p.catalog ? <InlineFilter mobile {...catalogFilter}>{heading()}</InlineFilter> : heading()}
           <a
             hidden={p.catalog}
             class="ux-primary-action"
@@ -597,7 +597,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       </Show>
       <Show when={p.catalog}>
         <BookHeadingRail class="book-catalog-rail col-lg-3 d-none d-lg-flex" label={mushafCatalog() ? "Reciters by region" : "Books by group"} listClass="book-heading-list" followCurrent={false} contents
-          title={mushafCatalog() ? "Reciters by region" : "Book groups"} header={catalogFilter()}>
+          title={mushafCatalog() ? "Reciters by region" : "Book groups"} filter={catalogFilter}>
           <Show when={mushafCatalog()}><MushafRailGroups books={directory()}/></Show>
           <For each={railGroups()}>{g => <section>
             <h3>{g.label}</h3><Show when={g.description}><p>{g.description}</p></Show>

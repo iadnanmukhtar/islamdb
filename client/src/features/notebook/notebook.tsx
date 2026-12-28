@@ -180,7 +180,7 @@ export default function Notebook(
               note = { ...remote, owner: uid, dirty: false };
               note = await resolveConflict(note);
             } else if (
-              fingerprint === note.baseHash ||
+              matchesUploadBase(note, fingerprint) ||
               (note.revision
                 ? note.revision === remote.revision
                 : note.version === remote.version)
@@ -306,11 +306,27 @@ export default function Notebook(
   function isSynced(draft: Row) {
     return isCurrentEdit(draft) && !current()?.dirty && !current()?.conflict;
   }
+  function matchesUploadBase(draft: Row, hash: string) {
+    return hash === draft.baseHash || draft.unconfirmedHashes?.includes(hash);
+  }
+  // A lost response can leave Drive one save ahead of the local version.
+  // Only accept an exact match to content this draft actually tried to save.
+  async function rememberAttempt(draft: Row) {
+    const hash = await noteFingerprint(draft);
+    const key: [string,string] = [draft.owner,draft.source_key];
+    await db.transaction("rw", db.notes, async () => {
+      const saved = await db.notes.get(key);
+      if (!saved?.dirty || saved.version !== draft.version || saved.revision !== draft.revision) return;
+      const hashes = [...new Set([hash, ...(saved.unconfirmedHashes || [])])].slice(0, 3);
+      await db.notes.update(key, {unconfirmedHashes:hashes});
+    });
+  }
   async function uploadDraft(draft: Row): Promise<Row | undefined> {
+    const {unconfirmedHashes, conflictHash, ...payload} = draft;
     const put = (base: Row) => {
       if (auth()?.uid !== draft.owner) throw Error("Your notebook account changed.");
       return json("/study/notes", "PUT", {
-        ...draft,
+        ...payload,
         version: base.version,
         revision: base.revision,
       });
@@ -326,12 +342,7 @@ export default function Notebook(
       const remoteHash = remote && (await noteFingerprint(remote));
       if (remoteHash && remoteHash === (await noteFingerprint(draft))) {
         return remote; // A previous save succeeded but its response was lost.
-      } else if (
-        remoteHash &&
-        remoteHash === draft.baseHash &&
-        (draft.version !== remote.version ||
-          draft.revision !== remote.revision)
-      ) {
+      } else if (remoteHash && matchesUploadBase(draft, remoteHash)) {
         return (await put(remote)).note;
       } else {
         await db.transaction("rw", db.notes, db.noteHistory, async () => {
@@ -339,7 +350,7 @@ export default function Notebook(
           const latest = await db.notes.get(key);
           if (!latest?.dirty || latest.edit !== draft.edit) return;
           if (remote) await checkpoint({...remote, owner: draft.owner}, true);
-          await db.notes.update(key, {conflict: true});
+          await db.notes.update(key, {conflict: true, conflictHash: remoteHash || null});
         });
         return;
       }
@@ -374,7 +385,8 @@ export default function Notebook(
         if (!draft || !(automatic ? needsRetry(draft) : canSync(draft))) continue;
         invalid.delete(draft.source_key);
         setUploading(draft);
-        const note = await uploadDraft(draft).catch((e: any) => {
+        const note = await uploadDraft(draft).catch(async (e: any) => {
+          if (retryableSyncError(e)) await rememberAttempt(draft);
           // Validation failures belong to one draft. Keep retrying the others.
           const validation = e.status === 400 || e.status === 422 ||
             (e.status === 409 && /already have a note with this title/i.test(e.message));
@@ -402,6 +414,7 @@ export default function Notebook(
                 }
               : {
                   ...latest,
+                  unconfirmedHashes: undefined,
                   version: note.version,
                   revision: note.revision,
                   acknowledgedEdit: draft.edit,
@@ -482,31 +495,44 @@ export default function Notebook(
     await refresh();
     if (accountOwnsNotebook() && navigator.onLine) await flush([copy.source_key]);
   }
-  async function keepBoth() {
+  async function resolveVersion(keepBoth: boolean) {
+    await pendingWrite;
     const local = current();
     if (!local?.conflict) return;
-    try {
-      const { note: remote } = await json(
-        "/study/notes?source=" + encodeURIComponent(local.source_key),
-      );
-      const copy = copyNote(local, "local copy", list());
-      await db.transaction("rw", db.notes, db.noteHistory, async () => {
-        const saved = await db.notes.get([local.owner, local.source_key]);
-        if (!saved?.conflict || saved.edit !== local.edit || current() !== local || owner() !== local.owner)
-          throw Error("This note changed. Review it before keeping both versions.");
+    if (!accountOwnsNotebook() || !navigator.onLine) throw Error("Reconnect to resolve these versions.");
+    const {note: remote} = await json("/study/notes?source=" + encodeURIComponent(local.source_key));
+    const hash = remote ? await noteFingerprint(remote) : null;
+    const copy = keepBoth ? copyNote(local, "local copy", list()) : undefined;
+    const key: [string,string] = [local.owner, local.source_key];
+    const resolved = await db.transaction("rw", db.notes, db.noteHistory, async () => {
+      const saved = await db.notes.get(key);
+      if (!saved?.conflict || saved.edit !== local.edit || current() !== local || !accountOwnsNotebook() || local.owner !== owner())
+        throw Error("This note changed. Review it before choosing a version.");
+      if (copy) {
         await checkpoint(local, true);
         await db.notes.add(copy);
-        if (remote) await db.notes.put({ ...remote, owner: local.owner });
-        else await db.notes.delete([local.owner, local.source_key]);
-      });
-      if (current() !== local) return;
-      open(copy);
-      await refresh();
-      await flush([copy.source_key]);
-      setStatus("Local copy saved.");
-    } catch (e: any) {
-      setStatus(e.message);
-    }
+        if (remote) await db.notes.put({...remote, owner:local.owner});
+        else await db.notes.delete(key);
+        return copy;
+      }
+      if (remote) await checkpoint({...remote,owner:local.owner}, true);
+      if (saved.conflictHash !== undefined && hash !== saved.conflictHash) {
+        await db.notes.update(key, {conflictHash:hash});
+        return;
+      }
+      // Reuse the normal conditional upload. A later edit still wins a fresh conflict check.
+      const next = {...saved, conflict:false, conflictHash:undefined, unconfirmedHashes:undefined,
+        baseHash:hash, version:remote?.version ?? 0, revision:remote?.revision, ...draftMetadata(local.owner,saved)};
+      await db.notes.put(next);
+      return next;
+    });
+    if (!resolved) throw Error("The other version changed again. Check version history before choosing.");
+    if (current() !== local) return;
+    if (copy) open(copy);
+    else setCurrent(resolved);
+    setStatus(savedLocally);
+    await refresh();
+    if (isCurrentEdit(resolved)) await syncNow();
   }
   async function save(keepSamplerFormatting = false) {
     let draft: Row | undefined;
@@ -820,7 +846,8 @@ export default function Notebook(
         }
         if (saved && saved.edit === parent.edit) {
           written = {...written, version: saved.version, revision: saved.revision,
-            conflict: saved.conflict, baseHash: saved.baseHash || (branch ? undefined : baseHash)};
+            conflict: saved.conflict, conflictHash: saved.conflictHash, unconfirmedHashes: saved.unconfirmedHashes,
+            baseHash: saved.baseHash || (branch ? undefined : baseHash)};
         } else if (!branch) written = {...written, baseHash};
         await db.notes.put(written);
       });
@@ -946,7 +973,7 @@ export default function Notebook(
             await save(true);
           }}
           owner={owner()} recover={recover}
-          keepBoth={keepBoth}
+          resolveVersion={resolveVersion}
           backlinks={back()}
           more={more()}
           loadMore={() =>

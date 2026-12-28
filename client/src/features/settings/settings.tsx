@@ -18,7 +18,7 @@ import { onSessionReady, currentUser, signedInUser } from "../account/google-sig
 import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { BookHeadingRail } from "../reader/book-heading-rail";
-import { FilterSearch } from "../../shared/filter-search";
+import { InlineFilter } from "../../shared/filter-search";
 import { Billing } from "../account/billing";
 import { readPreferences, savePreferences } from "./preferences";
 import { SettingsCatalog } from "./settings-catalog";
@@ -280,19 +280,9 @@ export function Settings() {
       : count()
         ? count() + " matching setting" + (count() === 1 ? "" : "s")
         : "No matching settings. Try a different search.";
-  const search = () => (
-    <>
-      <FilterSearch
-        label="Search settings"
-        placeholder="Search settings"
-        value={query()}
-        onChange={updateFilter}
-      />
-      <p class="ux-rail-status" role="status">
-        {filterStatus()}
-      </p>
-    </>
-  );
+  const settingsFilter = {
+    label: "Search settings", get value() { return query(); }, onChange: updateFilter,
+  };
   function summary(key: string, fallback: string) {
     if (!signed() || !loaded()) return fallback;
     if ((key === "translations" || key === "tafsirs") && items(key).length)
@@ -340,7 +330,7 @@ export function Settings() {
         locationLinks items={destinations} />
       <main class="settings-layout section-rail-layout ui-sidebar-page ux-system">
         <header class="ux-page-heading">
-          <h1 class="ux-page-title">Settings</h1>
+          <InlineFilter mobile {...settingsFilter}><h1 class="ux-page-title">Settings</h1></InlineFilter>
           <p>{signed() ? "Signed in" : "Sign in to view account settings."}</p>
         </header>
         <BookHeadingRail
@@ -348,7 +338,8 @@ export function Settings() {
           label="Settings categories"
           asideLabel="Settings categories"
           title="Settings categories"
-          header={<div class="ux-rail-filter-slot">{search()}</div>}
+          filter={settingsFilter}
+          header={<p class="ux-rail-status" role="status">{filterStatus()}</p>}
         >
           <For each={groups}>
             {(g) => (

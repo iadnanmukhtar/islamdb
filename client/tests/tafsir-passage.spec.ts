@@ -340,6 +340,7 @@ for (const width of [390, 991, 992, 1440]) {
       await expect(rail).toBeVisible();
     }
     await page.locator(".commentary-book-switcher summary").click();
+    await page.getByRole("button", { name: "Filter tafsirs" }).click();
     await expect(page.getByRole("searchbox", {name: "Filter tafsirs"})).toBeVisible();
   });
 }

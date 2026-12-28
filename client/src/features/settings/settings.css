@@ -126,9 +126,9 @@
     position: static;
     border: 0;
     padding: 0;
-    margin-bottom: var(--ux-title-gap);
+    margin-bottom: 0;
   }
-  .settings-rail .ux-rail-title,
+  .settings-rail > .ux-inline-filter,
   .settings-layout .settings-rail .book-heading-list {
     display: none;
   }

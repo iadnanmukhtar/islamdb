@@ -26,7 +26,7 @@ import {
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import { load, type Row } from "../../shared/data";
 import { BookCollectionNav } from "../library/book-collection-nav";
-import { FilterSearch } from "../../shared/filter-search";
+import { InlineFilter } from "../../shared/filter-search";
 import { BookDetails } from "./book-details";
 import { LanguageColumns, type ColumnLanguage } from "./language-columns";
 import { topicHref } from "./canonical-location";
@@ -75,6 +75,7 @@ function BookContents(p: { data: Row }) {
   const topics = createMemo<Row[]>(() => indexBook
     ? (p.data.canonicalHeadings || []).map((h: Row) => ({...h, id: h.topic}))
     : canonical()?.topics || []);
+  const hasTabs = () => topics().length > 0 && !indexBook;
   const alternate = () => topics().length > 0 && (book.alias === "index" || new URLSearchParams(loc.search).get("view") === "canonical");
   const view = () => alternate() ? "canonical" : "original";
   const chapters = (): Row[] => roots()?.items || [];
@@ -117,6 +118,10 @@ function BookContents(p: { data: Row }) {
   const changeFilter = (value: string) => {
     setFilter(value);
     setCollapsed([]);
+  };
+  const chapterFilter = {
+    label: "Search chapters",
+    get value() { return filter(); }, onChange: changeFilter,
   };
   const isOpen = (id: OutlineKey) => term() ? !collapsed().includes(id) : expanded().includes(id);
   function toggle(id: OutlineKey) {
@@ -276,22 +281,23 @@ function BookContents(p: { data: Row }) {
           <BookContentsHeading book={book} title={book.name_en} arabic={book.name}
             indicator={<><BookSizeIndicator size={book.size} unit={book.type === "sirah" ? "passages" : "hadith"} />
               <Show when={book.type === "hadith" && book.alias !== "index"}><BookShuruh book={book} /></Show></>} />
-          <FilterSearch mobile label="Filter chapter table" placeholder="Search chapters" value={filter()} onChange={changeFilter} />
           <BookDetails
             book={book}
             expanded={details()}
             onExpandedChange={setDetails}
             start={alternate() ? topicHref(book.alias, topics()[0].id) : chapters().find((chapter) => chapter.start)?.href}
           />
-          <Show when={topics().length && book.alias !== "index"}>
-            <BookContentsTabs id="hadith-toc-view-tabs" labels={{original: "Original", canonical: "Canonical"}}
-              selected={view()} onSelect={key => {
-                if (key !== view()) navigate("/" + book.alias + (key === "canonical" ? "?view=canonical" : ""), {scroll: false});
-              }} />
-          </Show>
-          <div role={topics().length && book.alias !== "index" ? "tabpanel" : undefined} id={"toc-view-" + view()}
-            aria-labelledby={topics().length && book.alias !== "index" ? "toc-tab-" + view() : undefined}>
-          <h2 class="ux-section-title">Chapters</h2>
+          <InlineFilter mobile {...chapterFilter} label="Filter chapter table" placeholder="Search chapters">
+            <Show when={hasTabs()} fallback={<h2 class="ux-section-title">Chapters</h2>}>
+              <BookContentsTabs id="hadith-toc-view-tabs" labels={{original: "Original", canonical: "Canonical"}}
+                selected={view()} onSelect={key => {
+                  if (key !== view()) navigate("/" + book.alias + (key === "canonical" ? "?view=canonical" : ""), {scroll: false});
+                }} />
+            </Show>
+          </InlineFilter>
+          <div role={hasTabs() ? "tabpanel" : undefined} id={"toc-view-" + view()}
+            aria-labelledby={hasTabs() ? "toc-tab-" + view() : undefined}>
+          <Show when={hasTabs()}><h2 class="ux-section-title">Chapters</h2></Show>
           <Show when={alternate() || bilingualOutline()}>
             <LanguageColumns label="Chapter title languages" controls={alternate() ? "canonical-toc" : "toc"} only={outlineLanguage()} onChange={setOutlineLanguage} />
           </Show>
@@ -342,7 +348,7 @@ function BookContents(p: { data: Row }) {
           </div>
         </section>
         <BookHeadingRail class="col-lg-3" label="Contents" listRef={el => rail = el}
-          title="Book contents" header={<FilterSearch label="Search chapters" value={filter()} onChange={changeFilter} />}>
+          title="Book contents" filter={chapterFilter}>
           <Show when={alternate()}><For each={filteredTopics().filter(t => !t.parent)}>{t =>
             <a aria-current={active() === String(t.code) ? "location" : undefined} href={topicHref(book.alias,t.id)}>{t.code} {t.title_en}</a>}</For></Show>
           <Show when={!alternate()}>

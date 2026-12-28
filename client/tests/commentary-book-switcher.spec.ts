@@ -48,6 +48,7 @@ for (const width of [390, 1440]) {
       await page.evaluate(() => scrollTo({top: 1100, behavior: "instant"}));
       await picker.locator("summary").click();
       await expect(picker.locator('a[href^="/quran/dictionary"]')).toHaveCount(0);
+      await picker.getByRole("button", { name: "Filter tafsirs" }).click();
       await picker.getByRole("searchbox").fill(alias);
       await picker.locator('a[href="/quran/tafsir/' + alias + '/quran:2:143"]').click();
       await expect(picker.locator("summary")).toContainText(title);
@@ -70,12 +71,16 @@ for (const width of [390, 1440]) {
       await trigger.focus();
       await trigger.press("Enter");
       await expect(picker.locator("a[aria-current=page]")).toHaveAttribute("href",path);
+      const tafsir = path.startsWith("/quran");
+      const filter = picker.getByRole("button", { name: "Filter tafsirs" });
+      if (tafsir) await filter.click();
       const search = picker.getByRole("searchbox");
       await search.fill("no-such-work");
       await expect(picker.getByRole("status")).toBeVisible();
       await picker.getByRole("button",{name:"Clear book search"}).click();
-      await expect(search).toBeFocused();
-      await search.press("Escape");
+      const control = tafsir ? filter : search;
+      await expect(control).toBeFocused();
+      await control.press("Escape");
       await expect(trigger).toBeFocused();
       await expect(picker).not.toHaveAttribute("open","");
     }
@@ -117,6 +122,7 @@ test("the Tafsir switcher retains the focused ayah across grouped entries and ho
   await expect(picker.locator("a").first()).toHaveText("Mokhtasar");
   await picker.getByRole("button",{name:"Arabic", exact:true}).click();
   await expect(picker.locator("a").first()).toContainText("Abu Hayyan");
+  await picker.getByRole("button", { name: "Filter tafsirs" }).click();
   await picker.getByRole("searchbox").fill("الطبري");
   const tabari = picker.locator('a[href="/quran/tafsir/tabari/quran:114:2"]');
   await expect(tabari).toBeVisible();
@@ -184,7 +190,12 @@ test.describe("Mushaf tafsir picker", () => {
     await last.tap();
     await expect(summary).toContainText(title);
     await summary.tap();
+    const filter = picker.getByRole("button", { name: "Filter tafsirs" });
+    await filter.tap();
     await picker.getByRole("searchbox").press("Escape");
+    await expect(filter).toBeFocused();
+    await expect(picker).toHaveAttribute("open", "");
+    await filter.press("Escape");
     await expect(summary).toBeFocused();
     await expect(picker).not.toHaveAttribute("open", "");
     await summary.tap();

@@ -29,16 +29,23 @@ export function NoteRail(p: ParentProps<{ side: Rail; mobile: boolean }>) {
       </button>
       <Show when={visible()}>
         {p.children}
-        <Show when={!p.mobile}><NoteRailSize side={p.side} /></Show>
       </Show>
     </aside>
   );
-  return <Show when={p.mobile} fallback={<Contents />}>
+  const Panel = () => <>
+    <Contents />
+    <Show when={visible()}><NoteRailSize side={p.side} mobile={p.mobile} /></Show>
+  </>;
+  return <Show when={p.mobile} fallback={
+    <div class="notebook-rail-frame" data-side={p.side} classList={{"is-collapsed":!expanded()}}>
+      <Panel />
+    </div>
+  }>
     <dialog ref={drawer} class="notebook-drawer" data-side={p.side}
       aria-label={railLabels[p.side]}
       onCancel={e => e.stopPropagation()}
       onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
-      <Contents />
+      <Panel />
     </dialog>
   </Show>;
 }

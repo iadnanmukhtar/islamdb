@@ -16,6 +16,7 @@ test("guest library and full directory omit Khattab, including shelf search", as
     await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
     await expect(page.locator(".library-shelf")).toContainText("Saheeh International");
     await expect(page.locator('a[href*="en-khattab"]')).toHaveCount(0);
+    if (path.startsWith("/books")) await page.getByRole("button", { name: "Search books in this collection" }).click();
     await page.getByRole("searchbox", {name: /^Search books/}).fill("Khattab");
     await expect(page.locator(".library-volume:visible")).toHaveCount(0);
     await expect(page.locator('a[href*="en-khattab"]')).toHaveCount(0);

@@ -1,10 +1,10 @@
-import { createEffect, createMemo, For, on } from "solid-js";
+import { createEffect, createMemo, For, type JSX, on } from "solid-js";
 
 export function ViewTabs<Key extends string>(p: {
   id: string;
   prefix: string;
   label: string;
-  labels: Record<Key, string>;
+  labels: Record<Key, JSX.Element>;
   selected: Key;
 } & (
   | { href: (key: Key) => string; onSelect?: never }

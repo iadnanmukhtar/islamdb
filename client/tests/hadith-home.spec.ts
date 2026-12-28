@@ -156,7 +156,13 @@ for (const width of [390, 1440]) {
       await neighbor.click();
       await expect(neighbor).toHaveAttribute("data-position","center");
       const field = page.getByRole("searchbox",{name:"Search books",exact:true});
-      if (width === 390) await page.getByLabel("Toggle book search").click();
+      if (width === 390) {
+        const toggle = page.getByLabel("Toggle book search");
+        await expect(toggle.locator(".bi-funnel")).toBeVisible();
+        await toggle.click();
+        await expect(field).toBeFocused();
+        await expect(page.locator(".library-shelf-tabs")).toBeVisible();
+      }
       await field.fill(query);
       await expect(shelf).toHaveAttribute("data-layout","directory");
       await expect(shelf.locator(".library-book-cover .bi").first()).toHaveCSS("color", "rgb(94, 96, 104)");

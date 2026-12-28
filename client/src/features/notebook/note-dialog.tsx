@@ -1,3 +1,5 @@
+import { useNavigate } from "@solidjs/router";
+import { notebookBase } from "../../shared/notebook-path";
 import { downloadFile } from "./markdown-files";
 import type { DriveWizardController } from "./drive-wizard";
 import { NoteHistoryPanel } from "./note-history-panel";
@@ -87,7 +89,7 @@ type Props = {
   resetSampler: () => Promise<void>;
   owner: string;
   recover: (version: Row) => Promise<void>;
-  keepBoth: () => Promise<void>;
+  resolveVersion: (keepBoth: boolean) => Promise<void>;
   remove: () => Promise<void>;
   loadMore: () => void;
 };
@@ -227,6 +229,14 @@ export function NoteDialog(p: Props) {
     const term = normalizeSearch(query().trim());
     return p.notes.filter(note => matchesNote(note, term)).sort(notebookOrder);
   });
+  const navigate = useNavigate();
+  function allNotes() {
+    const target = notebookBase(location.pathname);
+    const leaveReader = !p.app && !p.hasLanding;
+    drawer("recent")?.close();
+    p.close();
+    if (leaveReader) navigate(target);
+  }
   function selectRecent(note?: Row) {
     setQuery("");
     drawer("recent")?.close();
@@ -642,16 +652,12 @@ export function NoteDialog(p: Props) {
       <div class="notebook-note-workspace">
         <Show when={showRails()}>
           <NoteRail side="recent" mobile={mobile()}>
-            <Show when={p.app}>
-              <FilterSearch icon="search" label="Search notes" value={query()} onChange={setQuery} />
-            </Show>
+            <FilterSearch icon="search" label="Search notes" value={query()} onChange={setQuery} />
             <div class="notebook-rail-actions">
-              <button class={p.app ? "ux-primary-action" : "ux-secondary-action"} data-note-edit-control onClick={() => selectRecent()}>
+              <button class="ux-primary-action" data-note-edit-control onClick={() => selectRecent()}>
                 <Icon name="plus" /> New note
               </button>
-              <Show when={p.app}>
-                <button class="ux-secondary-action" onClick={p.close}><Icon name="list" /> All notes</button>
-              </Show>
+              <button class="ux-secondary-action" onClick={allNotes}><Icon name="list" /> All notes</button>
             </div>
             <Show when={query() && !recent().length}><p class="small" role="status">No matching notes.</p></Show>
             <For each={recent()}>
@@ -868,9 +874,12 @@ export function NoteDialog(p: Props) {
         </Show>
       </div>
       <Show when={p.note?.conflict}>
-        <div role="alert">
-          This note changed elsewhere. Your edits are saved on this device.
-          <button onClick={p.keepBoth}>Keep both versions</button>
+        <div class="notebook-conflict" role="alert">
+          <span>Another version exists. Keep this version to replace it, or save both as separate notes.</span>
+          <div>
+            <button class="ux-primary-action" disabled={working()} onClick={() => void run(() => p.resolveVersion(false))}>Keep this version</button>
+            <button class="ux-secondary-action" disabled={working()} onClick={() => void run(() => p.resolveVersion(true))}>Keep both versions</button>
+          </div>
         </div>
       </Show>
       <Show when={p.syncState} fallback={<span class="notebook-save-status" role="status">{p.note && p.status}</span>}>
@@ -925,10 +934,7 @@ export function NoteDialog(p: Props) {
           <IconButton
             icon="sticky"
             label="My Notebook"
-            onClick={() => {
-              p.close();
-              if (!p.app && location.pathname !== "/notebook") location.assign("/notebook");
-            }}
+            onClick={allNotes}
           />
           <Show when={noteTags().length && !locked()}><IconButton label="Rename tag" icon="pencil" onClick={() => setRenameFrom(noteTags()[0])} /></Show>
           <Show when={p.note?.updated_at || p.note?.created_at}>

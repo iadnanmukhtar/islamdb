@@ -39,3 +39,5 @@
 .reader-rail.book-heading-rail, .hadith-detail-rail.book-heading-rail { display:flex; flex-direction:column; }
 @media(max-width:991.98px) { .hadith-detail-rail.book-heading-rail { display:none; } }
 @media(max-width:800px) { .reader-rail.book-heading-rail { display:none; } }
+.book-heading-rail > .ux-inline-filter { margin-inline: var(--ux-rail-inset); }
+.book-heading-rail .ux-filter-labels .ux-rail-title { margin: 0; }

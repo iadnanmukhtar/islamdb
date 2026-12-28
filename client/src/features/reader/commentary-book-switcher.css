@@ -30,3 +30,4 @@
   .commentary-book-switcher { top: var(--commentary-switcher-top, 112px); }
   .sharh-layout .commentary-book-switcher { top: var(--commentary-switcher-top, 101px); }
 }
+.tafsir-picker .ux-filter-labels .btn-group { display: flex; margin-inline-end: .25rem; }

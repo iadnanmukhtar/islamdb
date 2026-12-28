@@ -20,7 +20,7 @@ import { useLocation, useSearchParams } from "@solidjs/router";
 import { json, type Row } from "../../shared/data";
 import { BookDetails } from "../hadith/book-details";
 import { BookCollectionNav } from "../library/book-collection-nav";
-import { FilterSearch } from "../../shared/filter-search";
+import { InlineFilter } from "../../shared/filter-search";
 import { publishBookPagination } from "../reader/book-pagination";
 
 import { BookOutlineRow, normalizeContentFilter as normalize, outlineCode as number, type OutlineKey } from "../reader/book-outline-row";
@@ -57,6 +57,10 @@ export function SharhContents() {
   function filter(value: string) {
     setParams({ filter: value || undefined, collapsed: undefined }, { replace: true, scroll: false });
   }
+  const chapterFilter = {
+    label: "Search chapters and sections", placeholder: "Search chapters",
+    get value() { return params.filter || ""; }, onChange: filter,
+  };
   const overrides = () => new Set((query() ? params.collapsed : params.expanded)?.split(",").filter(Boolean));
   const isOpen = (id: OutlineKey) => query() ? !overrides().has(String(id)) : (overrides().has(String(id)) || (params.expanded == null && targetChapter()?.id === id));
   function toggle(id: OutlineKey) {
@@ -94,7 +98,6 @@ export function SharhContents() {
       path={"/sharh/" + encodeURIComponent(d().book.alias) + (params.book && d().source ? "?book=" + encodeURIComponent(d().source.alias) : "")} />
     <section class="col-lg">
       <BookContentsHeading book={d().book} title={label(d().book)} arabic={d().book.shortName || d().book.name} />
-      <FilterSearch mobile label="Search chapters and sections" placeholder="Search chapters" value={params.filter || ""} onChange={filter} />
       <Show when={d().book} keyed>{book =>
         <BookDetails book={book} expanded={details()} onExpandedChange={setDetails}
           start={d().chapters[0]?.href} startLabel={d().source && "Read commentary on " + label(d().source)} />
@@ -104,7 +107,7 @@ export function SharhContents() {
           <a class="ux-view-option" aria-current={b.alias === d().source.alias ? "page" : undefined} href={loc.pathname + "?book=" + encodeURIComponent(b.alias)}>{label(b)}</a>
         }</For></nav>
       </Show>
-      <h2 class="ux-section-title">Chapters</h2>
+      <InlineFilter mobile {...chapterFilter}><h2 class="ux-section-title">Chapters</h2></InlineFilter>
       <Show when={visible().length || articles().length} fallback={<p role="status">{query() ? "No matching chapters or sections." : d().source ? "No linked commentary passages for this book." : "No linked books yet."}</p>}>
         <table id="toc" class="hadith-contents-table ux-toc-table sharh-toc-table" ref={table} aria-label={d().source && label(d().source) + " chapters"}><colgroup><col class="toc-start-column"/><col class="toc-number-column"/><col/><col/></colgroup><tbody>
           <IntroductionOutline base={base()} items={articles()} open={isOpen("introduction")} toggle={() => toggle("introduction")} />
@@ -121,7 +124,7 @@ export function SharhContents() {
       </Show>
     </section>
     <BookHeadingRail class="col-lg-3" contents label="Book contents"
-      title="Book contents" header={<FilterSearch label="Search chapters and sections" placeholder="Search chapters" value={params.filter || ""} onChange={filter} />}>
+      title="Book contents" filter={chapterFilter}>
       <IntroductionLink base={base()} items={articles()} active={active()} />
       <For each={visible()}>{({chapter}) =>
         <a href={chapter.href} aria-current={active() === String(chapter.id) ? "location" : undefined}>{headingNumber(chapter)} {chapter.title_en || chapter.title}</a>

@@ -20,6 +20,7 @@ for (const [alias, query, href] of [
       });
       await toggle.click();
       await page.getByRole("button", { name: "Book details" }).click();
+      await page.getByRole("button", { name: "Filter chapter table" }).click();
       const search = page.getByRole("searchbox", {
         name: "Filter chapter table",
       });
@@ -174,7 +175,10 @@ test("loading more contents keeps the book and active search field on screen", a
           })
           .click(),
     ],
-    ["outline/children", () => search.fill("Ta’if")],
+    ["outline/children", async () => {
+      await main.getByRole("button", { name: "Filter chapter table" }).click();
+      await search.fill("Ta’if");
+    }],
   ] as const) {
     let release!: () => void;
     const pending = new Promise<void>((r) => (release = r));
@@ -239,6 +243,9 @@ for (const width of [390, 1440]) {
       title.getBoundingClientRect().top - document.querySelector(".collection-nav")!.getBoundingClientRect().bottom);
     expect(titleGap).toBeGreaterThanOrEqual(0);
     expect(titleGap).toBeLessThan(28);
+    const trigger = page.getByRole("button", { name: width === 390 ? "Filter chapter table" : "Search chapters" });
+    await trigger.click();
+    await expect(search).toBeFocused();
     const empty = await rects();
     for (const term of ["Revelation", "S65.1.1", "zzzznoheading"]) {
       await search.fill(term);
@@ -248,7 +255,8 @@ for (const width of [390, 1440]) {
       await expect(search).toBeFocused();
     }
     await page.getByRole("button", {name:"Clear search"}).click();
-    expect(await rects()).toEqual(empty);
+    await expect(trigger).toBeFocused();
+    await expect(search).toBeHidden();
     const chapter = page.locator('#toc tr[data-chapter="65"]');
     await chapter.getByRole("button").click();
     const section = chapter.locator('~ tr[data-level="2"]').first();
@@ -582,7 +590,8 @@ for (const width of [390, 1280]) {
     await page.goto("/en-saheeh-intl");
     await expect(page).toHaveURL(new RegExp(base + "$"));
     await expect(page.getByRole("heading", { name: "Translation: Saheeh International", exact: true })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Juz/Siparas" })).toHaveAttribute("aria-selected", "true");
+    const juz = page.getByRole("tab", { name: width < 992 ? "Juz" : "Juz/Siparas", exact: true });
+    await expect(juz).toHaveAttribute("aria-selected", "true");
     const details = page.locator('#toc-details-toggle[aria-expanded="false"]');
     await details.click();
     await expect(page.locator("#book-details")).toContainText("Assami-Bantley-Kennedy");

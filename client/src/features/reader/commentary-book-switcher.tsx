@@ -1,4 +1,4 @@
-import { FilterSearch } from "../../shared/filter-search";
+import { FilterSearch, InlineFilter } from "../../shared/filter-search";
 import { type JSX, createEffect, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { Icon } from "../../shared/icon";
 import { normalizeContentFilter } from "../quran/quran-toc";
@@ -100,22 +100,26 @@ export function CommentaryBookSwitcher(p: {
         <strong dir="auto">{p.authorPicker ? current()?.label || p.title : p.title}</strong><Icon name="chevron-down"/></summary>
       <div class="h-menu-scroller">
         <div class="book-switch-filters">
-          <Show when={p.tafsir}>
-            <div class="btn-group" role="group" aria-label="Tafsir language">
-              <For each={["en", "ar"] as const}>{code =>
-                <button type="button" class="btn btn-sm btn-outline-secondary"
-                  classList={{active: activeLanguage() === code}}
-                  aria-pressed={activeLanguage() === code}
-                  title={code === "en" ? "English and bilingual tafsirs" : "Arabic-only tafsirs"}
-                  onClick={() => { setLanguage(code); filterBooks(""); }}>
-                  {code === "en" ? "English" : "Arabic"}
-                </button>
-              }</For>
-            </div>
+          <Show when={p.tafsir} fallback={
+            <FilterSearch placeholder={p.authorPicker ? "Search authors or works" : "Search books"}
+              label={p.translation ? "Filter translations" : "Filter explanations"}
+              clearLabel="Clear book search" value={filter()} onChange={filterBooks} />
+          }>
+            <InlineFilter label="Filter tafsirs" placeholder="Filter all tafsirs"
+              clearLabel="Clear book search" value={filter()} onChange={filterBooks}>
+              <div class="btn-group" role="group" aria-label="Tafsir language">
+                <For each={["en", "ar"] as const}>{code =>
+                  <button type="button" class="btn btn-sm btn-outline-secondary"
+                    classList={{active: activeLanguage() === code}}
+                    aria-pressed={activeLanguage() === code}
+                    title={code === "en" ? "English and bilingual tafsirs" : "Arabic-only tafsirs"}
+                    onClick={() => { setLanguage(code); filterBooks(""); }}>
+                    {code === "en" ? "English" : "Arabic"}
+                  </button>
+                }</For>
+              </div>
+            </InlineFilter>
           </Show>
-          <FilterSearch placeholder={p.authorPicker ? "Search authors or works" : "Search books"}
-            label={p.translation ? "Filter translations" : p.tafsir ? "Filter tafsirs" : "Filter explanations"}
-            clearLabel="Clear book search" value={filter()} onChange={filterBooks} />
         </div>
         <nav ref={books} class="btn-group h-menu" aria-label={p.translation ? "Available translations" : p.tafsir ? "Available tafsirs" : "Available explanations"}>
           <For each={choices()} fallback={<p role="status">{p.translation ? "No matching translations." : p.tafsir ? "No matching tafsirs." : "No matching explanations."}</p>}>{work => {

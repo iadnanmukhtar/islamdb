@@ -194,7 +194,7 @@ test("notebook retains both local and server versions on conflict", async ({
   await page.getByLabel("Title", { exact: true }).fill("Local");
   await page.getByRole("textbox",{name:"Live Markdown note",exact:true}).fill("Local edits");
   await page.getByRole("button", { name: "Save note" }).click();
-  await expect(page.getByRole("alert")).toContainText("changed elsewhere");
+  await expect(page.getByRole("alert")).toContainText("Another version exists");
   await page.getByRole("button", { name: "Keep both versions" }).click();
   await page.getByLabel("Expand note").click();
   await expect(page.locator(".notebook-note-rail").first()).toContainText("Server copy");
@@ -253,6 +253,7 @@ test("Bukhari contents, expansion, canonical chapter and scrolling in both direc
     .getByRole("button", { name: "Hide sections for chapter 1", exact: true })
     .click();
   await expect(toc.locator("tr")).toHaveCount(97);
+  await page.getByRole("button", { name: "Search chapters" }).click();
   await page
     .getByRole("searchbox", { name: "Search chapters", exact: true })
     .fill("Tawḥīd");

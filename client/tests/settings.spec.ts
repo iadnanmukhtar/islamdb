@@ -38,6 +38,7 @@ for (const width of [390, 991, 992, 1280]) {
       }
       await nav.getByRole("link", { name: "Notebook & storage" }).click();
       await expect(page).toHaveURL(/#storage$/);
+      await page.getByRole("button", { name: "Search settings" }).click();
       const search = page.getByRole("searchbox", { name: "Search settings" });
       await search.fill("saheeh int");
       await expect(
@@ -173,6 +174,7 @@ test("Settings shows source catalog order, bilingual entries and Full-view desti
   await expect(
     translations.getByRole("link", { name: "Saheeh Int'l" }),
   ).toHaveAttribute("href", "/quran/en-saheeh-intl");
+  await page.getByRole("button", { name: "Search settings" }).click();
   await page
     .getByRole("searchbox", { name: "Search settings" })
     .fill("mokhtasar");
@@ -247,6 +249,7 @@ for (const width of [390, 1280]) {
           page.locator("details.settings-subsection[open]"),
         ).toHaveCount(0);
       }
+      await page.getByRole("button", { name: "Search settings" }).click();
       await page
         .getByRole("searchbox", { name: "Search settings" })
         .fill("mokhtasar");
@@ -321,6 +324,7 @@ for (const width of [390, 1280]) {
         .poll(() => settings.translations?.disabledAliases)
         .toEqual(["en-hilali-khan"]);
       await open(tafsir);
+      await page.getByRole("button", { name: "Search settings" }).click();
       const filter = page.getByRole("searchbox", { name: "Search settings" });
       await filter.fill("mokhtasar");
       const switches = tafsir.getByRole("switch", {
@@ -342,6 +346,7 @@ for (const width of [390, 1280]) {
       await expect(readerSwitch).not.toBeChecked();
       await page.goto("/settings");
       await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+      await page.getByRole("button", { name: "Search settings" }).click();
       await filter.fill("mokhtasar");
       await expect(switches.nth(1)).not.toBeChecked();
       failNext = true;

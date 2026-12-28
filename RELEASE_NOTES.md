@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Notebook side panels
+
+- Recent notes now uses the same gray panel, search, New note and All notes controls in the site editor and Notebook app. Drag the visible grip on Recent notes or On this note to resize either panel, or focus the grip and use the arrow keys. Each side remembers its width on this device, with separate widths for phone drawers. Verified with the production build, client type check, desktop and phone Chrome previews, and browser tests for dragging after scrolling, keyboard resizing, collapsing and reopening, heading navigation, search and returning to All notes.
+
+### Notebook version conflicts
+
+- The site and app now recognize recent unconfirmed saves when the server copy exactly matches a previously attempted edit. This avoids a false conflict when a save succeeds, its reply is lost and typing continues. For competing edits, compact buttons let you keep the open version or keep both as separate notes. Keeping the open version saves the other copy to local version history and rechecks for intervening changes before syncing. Verified with a production build, client type checks, desktop and phone previews and nine browser tests with simulated saves, lost replies, competing edits, retries and recovery.
+
+### Notebook app tag cloud
+
+- All notes now uses the same wrapping tag cloud as My Notebook in the desktop sidebar and mobile Filters panel. More frequent tags appear larger and bolder. Counts remain available on hover and to screen readers. Verified with a local production build, Chrome previews at phone and desktop widths, and browser tests comparing both pages’ tag sizes, weights, accessible counts and filtering.
+
+### Full-row filters
+
+- Tap the funnel to filter book catalogs, translation and Tafsir contents, hadith, history and Sharḥ chapters, Tafsir choices, Settings, Notebook tags and memorization progress. The field opens over the existing tabs, heading or progress summary. Desktop book and Settings filters open in the sidebar. The four contents tabs use tighter spacing on narrow phones. Escape or × clears the query and restores the row. Reduced motion skips the animation. Both homepage shelves keep their existing layout and behavior with a funnel in place of the magnifying glass. Verified with the local build, client type check, Chrome and WebKit previews and Playwright checks for touch and keyboard input, filtering, Back navigation, resizing and the homepage shelves.
+
+### Mobile Quran contents tabs
+
+- Below 992 px, Quran, translation and tafsir contents show Juz, Surahs, Manzils and Intros in one row. Desktop labels and section headings are unchanged. Verified in Chrome from 320 to 1280 px across all three views and by switching all four tabs in the embedded mobile preview on port 3018. Seven focused Playwright tests, the client TypeScript check and the local build passed.
+
 ### Mobile Community homepages
 
 - At widths up to 700 px, both homepages show Community’s “What's on your mind?” composer and one public item from up to three feed pages. Reader posts and reflections take priority, followed by recent replies, primary articles, microinteractions and shared articles. Repeat visits favor different authors within each group and avoid consecutive revisions when possible. Hadith includes Sharh, Sirah, History and Fiqh. Quran includes Tafsir and Quran-related History and Fiqh. Sciences follows subject tags. Both include Aqidah, Spirituality and Topical. Replies inherit public category and tags from their parent post. Compact cards place the date beside the author when space permits, limit reflections to three lines and retain 44 px action targets. Posts and articles with covers show a right-aligned square thumbnail up to 72 px wide beside the title and excerpt, all linking to the post. Missing or broken covers leave the full width for text. The shelf moves up if nothing matches. Guests can read replies and keep a draft through sign-in. Members can post, like and reply on supported discussions. The smaller shelf retains swipe, snap and arrow controls, with search in the shelf tabs and the support button clear of the carousel. Verified in Chrome at 320–700 px with live activity, three-line reflections, real covers, long titles, failed images, tagged articles, simulated sign-in and writes, category ranking, author rotation, pagination, hidden and unrelated items, source links, touch swipes and desktop and catalog checks. The client TypeScript check and reader build passed.

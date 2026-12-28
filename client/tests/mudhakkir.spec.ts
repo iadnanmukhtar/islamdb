@@ -239,6 +239,7 @@ test("Progress filters by stage and Juz and opens the first Learning ayah", asyn
   await page.goto("/quran/review");
   await page.getByRole("button", { name: /Learning.*2/ }).click();
   await expect(page.getByRole("link", { name: "Whole surah" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Filter memorization progress" }).click();
   await page
     .getByRole("searchbox", { name: "Filter memorization progress" })
     .fill("juz 1");
@@ -437,6 +438,7 @@ test("Signed-in dashboard shows session choices, activity details and responsive
   await expect(page.getByRole("button", { name: /Easy.*2/ })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: /Easy.*2/ })).toBeVisible();
+  await page.getByRole("button", { name: "Filter memorization progress" }).click();
   await page
     .getByRole("searchbox", { name: "Filter memorization progress" })
     .fill("unmatched");

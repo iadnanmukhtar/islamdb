@@ -21,7 +21,7 @@ import { Portal } from "solid-js/web";
 import type { Row } from "../../shared/data";
 import { notebookJson as json, notebookResponse } from "./notebook-request";
 
-import { FilterSearch } from "../../shared/filter-search";
+import { FilterSearch, InlineFilter } from "../../shared/filter-search";
 import { IconButton } from "../../shared/icon-button";
 import { Icon } from "../../shared/icon";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
@@ -164,20 +164,15 @@ export function NotebookLanding(p: {
   const filter = () => (
     <aside class="notebook-tag-rail" aria-label="Notebook tags">
       <header class="notebook-tag-heading">
-        <h2 class="ux-rail-title">Tags</h2>
+        <InlineFilter label="Filter by tag" clearLabel="Clear tag filter" value={tag()} onChange={setTag} disabled={!canWrite()}>
+          <h2 class="ux-rail-title">Tags</h2>
+        </InlineFilter>
         <OverflowMenu label="Tag actions">
           <button type="button" disabled={!tags().length} onClick={() => {
             setRenameFrom(tags().find(t => normalize(t.tag) === normalize(tag()))?.tag || tags()[0].tag);
           }}><Icon name="pencil" /> Rename tag</button>
         </OverflowMenu>
       </header>
-      <FilterSearch
-        label="Filter by tag"
-        clearLabel="Clear tag filter"
-        value={tag()}
-        onChange={setTag}
-        disabled={!canWrite()}
-      />
       <ul class="notebook-tag-list">
         <For
           each={tags().filter((t) =>
@@ -190,7 +185,7 @@ export function NotebookLanding(p: {
             <li><button
               type="button"
               class="notebook-tag-option"
-              style={p.app ? undefined : {"font-size": (0.875 + 0.45 * t.prominence) + "rem",
+              style={{"font-size": (0.875 + 0.45 * t.prominence) + "rem",
                 "font-weight": Math.round(400 + 350 * t.prominence)}}
               title={t.count + (t.count === 1 ? " note" : " notes")}
               aria-current={tag() === t.tag ? "true" : undefined}
@@ -198,7 +193,6 @@ export function NotebookLanding(p: {
               onClick={() => setTag(t.tag)}
             >
               <span class="notebook-tag-label" dir="auto">{t.tag}</span>
-              <Show when={p.app}><small aria-hidden="true">{t.count}</small></Show>
               <span class="visually-hidden">, {t.count} {t.count === 1 ? "note" : "notes"}</span>
             </button></li>
           )}

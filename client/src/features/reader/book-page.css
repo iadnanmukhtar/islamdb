@@ -60,12 +60,10 @@ main.book-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-sta
     column-gap: 8.2vw;
   }
   .book-contents-layout.row > aside { width: 25vw; padding-block-start: 0; }
-  .book-contents-layout aside .ux-rail-search { margin-block-start: 0; }
 }
 @media (max-width: 575.98px) {
   main.book-contents-layout.ux-book-toc { padding-block-start: 1.2rem; }
   .book-contents-layout .toc-arabic-title { font-size: 1.485rem; }
-  .book-contents-layout section > .ux-rail-search { margin-block: 0 1rem; }
 }
 @media (min-width: 992px) {
   .book-contents-layout > aside { display: flex; flex-direction: column; overflow: hidden; }
@@ -74,8 +72,6 @@ main.book-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-sta
   main.passage-layout:is(.book-contents-layout, .detail) { display: block; }
   .book-contents-layout > aside { display: none; }
 }
-.book-contents-layout .ux-rail-search { margin-block: .5rem; }
-.book-contents-layout .ux-rail-search input { margin: 0; }
 
 .book-introduction .surah-brief {
   display: grid;
@@ -94,4 +90,12 @@ main.book-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-sta
 [data-bs-theme="dark"] .book-introduction .surah-brief { background: var(--ux-secondary-fill); color: var(--ux-secondary-ink); }
 @media (max-width: 540px) {
   .book-introduction .surah-brief { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 991.98px) {
+  .book-contents-layout .ux-filter-labels > .book-contents-tabs { margin-block: 0 !important; }
+  .book-contents-layout .ux-filter-labels > .ux-section-title { margin: 0; padding: 0; border: 0; }
+  .book-contents-layout .ux-inline-filter:has(.ux-section-title) { border-bottom: 1px solid var(--ux-border); margin-bottom: .5rem; }
+  /* Share the remaining width between the four tabs' eight padding edges. */
+  .book-contents-layout #quran-toc-view-tabs .ux-view-option { padding-inline: clamp(.25rem, 12.5vw - 2.15rem, .65rem); }
 }

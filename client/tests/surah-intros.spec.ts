@@ -14,7 +14,7 @@ for (const [path, width] of [
     await page.goto(path);
     await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
     const toc = page.locator("#toc-intros");
-    await page.getByRole("tab", { name: "Surah Intros" }).click();
+    await page.getByRole("tab", { name: width < 992 ? "Intros" : "Surah Intros", exact: true }).click();
     await expect(toc.locator("tr")).toHaveCount(114);
     const icons = toc.locator(".quran-revelation-icon");
     await expect(icons).toHaveCount(114);
@@ -46,6 +46,19 @@ test("Quran introduction chapter and numbered articles use the book reader", asy
   await expect(page.locator(".reading-dock [rel=prev]")).toHaveAttribute("href", "/quran/1/introduction");
   await page.keyboard.press("ArrowLeft");
   await expect(page).toHaveURL("/quran/1/introduction");
+});
+
+test("Quran contents tabs fit on one row on narrow phones and restore full labels on desktop", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/quran");
+  const tabs = page.locator("#quran-toc-view-tabs");
+  const buttons = tabs.getByRole("tab");
+  await expect(buttons).toHaveText(["Juz", "Surahs", "Manzils", "Intros"], { useInnerText: true });
+  await page.evaluate(() => document.fonts.ready);
+  expect(await buttons.evaluateAll(items => new Set(items.map(item => item.getBoundingClientRect().top)).size)).toBe(1);
+  expect(await tabs.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(buttons).toHaveText(["Juz/Siparas", "Surahs", "Manzils", "Surah Intros"], { useInnerText: true });
 });
 
 test("Surah Intros switches in place with the other contents tabs", async ({ page }) => {

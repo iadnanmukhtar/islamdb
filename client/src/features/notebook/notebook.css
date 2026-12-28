@@ -203,7 +203,9 @@ body:has(.notebook-note-dialog:modal) { overflow:hidden; }
 }
 .notebook-note-meta .community-writer-format { position:static; flex:1; }
 .notebook-note-meta .community-writer-format option { background:var(--note-paper); color:var(--note-ink); }
-.notebook-note-rail { flex:0 0 auto; position:relative; width:var(--notebook-rail-width,clamp(10rem,18vw,16rem)); max-width:30%; overflow:auto; border-inline-end:1px solid var(--note-edge); padding:.65rem; }
+.notebook-rail-frame { flex:none; position:relative; width:var(--notebook-rail-width,clamp(10rem,18vw,16rem)); max-width:30%; }
+.notebook-rail-frame.is-collapsed { width:auto; }
+.notebook-note-rail { position:relative; height:100%; overflow:auto; border-inline-end:1px solid var(--note-edge); padding:.65rem; }
 .notebook-note-dialog .notebook-note-rail .notebook-rail-item { display:flex; align-items:baseline; gap:.35rem; width:100%; text-align:start; white-space:normal; overflow-wrap:anywhere; font-size:.78rem; line-height:1.3; min-height:0; padding:.28rem .4rem; }
 .notebook-note-rail [aria-current=page] { font-weight:var(--ux-emphasis-weight); background:color-mix(in srgb,var(--note-edge) 18%,transparent); }
 .notebook-heading-rail { border-inline-start:1px solid var(--note-edge); border-inline-end:0; }
@@ -271,7 +273,7 @@ body:has(.notebook-note-dialog:modal) { overflow:hidden; }
   }
   .notebook-drawer {
     --slide-from:-100%; position:fixed; inset:0 auto 0 0; margin:0; padding:0; border:0;
-    width:min(80vw,21rem); height:100dvh; max-height:none; max-width:none;
+    width:var(--notebook-rail-width,min(80vw,21rem)); height:100dvh; max-height:none; max-width:92vw; overflow:hidden;
     background:var(--note-paper); color:var(--note-ink); box-shadow:0 0 24px #13203626;
   }
   .notebook-drawer[data-side="outline"] { --slide-from:100%; inset-inline:auto 0; }
@@ -307,12 +309,22 @@ body:has(.notebook-note-dialog:modal) { overflow:hidden; }
   color:inherit;
   background:color-mix(in srgb,currentColor 10%,transparent);
 }
-.notebook-rail-resize { position:absolute; top:0; bottom:0; right:0; width:6px; cursor:col-resize; touch-action:none; }
-.notebook-heading-rail .notebook-rail-resize { right:auto; left:0; }
+.notebook-rail-resize {
+  position:absolute; inset:0 -7px 0 auto; z-index:3; width:14px;
+  display:grid; place-items:center; cursor:col-resize; touch-action:none; user-select:none;
+}
+[data-side="outline"] > .notebook-rail-resize { right:auto; left:-7px; }
+.notebook-rail-resize::before {
+  content:""; width:5px; height:40px; border-radius:5px; background:#7785a5;
+}
+.notebook-rail-resize:is(:hover,:focus-visible,:active)::before { background:#435488; width:6px; }
 .notebook-note-dialog .notebook-zoom { margin-block:0; }
 .notebook-note-dialog .notebook-zoom input[type=range] { padding:0; height:1rem; accent-color:var(--note-ink); }
 @media(max-width:767.98px) {
-  .notebook-rail-resize { display:none; }
+  .notebook-drawer > .notebook-rail-resize { width:20px; right:0; }
+  .notebook-drawer[data-side="outline"] > .notebook-rail-resize { left:0; right:auto; }
+  .notebook-drawer[data-side="recent"] .notebook-note-rail { padding-right:1.25rem; }
+  .notebook-drawer[data-side="outline"] .notebook-note-rail { padding-left:1.25rem; }
 }
 .notebook-edit-body { position:relative; }
 .notebook-related:not(:empty) { display:grid; justify-items:start; gap:.35rem; margin-bottom:.6rem; }
@@ -382,6 +394,7 @@ body:has(.notebook-note-dialog:modal) { overflow:hidden; }
 .notebook-tag-options [role=option]:is(:hover,[aria-selected=true]) { background:color-mix(in srgb,var(--note-ink) 12%,var(--note-paper)); border-radius:.25rem; }
 
 .notebook-tag-heading { display:flex; align-items:center; justify-content:space-between; }
+.notebook-tag-heading .ux-inline-filter { flex: 1; }
 .notebook-tag-heading .ux-rail-title { display:block; margin:0; }
 .notebook-rename-tag { width:min(24rem,calc(100vw - 2rem)); margin:auto; padding:1rem; }
 .notebook-rename-tag form,.notebook-rename-tag label { display:grid; gap:.4rem; }
@@ -493,6 +506,9 @@ body:has(.library-support) .notebook-dock { --dock-right:96px; }
   .notebook-dock { --dock-right:.65rem; }
 }
 
+.notebook-conflict { flex:none; display:grid; gap:.35rem; padding:.5rem .75rem; border-top:1px solid var(--note-edge); font-size:.875rem; line-height:1.35; }
+.notebook-conflict > div { display:flex; flex-wrap:wrap; gap:.375rem; }
+.notebook-note-dialog .notebook-conflict button { margin:0; min-height:30px; padding:5px 9px; font-size:.8125rem; line-height:1.3; border-radius:6px; }
 .notebook-sync-status { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex:none; }
 .notebook-sync-status button {
   flex:none; border:0; background:none; color:inherit; font-weight:600;

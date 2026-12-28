@@ -5,7 +5,7 @@ import { BookContentsTabs } from "../reader/book-contents-tabs";
 import { readerResource } from "../admin/reader-refresh";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
-import { FilterSearch } from "../../shared/filter-search";
+import { FilterSearch, InlineFilter } from "../../shared/filter-search";
 import { createLocationBookmarks } from "../account/location-bookmark";
 import { BookHeadingRail } from "../reader/book-heading-rail";
 import { batch, createEffect, onCleanup, createMemo, createSignal, For, Show } from "solid-js";
@@ -23,6 +23,11 @@ function RevelationIcon(p: { revelation?: string }) {
 const modes = { juz: "Juz/Siparas", surahs: "Surahs", manzils: "Manzils", intros: "Surah Intros" };
 type Mode = keyof typeof modes;
 const keys = Object.keys(modes) as Mode[];
+
+function tabLabel(full: string, short: string) {
+  return <><span class="d-lg-none">{short}</span><span class="d-none d-lg-inline">{full}</span></>;
+}
+
 export type TocView = {
   mode: Mode;
   filter: string;
@@ -128,11 +133,13 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
       table,
     ));
   });
-  const searchLabel = () => "Search " + (mode() === "intros" ? "surahs" : mode());
-  const search = () => (
-    <FilterSearch label={searchLabel()}
-      placeholder={searchLabel()} value={filter()} onChange={changeFilter} />
-  );
+  const contentsFilter = {
+    get label() { return "Search " + (mode() === "intros" ? "surahs" : mode()); },
+    get value() { return filter(); },
+    onChange: changeFilter,
+  };
+  const tabs = () => <BookContentsTabs id="quran-toc-view-tabs" selected={mode()} onSelect={setMode}
+    labels={{ ...modes, juz: tabLabel(modes.juz, "Juz"), intros: tabLabel(modes.intros, "Intros") }} />;
   const isOpen = (n: OutlineKey) => needle() ? !collapsedMatches().has(n) : expanded().has(n);
   const open = (r: Row) => isOpen(r.n) && (!needle() || matchingPassages(r).length > 0);
   function toggle(n: OutlineKey) {
@@ -156,10 +163,11 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
       const first = surahs()[0];
       return first && surahHref(Number(first.number));
     },
-    MobileSearch: () => <div class="d-lg-none" data-toc-mobile-tools>{search()}</div>,
     Contents: () => <>
-      <BookContentsTabs id="quran-toc-view-tabs" labels={modes} selected={mode()} onSelect={setMode} />
-      <Show when={!work}><div class="d-lg-none" data-toc-mobile-tools>{search()}</div></Show>
+      {work ? <InlineFilter mobile {...contentsFilter}>{tabs()}</InlineFilter> : <>
+        {tabs()}
+        <div class="d-lg-none" data-toc-mobile-tools><FilterSearch {...contentsFilter} /></div>
+      </>}
       <section role="tabpanel" aria-labelledby={"toc-tab-" + mode()} id={"toc-view-" + mode()}>
         <h2 class="ux-section-title">{modes[mode()]}</h2>
         <Show when={!work}><ContentEditor kind="book" id={data()?.bookId} label="Quran book details"/></Show>
@@ -202,7 +210,7 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
       </section>
     </>,
     Rail: () => <BookHeadingRail class={"quran-toc-rail col-lg-3" + (work ? "" : " book-rail d-none d-lg-block")} contents label="Book contents" listClass={work ? undefined : "ux-menu-list d-block"}
-      title="Book contents" header={search()}>
+      title="Book contents" filter={work ? contentsFilter : undefined} header={!work && <FilterSearch {...contentsFilter} />}>
       <For each={articles()}>{r =>
         <a href={articleHref("/quran", r)} aria-current={current() === String(r.h2) ? "location" : undefined}>
           {r.h2} {r.title_en} <span class="ms-auto" lang="ar" dir="rtl">{r.title}</span>

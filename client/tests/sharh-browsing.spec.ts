@@ -19,6 +19,7 @@ for (const width of [390,1440]) {
     await expect(links).toHaveCount(11);
     await toggle.click();
     await expect(links).toHaveCount(0);
+    await page.getByRole("button", { name: "Search chapters and sections" }).click();
     await page.locator('input[aria-label="Search chapters and sections"]:visible').fill("فوائد الذكر");
     await expect(links).toHaveCount(1);
     await links.click();
@@ -37,7 +38,8 @@ for (const width of [390,1440]) {
     await sources.getByText("al-Adab al-Mufrad").click();
     await expect(sources.locator("[aria-current]")).toHaveText("al-Adab al-Mufrad");
     await page.goBack();
-    await expect(sources.locator("[aria-current]")).toHaveText("Riyad al-Salihin");
+    await expect(sources.locator("[aria-current]")).toHaveAttribute("href", "/sharh/mukhtar?book=riyad");
+    await page.getByRole("button", { name: "Search chapters and sections" }).click();
     const search = page.locator('input[aria-label="Search chapters and sections"]:visible');
     await search.fill("nonexistent");
     await expect(page.getByText("No matching chapters or sections.")).toBeVisible();
@@ -49,6 +51,9 @@ for (const width of [390,1440]) {
     await page.goBack();
     await expect(search).toHaveValue("S0.1");
     await expect(row).toBeVisible();
+    await search.press("Escape");
+    await expect(page.getByRole("button", { name: "Search chapters and sections" })).toBeFocused();
+    await expect(page).toHaveURL("/sharh/mukhtar");
     await page.goForward();
     await page.locator('a[href$="#toc-section-166738"]').first().click();
     await expect(row).toBeVisible();

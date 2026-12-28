@@ -27,6 +27,7 @@ for (const [path, article, title, width] of [
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(link).toBeVisible();
     await toggle.click();
+    await page.locator("main .ux-filter-trigger:visible").click();
     await search.fill(String(article));
     await expect(link).toBeVisible();
     await toggle.click();

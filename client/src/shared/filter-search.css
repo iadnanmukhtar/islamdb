@@ -1,0 +1,82 @@
+.ux-inline-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+  min-height: 44px;
+}
+.ux-filter-labels { flex: 1; min-width: 0; }
+.ux-filter-trigger {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: .45rem;
+  color: var(--ux-muted);
+  font-size: 1.2rem;
+}
+.ux-filter-trigger:is(:hover, :focus-visible) { background: var(--ux-inset); color: var(--ux-accent); }
+.ux-filter-trigger:disabled { opacity: .5; }
+.ux-filter-overlay {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  clip-path: inset(0 0 0 100%);
+  visibility: hidden;
+}
+.ux-inline-filter .ux-filter-overlay .ux-rail-search {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 0 0 .5rem;
+  gap: .5rem;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--ux-accent);
+  border-radius: 0;
+  outline: none;
+  font-size: max(1rem, 16px);
+}
+.ux-filter-overlay .bi-funnel { --body-icon-surface-ink: var(--ux-accent); color: var(--ux-accent); font-size: 1.125rem; }
+.ux-filter-overlay input { margin: 0; caret-color: var(--ux-accent); }
+.ux-inline-filter .ux-filter-overlay .ux-rail-search input + button {
+  display: grid;
+  place-items: center;
+  visibility: inherit;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  font-size: 1.25rem;
+}
+.ux-inline-filter.is-filtering > :is(.ux-filter-trigger, .ux-filter-labels) {
+  opacity: 0;
+  visibility: hidden;
+}
+.ux-inline-filter.is-filtering > .ux-filter-overlay {
+  visibility: visible;
+  clip-path: inset(0);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ux-filter-overlay { transition: clip-path 140ms ease-in, visibility 0s 140ms; }
+  .is-filtering > .ux-filter-overlay { transition: clip-path 175ms cubic-bezier(.2,.75,.25,1); }
+  .ux-filter-overlay :is(input, .bi-funnel) { opacity: 0; transition: opacity 60ms ease-in; }
+  .is-filtering > .ux-filter-overlay :is(input, .bi-funnel) { opacity: 1; transition: opacity 70ms ease-out 105ms; }
+  .ux-filter-labels { transition: opacity 110ms ease-out 40ms; }
+  .is-filtering > .ux-filter-labels { transition: opacity 90ms ease-out, visibility 0s 90ms; pointer-events: none; }
+}
+@media (min-width: 992px) {
+  .ux-inline-filter.mobile-only, .ux-inline-filter.mobile-only > .ux-filter-labels {
+    display: contents;
+    visibility: visible;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .ux-inline-filter.mobile-only > :is(.ux-filter-overlay, .ux-filter-trigger) { display: none; }
+}

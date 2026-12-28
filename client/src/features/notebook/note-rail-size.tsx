@@ -1,25 +1,41 @@
-import { createSignal, onMount } from "solid-js";
+import { createSignal, onCleanup, onMount } from "solid-js";
+import { browserStorage } from "../../shared/browser-storage";
+import type { Rail } from "./note-rail";
 
-export function NoteRailSize(p: { side: "recent" | "outline" }) {
+export function NoteRailSize(p: { side: Rail; mobile: boolean }) {
   let handle!: HTMLDivElement;
-  let start = 0,
-    width = 0;
+  let start = 0, width = 0;
   const [size, setSize] = createSignal(240);
+  const [maximum, setMaximum] = createSignal(420);
+  const minimum = p.mobile ? 200 : 140;
+  const storage = "notebook-rail-width-" + p.side + (p.mobile ? "-drawer" : "");
+  const direction = p.side === "recent" ? 1 : -1;
   function resize(value: number) {
-    const panel = handle.parentElement!;
-    const max = Math.min(420, panel.parentElement!.clientWidth * 0.3);
-    const next = Math.round(Math.max(140, Math.min(max, value)));
-    panel.style.setProperty("--notebook-rail-width", next + "px");
+    const next = Math.round(Math.min(maximum(), Math.max(minimum, value)));
+    handle.parentElement!.style.setProperty("--notebook-rail-width", next + "px");
     setSize(next);
   }
-  const storage = "notebook-rail-width-" + p.side;
+  function remember() {
+    try { browserStorage("localStorage")?.setItem(storage, String(size())); }
+    catch { /* Dragging still works when storage is restricted. */ }
+  }
   onMount(() => {
-    const saved = Number(localStorage.getItem(storage));
-    if (saved) resize(saved);
-    else
-      setSize(Math.round(handle.parentElement!.getBoundingClientRect().width));
+    const panel = handle.parentElement!;
+    const container = p.mobile ? document.documentElement : panel.parentElement!;
+    function measure() {
+      setMaximum(Math.floor(Math.min(420, container.clientWidth * (p.mobile ? .92 : .3))));
+      if (panel.offsetWidth) setSize(panel.offsetWidth);
+    }
+    measure();
+    try {
+      const saved = Number(browserStorage("localStorage")?.getItem(storage));
+      if (saved > 0) resize(saved);
+    } catch { /* Use the default width. */ }
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    observer.observe(panel);
+    onCleanup(() => observer.disconnect());
   });
-  const direction = p.side === "recent" ? 1 : -1;
   return (
     <div
       ref={handle}
@@ -27,14 +43,12 @@ export function NoteRailSize(p: { side: "recent" | "outline" }) {
       role="separator"
       tabindex="0"
       aria-orientation="vertical"
-      aria-label={
-        "Resize " + (p.side === "recent" ? "recent notes" : "heading outline")
-      }
-      aria-valuemin={140}
-      aria-valuemax={420}
+      aria-label={"Resize " + (p.side === "recent" ? "recent notes" : "heading outline")}
+      aria-valuemin={minimum}
+      aria-valuemax={maximum()}
       aria-valuenow={size()}
       onPointerDown={(e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || !e.isPrimary) return;
         start = e.clientX;
         width = handle.parentElement!.getBoundingClientRect().width;
         handle.setPointerCapture(e.pointerId);
@@ -43,20 +57,18 @@ export function NoteRailSize(p: { side: "recent" | "outline" }) {
         if (handle.hasPointerCapture(e.pointerId))
           resize(width + (e.clientX - start) * direction);
       }}
-      onLostPointerCapture={() => localStorage.setItem(storage, String(size()))}
+      onLostPointerCapture={remember}
       onKeyDown={(e) => {
-        const next = (
-          {
-            Home: 140,
-            End: 420,
-            ArrowLeft: size() - 20 * direction,
-            ArrowRight: size() + 20 * direction,
-          } as Record<string, number>
-        )[e.key];
+        const next = ({
+          Home: minimum,
+          End: maximum(),
+          ArrowLeft: size() - 20 * direction,
+          ArrowRight: size() + 20 * direction,
+        } as Record<string, number>)[e.key];
         if (next !== undefined) {
           e.preventDefault();
           resize(next);
-          localStorage.setItem(storage, String(size()));
+          remember();
         }
       }}
     />

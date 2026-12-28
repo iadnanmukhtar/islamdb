@@ -200,6 +200,14 @@ test("phone drawers keep the library and editor reachable without the site toolb
   await button(page, "All notes").click();
   await button(page, "Filters").click();
   await expect(page.locator("#notebook-mobile-tags")).toBeVisible();
+  const tags = page.locator("#notebook-mobile-tags");
+  await tags.getByRole("button", { name: "Filter by tag" }).click();
+  const field = tags.getByRole("searchbox", { name: "Filter by tag" });
+  await expect(field).toBeFocused();
+  await field.fill("missing");
+  await expect(page.getByText("No matching notes.")).toBeVisible();
+  await tags.getByRole("button", { name: "Clear tag filter" }).click();
+  await expect(field).toBeHidden();
   await button(page, "Filters").click();
   await button(page, "Open note: Mobile").click();
   await expect(editor(page)).toContainText("Phone draft");
@@ -842,5 +850,136 @@ for (const path of [app, "/quran" + app]) {
     await page.reload();
     await expect(editor(page)).toBeVisible();
     await expect(banner).toHaveCount(0);
+  });
+}
+
+for (const width of [390, 1200]) test("All notes shares the My Notebook tag cloud at " + width, async ({page}) => {
+  await page.setViewportSize({width, height:780});
+  await connectDrive(page);
+  const notes = [["Study","Arabic"],["Study"],["Reading"]].map((tags,i) => ({
+    source_key:"general:cloud"+i, title:"Note "+i, markdown:"Example", tags, version:1,
+  }));
+  await page.route("**/api/v1/notebook/cards", r => r.fulfill({json:{notes,keys:notes.map(n => n.source_key)}}));
+  await page.route("**/api/v1/user-settings", r => r.fulfill({json:{settings:{notebook:{reopenLast:false}}}}));
+  const cloud = page.locator(".notebook-tag-list:visible");
+  const styles = async () => {
+    if (width < 992) await button(page,"Filters").click();
+    await expect(cloud).toHaveCSS("display","flex");
+    await expect(cloud).toHaveCSS("flex-wrap","wrap");
+    await expect(cloud.getByTitle("2 notes")).toHaveAccessibleName(/Study.*2 notes/);
+    await expect(cloud.locator("small")).toHaveCount(0);
+    return cloud.locator("button").evaluateAll(items => items.map(el => {
+      const style = getComputedStyle(el);
+      return [parseFloat(style.fontSize),Number(style.fontWeight)];
+    }));
+  };
+  await page.goto("/notebook");
+  const site = await styles();
+  await page.goto(app);
+  await expect(page.getByRole("heading",{name:"All notes"})).toBeVisible();
+  const standalone = await styles();
+  expect(standalone).toEqual(site);
+  expect(new Set(standalone.map(([size]) => size)).size).toBe(2);
+  await cloud.getByTitle("2 notes").click();
+  await expect(page.locator(".notebook-tile")).toHaveCount(2);
+});
+
+for (const scenario of ["lost reply","competing edit","changed again"]) {
+  test("resolve Notebook versions after a " + scenario, async ({page}) => {
+    await connectDrive(page);
+    let remote = {source_key:"general:resolve", title:"Shared", markdown:"Original", version:1, revision:"one"};
+    const writes: string[] = [];
+    await page.route("**/api/v1/notebook/cards", r => r.fulfill({json:{keys:[remote.source_key],notes:[remote]}}));
+    await page.route("**/api/v1/study/notes**", r => {
+      if (r.request().method() !== "PUT") return r.fulfill({json:{note:remote}});
+      const draft = r.request().postDataJSON();
+      writes.push(draft.revision);
+      if (writes.length === 1) {
+        remote = {...remote,version:2,revision:"two",markdown:scenario === "lost reply" ? draft.markdown : "Other device"};
+        if (scenario === "lost reply") return r.abort("connectionreset");
+      }
+      if (draft.revision !== remote.revision)
+        return r.fulfill({status:409,json:{error:"Note changed elsewhere."}});
+      remote = {...remote,markdown:draft.markdown,version:remote.version+1,revision:"synced"};
+      return r.fulfill({json:{note:remote}});
+    });
+    await page.goto(app + "?note_source=general%3Aresolve");
+    await expect(editor(page)).toContainText("Original");
+    await editor(page).fill("First change");
+    const choice = button(page,"Keep this version");
+    if (scenario === "lost reply") {
+      await expect(page.locator(".notebook-sync-status")).toContainText("Retrying");
+      await editor(page).fill("Next change");
+      await expect.poll(() => remote.markdown).toBe("Next change");
+      expect(writes).toEqual(["one","one","two"]);
+    } else {
+      await expect(choice).toBeVisible();
+      expect((await choice.boundingBox())!.height).toBeLessThanOrEqual(36);
+      if (scenario === "changed again") {
+        remote = {...remote,version:3,revision:"three",markdown:"Newer edit"};
+        await choice.click();
+        await expect(page.locator(".notebook-save-status")).toContainText("changed again");
+        expect(writes).toEqual(["one"]);
+      }
+      await choice.click();
+      await expect.poll(() => remote.markdown).toBe("First change");
+      expect(writes).toEqual(["one",scenario === "changed again" ? "three" : "two"]);
+      await page.getByLabel("More notebook actions").click();
+      await button(page,"Version history").click();
+      await expect(page.locator(".notebook-history")).toContainText("Other device");
+    }
+    await expect(choice).toHaveCount(0);
+  });
+}
+
+for (const path of ["/notebook",app]) for (const width of [1200,390]) {
+  test("resize and search both Notebook panels at " + path + " " + width, async ({page}) => {
+    const phone = width < 768;
+    await page.setViewportSize({width,height:700});
+    await connectDrive(page);
+    const notes = Array.from({length:32},(_,i) => ({
+      source_key:"general:rail"+i, title:"Reading "+i, markdown:i ? "Text" : "# Outline\n\nBody", version:1,
+    }));
+    await page.route("**/api/v1/notebook/cards",r => r.fulfill({json:{keys:notes.map(n=>n.source_key),notes}}));
+    await page.route("**/api/v1/study/notes**",r => r.fulfill({json:{note:notes[0]}}));
+    await page.goto(path+"?note_source=general%3Arail0");
+    const note = page.getByRole("dialog",{name:"Personal note"});
+    for (const side of ["recent","outline"]) {
+      const label = side === "recent" ? "Recent notes" : "On this note";
+      if (phone) await button(page,label).click();
+      const rail = note.locator('[data-side="'+side+'"] .notebook-note-rail');
+      const grip = note.locator('[data-side="'+side+'"] [role=separator]');
+      await expect(grip).toBeVisible();
+      await grip.evaluate(el => Promise.all(el.parentElement!.getAnimations().map(a=>a.finished)));
+      const before = (await rail.boundingBox())!.width;
+      if (side === "recent") {
+        await expect(rail.getByRole("button",{name:"Reading 31",exact:true})).toBeVisible();
+        await rail.evaluate(el => el.scrollTop=el.scrollHeight);
+        await expect(grip).toBeInViewport({ratio:0.95});
+      }
+      const box = (await grip.boundingBox())!;
+      const x = box.x+box.width/2, y = box.y+box.height/2;
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+(side==="recent" ? 1 : -1)*(phone ? -50 : 50),y,{steps:5});
+      await page.mouse.up();
+      const target = before+(phone ? -50 : 50);
+      await expect.poll(async () => Math.round((await rail.boundingBox())!.width)).toBe(Math.round(target));
+      await grip.press(side==="recent" ? "ArrowRight" : "ArrowLeft");
+      await expect(grip).toHaveAttribute("aria-valuenow",String(Math.round(target)+20));
+      if (phone) await button(page,"Close "+label).click();
+      else {
+        await button(page,label).click();
+        await expect(grip).toHaveCount(0);
+        await button(page,label).click();
+        await expect(grip).toHaveAttribute("aria-valuenow",String(Math.round(target)+20));
+      }
+    }
+    if (phone) await button(page,"Recent notes").click();
+    const recent = note.locator('[data-side="recent"]');
+    await recent.getByRole("searchbox",{name:"Search notes"}).fill("Reading 31");
+    await expect(recent.locator(".notebook-rail-item")).toHaveCount(1);
+    await button(page,"All notes").click();
+    await expect(page.locator(".notebook-landing")).toBeVisible();
   });
 }

@@ -74,7 +74,6 @@ function Contents(p: {data: Row}) {
     <section class="col-lg">
       <BookContentsHeading book={book} title={book.name_en || book.shortName_en || book.alias} arabic={book.name || book.shortName}
         indicator={<BookSizeIndicator size={book.size} unit={translation ? "translation" : "tafsir"} />} />
-      <toc.MobileSearch/>
       <BookDetails book={book} expanded={details()} onExpandedChange={setDetails} start={toc.firstHref()}/>
       <toc.Contents/>
     </section>

@@ -3,7 +3,7 @@ import { PageMetadata } from "../../shared/page-metadata";
 import { readerHref } from "../../shared/reader-link";
 import { ReviewNotice } from "./review-notice";
 import { DialogHeading } from "../../shared/dialog-heading";
-import { FilterSearch } from "../../shared/filter-search";
+import { InlineFilter } from "../../shared/filter-search";
 import { MudhakkirLanding } from "./mudhakkir-landing";
 import "./mudhakkir.css";
 import "./practice.css";
@@ -617,21 +617,22 @@ export default function Memorizer() {
             )}
           </For>
         </div>
-        <FilterSearch
+        <InlineFilter
           label="Filter memorization progress"
-          placeholder="Filter by page, Juz, Surah, state, or Arabic text"
+          placeholder="Page, Juz, surah, state, Arabic"
           value={search()}
           onChange={setSearch}
-        />
-        <Show when={groups().length > 0}>
-          <p class="small text-muted my-2" role="status">
-            {bySurah().length} {bySurah().length === 1 ? "surah" : "surahs"}{" "}
-            with {groups().length} memorization{" "}
-            {groups().length === 1 ? "unit" : "units"}, covering{" "}
-            {visibleCount(groups())}{" "}
-            {visibleCount(groups()) === 1 ? "āyah" : "āyāt"}.
-          </p>
-        </Show>
+        >
+          <Show when={groups().length > 0} fallback={<span>Memorization progress</span>}>
+            <p class="small text-muted my-2" role="status">
+              {bySurah().length} {bySurah().length === 1 ? "surah" : "surahs"}{" "}
+              with {groups().length} memorization{" "}
+              {groups().length === 1 ? "unit" : "units"}, covering{" "}
+              {visibleCount(groups())}{" "}
+              {visibleCount(groups()) === 1 ? "āyah" : "āyāt"}.
+            </p>
+          </Show>
+        </InlineFilter>
         <Show
           when={groups().length}
           fallback={
