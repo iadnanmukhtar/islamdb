@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Notebook list formatting
+
+- The live Markdown editor on the site and in the app now aligns wrapped text under the first word of each bullet or numbered item. Nested lists use compact, consistent indents. Repeated Markdown numbers display in sequence, and selecting a line reveals its original marker for editing. Verified alignment against saved previews in Chrome and tested nested lists, indentation and copying the original Markdown.
+- Hashtags inside lists now stay clickable while editing on the site and in the app. Chrome tests compared live and saved links in nested, numbered, task and quoted lists and on continuation lines. They also checked that code, numeric labels and existing links stay untouched.
+
 ### Notebook hashtags and heading links
 
 - Green hashtag links filter the notebook. Blue heading links jump within the note, even when their label looks like a hashtag. Heading IDs and link labels stay out of inline tags and tag renames. Click in preview or use ⌘/Ctrl-click while editing. Markdown Help now shows both link types side by side, with a link from the Notebook guide. Verified with parser tests and Chrome checks for heading jumps, tag filtering, Arabic anchors and the guide at desktop and phone widths.

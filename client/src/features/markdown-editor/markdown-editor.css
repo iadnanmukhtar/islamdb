@@ -12,7 +12,15 @@
 .notebook-live-editor div.notebook-live-token { display:flow-root; padding-inline:6px 2px; }
 .notebook-live-link { color:var(--bs-link-color); text-decoration:underline; }
 
-.notebook-live-bullet { display:inline-block; min-width:1.1em; text-align:end; color:var(--note-ink); opacity:.65; }
+.notebook-live-editor .cm-line.notebook-list-line {
+  padding-inline-start:calc(var(--quote-depth, 0) * 1rem + 6px + var(--list-inset));
+  text-indent:calc(-1 * var(--list-inset));
+}
+.notebook-list-line :is(.notebook-live-bullet,.notebook-live-number,.notebook-live-task,.notebook-list-source) {
+  display:inline-block; box-sizing:border-box; width:var(--list-inset); text-indent:0;
+  text-align:end; white-space:pre; color:inherit; padding-inline-end:.32em;
+}
+.notebook-list-line .notebook-list-source { min-width:max-content; padding-inline-end:0; }
 .notebook-live-editor .cm-line .notebook-live-heading { display:inline; margin:0; }
 .notebook-live-overline { text-decoration:overline; }
 

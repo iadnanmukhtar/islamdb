@@ -86,9 +86,9 @@ class FormattedToken extends WidgetType {
         }), el));
       } else el.append(attachmentNode(token.type === "image", token.text, token.href));
       el.addEventListener("load", () => view.requestMeasure(), true);
-    } else if (token.type === "bullet") {
-      el.classList.add("notebook-live-bullet");
-      el.textContent = ["•", "◦", "▪"][(token.depth ?? 0) % 3];
+    } else if (token.type === "bullet" || token.type === "number") {
+      el.classList.add(token.type === "bullet" ? "notebook-live-bullet" : "notebook-live-number");
+      el.textContent = token.label ?? ["•", "◦", "▪"][(token.depth ?? 0) % 3];
     } else if (token.type === "def") {
       el.textContent = token.tag + " → " + token.href;
     } else if (token.type === "symbol") {
@@ -198,6 +198,7 @@ class TaskMarker extends WidgetType {
   }
   toDOM() {
     const span = document.createElement("span");
+    span.className = "notebook-live-task";
     span.textContent = this.checked ? "☑" : "☐";
     return span;
   }
@@ -243,6 +244,8 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
   // Marked removes one level of indentation when it tokenizes a list item.
   // Map its logical lines back to the original lines before decorating children.
   function visitList(list: Token, row: number, depth: number) {
+    let number = Number(list.start);
+    const digits = list.ordered ? String(number + list.items.length - 1).length : 1;
     for (const item of list.items as Token[]) {
       const line = doc.line(row);
       const prefix =
@@ -250,37 +253,22 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
           line.text,
         );
       if (!prefix) return;
-      const marker = line.from + prefix[1].length;
-      if (depth > 0) {
-        // Keep the authored whitespace. Numbers lack the bullet widget’s marker width.
-        const indent = depth + (list.ordered && prefix[4] === undefined ? 0.4 : 0);
-        const hanging = 1.9 + (depth - 1) * 0.5;
-        const inset = Decoration.line({
-          attributes: {
-            style: `margin-inline-start:${indent}em; padding-inline-start:calc(6px + ${hanging}em); text-indent:-${hanging}em`,
-          },
-        }).range(line.from);
-        pieces.push({ from: line.from, to: marker, decorations: [inset], active: [inset] });
-      }
-      if (prefix[4] !== undefined || !list.ordered) {
-        const task = prefix[4] !== undefined;
-        const end = task
-          ? line.from + prefix[0].trimEnd().length
-          : marker + prefix[2].length;
-        const widget = task
-          ? new TaskMarker(prefix[4] !== " ")
-          : new FormattedToken(
-              { type: "bullet", raw: prefix[2], depth },
-              prefix[2],
-              false,
-            );
-        pieces.push({
-          from: marker,
-          to: end,
-          revealOnLine: true,
-          decorations: [Decoration.replace({ widget }).range(marker, end)],
-        });
-      }
+      // Reserve a marker column at each level, including the outer list.
+      // Allow extra room when editing the raw checkbox syntax.
+      const end = line.from + prefix[0].length;
+      const inset = (extra = 0) => Decoration.line({
+        class: "notebook-list-line",
+        attributes: {style: `--list-inset:calc(${(depth + 1) * 1.6}em + ${Math.max(0, digits - 2) + extra}ch)`},
+      }).range(line.from);
+      const label = list.ordered ? `${number++}.` : undefined;
+      const widget = prefix[4] !== undefined
+        ? new TaskMarker(prefix[4] !== " ")
+        : new FormattedToken({type: label ? "number" : "bullet", raw: prefix[2], depth, label}, prefix[0], false);
+      pieces.push({
+        from: line.from, to: end, revealOnLine: true,
+        decorations: [inset(), Decoration.replace({widget}).range(line.from, end)],
+        active: [inset(prefix[4] !== undefined ? 3 : 0), Decoration.mark({class:"notebook-list-source"}).range(line.from, end)],
+      });
       const logicalLines = item.text.split("\n") as string[];
       const starts = [0];
       for (const logical of logicalLines)
@@ -298,18 +286,18 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
         cursor = offset + part.raw.length;
         if (part.type === "list") {
           visitList(part, row + lineIndex, depth + 1);
-        } else if (part.type !== "text") {
-          const physical = doc.line(row + lineIndex);
-          const pos =
-            physical.to -
-            logicalLines[lineIndex].length +
-            offset -
-            starts[lineIndex];
-          if (
-            pos >= physical.from &&
-            source.startsWith(part.raw.replace(/\n+$/, ""), pos)
-          )
-            visit(part, pos, block);
+          return;
+        }
+        // Marked strips indentation from continuation lines. Map text one
+        // line at a time so tags and symbols keep their physical offsets.
+        const fragments = part.type === "text" ? part.raw.split("\n") : [part.raw];
+        for (const [index, raw] of fragments.entries()) {
+          if (!raw || lineIndex + index >= logicalLines.length) continue;
+          const physical = doc.line(row + lineIndex + index);
+          const pos = physical.to - logicalLines[lineIndex + index].length +
+            (index ? 0 : offset - starts[lineIndex]);
+          if (pos >= physical.from && source.startsWith(raw.replace(/\n+$/, ""), pos))
+            visit(raw === part.raw ? part : {...part, raw}, pos, block);
         }
       }
       for (const child of item.tokens ?? []) {
@@ -349,7 +337,7 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
     const mapRange = (range: Range<Decoration>) => {
       const start = physical(range.from);
       // Line decorations must land before the outer quote prefix.
-      if (range.value.spec.class === "notebook-live-quote")
+      if (range.value.spec.class === "notebook-live-quote" || range.value.spec.class === "notebook-list-line")
         return range.value.range(doc.lineAt(start).from);
       return range.value.range(start, physical(range.to));
     };

@@ -111,6 +111,7 @@ test("an installed Windows app shows default app settings on request", async ({p
     window.matchMedia = query => match(query === "(display-mode: standalone)" ? "all" : query);
   });
   await page.goto("/notebook/app");
+  await expect(page.getByLabel("Live Markdown note")).toBeVisible();
   await page.getByLabel("More notebook actions").click();
   await action(page,"Open .md files").click();
   const guide = page.locator(".markdown-file-setup");

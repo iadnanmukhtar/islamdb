@@ -774,3 +774,51 @@ test("Markdown uses Midnight headings and bold emphasis in edit and preview", as
     await expect(surface.locator("strong").filter({hasText:"Performed hijrah"})).toHaveCSS("font-weight", "700");
   }
 });
+
+for (const path of ["/notebook", "/notebook/app"]) {
+  test("list markers and wrapped text align at each level on " + path, async ({page}) => {
+    await page.setViewportSize({width:390,height:930});
+    await page.goto(path + "?title=List%20alignment");
+    const editor = page.getByLabel("Live Markdown note");
+    const body = "Read the full passage and write a short summary in your own words.";
+    const source = ["- ", "  - ", "    - ", "", "1. ", "   1. ", "   1. ", "1. "]
+      .map(prefix => prefix && prefix + body).join("\n") + "\n\nEnd";
+    await editor.fill(source);
+    await editor.press("ControlOrMeta+End");
+    await expect(editor.locator(".notebook-live-number")).toHaveText(["1.","1.","2.","2."]);
+    await page.evaluate(() => document.fonts.ready);
+    const positions = await editor.locator(".notebook-list-line").evaluateAll(lines => lines.map(line => {
+      const range = document.createRange();
+      range.selectNodeContents(line.lastChild!);
+      return [...range.getClientRects()].filter(rect => rect.width).map(rect => rect.left);
+    }));
+    expect(positions).toHaveLength(7);
+    for (const row of positions) {
+      expect(row.length).toBeGreaterThan(1);
+      expect(Math.max(...row) - Math.min(...row)).toBeLessThan(1);
+    }
+    expect(positions[1][0]).toBeGreaterThan(positions[0][0] + 15);
+    expect(positions[2][0]).toBeGreaterThan(positions[1][0] + 15);
+    expect(positions[3][0]).toBeCloseTo(positions[0][0]);
+    expect(positions[4][0]).toBeCloseTo(positions[1][0]);
+    expect(await copySource(editor)).toBe(source);
+  });
+}
+
+for (const path of ["/notebook", "/notebook/app"]) {
+  test("hashtags inside lists agree with the saved preview on " + path, async ({page}) => {
+    await page.goto(path + "?title=List%20tags");
+    const editor = page.getByLabel("Live Markdown note");
+    const source = [
+      "- Read #reading", "  Continuing #study", "  - **Book** #book", "  - [x] Done #done", "",
+      "1. Review #review", "   1. Source #source", "", "> - Quote #quote", "",
+      "- Opinion #1, `#code` and [#label](/notebook)", "", "End",
+    ].join("\n");
+    await editor.fill(source);
+    await editor.press("ControlOrMeta+End");
+    const tags = ["#reading","#study","#book","#done","#review","#source","#quote"];
+    await expect(editor.locator("a[data-notebook-tag]")).toHaveText(tags);
+    await page.getByRole("button",{name:"Save note",exact:true}).click();
+    await expect(page.getByLabel("Note preview").locator("a[data-notebook-tag]")).toHaveText(tags);
+  });
+}
