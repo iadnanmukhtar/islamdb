@@ -3,6 +3,8 @@ import { readerArticleCase } from "./shared/article-prefix.server";
 import { communityFilterConcurrency, communityFiltersBusy } from "../../shared/community-filter-capacity";
 import unauthorizedPage from "../public/access-errors/401.html?raw";
 import forbiddenPage from "../public/access-errors/403.html?raw";
+import { ReaderLoader } from "./shared/reader-loader.server";
+import loaderStyles from "./shared/reader-loader.css?raw";
 import { canStartReader } from "./shared/reader-startup";
 import { apiOrigin } from "./shared/api-origin";
 import { communityAccessCookie, isFilteredCommunityWall } from "../../shared/community-access";
@@ -30,7 +32,17 @@ const render = createHandler(
           <head>
             <meta name="google-adsense-account" content={adSensePublisher} />
             <meta charset="utf-8" />
-            <script innerHTML={`if ((${canStartReader.toString()})()) document.documentElement.setAttribute("data-reader-starting", "");`} />
+            <style innerHTML={loaderStyles} />
+            <script innerHTML={`if ((${canStartReader.toString()})()) {
+              const root = document.documentElement;
+              root.setAttribute("data-reader-starting", "");
+              setTimeout(() => {
+                if (!root.hasAttribute("data-reader-starting")) return;
+                root.setAttribute("data-reader-starting", "slow");
+                // Leave server-rendered content accessible if the client bundle fails.
+                setTimeout(() => root.removeAttribute("data-reader-starting"), 8000);
+              }, 300);
+            }`} />
             {!notebookPath.test(new URL(getRequestEvent()!.request.url).pathname) && <script async crossorigin="anonymous"
               src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adSensePublisher}`} />}
             <meta
@@ -47,6 +59,7 @@ const render = createHandler(
             {p.assets}
           </head>
           <body>
+            <ReaderLoader path={new URL(getRequestEvent()!.request.url).pathname} />
             <div id="app">{p.children}</div>
             {/\/(?:quran|passage):/.test(new URL(getRequestEvent()!.request.url).pathname) &&
               <script innerHTML={`(${positionInitialStudyHero.toString()})(${alignStudyHero.toString()})`} />}

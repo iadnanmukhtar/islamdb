@@ -1,0 +1,30 @@
+#reader-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  background: #f7f9fc;
+  color: #182e58;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms, visibility 160ms;
+}
+#reader-loader[data-brand="quran"] { color: #296298; }
+#reader-loader img { border-radius: 15px; }
+#reader-loader svg { position: absolute; }
+html[data-reader-starting="slow"] #reader-loader {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transition-duration: 100ms;
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-bs-theme="light"]) #reader-loader { background: #151c29; color: #abcdec; }
+}
+[data-bs-theme="dark"] #reader-loader { background: #151c29; color: #abcdec; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reader-starting="slow"] #reader-loader svg { animation: reader-orbit 1.2s linear infinite; }
+}
+@keyframes reader-orbit { to { transform: rotate(360deg); } }

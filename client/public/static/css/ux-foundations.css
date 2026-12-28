@@ -671,7 +671,6 @@ body .footnotes a, body .footnote-item::marker, body .footnote-ref, body .footno
   pointer-events: none;
   color: var(--ux-accent, var(--bs-link-color));
 }
-html[data-reader-starting] .page-load-progress,
 .page-load-progress[data-routing],
 #app:has(.page-body [data-page-pending]) .page-load-progress {
   display: block;

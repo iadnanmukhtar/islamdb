@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Reader startup
+
+- When startup takes longer than 300 ms, a thin ring rotates around the HadithUnlocked or QuranUnlocked icon and fades away when the reader mounts. Later navigation keeps the existing progress bar. Reduced motion keeps the ring still. If scripts fail, the overlay clears after eight seconds. Verified in Chrome with delayed scripts on desktop and mobile, light and dark themes, reduced motion, a simulated fast mount and blocked scripts. The client TypeScript check passed.
+
 ### Notebook editor menus
 
 - Note menus now have a solid background, border and shadow so the writing beneath stays out of the way. In the Notebook app, open the three-dot menu in the header on narrow screens or the footer on wide screens to find Notebook settings below the divider. All notes keeps its settings gear. Verified with browser checks for menu contrast, placement and opening settings at phone and desktop widths.
