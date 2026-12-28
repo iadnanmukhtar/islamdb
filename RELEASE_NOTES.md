@@ -4,7 +4,7 @@
 
 ### Mobile Community homepages
 
-- At widths up to 700 px, the Hadith and Quran homepages show Community’s “What's on your mind?” composer and one recent public activity. The card favors activity on the corresponding reader, including revisions, likes and reflections, and links to the original source. If there’s no matching activity, the shelf follows the composer immediately. Guests can read replies and keep a draft through sign-in. Members can post, like and reply on supported discussions. The smaller bookshelf keeps its swipe, snap and arrow controls. Search opens from the shelf tabs and the support button stays clear of the carousel. Verified in Chrome with live public activity, simulated sign-in and writes, pagination, hidden and empty feed cases, source links, touch swipes and desktop and catalog checks. The client TypeScript check and reader build passed.
+- At widths up to 700 px, both homepages show Community’s “What's on your mind?” composer and the newest matching public item from up to three feed pages. Hadith shows Hadith and Sharh activity plus posts tagged or categorized as Hadith. Quran shows Quran and Tafsir activity plus posts tagged or categorized as Tafsir. The shelf moves up if nothing matches. Guests can read replies and keep a draft through sign-in. Members can post, like and reply on supported discussions. The smaller shelf retains swipe, snap and arrow controls, with search in the shelf tabs and the support button clear of the carousel. Verified in Chrome with live activity, tagged articles, simulated sign-in and writes, pagination, hidden and unrelated items, source links, touch swipes and desktop and catalog checks. The client TypeScript check and reader build passed.
 
 ### Notebook imports
 

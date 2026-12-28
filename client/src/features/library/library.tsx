@@ -409,7 +409,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       <section class="library-shelf-column" classList={{"col-lg": p.quran || p.catalog}}>
         <Show when={!p.catalog}>
           <div class="home-community-slot">
-            <Show when={showCommunity()}><Suspense><HomeCommunity quran={!!p.quran} /></Suspense></Show>
+            <Show when={showCommunity()}><Suspense><HomeCommunity quran={!!p.quran} shelves={data()?.shelves} /></Suspense></Show>
           </div>
         </Show>
         <Show when={p.catalog}><div class="d-lg-none">{catalogFilter()}</div></Show>

@@ -14,7 +14,7 @@ import { DiscussionComposer, DiscussionEntry, orderedReplies } from "../discussi
 import { ShareOptions } from "../hadith/share-options";
 import { conversationActions, homeConversation, plainReply, type Conversation } from "./home-conversation";
 
-export default function HomeCommunity(p: { quran: boolean }) {
+export default function HomeCommunity(p: { quran: boolean; shelves?: Row[] }) {
   const [composer, setComposer] = createSignal(false);
   const [resume, setResume] = createSignal(false);
   const [saved, setSaved] = createSignal<Row>();
@@ -22,8 +22,10 @@ export default function HomeCommunity(p: { quran: boolean }) {
   const [account] = createResource(() => signedInUser()?.uid, () => json("/community/me").catch(() => null));
   const author = () => signedInUser() && (account.state === "ready" && account()?.author || signedInUser());
   // Keep an open discussion and its draft attached to the same source during login.
-  const [topic, { refetch }] = createResource(() =>
-    homeConversation(p.quran).catch(() => null));
+  const [topic, { refetch }] = createResource(
+    () => p.quran || !!p.shelves,
+    () => homeConversation(p.quran, p.shelves || []).catch(() => null),
+  );
   function signIn(value: Row) {
     draft = value;
     setComposer(false);

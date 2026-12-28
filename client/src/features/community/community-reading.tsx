@@ -22,7 +22,7 @@ import { printReading } from "../reader/print-reading";
 import { Contributors } from "./community-wall";
 import { Avatar, FollowButton, mediaUrl, WallDialog } from "./wall-controls";
 import { CommunityImage } from "./wall-media";
-import { normalizeWallTag } from "./wall-entry";
+import { wallTags } from "./wall-tags";
 import { WallDiscussion } from "./wall-discussion";
 import { WallReactionsProvider, WallReactionButtons } from "./wall-reactions";
 
@@ -100,14 +100,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
   let body!: HTMLDivElement,
     discussion!: HTMLDetailsElement,
     contents: HTMLElement | undefined;
-  const tags = [
-    ...new Set(
-      String(r.tags || "")
-        .split(",")
-        .map(normalizeWallTag)
-        .filter(Boolean),
-    ),
-  ];
+  const tags = wallTags(r.tags);
 
   const [guestReflection, setGuestReflection] = createSignal(false);
   function openDiscussion() {

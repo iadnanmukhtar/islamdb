@@ -14,10 +14,7 @@ import { printReading } from "../reader/print-reading";
 import { Avatar, FollowButton } from "./wall-controls";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
 import { ShareOptions } from "../hadith/share-options";
-
-export function normalizeWallTag(value: string) {
-  return value.trim().replace(/^#+/, "").trim().toLowerCase();
-}
+import { wallTags } from "./wall-tags";
 
 export function microType(item: Row) {
   return ["title", "revision"].includes(item.microinteraction)
@@ -279,7 +276,7 @@ export function WallEntry(p: {
         </Show>
         <div class="community-tags">
           <For
-            each={[...new Set<string>(String(r.tags || "").split(",").map(normalizeWallTag).filter(Boolean))].slice(0, 5)}
+            each={wallTags(r.tags).slice(0, 5)}
           >
             {tag => <Show when={p.signed} fallback={<span class="ux-pill">{tag}</span>}>
               <a class="ux-pill" href={p.tagHref(tag)}>{tag}</a>

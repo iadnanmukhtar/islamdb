@@ -22,7 +22,8 @@ import { SignInButton } from "../account/sign-in-button";
 import { Avatar, CommunityComposeLink, FollowButton, WallDialog } from "./wall-controls";
 import { MemberSummary, WallProfile } from "./wall-profile";
 import { WallComposer } from "./wall-composer";
-import { WallEntry, microType, normalizeWallTag } from "./wall-entry";
+import { WallEntry, microType } from "./wall-entry";
+import { normalizeWallTag } from "./wall-tags";
 
 export const categories = [
   "Tafsir",

@@ -1,5 +1,6 @@
 import { isQuranPath, siteBrand } from "../../shared/site-brand";
 import { json, type Row } from "../../shared/data";
+import { normalizeWallTag, wallTags } from "../community/wall-tags";
 import { writePublishedContent } from "../admin/published-content-write";
 
 export function plainReply(row: Row) {
@@ -18,13 +19,25 @@ export type Conversation = {
   source?: { path: string; label: string };
 };
 
-function linkedSource(row: Row) {
+type HomeScope = { topic: "hadith" | "tafsir"; hadithBooks: Set<string> };
+
+function matchesReader(path: string, scope: HomeScope) {
+  if (scope.topic === "tafsir") {
+    return isQuranPath(path) || path.startsWith("/tafsir/") || /^\/\d+#quran-passage-comments-\d+$/.test(path);
+  }
+  if (path.startsWith("/sharh/")) return true;
+  // The Hadith shelves also include Sirah and History. Only match report books.
+  const alias = path.match(/^\/([\w-]+)(?::[\w.-]+|\/\d[\d./]*)(?:[?#]|$)/)?.[1];
+  return !!alias && scope.hadithBooks.has(alias);
+}
+
+function linkedSource(row: Row, scope: HomeScope) {
   const template = document.createElement("template");
   template.innerHTML = row.feedHtml || row.html || "";
   for (const link of template.content.querySelectorAll("a[href]")) {
     const url = URL.parse(link.getAttribute("href")!, location.origin);
     if (!url || ![location.hostname, siteBrand("/").domain, siteBrand("/quran").domain].includes(url.hostname)) continue;
-    if (/^\/(?:quran(?:\/translations\/quran)?:\d+:\d+|[a-z][\w-]*:\d+[a-z]?)$/i.test(url.pathname)) return url.pathname;
+    if (matchesReader(url.pathname, scope) && url.pathname.includes(":")) return url.pathname;
   }
 }
 
@@ -37,53 +50,62 @@ async function sourceLabel(path: string, reference?: string) {
   return (data?.book?.shortName_en || data?.book?.name_en || report[1]) + " " + report[2];
 }
 
-function activity(row: Row, quran: boolean) {
+function activity(row: Row, scope: HomeScope) {
   if (!row.author?.name || !row.url || row.hiddenFromOthers || row.deleted ||
       (row.status && row.status !== "published")) return;
-  const like = row.kind === "like";
-  const note = row.activity === "post" && row.kind === "note" && row.status === "published";
-  const comment = row.kind === "comment";
-  if (!like && !note && !comment) return;
-  const edit = note && (row.microinteraction === "revision" || row.microinteraction === "title");
-  if (edit && (!row.hadithUrl || !row.hadithTitle)) return;
-  const direct = row.hadithUrl || (!row.url.startsWith("/community/") && row.url.split("#")[0]);
-  const path = direct || linkedSource(row);
-  if (path && isQuranPath(path) !== quran) return;
-  const action = edit ? (row.microinteraction === "revision" ? "revised a hadith" : "titled a hadith")
-    : like ? likeAction(row)
-    : comment ? (row.activity === "hadiths_comments" ? "shared a reflection" : "commented")
-    : "shared a post";
-  const text = edit ? row.hadithTitle
-    : like ? row.title?.replace(/^Liked\s+/i, "") || row.excerpt
-    : note && row.title && !row.excerpt?.startsWith(row.title)
-      ? [row.title, row.excerpt].filter(Boolean).join(" ") : row.excerpt || row.title;
-  if (text) return { post: row, action, text, path, direct, compact: edit || like };
+  const post = row.activity === "post" && row.status === "published";
+  const edit = post && (row.microinteraction === "revision" || row.microinteraction === "title");
+  if (post && !edit) {
+    if (row.kind !== "note" && row.kind !== "article") return;
+    if (normalizeWallTag(row.category || "") !== scope.topic && !wallTags(row.tags).includes(scope.topic)) return;
+    const text = row.title && !row.excerpt?.startsWith(row.title)
+      ? [row.title, row.excerpt].filter(Boolean).join(" — ") : row.excerpt || row.title;
+    if (!text) return;
+    const action = row.kind === "article" ? "shared an article" : "shared a post";
+    return { action, text, path: linkedSource(row, scope), compact: false };
+  }
+
+  // A reaction or reflection belongs to its actual source, even if its text
+  // links to another reader. Generic Community and Blog activity has no scope.
+  const url = edit ? row.hadithUrl : row.url;
+  if (!url || !matchesReader(url, scope)) return;
+  const path = url.split("#")[0];
+  if (edit && row.hadithTitle) {
+    const action = row.microinteraction === "revision" ? "revised a hadith" : "titled a hadith";
+    return { action, text: row.hadithTitle, path, compact: true };
+  }
+  if (row.kind === "like") {
+    const text = row.title?.replace(/^Liked\s+/i, "") || row.excerpt;
+    if (text) return { action: likeAction(row, scope), text, path, compact: true };
+  }
+  if (row.kind === "comment" && row.excerpt) {
+    const action = row.activity === "hadiths_comments" ? "shared a reflection" : "commented";
+    return { action, text: row.excerpt, path, compact: false };
+  }
 }
 
-function likeAction(row: Row) {
-  if (row.activity !== "hadith_like") return row.likeSource === "post" ? "liked a post" : "liked a comment";
-  if (row.url.startsWith("/quran/tafsir/")) return "liked a tafsir";
-  if (isQuranPath(row.url)) return "liked a Quran passage";
-  return /^\/[\w-]+:/.test(row.url) ? "liked a hadith" : "liked a reading";
+function likeAction(row: Row, scope: HomeScope) {
+  if (row.activity !== "hadith_like") return "liked a comment";
+  if (/^\/(?:quran\/)?tafsir\//.test(row.url)) return "liked a tafsir";
+  if (row.url.startsWith("/sharh/")) return "liked a sharḥ";
+  return scope.topic === "tafsir" ? "liked a Quran passage" : "liked a hadith";
 }
 
 // The public wall is newest first. A run of revisions can fill a whole page.
 // Bound the extra work and use only the wall's public pagination parameters.
-export async function homeConversation(quran: boolean): Promise<Conversation | undefined> {
+export async function homeConversation(quran: boolean, shelves: Row[]): Promise<Conversation | undefined> {
+  const scope: HomeScope = {
+    topic: quran ? "tafsir" : "hadith",
+    hadithBooks: new Set(shelves.flatMap(shelf => shelf.books || [])
+      .filter(book => book.type === "hadith").map(book => book.alias)),
+  };
   let feedPath = "/community/feed";
   for (let page = 0; page < 3; page++) {
     const feed = await json(feedPath);
-    // Prefer activity on the reader itself over a general Community update.
-    // Within each group retain the public wall's chronological order.
-    let selected;
     for (const post of feed.items) {
-      const item = activity(post, quran);
-      if (!item) continue;
-      if (!selected || item.direct || (!selected.path && item.path)) selected = item;
-      if (item.direct) break;
-    }
-    if (selected) {
-      const { post, path, action, compact } = selected;
+      const selected = activity(post, scope);
+      if (!selected) continue;
+      const { path, action, compact } = selected;
       const label = path ? await sourceLabel(path, post.hadithRef || post.sourceRef) : "";
       const suffix = " — " + label;
       const text = label && selected.text.endsWith(suffix)

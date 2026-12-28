@@ -5,7 +5,7 @@ test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true
 
 const user = { uid: "reader", name: "Test Reader", handle: "reader", photo: "/static/img/logo2.svg" };
 const post = {
-  id: 29, kind: "note", status: "published", activity: "post", likeSource: "post",
+  id: 29, kind: "note", status: "published", activity: "post", likeSource: "post", tags: "hadith",
   author: { handle: "writer", name: "Writer" }, url: "/community/p/29", commentCount: 1,
   excerpt: "I’ve been making time to read after Fajr.",
   feedHtml: '<a href="/bukhari:6465">Bukhari</a>', activityAt: new Date().toISOString(),
@@ -145,6 +145,51 @@ test("a public Quran reflection opens the original comments and links to its aya
   await expect(card.locator(".home-excerpt")).toHaveAttribute("href",reflection.url);
   await expect(card.locator(".home-source")).toContainText("Quran 31:19");
   await expect(card.locator(".home-source")).toHaveAttribute("href","/quran/translations/quran:31:19");
+});
+
+for (const signed of [false, true]) {
+  test(`each homepage shows its newest matching post for ${signed ? "members" : "guests"}`, async ({page}) => {
+    await session(page, signed);
+    const article = { ...post, kind:"article", tags:"", feedHtml:"", excerpt:"An excerpt." };
+    const hadith = { ...article, id:41, url:"/community/p/41", title:"Good character",
+      category:"Spirituality", tags:"adab, #HaDiTh , character" };
+    const tafsir = { ...article, id:42, url:"/community/p/42", title:"A lesson from Luqman",
+      category:signed ? "Tafsir" : "", tags:signed ? "" : "study, #TAFSIR" };
+    const requests: string[] = [];
+    await page.route("**/api/v1/community/feed*", route => {
+      requests.push(new URL(route.request().url()).search);
+      return route.fulfill({json:{items:[
+        {...article, title:"Unrelated", tags:"hadith-history, tafsir-tools, quran", category:"History"},
+        {...post, tags:"", excerpt:"Untagged post with a link"},
+        {...hadith, title:"Private", status:"private"}, {...tafsir, title:"Hidden", hiddenFromOthers:true},
+        hadith, tafsir, post,
+        {id:43, kind:"like", activity:"hadith_like", author:user, title:"Older", url:"/quran:2:152"},
+      ]}});
+    });
+    await page.route("**/api/v1/community/discussion/**",route => route.fulfill({json:{items:[]}}));
+    for (const [path, expected] of [["/",hadith], ["/quran",tafsir]] as const) {
+      await page.goto(path);
+      const link = page.locator(".home-thread .home-excerpt");
+      await expect(link).toHaveText(expected.title + " — " + expected.excerpt);
+      await expect(link).toHaveAttribute("href",expected.url);
+    }
+    expect(requests).toEqual(["",""]);
+  });
+}
+
+test("Sharh and Quran activity stay on their own readers even with unrelated activity above them", async ({page}) => {
+  await session(page);
+  const like = { id:46, kind:"like", activity:"hadith_like", author:user, title:"A reading" };
+  const sharh = "/sharh/adab-salahi/adab:660";
+  const ayah = "/quran:31:19";
+  await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[
+    {...like, url:"/history:42"}, {...like, url:"/blog/news"}, {...like, url:"/community/p/43"},
+    {...like, url:sharh}, {...like, id:47, url:ayah},
+  ]}}));
+  for (const [path, url] of [["/",sharh], ["/quran",ayah]]) {
+    await page.goto(path);
+    await expect(page.locator(".home-thread .home-source")).toHaveAttribute("href",url);
+  }
 });
 
 test("an empty feed leaves just the composer above the shelf", async ({page}) => {
