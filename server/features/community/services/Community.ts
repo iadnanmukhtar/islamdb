@@ -13,7 +13,7 @@ type Row = Omit<RowDataPacket,"constructor">;
 interface AuthorRow extends RowDataPacket {uid:string;handle:string;profile_visibility?:string}
 interface FeedOptions {scope?:string; kind?:string; author?:string; offset?:string|number; cursor?:string;category?:string;tag?:string|string[]}
 interface PostInput {kind?:string; title?:string; markdown?:string; subtitle?:string; category?:string; tags?:string; action?:string; notifyEmail?:boolean; version?:number; convertToArticle?:boolean;convertToNote?:boolean;relatedArticleUrl?:string;coverUrl?:string;parentId?:ActivityId|null;commentId?:ActivityId; reason?:string; bio?:string; name?:string;handle?:string;visibility?:string;photo?:string}
-interface FeedItem extends VoteTarget {id:ActivityId;activity:string;kind:string;title:string;url:string; html?:string; excerpt?:string;activityAt:string|number|Date; author:{handle:string;name?:string}; status?:string;publishedAt?:string;publicUpdatedAt?:string}
+interface FeedItem extends VoteTarget {parentCategory?:string;parentTags?:string;id:ActivityId;activity:string;kind:string;title:string;url:string; html?:string; excerpt?:string;activityAt:string|number|Date; author:{handle:string;name?:string}; status?:string;publishedAt?:string;publicUpdatedAt?:string}
 
 import * as cheerioModule from "cheerio";
 import fs from "fs";
@@ -401,7 +401,7 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
     const cparams:FeedParameters = [];
     cwhere += scopeWhere(scope,user,author,'c.author_uid',cparams);
     if (selection) { cwhere += ' AND c.id IN (?)'; cparams.push(selection.comment); }
-    comments = await sql(`SELECT c.id, c.markdown, c.created_at, p.id AS post_id, p.public_title AS post_title, p.public_markdown AS post_markdown,
+    comments = await sql(`SELECT c.id, c.markdown, c.created_at, p.id AS post_id, p.public_title AS post_title, p.public_category, p.public_tags,
       a.handle, a.name, a.custom_name, pa.handle AS post_handle FROM community_comments c
       JOIN community_posts p ON p.id=c.post_id JOIN community_authors a ON a.uid=c.author_uid
       JOIN community_authors pa ON pa.uid=p.author_uid WHERE ${cwhere}
@@ -413,6 +413,7 @@ async function feed(options:FeedOptions = {}, user:Member|null|undefined = null)
     return { ...summary, status: row.status, canEdit: !!user && row.author_uid === user.uid && !row.is_hadith_activity, mediaHtml: (summary.coverUrl ? content('![Article cover]('+encodeURI(summary.coverUrl)+')').html : '') + communityMedia.extract(html), activity: 'post', commentCount: row.comment_count, activityAt: row.status === 'published' ? row.published_at || row.updated_at : row.updated_at };
   });
   for (const c of comments) items.push({ id: c.id, activity: 'comment', kind: 'comment', author: { handle: c.handle, name: communityName(c.name, c.custom_name) },
+    parentCategory: c.public_category, parentTags: c.public_tags,
     title: String(c.post_title || '').trim(), excerpt: content(c.markdown).excerpt, html: content(c.markdown).html, activityAt: c.created_at,
     url: `/community/@${c.post_handle}/${c.post_id}#comment-${c.id}` });
   if (kind === 'all' || kind === 'comment') items.push(...await communityReflections.feed(sql, { scope, user, author, limit, selection }));

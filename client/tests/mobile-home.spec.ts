@@ -159,10 +159,10 @@ for (const signed of [false, true]) {
     await page.route("**/api/v1/community/feed*", route => {
       requests.push(new URL(route.request().url()).search);
       return route.fulfill({json:{items:[
-        {...article, title:"Unrelated", tags:"hadith-history, tafsir-tools, quran", category:"History"},
-        {...post, tags:"", excerpt:"Untagged post with a link"},
+        {...article, title:"Unrelated", tags:"hadith-history, tafsir-tools", category:"Sciences"},
+        {...post, tags:"", feedHtml:"", excerpt:"General post"},
         {...hadith, title:"Private", status:"private"}, {...tafsir, title:"Hidden", hiddenFromOthers:true},
-        hadith, tafsir, post,
+        hadith, tafsir,
         {id:43, kind:"like", activity:"hadith_like", author:user, title:"Older", url:"/quran:2:152"},
       ]}});
     });
@@ -183,7 +183,7 @@ test("Sharh and Quran activity stay on their own readers even with unrelated act
   const sharh = "/sharh/adab-salahi/adab:660";
   const ayah = "/quran:31:19";
   await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[
-    {...like, url:"/history:42"}, {...like, url:"/blog/news"}, {...like, url:"/community/p/43"},
+    {...like, url:"/items/42"}, {...like, url:"/blog/news"}, {...like, url:"/community/p/43"},
     {...like, url:sharh}, {...like, id:47, url:ayah},
   ]}}));
   for (const [path, url] of [["/",sharh], ["/quran",ayah]]) {
@@ -217,4 +217,43 @@ test("desktop and catalog visits leave the community feed unloaded", async ({pag
     await expect(page.getByLabel("Toggle book search")).toBeHidden();
   }
   expect(requests).toBe(0);
+});
+
+test("reader-specific Sciences, active discussions and author rotation across visits", async ({page}) => {
+  await session(page);
+  const article = { ...post, kind:"article", category:"Sciences", feedHtml:"", tags:"" };
+  const shared = { ...article, category:"Aqidah", excerpt:"Shared" };
+  const science = [
+    {...article, tags:"qiraat", excerpt:"Quran readings"},
+    {...article, tags:"hadith sciences", excerpt:"Narrator research"},
+  ];
+  let items: object[] = [shared, ...science];
+  await page.route("**/api/v1/community/feed*",route=>route.fulfill({json:{items}}));
+  await page.route("**/api/v1/community/discussion/**",route=>route.fulfill({json:{items:[]}}));
+  async function check(path: string, expected: string) {
+    await page.goto(path);
+    await expect(page.locator(".home-thread")).toContainText(expected);
+  }
+  await check("/", "Narrator research");
+  await check("/quran", "Quran readings");
+  const comment = {...article, kind:"comment",activity:"comment", parentCategory:"Fiqh", excerpt:"An active thread"};
+  items = [...science, comment, shared];
+  await check("/", "An active thread");
+  items = [shared];
+  await check("/quran", "Shared");
+  items = [comment, {...post,excerpt:"One"}, {...post,author:user,excerpt:"Two"}];
+  await check("/", "Two");
+  await check("/", "One");
+});
+
+test("History belongs on Hadith and repeated revisions give way to other activity", async ({page}) => {
+  await session(page);
+  const edit = {...post,microinteraction:"revision",hadithUrl:"/bukhari:1",hadithTitle:"Revision"};
+  const history = {kind:"like",activity:"hadith_like",author:user,url:"/history:42",title:"History reading"};
+  await page.route("**/api/v1/community/feed*",route=>route.fulfill({json:{items:[edit,history]}}));
+  await page.route("**/api/v1/community/discussion/**",route=>route.fulfill({json:{items:[]}}));
+  await page.goto("/");
+  await expect(page.locator(".home-thread")).toContainText("Revision");
+  await page.reload();
+  await expect(page.locator(".home-thread")).toContainText("History reading");
 });
