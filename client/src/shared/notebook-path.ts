@@ -1,3 +1,5 @@
+import { isQuranPath } from "./site-brand";
+
 export const notebookPath = /^\/(?:quran\/)?notebook(?:\/app)?\/?$/;
 
 export function isNotebookApp(path: string) {
@@ -5,5 +7,9 @@ export function isNotebookApp(path: string) {
 }
 
 export function notebookBase(path: string) {
-  return path.startsWith("/quran/") ? "/quran/notebook" : "/notebook";
+  return isQuranPath(path) ? "/quran/notebook" : "/notebook";
+}
+
+export function notebookAppHref(path: string) {
+  return notebookBase(path) + "/app";
 }

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Apps menu pins
+
+- Pin as many available apps as you like. The fourth pin switches the Pinned section to two columns of short rows. Removing pins down to three restores the original cards. Search stays active when you choose **Edit pins**, and pinning every app no longer shows an empty search message. Open menus follow changes from other tabs on the same reader and keep guest and account lists separate. When browser storage is blocked or full, edits last until the page reloads. Verified in Chrome by pinning and unpinning all 18 guest and 20 member apps, checking order after reloads, switching accounts and tabs, and testing search, keyboard controls, navigation and storage failures. Inspected layouts from 320px to desktop.
+
+### Notebook shortcut
+
+- Select **Notebook** beside **Community** on desktop to open the current reader’s standalone Notebook in a new tab. The shortcut stays hidden on mobile, and the site name fits beside the controls on narrow phones. Verified both readers in Chrome on desktop and phone. The reader build, type checks and 15 focused browser tests covering the header and Apps menu passed.
+
 ### Notebook toolbar
 
 - Removed **Open .md files** from the All notes toolbar. You can still open Markdown files from **Notebook settings → Files & sync** or **More notebook actions** in the editor. Checked the toolbar in Chrome at 390px and 1200px. The reader build, type check and all 10 file and settings tests passed.

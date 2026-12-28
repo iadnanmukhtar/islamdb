@@ -1,4 +1,5 @@
 import { readerHref } from "../shared/reader-link";
+import { notebookAppHref } from "../shared/notebook-path";
 import shell from "../../../shared/cache-policy/reader-shell.json";
 import { browserStorage } from "../shared/browser-storage";
 import { QuranNavigationTrigger } from "../features/quran/quran-navigation-trigger";
@@ -219,6 +220,10 @@ export function Shell() {
                 </a>
               )}
             </For>
+            <a class="site-notebook-launch" href={notebookAppHref(loc.pathname)}
+              target="_blank" rel="noopener" title="Open Notebook in a new tab">
+              <Icon name="sticky" /> Notebook
+            </a>
           </nav>
           <sunnah.Trigger />
           <button

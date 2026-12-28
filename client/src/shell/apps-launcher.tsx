@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type shell from "../../../shared/cache-policy/reader-shell.json";
-import { promptGoogleSignIn } from "../features/account/google-sign-in";
-import { browserStorage } from "../shared/browser-storage";
+import { onSessionReady, promptGoogleSignIn } from "../features/account/google-sign-in";
+import { browserStorage, sessionKey } from "../shared/browser-storage";
 import { auth } from "../shared/data";
 
 const aliases: Record<string, string> = {
@@ -24,40 +24,72 @@ export function AppsLauncher(props: {
   const [editing, setEditing] = createSignal(false);
   const [query, setQuery] = createSignal("");
   const filter = () => query().trim().toLowerCase();
+  const currentOwner = () => auth()?.uid || "";
   const key = () => "islamdb-apps:" + (owner() || "guest");
+  const temporaryPins = new Map<string, string[]>();
   const groups = createMemo(() => props.groups.map(({group, items}) => ({
     group, items: items.filter(([label]) => owner() || !["Profile", "My Notebook"].includes(label)),
   })));
-  const apps = createMemo(() => groups().flatMap(g => g.items));
-  const pinned = createMemo(() => pins().flatMap(url => apps().filter(item => item[1] === url)));
+  const apps = createMemo(() => new Map(groups().flatMap(g => g.items).map(item => [item[1], item])));
+  const pinned = createMemo(() => pins().map(url => apps().get(url)).filter(item => item !== undefined));
   const results = createMemo(() => groups().map(({group, items}) => ({
     group, items: items.filter(([label, url]) =>
       (editing() || filter() || !pins().includes(url)) &&
       [group, label, aliases[label]].join(" ").toLowerCase().includes(filter())),
   })).filter(g => g.items.length));
 
-  onMount(() => {
-    function open() {
-      setOwner(auth()?.uid || "");
-      setEditing(false);
-      setQuery("");
-      drawer.querySelector(".offcanvas-body")!.scrollTop = 0;
-      let urls = ["/quran/page", owner() ? "/notebook" : "/bookmarks", "/quran/review"];
+  function readPins() {
+    let urls = temporaryPins.get(key());
+    if (!urls) {
       try {
         const saved = JSON.parse(browserStorage("localStorage")?.getItem(key()) || "null");
         if (Array.isArray(saved)) urls = saved;
       } catch { /* Use defaults when storage is unavailable. */ }
-      setPins([...new Set(urls)].filter(url => apps().some(item => item[1] === url)).slice(0, 6));
     }
-    drawer.addEventListener("show.bs.offcanvas", open);
-    onCleanup(() => drawer.removeEventListener("show.bs.offcanvas", open));
+    urls ??= ["/quran/page", owner() ? "/notebook" : "/bookmarks", "/quran/review"];
+    return [...new Set(urls)].filter(url => apps().has(url));
+  }
+  function reset() {
+    setOwner(currentOwner());
+    setEditing(false);
+    setQuery("");
+    drawer.querySelector(".offcanvas-body")!.scrollTop = 0;
+    setPins(readPins());
+  }
+  onSessionReady(() => {
+    if (drawer.classList.contains("show") && currentOwner() !== owner()) reset();
+  });
+  onMount(() => {
+    function sync(event: StorageEvent) {
+      if (event.key !== null && event.key !== sessionKey && event.key !== key()) return;
+      if (event.key === null) temporaryPins.clear();
+      else if (event.key === key()) temporaryPins.delete(key());
+      if (currentOwner() !== owner()) reset();
+      else setPins(readPins());
+    }
+    drawer.addEventListener("show.bs.offcanvas", reset);
+    window.addEventListener("storage", sync);
+    onCleanup(() => {
+      drawer.removeEventListener("show.bs.offcanvas", reset);
+      window.removeEventListener("storage", sync);
+    });
   });
   function toggle(url: string) {
-    const next = pins().includes(url) ? pins().filter(pin => pin !== url) : [...pins(), url];
-    if (next.length > 6) return;
+    if (currentOwner() !== owner()) return reset();
+    // Apply the visible button's intent to the latest list, even before a storage event arrives.
+    const latest = readPins();
+    const removing = pins().includes(url);
+    if (latest.includes(url) !== removing) return setPins(latest);
+    const next = removing ? latest.filter(pin => pin !== url) : [...latest, url];
     setPins(next);
-    try { browserStorage("localStorage")?.setItem(key(), JSON.stringify(next)); }
-    catch { /* Pins remain usable while the drawer is open. */ }
+    temporaryPins.set(key(), next);
+    try {
+      const storage = browserStorage("localStorage");
+      if (storage) {
+        storage.setItem(key(), JSON.stringify(next));
+        temporaryPins.delete(key());
+      }
+    } catch { /* Keep the in-memory list for this page. */ }
   }
   function grid(items: string[][]) {
     return <ul class="ux-menu-list">
@@ -77,8 +109,7 @@ export function AppsLauncher(props: {
               {content()}
             </a>
           }>
-            <button type="button" class="dropdown-item" aria-pressed={selected()}
-              disabled={!selected() && pins().length >= 6} onClick={() => toggle(url)}>
+            <button type="button" class="dropdown-item" aria-pressed={selected()} onClick={() => toggle(url)}>
               {content()}
               <Show when={selected()}><small>{pins().indexOf(url) + 1}</small></Show>
             </button>
@@ -96,15 +127,15 @@ export function AppsLauncher(props: {
       <div class="apps-tools">
         <input type="search" class="form-control" placeholder="Find a tool…" aria-label="Find a tool"
           value={query()} onInput={e => setQuery(e.currentTarget.value)} />
-        <button type="button" class="btn ux-pill" onClick={() => { setEditing(!editing()); setQuery(""); }}>
+        <button type="button" class="btn ux-pill" onClick={() => { if (editing()) setQuery(""); setEditing(!editing()); }}>
           {editing() ? "Done" : "Edit pins"}
         </button>
       </div>
-      <Show when={editing()}><p class="mt-2 mb-0">Select up to six apps in order. Tap again to unpin.</p></Show>
+      <Show when={editing()}><p class="mt-2 mb-0">Select apps in the order you want them pinned. Tap again to unpin.</p></Show>
       <Show when={!editing() && !filter() && pinned().length}>
-        <section class="apps-pinned"><h2>Pinned</h2>{grid(pinned())}</section>
+        <section class="apps-pinned" classList={{compact: pinned().length > 3}}><h2>Pinned</h2>{grid(pinned())}</section>
       </Show>
-      <For each={results()} fallback={<p class="mt-3" role="status">No matching tools.</p>}>
+      <For each={results()} fallback={<Show when={filter()}><p class="mt-3" role="status">No matching tools.</p></Show>}>
         {group => <section class="ux-menu-group"><h2>{group.group}</h2>{grid(group.items)}</section>}
       </For>
       <Show when={!owner() && !filter() && !editing()}>

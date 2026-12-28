@@ -3,7 +3,7 @@ import { useLocation } from "@solidjs/router";
 import { browserStorage } from "../../shared/browser-storage";
 import { HelpLink } from "../../shared/help-link";
 import { IconButton } from "../../shared/icon-button";
-import { isNotebookApp, notebookBase, notebookPath } from "../../shared/notebook-path";
+import { isNotebookApp, notebookAppHref, notebookBase, notebookPath } from "../../shared/notebook-path";
 import { notebookOrder } from "./note-search";
 import type { Row } from "../../shared/data";
 import "./notebook-app.css";
@@ -196,7 +196,7 @@ export function NotebookAppCard(p: {install: NotebookInstall}) {
           <HelpLink guide="notebook" section="install-notebook" label="How to install" text />
         </div>
       </div>
-      <a class="ux-secondary-action" href={notebookBase(location.pathname) + "/app"}
+      <a class="ux-secondary-action" href={notebookAppHref(location.pathname)}
         target="_blank" rel="noopener">Open app</a>
       <IconButton class="notebook-app-dismiss" icon="x-lg" label="Dismiss Notebook app highlight for this session"
         onClick={p.install.dismiss} />

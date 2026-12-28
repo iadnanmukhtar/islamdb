@@ -25,6 +25,27 @@ test.beforeEach(async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
 });
 
+for (const path of ["/", "/quran"]) {
+  test("The top menu opens the reader's Notebook in a separate tab at " + path, async ({page}) => {
+    await page.setViewportSize({width:390, height:800});
+    await page.goto(path);
+    const nav = page.locator(".site-primary-nav");
+    await expect(nav).toBeHidden();
+    await expect(page.locator(".unlocked-mast .bi-sticky")).toBeHidden();
+    await page.setViewportSize({width:1200, height:800});
+    const launch = nav.getByRole("link", {name:"Notebook", exact:true});
+    await expect(launch).toBeInViewport({ratio:1});
+    await expect(launch.locator(".bi-sticky")).toBeVisible();
+    await expect(nav.getByRole("link")).toHaveText(["Quran","Hadith","Books","Community","Notebook"]);
+    const opened = page.waitForEvent("popup");
+    await launch.click();
+    const notebook = await opened;
+    await expect(notebook).toHaveURL(path === "/" ? app : "/quran" + app);
+    await expect(editor(notebook)).toBeVisible();
+    await expect(page).toHaveURL(path);
+  });
+}
+
 test("Notebook has its own install identity on both readers, while normal pages keep the site frame", async ({page, request}) => {
   for (const prefix of ["", "/quran"]) {
     const base = prefix + "/notebook";
