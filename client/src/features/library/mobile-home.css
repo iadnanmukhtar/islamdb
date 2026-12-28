@@ -99,6 +99,18 @@
     display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
     font-size: 1rem; line-height: 1.35; color: var(--ux-text); text-decoration: none; margin: .7rem 0 .4rem;
   }
+  .home-excerpt.home-covered {
+    display: grid; grid-template-columns: minmax(0, 1fr) clamp(68px, 22vw, 84px);
+    gap: .75rem; align-items: start; margin-top: .875rem;
+  }
+  .home-covered img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; border-radius: .55rem; }
+  .home-covered > span > * {
+    display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; -webkit-line-clamp: 3;
+  }
+  .home-covered strong { line-height: 1.27; }
+  .home-covered strong + span {
+    margin-top: .3rem; font-size: .875rem; color: var(--ux-muted); -webkit-line-clamp: 2;
+  }
   .home-source { font-size: .86rem; }
   .home-activity-link {
     display: flex; align-items: center; justify-content: space-between; gap: .6rem;

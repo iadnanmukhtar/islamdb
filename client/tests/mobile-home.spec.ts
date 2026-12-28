@@ -257,3 +257,35 @@ test("History belongs on Hadith and repeated revisions give way to other activit
   await page.reload();
   await expect(page.locator(".home-thread")).toContainText("History reading");
 });
+
+test("post and article covers share the headline link and collapse on image failure", async ({page}) => {
+  await session(page);
+  const title = "A long title about the small deeds we can keep doing every day";
+  const excerpt = "We can start with a few minutes each morning. ".repeat(5).trim();
+  let entry = { ...post, title, excerpt:title + " " + excerpt, feedHtml:"", coverUrl:"/community/media/example" };
+  await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[entry]}}));
+  await page.route("**/api/v1/community/discussion/**",route => route.fulfill({json:{items:[]}}));
+  await page.route("**/api/v1/community/media/example",route => route.fulfill({
+    contentType:"image/svg+xml", body:'<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120"></svg>',
+  }));
+  const link = page.locator(".home-excerpt");
+  for (const path of ["/","/quran"]) {
+    await page.goto(path);
+    await expect(link).toHaveAttribute("href",post.url);
+    await expect(link.locator("strong")).toHaveText(title);
+    await expect(link.locator("strong + span")).toHaveText(excerpt);
+    const image = link.locator("img");
+    await expect(image).toHaveJSProperty("naturalWidth",240);
+    await expect(image).toHaveCSS("object-fit","cover");
+    const box = (await image.boundingBox())!;
+    expect(box.width).toBeCloseTo(box.height,0);
+    expect(box.x).toBeGreaterThan((await link.locator("strong").boundingBox())!.x);
+    entry = {...entry, kind:"article", tags:"tafsir"};
+    await page.setViewportSize({width:320,height:740});
+  }
+  await page.route("**/api/v1/community/media/example", route => route.abort());
+  await page.reload();
+  await expect(link).toHaveText(entry.excerpt);
+  await expect(link.locator("img")).toHaveCount(0);
+  await expect(link).not.toHaveClass(/home-covered/);
+});

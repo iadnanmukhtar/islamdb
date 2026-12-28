@@ -8,7 +8,7 @@ import { OverflowMenu } from "../../shared/overflow-menu";
 import { readerHref } from "../../shared/reader-link";
 import { promptGoogleSignIn, signedInUser, signInRequested } from "../account/google-sign-in";
 import { ReaderSignInPrompt } from "../account/sign-in-prompt";
-import { Avatar, CommunityComposeLink } from "../community/wall-controls";
+import { Avatar, CommunityComposeLink, mediaUrl } from "../community/wall-controls";
 import { WallComposer } from "../community/wall-composer";
 import { DiscussionComposer, DiscussionEntry, orderedReplies } from "../discussion/discussion";
 import { ShareOptions } from "../hadith/share-options";
@@ -73,6 +73,24 @@ function ThreadAvatar(p: { author: Row }) {
   </Show>;
 }
 
+function HomeExcerpt(p: { topic: Conversation; href: string }) {
+  const { post, text } = p.topic;
+  const [cover, setCover] = createSignal(post.activity === "post" ? mediaUrl(post.coverUrl) : undefined);
+  const title = post.title?.trim();
+  const excerpt = title && post.excerpt?.startsWith(title)
+    ? post.excerpt.slice(title.length).trim() : post.excerpt;
+  return <Show when={cover()} fallback={<a class="home-excerpt" href={p.href} dir="auto">{text}</a>}>
+    {src => <a class="home-excerpt home-covered" href={p.href}>
+      <span>
+        <Show when={title}><strong dir="auto">{title}</strong></Show>
+        <Show when={excerpt}><span dir="auto">{excerpt}</span></Show>
+      </span>
+      <img src={src()} alt="" width="84" height="84" decoding="async"
+        referrerpolicy="no-referrer" onError={() => setCover(undefined)} />
+    </a>}
+  </Show>;
+}
+
 function HomeThread(p: { topic: Conversation }) {
   const { post, source, text, action, compact } = p.topic;
   const [sharing, setSharing] = createSignal(false);
@@ -91,7 +109,7 @@ function HomeThread(p: { topic: Conversation }) {
       </OverflowMenu>
     </header>
     <Show when={compact} fallback={<>
-      <a class="home-excerpt" href={path} dir="auto">{text}</a>
+      <HomeExcerpt topic={p.topic} href={path} />
       <Show when={source?.label ? source : undefined}>{link =>
         <a class="home-source" href={readerHref(link().path)}>{link().label} <Icon name="arrow-up-right" /></a>
       }</Show>
