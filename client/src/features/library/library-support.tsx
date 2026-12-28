@@ -1,13 +1,23 @@
-import { createSignal, onMount, Show } from "solid-js";
+import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import { Icon } from "../../shared/icon";
 
-export function LibrarySupport() {
+export function LibrarySupport(p: { shelf: () => HTMLElement | undefined }) {
+  const [overShelf, setOverShelf] = createSignal(true);
   const key = "hadithdb:bmcWidgetDismissed";
   const [visible, setVisible] = createSignal(false);
   const [open, setOpen] = createSignal(false);
   const [drag, setDrag] = createSignal(0);
   let start: number | undefined;
   onMount(() => {
+    // Leave the first screen clear for the carousel and its tap targets.
+    const shelf = p.shelf();
+    if (shelf) {
+      const observer = new IntersectionObserver(([entry]) => {
+        setOverShelf(entry.isIntersecting || entry.boundingClientRect.top >= innerHeight);
+      });
+      observer.observe(shelf);
+      onCleanup(() => observer.disconnect());
+    }
     try { setVisible(sessionStorage.getItem(key) !== "1"); }
     catch { setVisible(true); }
   });
@@ -16,7 +26,7 @@ export function LibrarySupport() {
     try { sessionStorage.setItem(key, "1"); } catch { /* Storage is optional. */ }
   }
   return <Show when={visible()}>
-    <div class="library-support position-fixed">
+    <div class="library-support position-fixed" classList={{"over-shelf": overShelf() && !open()}}>
       <button type="button" class="library-support-toggle rounded-circle d-flex align-items-center justify-content-center"
         aria-label="Buy Me a Coffee" aria-expanded={open()} style={{ transform: "translateX(" + drag() + "px)" }}
         onPointerDown={e => { if (e.button === 0) { start = e.clientX; e.currentTarget.setPointerCapture(e.pointerId); } }}

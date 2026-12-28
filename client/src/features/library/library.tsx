@@ -25,6 +25,7 @@ import { HadithCard } from "../hadith/hadith-card";
 import { ReminderDetails } from "../hadith/hadith-details";
 import {
   For,
+  lazy,
   Suspense,
   Show,
   createMemo,
@@ -42,6 +43,10 @@ import { Icon } from "../../shared/icon";
 import { BookDescription } from "./book-description";
 import { LibrarySupport } from "./library-support";
 import { createQuranToc, normalizeContentFilter, type TocView } from "../quran/quran-toc";
+import "./mobile-home.css";
+
+const HomeCommunity = lazy(() => import("./home-community"));
+
 async function jsonGet(path: string) {
   if (path === "/library/hadith") {
     const [shelves, articles] = await Promise.all([json("/library/shelves"),
@@ -263,6 +268,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   }
   const deck = () => !normalizeContentFilter(filter()) && selectedShelf() >= 0 && selectedShelf() !== 2;
   let track: HTMLElement | undefined;
+  let shelf: HTMLElement | undefined;
   function slide(n: number) {
     if (!track) return;
     const to = Math.max(0, Math.min(n, books().length - 1));
@@ -276,6 +282,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   }
   function choose(i: number) {
     setTab(i);
+    setSearchOpen(false);
     setFilter("");
     setIndex(0);
     queueMicrotask(() => slide(0));
@@ -345,6 +352,20 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
       save();
     });
   }
+  // Mount once on small screens so rotating the phone keeps an open draft.
+  const [showCommunity, setShowCommunity] = createSignal(false);
+  const [searchOpen, setSearchOpen] = createSignal(false);
+  let searchInput: HTMLInputElement | undefined;
+  onMount(() => {
+    if (p.catalog) return;
+    const phone = matchMedia("(max-width: 700px)");
+    const enable = () => setShowCommunity(true);
+    if (phone.matches) enable();
+    else {
+      phone.addEventListener("change", enable, { once: true });
+      onCleanup(() => phone.removeEventListener("change", enable));
+    }
+  });
   const shelfControls = () => <>
             <div class="library-shelf-tabs" role="group" aria-label="Book collections">
               <For each={shelves()}>
@@ -358,8 +379,16 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
                   </button>
                 )}
               </For>
+              <Show when={!p.catalog}>
+                <button class="home-book-search" aria-label="Toggle book search"
+                  aria-expanded={searchOpen() || !!filter()}
+                  onClick={() => {
+                    setSearchOpen(!searchOpen() || !!filter());
+                    if (searchOpen()) searchInput?.focus();
+                  }}><Icon name="search" /></button>
+              </Show>
             </div>
-            <FilterSearch class="library-shelf-tools" inputClass="library-shelf-filter"
+            <FilterSearch inputRef={el => searchInput = el} class={"library-shelf-tools" + (searchOpen() || filter() ? " is-open" : "")} inputClass="library-shelf-filter"
               label="Search books" clearLabel="Clear book search" placeholder="Search books"
               value={filter()} onChange={value => {
                 setFilter(value);
@@ -368,8 +397,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
   </>;
   return (
     <BookPage layout={p.quran ? "quranContents" : p.catalog ? "contents" : "libraryHome"}
-      class={p.catalog ? "book-catalog" : undefined}>
-      <Show when={!p.catalog}><LibrarySupport /></Show>
+      class={p.catalog ? "book-catalog" : "library-homepage"}>
+      <Show when={!p.catalog}><LibrarySupport shelf={() => shelf} /></Show>
       <PageMetadata title={p.catalog ? "Hadith Unlocked | " + title() : p.quran ? "Quran Unlocked | Read the Quran and tafsir" : "Hadith Unlocked | Search the hadith collections"}
         pageType={p.catalog || !p.quran ? "CollectionPage" : undefined}
         entity={p.catalog ? catalogEntity("/books?" + collection()[0], catalogBooks()) : p.quran ? quranWork : undefined}
@@ -378,22 +407,30 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
           ? "Browse the Quran table of contents by surah and passage, with Arabic text, English translation, and tafsir."
           : "Search and study hadith collections with Arabic text, English translations, references, chapter headings, and related narrations."} />
       <section class="library-shelf-column" classList={{"col-lg": p.quran || p.catalog}}>
+        <Show when={!p.catalog}>
+          <div class="home-community-slot">
+            <Show when={showCommunity()}><Suspense><HomeCommunity quran={!!p.quran} /></Suspense></Show>
+          </div>
+        </Show>
         <Show when={p.catalog}><div class="d-lg-none">{catalogFilter()}</div></Show>
         <div class={p.quran ? "quran-library-header" : p.catalog ? "ux-page-heading" : "home-library-heading"}>
-          <h1 class="ux-page-title">{title()}</h1>
+          <h1 class="ux-page-title"><Show when={p.quran} fallback={title()}>
+            <span class="home-wide-label">{title()}</span><span class="home-phone-label">Quran library</span>
+          </Show></h1>
           <a
             hidden={p.catalog}
             class="ux-primary-action"
             href={p.quran ? "/quran/1/1" : "/books?hadith"}
           >
-            {p.quran ? "Start reading" : "Browse full catalog"}{" "}
-            {!p.quran && <Icon name="arrow-right" />}
+            <Show when={p.quran} fallback={<><span class="home-wide-label">Browse full catalog</span><span class="home-phone-label">Full catalog</span> <Icon name="arrow-right" /></>}>
+              Start reading <span class="home-phone-label"><Icon name="arrow-right" /></span>
+            </Show>
           </a>
           <Show when={p.quran}>{shelfControls()}</Show>
         </div>
         <section
           hidden={(p.catalog && (filtered() || !books().length)) || (p.quran && toc.isFiltered())}
-          class="library-shelf"
+          class="library-shelf" ref={shelf}
           data-deck={deck() ? "" : undefined}
           data-layout={deck() ? "covers" : "directory"}
         >

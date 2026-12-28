@@ -19,7 +19,7 @@ import { auth, json, type Row } from "../../shared/data";
 import { Icon } from "../../shared/icon";
 import { FilterSearch } from "../../shared/filter-search";
 import { SignInButton } from "../account/sign-in-button";
-import { Avatar, FollowButton, WallDialog } from "./wall-controls";
+import { Avatar, CommunityComposeLink, FollowButton, WallDialog } from "./wall-controls";
 import { MemberSummary, WallProfile } from "./wall-profile";
 import { WallComposer } from "./wall-composer";
 import { WallEntry, microType, normalizeWallTag } from "./wall-entry";
@@ -682,12 +682,7 @@ export function CommunityWall(p: { memberHandle?: string }) {
             <WallProfile account={me()!} changed={changed} />
           </Show>
           <Show when={!blog() && !p.memberHandle}>
-          <button
-            class="community-compose-link"
-            onClick={() => setComposer({})}
-          >
-            <Avatar author={me()?.author} /> What's on your mind?
-          </button>
+          <CommunityComposeLink author={me()?.author} open={() => setComposer({})} />
           <Show when={following() && uid()}>
             <Alerts />
           </Show>

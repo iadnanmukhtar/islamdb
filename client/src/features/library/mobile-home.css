@@ -1,0 +1,141 @@
+.home-community-slot, .home-phone-label, .library-homepage .home-book-search { display: none; }
+
+@media (max-width: 700px) {
+  main.library-homepage:is(.home-library, .quran-library) {
+    margin: .4rem auto 3rem;
+    width: calc(100% - 2rem);
+    padding: 0;
+  }
+  .library-homepage .library-support.over-shelf { display: none; }
+  .library-homepage .library-shelf-column { padding: 0; }
+  .library-homepage .home-wide-label { display: none; }
+  .library-homepage .home-phone-label { display: inline; }
+  .library-homepage :is(.home-library-heading, .quran-library-header) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title action" "tabs tabs" "filter filter";
+    gap: 0 .3rem;
+    align-items: center;
+    padding: 0;
+  }
+  .library-homepage :is(.home-library-heading, .quran-library-header) h1 { font-size: var(--ux-section-size); }
+  .library-homepage :is(.home-library-heading, .quran-library-header) .ux-primary-action {
+    grid-area: action; width: auto; gap: .4rem; font-size: .9rem; padding: .4rem .7rem;
+  }
+  .library-homepage .library-shelf-toolbar { margin: 0; padding: 0; gap: 0; }
+  .library-homepage .library-shelf-tabs { width: 100%; align-items: center; gap: 0; }
+  .library-homepage .library-shelf-tabs button {
+    padding-inline: clamp(.2rem, 2vw, .55rem);
+    min-height: 44px;
+    font-size: clamp(.8rem, 3.85vw, .9rem);
+  }
+  .library-homepage .home-book-search { display: block; margin-inline-start: auto; width: 44px; }
+  .library-homepage .library-shelf-tools:not(.is-open) { display: none; }
+  .library-homepage .library-shelf-tools.is-open { margin-block: .3rem; width: 100%; }
+  .library-homepage .library-shelf { margin-top: 0; }
+  /* Keep the native snap track and transforms. The wider caption belongs to
+     the centered book and the arrows flank it without covering the swipe area. */
+  .library-homepage .library-shelf[data-deck]:not([hidden]) {
+    --home-cover: clamp(6rem, 27vw, 7.4rem);
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    padding-bottom: .6rem;
+  }
+  .library-homepage .library-shelf[data-deck] .library-volumes {
+    --deck-width: var(--home-cover);
+    grid-area: 2 / 1;
+    width: min(100%, calc(var(--home-cover) * 2.7));
+    margin-bottom: 1.25rem;
+    padding: .5rem 0 .2rem;
+  }
+  .library-homepage .library-shelf[data-deck] .library-book-content { gap: .1rem; }
+  .library-homepage .library-shelf[data-deck] .library-book-cover i { font-size: .68rem; }
+  .library-homepage .library-shelf[data-deck] .library-book-title-arabic { font-size: 13cqi; line-height: 1.3; }
+  .library-homepage .library-shelf[data-deck] :is(.library-book-title, .library-book-author) {
+    align-self: center; width: min(64vw, 15.5rem); line-height: 1.25; text-wrap: balance;
+  }
+  .library-homepage .library-shelf[data-deck] .library-book-title { margin-top: .35rem; font-size: .9rem; }
+  .library-homepage .library-deck-controls {
+    grid-area: 2 / 1; align-items: end; position: relative; pointer-events: none;
+  }
+  .library-homepage .library-deck-controls button {
+    position: absolute; top: calc(1rem + var(--home-cover) * 1.08); inset-inline-start: 0; pointer-events: auto;
+  }
+  .library-homepage .library-deck-controls button:last-child { inset-inline: auto 0; }
+  .library-homepage .library-deck-controls [role=status] { font-size: .78rem; }
+
+  .home-community-slot {
+    display: block;
+    padding-bottom: .7rem;
+    border-bottom: 1px solid var(--ux-border);
+    margin-bottom: .6rem;
+    --community-muted: var(--bs-secondary-color);
+    --community-line: var(--bs-border-color);
+  }
+  .home-community-slot:not(:has(.home-thread, [role=alert])) { min-height: 21rem; }
+  .home-community { font: var(--ux-body-weight) .9rem/1.5 var(--ux-font-ui); }
+  .home-community > header, .home-thread > header, .home-thread-actions, .home-thread-reply > div {
+    display: flex; align-items: center; gap: .5rem;
+  }
+  .home-community > header, .home-thread-reply > div { justify-content: space-between; min-height: 44px; }
+  .home-community > header a, .home-source { color: var(--ux-accent); text-decoration: none; }
+  .home-community > header a { display: flex; gap: .5rem; align-items: center; min-height: 44px; }
+  .home-community .community-compose-link { margin: .25rem 0 .6rem; font: inherit; }
+  .home-thread {
+    background: var(--ux-surface); color: var(--ux-text); border: 1px solid var(--ux-border);
+    border-radius: .85rem; padding: .5rem .8rem .1rem; overflow-wrap: anywhere;
+  }
+  .home-thread strong { color: var(--ivory-heading, var(--ux-text)); font-weight: var(--ux-heading-weight); }
+  .home-thread > header { min-height: 36px; }
+  .home-thread .home-initials {
+    font-size: .8rem; font-weight: 600; color: var(--ux-secondary-ink); background: var(--ux-secondary-fill);
+  }
+  .home-thread .home-reply-preview .home-initials {
+    background: color-mix(in srgb, var(--ux-accent) 12%, var(--ux-surface)); color: var(--ux-accent); font-size: .7rem;
+  }
+  .home-question {
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    font-size: 1rem; line-height: 1.35; color: inherit; text-decoration: none; margin: .3rem 0 .5rem;
+  }
+  .home-source {
+    display: flex; align-items: center; justify-content: space-between; gap: .1rem .5rem;
+    flex-flow: row-reverse wrap; min-height: 46px; border-radius: .5rem; font-size: .84rem;
+    background: color-mix(in srgb, var(--ux-accent) 7%, var(--ux-surface)); padding: .28rem .6rem;
+  }
+  .home-source [lang=ar] {
+    font: 400 clamp(1.1rem, 5.25vw, 1.35rem)/1.6 Kitab, serif;
+    color: var(--ivory-heading, var(--ux-text)); margin-inline-start: 0; margin-left: auto;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .home-source span:last-child { margin-right: auto; }
+  .home-source .bi { --body-icon-surface-ink: var(--ux-accent); }
+  .home-reply-preview, .home-thread-actions button { background: none; border: 0; padding: 0; }
+  .home-reply-preview {
+    width: 100%; display: flex; align-items: start; text-align: start; gap: .5rem; margin-top: .6rem;
+    border-inline-start: 2px solid var(--ux-border); padding-inline-start: .55rem; font-size: .88rem;
+  }
+  .home-reply-preview .community-avatar { width: 1.7rem; height: 1.7rem; }
+  .home-reply-preview > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .home-thread-actions { gap: .65rem; margin-top: .15rem; flex-wrap: wrap; }
+  .home-thread-actions button {
+    display: inline-flex; align-items: center; gap: .38rem; min-height: 44px; min-width: 44px;
+    font-size: .88rem; color: var(--ux-muted);
+  }
+  .home-thread-actions .bi { font-size: 1rem; }
+  .home-thread-actions button:last-child, .home-thread-actions button[aria-pressed=true] {
+    --body-icon-surface-ink: var(--ux-accent); color: var(--ux-accent); font-weight: var(--ux-emphasis-weight);
+  }
+  .home-thread-actions button:last-child { margin-inline-start: auto; font-size: .94rem; }
+  .home-thread-reply { border-top: 1px solid var(--ux-border); padding-block: .6rem; }
+  .home-thread-reply .discussion-composer { margin: 0; grid-template-columns: minmax(0,1fr) auto; align-items: center; }
+  .home-thread-reply .btn { min-height: 44px; }
+  .home-thread-reply .publishing-markdown { min-width: 0; }
+  .home-thread-reply .cm-editor { min-height: 3.4rem; }
+}
+@media (max-width: 359px) {
+  .library-homepage .library-shelf-tabs button { padding-inline: .2rem; }
+  .home-thread-actions { gap: .15rem; }
+  .home-thread-actions button { font-size: .82rem; gap: .2rem; }
+  .home-thread-actions button:last-child { font-size: .86rem; }
+  .library-homepage :is(.home-library-heading, .quran-library-header) h1 { font-size: 1.1rem; }
+}

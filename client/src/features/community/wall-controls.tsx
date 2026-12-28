@@ -32,6 +32,12 @@ export function Avatar(p: { author?: Row }) {
   );
 }
 
+export function CommunityComposeLink(p: { author?: Row; open: () => void }) {
+  return <button type="button" class="community-compose-link" onClick={p.open}>
+    <Avatar author={p.author} /> What's on your mind?
+  </button>;
+}
+
 export function WallDialog(p: {
   title: string;
   heading?: JSX.Element;

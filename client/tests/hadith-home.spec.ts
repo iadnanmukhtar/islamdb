@@ -17,7 +17,9 @@ for (const width of [390, 1440]) {
     const field = shelf.getByRole("searchbox");
     const covers = shelf.locator(".library-volume");
     const status = shelf.getByRole("status");
-    await expect(status).toHaveText("1 / 8");
+    const shelvesResponse = await page.request.get("/api/v1/library/shelves");
+    const beginnerCount = (await shelvesResponse.json()).shelves[0].books.length;
+    await expect(status).toHaveText("1 / " + beginnerCount);
     await expect(shelf.getByLabel("Previous book")).toBeDisabled();
     await shelf.getByRole("button", {name:"Twelve Books"}).click();
     await covers.first().focus();
@@ -37,6 +39,8 @@ for (const width of [390, 1440]) {
     await expect(page).toHaveURL(new RegExp(destination + "$"));
     await page.goBack({ waitUntil: "domcontentloaded" });
     await expect(status).toHaveText("13 / 14");
+    if (width === 390) await shelf.getByLabel("Toggle book search").click();
+    await expect(field).toBeVisible();
     const fieldWidth = (await field.locator("..").boundingBox())!.width;
     await field.fill("nawawi");
     await expect(covers).toHaveCount(3);
@@ -131,7 +135,8 @@ test("empty reminder and article regions retain independent navigation", async (
   });
   await page.goto("/books?hadith");
   await page.locator(".unlocked-brand").click();
-  await expect(page.locator(".library-volume")).toHaveCount(8);
+  const library = await page.request.get("/api/v1/library/shelves");
+  await expect(page.locator(".library-volume")).toHaveCount((await library.json()).shelves[0].books.length);
   await expect(page.getByRole("heading",{name:"Hadith Reminder"})).toHaveCount(0);
   await expect(page.getByRole("heading",{name:"From the community"})).toBeVisible();
   await expect(page.locator(".home-articles-list a")).toHaveCount(0);
@@ -145,11 +150,13 @@ for (const width of [390, 1440]) {
     for (const [path, query] of [["/quran","saheeh"], ["/","nawawi"]]) {
       await page.goto(path);
       const shelf = page.locator(".library-shelf");
+      if (width === 390) await expect(page.locator(".home-thread")).toBeVisible();
       const neighbor = shelf.locator(".library-volume").nth(1);
-      await expect(neighbor.locator(".library-book-cover .bi")).toHaveCSS("color", "rgb(222, 222, 228)");
+      await expect(neighbor.locator(".library-book-cover .bi")).toHaveCSS("color", "rgb(239, 210, 145)");
       await neighbor.click();
       await expect(neighbor).toHaveAttribute("data-position","center");
       const field = page.getByRole("searchbox",{name:"Search books",exact:true});
+      if (width === 390) await page.getByLabel("Toggle book search").click();
       await field.fill(query);
       await expect(shelf).toHaveAttribute("data-layout","directory");
       await expect(shelf.locator(".library-book-cover .bi").first()).toHaveCSS("color", "rgb(94, 96, 104)");
@@ -244,11 +251,13 @@ test("swiping brings the nearest cover forward before release on both shelves", 
       const shelf = page.locator(".library-shelf[data-deck] .library-volumes");
       const covers = shelf.locator(".library-volume");
       await expect(covers.first()).toHaveAttribute("data-position","center");
+      await expect(page.locator(".home-thread")).toBeVisible();
       const bounds = (await shelf.boundingBox())!;
       const start = Math.floor(bounds.x + bounds.width * 0.85);
       const y = Math.floor(bounds.y + 40);
       await touch.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:start,y}]});
-      for (let distance = 15; distance <= 180; distance += 15)
+      const step = (await covers.first().boundingBox())!.width;
+      for (let distance = 15; distance <= step + 15; distance += 15)
         await touch.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:start-distance,y}]});
       await expect(covers.nth(1)).toHaveAttribute("data-position","center");
       await expect(covers.nth(1)).toHaveCSS("z-index","1");

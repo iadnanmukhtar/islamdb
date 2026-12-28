@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Mobile Community homepages
+
+- At widths up to 700 px, the Hadith and Quran homepages open with Community’s “What's on your mind?” composer and one discussion. Guests can read replies and keep a draft through sign-in. Members can post, like and reply in place. When recent posts have no suitable discussion, a daily question links to an ayah or hadith and uses that source’s likes and comments. The smaller bookshelf keeps the same swipe, snap and arrow controls. Search opens from the shelf tabs and the support button stays clear of the carousel. Verified in Chrome at 320, 390, 430, 700 and 1440 px, with live guest reads, simulated sign-in and writes, touch swipes and desktop and catalog checks. The client TypeScript check and reader build passed.
+
 ### Notebook imports
 
 - Image uploads can proceed while Drive notes are saving. Only initial attachment folder creation takes a separate lock. Creating or renaming notes reuses previously read titles for unchanged Drive versions, reducing repeated downloads during bulk imports. Verified with nine notebook tests including lock scope, byte preservation, account isolation, changed and missing Drive listings, plus the server TypeScript check.

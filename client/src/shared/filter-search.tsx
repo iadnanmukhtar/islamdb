@@ -3,6 +3,7 @@ import { Icon } from "./icon";
 export function FilterSearch(p: {
   class?: string;
   inputClass?: string;
+  inputRef?: (input: HTMLInputElement) => void;
   icon?: "funnel" | "search";
   clearLabel?: string;
   disabled?: boolean;
@@ -21,7 +22,7 @@ export function FilterSearch(p: {
     >
       <Icon name={p.icon ?? "funnel"} />
       <input
-        ref={input}
+        ref={el => { input = el; p.inputRef?.(el); }}
         disabled={p.disabled}
         type="search"
         class={p.inputClass}

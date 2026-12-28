@@ -11,6 +11,7 @@ import { SignInButton } from "../account/sign-in-button";
 
 export function WallComposer(p: {
   post?: Row;
+  signInToPost?: (draft: Row) => void;
   author?: Row;
   draft?: Row;
   close: (draft?: Row) => void;
@@ -37,6 +38,7 @@ export function WallComposer(p: {
   }
   async function work(fn: () => Promise<void>) {
     if (busy()) return;
+    if (p.signInToPost) return p.signInToPost(draft());
     if (!auth()) {
       setStatus("Sign in to participate.");
       return;
@@ -67,13 +69,10 @@ export function WallComposer(p: {
       confirm("Discard unsaved post changes?")
     );
   }
+  const draft = () => ({ title: title(), markdown: text(), coverUrl: cover() });
   function close() {
     if (!busy())
-      p.close(
-        p.post
-          ? undefined
-          : { title: title(), markdown: text(), coverUrl: cover() },
-      );
+      p.close(p.post ? undefined : draft());
   }
   return (
     <WallDialog
@@ -93,6 +92,7 @@ export function WallComposer(p: {
         class="ux-system community-wall-composer"
         onSubmit={(e) => {
           e.preventDefault();
+          if (p.signInToPost) return p.signInToPost(draft());
           if (!text().trim()) return;
           void work(async () => {
             const { post } = await writePublishedContent("Post",
@@ -200,8 +200,8 @@ export function WallComposer(p: {
           >
             Cancel
           </button>
-          <button class="ux-primary-action" disabled={busy() || !text().trim()}>
-            {busy() ? "Saving…" : p.post ? "Update post" : "Post"}
+          <button class="ux-primary-action" disabled={busy() || (!p.signInToPost && !text().trim())}>
+            {busy() ? "Saving…" : p.signInToPost ? "Sign in to post" : p.post ? "Update post" : "Post"}
           </button>
           </div>
         </footer>
