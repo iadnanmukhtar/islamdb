@@ -896,7 +896,6 @@ export default function Notebook(
       <Show when={props.landing} keyed>{target => <Portal mount={target}>
         <NotebookLanding
           app={app()}
-          openFiles={openFiles}
           install={install}
           wizard={wizard}
           hidden={app() && (starting() || editing())}

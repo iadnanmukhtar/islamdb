@@ -40,7 +40,6 @@ const general: Row = {
 
 export function NotebookLanding(p: {
   app: boolean;
-  openFiles: () => void;
   install: NotebookInstall;
   wizard: DriveWizardController;
   hidden: boolean;
@@ -249,11 +248,6 @@ export function NotebookLanding(p: {
             <button type="button" class="ux-primary-action" onClick={() => canWrite() ? p.open() : setPrompt(true)}>
               <Icon name="plus" /> New note
             </button>
-            <Show when={p.app}>
-              <button class="ux-secondary-action" type="button" onClick={p.openFiles}>
-                <Icon name="markdown" /> Open .md files
-              </button>
-            </Show>
             <HelpLink guide="notebook" class="ux-secondary-action" label="Notebook help" />
             <IconButton class="ux-secondary-action" label="Download notebook as ZIP" icon="download"
               disabled={!ready() || downloading()} onClick={download} />

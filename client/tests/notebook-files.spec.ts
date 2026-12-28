@@ -49,7 +49,10 @@ test("setup appears only on request and local save preserves the open notebook d
   await local(page).getByRole("button",{name:"Close",exact:true}).click();
   await expect(editor).toContainText("Do not replace this note.");
   await action(page,"All notes").click();
-  await action(page,"Open .md files").click();
+  await expect(page.getByRole("heading",{name:"All notes"})).toBeVisible();
+  await expect(action(page,"Open .md files")).toHaveCount(0);
+  await action(page,"Notebook settings").click();
+  await page.getByRole("dialog",{name:"Notebook settings"}).getByText("Open .md files").click();
   await expect(guide).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(guide).toHaveCount(0);

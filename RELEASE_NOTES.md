@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Notebook toolbar
+
+- Removed **Open .md files** from the All notes toolbar. You can still open Markdown files from **Notebook settings → Files & sync** or **More notebook actions** in the editor. Checked the toolbar in Chrome at 390px and 1200px. The reader build, type check and all 10 file and settings tests passed.
+
 ### Deployment build
 
 - Fixed TypeScript error TS2835 when the server build compiles the Notebook preferences test. The preferences helper now imports the shared theme with the file extension Node requires. Reproduced the failure and verified the fix with a clean server build, the compiled preferences test and the reader type check.
