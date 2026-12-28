@@ -19,14 +19,11 @@ export default function HomeCommunity(p: { quran: boolean }) {
   const [resume, setResume] = createSignal(false);
   const [saved, setSaved] = createSignal<Row>();
   let draft: Row | undefined;
-  const initialUid = auth()?.uid;
-  const initialAccount = initialUid ? json("/community/me").catch(() => null) : undefined;
-  const [account] = createResource(() => signedInUser()?.uid, uid =>
-    uid === initialUid ? initialAccount : json("/community/me").catch(() => null));
+  const [account] = createResource(() => signedInUser()?.uid, () => json("/community/me").catch(() => null));
   const author = () => signedInUser() && (account.state === "ready" && account()?.author || signedInUser());
   // Keep an open discussion and its draft attached to the same source during login.
   const [topic, { refetch }] = createResource(() =>
-    homeConversation(p.quran, initialAccount).catch(() => null));
+    homeConversation(p.quran).catch(() => null));
   function signIn(value: Row) {
     draft = value;
     setComposer(false);
@@ -49,9 +46,12 @@ export default function HomeCommunity(p: { quran: boolean }) {
       {post().status === "published" ? "Your post is published." : post().status === "pending" ? "Submitted for review." : "Draft saved."}{" "}
       <a href={readerHref(post().status === "published" && post().url || "/community/mine")}>View post</a>
     </p>}</Show>
-    <Suspense fallback={<p role="status">Loading discussion…</p>}>
-      <Show when={topic()} keyed fallback={<FeedbackMessage message="Discussion unavailable." retry={() => void refetch()} />}>
+    <Suspense fallback={<p class="home-activity-loading" role="status">Loading activity…</p>}>
+      <Show when={topic()} keyed>
         {item => <HomeThread topic={item} />}
+      </Show>
+      <Show when={topic() === null}>
+        <FeedbackMessage message="Activity unavailable." retry={() => void refetch()} />
       </Show>
     </Suspense>
     <Show when={composer()}>
@@ -72,7 +72,43 @@ function ThreadAvatar(p: { author: Row }) {
 }
 
 function HomeThread(p: { topic: Conversation }) {
-  const { post, source, text, path } = p.topic;
+  const { post, source, text, action, compact } = p.topic;
+  const [sharing, setSharing] = createSignal(false);
+  const discussion = post.kind !== "like" && post.likeSource;
+  const path = readerHref(post.url);
+  return <article class="home-thread">
+    <header>
+      <ThreadAvatar author={post.author} />
+      <div class="home-activity-byline">
+        <strong dir="auto">{post.author.name}</strong> {action}
+        <ActivityTime timestamp={post.activityAt} />
+      </div>
+      <OverflowMenu label="More actions">
+        <a href={path}>{discussion ? "Open discussion" : "Open source"}</a>
+        <button onClick={() => setSharing(true)}>Share</button>
+      </OverflowMenu>
+    </header>
+    <Show when={compact} fallback={<>
+      <a class="home-excerpt" href={path} dir="auto">{text}</a>
+      <Show when={source?.label ? source : undefined}>{link =>
+        <a class="home-source" href={readerHref(link().path)}>{link().label} <Icon name="arrow-up-right" /></a>
+      }</Show>
+    </>}>
+      <a class="home-source home-activity-link" href={source ? readerHref(source.path) : path}>
+        <span><strong dir="auto">{text}</strong>{source?.label}</span>
+        <Icon name="arrow-up-right" />
+      </a>
+    </Show>
+    <Show when={discussion}>
+      <HomeDiscussion topic={p.topic} share={() => setSharing(true)} />
+    </Show>
+    <Show when={sharing()}><ShareOptions title={post.shareTitle || post.title || "Community post"}
+      text={text} path={post.shareUrl || post.url} close={() => setSharing(false)} /></Show>
+  </article>;
+}
+
+function HomeDiscussion(p: { topic: Conversation; share: () => void }) {
+  const { post } = p.topic;
   const api = conversationActions(p.topic);
   const [rows, setRows] = createSignal<Row[]>([]);
   const [more, setMore] = createSignal(0);
@@ -80,12 +116,11 @@ function HomeThread(p: { topic: Conversation }) {
   const [replying, setReplying] = createSignal(false);
   const [draft, setDraft] = createSignal("");
   const [busy, setBusy] = createSignal(false);
-  const [sharing, setSharing] = createSignal(false);
   const [prompt, setPrompt] = createSignal(false);
   const [error, setError] = createSignal("");
   const [readError, setReadError] = createSignal("");
   const [likes, setLikes] = createSignal({ liked: false, likes: 0 });
-  const [count, setCount] = createSignal(Number(post?.commentCount || 0));
+  const [count, setCount] = createSignal(Number(post.commentCount || 0));
   const preview = createMemo(() => rows().find(r => !r.deleted && !r.parentId));
   const [loading, setLoading] = createSignal(false);
   let readVersion = 0;
@@ -114,7 +149,7 @@ function HomeThread(p: { topic: Conversation }) {
     setLoadingLikes(true);
     void api.likes(!!uid && uid !== originalUser)
       .then(state => { if (active) setLikes(state); })
-      .catch(() => { if (active) setLikes({ liked: false, likes: Number(post?.likeCount || 0) }); })
+      .catch(() => { if (active) setLikes({ liked: false, likes: Number(post.likeCount || 0) }); })
       .finally(() => { if (active) setLoadingLikes(false); });
   }));
   void read();
@@ -136,26 +171,7 @@ function HomeThread(p: { topic: Conversation }) {
       setError((e as Error).message);
     } finally { setBusy(false); }
   }
-  const title = post?.shareTitle || source?.label || "Community post";
-  return <article class="home-thread">
-    <header>
-      <Show when={post} fallback={<><Icon name="chat-left-text" /><strong>Today’s question</strong></>}>
-        <ThreadAvatar author={post?.author} />
-        <strong dir="auto">{post?.author.name}</strong>
-        <ActivityTime timestamp={post?.activityAt} class="discussion-time" />
-      </Show>
-      <OverflowMenu label="More actions">
-        <a href={readerHref(path)}>{post ? "Open discussion" : "Open source"}</a>
-        <button onClick={() => setSharing(true)}>Share</button>
-      </OverflowMenu>
-    </header>
-    <a class="home-question" href={readerHref(path)} dir="auto">{text}</a>
-    <Show when={source}>{citation =>
-      <a class="home-source" href={readerHref(citation().path)}>
-        <span lang="ar" dir="rtl">{citation().arabic}</span>
-        <span><Icon name="book" /> {citation().label} <Icon name="arrow-up-right" /></span>
-      </a>
-    }</Show>
+  return <>
     <Show when={!expanded() && preview()}>{row =>
       <button class="home-reply-preview" onClick={() => setExpanded(true)}>
         <ThreadAvatar author={row().author} />
@@ -163,12 +179,12 @@ function HomeThread(p: { topic: Conversation }) {
       </button>
     }</Show>
     <div class="home-thread-actions">
-      <IconButton icon={likes().liked ? "heart-fill" : "heart"} label={post ? "Like" : "Like source"}
+      <IconButton icon={likes().liked ? "heart-fill" : "heart"} label="Like"
         aria-pressed={likes().liked} count={likes().likes} hideZero disabled={busy() || loadingLikes()} onClick={() => void change("like")} />
       <button aria-expanded={expanded()} onClick={() => setExpanded(!expanded())}>
         <Icon name="chat-right-text" /> {count() ? count() + (count() === 1 ? " reply" : " replies") : "Replies"}
       </button>
-      <IconButton label="Share" icon="share" onClick={() => setSharing(true)} />
+      <IconButton label="Share" icon="share" onClick={p.share} />
       <button aria-expanded={replying()} onClick={() => setReplying(!replying())}><Icon name="reply" /> Reply</button>
     </div>
     <Show when={prompt()}><ReaderSignInPrompt close={() => setPrompt(false)} reason="to participate in Community." /></Show>
@@ -191,7 +207,5 @@ function HomeThread(p: { topic: Conversation }) {
         <Show when={more()}><button class="ux-text-action" disabled={loading()} onClick={() => void read(more())}>Load more replies</button></Show>
       </section>
     </Show>
-    <Show when={sharing()}><ShareOptions title={title} text={text} path={post?.shareUrl || path}
-      close={() => setSharing(false)} /></Show>
-  </article>;
+  </>;
 }

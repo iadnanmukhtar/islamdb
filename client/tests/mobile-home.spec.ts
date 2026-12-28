@@ -7,7 +7,7 @@ const user = { uid: "reader", name: "Test Reader", handle: "reader", photo: "/st
 const post = {
   id: 29, kind: "note", status: "published", activity: "post", likeSource: "post",
   author: { handle: "writer", name: "Writer" }, url: "/community/p/29", commentCount: 1,
-  excerpt: "What helps you keep a small good deed going?",
+  excerpt: "I’ve been making time to read after Fajr.",
   feedHtml: '<a href="/bukhari:6465">Bukhari</a>', activityAt: new Date().toISOString(),
 };
 
@@ -60,11 +60,11 @@ test("guest opens public replies and keeps the selected book and post draft thro
   await expect(home.locator(".community-compose-link img")).toHaveAttribute("src",user.photo);
 });
 
-test("member ranking, likes and inline replies stay on the selected Community post", async ({page}) => {
+test("member likes and inline replies stay on the latest public post", async ({page}) => {
   await session(page,true);
   const other = { ...post, id: 30, author: { handle:"other", name:"Other" }, excerpt:"Other question?" };
   await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[
-    {...post, id:31, status:"draft"}, {...post,id:32,microinteraction:"revision"},other,post,
+    {...post, id:31, status:"draft"}, {...post,id:32,hiddenFromOthers:true},post,other,
   ]}}));
   const replies: object[] = [];
   await page.route("**/api/v1/community/discussion/**", route => {
@@ -82,7 +82,7 @@ test("member ranking, likes and inline replies stay on the selected Community po
   });
   await page.goto("/");
   const home = page.locator(".home-community");
-  await expect(home.locator(".home-question")).toHaveText(post.excerpt);
+  await expect(home.locator(".home-excerpt")).toHaveText(post.excerpt);
   const like = home.getByRole("button",{name:"Like",exact:true});
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed","true");
@@ -94,41 +94,68 @@ test("member ranking, likes and inline replies stay on the selected Community po
   await expect(home.getByText("1 reply")).toBeVisible();
 });
 
-test("daily Quran question links the same ayah as the public reflection and like", async ({page}) => {
-  await session(page,true);
+test("a revision links to the hadith and keeps replies on the revision", async ({page}) => {
+  await session(page);
+  const revision = { ...post, microinteraction:"revision", hadithTitle:"Supplication for newlyweds",
+    hadithUrl:"/abudawud:2130", hadithRef:"abudawud:2130" };
+  await page.route("**/api/v1/community/feed*", route => route.fulfill({json:{items:[revision]}}));
+  await page.route("**/api/v1/community/discussion/post/29?offset=0", route => route.fulfill({json:{
+    items:[{id:2, author:user, text:"Thank you for the revision."}],
+  }}));
+  await page.goto("/");
+  const card = page.locator(".home-thread");
+  await expect(card).toContainText("Writer revised a hadith");
+  await expect(card.getByRole("link",{name:/Supplication for newlyweds/})).toHaveAttribute("href",revision.hadithUrl);
+  await expect(card).toContainText("Abu Dawud 2130");
+  await expect(card).toContainText("Thank you for the revision.");
+});
+
+test("a Quran source like uses the public cursor and opens the exact tafsir without reply controls", async ({page}) => {
+  await session(page);
   await page.setViewportSize({width:360,height:740});
-  await page.route("**/api/v1/community/feed*", route => route.fulfill({json:{items:[post]}}));
-  let id: number;
-  await page.route("**/api/v1/pages/quran:*", async route => {
-    const result = await route.fetch();
-    id = (await result.json()).items[0].id;
-    return route.fulfill({response:result});
-  });
-  let answer = "";
-  await page.route("**/api/v1/comments/**", route => {
-    const req = route.request();
-    expect(new URL(req.url()).pathname).toBe("/api/v1/comments/" + id);
-    if (req.method() === "POST") answer = req.postDataJSON().text;
-    return route.fulfill({json:answer ? [{id:1,user,text:answer}] : []});
-  });
-  await page.route("**/api/v1/likes/**", route => {
-    expect(new URL(route.request().url()).pathname).toBe("/api/v1/likes/" + id);
-    const liked = route.request().method() === "POST";
-    return route.fulfill({json:{liked,likes:liked ? 1 : 0}});
+  const like = { id:34, activity:"hadith_like", kind:"like", author:user,
+    title:"Tafsir Mokhtasar — Quran 48:4", sourceRef:"mokhtasar/quran:48:4",
+    url:"/quran/tafsir/mokhtasar/quran:48:4", activityAt:post.activityAt };
+  const requests: string[] = [];
+  await page.route("**/api/v1/community/feed*", route => {
+    const query = new URL(route.request().url()).search;
+    requests.push(query);
+    return route.fulfill({json:query ? { items:[{...like,hiddenFromOthers:true,title:"Hidden"},like] }
+      : {items:[post], hasMore:true, offset:20, cursor:"next/20"}});
   });
   await page.goto("/quran");
-  const home = page.locator(".home-community");
-  await expect(home.getByText("Today’s question")).toBeVisible();
-  await expect(home.locator(".home-source")).toHaveAttribute("href",/^\/quran:\d+:\d+$/);
-  await expect(home.locator("[lang=ar]")).toHaveAttribute("dir","rtl");
-  const like = home.getByLabel("Like source");
-  await like.tap();
-  await expect(like).toHaveAttribute("aria-pressed","true");
-  await home.getByRole("button",{name:"Reply",exact:true}).tap();
-  await home.getByLabel("Write a reply").fill("My reflection");
-  await home.getByRole("button",{name:"Post",exact:true}).tap();
-  await expect(home.getByRole("region",{name:"Replies"})).toContainText("My reflection");
+  const card = page.locator(".home-thread");
+  await expect(card).toContainText("Test Reader liked a tafsir");
+  await expect(card.locator(".home-source")).toHaveAttribute("href",like.url);
+  await expect(card.locator(".home-source strong")).toHaveText("Tafsir Mokhtasar");
+  await expect(card.locator(".home-thread-actions")).toHaveCount(0);
+  expect(requests).toEqual(["","?offset=20&cursor=next%2F20"]);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
+});
+
+test("a public Quran reflection opens the original comments and links to its ayah", async ({page}) => {
+  await session(page);
+  const reflection = { ...post, activity:"hadiths_comments", kind:"comment", likeSource:"hadiths_comments",
+    url:"/quran/translations/quran:31:19#comments", excerpt:"This ayah reminds me to speak gently." };
+  await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[reflection]}}));
+  await page.route("**/api/v1/community/discussion/**",route => route.fulfill({json:{items:[]}}));
+  await page.goto("/quran");
+  const card = page.locator(".home-thread");
+  await expect(card).toContainText("Writer shared a reflection");
+  await expect(card.locator(".home-excerpt")).toHaveAttribute("href",reflection.url);
+  await expect(card.locator(".home-source")).toContainText("Quran 31:19");
+  await expect(card.locator(".home-source")).toHaveAttribute("href","/quran/translations/quran:31:19");
+});
+
+test("an empty feed leaves just the composer above the shelf", async ({page}) => {
+  await session(page);
+  await page.route("**/api/v1/community/feed*",route => route.fulfill({json:{items:[]}}));
+  await page.goto("/");
+  await expect(page.locator(".home-community .community-compose-link")).toBeVisible();
+  await expect(page.locator(".home-activity-loading")).toHaveCount(0);
+  await expect(page.locator(".home-thread")).toHaveCount(0);
+  await expect(page.locator(".home-community")).not.toContainText("question");
+  expect((await page.locator(".home-community-slot").boundingBox())!.height).toBeLessThan(160);
 });
 
 test("desktop and catalog visits leave the community feed unloaded", async ({page}) => {

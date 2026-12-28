@@ -150,7 +150,7 @@ for (const width of [390, 1440]) {
     for (const [path, query] of [["/quran","saheeh"], ["/","nawawi"]]) {
       await page.goto(path);
       const shelf = page.locator(".library-shelf");
-      if (width === 390) await expect(page.locator(".home-thread")).toBeVisible();
+      if (width === 390) await expect(page.locator(".home-community").filter({hasNot: page.locator(".home-activity-loading")})).toBeVisible();
       const neighbor = shelf.locator(".library-volume").nth(1);
       await expect(neighbor.locator(".library-book-cover .bi")).toHaveCSS("color", "rgb(239, 210, 145)");
       await neighbor.click();
@@ -251,7 +251,7 @@ test("swiping brings the nearest cover forward before release on both shelves", 
       const shelf = page.locator(".library-shelf[data-deck] .library-volumes");
       const covers = shelf.locator(".library-volume");
       await expect(covers.first()).toHaveAttribute("data-position","center");
-      await expect(page.locator(".home-thread")).toBeVisible();
+      await expect(page.locator(".home-community").filter({hasNot: page.locator(".home-activity-loading")})).toBeVisible();
       const bounds = (await shelf.boundingBox())!;
       const start = Math.floor(bounds.x + bounds.width * 0.85);
       const y = Math.floor(bounds.y + 40);
