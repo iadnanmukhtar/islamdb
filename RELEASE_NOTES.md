@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Tafsir and Translations modal headings
+
+- Both tabs now show the surah name first, as in “al-Ṭalāq 65:7”. Tafsir keeps the verse-ending marker and omits the repeated reference before the Arabic text, matching the detail page. Verified in Chrome at 390px and 1240px and with four passing Playwright tests.
+
 ### Hadith and Qur’an image sharing
 
 - Choose Portrait (4:5) or Square (1:1) and tap or hold the plus and minus buttons to adjust Arabic and translation sizes independently. The preview fits text on opening and format changes, skips repeated fitting during manual adjustments and prompts you to use Fit text before exporting an overflowing card. Copy image is the primary action. Phones keep extra actions under More sharing options, and desktop shows them beside the preview. Verified in Chrome at phone and desktop sizes with long hadiths, single ayahs, selected ranges, translator changes, touch and keyboard controls, clipboard and native share simulations, and PNG downloads at 1080 × 1350 and 1080 × 1080.

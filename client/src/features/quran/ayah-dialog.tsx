@@ -366,7 +366,7 @@ export function AyahDialog(p: {
                   </Show>
                   <header class="quran-study-section-header ayah-dialog-heading">
                     <strong>
-                      {reference()} {chapter()?.title_en}
+                      {chapter()?.title_en} {reference()}
                     </strong>
                     <div role="group" aria-label="Ayah view" class="btn-group">
                       <For each={["tafsir", "translations"]}>
@@ -399,7 +399,6 @@ export function AyahDialog(p: {
                               lang="ar"
                               dir="rtl"
                             >
-                              <bdi dir="ltr">{reference()}</bdi>{" "}
                               <ArabicVerse verse={v()} words={words()} marker />
                             </div>
                           )}

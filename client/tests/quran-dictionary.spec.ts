@@ -17,6 +17,10 @@ test("dictionary cards replace a retired Tafsir and keep the chosen replacement"
   const picker = dialog.locator(".book-switch-picker");
   await page.getByRole("button", { name: "View translations of Quran 20:24" }).click();
   await tafsir.click();
+  await expect(dialog.locator(".ayah-dialog-heading strong")).toHaveText("Ṭā Hā 20:24");
+  const source = dialog.locator(".ayah-dialog-source");
+  await expect(source.locator(".quran-study-ending")).toBeVisible();
+  await expect(source).not.toContainText("20:24");
   await expect(dialog.locator(".tafsir-commentary").first()).toBeVisible();
   await expect(picker.locator("summary")).toContainText("Mokhtasar");
   await expect(dialog.getByLabel("Open full page")).toHaveAttribute("href", "/quran/tafsir/mokhtasar/quran:20:24");
@@ -77,7 +81,7 @@ for (const width of [1240, 390]) {
     await button.click();
     const dialog = page.locator("dialog.ayah-dialog[open]");
     await expect(dialog).toHaveAccessibleName("Translations of Quran 20:24");
-    await expect(dialog.locator(".ayah-dialog-heading")).toContainText("20:24 Ṭā Hā");
+    await expect(dialog.locator(".ayah-dialog-heading")).toContainText("Ṭā Hā 20:24");
     await expect(dialog.locator(".ayah-dialog-hero-translation")).toContainText("Bridges");
     const names = dialog.locator(".ayah-translation-entry summary strong");
     await expect(names).toContainText(["Saheeh Int'l", "Bridges"]);
