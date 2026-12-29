@@ -56,7 +56,7 @@ function sharhSource(heading: boolean): Source {
     from: `hdith_${heading ? "toc" : "hadith"}_sharh s ${sharhJoin}
     JOIN ${owner} h ON h.id=s.${heading ? "toc" : "hadith"}_id JOIN books hb ON hb.id=h.bookId`,
     where: "(COALESCE(s.text,'')<>'' OR COALESCE(s.text_en,'')<>'')",
-    fields: `'sharh' corpus,b.alias book,${url} url,CONCAT_WS(' ',s.title,s.title_en) title,CONCAT_WS('\n',s.text,s.text_en) original`,
+    fields: `'sharh' corpus,b.alias book,b.ordinal bookOrdinal,${url} url,CONCAT_WS(' ',s.title,s.title_en) title,CONCAT_WS('\n',s.text,s.text_en) original`,
   };
 }
 export const supportedCommentary = ["c.text", "c.text_en", "c.footnotes", "c.footnotes_en"]
@@ -83,7 +83,7 @@ export const indexSources: Record<string, Source> = {
       (b.hidden=1 AND b.type='hadith' AND EXISTS (
         SELECT 1 FROM hadiths_virtual v JOIN books vb ON vb.id=v.bookId
         WHERE v.hadithId=h.id AND vb.hidden=0))`,
-    fields: `${readerProjection(verseFields, true)},IF(b.type='quran',${verseStamp},NULL) readerStamp,h.id reportId,b.type corpus,b.hidden,b.alias book,CONCAT('/',b.alias,':',h.num) url,${reportTitle} title,
+    fields: `${readerProjection(verseFields, true)},IF(b.type='quran',${verseStamp},NULL) readerStamp,h.id reportId,b.type corpus,b.hidden,b.alias book,b.ordinal bookOrdinal,CONCAT('/',b.alias,':',h.num) url,${reportTitle} title,
       h.tocId passageTocId,h.num0 passageNum0,IF(b.type='hadith',${reportBody},${reportOriginal}) original,
       ${reportNotes} sourceNotes,
       IF(b.type='quran',(SELECT GROUP_CONCAT(CONCAT_WS(' ',w.lemma,w.root,w.stem) SEPARATOR ' ')
@@ -93,7 +93,7 @@ export const indexSources: Record<string, Source> = {
     id: "c.id",
     from: "hadiths_commentary c JOIN books b ON b.id=c.bookId",
     where: `b.hidden=0 AND b.type IN ('tafsir','trans') AND (${supportedCommentary})`,
-    fields: `${readerProjection(commentaryFields)},${commentaryStamp} readerStamp,IF(b.type='trans','translation','tafsir') corpus,b.alias book,
+    fields: `${readerProjection(commentaryFields)},${commentaryStamp} readerStamp,IF(b.type='trans','translation','tafsir') corpus,b.alias book,b.ordinal bookOrdinal,
       CONCAT(${bookPrefix},'/quran:',c.surah,':',c.ayahFrom,IF(c.ayahTo>c.ayahFrom,CONCAT('-',c.ayahTo),'')) url,
       CONCAT_WS(' ',b.shortName,b.shortName_en) title,CONCAT_WS('\n',c.text,c.text_en,c.footnotes,c.footnotes_en) original`,
   },
@@ -104,7 +104,7 @@ export const indexSources: Record<string, Source> = {
     // Sharh books have their own public catalog even when hidden from the main shelf.
     where: `((b.hidden=0 AND (m.topic_id IS NOT NULL OR COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'' OR ${editionNoteText} IS NOT NULL))
       OR (b.type='sharh' AND ${authoredIntroduction}))`,
-    fields: `IF(COALESCE(t.intro,'')='' AND COALESCE(t.intro_en,'')='', 'toc', 'intro') corpus,b.alias book,CONCAT(${bookPrefix},IF(${authoredIntroduction},CONCAT('/introduction/',${articleNumber}),CONCAT(${headingPath}))) url,
+    fields: `IF(COALESCE(t.intro,'')='' AND COALESCE(t.intro_en,'')='', 'toc', 'intro') corpus,b.alias book,b.ordinal bookOrdinal,CONCAT(${bookPrefix},IF(${authoredIntroduction},CONCAT('/introduction/',${articleNumber}),CONCAT(${headingPath}))) url,
       m.topic_id canonicalTopic,m.topic_id category,ct.title canonicalTitle,ct.title_en canonicalTitleEn,
       CONCAT_WS(' ',t.title,t.title_en) title,CONCAT_WS('\n',t.intro,t.intro_en,${editionNoteText}) original`,
   },

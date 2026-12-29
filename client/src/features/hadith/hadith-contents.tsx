@@ -274,7 +274,7 @@ function BookContents(p: { data: Row }) {
     <>
       <BookCollectionNav collection={collection} />
       <BookPage layout="contents" {...searchBookContext(book, "b")} class="hadith-contents-layout">
-        <PageMetadata coverBook={book} entity={bookEntity(book, "/" + book.alias)} title={[book.name_en, book.author_en].filter(Boolean).join(" | ")} path={"/" + book.alias}
+        <PageMetadata browserTitle={[book.name_en || book.shortName_en || book.alias, "Contents"]} coverBook={book} entity={bookEntity(book, "/" + book.alias)} title={[book.name_en, book.author_en].filter(Boolean).join(" | ")} path={"/" + book.alias}
           description={"Browse the table of contents for " + book.name_en + ", with chapter and section links to " + (book.type === "hadith" ? "Arabic hadith and English translations." : "the historical text and translations.")}
           modified={latestRevision([book.content_lastmod])} />
         <section ref={contents} class="col-lg">

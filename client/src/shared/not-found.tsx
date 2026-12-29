@@ -1,7 +1,8 @@
+import { BrowserTitle } from "./browser-title";
 import { parseRef } from "@hadithdb/quran-review-core";
 import { studyAddress } from "../features/quran/quran-study-data";
 import { defaultTranslationAlias, khattabAlias } from "../../../shared/quran-translation";
-import { Meta, Title } from "@solidjs/meta";
+import { Meta } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
 import { HttpStatusCode } from "@solidjs/start";
 import { createResource, Show } from "solid-js";
@@ -163,7 +164,7 @@ export function NotFound(p: { status?: number; guestTranslation?: boolean }) {
   return <main class="reader-not-found">
     <HttpStatusCode code={p.status || 404}/><Meta name="robots" content="noindex,follow"/>
     <Show when={result()}>{r => <>
-      <Title>{r().title}</Title>
+      <BrowserTitle value={r().title} />
       <div class="missing-copy"><small>{p.status || 404}　/　PAGE NOT FOUND</small>
         <h1>{r().title}</h1><p>{r().message}</p>
       </div>

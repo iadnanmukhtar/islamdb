@@ -1,3 +1,4 @@
+import { BrowserTitle } from "../../shared/browser-title";
 import { useSearchParams } from "@solidjs/router";
 import { publishBookPagination } from "./book-pagination";
 import { createTextSize } from "./text-size";
@@ -6,7 +7,6 @@ import { attachPageTurnGestures } from "./page-turn-gestures";
 import { pageTurnDirection } from "./page-turn-key";
 import { enterReaderFullscreen } from "./reader-fullscreen";
 import { createEffect, createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { Title } from "@solidjs/meta";
 import { bookPath } from "../../../../shared/book-path";
 import { DialogHeading } from "../../shared/dialog-heading";
 import { Icon } from "../../shared/icon";
@@ -269,7 +269,7 @@ export function EpubReader(p: {alias:string}) {
   }
   return <main class="epub-reader" data-reading-controls="" data-type={!book.error ? book()?.type : undefined}
     data-fullscreen={fullscreen() ? "" : undefined}>
-    <Title>{book.error ? "EPUB reader" : (book()?.title || "EPUB reader")}</Title>
+    <BrowserTitle value={book.error ? "EPUB reader" : (book()?.title || "EPUB reader")} />
     <Show when={!book.error && !section.error} fallback={<p role="alert">Unable to open this EPUB. <button onClick={() => void refetch()}>Retry</button></p>}>
       <Show when={book()} fallback={<p role="status">Opening EPUB…</p>}>{publication => <>
         <header class="epub-toolbar">

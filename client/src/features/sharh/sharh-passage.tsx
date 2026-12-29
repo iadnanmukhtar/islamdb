@@ -146,6 +146,7 @@ export function SharhPassage(p: {data: Row; url: string}) {
     <PageMetadata coverBook={current().book} entity={{ "@type": "CreativeWork", "@id": active().url.split("?")[0] + "#commentary", name: pageTitle(),
       isPartOf: bookEntity(current().book, "/sharh/" + encodeURIComponent(current().book.alias)),
       about: current().kind === "hadith" ? { "@id": "/" + current().items[0].parentBook + ":" + current().items[0].parentNumber + "#passage" } : undefined }}
+      browserTitle={[referenceLabel(), title(current().book), current().kind === "heading" && selected()?.title_en]}
       title={pageTitle()} description={title(current().book) + " — " + referenceLabel() + ": " + current().items.map((row: Row) => row.text_en || row.text).join(" ")}
       path={active().url.split("?")[0]} article modified={revision()} previous={current().navigation.prev} next={current().navigation.next} />
     <section class="col-lg">

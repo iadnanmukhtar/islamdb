@@ -1,3 +1,4 @@
+import { ayahTitleRange } from "../../shared/browser-title";
 import { signedInUser } from "../account/google-sign-in";
 import { historyFor } from "../account/reader-history";
 import { ComparisonPage } from "./mushaf-comparison";
@@ -294,7 +295,9 @@ export function MushafReader(p: { initial: Row }) {
         class="quran-mushaf-stream"
         data-reader-quran-ref={active().surah + ":" + active().ayah}
       >
-        <PageMetadata entity={quranWork} title={recall ? title : "Quran " + (practice ? "practice" : "mushaf") + " page " + metadataPage() + readingTitle() + " | Ayat " + pageRange()}
+        <PageMetadata browserTitle={recall ? ["Mudhakkir " + reviewRef, "Mushaf " + metadataPage()] :
+          [(practice ? "Practice " : "Mushaf ") + metadataPage(), reading()[1] !== "hafs" && readingName(), ayahTitleRange(pageRange())]}
+          entity={quranWork} title={recall ? title : "Quran " + (practice ? "practice" : "mushaf") + " page " + metadataPage() + readingTitle() + " | Ayat " + pageRange()}
           description={recall ? "Strengthen your recall of Quran " + reviewRef + " in the Digital Khatt Mushaf with adaptive spaced repetition."
             : (practice ? "Practice memorizing" : "Read") + " Quran page " + metadataPage() + ", ayat " + pageRange() + (practice ? ", in the 15-line Digital Khatt Mushaf with focused hide-and-reveal controls." : ", in the 15-line Digital Khatt Arabic Mushaf.")}
           path={recall ? "/quran/review" : "/quran/page/" + metadataPage() + (practice ? "?memorize" : "")} robots={recall ? "noindex,follow" : undefined} />

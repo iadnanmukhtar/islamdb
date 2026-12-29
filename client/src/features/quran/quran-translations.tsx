@@ -1,3 +1,4 @@
+import { ayahTitleRange, BrowserTitle } from "../../shared/browser-title";
 import { onTranslationSession } from "../account/google-sign-in";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { createStudyReading } from "./study-reading";
@@ -123,7 +124,8 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
       items={headings} href={headingHref}/>
     <BookPage layout="reader" class="quran-translations quran-study-layout ux-system" data-reader-quran-ref={reference}>
     <section class="col-lg">
-    <PageMetadata entity={quranPassage(study.chapter, reference)} title={title} path={base + "/quran:" + reference}
+    <PageMetadata browserTitle={[ayahTitleRange(reference), "Translations", study.chapter.title_en]}
+      entity={quranPassage(study.chapter, reference)} title={title} path={base + "/quran:" + reference}
       description={study.chapter.title_en + " " + reference + ": " + (verse.body_en || verse.body)}
       previous={study.previous ? base + study.previous : undefined} next={study.next ? base + study.next : undefined}
       modified={latestRevision([verse.lastfixed])} />
@@ -193,6 +195,7 @@ export function QuranTranslations(p: { reference: string }) {
   });
   onTranslationSession(() => { void reloadBooks(); void refetch(); });
   return <Show when={result()} keyed>{r => r.status === 404 || r.status === 416 ? <NotFound status={r.status}/> : r.data ? <TranslationReader data={r.data} books={catalog()?.books || []}/> :
-    <section role="alert"><HttpStatusCode code={r.status}/>{r.error} <button onClick={() => refetch()}>Retry</button></section>
+    <section role="alert"><BrowserTitle value={[p.reference, "Translations unavailable"]} />
+      <HttpStatusCode code={r.status}/>{r.error} <button onClick={() => refetch()}>Retry</button></section>
   }</Show>;
 }

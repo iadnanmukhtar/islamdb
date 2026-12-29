@@ -195,6 +195,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
           headline: r.title || undefined, author: author.name ? { "@type": "Person", name: author.name,
             url: authorUrl, "@id": authorUrl && authorUrl + "#person" } : undefined,
           datePublished: published, dateModified: modified }}
+          browserTitle={[forumPost ? r.title || "Community post" : title, author.name]}
           title={r.blogCommentSlug ? "Pearls | " + title + (author.name ? " — " + author.name : "") : r.social?.title_en || title}
           description={r.blogCommentSlug ? r.subtitle || r.excerpt || title : r.social?.description_en || r.subtitle || r.excerpt || title}
           image={mediaUrl(previewImage)} imageAlt={previewImage ? title : undefined} largeImage={article} article

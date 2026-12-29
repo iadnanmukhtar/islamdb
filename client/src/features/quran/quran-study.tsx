@@ -1,3 +1,4 @@
+import { ayahTitleRange, BrowserTitle } from "../../shared/browser-title";
 import { onTranslationSession, signedInUser } from "../account/google-sign-in";
 import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { createStudyReading } from "./study-reading";
@@ -468,6 +469,15 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
   };
   const canonicalStudy = () => "/quran/" + encodeURIComponent(p.alias) + "/" +
     (current().address.start == null ? headingPath(current().heading) : "quran:" + metaReference());
+  const browserTitle = () => {
+    const { address, book, chapter, heading } = current();
+    const section = address.start == null;
+    return [
+      section ? "§" + headingPath(heading).replaceAll("/", ".") : ayahTitleRange(metaReference()),
+      p.alias === defaultTranslationAlias ? "Sahih International" : book.shortName_en || book.name_en,
+      chapter.title_en, section && heading.title_en,
+    ];
+  };
   const metadataTitle = () => {
     const { address, book, chapter, heading, parent, focusHeading } = current();
     const surah = "Surah " + chapter.title_en;
@@ -684,7 +694,7 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
         <PageMetadata entity={{ "@type": "CreativeWork", "@id": canonicalStudy() + "#translation", name: metadataTitle(),
           isPartOf: bookEntity(current().book, "/quran/" + encodeURIComponent(p.alias)),
           translationOfWork: quranPassage(current().chapter, metaReference()) }}
-          title={metadataTitle()} description={current().chapter.title_en + " " + metaReference() + ": " + translationExcerpt()}
+          browserTitle={browserTitle()} title={metadataTitle()} description={current().chapter.title_en + " " + metaReference() + ": " + translationExcerpt()}
           path={canonicalStudy()} previous={current().previous || undefined} next={current().next || undefined} modified={revision()} />
         <section class="col-lg">
           <h1 class="visually-hidden">{title()}</h1>
@@ -791,6 +801,7 @@ export function QuranStudyPage() {
           />
         ) : (
           <section role="alert">
+            <BrowserTitle value="Unable to open Quran study" />
             <HttpStatusCode code={r.status} />
             {r.error} <button onClick={() => refetch()}>Retry</button>
           </section>

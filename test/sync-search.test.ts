@@ -22,7 +22,7 @@ test("drop-first requires the configured name, an exclusive lock and a verified 
   }));
   t.mock.method(pool, "execute", async (sql: string) => {
     if (sql.startsWith("SELECT STRAIGHT_JOIN h.id"))
-      return [[{ sourceId: "1", corpus: "quran", book: "quran", url: "/quran:1:1", original: "Text",
+      return [[{ sourceId: "1", corpus: "quran", book: "quran", bookOrdinal: "0", url: "/quran:1:1", original: "Text",
         reader_h1: 1, reader_h2: 1, reader_numInChapter: 1, reader_num: "1:1",
         reader_ordinal: 2, passageTocId: 11, passageNum0: 1.001 }]];
     if (sql.includes("FROM toc t") && sql.includes("t.h1 IN")) {
@@ -54,9 +54,14 @@ test("drop-first requires the configured name, an exclusive lock and a verified 
     if (url.pathname === "/indexes") stage = (await request.json()).uid;
     if (url.pathname === "/indexes/" + stage + "/documents" && request.method === "POST") {
       const [first] = await request.json();
+      assert.equal(first.bookOrdinal, 0);
       assert.equal(first.passage.h2.id, "11");
       assert.equal(first.passage.next, "/quran/2/1");
     }
+    if (url.pathname === "/indexes/" + stage + "/settings/ranking-rules")
+      return Response.json(["words", "exactness"]);
+    if (url.pathname === "/indexes/" + stage + "/settings")
+      assert.deepEqual((await request.json()).rankingRules, ["words", "exactness", "bookOrdinal:asc"]);
     if (request.method === "GET") {
       if (url.pathname === "/indexes/" + indexName) return Response.json({ uid: indexName });
       if (url.pathname === "/tasks/1") return Response.json({ uid: 1, status: "succeeded" });

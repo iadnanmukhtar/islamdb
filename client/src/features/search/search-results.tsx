@@ -481,7 +481,8 @@ export function SearchResults() {
   const editSearch = () => window.dispatchEvent(new Event("islamdb-edit-search"));
   return (
     <main ref={layout} class="search-results-layout ui-sidebar-page ux-system">
-      <PageMetadata title={"Search results for " + term()} description={"Search results for “" + term() + "” in the library."} robots="noindex,follow" />
+      <PageMetadata browserTitle={[term().trim() && "“" + term().trim() + "”", selected().length === 1 ? selected()[0].label : "Search"]}
+        title={"Search results for " + term()} description={"Search results for “" + term() + "” in the library."} robots="noindex,follow" />
       <Show when={!current()?.status} fallback={
         <section class="search-results-outage" aria-labelledby="search-outage-heading">
           <HttpStatusCode code={current()?.status || 503} />

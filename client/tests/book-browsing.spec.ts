@@ -694,16 +694,20 @@ for (const [alias, last] of [["hisn", 2], ["sharh/sharh-hisn", 11]] as const) {
     await page.locator("#article-" + last).waitFor();
     await page.evaluate(() => document.fonts.ready);
     const length = await page.evaluate(() => history.length);
+    const overview = await page.title();
     for (const n of [last, 1, 0, 2]) {
       await page.evaluate(n => {
         const top = n ? document.getElementById("article-" + n)!.getBoundingClientRect().top + scrollY - 100 : 0;
         window.scrollTo({top,behavior:"instant"});
       }, n);
       await expect(page).toHaveURL(base + (n ? "/" + n : ""));
+      await expect(page).toHaveTitle(n ? new RegExp(" — Introduction " + n + " [—|] ") : overview);
       await expect(page.locator("article[data-article-url]")).toHaveCount(last);
       expect(await page.evaluate(() => history.length)).toBe(length);
     }
+    const scrolled = await page.title();
     await page.reload();
+    await expect(page).toHaveTitle(scrolled);
     await expect(page.locator("article[data-article-url]")).toHaveCount(1);
     await expect(page.locator("#article-2")).toBeVisible();
   });

@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Exclude backend URLs from crawling
+
+- Both hosts now exclude legacy reader, page, catalog, canonical contents, comment and like endpoints and the MCP transport. JSON and Markdown query options no longer override API exclusions. Public reading formats, downloads, Community images and MCP documentation remain crawlable. The reader API proxy supplies a missing noindex header for backend responses, and the MCP schema now sends noindex.
+- Verified both hosts in a local production build. Checked the rules with the Cloudflare preamble against 665,194 sitemap entries and found none blocked. All eight crawler and legacy reader tests passed.
+
+### Recover Community image links missing the API prefix
+
+- Old image addresses now redirect to the media endpoint, which checks access. Replayed 54 distinct addresses locally against the live catalog. 38 returned images and 16 remained unavailable to guests.
+
+### Make browser tabs easier to distinguish
+
+- Browser tabs and history now lead with the page, reference or search query, with the brand last except on the two homepages. Quran tabs put the translation or commentary immediately after the ayah reference. Mushaf and Practice retain non-Ḥafṣ reading names. Book chapters and introductions keep their numbers, dictionary entries keep the headword and gloss, and Community articles retain their authored titles. Notebook now identifies itself in the initial HTML. Sharing titles and page headings are unchanged.
+- Introduction titles follow the numbered article as you scroll and return to the overview at the top. The Quran library keeps its title when the contents tabs load in development. Community moderation and reader errors have distinct titles. Shared notes use “Shared note” to keep the note heading out of browser history. Empty search queries no longer show empty quotes.
+- Checked initial HTML and Chrome history, compared sharing metadata against the previous local build, and ran the client TypeScript check and browser tests for navigation, Back, reading changes, scrolling, reloads, a simulated shared note and mobile layouts. Local search returned HTTP 503, so search titles were checked on the error pages.
+
 ### Restore old Hadith outline links
 
 - Old outline links now open the public book or the chapter destination used by its contents list. Reader options carry through. Hidden books and unknown chapters still return 404. Replayed all 87 distinct outline paths from December 22–29 locally against the live catalog. Each reached HTTP 200 in one redirect. All six legacy reader tests and the TypeScript check passed.

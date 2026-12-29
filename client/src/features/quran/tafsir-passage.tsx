@@ -1,3 +1,4 @@
+import { ayahTitleRange } from "../../shared/browser-title";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { textColorStyles } from "../../../../shared/markdown-color";
 import { digits } from "../../../../shared/verse-script";
@@ -328,6 +329,7 @@ export function TafsirPassage(p: { data: Row; url: string }) {
   const current = () =>
     closestSection(d(), verse()) || d().chapter;
   const headingHref = (h: Row) => headingPath(d(), h);
+  const workName = () => (d().book.shortName_en || d().book.name_en).replace(/^Tafsir\s+/i, "");
   const title = () => {
     const passage = section(d(), verse());
     const number = passage ? " §" + d().surah + "." + Number(passage.h2) : "";
@@ -451,7 +453,8 @@ export function TafsirPassage(p: { data: Row; url: string }) {
       >
         <PageMetadata coverBook={d().book} entity={{ "@type": "CreativeWork", "@id": d().canonicalHref + "#commentary", name: title(),
           isPartOf: bookEntity(d().book, workPath(d())), about: quranPassage(d().chapter, range(d())) }}
-          title={title()} description={"Tafsir " + (d().book.shortName_en || d().book.name_en).replace(/^Tafsir\s+/i, "") + " — " + d().chapter.title_en + " " + range(d()) + ": " + (d().items[0]?.text_en || d().items[0]?.html_en || d().items[0]?.text || d().items[0]?.html_ar || "")}
+          browserTitle={[ayahTitleRange(range(d())), workName(), d().chapter.title_en]}
+          title={title()} description={"Tafsir " + workName() + " — " + d().chapter.title_en + " " + range(d()) + ": " + (d().items[0]?.text_en || d().items[0]?.html_en || d().items[0]?.text || d().items[0]?.html_ar || "")}
           path={d().canonicalHref} article modified={revision()} previous={d().navigation.prev} next={d().navigation.next} />
         <section class="col-lg">
           <h1 class="visually-hidden">{title()}</h1>

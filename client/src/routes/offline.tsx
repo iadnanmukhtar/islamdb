@@ -1,4 +1,5 @@
-import { Meta, Title } from "@solidjs/meta";
+import { BrowserTitle } from "../shared/browser-title";
+import { Meta } from "@solidjs/meta";
 import { onMount } from "solid-js";
 import { useNavigate } from "@solidjs/router";
 export default function Offline() {
@@ -9,7 +10,7 @@ export default function Offline() {
   });
   return (
     <section id="offline-entry">
-      <Title>Offline library</Title>
+      <BrowserTitle value="Offline library" />
       <Meta name="robots" content="noindex,nofollow" />
       <h1>Offline library</h1>
       <p>Open a previously visited text or your notebook.</p>

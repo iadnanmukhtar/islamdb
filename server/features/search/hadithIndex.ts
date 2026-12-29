@@ -17,10 +17,11 @@ export function hadithAttributes(books: Row[]) {
   return [...fields, ...visible.map(bookAttribute)];
 }
 
-export async function searchIndexSettings() {
+export async function searchIndexSettings(defaultRules: string[]) {
   // Declare even empty collections so a scoped query also works on sample builds.
   const books = await rows("SELECT alias,books.virtual FROM books WHERE hidden=0 AND type='hadith' ORDER BY id");
   return {
+    rankingRules: [...defaultRules, "bookOrdinal:asc"],
     searchableAttributes: ["title", "normalized_text", "sourceText", "virtualText", ...books.map(bookAttribute)],
     filterableAttributes: ["corpus", "book", "category", {
       attributePatterns: ["studyId", "studyOwner", "references", "virtualReferences.id", "virtualReferences.book"],
@@ -102,7 +103,7 @@ export async function attachVirtualReferences(reports: Row[], query = rows, with
   if (!reports.length) return;
   const byId = new Map(reports.map(row => [String(row.sourceId), row]));
   const placements = await query(
-    `SELECT v.hadithId,v.id,v.num,vb.alias book,CONCAT_WS(' ',vb.shortName_en,v.num,h.title,h.title_en) title,
+    `SELECT v.hadithId,v.id,v.num,vb.alias book,vb.ordinal bookOrdinal,CONCAT_WS(' ',vb.shortName_en,v.num,h.title,h.title_en) title,
        v.note,v.note_en${withSource ? `,${reportBody} original,${reportNotes} sourceNotes,${reportTitle} sourceTitle` : ""}
      FROM hadiths_virtual v JOIN books vb ON vb.id=v.bookId JOIN hadiths h ON h.id=v.hadithId
      ${withSource ? "JOIN books b ON b.id=h.bookId" : ""}
@@ -112,6 +113,8 @@ export async function attachVirtualReferences(reports: Row[], query = rows, with
   for (const report of reports) report.virtualReferences = [];
   for (const row of placements) {
     const report = byId.get(String(row.hadithId))!;
+    // Hidden sources open at their first public placement in reader order.
+    if (Number(report.hidden) && !report.virtualReferences.length) report.bookOrdinal = row.bookOrdinal;
     if (withSource && !report.virtualReferences.length) {
       report.original = row.original;
       report.title = row.sourceTitle;

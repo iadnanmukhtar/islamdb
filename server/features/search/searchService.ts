@@ -148,6 +148,7 @@ export interface Document extends HadithFields {
   sourceId: string;
   corpus: string;
   book: string | string[];
+  bookOrdinal?: number;
   category: string;
   url: string;
   title: string;
@@ -193,6 +194,7 @@ export function toDocument(
     sourceId: String(row.sourceId),
     corpus: String(row.corpus),
     book: String(row.book),
+    ...(row.bookOrdinal != null && { bookOrdinal: Number(row.bookOrdinal) }),
     category: String(row.category || ""),
     url,
     title,

@@ -385,7 +385,7 @@ export default function Memorizer() {
           : "mudhakkir-landing"
       }
     >
-      <PageMetadata title="Mudhakkir | Review your hifz" path="/quran/review"
+      <PageMetadata browserTitle={["Mudhakkir", "Review your hifz"]} title="Mudhakkir | Review your hifz" path="/quran/review"
         description="Keep track of your hifz by surah and Mushaf page, and see which ayat to review today." />
       <Show
         when={signed()}

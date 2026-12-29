@@ -642,7 +642,9 @@ export function CommunityWall(p: { memberHandle?: string }) {
   });
   return (
     <main class="community-wall-page">
-      <PageMetadata title={viewedAuthor()?.publicName || (blog() ? archiveTitle() : scope() === "everyone" ? "Hadith Unlocked community" : title())} description={viewedAuthor()?.bio || (blog() ? archiveDescription() : feedDescription())}
+      <PageMetadata browserTitle={viewedAuthor()?.publicName ? [viewedAuthor().publicName, "Community"]
+        : blog() ? ["Blog", first()?.pageNumber > 1 && "Page " + first()!.pageNumber] : title()}
+        title={viewedAuthor()?.publicName || (blog() ? archiveTitle() : scope() === "everyone" ? "Hadith Unlocked community" : title())} description={viewedAuthor()?.bio || (blog() ? archiveDescription() : feedDescription())}
         path={blog() ? "/blog/" + (first()?.pageOffset ? "?o=" + first()?.pageOffset : "") : undefined}
         previous={blog() && first()?.previousOffset != null ? "/blog?o=" + first()?.previousOffset : undefined}
         next={blog() && first()?.hasMore ? "/blog?o=" + first()?.offset : undefined}

@@ -54,7 +54,7 @@ export function HelpPage(p: {
         placeholder="Choose topic" locationLinks items={destinations()} />
     </Show>
     <main class="ux-system help-page" classList={{ "ui-narrow-page": !p.topics, "ui-sidebar-page section-rail-layout": !!p.topics }}>
-      <PageMetadata title={title() + " | Hadith Unlocked"} description={description()}
+      <PageMetadata browserTitle={title()} title={title() + " | Hadith Unlocked"} description={description()}
         path={page()?.path ?? "/help"} pageType={page() ? "WebPage" : "CollectionPage"} />
       <header class="ux-page-heading">
         <Show when={guide()}><nav class="help-breadcrumb" aria-label="Breadcrumb">

@@ -61,6 +61,9 @@ export async function forwardReaderApi({ request }: APIEvent) {
     "x-content-type-options",
   ])
     if (res.headers.has(key)) out.set(key, res.headers.get(key)!);
+  // Some host/path combinations reach the reader without the nginx robots header.
+  const publicAsset = /^\/api\/v1\/(?:community\/(?:media|profile-photo)\/|books\/[^/]+\/download\.(?:json|epub)$)/.test(pathname);
+  if (!publicAsset && !out.has("x-robots-tag")) out.set("x-robots-tag", "noindex, nofollow");
   if (pathname.startsWith("/api/v1/login/")) {
     for (const cookie of res.headers.getSetCookie())
       if (cookie.startsWith(communityAccessCookie + "=") || cookie.startsWith(recoveryCookie + "="))

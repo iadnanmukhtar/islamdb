@@ -6,7 +6,6 @@ import { matchesNote, notebookOrder } from "./note-search";
 import { excerpt } from "./note-excerpt";
 import { HelpLink } from "../../shared/help-link";
 import { OverflowMenu } from "../../shared/overflow-menu";
-import { PageMetadata } from "../../shared/page-metadata";
 import {
   createEffect,
   createMemo,
@@ -212,7 +211,6 @@ export function NotebookLanding(p: {
       class="container notebook-landing ux-system"
       data-note-theme={p.settings.active().theme}
     >
-      <PageMetadata title={p.app ? "Notebook" : "My notebook"} description="Your private reading notes" robots="noindex,nofollow" />
       <section aria-label="Private notes">
         <header class="notebook-heading ux-page-heading d-flex align-items-center justify-content-between mb-3">
           <div>

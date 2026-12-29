@@ -1,3 +1,4 @@
+import { BrowserTitle } from "../../shared/browser-title";
 import { IntroductionLink, IntroductionOutline, matchingArticles } from "../reader/introduction-outline";
 import { NotFound } from "../../shared/not-found";
 import { trackVisibleHeading } from "../../shared/track-visible-heading";
@@ -6,7 +7,7 @@ import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
 import { bookEntity } from "../../shared/structured-data";
 import { HttpStatusCode } from "@solidjs/start";
-import { Meta, Title } from "@solidjs/meta";
+import { Meta } from "@solidjs/meta";
 import { PageMetadata } from "../../shared/page-metadata";
 import { PagePending } from "../../shared/page-pending";
 import { BookPage } from "../reader/book-page";
@@ -90,11 +91,11 @@ export function SharhContents() {
   </>;
   return <><BookCollectionNav collection="sharh" /><Show when={data()} fallback={<Show when={result()?.status} fallback={<PagePending />}>{status => status() === 404 ? <NotFound/> : <section>
       <HttpStatusCode code={status()} /><Meta name="robots" content="noindex,follow" />
-      <Title>Unable to load Sharḥ</Title>
+      <BrowserTitle value="Unable to load Sharḥ" />
       <p role="alert">Unable to load Sharḥ contents.</p>
       <button onClick={() => refetch()}>Retry</button>
     </section>}</Show>}>{d => <BookPage layout="contents" {...searchBookContext(d().book, "b")} class="sharh-contents">
-    <PageMetadata coverBook={d().book} entity={bookEntity(d().book, "/sharh/" + encodeURIComponent(d().book.alias))} title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
+    <PageMetadata browserTitle={[d().book.name_en || d().book.shortName_en || d().book.alias, "Contents"]} coverBook={d().book} entity={bookEntity(d().book, "/sharh/" + encodeURIComponent(d().book.alias))} title={label(d().book)} description={"Browse " + label(d().book) + " by chapter and section" + (d().source ? " of " + label(d().source) : "") + " and open its explanations."}
       path={"/sharh/" + encodeURIComponent(d().book.alias) + (params.book && d().source ? "?book=" + encodeURIComponent(d().source.alias) : "")} />
     <section class="col-lg">
       <BookContentsHeading book={d().book} title={label(d().book)} arabic={d().book.shortName || d().book.name} />

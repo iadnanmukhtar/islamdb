@@ -19,7 +19,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v12-study";
+export const catalogResponseVersion = "catalog-references-v13-book-ordinal";
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];
@@ -216,7 +216,8 @@ export function matchingBooks(query: string, lang: Lang, allowed: Scope) {
 				set.every(token => names.some(name => name.includes(token)))) ? 3 : -1;
 		if (rank >= 0) matches.push({book, rank});
 	}
-	return matches.sort((a,b) => a.rank - b.rank).map(match => match.book);
+	return matches.sort((a,b) => a.rank - b.rank ||
+		(a.book.ordinal ?? Infinity) - (b.book.ordinal ?? Infinity)).map(match => match.book);
 }
 
 export function bookSuggestions(query: string, allowed: Scope) {

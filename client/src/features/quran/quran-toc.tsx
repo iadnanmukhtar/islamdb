@@ -138,8 +138,12 @@ export function createQuranToc(enabled: () => boolean, work?: Row, initialMode?:
     get value() { return filter(); },
     onChange: changeFilter,
   };
+  // Create each label inside its tab so reading the keys does not consume hydration IDs.
   const tabs = () => <BookContentsTabs id="quran-toc-view-tabs" selected={mode()} onSelect={setMode}
-    labels={{ ...modes, juz: tabLabel(modes.juz, "Juz"), intros: tabLabel(modes.intros, "Intros") }} />;
+    labels={{ ...modes,
+      get juz() { return tabLabel(modes.juz, "Juz"); },
+      get intros() { return tabLabel(modes.intros, "Intros"); },
+    }} />;
   const isOpen = (n: OutlineKey) => needle() ? !collapsedMatches().has(n) : expanded().has(n);
   const open = (r: Row) => isOpen(r.n) && (!needle() || matchingPassages(r).length > 0);
   function toggle(n: OutlineKey) {

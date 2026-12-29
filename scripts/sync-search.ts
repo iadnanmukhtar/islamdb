@@ -107,7 +107,7 @@ export async function syncSearch(args: string[]) {
     await done(meili.createIndex(staging, { primaryKey: "id" }));
     created = true;
     const index = meili.index<Document>(staging);
-    await done(index.updateSettings(await searchIndexSettings()));
+    await done(index.updateSettings(await searchIndexSettings(await index.getRankingRules())));
     const pending: number[] = [];
     let total = 0;
     async function drain(name: string, count: number) {

@@ -551,7 +551,7 @@ test("ظلّل keeps the verb's shadda from search and the āyah through its can
   await page.goto(canonical);
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute("href", baseURL + canonical);
-  await expect(page).toHaveTitle("ظَلَّلَ — to shade | Quran Dictionary · Quran Unlocked");
+  await expect(page).toHaveTitle("ظَلَّلَ — to shade | Quran Dictionary");
   await expect(page.locator("#dictionary-corpus")).toContainText("Form II");
   const section = page.locator("#dictionary-verses");
   await expect(section.locator("article mark")).toHaveCount(2);
@@ -581,7 +581,7 @@ test("كبّر uses the canonical verb and gloss from the āyah dialog through s
   await expect(header.locator('[lang="en"]')).toHaveText("to magnify");
   await page.goto(canonical);
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
-  await expect(page).toHaveTitle("كَبَّرَ — to magnify | Quran Dictionary · Quran Unlocked");
+  await expect(page).toHaveTitle("كَبَّرَ — to magnify | Quran Dictionary");
   await expect(header.locator("strong")).toHaveText("كَبَّرَ");
   await expect(header.locator('[lang="en"]')).toHaveText("to magnify");
   await expect(facts.locator(".badge")).toHaveText(["4 forms", "Root ك ب ر", "4 occurrences", "4 surahs"]);

@@ -1,9 +1,10 @@
+import { BrowserTitle, type TitleParts } from "./browser-title";
 import { bookCoverPath, type CoverBook } from "../../../shared/book-cover";
 import { installTextColor } from "../../../shared/markdown-color.js";
 import { BelowContentAd } from "./below-content-ad";
 import { isQuranPath, siteBrand } from "./site-brand";
 import { serializePage, type Entity } from "./structured-data";
-import { Link, Meta, Title, useHead } from "@solidjs/meta";
+import { Link, Meta, useHead } from "@solidjs/meta";
 import { useLocation } from "@solidjs/router";
 import { Show, createMemo, createUniqueId } from "solid-js";
 import { getRequestEvent, isServer } from "solid-js/web";
@@ -49,6 +50,7 @@ function StructuredData(p: { json: string }) {
 }
 
 export function PageMetadata(p: {
+  browserTitle?: TitleParts; browserBrand?: string;
   title: string; description: string; path?: string; image?: string; imageAlt?: string; coverBook?: CoverBook; largeImage?: boolean;
   robots?: string; article?: boolean; modified?: string; published?: string;
   previous?: string; next?: string; entity?: Entity; pageType?: string;
@@ -76,7 +78,7 @@ export function PageMetadata(p: {
       <StructuredData json={serializePage({ site: site(), url: canonical(), title: p.title, description: description(),
         image: image(), modified: p.modified, published: p.published, entity: p.entity, pageType: p.pageType })} />
     </Show>
-    <Title>{p.title}</Title>
+    <BrowserTitle value={p.browserTitle ?? p.title} brand={p.browserBrand} />
     <Meta name="description" content={description()} />
     <Link rel="canonical" href={canonical()} />
     <Show when={p.previous}><Link rel="prev" href={p.previous} /></Show>

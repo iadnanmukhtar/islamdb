@@ -324,7 +324,7 @@ export function Settings() {
   }));
   return (
     <>
-      <PageMetadata title={loc.pathname.startsWith("/quran") ? "Quran settings" : "Settings"} description="Manage your account settings." robots="noindex,follow" />
+      <PageMetadata browserTitle="Settings" title={loc.pathname.startsWith("/quran") ? "Quran settings" : "Settings"} description="Manage your account settings." robots="noindex,follow" />
       <SectionNavigation navRef={el => navigation = el} class="settings-navigation"
         label="Settings sections" caption="Category" placeholder="Choose category"
         locationLinks items={destinations} />

@@ -1,3 +1,5 @@
+import { useLocation } from "@solidjs/router";
+import { PageMetadata } from "../../shared/page-metadata";
 import { isNotebookApp, notebookPath } from "../../shared/notebook-path";
 import { AdsSuppressed } from "../../shared/below-content-ad";
 import { createContext, createEffect, createSignal, onCleanup, onMount, Show, untrack, useContext, type ParentProps } from "solid-js";
@@ -129,7 +131,13 @@ export function NotebookPage() {
     host.mount(target);
     onCleanup(() => host.mount(undefined));
   });
-  return <div class="notebook-page" ref={target} />;
+  const loc = useLocation();
+  const app = () => isNotebookApp(loc.pathname);
+  return <>
+    <PageMetadata title={app() ? "Notebook" : "My notebook"} browserBrand={app() ? "" : undefined}
+      description="Your private reading notes" robots="noindex,nofollow" />
+    <div class="notebook-page" ref={target} />
+  </>;
 }
 
 export function useNoteHost() {

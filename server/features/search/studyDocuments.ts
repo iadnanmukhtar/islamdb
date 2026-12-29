@@ -40,6 +40,7 @@ export function studyDocument(
 
 export function* jadwalDocuments(row: {
   id: string;
+  bookOrdinal?: number | string;
   surah: number;
   ayahFrom: number;
   ayahTo: number;
@@ -60,6 +61,7 @@ export function* jadwalDocuments(row: {
         "محمود صافي",
         searchText(section.content + "\n" + section.notes),
       ),
+      ...(row.bookOrdinal != null && { bookOrdinal: Number(row.bookOrdinal) }),
       studyOwner: String(row.id),
     };
   }

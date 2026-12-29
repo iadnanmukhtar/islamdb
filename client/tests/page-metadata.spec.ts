@@ -80,31 +80,69 @@ test("forum posts keep their author, publication date and body with only an auth
 
 test("dictionary word titles include the headword, gloss and brand in HTML and after navigation", async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
-  const title = "يُحْيِيكُمْ — He will give you life | Quran Dictionary · Quran Unlocked";
-  const response = await page.goto("/quran/dictionary/يحييكم");
+  const title = "كَبَّرَ — to magnify | Quran Dictionary";
+  const response = await page.goto("/quran/dictionary/كبّر");
   const html = await response!.text();
   expect(html.match(/<title\b[^>]*>(.*?)<\/title>/)?.[1]).toBe(title);
   await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   await expect(page).toHaveTitle(title);
   await page.getByRole("searchbox", { name: "Search a word or root" }).fill("طغى");
   await expect(page).toHaveTitle(title);
-  await page.locator('a.dictionary-result[href$="/' + encodeURIComponent("طغى") + '"]').click();
-  await expect(page).toHaveTitle("طَغَى — (has) transgressed | Quran Dictionary · Quran Unlocked");
+  await page.locator('a.dictionary-result[href$="/' + encodeURIComponent("طغى") + '"]').filter({hasText: '(has) transgressed'}).click();
+  await expect(page).toHaveTitle("طَغَى — (has) transgressed | Quran Dictionary");
   await page.goBack();
   await expect(page).toHaveTitle(title);
   await page.locator(".dictionary-page h1 a").click();
-  await expect(page).toHaveTitle("Quran Dictionary");
+  await expect(page).toHaveTitle("Quran dictionary | Quran Unlocked");
+});
+
+test("tab titles identify the source in the initial HTML and in Chrome", async ({ page }) => {
+  for (const [path, title] of [
+    ["/", "Hadith Unlocked — Search the hadith collections"],
+    ["/quran", "Quran Unlocked — Quranic studies library"],
+    ["/bukhari", "Sahih al-Bukhari — Contents | Hadith Unlocked"],
+    ["/quran/en-pickthall/quran:2:255", "2:255 — Pickthall — al-Baqarah | Quran Unlocked"],
+    ["/quran/translations/quran:2:255", "2:255 — Translations — al-Baqarah | Quran Unlocked"],
+    ["/quran/tafsir/ibn-kathir/quran:2:255", "2:255 — Ibn Kathir — al-Baqarah | Quran Unlocked"],
+    ["/hisn/introduction/1", "Hisn al-Muslim — Introduction 1 | Hadith Unlocked"],
+    ["/community/moderation", "Community moderation | Hadith Unlocked"],
+    ["/notebook", "My notebook | Hadith Unlocked"],
+    ["/notebook/app", "Notebook"],
+  ]) {
+    const response = await page.goto(path);
+    expect((await response!.text()).match(/<title\b[^>]*>(.*?)<\/title>/)?.[1], path).toBe(title);
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    await expect(page).toHaveTitle(title);
+  }
+});
+
+test("shared note titles stay out of browser history", async ({page}) => {
+  await page.route("https://**", route => route.abort());
+  await page.route("**/api/v1/notebook/shared/test-title", route =>
+    route.fulfill({ json: { title: "Sample heading", html: "<p>Sample text</p>" } }));
+  await page.goto("/help");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  // Open through the router so the mocked note never needs a real share token.
+  await page.evaluate(() => {
+    const link = document.createElement("a");
+    link.href = "/notebook/shared/test-title";
+    document.body.append(link);
+    link.click();
+  });
+  await expect(page.getByRole("heading", { name: "Sample heading" })).toBeVisible();
+  await expect(page).toHaveTitle("Shared note | Hadith Unlocked");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex,nofollow");
+  await expect(page.locator('meta[name="referrer"]')).toHaveAttribute("content", "no-referrer");
 });
 
 test("crawler HTML identifies the selected Quran translation before hydration", async ({ browser, baseURL }) => {
   const page = await browser.newPage({ javaScriptEnabled: false, baseURL });
   await page.goto("/quran:2:255?utm_source=reader");
-  await expect(page).toHaveTitle(/Surah al-Baqarah 2:255/);
+  await expect(page).toHaveTitle("2:255 — Sahih International — al-Baqarah | Quran Unlocked");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/quran/en-saheeh-intl/quran:2:255");
-  const title = await page.title();
   const description = await page.locator('meta[name="description"]').getAttribute("content");
-  expect(description).toMatch(/^al-Baqarah 2:255: Allah!/);
-  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", title);
+  expect(description).toMatch(/^al-Baqarah 2:255: Allāh - there is no deity except Him/);
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", /^Surah al-Baqarah 2:255 \| /);
   await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute("content", description!);
   await page.close();
 });
@@ -127,7 +165,7 @@ test("the tab title, canonical and sharing fields follow catalog navigation and 
   await page.goBack();
   await expect.poll(catalogId).toBe(baseURL + "/books?tafsir#catalog");
   await expect(canonical).toHaveAttribute("href", baseURL + "/books?tafsir");
-  await expect(page).toHaveTitle("Hadith Unlocked | Tafsir books");
+  await expect(page).toHaveTitle("Tafsir books | Hadith Unlocked");
 });
 
 for (const path of ["/community/p/03b0f1a0-f5f1-454b-9f84-724997231639", "/blog/Iddah%20and%20Mourning"]) {

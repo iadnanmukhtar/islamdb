@@ -25,9 +25,12 @@ import { publishBookPagination } from "./book-pagination";
 import { articleHref } from "./introduction-outline";
 import { introductionArticle, introductionReadingLine } from "./introduction-position";
 
-export function introductionMetadata(book: Row, base: string) {
+export function introductionMetadata(book: Row, base: string, article?: Row) {
+  const heading = title(article);
   return {
     entity: { "@type": "CreativeWork", name: "Introduction", isPartOf: bookEntity(book, base) },
+    browserTitle: [book.name_en, article ? "Introduction " + number(article.h2) : "Introduction",
+      heading && heading !== "Introduction" && heading],
     title: book.name_en + " | Introduction",
     description: "Read the introduction to " + book.name_en + ".",
   };
@@ -140,7 +143,9 @@ export function createIntroductionNavigation(
     previous: previous()?.href, previousTitle: title(previous()),
     next: next()?.href, nextTitle: title(next()),
   });
-  return { items, current, next, pagination };
+  // The menu selects the first article even at the unnumbered overview URL.
+  const addressedArticle = () => current()?.id === activeId() ? current() : undefined;
+  return { items, current, addressedArticle, next, pagination };
 }
 
 type IntroductionNavigation = ReturnType<typeof createIntroductionNavigation>;
@@ -194,7 +199,7 @@ export function BookIntroduction(p: { data: Row }) {
       () => content.querySelectorAll<HTMLElement>("[data-article-url]"),
       article => {
         if (window.location.pathname + window.location.search !== entry || history.state?._depth !== depth) return;
-        setVisibleId(Number(article.dataset.articleId));
+        setVisibleId(window.scrollY > 0 ? Number(article.dataset.articleId) : 0);
         const url = window.scrollY > 0 ? article.dataset.articleUrl! : chapter;
         if (url === entry) return;
         history.replaceState(history.state, "", url);
@@ -209,7 +214,7 @@ export function BookIntroduction(p: { data: Row }) {
     <IntroductionMenu navigation={navigation} />
     <BookPage layout="reader" {...searchBookContext(book(), quran() ? "tafsir" : "b")}
       class="book-introduction" data-tafsir-navigation={tafsir()?.navigationSlug}>
-      <PageMetadata coverBook={book()} {...introductionMetadata(book(), base())}
+      <PageMetadata coverBook={book()} {...introductionMetadata(book(), base(), article() || navigation.addressedArticle())}
         title={[article() && number(article().h2) + ". " + (title(article()) || "Introduction"), book().name_en, "Introduction"].filter(Boolean).join(" | ")}
         previous={navigation.pagination().previous} next={navigation.pagination().next} />
       <section class="col-lg" ref={content}>

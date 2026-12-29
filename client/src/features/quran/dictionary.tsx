@@ -1,3 +1,4 @@
+import { BrowserTitle } from "../../shared/browser-title";
 import { GharibDictionary } from "./gharib";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import {
@@ -38,10 +39,9 @@ import {
 } from "solid-js";
 import { Portal, getRequestEvent, isServer } from "solid-js/web";
 import { useLocation, Navigate } from "@solidjs/router";
-import { Link, Title } from "@solidjs/meta";
+import { Link } from "@solidjs/meta";
 import { json, type Row } from "../../shared/data";
 import { readerHref } from "../../shared/reader-link";
-import { siteBrand } from "../../shared/site-brand";
 import {
   LanguageColumns,
   createReaderLanguage,
@@ -122,12 +122,9 @@ export function DictionaryPage() {
     return canonical + loc.search + loc.hash;
   };
   const pageTitle = () => {
-    if (!word()) return dictionaryTitle();
+    if (!word()) return "Quran dictionary";
     const row = entry.loading || entry.error ? undefined : entry()?.row;
-    const label = [row?.headword || word(), row?.gloss?.trim()]
-      .filter(Boolean)
-      .join(" — ");
-    return label + " | " + dictionaryTitle() + " · " + siteBrand(loc.pathname).name;
+    return [row?.headword || word(), row?.gloss?.trim()];
   };
   const railEntry = () =>
     !filtering() && !entry.loading && !entry.error && entry();
@@ -156,7 +153,7 @@ export function DictionaryPage() {
   );
   const Content = () => (
     <>
-      <Title>{pageTitle()}</Title>
+      <BrowserTitle value={pageTitle()} brand={word() ? dictionaryTitle() || "Quran Dictionary" : undefined} />
       <Show when={redirect()} keyed>
         {(href) => {
           if (!isServer) return <Navigate href={href} />;

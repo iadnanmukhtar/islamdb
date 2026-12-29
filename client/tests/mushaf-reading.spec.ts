@@ -86,17 +86,17 @@ test("Uthmani readings have independent scripts and verified page boundaries", a
   const script = page.getByLabel("Quran script", {exact:true});
   await expect(reading).toHaveAttribute("data-reading", "qunbul");
   await expect(script).toBeEnabled();
-  await expect(page).toHaveTitle("Quran mushaf page 1 | Qunbul ʿan Ibn Kathīr | Ayat 1:1-1:7");
+  await expect(page).toHaveTitle("Mushaf 1 — Qunbul ʿan Ibn Kathīr — 1:1–7 | Quran Unlocked");
   await expect(script.locator("option:enabled")).toHaveText(["Uthmani","Indo-Pak"]);
   await expect(page.locator("[data-mushaf-page]").first()).toHaveAttribute("data-script","uthmani");
   const variants = page.locator('[data-mushaf-page="1"] [data-riwayah-layer]');
   await expect(variants).toHaveText(["مَلِكِ","ٱلصِّۜرَٰطَ","صِۜرَٰطَ","عَلَيْهِمُۥ","عَلَيْهِمُۥ"]);
   await expect(variants.last()).toHaveAttribute("data-quran-copy", "عَلَيْهِمُۥ");
   await chooseReading(reading, "warsh");
-  await expect(page).toHaveTitle("Quran mushaf page 1 | Warsh ʿan Nāfiʿ | Ayat 1:1-1:7");
+  await expect(page).toHaveTitle("Mushaf 1 — Warsh ʿan Nāfiʿ — 1:1–7 | Quran Unlocked");
   await expect(script.locator("option:enabled")).toHaveText(["Uthmani","Indo-Pak"]);
   await script.selectOption("body");
-  await expect(page).toHaveTitle("Quran mushaf page 1 | Ayat 1:1-1:7");
+  await expect(page).toHaveTitle("Mushaf 1 — 1:1–7 | Quran Unlocked");
   await expect(reading).toHaveAttribute("data-reading", "hafs");
   await expect(variants).toHaveCount(0);
   await chooseReading(reading, "ruways");
@@ -107,7 +107,7 @@ test("Uthmani readings have independent scripts and verified page boundaries", a
   await expect(book.locator('[data-mushaf-page="2"] .quran-practice-word')).toHaveCount(36);
   await expect(page).toHaveTitle(/Ruways ʿan Yaʿqūb/);
   await chooseReading(book.getByLabel("Mushaf Qiraat", {exact:true}), "hafs");
-  await expect(page).toHaveTitle(/^Quran mushaf page \d+ \| Ayat /);
+  await expect(page).toHaveTitle(/^Mushaf \d+ — \d+:/);
   await expect(book.locator('[data-mushaf-page="2"] .quran-practice-word').first()).toBeVisible();
 });
 
@@ -368,7 +368,7 @@ test("Practice shares readings and old Warsh links preserve the page and focus",
   await expect(page).toHaveURL(/riwayah=warsh/);
   await expect(page).not.toHaveURL(/script=warsh/);
   expect(new URL(page.url()).searchParams.get("ayah")).toBe("2:6");
-  await expect(page).toHaveTitle(/practice page 3 .*Warsh/);
+  await expect(page).toHaveTitle(/Practice 3 .*Warsh/);
   const sheet = page.locator('[data-mushaf-page="3"]').first();
   await expect(sheet).toHaveAttribute("data-script","warsh");
   await chooseReading(picker,"qalun");

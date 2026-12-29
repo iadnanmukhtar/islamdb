@@ -1,5 +1,6 @@
+import { BrowserTitle } from "../shared/browser-title";
 import { editNotice, savedNotice } from "../features/admin/save-notices";
-import { Meta, Title } from "@solidjs/meta";
+import { Meta } from "@solidjs/meta";
 import {
   createEffect,
   createResource,
@@ -312,7 +313,7 @@ function CatalogManager() {
 export default function Admin() {
   return (
     <>
-      <Title>Administration</Title>
+      <BrowserTitle value="Administration" brand="IslamDB" />
       <Meta name="robots" content="noindex,nofollow" />
       <Show
         when={signedInUser()?.admin === true}

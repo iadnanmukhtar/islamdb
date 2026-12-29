@@ -26,7 +26,7 @@ export async function buildIndexDocuments(
   }
   if (source === "commentary") {
     return batch.flatMap(row => row.book === jadwalAlias
-      ? [...jadwalDocuments({id:row.sourceId, surah:row.reader_surah, ayahFrom:row.reader_ayahFrom,
+      ? [...jadwalDocuments({id:row.sourceId, bookOrdinal:row.bookOrdinal, surah:row.reader_surah, ayahFrom:row.reader_ayahFrom,
           ayahTo:row.reader_ayahTo, text:row.reader_text})] as Document[]
       : [toDocument(source, row)]);
   }

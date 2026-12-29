@@ -1,3 +1,4 @@
+import { BrowserTitle } from "../../shared/browser-title";
 import { NotFound } from "../../shared/not-found";
 import { readerResource } from "../admin/reader-refresh";
 import { bookEntity } from "../../shared/structured-data";
@@ -27,6 +28,7 @@ export function QuranBookContents() {
   });
   return <Show when={data()} keyed fallback={<PagePending />}>{d => d.status === 404 || d.status === 410 ? <NotFound status={d.status}/> :
     <Show when={d.work} keyed fallback={<section><HttpStatusCode code={d.status || 503}/>
+      <BrowserTitle value="Unable to load book contents" />
       <p role="alert">Unable to load book contents.</p><Show when={(d.status || 503) >= 500}><button onClick={() => refetch()}>Try again</button></Show></section>}>
       {work => work.canonicalHref ? <Navigate href={work.canonicalHref + loc.search + loc.hash}/> : <Contents data={work}/>}
     </Show>}</Show>;
@@ -68,7 +70,7 @@ function Contents(p: {data: Row}) {
   }));
   return <BookPage layout="contents" {...searchBookContext(book, "tafsir")} data-reader-quran-book={translation ? book.alias : undefined}
     data-tafsir-navigation={!translation && isLocalReverseTafsir(book) ? book.slug : undefined} class={translation ? "translation-contents" : "tafsir-contents"}>
-    <PageMetadata coverBook={book} entity={bookEntity(book, base)} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
+    <PageMetadata browserTitle={[book.name_en || book.shortName_en || book.alias, "Contents"]} coverBook={book} entity={bookEntity(book, base)} title={[book.name_en || book.shortName_en, book.author_en].filter(Boolean).join(" | ")}
       description={"Browse " + (book.name_en || book.shortName_en) + (book.author_en ? " by " + book.author_en : "") + ", organized by Quran surah and passage."}
       path={base} previous={p.data.previous?.href} next={p.data.next?.href} />
     <section class="col-lg">

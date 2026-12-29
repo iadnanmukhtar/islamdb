@@ -208,3 +208,19 @@ test("a missing printed number resolves its first variant only after an exact in
   const stale = { ...doc, virtualReferences: doc.virtualReferences.slice(0, 1) };
   assert.deepEqual(await projectSearchHits([stale as import("../server/features/search/searchService.js").Document], scope), []);
 });
+
+test("book ordinal breaks catalog ties before the suggestion cutoff", t => {
+  const previous = runtime.books;
+  t.after(() => { runtime.books = previous; });
+  runtime.books = [
+    ...Array.from({ length: 11 }, (_, i) => ({
+      type: "hadith", alias: "collection-" + i, name_en: "Reports " + i, ordinal: String(11 - i),
+    })),
+    { type: "hadith", alias: "exact", name_en: "Reports", ordinal: 99 },
+  ];
+  const all = catalogScope({}, [], []);
+  const expected = ["exact", ...Array.from({ length: 11 }, (_, i) => "collection-" + (10 - i))];
+  assert.deepEqual(matchingBooks("Reports", "en", all).map(book => book.alias), expected);
+  assert.deepEqual(bookSuggestions("Reports", all).map(book => book.url),
+    expected.slice(0, 10).map(alias => "/" + alias));
+});

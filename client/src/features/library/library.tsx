@@ -391,7 +391,8 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
     <BookPage readingControls={false} layout={p.quran ? "quranContents" : p.catalog ? "contents" : "libraryHome"}
       class={p.catalog ? "book-catalog" : "library-homepage"}>
       <Show when={!p.catalog}><LibrarySupport shelf={() => shelf} /></Show>
-      <PageMetadata title={p.catalog ? "Hadith Unlocked | " + title() : p.quran ? "Quran Unlocked | Read the Quran and tafsir" : "Hadith Unlocked | Search the hadith collections"}
+      <PageMetadata browserTitle={p.catalog ? title() : p.quran ? ["Quran Unlocked", title()] : ["Hadith Unlocked", "Search the hadith collections"]}
+        browserBrand={p.catalog ? undefined : ""} title={p.catalog ? "Hadith Unlocked | " + title() : p.quran ? "Quran Unlocked | Read the Quran and tafsir" : "Hadith Unlocked | Search the hadith collections"}
         pageType={p.catalog || !p.quran ? "CollectionPage" : undefined}
         entity={p.catalog ? catalogEntity("/books?" + collection()[0], catalogBooks()) : p.quran ? quranWork : undefined}
         path={p.catalog ? "/books?" + collection()[0] : undefined}

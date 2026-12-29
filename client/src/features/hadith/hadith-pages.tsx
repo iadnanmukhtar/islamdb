@@ -49,7 +49,8 @@ export function HadithDetail(p: { data: Row }) {
   const editableSection = (id: string) => ["grades","narrators","explanations","similar"].includes(id) && b().type === "hadith" && editorEnabled("item", d().item.id);
   const showSection = (id: string, entries?: readonly Row[]) => entries?.length || (id === "similar" && d().similarPath) || editableSection(id);
   const number = () => d().item.displayNumber || d().item.num;
-  const reference = () => b().shortName_en + " " + number();
+  const reference = () => (b().shortName_en || b().name_en) + " " + number();
+  const heading = () => d().item.title_en || d().context?.at(-1)?.title_en;
   const modified = () => latestRevision([d().item.lastfixed]);
   const active = createDetailSection("#reading, #reading > article #comments, #reading > .hadith-details > section", "reading");
   const sectionTitle = () => sections().find(([id]) => id === active())?.[1] || (active() === "comments" ? "Reflection" : "Hadith");
@@ -57,7 +58,8 @@ export function HadithDetail(p: { data: Row }) {
     <>
       <PageMetadata coverBook={b()} entity={{ "@type": "CreativeWork", "@id": "/" + b().alias + ":" + encodeURIComponent(number()) + "#passage",
         name: reference(), identifier: b().alias + ":" + number(), isPartOf: hadithContext(b(), d().context || []) }}
-        title={[b().name_en + " " + number(), d().item.title_en || d().context?.at(-1)?.title_en].filter(Boolean).join(" — ")}
+        browserTitle={[reference(), heading()]}
+        title={[b().name_en + " " + number(), heading()].filter(Boolean).join(" — ")}
         description={reference() + ": " + (d().item.body_en || d().item.body || "")}
         path={"/" + b().alias + ":" + encodeURIComponent(number())} article modified={modified()} previous={d().previous} next={d().next} />
       <SectionMenu
@@ -255,7 +257,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     next: nextPage(active()), nextTitle: active().nextTitle,
   };
   publishBookPagination(pagination);
-  const readingTitle = () => {
+  const readingTitles = () => {
     const { book, chapter, heading, offset, pageSize, nextOffset } = active();
     const pageNumber = Math.floor((offset || 0) / (pageSize || 50)) + 1;
     const ref =
@@ -264,13 +266,15 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       chapter?.title_en || chapter?.title,
       heading.level > 1 && (heading.title_en || heading.title),
     ].filter(Boolean);
-    return (
+    const reference =
       book.shortName_en +
       " " +
       ref +
-      (pageNumber > 1 || nextOffset ? ", pg. " + pageNumber : "") +
-      (titles.length ? " | " + titles.join(": ") : "")
-    );
+      (pageNumber > 1 || nextOffset ? ", pg. " + pageNumber : "");
+    return {
+      title: reference + (titles.length ? " | " + titles.join(": ") : ""),
+      browserTitle: [reference, titles.at(-1)],
+    };
   };
   const sectionDescription = () => {
     const { book, chapter, heading } = active();
@@ -281,7 +285,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
   };
   const metadata = createMemo(() => {
     const { book, heading, chapter, trail } = active();
-    if (!heading) return introductionMetadata(book, bookPath());
+    if (!heading) return introductionMetadata(book, bookPath(), introNavigation.addressedArticle());
     const context = hadithContext(book, trail || (Number(heading.level) === 1 || !chapter ? [heading] : [chapter, heading]));
     if (active().passageHref) {
       const { passageHref, items: [item] } = active();
@@ -290,13 +294,14 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
       return {
         entity: { "@type": "CreativeWork", "@id": passageHref + "#passage", url: passageHref,
           name: title, identifier: book.alias + ":" + item.num, isPartOf: context },
+        browserTitle: [reference, (item.title_en || item.title || "").replace(/^✧\s*/, "")],
         title, description: reference + ": " + (item.body_en || item.body || item.title_en || item.title || ""),
         article: true,
       };
     }
     return {
       entity: context,
-      title: readingTitle(),
+      ...readingTitles(),
       description: sectionDescription(),
     };
   });
@@ -468,7 +473,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
         const articles = nodeFor(current.url)?.querySelectorAll<HTMLElement>("[data-article-url]");
         if (articles?.length) {
           const article = headingAtLine(articles, introductionReadingLine(articles[0]));
-          setActiveId(Number(article.dataset.articleId));
+          setActiveId(scrollY > 0 ? Number(article.dataset.articleId) : 0);
           if (scrollY > 0) visibleUrl = article.dataset.articleUrl!;
         }
       }

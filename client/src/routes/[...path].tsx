@@ -1,3 +1,4 @@
+import { BrowserTitle } from "../shared/browser-title";
 import { signedInUser } from "../features/account/google-sign-in";
 import { khattabAlias } from "../../../shared/quran-translation";
 import { historyFor } from "../features/account/reader-history";
@@ -49,6 +50,7 @@ function Shared() {
   return (
     <section class="ui-narrow-page">
       <Meta name="robots" content="noindex,nofollow" />
+      <BrowserTitle value="Shared note" />
       <Meta name="referrer" content="no-referrer" />
       <h1>{note()?.title}</h1>
       <FormattedBody rendered={note()?.html} />
@@ -96,6 +98,7 @@ export default function Page() {
     <ErrorBoundary
       fallback={(e, reset) => e?.status === 404 ? <NotFound/> : (
         <section>
+          <BrowserTitle value="Unable to open this page" />
           <h1>Unable to open this page</h1>
           <p>{e.message}</p>
           <button onClick={reset}>Try again</button>

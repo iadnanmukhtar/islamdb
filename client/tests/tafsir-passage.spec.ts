@@ -269,7 +269,7 @@ for (const width of [390, 1440]) {
   test(`Mokhtasar 2:143 continues within Passage 10 at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/quran/tafsir/mokhtasar/quran:2:143");
-    await expect(page).toHaveTitle("Tafsir Mokhtasar §2.10 | Ayat 2:143");
+    await expect(page).toHaveTitle("2:143 — Mokhtasar — al-Baqarah | Quran Unlocked");
     const passage = page.locator('[data-passage-url$="quran:2:143"]');
     await expect(passage.getByRole("link", { name: "Passage 10", exact: true })).toHaveAttribute(
       "title", "The new promoted community is turned toward the Sacred House built by Abraham",
@@ -294,7 +294,7 @@ for (const width of [390, 1440]) {
     await expect(next.locator('[data-reading-level="3"] h3')).toContainText("2.10.2");
     await expect(next.getByRole("link", { name: "Passage 10", exact: true })).toBeVisible();
     await next.evaluate(el => el.scrollIntoView({ block: "start", behavior: "instant" }));
-    await expect(page).toHaveTitle("Tafsir Mokhtasar §2.10 | Ayat 2:144");
+    await expect(page).toHaveTitle("2:144 — Mokhtasar — al-Baqarah | Quran Unlocked");
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", /\/quran:2:144$/);
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute("content", /\/quran:2:144$/);
   });

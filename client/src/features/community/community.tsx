@@ -1,3 +1,4 @@
+import { BrowserTitle } from "../../shared/browser-title";
 import { readerHref } from "../../shared/reader-link";
 import { NotFound } from "../../shared/not-found";
 import { communityMediaUrl } from "../../shared/api-path";
@@ -52,6 +53,7 @@ function CommunityDetail() {
       d().publicName ||
       d().name ||
       (loc.pathname.startsWith("/blog") ? "Articles" : "Community");
+  const heading = () => moderation() ? "Community moderation" : title();
   const [moderating, setModerating] = createSignal(false),
     [moderationMessage, setModerationMessage] = createSignal("");
   async function moderate(
@@ -90,14 +92,10 @@ function CommunityDetail() {
     <Show when={res()?.status !== 404} fallback={<NotFound/>}><Show when={!write()} fallback={<Writer />}>
       <Show when={d().id && d().kind && d()} keyed fallback={<main class="community-page">
         <section class="community-content">
-          <Show when={res()?.status === 200 && !d().redirect}><PageMetadata title={title()} description={d().bio || "Reader posts, articles, and conversations about Quran and hadith."}
+          <Show when={res()?.status === 200 && !d().redirect}><PageMetadata browserTitle={heading()} title={title()} description={d().bio || "Reader posts, articles, and conversations about Quran and hadith."}
             robots="noindex,follow" /></Show>
           <Show when={d().redirect}>{(url) => <Navigate href={url() + loc.search + loc.hash} />}</Show>
-          <h1>
-            {moderation()
-              ? "Community moderation"
-              : title()}
-          </h1>
+          <h1>{heading()}</h1>
           <Show
             when={moderation() && !d().redirect}
           >
@@ -143,6 +141,7 @@ function CommunityDetail() {
           </Show>
           <Show when={res()?.error}>
             <p>
+              <BrowserTitle value={[heading(), "Unavailable"]} />
               <HttpStatusCode code={res()!.status} />{res()?.error} <SignInButton>Account</SignInButton>
             </p>
           </Show>

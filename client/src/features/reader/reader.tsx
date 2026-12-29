@@ -1,3 +1,4 @@
+import { BrowserTitle } from "../../shared/browser-title";
 import { onTranslationSession } from "../account/google-sign-in";
 import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { NotFound } from "../../shared/not-found";
@@ -627,6 +628,7 @@ export function Reader() {
                   <h1 classList={{ "sr-reading-title": study() }}>{title()}</h1>
                   <ContentEditor kind="book" id={book()?.id}/>
                   <Show when={result()?.error}>
+                    <BrowserTitle value="Unable to open this page" />
                     <HttpStatusCode code={result()!.status} />
                     <p role="alert">{result()?.error}<Show when={result()?.retryable}>{" "}
                       <a href={loc.pathname + loc.search + loc.hash} target="_self" onClick={event => {

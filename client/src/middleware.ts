@@ -28,6 +28,8 @@ export default createMiddleware({
     if (path.startsWith("/quran/api/")) return;
     if (path === "/mcp" || path === "/mcp/") return forwardProtocol(event);
     if (!["GET", "HEAD"].includes(request.method)) return;
+    if (/^\/community\/media\/[a-f0-9]{32}$/.test(path))
+      return Response.redirect(new URL("/api/v1" + path + url.search, url), 302);
     // Each reader origin keeps its own account, storage and install scope.
     const notebook = notebookBase(path);
     if (path === notebook + "/manifest.webmanifest") {
