@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Parallel release builds
+
+- With the updated `deploy-islamdb` helper, the API and reader install dependencies concurrently, compile their shared package once and then build concurrently. Logs show elapsed time for each phase. Older revisions retain the sequential build. A clean local deployment rehearsal took 33.5 seconds versus 37.3 seconds sequentially. Startup checks passed, a broken API was rejected and simulated failures in all four jobs stopped the release after both jobs in the affected phase finished.
+
+### Add Similar Hadith search
+
+- Editors can type Arabic or English hadith text and select a live suggestion by clicking it or using the arrow keys and Enter. Suggestions show the reference first and highlight matching words. Exact references return only matching records. Verified with read-only corpus searches, collection and grade filters, source exclusion, and Chrome tests at 390 and 1440 pixels using simulated saves.
+
+### Icon focus and Tab navigation
+
+- Closing Sunnah of the Day no longer forces focus onto the sun icon. Tab skips icon-only buttons and links, which remain clickable without a focus outline. Controls such as Search and Navigate rejoin the Tab order when their text labels appear. Verified in Chrome on phone and desktop layouts with keyboard navigation, dialog and drawer dismissal, scrolling, and resizing.
+
+### Sunnah of the Day link color
+
+- Arabic and English excerpts now match the reference link’s site accent on hover and keyboard focus. Verified both states in Chrome and visually checked both hover colors. All three reminder tests passed.
+
+### Reading controls while scrolling
+
+- Section menus, the Quran mode bar, reader headings and the reading footer fade together while scrolling and return after a 200 ms pause without moving the text. The main header, open menus, audio and grading controls stay available. The footer appears on individual books, reading pages, articles and paginated search results. Homepages, the library, feeds, profiles, writing, Notebook, account, settings, Help and admin pages reclaim that space. Verified with reader type checking, desktop and phone Chrome inspection and seven browser tests covering scroll position, footer visibility, text size, EPUB and pagination. The search pagination test used a simulated response because local search returned HTTP 503.
+
 ### Faster production reader builds
 
 - Production builds skip Solid compilation for plain JavaScript dependencies, use Mermaid’s prebuilt browser modules and omit gzip size estimates. A clean local deployment rehearsal dropped from 49.8 to 40.8 seconds, including startup checks and rejection of a broken API. Reader type checking and four Chrome tests passed for notebook diagrams, Quran navigation, offline loading and asset cache headers.

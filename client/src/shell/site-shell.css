@@ -469,3 +469,36 @@
     height: 90px;
   }
 }
+
+/* Let the rendered page opt in, including on the server before hydration. */
+#app:not(:has([data-reading-controls], .quran-audio-dock, .mudhakkir-grade-controls)) {
+  --reading-dock-height: 0px;
+}
+#app:not(:has([data-reading-controls])) .reading-controls { display: none; }
+
+/* Keep sticky offsets and the reading position stable while the bars fade. */
+.unlocked-header:has(> .site-section-nav) {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+}
+.unlocked-mast, .unlocked-header > .site-section-nav { pointer-events: auto; }
+.unlocked-header > .site-section-nav { box-shadow: 0 1px var(--line); }
+.unlocked-header:has(> .site-section-nav) .unlocked-mast::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: inherit;
+  background: white;
+  z-index: -1;
+}
+:is(.site-section-nav, .reader-section-nav, .reading-controls) {
+  transition: opacity 150ms ease;
+}
+html[data-reading-scroll] :is(.site-section-nav, .reader-section-nav, .reading-controls):not(:has(:focus-visible:not([data-icon-only]), details[open], [aria-expanded="true"])) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.site-section-nav, .reader-section-nav, .reading-controls) { transition: none; }
+}

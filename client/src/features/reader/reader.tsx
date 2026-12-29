@@ -488,7 +488,7 @@ export function Reader() {
             fallback={
               <Show when={data().lines && result()?.pageUrl} keyed fallback={
               <div
-                class="ui-sidebar-layout corpus-layout row g-0"
+                class="ui-sidebar-layout corpus-layout row g-0" data-reading-controls=""
                 classList={{
                   "verse-reader": !!verseRef(),
                   "hadith-detail": !!selected(),

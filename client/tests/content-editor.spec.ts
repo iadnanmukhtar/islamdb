@@ -542,14 +542,20 @@ for (const width of [390, 1440]) {
       if (r.request().method() === "GET") return r.fulfill({json:{revision:"fixture", actions:
         ["add", "demote", "del"].map(op => ({ op: "hadiths_sim." + op, id: parent, label:op,
           destructive: op !== "add", fields:[{key:"reference",label:"Original hadith reference",type:"reference",value:""}] }))}});
-      const {op,values} = r.request().postDataJSON();
+      const {op,values,referenceId} = r.request().postDataJSON();
       expect(values.reference).toBe(reference);
+      if (op === "hadiths_sim.add" && state === "removed")
+        expect(referenceId).toBe(Number(original.similar[0].id));
       state = op.endsWith(".add") ? "confirmed" : op.endsWith(".demote") ? "candidate" : "removed";
       return r.fulfill({json:{code:200}});
     });
-    await page.route("**/api/v1/admin/content/hadith-picker?*", r => r.fulfill({json:[
-      { id:original.similar[0].id, ref:reference, fragment:"Matching source text" },
-    ]}));
+    await page.route("**/api/v1/admin/content/hadith-picker?*", r => {
+      const params = new URL(r.request().url()).searchParams;
+      expect(params.get("exclude")).toBe(parent);
+      const fragment = params.get("q") === "الأعمال" ? "<mark>الأعمال</mark> بالنيات" :
+        "<mark>Matching</mark> source text &amp; more<script>unsafe</script>";
+      return r.fulfill({json:[{ id:original.similar[0].id, ref:reference, fragment }]});
+    });
     page.on("dialog", dialog => dialog.accept());
     await page.goto("/bukhari:100");
     const section = page.locator("#similar");
@@ -557,6 +563,7 @@ for (const width of [390, 1440]) {
     const record = section.locator(".hadith-similar-record").first();
     const menu = record.getByRole("button", {name:"Passage actions"});
     await menu.scrollIntoViewIfNeeded();
+    await page.evaluate(async () => { await document.fonts.ready; });
     const top = (await menu.boundingBox())!.y;
     await page.evaluate(() => { document.body.dataset.instance = "kept"; });
     async function choose(label: string) {
@@ -573,8 +580,23 @@ for (const width of [390, 1440]) {
     await section.getByRole("button", {name:"Similar Hadiths actions", exact:true}).click();
     await section.getByRole("button",{name:"Add similar hadith"}).click();
     const picker = page.getByRole("dialog",{name:"Add similar hadith"});
-    await picker.getByRole("searchbox").fill("matching text");
-    await picker.getByRole("button",{name:/Matching source text/}).click();
+    const input = picker.getByRole("searchbox", {name:"Hadith text or reference"});
+    const result = picker.locator(".hadith-picker-result");
+    await input.fill(reference);
+    await expect(result.locator("strong")).toHaveText(reference);
+    await input.fill("الأعمال");
+    await expect(result.locator("mark")).toHaveText("الأعمال");
+    await expect(result).toHaveAttribute("dir", "rtl");
+    await input.fill("matching text");
+    await expect(result.locator("mark")).toHaveText("Matching");
+    await expect(result).toHaveText(reference + " Matching source text & more");
+    await expect(picker.locator(".content-editor-icon.btn-primary")).toBeDisabled();
+    if (width === 390) await result.click();
+    else {
+      await input.press("ArrowDown");
+      await expect(result).toBeFocused();
+      await page.keyboard.press("Enter");
+    }
     await expect(record.locator('[title="Mark as candidate"]')).toBeAttached();
     expect(await page.evaluate(() => document.body.dataset.instance)).toBe("kept");
   });

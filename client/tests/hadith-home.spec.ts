@@ -76,7 +76,7 @@ for (const width of [390, 1440]) {
   });
 }
 
-test("a manually selected daily reminder survives reload and Escape returns focus", async ({page}) => {
+test("a manually selected daily reminder survives reload without forcing focus on the sun icon", async ({page}) => {
   await page.goto("/");
   const dialog = page.locator("#sunnah-dialog");
   await expect(dialog).toBeVisible();
@@ -87,7 +87,8 @@ test("a manually selected daily reminder survives reload and Escape returns focu
   const chosen = await ref.getAttribute("href");
   await page.keyboard.press("Escape");
   const opener = page.getByLabel("Open Sunnah of the Day",{exact:true});
-  await expect(opener).toBeFocused();
+  await expect(dialog).toBeHidden();
+  await expect(opener).not.toBeFocused();
   await page.reload();
   await expect(opener).toBeVisible();
   await expect(dialog).toBeHidden();

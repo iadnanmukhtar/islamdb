@@ -10,7 +10,9 @@ const layouts = {
   libraryHome: "home-library ux-system",
 };
 
-export function BookPage(props: JSX.HTMLAttributes<HTMLElement> & { layout: keyof typeof layouts }) {
-  const [p, main] = splitProps(props, ["layout", "class", "children"]);
-  return <main class={layouts[p.layout] + (p.class ? " " + p.class : "")} {...main}>{p.children}</main>;
+export function BookPage(props: JSX.HTMLAttributes<HTMLElement> & { layout: keyof typeof layouts; readingControls?: boolean }) {
+  const [p, main] = splitProps(props, ["layout", "readingControls", "class", "children"]);
+  const controls = () => p.readingControls ?? ["reader", "contents", "mushaf"].includes(p.layout);
+  return <main class={layouts[p.layout] + (p.class ? " " + p.class : "")}
+    data-reading-controls={controls() ? "" : undefined} {...main}>{p.children}</main>;
 }

@@ -72,6 +72,24 @@ export function Shell() {
     ).forEach(button => button.click());
   });
   onMount(() => {
+    // Capture the mobile EPUB viewport too, without reacting to menus or side rails.
+    let restore: number | undefined;
+    const root = document.documentElement;
+    function showControls() {
+      root.removeAttribute("data-reading-scroll");
+    }
+    function scroll(event: Event) {
+      if (event.target !== document && !(event.target instanceof Element && event.target.matches(".epub-scroll"))) return;
+      if (!root.hasAttribute("data-reading-scroll")) root.setAttribute("data-reading-scroll", "");
+      window.clearTimeout(restore);
+      restore = window.setTimeout(showControls, 200);
+    }
+    document.addEventListener("scroll", scroll, {capture: true, passive: true});
+    onCleanup(() => {
+      document.removeEventListener("scroll", scroll, true);
+      window.clearTimeout(restore);
+      showControls();
+    });
     setModifier(/mac|iphone|ipad|ipod/i.test(navigator.platform) ? "⌘" : "Ctrl");
     chooseScript(browserStorage("localStorage")?.getItem("unlocked-script") || "body");
     const key = (e: KeyboardEvent) => {
@@ -263,7 +281,7 @@ export function Shell() {
       <AppsLauncher groups={menu()} href={menuHref} current={menuCurrent} mode={menuMode} />
       <SearchModal bind={open => {openSearch=open;}} onLabel={setSearchLabel}/>
       <sunnah.Dialog />
-      <Show when={!audio.scope()} fallback={<QuranAudioDock/>}><nav class="reading-dock" aria-label="Reading controls">
+      <Show when={!audio.scope()} fallback={<QuranAudioDock/>}><nav class="reading-dock reading-controls" aria-label="Reading controls">
         <button aria-label={dock().back} onClick={() => history.back()}>
           <Icon name="arrow-left-short" />
         </button>

@@ -8,7 +8,7 @@
     "start": "node --experimental-strip-types --import ../scripts/reader-env.ts .output/server/index.mjs",
     "check": "tsc --noEmit",
     "test": "playwright test",
-    "prepare": "tsc -p node_modules/@hadithdb/quran-review-core/tsconfig.json"
+    "prepare": "if [ \"$ISLAMDB_STAGED_SKIP_PREPARE\" != 1 ]; then tsc -p node_modules/@hadithdb/quran-review-core/tsconfig.json; fi"
   },
   "license": "ISC",
   "type": "module",

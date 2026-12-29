@@ -279,3 +279,9 @@ aside {
   mask: var(--icon-chevron-down) center / contain no-repeat;
 }
 details[open] > .ui-disclosure-summary::after { transform: rotate(180deg); }
+
+/* Native dialogs and popovers can restore focus even outside the Tab order. */
+body [data-icon-only]:focus {
+  outline: none !important;
+  box-shadow: none !important;
+}

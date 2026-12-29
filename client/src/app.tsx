@@ -14,6 +14,7 @@ import { PageHeadProvider } from "./shared/page-head-provider";
 import { Link, Meta, Title } from "@solidjs/meta";
 import { HttpHeader } from "@solidjs/start";
 import { installFootnotePreview } from "./shared/footnote-preview";
+import { installIconFocus } from "./shared/icon-focus";
 import { type ParentProps, Show, Suspense, createEffect, onCleanup, onMount } from "solid-js";
 import "./shared/icons.css";
 import "./shared/base.css";
@@ -106,6 +107,7 @@ export default function App() {
   onMount(() => {
     document.documentElement.removeAttribute("data-reader-starting");
     onCleanup(installFootnotePreview());
+    onCleanup(installIconFocus());
     document.addEventListener("copy", copyQuranSelection);
     onCleanup(() => document.removeEventListener("copy", copyQuranSelection));
   });

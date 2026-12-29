@@ -242,7 +242,7 @@ export function ActionEditor(p: {
                   when={f.type !== "reference"}
                   fallback={
                     <ReferencePicker
-                      label={f.label}
+                      label={a.op === "hadiths_sim.add" ? "Hadith text or reference" : f.label}
                       value={values()[f.key] || ""}
                       disabled={busy() || saved()}
                       exclude={
@@ -392,7 +392,8 @@ export function ActionEditor(p: {
               title={a.label}
               aria-label={a.label}
               disabled={
-                busy() || saved() || (!!p.underHeading && !values().itemId)
+                busy() || saved() || (!!p.underHeading && !values().itemId) ||
+                (a.op === "hadiths_sim.add" && !/^[^:/\s]+:[^:/\s]+$/.test(values().reference?.trim() || ""))
               }
               onClick={() => void submit()}
             >

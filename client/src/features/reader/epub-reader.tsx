@@ -267,7 +267,7 @@ export function EpubReader(p: {alias:string}) {
     drawer.showModal();
     drawer.scrollTop = 0;
   }
-  return <main class="epub-reader" data-type={!book.error ? book()?.type : undefined}
+  return <main class="epub-reader" data-reading-controls="" data-type={!book.error ? book()?.type : undefined}
     data-fullscreen={fullscreen() ? "" : undefined}>
     <Title>{book.error ? "EPUB reader" : (book()?.title || "EPUB reader")}</Title>
     <Show when={!book.error && !section.error} fallback={<p role="alert">Unable to open this EPUB. <button onClick={() => void refetch()}>Retry</button></p>}>

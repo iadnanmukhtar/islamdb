@@ -188,7 +188,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
   const modified = latestRevision([r.publicUpdatedAt, r.publishedAt]);
   return (
     <WallReactionsProvider>
-      <main class="community-wall-page community-reading-page">
+      <main class="community-wall-page community-reading-page" data-reading-controls={!forumPost ? "" : undefined}>
         <PageMetadata entity={forumPost && !postText && !images.size ? undefined : { "@type": r.blogCommentSlug ? "BlogPosting" : article ? "Article" : "SocialMediaPosting",
           url: r.url, text: postText || undefined,
           image: images.size ? Array.from(images, url => ({ "@type": "ImageObject", url })) : undefined,

@@ -73,7 +73,7 @@ export function HadithDetail(p: { data: Row }) {
             .map((s) => [s[1], "#" + s[0]]),
         ]}
       />
-      <BookPage layout="detail" {...searchBookContext(b(), "b")} class="detail">
+      <BookPage layout="detail" readingControls {...searchBookContext(b(), "b")} class="detail">
         <section class="col-lg" id="reading">
           <h1>
             {b().shortName_en} {d().item.displayNumber || d().item.num}

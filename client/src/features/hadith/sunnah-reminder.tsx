@@ -200,7 +200,7 @@ export function createSunnahReminder() {
       onClick={open}><Icon name="sun" /></button>,
     Dialog: () => <dialog ref={dialog} id="sunnah-dialog" class="ui-dialog sunnah-dialog" aria-labelledby="sunnah-title"
       onCancel={event => { event.preventDefault(); void minimize(); }}
-      onClose={() => { clearTimeout(timer); animation?.cancel(); trigger.focus({preventScroll:true}); }}>
+      onClose={() => { clearTimeout(timer); animation?.cancel(); }}>
       <DialogHeading titleId="sunnah-title" autofocus onClose={minimize}>
         <Icon name="sun" /> Sunnah of the Day
       </DialogHeading>

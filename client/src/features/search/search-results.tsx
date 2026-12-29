@@ -333,7 +333,7 @@ function ResultStream(p: {
       <Show when={p.first}>
         {(data) => (
           <>
-            <div class="search-results-summary">
+            <div class="search-results-summary" data-reading-controls={data().previousOffset != null || data().nextOffset != null ? "" : undefined}>
               {p.filters()}
               <div class="search-results-meta">
                 {p.sort()}

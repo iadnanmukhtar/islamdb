@@ -1,4 +1,3 @@
-/* The collapsed subnav always retains its label and chevron as the reader scrolls. */
 .reader-section-nav.chapter-sections {
   display: block;
   padding: 0;

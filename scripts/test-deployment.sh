@@ -12,9 +12,13 @@ printf 'Testing staged revision %.12s\n' "$revision"
 printf '{}\n' > "$stage/settings.json"
 export ISLAMDB_SETTINGS="$stage/settings.json" ISLAMDB_STATE_DIR="$stage/state"
 export ISLAMDB_MYSQL_URL="mysql://startup-check@127.0.0.1:1/islamdb"
-npm ci --include=dev --no-audit --no-fund
-npm run build
-(cd client && npm ci --include=dev --no-audit --no-fund && npm run build)
+if [[ -f scripts/build-staged-release.sh ]]; then
+  bash scripts/build-staged-release.sh
+else
+  npm ci --include=dev --no-audit --no-fund
+  npm run build
+  (cd client && npm ci --include=dev --no-audit --no-fund && npm run build)
+fi
 node scripts/check-staged-release.mjs 2>&1 | tee readiness.log
 # A refused connection can fail fast enough to hide an unwanted catalog lookup.
 if grep -Fq '"/reader/book-redirect"' readiness.log; then

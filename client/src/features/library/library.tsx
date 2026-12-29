@@ -388,7 +388,7 @@ export function Library(p: { quran?: boolean; catalog?: boolean }) {
               }} />
   </>;
   return (
-    <BookPage layout={p.quran ? "quranContents" : p.catalog ? "contents" : "libraryHome"}
+    <BookPage readingControls={false} layout={p.quran ? "quranContents" : p.catalog ? "contents" : "libraryHome"}
       class={p.catalog ? "book-catalog" : "library-homepage"}>
       <Show when={!p.catalog}><LibrarySupport shelf={() => shelf} /></Show>
       <PageMetadata title={p.catalog ? "Hadith Unlocked | " + title() : p.quran ? "Quran Unlocked | Read the Quran and tafsir" : "Hadith Unlocked | Search the hadith collections"}

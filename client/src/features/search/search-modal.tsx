@@ -17,7 +17,7 @@ import {
   onCleanup,
 } from "solid-js";
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
-import sanitize from "sanitize-html";
+import { suggestionHtml } from "./suggestion-html";
 import { json, type Row } from "../../shared/data";
 import { toggleFilter, SearchFilters, sources, broad, searchFilters, isQuranScope, quranScopeFilters, type Section, type Filter } from "./search-filters";
 import { devicePreferences } from "../settings/preferences";
@@ -25,10 +25,7 @@ import "./search-modal.css";
 
 function suggestionLines(row: Row) {
   const content = document.createElement("template");
-  content.innerHTML = sanitize(row.fragment || row.label || "", {
-    allowedTags: ["mark", "i", "b", "em", "strong"],
-    allowedAttributes: {},
-  });
+  content.innerHTML = suggestionHtml(row.fragment || row.label || "");
   const walker = document.createTreeWalker(content.content, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   range.selectNodeContents(content.content);

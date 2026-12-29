@@ -18,7 +18,7 @@
     "stop:all": "sh scripts/stop-all.sh",
     "restart:all": "python3 scripts/services.py restart",
     "reindex:search": "tsx scripts/reindex-search.ts",
-    "prepare": "tsc -p node_modules/@hadithdb/quran-review-core/tsconfig.json && tsc -p scripts/tsconfig.skill-resources.json"
+    "prepare": "if [ \"$ISLAMDB_STAGED_SKIP_PREPARE\" != 1 ]; then tsc -p node_modules/@hadithdb/quran-review-core/tsconfig.json && tsc -p scripts/tsconfig.skill-resources.json; fi"
   },
   "dependencies": {
     "@appthreat/sqlite3": "8.0.2",

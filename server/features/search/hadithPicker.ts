@@ -2,6 +2,7 @@ import booksModule from "../library/services/Books.js";
 import runtime from "../../runtime.js";
 import { rows } from "../../db.js";
 import { hadithAttributes } from "./hadithIndex.js";
+import { searchText } from "./searchText.js";
 import { corpusSearch, normalize, snippet } from "./searchService.js";
 
 export async function hadithPicker(query: string, books: string[], grade: string, exclude: string) {
@@ -36,10 +37,13 @@ export async function hadithPicker(query: string, books: string[], grade: string
     return ids.flatMap(id => byId.get(id) ?? []);
   };
   const result = new Map<string, {id: number; ref: string; fragment: string}>();
-  const add = (row: Record<string, any>) => result.set(String(row.id), {
-    id: Number(row.id), ref: row.ref,
-    fragment: snippet(String((/\p{Script=Arabic}/u.test(term) ? row.body : row.body_en) || row.body || ""), term),
-  });
+  const arabic = /\p{Script=Arabic}/u.test(term);
+  const add = (row: Record<string, any>) => {
+    const body = arabic ? row.body || row.body_en : row.body_en || row.body;
+    result.set(String(row.id), {
+      id: Number(row.id), ref: row.ref, fragment: snippet(searchText(body || ""), term),
+    });
+  };
   const included = (row: Record<string, any>) => (!books.length || books.includes(row.alias)) &&
     (!grade || Number(grade) === Number(row.gradeId) && row.gradeId != null) && !excluded.includes(String(row.id));
   if (!term) {
@@ -49,8 +53,10 @@ export async function hadithPicker(query: string, books: string[], grade: string
     const reference = booksModule.findReference(term, runtime.books);
     if (reference) {
       const matching = (await rows("SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND b.type='hadith' AND b.virtual=0 AND b.alias=? AND h.num=?", [reference.book.alias, reference.num])).map(row => String(row.id));
-      const exact = (await hydrate(matching)).find(included);
-      if (exact) add(exact);
+      if (matching.length) {
+        for (const row of (await hydrate(matching)).filter(included)) add(row);
+        return [...result.values()];
+      }
     }
     const filter = ['corpus = "hadith"'];
     if (books.length) filter.push("book IN " + JSON.stringify(books));
