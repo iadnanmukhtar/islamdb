@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Faster production reader builds
+
+- Production builds skip Solid compilation for plain JavaScript dependencies, use Mermaid’s prebuilt browser modules and omit gzip size estimates. A clean local deployment rehearsal dropped from 49.8 to 40.8 seconds, including startup checks and rejection of a broken API. Reader type checking and four Chrome tests passed for notebook diagrams, Quran navigation, offline loading and asset cache headers.
+
 ### Tafsir and Translations modal headings
 
 - Both tabs now show the surah name first, as in “al-Ṭalāq 65:7”. Tafsir keeps the verse-ending marker and omits the repeated reference before the Arabic text, matching the detail page. Verified in Chrome at 390px and 1240px and with four passing Playwright tests.

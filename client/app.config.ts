@@ -25,7 +25,10 @@ const stylesheets = [
 });
 
 const stableAssetHeaders = {"Cache-Control": "public, max-age=0, s-maxage=300, must-revalidate"};
+const production = process.env.NODE_ENV === "production";
 const app = defineConfig({
+  // Published JS already runs in the browser. Keep Solid transforms for JSX and TSX.
+  solid: production ? { exclude: /\/node_modules\/.*\.js$/ } : {},
   server: {
     preset: "node-server",
     routeRules: readerCachePolicy.assignments.assets.policy === "cdn" ? {
@@ -48,7 +51,13 @@ const app = defineConfig({
       },
     },
   },
-  vite: {
+  vite: ({ router }: { router: string }) => ({
+    build: { reportCompressedSize: false },
+    // Keep Mermaid lazy and use its prebuilt ESM chunks only in the browser.
+    // Server builds leave the package external.
+    resolve: production && router === "client" ? {
+      alias: { mermaid: resolvePackage.resolve("mermaid/dist/mermaid.esm.min.mjs") },
+    } : {},
     // Resolve lazy JS, CSS and font dependencies from the importing asset's namespace.
     experimental: { renderBuiltUrl: (_file: string, { type }: { type: "asset" | "public" }) => type === "asset" ? { relative: true } : undefined },
     define: { __READER_POLICY_REVISION__: JSON.stringify(readerPolicyRevision), __READER_STYLESHEETS__: JSON.stringify(stylesheets) },
@@ -69,7 +78,7 @@ const app = defineConfig({
         };
       },
     } satisfies Plugin],
-  },
+  }),
   middleware: "./src/middleware.ts",
   serialization: { mode: "json" },
 });
