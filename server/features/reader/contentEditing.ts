@@ -83,7 +83,7 @@ contentEditing.get("/hadith-picker", async (req, res) => {
       ? [String(book)]
       : [];
   res.json(
-    await hadithPicker(String(req.query.q || ""), books, String(req.query.grade || ""), String(req.query.exclude || "")),
+    await hadithPicker(String(req.query.q || ""), books, String(req.query.grade || ""), String(req.query.exclude || ""), req.query.excludeSimilar === "1"),
   );
 });
 contentEditing.get("/hadith-picker/filters", async (_req, res) => {

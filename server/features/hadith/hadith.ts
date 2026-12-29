@@ -1,3 +1,4 @@
+import { confirmedSimilar } from "./confirmedSimilar.js";
 import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import { renderHadith, renderPassageFields } from "../reader/renderedPassages.js";
 import type { VirtualReference } from "./services/HadithVirtualReferences.js";
@@ -14,26 +15,14 @@ import { book } from "../library/books.js";
 import { editorialFields, editorialJoin, sourceBookFields, textFields } from "../reader/fields.js";
 
 export function relatedHadiths(item: { id: number; part?: string }) {
+  const confirmed = confirmedSimilar(item.id, item);
   return rows(
       `WITH direct AS (
-        SELECT hadithId2 id,1 rating,0 candidate FROM hadiths_sim WHERE hadithId1=?
-        UNION SELECT hadithId1,1,0 FROM hadiths_sim WHERE hadithId2=?
+        ${confirmed.sql}
         UNION SELECT hadithId2,rating,1 FROM hadiths_sim_candidates WHERE hadithId1=? AND rating>=0.6
         UNION SELECT hadithId1,rating,1 FROM hadiths_sim_candidates WHERE hadithId2=? AND rating>=0.6
-        UNION SELECT h.id,1,0 FROM hadiths h WHERE h.part=? AND NOT EXISTS (SELECT 1 FROM hadiths_sim_suppressed s WHERE (s.hadithId1=? AND s.hadithId2=h.id) OR (s.hadithId2=? AND s.hadithId1=h.id))
        ) SELECT ${textFields},h.books,d.similarity,d.similarCandidate,b.alias,b.name,b.name_en,b.shortName,b.shortName_en,CONCAT(b.alias,':',h.num) internal_ref FROM (SELECT id,MAX(rating) similarity,MIN(candidate) similarCandidate FROM direct GROUP BY id) d JOIN hadiths h ON h.id=d.id JOIN books b ON b.id=h.bookId WHERE b.hidden=0 AND h.id<>? ORDER BY b.ordinal,h.ordinal,h.id`,
-      [
-        item.id,
-        item.id,
-        item.id,
-        item.id,
-        item.part && String(item.part).trim().toLowerCase() !== "null"
-          ? item.part
-          : null,
-        item.id,
-        item.id,
-        item.id,
-      ],
+      [...confirmed.args, item.id, item.id, item.id],
     );
 }
 

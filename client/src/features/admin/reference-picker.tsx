@@ -7,6 +7,7 @@ export function ReferencePicker(p: {
   value: string;
   disabled: boolean;
   exclude?: string;
+  excludeSimilar?: boolean;
   change: (value: string) => void;
   select: (value: string, id: number) => void;
 }) {
@@ -28,6 +29,7 @@ export function ReferencePicker(p: {
   createEffect(() => {
     const term = p.value.trim();
     const params = new URLSearchParams({ q: term, exclude: p.exclude || "" });
+    if (p.excludeSimilar) params.set("excludeSimilar", "1");
     for (const book of books()) params.append("book", book);
     if (grade()) params.set("grade", grade());
     setQuery("");

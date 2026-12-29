@@ -245,6 +245,7 @@ export function ActionEditor(p: {
                       label={a.op === "hadiths_sim.add" ? "Hadith text or reference" : f.label}
                       value={values()[f.key] || ""}
                       disabled={busy() || saved()}
+                      excludeSimilar={a.op === "hadiths_sim.add"}
                       exclude={
                         p.kind === "item" ? String(p.id) : data()?.revision
                       }

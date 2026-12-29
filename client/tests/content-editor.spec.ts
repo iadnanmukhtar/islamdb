@@ -527,6 +527,7 @@ for (const width of [390, 1440]) {
     await page.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"editor",admin:true}}}));
     await page.route("**/api/v1/account/admin-link", r => r.fulfill({json:{href:"/admin"}}));
     const original = await (await page.request.get("/api/v1/pages/bukhari:100")).json();
+    await mockHadithPage(page);
     const parent = String(original.item.id);
     let reference = original.similar.find((row: {similarCandidate:boolean}) => row.similarCandidate).internal_ref, state = "candidate";
     await page.route("**/api/v1/reader/hadith/bukhari/similar/100", async r => {
@@ -552,6 +553,7 @@ for (const width of [390, 1440]) {
     await page.route("**/api/v1/admin/content/hadith-picker?*", r => {
       const params = new URL(r.request().url()).searchParams;
       expect(params.get("exclude")).toBe(parent);
+      expect(params.get("excludeSimilar")).toBe("1");
       const fragment = params.get("q") === "الأعمال" ? "<mark>الأعمال</mark> بالنيات" :
         "<mark>Matching</mark> source text &amp; more<script>unsafe</script>";
       return r.fulfill({json:[{ id:original.similar[0].id, ref:reference, fragment }]});
@@ -564,6 +566,7 @@ for (const width of [390, 1440]) {
     const menu = record.getByRole("button", {name:"Passage actions"});
     await menu.scrollIntoViewIfNeeded();
     await page.evaluate(async () => { await document.fonts.ready; });
+    await menu.evaluate(el => el.scrollIntoView({block:"center", behavior:"instant"}));
     const top = (await menu.boundingBox())!.y;
     await page.evaluate(() => { document.body.dataset.instance = "kept"; });
     async function choose(label: string) {

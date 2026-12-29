@@ -5,6 +5,7 @@ import { defineConfig } from "@solidjs/start/config";
 import { build, type Plugin, type Rollup } from "vite";
 import { copyFileSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { compressReaderAssets } from "./reader-compression";
 import { readerBuildId } from "./reader-build";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
@@ -31,6 +32,7 @@ const app = defineConfig({
   solid: production ? { exclude: /\/node_modules\/.*\.js$/ } : {},
   server: {
     preset: "node-server",
+    compressPublicAssets: { gzip: true, brotli: false },
     routeRules: readerCachePolicy.assignments.assets.policy === "cdn" ? {
       "/_build/assets/**": {headers: {"Cache-Control": "public, max-age=31536000, immutable"}},
       "/quran/_build/assets/**": {headers: {"Cache-Control": "public, max-age=31536000, immutable"}},
@@ -82,13 +84,23 @@ const app = defineConfig({
   middleware: "./src/middleware.ts",
   serialization: { mode: "json" },
 });
+// The client build writes this manifest before Vinxi starts the server-function
+// worker. Keep its handler, but avoid compiling every page again for an empty manifest.
+app.hooks.hook("app:build:router:start", ({ router }: { router: { name: string; internals: { routes?: unknown } } }) => {
+  if (router.name !== "server-fns") return;
+  const manifest = new URL("./node_modules/.tanstack-start/server-functions-manifest.json", import.meta.url);
+  if (statSync(manifest, { throwIfNoEntry: false }) && readFileSync(manifest, "utf8").trim() === "{}") {
+    delete router.internals.routes;
+  }
+});
 // The browser manifest names the assets referenced by cached HTML. Include the
 // compiled SSR modules as server-only changes can alter the rendered document.
 app.hooks.hook("app:build:nitro:config", ({ nitro }: { nitro: Nitro }) => {
   const root = nitro.options.rootDir;
   nitro.options.replace = { ...nitro.options.replace, __CORPUS_HTML_BUILD__: JSON.stringify(readerBuildId(root)) };
 });
-app.hooks.hook("app:build:nitro:assets:copy:end", async () => {
+app.hooks.hook("app:build:nitro:assets:copy:end", async ({ nitro }: { nitro: Nitro }) => {
+  await compressReaderAssets(nitro.options.output.publicDir);
   await build({ configFile: "pwa.config.ts" });
 });
 export default app;

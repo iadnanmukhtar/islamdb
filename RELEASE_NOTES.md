@@ -2,29 +2,13 @@
 
 ## Unreleased
 
-### Parallel release builds
-
-- With the updated `deploy-islamdb` helper, the API and reader install dependencies concurrently, compile their shared package once and then build concurrently. Logs show elapsed time for each phase. Older revisions retain the sequential build. A clean local deployment rehearsal took 33.5 seconds versus 37.3 seconds sequentially. Startup checks passed, a broken API was rejected and simulated failures in all four jobs stopped the release after both jobs in the affected phase finished.
-
 ### Add Similar Hadith search
 
-- Editors can type Arabic or English hadith text and select a live suggestion by clicking it or using the arrow keys and Enter. Suggestions show the reference first and highlight matching words. Exact references return only matching records. Verified with read-only corpus searches, collection and grade filters, source exclusion, and Chrome tests at 390 and 1440 pixels using simulated saves.
+- Text, reference and filter searches skip hadiths already confirmed in the current list. Candidates and removed associations remain available. Verified against three live records with read-only searches, regression tests for both link directions and shared parts, and Chrome tests at 390 and 1440 pixels with simulated saves.
 
-### Icon focus and Tab navigation
+### Faster repeat reader builds
 
-- Closing Sunnah of the Day no longer forces focus onto the sun icon. Tab skips icon-only buttons and links, which remain clickable without a focus outline. Controls such as Search and Navigate rejoin the Tab order when their text labels appear. Verified in Chrome on phone and desktop layouts with keyboard navigation, dialog and drawer dismissal, scrolling, and resizing.
-
-### Sunnah of the Day link color
-
-- Arabic and English excerpts now match the reference link’s site accent on hover and keyboard focus. Verified both states in Chrome and visually checked both hover colors. All three reminder tests passed.
-
-### Reading controls while scrolling
-
-- Section menus, the Quran mode bar, reader headings and the reading footer fade together while scrolling and return after a 200 ms pause without moving the text. The main header, open menus, audio and grading controls stay available. The footer appears on individual books, reading pages, articles and paginated search results. Homepages, the library, feeds, profiles, writing, Notebook, account, settings, Help and admin pages reclaim that space. Verified with reader type checking, desktop and phone Chrome inspection and seven browser tests covering scroll position, footer visibility, text size, EPUB and pagination. The search pagination test used a simulated response because local search returned HTTP 503.
-
-### Faster production reader builds
-
-- Production builds skip Solid compilation for plain JavaScript dependencies, use Mermaid’s prebuilt browser modules and omit gzip size estimates. A clean local deployment rehearsal dropped from 49.8 to 40.8 seconds, including startup checks and rejection of a broken API. Reader type checking and four Chrome tests passed for notebook diagrams, Quran navigation, offline loading and asset cache headers.
+- Release builds reuse verified Brotli files across builds and identical asset paths, and skip duplicate page compilation when the server-function manifest is empty. The cache keeps one generation under `$XDG_CACHE_HOME/islamdb` or `~/.cache/islamdb`. A fresh local release directory reused 265 of 267 distinct assets and reduced the combined compile step from 25 to 17 seconds. Verified all 410 gzip and Brotli pairs, cache corruption recovery, reader type checking, four Chrome tests, staged health checks and rejection of a broken API.
 
 ### Tafsir and Translations modal headings
 
@@ -1367,6 +1351,32 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-29 · Reader updates and parallel builds (`486887f4e86a`)
+
+### Parallel release builds
+
+- With the updated `deploy-islamdb` helper, the API and reader install dependencies concurrently, compile their shared package once and then build concurrently. Logs show elapsed time for each phase. Older revisions retain the sequential build. A clean local deployment rehearsal took 33.5 seconds versus 37.3 seconds sequentially. Startup checks passed, a broken API was rejected and simulated failures in all four jobs stopped the release after both jobs in the affected phase finished.
+
+### Add Similar Hadith search
+
+- Editors can type Arabic or English hadith text and select a live suggestion by clicking it or using the arrow keys and Enter. Suggestions show the reference first and highlight matching words. Exact references return only matching records. Verified with read-only corpus searches, collection and grade filters, source exclusion, and Chrome tests at 390 and 1440 pixels using simulated saves.
+
+### Icon focus and Tab navigation
+
+- Closing Sunnah of the Day no longer forces focus onto the sun icon. Tab skips icon-only buttons and links, which remain clickable without a focus outline. Controls such as Search and Navigate rejoin the Tab order when their text labels appear. Verified in Chrome on phone and desktop layouts with keyboard navigation, dialog and drawer dismissal, scrolling, and resizing.
+
+### Sunnah of the Day link color
+
+- Arabic and English excerpts now match the reference link’s site accent on hover and keyboard focus. Verified both states in Chrome and visually checked both hover colors. All three reminder tests passed.
+
+### Reading controls while scrolling
+
+- Section menus, the Quran mode bar, reader headings and the reading footer fade together while scrolling and return after a 200 ms pause without moving the text. The main header, open menus, audio and grading controls stay available. The footer appears on individual books, reading pages, articles and paginated search results. Homepages, the library, feeds, profiles, writing, Notebook, account, settings, Help and admin pages reclaim that space. Verified with reader type checking, desktop and phone Chrome inspection and seven browser tests covering scroll position, footer visibility, text size, EPUB and pagination. The search pagination test used a simulated response because local search returned HTTP 503.
+
+### Faster production reader builds
+
+- Production builds skip Solid compilation for plain JavaScript dependencies, use Mermaid’s prebuilt browser modules and omit gzip size estimates. A clean local deployment rehearsal dropped from 49.8 to 40.8 seconds, including startup checks and rejection of a broken API. Reader type checking and four Chrome tests passed for notebook diagrams, Quran navigation, offline loading and asset cache headers.
 
 ## 2026-12-23 · Native Warsh highlighting (`acf02884bb91`)
 
