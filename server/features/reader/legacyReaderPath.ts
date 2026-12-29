@@ -1,6 +1,7 @@
 import { restrictedTranslation } from "../../../shared/quran-translation.js";
 import { importedAttachmentPath } from "../community/articles.js";
-import { rows } from "../../db.js";
+import { hadithOutline } from "../hadith/hadithNavigation.js";
+import { HttpError, rows } from "../../db.js";
 import { canonicalVirtualReport } from "../hadith/virtualReport.js";
 import { exportableBook } from "../library/bookExportData.js";
 import { canonicalBookPath } from "../library/books.js";
@@ -37,6 +38,19 @@ export async function readerRedirect(path: string) {
   if (misc) {
     const alias = collections.get(misc[2]);
     if (alias) return virtualReportPath(alias, misc[3], misc[1]);
+  }
+  const outline = /^\/reader\/hadith\/([a-z][\w-]*)\/outline(?:\/([1-9]\d{0,4}))?\/?$/.exec(path);
+  if (outline && outline[1] !== "index") {
+    const [, alias, chapter] = outline;
+    try {
+      const { items } = await hadithOutline(alias);
+      const book = "/" + alias;
+      if (!chapter) return items.length ? book : "";
+      return items.find(item => item.path === book + "/" + chapter)?.href || "";
+    } catch (error) {
+      if (error instanceof HttpError && error.status === 404) return "";
+      throw error;
+    }
   }
   const similar = /^\/reader\/hadith\/([a-z][\w-]*)\/similar\/(i?\d[\da-z.-]{0,14})\/?$/.exec(path);
   if (similar) {

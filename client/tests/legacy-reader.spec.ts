@@ -6,6 +6,8 @@ test("old reader addresses redirect to verified reports and preserve options", a
     ["/misc:sat-4650?lang=ar", "/ahmad-topical:4650?lang=ar"],
     ["/sharh/sharh-100432/misc:adhkar-307", "/sharh/sharh-100432/darimi:3515"],
     ["/reader/hadith/bukhari/similar/1?lang=en", "/bukhari:1?lang=en#similar"],
+    ["/reader/hadith/bukhari/outline/19?lang=ar", "/bukhari/19/1?lang=ar"],
+    ["/reader/hadith/matalib/outline", "/matalib"],
     ["/11:2", "/quran:11:2"],
     ["/quran/2:255", "/quran:2:255"],
   ]) {
@@ -14,7 +16,8 @@ test("old reader addresses redirect to verified reports and preserve options", a
     expect(response.headers().location).toBe(new URL(target, response.url()).href);
     expect((await request.get(target)).status(), target).toBe(200);
   }
-  for (const path of ["/misc:sat-999999", "/misc:unknown-00001", "/reader/hadith/ahmad-zuhd/similar/167"]) {
+  for (const path of ["/misc:sat-999999", "/misc:unknown-00001", "/reader/hadith/ahmad-zuhd/similar/167",
+    "/reader/hadith/ahmad-zuhd/outline", "/reader/hadith/bukhari/outline/99999"]) {
     expect((await request.get(path, {maxRedirects: 0})).status(), path).toBe(404);
   }
 });

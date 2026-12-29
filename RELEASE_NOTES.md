@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Restore old Hadith outline links
+
+- Old outline links now open the public book or the chapter destination used by its contents list. Reader options carry through. Hidden books and unknown chapters still return 404. Replayed all 87 distinct outline paths from December 22–29 locally against the live catalog. Each reached HTTP 200 in one redirect. All six legacy reader tests and the TypeScript check passed.
+
 ### Add Similar Hadith search
 
 - Text, reference and filter searches skip hadiths already confirmed in the current list. Candidates and removed associations remain available. Verified against three live records with read-only searches, regression tests for both link directions and shared parts, and Chrome tests at 390 and 1440 pixels with simulated saves.
