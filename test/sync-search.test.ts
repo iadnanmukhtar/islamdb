@@ -138,9 +138,57 @@ test("a nonempty full build with a Quran source gap is discarded before the swap
     if (url.pathname === "/tasks/1") return Response.json({ uid: 1, status: "succeeded" });
     if (url.pathname === "/indexes") stage = (await request.json()).uid;
     else assert.ok(stage && url.pathname.startsWith("/indexes/" + stage));
+    if (url.pathname.endsWith("/settings/ranking-rules")) return Response.json(["words", "exactness"]);
     if (request.method === "DELETE") cleaned = url.pathname === "/indexes/" + stage;
     return Response.json({ taskUid: 1, status: "enqueued" }, { status: 202 });
   });
   await assert.rejects(syncSearch([]), /Quran source gap or overlap at 1:0/);
   assert.ok(cleaned);
+});
+
+test("ordinal migration patches existing identities before enabling the last ranking rule", async t => {
+  const { syncBookOrdinals } = await import("../scripts/search-ordinals.js");
+  t.mock.method(pool, "execute", async () => [[
+    { alias: "source", ordinal: "12" }, { alias: "virtual", ordinal: 1 },
+    { alias: "irab-al-quran", ordinal: 4 }, { alias: "unranked", ordinal: null },
+  ]]);
+  const docs = [
+    { id: "record_1", book: ["source", "virtual"] },
+    { id: "study_jadwal_2_0", book: "Display title" },
+    { id: "record_3", book: "virtual", bookOrdinal: 1 },
+    { id: "study_4", book: "Other" }, { id: "article_5", book: "community" },
+    { id: "intro_6", book: "unranked" },
+  ];
+  let rules = ["words", "exactness"];
+  const calls: unknown[] = [];
+  const index = {
+    uid: indexName,
+    getRankingRules: async () => rules,
+    getDocuments: async ({offset}: {offset:number}) => ({results: docs.slice(offset, offset + 2), total: docs.length}),
+    updateDocuments: async (patches: unknown, options: unknown) => {
+      calls.push(patches, options);
+      return {taskUid: 1};
+    },
+    updateRankingRules: async (next: string[]) => {
+      calls.push(next);
+      rules = next;
+      return {taskUid: 2};
+    },
+  } as unknown as Parameters<typeof syncBookOrdinals>[0];
+  const run = (dry = false) => syncBookOrdinals(index, dry, async task => { calls.push((await task).taskUid); });
+  await run(true);
+  assert.deepEqual(calls, []);
+  await run();
+  assert.deepEqual(calls, [
+    [{id:"record_1", bookOrdinal:12}, {id:"study_jadwal_2_0", bookOrdinal:4}],
+    {skipCreation:true}, 1, ["words", "exactness", "bookOrdinal:asc"], 2,
+  ]);
+  docs[0].bookOrdinal = 12;
+  docs[1].bookOrdinal = 4;
+  calls.length = 0;
+  await run();
+  assert.deepEqual(calls, []);
+  docs.push({id: "intro_7", book: "missing"});
+  await assert.rejects(run(), /Unknown book/);
+  assert.deepEqual(calls, []);
 });

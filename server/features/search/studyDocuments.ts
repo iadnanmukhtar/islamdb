@@ -21,6 +21,7 @@ export function studyDocument(
   source: string,
   author: string,
   original: string,
+  bookOrdinal?: number | string,
 ) {
   const category = tab === "gharib" ? "gloss" : tab;
   const sourceId = key.replaceAll(":", "_");
@@ -31,6 +32,7 @@ export function studyDocument(
     corpus: "ayah_study",
     category,
     book: source,
+    bookOrdinal,
     title,
     original,
     url,
@@ -60,8 +62,8 @@ export function* jadwalDocuments(row: {
         "الجدول في إعراب القرآن الكريم",
         "محمود صافي",
         searchText(section.content + "\n" + section.notes),
+        row.bookOrdinal,
       ),
-      ...(row.bookOrdinal != null && { bookOrdinal: Number(row.bookOrdinal) }),
       studyOwner: String(row.id),
     };
   }

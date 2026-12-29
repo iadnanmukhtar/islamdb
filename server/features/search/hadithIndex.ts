@@ -17,11 +17,15 @@ export function hadithAttributes(books: Row[]) {
   return [...fields, ...visible.map(bookAttribute)];
 }
 
+export function bookPriorityRules(rules: string[]) {
+  return [...rules.filter(rule => !rule.startsWith("bookOrdinal:")), "bookOrdinal:asc"];
+}
+
 export async function searchIndexSettings(defaultRules: string[]) {
   // Declare even empty collections so a scoped query also works on sample builds.
   const books = await rows("SELECT alias,books.virtual FROM books WHERE hidden=0 AND type='hadith' ORDER BY id");
   return {
-    rankingRules: [...defaultRules, "bookOrdinal:asc"],
+    rankingRules: bookPriorityRules(defaultRules),
     searchableAttributes: ["title", "normalized_text", "sourceText", "virtualText", ...books.map(bookAttribute)],
     filterableAttributes: ["corpus", "book", "category", {
       attributePatterns: ["studyId", "studyOwner", "references", "virtualReferences.id", "virtualReferences.book"],

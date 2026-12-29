@@ -1,3 +1,4 @@
+import { syncBookOrdinals } from "./search-ordinals.js";
 import { studyDocuments } from "../server/features/search/studyDocuments.js";
 import { buildIndexDocuments, documentBatches } from "../server/features/search/indexDocuments.js";
 import { checkPassageIndex, passageRevision } from "../server/features/search/passageIntegrity.js";
@@ -60,8 +61,10 @@ export async function syncSearch(args: string[]) {
   const status = !wait && args.length === 1 && args[0] === "--status";
   const sample = !wait && args.length === 1 && args[0] === "--sample";
   const dropFirst = args.length === 2 && args[0] === "--drop-first" && args[1] === indexName;
-  if (args.length && !status && !sample && !dropFirst)
-    throw new Error("Usage: npm run sync:search -- [--status | --sample | [--wait-for-edits] [--drop-first <configured index name>]]");
+  const ordinals = args[0] === "--book-ordinals" &&
+    (args.length === 1 || (args.length === 2 && args[1] === "--dry-run"));
+  if (args.length && !status && !sample && !dropFirst && !ordinals)
+    throw new Error("Usage: npm run sync:search -- [--status | --sample | [--wait-for-edits] [--book-ordinals [--dry-run] | --drop-first <configured index name>]]");
   const target = sample ? indexName + "_sample" : indexName;
   const key = createHash("sha256").update("islamdb/search/" + target).digest("hex");
   if (status) {
@@ -78,7 +81,9 @@ export async function syncSearch(args: string[]) {
   const staging = target + "_build_" + randomUUID().replaceAll("-", "");
   const batchSize = settings.search.batchSize;
   async function done(task: PromiseLike<{ taskUid: number }>) {
-    const t = await meili.tasks.waitForTask((await task).taskUid, {
+    const { taskUid } = await task;
+    if (ordinals) console.log("Waiting for task", taskUid);
+    const t = await meili.tasks.waitForTask(taskUid, {
       timeout: 3600000,
       interval: 500,
     });
@@ -101,13 +106,18 @@ export async function syncSearch(args: string[]) {
     swapSubmitted = false;
   try {
     await acquireRebuildLock(lock, key, target, wait);
+    if (ordinals) {
+      const index = await meili.getIndex<Document>(target);
+      return await syncBookOrdinals(index, args[1] === "--dry-run", done);
+    }
     const retireTarget = dropFirst && await targetExists();
     console.log("Building", staging);
     if (retireTarget) console.log("Will delete", target, "after verifying the first batch.");
     await done(meili.createIndex(staging, { primaryKey: "id" }));
     created = true;
     const index = meili.index<Document>(staging);
-    await done(index.updateSettings(await searchIndexSettings(await index.getRankingRules())));
+    const defaultRules = await index.getRankingRules();
+    await done(index.updateSettings(await searchIndexSettings(defaultRules)));
     const pending: number[] = [];
     let total = 0;
     async function drain(name: string, count: number) {

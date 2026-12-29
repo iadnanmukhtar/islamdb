@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Book priority for equally relevant search matches
+
+- Search results and suggestions now put lower book ordinals first when relevance ties, before pagination or the suggestion cutoff. Book and author matches follow the same rule. Shared hadiths use the source book’s priority, or the first public placement when the source is hidden. Quran-first grouping and canonical sorting are unchanged.
+- Existing indexes can use `npm run sync:search -- --book-ordinals` to update only book priorities and append the ranking rule. Add `--dry-run` to preview the count. Full builds and individual edits also carry the priority.
+- Verified with 43 search tests and TypeScript checks. A temporary local Meilisearch index confirmed English ordering across three pages and ten suggestions, stronger and weaker matches retaining their positions, and Arabic phrase ties following book priority. On December 29, 2026, the production index accepted 765,337 ordinal updates and retained all 838,301 documents. After search cache invalidation, the public results and suggestions endpoints returned the same first ten hadith references for “prayer”.
+
 ### Exclude backend URLs from crawling
 
 - Both hosts now exclude legacy reader, page, catalog, canonical contents, comment and like endpoints and the MCP transport. JSON and Markdown query options no longer override API exclusions. Public reading formats, downloads, Community images and MCP documentation remain crawlable. The reader API proxy supplies a missing noindex header for backend responses, and the MCP schema now sends noindex.

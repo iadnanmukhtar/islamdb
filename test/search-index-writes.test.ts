@@ -10,13 +10,13 @@ const { buildIndexDocuments, indexDocumentsById, indexedVirtualOwners } =
 const { toDocument } = await import("../server/features/search/searchService.js");
 
 const report = {
-  sourceId: "21", reportId: "21", corpus: "hadith", book: "bukhari", url: "/bukhari:1",
+  sourceId: "21", reportId: "21", corpus: "hadith", book: "bukhari", bookOrdinal: "12", url: "/bukhari:1",
   title: "Bukhari 1", original: "Report", sourceNotes: "Source note",
 };
 
 test("bulk and targeted writes replace every placement from SQL and keep the languages separate", async () => {
   const placements = [
-    { hadithId: 21, id: 7, book: "riyad", num: "1", title: "Riyad 1", note: "نَصّ\nثان", note_en: "**First**\nSecond" },
+    { hadithId: 21, id: 7, book: "riyad", bookOrdinal: "5", num: "1", title: "Riyad 1", note: "نَصّ\nثان", note_en: "**First**\nSecond" },
     { hadithId: 21, id: 8, book: "riyad", num: "264b", title: "Riyad 264b", note: null, note_en: "" },
     { hadithId: 21, id: 9, book: "nawawi40", num: "1-2", title: "Nawawi 1-2", note: "شرح", note_en: null },
   ];
@@ -34,6 +34,9 @@ test("bulk and targeted writes replace every placement from SQL and keep the lan
   const bulk = () => buildIndexDocuments("record", batch, query);
   const targeted = () => indexDocumentsById(conn, "record", ["21"]);
   const [original] = await bulk();
+  assert.equal(original.bookOrdinal, 12);
+  const [hidden] = await buildIndexDocuments("record", [{ ...report, hidden: 1 }], query);
+  assert.equal(hidden.bookOrdinal, 5);
   assert.deepEqual(original.references, ["bukhari:1", "riyad:1", "riyad:264b", "nawawi40:1-2"]);
   assert.deepEqual(original.virtualReferences!.map(v => [v.id, v.notes]), [
     ["7", { ar: "نَصّ\nثان", en: "**First**\nSecond" }],
