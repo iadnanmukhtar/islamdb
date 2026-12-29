@@ -18,7 +18,15 @@ export function hadithAttributes(books: Row[]) {
 }
 
 export function bookPriorityRules(rules: string[]) {
-  return [...rules.filter(rule => !rule.startsWith("bookOrdinal:")), "bookOrdinal:asc"];
+  // A shorter chain or an earlier indexed field should not outrank an
+  // equally close, equally exact match in a higher-priority collection.
+  const position = new Set(["attributeRank", "wordPosition", "attribute"]);
+  const remaining = rules.filter(rule => !rule.startsWith("bookOrdinal:"));
+  return [
+    ...remaining.filter(rule => !position.has(rule)),
+    "bookOrdinal:asc",
+    ...remaining.filter(rule => position.has(rule)),
+  ];
 }
 
 export async function searchIndexSettings(defaultRules: string[]) {

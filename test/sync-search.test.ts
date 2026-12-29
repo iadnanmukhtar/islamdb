@@ -59,9 +59,10 @@ test("drop-first requires the configured name, an exclusive lock and a verified 
       assert.equal(first.passage.next, "/quran/2/1");
     }
     if (url.pathname === "/indexes/" + stage + "/settings/ranking-rules")
-      return Response.json(["words", "exactness"]);
+      return Response.json(["words", "attributeRank", "wordPosition", "exactness"]);
     if (url.pathname === "/indexes/" + stage + "/settings")
-      assert.deepEqual((await request.json()).rankingRules, ["words", "exactness", "bookOrdinal:asc"]);
+      assert.deepEqual((await request.json()).rankingRules,
+        ["words", "exactness", "bookOrdinal:asc", "attributeRank", "wordPosition"]);
     if (request.method === "GET") {
       if (url.pathname === "/indexes/" + indexName) return Response.json({ uid: indexName });
       if (url.pathname === "/tasks/1") return Response.json({ uid: 1, status: "succeeded" });
@@ -146,7 +147,7 @@ test("a nonempty full build with a Quran source gap is discarded before the swap
   assert.ok(cleaned);
 });
 
-test("ordinal migration patches existing identities before enabling the last ranking rule", async t => {
+test("ordinal migration patches existing identities before enabling book priority", async t => {
   const { syncBookOrdinals } = await import("../scripts/search-ordinals.js");
   t.mock.method(pool, "execute", async () => [[
     { alias: "source", ordinal: "12" }, { alias: "virtual", ordinal: 1 },
@@ -159,7 +160,7 @@ test("ordinal migration patches existing identities before enabling the last ran
     { id: "study_4", book: "Other" }, { id: "article_5", book: "community" },
     { id: "intro_6", book: "unranked" },
   ];
-  let rules = ["words", "exactness"];
+  let rules = ["words", "typo", "proximity", "attributeRank", "sort", "wordPosition", "exactness", "bookOrdinal:asc"];
   const calls: unknown[] = [];
   const index = {
     uid: indexName,
@@ -181,7 +182,8 @@ test("ordinal migration patches existing identities before enabling the last ran
   await run();
   assert.deepEqual(calls, [
     [{id:"record_1", bookOrdinal:12}, {id:"study_jadwal_2_0", bookOrdinal:4}],
-    {skipCreation:true}, 1, ["words", "exactness", "bookOrdinal:asc"], 2,
+    {skipCreation:true}, 1,
+    ["words", "typo", "proximity", "sort", "exactness", "bookOrdinal:asc", "attributeRank", "wordPosition"], 2,
   ]);
   docs[0].bookOrdinal = 12;
   docs[1].bookOrdinal = 4;

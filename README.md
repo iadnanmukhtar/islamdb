@@ -188,7 +188,7 @@ Change these keys under `logging` and restart the affected service.
 
 Check the configured index before running a command that writes to it. For the first build or a full refresh, `npm run sync:search` builds a staging index and swaps it into place. Use `npm run sync:search -- --sample` for a separate sample index.
 
-To refresh book priority on an existing index, run `npm run sync:search -- --book-ordinals --dry-run` to count changes, then `npm run sync:search -- --book-ordinals`. This patches only existing documents with a known book ordinal and places `bookOrdinal:asc` last in the ranking rules. Rerun after changing ordinals or upgrading a writer that still replaces documents without them. Invalidate the reader’s search cache on the serving host after the update.
+To refresh book priority on an existing index, run `npm run sync:search -- --book-ordinals --dry-run` to count changes, then `npm run sync:search -- --book-ordinals`. This patches only existing documents with a known book ordinal and places `bookOrdinal:asc` after word coverage, typo tolerance, proximity and exactness, ahead of field and word position. Rerun after changing ordinals or upgrading a writer that still replaces documents without them. Invalidate the reader’s search cache on the serving host after the update.
 
 When upgrading from separate `virtual_*` documents, run a full sync with the new code. Incremental runs alone leave old copies and the previous search settings in place. If space permits, build under a fresh `ISLAMDB_SEARCH_INDEX` and switch the API and index writers to that name together.
 

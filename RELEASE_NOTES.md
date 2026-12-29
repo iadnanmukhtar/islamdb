@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Prioritize books for equivalent search matches
+
+- Results and suggestions use book priority before the indexed field and word position when word coverage, typo count, proximity and exactness match. This keeps a shorter chain from automatically placing an otherwise equivalent report first.
+- Verification covers both fresh builds and existing indexes, including repeated application of the ranking settings.
+
 ### Exclude backend URLs from crawling
 
 - Both hosts now exclude legacy reader, page, catalog, canonical contents, comment and like endpoints and the MCP transport. JSON and Markdown query options no longer override API exclusions. Public reading formats, downloads, Community images and MCP documentation remain crawlable. The reader API proxy supplies a missing noindex header for backend responses, and the MCP schema now sends noindex.
