@@ -2,12 +2,6 @@
 
 ## Unreleased
 
-### Book priority for equally relevant search matches
-
-- Search results and suggestions now put lower book ordinals first when relevance ties, before pagination or the suggestion cutoff. Book and author matches follow the same rule. Shared hadiths use the source book’s priority, or the first public placement when the source is hidden. Quran-first grouping and canonical sorting are unchanged.
-- Existing indexes can use `npm run sync:search -- --book-ordinals` to update only book priorities and append the ranking rule. Add `--dry-run` to preview the count. Full builds and individual edits also carry the priority.
-- Verified with 43 search tests and TypeScript checks. A temporary local Meilisearch index confirmed English ordering across three pages and ten suggestions, stronger and weaker matches retaining their positions, and Arabic phrase ties following book priority. On December 29, 2026, the production index accepted 765,337 ordinal updates and retained all 838,301 documents. After search cache invalidation, the public results and suggestions endpoints returned the same first ten hadith references for “prayer”.
-
 ### Exclude backend URLs from crawling
 
 - Both hosts now exclude legacy reader, page, catalog, canonical contents, comment and like endpoints and the MCP transport. JSON and Markdown query options no longer override API exclusions. Public reading formats, downloads, Community images and MCP documentation remain crawlable. The reader API proxy supplies a missing noindex header for backend responses, and the MCP schema now sends noindex.
@@ -1376,6 +1370,15 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-29 · Search book priority (`c2a3eeb5486a`)
+
+### Book priority for equally relevant search matches
+
+- Search results and suggestions now put lower book ordinals first when relevance ties, before pagination or the suggestion cutoff. Book and author matches follow the same rule. Shared hadiths use the source book’s priority, or the first public placement when the source is hidden. Quran-first grouping and canonical sorting are unchanged.
+- Existing indexes can use `npm run sync:search -- --book-ordinals` to update only book priorities and append the ranking rule. Add `--dry-run` to preview the count. Full builds and individual edits also carry the priority.
+- All 44 search tests passed locally and on the staged release, including replacements triggered by admin item, virtual-note and grade edits. TypeScript checks passed. On production, targeted and bulk projections agreed with live ordinals for records, commentaries, introductions and both sharh sources. The first ten hadith results and suggestions matched for “prayer”, “mercy” and “الصلاه”.
+- The incremental migration updated 765,337 book priorities and retained all 838,301 documents. After deployment, a follow-up pass repaired ten priorities lost to earlier writes. A second scan found zero outstanding changes. Local Meilisearch checks covered pagination, the suggestion cutoff, English relevance differences and Arabic phrase ties.
 
 ## 2026-12-29 · Reader updates and parallel builds (`486887f4e86a`)
 

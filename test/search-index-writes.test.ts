@@ -86,3 +86,17 @@ test("a manual book refresh includes prior owners after links move or disappear"
   assert.equal(owners.size, 501);
   assert.ok(owners.has("500"));
 });
+
+test("every book-backed bulk and admin projection reads the current catalog ordinal", async () => {
+  const { indexSources } = await import("../server/features/search/sources.js");
+  for (const [source, projection] of Object.entries(indexSources)) {
+    if (source === "article") continue;
+    assert.match(projection.fields, /\bb\.ordinal bookOrdinal\b/, source);
+  }
+  const sections = await buildIndexDocuments("commentary", [{
+    sourceId: "7", book: "irab-al-quran", bookOrdinal: "106",
+    reader_surah: 1, reader_ayahFrom: 2, reader_ayahTo: 2, reader_text: "الإعراب",
+  }]);
+  assert.equal(sections.length, 1);
+  assert.equal(sections[0].bookOrdinal, 106);
+});

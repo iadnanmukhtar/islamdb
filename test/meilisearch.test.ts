@@ -37,7 +37,7 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
       if (sql.includes("FROM hadiths_virtual v JOIN books vb") && !sql.includes("sourceId"))
         return [placements];
       if (sql.includes("sourceId")) return [[{
-        sourceId: "21", reportId: "21", book: "bukhari", url: "/bukhari:1", title: "Report", corpus: "hadith", original,
+        sourceId: "21", reportId: "21", book: "bukhari", bookOrdinal: "101", url: "/bukhari:1", title: "Report", corpus: "hadith", original,
       }]];
       if (sql.includes("FROM hadiths_grades hg")) return [[{
         hadithId: "21", grade: "صحيح", grade_en: grade, shortName: null, shortName_en: null,
@@ -103,6 +103,7 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   assert.equal(await runEditIndex("note"), true);
   assert.equal(writes.length, 1);
   const [updated] = writes[0].body as import("../server/features/search/searchService.js").Document[];
+  assert.equal(updated.bookOrdinal, 101);
   assert.equal(updated.id, "record_21");
   assert.deepEqual(updated.references, ["bukhari:1", "riyad:1", "riyad:264b", "nawawi40:1-2"]);
   assert.deepEqual(updated.virtualReferences!.map(entry => entry.notes), [
@@ -129,6 +130,7 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   assert.equal(await runEditIndex("item"), true);
   assert.equal(writes.length, 1);
   const [revised] = writes[0].body as typeof updated[];
+  assert.equal(revised.bookOrdinal, 101);
   assert.equal(revised.original, original);
   assert.deepEqual(revised.references, updated.references);
   assert.deepEqual(revised.virtualReferences, updated.virtualReferences);
@@ -140,6 +142,7 @@ test("edit jobs upsert and remove Meilisearch documents before acknowledging the
   assert.equal(await runEditIndex("grades"), true);
   assert.equal(writes.length, 1);
   const [graded] = writes[0].body as typeof updated[];
+  assert.equal(graded.bookOrdinal, 101);
   assert.equal(graded.primaryGrade?.grade_en, grade);
   assert.deepEqual(graded.virtualReferences, updated.virtualReferences);
   assert.deepEqual(graded.references, updated.references);
