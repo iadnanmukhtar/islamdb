@@ -29,6 +29,8 @@ const changed: Record<string, { from: string; dates: string[] }> = {
       "b.created",
     ],
   },
+  studyNote: {from:indexSources.studyNote.from,dates:["n.updatedAt"]},
+  irab: { from: indexSources.irab.from, dates: ["s.updatedAt","b.lastmod","b.created"] },
   commentary: {
     from: indexSources.commentary.from,
     dates: ["c.created", "c.lastmod", "b.lastmod", "b.created"],
@@ -204,6 +206,7 @@ async function main() {
           values.id,
         ]);
       } else if (values.book) {
+        if(name==="studyNote") continue;
         const alias = name === "article" ? "'community'" : "b.alias";
         await conn.execute(
           `INSERT INTO recent_search_ids SELECT DISTINCT ${s.id} FROM ${revision.from} WHERE ${alias}=?`,

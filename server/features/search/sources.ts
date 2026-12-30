@@ -89,10 +89,23 @@ export const indexSources: Record<string, Source> = {
       IF(b.type='quran',(SELECT GROUP_CONCAT(CONCAT_WS(' ',w.lemma,w.root,w.stem) SEPARATOR ' ')
         FROM quran_corpus_words w WHERE w.surah=h.h1 AND w.ayah=h.numInChapter),'') morphology`,
   },
+  studyNote: {
+    id: "n.id",
+    from: "quran_study_notes n",
+    where: "EXISTS (SELECT 1 FROM quran_study_links l WHERE l.noteId=n.id)",
+    fields: `n.dataset,n.content,n.meta,(SELECT JSON_ARRAYAGG(JSON_OBJECT('surah',l.surah,'ayah',l.ayah,
+      'entryId',l.entryId,'details',l.details)) FROM quran_study_links l WHERE l.noteId=n.id) placements`,
+  },
+  irab: {
+    id: "s.id",
+    from: "quran_irab_sections s JOIN books b ON b.id=s.bookId",
+    where: "b.hidden=0",
+    fields: "s.surah,s.ayah,s.entryId,s.title,s.content,s.notes,b.alias book,b.ordinal bookOrdinal",
+  },
   commentary: {
     id: "c.id",
     from: "hadiths_commentary c JOIN books b ON b.id=c.bookId",
-    where: `b.hidden=0 AND b.type IN ('tafsir','trans') AND (${supportedCommentary})`,
+    where: `b.hidden=0 AND b.alias NOT IN ('irab-daas','irab-al-quran') AND b.type IN ('tafsir','trans') AND (${supportedCommentary})`,
     fields: `${readerProjection(commentaryFields)},${commentaryStamp} readerStamp,IF(b.type='trans','translation','tafsir') corpus,b.alias book,b.ordinal bookOrdinal,
       CONCAT(${bookPrefix},'/quran:',c.surah,':',c.ayahFrom,IF(c.ayahTo>c.ayahFrom,CONCAT('-',c.ayahTo),'')) url,
       CONCAT_WS(' ',b.shortName,b.shortName_en) title,CONCAT_WS('\n',c.text,c.text_en,c.footnotes,c.footnotes_en) original`,

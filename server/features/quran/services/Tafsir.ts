@@ -1,4 +1,4 @@
-import { jadwalAlias } from "../irab.js";
+import { irabAliases } from "../irab.js";
 import { visibleTranslation } from "../translationAccess.js";
 import { tafsirSlug } from "../../../../shared/book-path.js";
 import { isReverseSurahOrder, type TafsirRanges } from "../../../../shared/tafsir-order.js";
@@ -31,7 +31,7 @@ type Translation = ReturnType<typeof localCommentaryLanguageMetadata> & {text?:s
 let md: ReturnType<typeof ContentMarkdown.create>;
 
 function visibleTafsirsSync(): Work[] {
-  return accessibleTafsirs().filter(row => row.alias !== jadwalAlias);
+  return accessibleTafsirs().filter(row => !irabAliases.has(row.alias));
 }
 
 function accessibleTafsirs(): Work[] {
@@ -242,7 +242,7 @@ function normalizeTranslationLanguageCode(code: string) {
 async function resolveTafsir(ref: string, lang: string = "") {
   ref = (ref || '').toString();
   lang = normalizeLanguage(lang);
-  const rows = accessibleTafsirs();
+  const rows = visibleTafsirsSync();
   const candidates = rows.filter(row => {
     return row.alias === ref || row.slug === ref || row.alias === `tafsir-${ref}` || row.alias === `en-tafsir-${ref}` || row.alias === `en-${ref}` || row.alias === `ar-${ref}`;
   });

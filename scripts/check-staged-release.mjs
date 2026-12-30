@@ -88,6 +88,15 @@ try {
     if (entry?.word !== "وهن" || entry.part !== "Verb" || !entry.corpus?.length || !entry.arabic || !entry.commentary?.length || !entry.refs?.includes("19:4"))
       throw Error("Staged dictionary is missing the imported definition or corpus reference for وهن");
   }
+  if (processes || process.argv.includes("--audit-study")) {
+    for (const dataset of ["ayah-study", "irab"]) {
+      console.log("Checking " + dataset + " records and search documents...");
+      execFileSync(process.execPath, ["dist/scripts/" + dataset + "/audit.js"], {
+        stdio: "inherit",
+        env: { ...process.env, ISLAMDB_PREFLIGHT: "1", NODE_ENV: "production", ISLAMDB_STATE_DIR: stateDir },
+      });
+    }
+  }
   api.check();
   reader.check();
   console.log("Staged API, reader and reader-to-API health checks passed.");

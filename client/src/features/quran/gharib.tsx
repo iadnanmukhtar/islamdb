@@ -1,3 +1,4 @@
+import { StudyNote } from "./irab-editor";
 import { createMemo, createResource, createSignal, For, Show } from "solid-js";
 import { dictionaryKey } from "../../../../shared/dictionary-key";
 import type { GharibEntry } from "../../../../shared/gharib";
@@ -15,8 +16,7 @@ function Explanation(p: { entry: GharibEntry; showWord: boolean }) {
         </Show>
       </strong>{"　"}
     </Show>
-    {p.entry.meaning}
-    <small>{p.entry.source}</small>
+    <StudyNote id={p.entry.noteId} text={p.entry.meaning}>{text=><>{text()}<small>{p.entry.source}</small></>}</StudyNote>
   </div>;
 }
 

@@ -1,3 +1,5 @@
+import { studyProblem } from "../quran/studyNotes.js";
+import { irabProblem, irabTextKey } from "../quran/irabIntegrity.js";
 import { suggestionLimit, suggestionPage } from "../../../shared/suggestion-page.js";
 import { readingNameKey } from "../../../shared/reading-catalog.js";
 import { editQiraat, saveQiraat } from "../quran/qiraat.js";
@@ -28,6 +30,8 @@ import { normalizeSharhCitations } from "../sharh/quranCitations.js";
 const bilingual = (...fields: string[]) =>
   fields.flatMap((field) => [field + "_en", field]);
 const specs = {
+  studyNote: { table: "quran_study_notes", fields: ["content"] },
+  irab: { table: "quran_irab_sections", fields: ["content", "notes"] },
   reading: { table: "quran_reading_names", fields: ["name_en", "arabic"] },
   book: {
     table: "books",
@@ -221,6 +225,7 @@ function target(kind: string, id: string) {
   )
     throw new HttpError(400, "Unknown content record");
   const { table, fields } = specs[kind as keyof typeof specs];
+  if (kind === "studyNote") return { table, fields, select: "SELECT content, dataset AS catalogType FROM quran_study_notes WHERE id=? AND meta->'$.mergedInto' IS NULL" };
   if (kind === "reading") return {
     table, fields, select: "SELECT name_en,arabic FROM quran_reading_names WHERE name_key=?",
   };
@@ -234,6 +239,7 @@ function target(kind: string, id: string) {
   const owner =
     explanation || item ? "b.id" : kind === "book" ? "s.id" : "s.bookId";
   const condition =
+    kind === "commentary" ? " AND b.alias NOT IN ('irab-daas','irab-al-quran')" :
     kind === "ayah"
       ? " AND b.type='quran'"
       : kind === "item"
@@ -320,11 +326,28 @@ contentEditing.patch(route, async (req, res) => {
       }
     }
     const writes = changes.filter((c) => record[c.field] !== c.value);
-    if (writes.some((c) => record[c.field] !== c.original))
+    if ((kind === "irab" ? changes : writes).some((c) => record[c.field] !== c.original))
       throw new HttpError(
         409,
         "Another editor changed this field. Copy your draft before reopening the editor.",
       );
+    if (kind === "studyNote" && writes.length) {
+      const problem = studyProblem(record.catalogType, writes[0].value);
+      if (problem) throw new HttpError(400, problem);
+    }
+    if (kind === "irab") {
+      const next = { ...record, ...Object.fromEntries(writes.map(c => [c.field, c.value])) };
+      const problem = irabProblem(next.content,next.notes);
+      if (problem) throw new HttpError(400, problem);
+      if (next.content !== record.content) {
+        const [siblings] = await conn.execute<RowDataPacket[]>(
+          `SELECT other.content FROM quran_irab_sections s JOIN quran_irab_sections other
+           ON other.surah=s.surah AND other.ayah=s.ayah AND other.bookId=s.bookId
+           AND other.title=s.title AND other.id<>s.id WHERE s.id=? FOR UPDATE`, [id]);
+        if (siblings.some(row => irabTextKey(row.content) === irabTextKey(next.content)))
+          throw new HttpError(400, "This section already exists at this ayah.");
+      }
+    }
     if (writes.length) {
       if (kind === "commentary" && record.commentaryType !== "tafsir") {
         const [owners] = await conn.execute<RowDataPacket[]>(
@@ -392,7 +415,7 @@ contentEditing.patch(route, async (req, res) => {
         `UPDATE ${table} SET ${assignments.join(",")} WHERE ${kind === "reading" ? "name_key" : "id"}=?`,
         [...values, id],
       );
-      if (kind !== "reading") await conn.execute(
+      if (kind !== "reading" && kind !== "studyNote") await conn.execute(
         `UPDATE books SET content_lastmod=${nextBookRevision} WHERE id=?`,
         [record.ownerId],
       );

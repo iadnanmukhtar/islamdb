@@ -1,6 +1,6 @@
 import type { Index } from "meilisearch";
 import { rows } from "../server/db.js";
-import { jadwalAlias } from "../server/features/quran/irab.js";
+import { daasAlias, jadwalAlias, irabTitles } from "../server/features/quran/irab.js";
 import { bookPriorityRules } from "../server/features/search/hadithIndex.js";
 import type { Document } from "../server/features/search/searchService.js";
 
@@ -19,12 +19,16 @@ export async function syncBookOrdinals(index: Index<Document>, dryRun: boolean,
       offset, limit: 25000, fields: ["id", "book", "bookOrdinal"],
     });
     for (const doc of results) {
-      // Shared reports store their default public location first. Jadwal
+      // Shared reports store their default public location first. Iʿrab
       // sections carry a display title instead of the catalog alias.
-      if (doc.id.startsWith("article_")) continue;
-      const jadwal = doc.id.startsWith("study_jadwal_");
-      if (!jadwal && doc.id.startsWith("study_")) continue;
-      const alias = jadwal ? jadwalAlias : Array.isArray(doc.book) ? doc.book[0] : doc.book;
+      if (doc.id.startsWith("studyNote_") || doc.id.startsWith("article_")) continue;
+      const book = Array.isArray(doc.book) ? doc.book[0] : doc.book;
+      const alias = doc.id.startsWith("irab_") ? [...irabTitles].find(([,title]) => title === book)?.[0]
+        : doc.id.startsWith("study_jadwal_") ? jadwalAlias
+        : doc.id.startsWith("study_daas_") ? daasAlias
+        : book;
+      if (doc.id.startsWith("study_") && alias === book) continue;
+      if (!alias) throw Error("Unknown Iʿrab book for " + doc.id);
       const ordinal = ordinals.get(alias);
       if (ordinal === undefined) throw Error("Unknown book for " + doc.id + ": " + alias);
       if (ordinal != null && ordinal !== doc.bookOrdinal)

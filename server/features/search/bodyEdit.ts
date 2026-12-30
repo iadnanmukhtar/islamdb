@@ -2,6 +2,8 @@ import { rows } from "../../db.js";
 import { emptyEditScope } from "./editScope.js";
 
 const bodyFields: Record<string, readonly string[]> = {
+  studyNote: ["content"],
+  irab: ["content","notes"],
   sharh: ["text"], headingSharh: ["text"], commentary: ["text", "footnotes"],
   item: ["title", "body", "chain", "footnote"], ayah: ["body", "body_ar_alt", "body_indopak", "body_warsh", "footnote"],
   virtual: ["note"], heading: ["intro"],
@@ -27,7 +29,7 @@ export async function bodyIndexScope(kind: string, id: string) {
       break;
     case "ayah": scope.record = [id]; break;
     case "heading": scope.intro = [id]; break;
-    case "sharh": case "headingSharh": case "commentary": case "virtual": scope[kind] = [id]; break;
+    case "studyNote": case "irab": case "sharh": case "headingSharh": case "commentary": case "virtual": scope[kind] = [id]; break;
     default: throw Error("Unknown body edit " + kind);
   }
   return scope;

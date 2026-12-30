@@ -1,52 +1,62 @@
-import { sourceRecords } from "./quranpedia.js";
+import { validIrabRef } from "./irabIntegrity.js";
+import { studyNotes } from "./studyNotes.js";
 import { rows } from "../../db.js";
 
 export const jadwalAlias = "irab-al-quran";
+export const daasAlias = "irab-daas";
+export const irabAliases = new Set([daasAlias, jadwalAlias]);
+export const irabTitles = new Map([
+  [daasAlias, "إعراب الدعّاس"],
+  [jadwalAlias, "الجدول في إعراب القرآن الكريم"],
+]);
+export const irabRevision = "irab-ayah-v12";
 
-export function jadwalSections(text: string) {
-  const start = text.search(/^\[\^[^\]]+\]:/m);
-  const notes = start < 0 ? "" : text.slice(start);
-  const body = start < 0 ? text : text.slice(0, start);
-  const definitions = notes.split(/(?=^\[\^[^\]]+\]:)/m);
-  const sections = [];
-  let title = "الإعراب المفصل";
-  let offset = 0;
-  for (const match of body.matchAll(/^(?:\*\*\\?\* *)?(الإعراب|الصرف|البلاغة|الفوائد|فوائد):?(?:\*\*)? *$/gm)) {
-    if (match[1] === "الإعراب") continue;
-    const content = body.slice(offset, match.index).trim();
-    if (content) sections.push({title, content});
-    title = match[1] === "فوائد" ? "الفوائد" : match[1];
-    offset = match.index + match[0].length;
-  }
-  const last = body.slice(offset).trim();
-  if (last) sections.push({title, content:last});
-  return sections.map(section => ({
-    ...section,
-    content: section.content.replace(/^\*\*\\\* الإعراب:?\*\*\s*/, ""),
-    notes: definitions.filter(note => section.content.includes(note.slice(0, note.indexOf("]:") + 1))).join("\n"),
-  }));
+export function irabAuthor(alias: string) {
+  return alias === daasAlias ? "أحمد عبيد الدعّاس وزملاؤه" : "محمود صافي";
 }
 
 export async function irab(surah: number, ayah: number) {
   const ref = `${surah}:${ayah}`;
-  const concise = (await sourceRecords<string>("mujtaba", ref))[ref];
+  const [concise] = await studyNotes("mujtaba", ref);
   return [
-    ...(concise ? [{entryId:"mujtaba_"+surah+"_"+ayah, title:"الإعراب المختصر", author:"أحمد الخراط", plain:concise}] : []),
-    ...await jadwalForTab(surah, ayah, "grammar"),
+    ...(concise
+      ? [
+          {
+            entryId: concise.entryId,
+            noteId: concise.noteId,
+            sharedCount: concise.sharedCount,
+            title: "الإعراب المختصر",
+            author: "أحمد الخراط" + (concise.sharedFrom ? " · من إعراب " + concise.sharedFrom : ""),
+            plain: concise.content,
+          },
+        ]
+      : []),
+    ...(await irabForTab(surah, ayah, "grammar")),
   ];
 }
 
-export async function jadwalForTab(surah: number, ayah: number, tab: "grammar" | "rhetoric") {
-  const passages = await rows(`SELECT c.id,c.text,c.ayahFrom,c.ayahTo FROM hadiths_commentary c
-    JOIN books b ON b.id=c.bookId WHERE b.alias=? AND c.surah=? AND ? BETWEEN c.ayahFrom AND c.ayahTo
-    ORDER BY c.passageNum,c.id`, [jadwalAlias, surah, ayah]);
-  return passages.flatMap(row => jadwalSections(row.text)
-    .map((section,i) => ({...section, entryId:"jadwal_"+row.id+"_"+i}))
-    .filter(section => (section.title === "البلاغة") === (tab === "rhetoric"))
-    .map(section => ({
-      ...section,
-      title: tab === "rhetoric" ? "البلاغة · الجدول في إعراب القرآن الكريم" : section.title,
-      author: "محمود صافي",
-      range: row.ayahFrom === row.ayahTo ? undefined : `${surah}:${row.ayahFrom}–${row.ayahTo}`,
-    })));
+export async function irabTarget(alias: string, surah: number, ayah: number) {
+  if (!validIrabRef(surah, ayah)) return;
+  const [section] = await rows(
+    `SELECT s.entryId FROM quran_irab_sections s JOIN books b ON b.id=s.bookId
+     WHERE b.alias=? AND s.surah=? AND s.ayah=? AND s.title<>'البلاغة'
+     ORDER BY s.position LIMIT 1`,
+    [alias, surah, ayah],
+  );
+  return `/quran:${surah}:${ayah}?tab=grammar${section ? "&entry=" + section.entryId : ""}`;
+}
+
+export async function irabForTab(surah: number, ayah: number, tab: "grammar" | "rhetoric") {
+  const sections = await rows(
+    `SELECT b.alias,s.id sectionId,s.entryId,s.ayah,s.title,s.content,s.notes FROM quran_irab_sections s
+     JOIN books b ON b.id=s.bookId
+     WHERE s.surah=? AND s.ayah=? AND s.title ${tab === "grammar" ? "<>" : "="} 'البلاغة'
+     ORDER BY b.alias=? DESC,s.id`,
+    [surah, ayah, daasAlias],
+  );
+  return sections.map(({ alias, ...section }) => ({
+    ...section,
+    author: irabAuthor(alias),
+    title: tab === "rhetoric" ? "البلاغة · الجدول في إعراب القرآن الكريم" : section.title,
+  }));
 }

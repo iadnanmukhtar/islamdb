@@ -1,6 +1,7 @@
 import { introductionPath, standaloneHistoryAlias } from "../../../shared/book-path.js";
 import runtime from "../../runtime.js";
 import { initialize } from "../study/studyGateway.js";
+import { irabAliases, irabTarget } from "../quran/irab.js";
 import { tafsirPassage } from "../quran/tafsirPassage.js";
 import { resolveReaderTafsir, tafsirContents, tafsirRanges } from "../quran/tafsirContents.js";
 import { divisionPassages, isLocalReverseTafsir } from "../../../shared/tafsir-order.js";
@@ -44,8 +45,13 @@ export async function reader(
   if ((tafsir || compare) && !rest.length)
     return catalog(page, tafsir ? "tafsir" : "trans");
   const ref = parts.at(-1)?.match(/^(?:quran|passage):(\d+):(\d+)(?:-(\d+))?$/);
-  const tafsirEntry = (surah: string, ayah: string, end = ayah) =>
-    tafsirPassage(rest[0], Number(surah), Number(ayah), Number(end));
+  const tafsirEntry = async (surah: string, ayah: string, end = ayah) => {
+    if (irabAliases.has(rest[0])) {
+      return {canonicalHref: required(await irabTarget(rest[0],Number(surah), Number(ayah)))};
+    }
+    return tafsirPassage(rest[0], Number(surah), Number(ayah), Number(end));
+  };
+  if (tafsir && rest.length === 1 && irabAliases.has(rest[0])) return tafsirEntry("1", "1");
   if (tafsir && ref && parts.length === 4)
     return tafsirEntry(ref[1], ref[2], ref[3]);
   if (
@@ -69,7 +75,7 @@ export async function reader(
       divisionNumber && /^\d+$/.test(divisionNumber) &&
       (parts.length === 3 || (!tafsir && !compare && parts.length === 4) || (tafsir && parts.length === 5))) {
     const entry = required((await quranSubdivisions()).find(r=>r.kind===division && Number(r.number)===Number(divisionNumber)));
-    if (tafsir) {
+    if (tafsir && !irabAliases.has(rest[0])) {
       const work = required(await resolveReaderTafsir(rest[0]));
       if (isLocalReverseTafsir(work)) {
         const first = required(divisionPassages(await tafsirRanges(work), true, entry.start, entry.end)[0]);
@@ -77,13 +83,14 @@ export async function reader(
       }
     }
     const [surah, ayah] = String(entry.start).split(":");
-    if(tafsir && division==="manzil")return {canonicalHref:"/quran/tafsir/"+encodeURIComponent(rest[0])+"/"+surah};
+    if (tafsir && division === "manzil" && !irabAliases.has(rest[0]))return {canonicalHref:"/quran/tafsir/"+encodeURIComponent(rest[0])+"/"+surah};
     if (tafsir) return tafsirEntry(surah, ayah);
     const section = required(await sectionForAyah(Number(surah), Number(ayah)));
     if(parts.length===4)await book(second,"trans");
     return {canonicalHref:"/quran/"+(parts.length===4?encodeURIComponent(second)+"/":"")+surah+"/"+Number(section)};
   }
   if (tafsir && rest.length === 2 && /^\d+$/.test(rest[1])) {
+    if (irabAliases.has(rest[0])) return tafsirEntry(rest[1],"1");
     const owner = required(await resolveReaderTafsir(rest[0]));
     if (isLocalReverseTafsir(owner)) {
       const [start, end] = required((await tafsirRanges(owner))[Number(rest[1])]?.[0]);

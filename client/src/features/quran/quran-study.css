@@ -640,3 +640,15 @@
 }
 .ayah-tabs [data-study-entry] { scroll-margin-top: 10rem; }
 ::highlight(ayah-study-match) { background: var(--bs-highlight-bg, #fff3cd); color: var(--bs-highlight-color, #212529); }
+
+:is(.ayah-irab,.gharib-entry) .irab-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+  padding: .75rem;
+  background: var(--study-bg);
+  color: inherit;
+  text-align: left;
+  font: .9rem/1.5 system-ui, sans-serif;
+}
+:is(.ayah-irab,.gharib-entry) .irab-edit > button { justify-self: end; }

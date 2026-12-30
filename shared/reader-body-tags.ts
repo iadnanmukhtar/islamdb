@@ -62,6 +62,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
       return;
     }
     const row = value as Record<string, unknown>;
+    if (row.entryId) { add("irab", row.sectionId); add("studyNote", row.noteId); }
     const sharh = row.kind === "heading" || row.kind === "hadith";
     const navigation = sharh ? row.navigation as {prev?: string | null} | undefined : undefined;
     const chapterBoundary = row.heading && "previous" in row && "next" in row &&
@@ -100,7 +101,7 @@ export function readerBodyTags(data: unknown, identity: unknown[] = []): string[
 export function readerResponseTags(path: string, data: unknown) {
   const name = path.split("?")[0];
   if (/^\/reader\/quran\/dictionary(?:\/|$)/.test(name) && !name.endsWith("/verses"))
-    return ["reader:dictionary"];
+    return ["reader:dictionary", ...readerBodyTags(data).filter(tag => tag.startsWith("studyNote:"))];
   if (/^\/reader\/quran\/(?:mushaf-)?qiraat\//.test(name))
     return readerBodyTags(data, ["quran-lookup", name.slice("/reader/quran".length)]);
   if (name.startsWith("/reader/quran/drawer/")) return readerBodyTags(data, ["tafsir-drawer"]);

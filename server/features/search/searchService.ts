@@ -153,7 +153,7 @@ export interface Document extends HadithFields {
   title: string;
   original: string;
   normalized_text: string;
-  studyOwner?: string;
+  studyId?: string;
   subtype?: string;
   author?: string;
   tab?: string;

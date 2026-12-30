@@ -1,3 +1,4 @@
+import { irabRevision } from "../quran/irab.js";
 import { restrictedTranslation } from "../../../shared/quran-translation.js";
 import { dictionaryRevision } from "../../../shared/dictionary-key.js";
 import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
@@ -62,7 +63,7 @@ libraryRoutes.get("/catalog/:collection", async (req, res) => {
     throw new HttpError(404, "Unknown collection");
   await sendCachedReader(res, ["book-catalog", req.params.collection], () => bookCatalog(req.params.collection),
     req.params.collection === "mushaf" ? "recitation-editions-v4" :
-    req.params.collection === "translation" ? translationShelfRevision : req.params.collection === "tafsir" ? dictionaryRevision + "-language-v2" : undefined);
+    req.params.collection === "translation" ? translationShelfRevision : req.params.collection === "tafsir" ? dictionaryRevision + "-language-v2-" + irabRevision : undefined);
 });
 libraryRoutes.get("/library/shelves", (_req, res) =>
   sendCachedReader(res, ["library-home", "hadith"], () => libraryShelves(false)));

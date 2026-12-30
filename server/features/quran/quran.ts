@@ -1,6 +1,7 @@
-import { irab, jadwalForTab } from "./irab.js";
+import { irab, irabForTab } from "./irab.js";
 import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
-import { optionalSourceEntry, sourceEntry } from "./quranpedia.js";
+import { studyNotes } from "./studyNotes.js";
+import { sourceEntry } from "./quranpedia.js";
 import { pageNotes, wordNotes } from "./qiraat.js";
 import { dictionaryVerseBody } from "../../../shared/dictionary-verse.js";
 import { dictionaryLinks, gharibStudy } from "./dictionary.js";
@@ -177,29 +178,29 @@ export async function quranResource(req: Request) {
       if (kind === "gharib") return {items: await gharibStudy(ref)};
       if (kind === "rhetoric") {
         const [notes, sections] = await Promise.all([
-          optionalSourceEntry("rhetoric", ref), jadwalForTab(surah, ayah, "rhetoric"),
+          studyNotes("rhetoric", ref), irabForTab(surah, ayah, "rhetoric"),
         ]);
-        if (!sections.length) required(notes);
-        return { sections, items: notes?.data ?? [], source: notes?.meta.source, version: notes?.meta.version };
+        if (!sections.length) required(notes[0]);
+        return { sections, items: notes.map(({content,...item})=>({...item,text:content})) };
       }
       if (kind === "grammar") {
         const { data: sentences, meta: grammar } = await sourceEntry("grammar", ref);
         return { ref, sections: await irab(surah, ayah), sentences, source: grammar.source, version: grammar.version, dump: grammar.dump };
       }
       if (kind === "abrogation") {
-        const { data: entry, meta: source } = await sourceEntry<object>("abrogation", ref);
-        return { ...entry, title: source.title, author: source.author };
+        const entry = required((await studyNotes("abrogation", ref))[0]);
+        return { noteId:entry.noteId,entryId:entry.entryId,text:entry.content,page:entry.page,...entry.meta };
       }
       if (kind === "counts") {
         const counts = required((await rows(`
-        SELECT COALESCE((SELECT JSON_LENGTH(payload) FROM quranpedia_records WHERE dataset='gharib' AND reference=?),0) AS gharib,
-          EXISTS(SELECT 1 FROM quranpedia_records WHERE dataset='rhetoric' AND reference=?) AS rhetoric,
-          EXISTS(SELECT 1 FROM quranpedia_records WHERE dataset='abrogation' AND reference=?) AS abrogation,
+        SELECT (SELECT COUNT(*) FROM quran_study_links WHERE dataset='gharib' AND surah=? AND ayah=?) AS gharib,
+          EXISTS(SELECT 1 FROM quran_study_links WHERE dataset='rhetoric' AND surah=? AND ayah=?) AS rhetoric,
+          EXISTS(SELECT 1 FROM quran_study_links WHERE dataset='abrogation' AND surah=? AND ayah=?) AS abrogation,
           (SELECT COUNT(*) FROM hadiths_sim s WHERE s.hadithId1=h.id AND ${similarAyat}) AS similar,
           (SELECT COUNT(DISTINCT o.phrase_id) FROM quran_mutashabihat_occurrences o WHERE o.hadith_id=h.id
            AND EXISTS (SELECT 1 FROM quran_mutashabihat_occurrences m WHERE m.phrase_id=o.phrase_id AND m.hadith_id<>h.id)) AS phrases
-        FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[ref,ref,ref,ref]))[0]);
-        if (!Number(counts.rhetoric) && (await jadwalForTab(surah, ayah, "rhetoric")).length)
+        FROM hadiths h JOIN books b ON h.bookId=b.id WHERE b.alias='quran' AND h.num=? LIMIT 1`,[surah,ayah,surah,ayah,surah,ayah,ref]))[0]);
+        if (!Number(counts.rhetoric) && (await irabForTab(surah, ayah, "rhetoric")).length)
           counts.rhetoric = "1";
         return counts;
       }

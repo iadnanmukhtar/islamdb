@@ -152,26 +152,19 @@ async function updateSearch(scope: EditScope, conn: PoolConnection, gradesOnly: 
   for (const name of [
     "intro",
     "record",
+    "studyNote",
+    "irab",
     "commentary",
     "sharh",
     "headingSharh",
   ] as const) {
-    const keys = name === "record" ? [...reports] : scope[name];
+    const keys = name === "record" ? [...reports] : scope[name] ?? [];
     for (let i = 0; i < keys.length; i += 100) {
       const batch = keys.slice(i, i + 100);
       const documents = await indexDocumentsById(conn, name, batch);
       const present = new Set(documents.map(doc => doc.sourceId));
       const removed = batch.filter(id => !present.has(id));
       const tasks = [];
-      if (name === "commentary" && (removed.length || documents.some(doc => doc.studyOwner))) {
-        // Replacing a passage may also remove or renumber study sections.
-        const previous = await index.getDocuments({
-          filter: "studyOwner IN " + JSON.stringify(batch), fields:["id"], limit:10000,
-        });
-        const next = new Set(documents.map(doc => doc.id));
-        const stale = previous.results.map(doc => doc.id).filter(id => !next.has(id));
-        if (stale.length) tasks.push(await index.deleteDocuments(stale));
-      }
       for (const docs of documentBatches(documents))
         tasks.push(await index.addDocuments(docs, { primaryKey: "id" }));
       if (removed.length)

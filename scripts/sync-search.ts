@@ -163,7 +163,6 @@ export async function syncSearch(args: string[]) {
           verifiedRevision = await passageRevision(lock);
           await verifyPassages();
         }
-        // Shared passages have already been split by the commentary projector.
         const sampleRefs = new Set(["1:2", "1:3", "1:5", "2:5", "2:255", "4:137", "10:41"]);
         const studyIds = new Set<string>();
         let buffer: Document[] = [];
@@ -187,7 +186,7 @@ export async function syncSearch(args: string[]) {
         sample && name === "record"
           ? ["b.type='quran'", "b.type='hadith'", "b.type='sirah'"]
           : sample && name === "commentary"
-            ? ["b.type='tafsir'", "b.type='trans'", "b.alias='irab-al-quran' AND (c.surah=1 OR (c.surah=4 AND c.ayahFrom=137))"]
+            ? ["b.type='tafsir'", "b.type='trans'"] : sample && name === "irab" ? ["s.surah=1", "s.surah=4 AND s.ayah=137"]
             : ["TRUE"];
       for (const predicate of predicates) {
         let cursor = "0";

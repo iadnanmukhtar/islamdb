@@ -1,6 +1,8 @@
+import { abrogationMarkup } from "../../../../shared/abrogation";
 import { useLocation } from "@solidjs/router";
 import { revealStudyEntry } from "./study-search-target";
 import { onCleanup, onMount, createEffect, type Signal, createResource, createSignal, createUniqueId, For, Match, Show, Switch } from "solid-js";
+import { StudyNote } from "./irab-editor";
 import { CountPill } from "../../shared/count-pill";
 import { Icon } from "../../shared/icon";
 import { load, type Row } from "../../shared/data";
@@ -29,7 +31,7 @@ function Abrogation(p: { reference: string }) {
     <Show when={entry()} keyed fallback={<button type="button" class="btn btn-link" onClick={() => refetch()}>Retry loading abrogation</button>}>
       {item => <AyahDisclosure open stacked entryId={"abrogation_" + p.reference.replace(":", "_")}
         title={item.title} author={item.author + " · ص " + Number(item.page).toLocaleString("ar-EG")}>
-        <div class="ayah-abrogation prose" innerHTML={item.text}/>
+        <StudyNote id={item.noteId} text={item.text}>{text=><div class="ayah-abrogation prose" innerHTML={abrogationMarkup(text())}/>}</StudyNote>
       </AyahDisclosure>}
     </Show>
   </Show>;

@@ -5,6 +5,8 @@ export type EditScope = Record<
   | "record"
   | "virtual"
   | "intro"
+  | "studyNote"
+  | "irab"
   | "commentary"
   | "sharh"
   | "headingSharh"
@@ -15,9 +17,9 @@ const ids = (records: Record<string, any>[]) =>
   records.map((r) => String(r.id));
 export function combineScopes(...scopes: EditScope[]): EditScope {
   return Object.fromEntries(
-    Object.keys(scopes[0]).map((k) => [
+    Object.keys(emptyEditScope()).map((k) => [
       k,
-      [...new Set(scopes.flatMap((s) => s[k as keyof EditScope]))],
+      [...new Set(scopes.flatMap((s) => s[k as keyof EditScope] ?? []))],
     ]),
   ) as EditScope;
 }
@@ -27,6 +29,8 @@ export function emptyEditScope(): EditScope {
     record: [],
     virtual: [],
     intro: [],
+    studyNote: [],
+    irab: [],
     commentary: [],
     sharh: [],
     headingSharh: [],
@@ -42,6 +46,7 @@ export async function editScope(
   relatedReports: string[] = [],
 ): Promise<EditScope> {
   const scope = emptyEditScope();
+  if (kind === "irab" || kind === "studyNote") { scope[kind].push(id); return scope; }
   if (kind === "grades") {
     scope.record = [...new Set([id, ...relatedReports].filter(key => key !== "0"))];
     return scope;
@@ -71,6 +76,7 @@ export async function editScope(
       ["intro", "toc"],
       ["record", "hadiths"],
       ["virtual", "hadiths_virtual"],
+      ["irab", "quran_irab_sections"],
       ["commentary", "hadiths_commentary"],
     ] as const)
       await collect(key, `SELECT id FROM ${table} WHERE bookId=?`, [id]);

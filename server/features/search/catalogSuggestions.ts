@@ -9,6 +9,7 @@ import Books from "../library/services/Books.js";
 import QuranMushaf from "../quran/services/QuranMushaf.js";
 import Utils from "../reader/services/Utils.js";
 import Surahs from "../quran/services/Surahs.js";
+import { irabAliases } from "../quran/irab.js";
 import Tafsir from "../quran/services/Tafsir.js";
 
 import divisions from "../quran/services/QuranTocSubdivisions.js";
@@ -19,7 +20,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v13-book-ordinal";
+export const catalogResponseVersion = "catalog-references-v14-grammar-daas";
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];
@@ -152,7 +153,7 @@ export function catalogScope(filters: Record<string, unknown>, books: string[], 
       .map((b) => (b.type === "trans" ? "translations" : b.type)),
   );
   function allowed(alias: string, type: string) {
-    if (!visibleTranslation(alias)) return false;
+    if (irabAliases.has(alias) || !visibleTranslation(alias)) return false;
     if (
       (filters.book && filters.book !== alias) ||
       (filters.corpus && filters.corpus !== type)

@@ -1,9 +1,7 @@
+import { abrogationMarkup } from "../../../shared/abrogation.js";
 import { CANONICAL_AYAH_COUNTS } from "@hadithdb/quran-review-core";
-import { glossKey } from "../quran/studyKeys.js";
-import { rows } from "../../db.js";
-import { jadwalSections } from "../quran/irab.js";
+import { irabTitles, irabAuthor } from "../quran/irab.js";
 import { wordNotes } from "../quran/qiraat.js";
-import { gharibVerse } from "../quran/gharib.js";
 import { sourceRecords } from "../quran/quranpedia.js";
 import { searchText } from "./searchText.js";
 import { toDocument } from "./searchService.js";
@@ -40,52 +38,60 @@ export function studyDocument(
   return { ...doc, studyId: doc.id, subtype, author, references, tab };
 }
 
-export function* jadwalDocuments(row: {
-  id: string;
-  bookOrdinal?: number | string;
-  surah: number;
-  ayahFrom: number;
-  ayahTo: number;
-  text: string;
-}) {
-  const refs = Array.from(
-    { length: row.ayahTo - row.ayahFrom + 1 },
-    (_, i) => row.surah + ":" + (Number(row.ayahFrom) + i),
+export function irabDocument(row: Record<string, any>) {
+  const doc = studyDocument(
+    row.title === "البلاغة" ? "rhetoric" : "grammar",
+    row.entryId,
+    [row.surah + ":" + row.ayah],
+    row.title,
+    irabTitles.get(row.book)!,
+    irabAuthor(row.book),
+    searchText(row.content + "\n" + row.notes),
+    row.bookOrdinal,
   );
-  for (const [i, section] of jadwalSections(row.text).entries()) {
-    yield {
-      ...studyDocument(
-        section.title === "البلاغة" ? "rhetoric" : "grammar",
-        "jadwal_" + row.id + "_" + i,
-        refs,
-        section.title,
-        "الجدول في إعراب القرآن الكريم",
-        "محمود صافي",
-        searchText(section.content + "\n" + section.notes),
-        row.bookOrdinal,
-      ),
-      studyOwner: String(row.id),
-    };
-  }
-}
-export async function* studyDocuments() {
-  yield* grammarDocuments();
-  yield* rhetoricDocuments();
-  yield* otherStudyDocuments();
+  const id = "irab_" + row.sourceId;
+  return { ...doc, id, studyId: id, sourceId: String(row.sourceId) };
 }
 
-async function* grammarDocuments() {
-  const concise = await sourceRecords<string>("mujtaba");
-  for (const [ref, text] of Object.entries(concise))
-    yield studyDocument(
-      "grammar",
-      "mujtaba_" + ref,
-      [ref],
-      "الإعراب المختصر",
-      "المجتبى من مشكل إعراب القرآن",
-      "أحمد الخراط",
-      text,
-    );
+type Placement = { surah: number; ayah: number; entryId: string; details: Note & { source: string; sharedFrom?: string } };
+export function studyNoteDocument(row: Record<string, any>) {
+  const placements = (row.placements as Placement[]).sort((a, b) =>
+    Number(!!a.details.sharedFrom) - Number(!!b.details.sharedFrom) || a.surah - b.surah || a.ayah - b.ayah);
+  const refs = placements.map((p) => p.surah + ":" + p.ayah);
+  const { entryId, details } = placements[0];
+  const create = (tab: Tab, title: string, source: string, author: string, text = row.content) =>
+    studyDocument(tab, entryId, refs, title, source, author, text);
+  function project() {
+    switch (row.dataset) {
+      case "gharib": {
+        const [book, author] = details.source.split(" · ");
+        return create("gharib", details.text, book, author);
+      }
+      case "mujtaba":
+        return create("grammar", "الإعراب المختصر", "المجتبى من مشكل إعراب القرآن", "أحمد الخراط");
+      case "abrogation":
+        return create(
+          "abrogation",
+          "الناسخ والمنسوخ",
+          row.meta.title,
+          row.meta.author,
+          searchText(abrogationMarkup(row.content)),
+        );
+      case "rhetoric": {
+        const authors = placements.flatMap((p) =>
+          p.details.sources.map((s) => s.author || s.book?.name || "بدون مصدر"),
+        );
+        return create("rhetoric", "بلاغة القرآن", "Quranpedia", [...new Set(authors)].join("، "));
+      }
+      default:
+        throw Error("Unknown study dataset");
+    }
+  }
+  const id = "studyNote_" + row.sourceId;
+  return { ...project(), id, studyId: id, sourceId: String(row.sourceId) };
+}
+
+export async function* studyDocuments() {
   const grammar = await sourceRecords<Sentence[]>("grammar");
   for (const [ref, sentences] of Object.entries(grammar)) {
     const lines = sentences.flatMap((s) =>
@@ -112,59 +118,9 @@ async function* grammarDocuments() {
       lines.join("\n"),
     );
   }
-}
-
-async function* rhetoricDocuments() {
-  const notes = await sourceRecords<Note[]>("rhetoric");
-  const shared = new Map<number, { note: Note; refs: string[] }>();
-  for (const [ref, entries] of Object.entries(notes)) {
-    for (const note of entries) {
-      const id = Math.min(...note.sources.map((s) => s.id));
-      const group = shared.get(id);
-      if (group) group.refs.push(ref);
-      else shared.set(id, { note, refs: [ref] });
-    }
-  }
-  const order = new Intl.Collator("en", { numeric: true });
-  for (const [id, { note, refs }] of shared) {
-    const by = [...new Set(note.sources.map((s) => s.author || s.book?.name || "بدون مصدر"))].join("، ");
-    yield studyDocument(
-      "rhetoric",
-      "rhetoric_" + id,
-      refs.sort(order.compare),
-      "بلاغة القرآن",
-      "Quranpedia",
-      by,
-      note.text,
-    );
-  }
-}
-
-async function* otherStudyDocuments() {
-  const abrogation = await sourceRecords<{ text: string }>("abrogation");
-  const [meta] = await rows(
-    "SELECT payload FROM quranpedia_records WHERE dataset='abrogation' AND reference='@'",
-  );
-  for (const [ref, item] of Object.entries(abrogation))
-    yield studyDocument(
-      "abrogation",
-      "abrogation_" + ref,
-      [ref],
-      "الناسخ والمنسوخ",
-      meta.payload.title,
-      meta.payload.author,
-      searchText(item.text),
-    );
   for (const [i, count] of CANONICAL_AYAH_COUNTS.entries()) {
     const surah = i + 1;
     yield* readingDocuments(surah, 1, count);
-    for (let ayah = 1; ayah <= count; ayah++) {
-      const ref = surah + ":" + ayah;
-      for (const entry of await gharibVerse(ref)) {
-        const [book, author] = entry.source.split(" · ");
-        yield studyDocument("gharib", glossKey(entry), [ref], entry.text, book, author, entry.meaning);
-      }
-    }
   }
 }
 

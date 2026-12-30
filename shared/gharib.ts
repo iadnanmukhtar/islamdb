@@ -15,4 +15,5 @@ export type GharibEntry = {
   overlap?: boolean;
   path?: string;
   entryId?: string;
+  noteId?: string;
 };

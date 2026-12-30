@@ -24,6 +24,8 @@ export type Kind =
   | "heading"
   | "item"
   | "ayah"
+  | "studyNote"
+  | "irab"
   | "reading"
   | "qiraat"
   | "dictionary"
@@ -37,6 +39,8 @@ const titles: Record<Kind, string> = {
   heading: "heading",
   item: "passage",
   ayah: "ayah",
+  irab: "ayah section",
+  studyNote: "study note",
   reading: "reading name",
   qiraat: "Qira’at note",
   dictionary: "dictionary entry",

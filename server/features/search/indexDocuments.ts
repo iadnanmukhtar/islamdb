@@ -1,7 +1,6 @@
 import type { Index } from "meilisearch";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
-import { jadwalAlias } from "../quran/irab.js";
-import { jadwalDocuments } from "./studyDocuments.js";
+import { irabDocument, studyNoteDocument } from "./studyDocuments.js";
 import { rows } from "../../db.js";
 import { attachIndexGrades } from "../hadith/gradeIndex.js";
 import { attachVirtualReferences } from "./hadithIndex.js";
@@ -24,12 +23,8 @@ export async function buildIndexDocuments(
       attachPassageProjections(batch.filter(row => row.corpus === "quran"), query),
     ]);
   }
-  if (source === "commentary") {
-    return batch.flatMap(row => row.book === jadwalAlias
-      ? [...jadwalDocuments({id:row.sourceId, bookOrdinal:row.bookOrdinal, surah:row.reader_surah, ayahFrom:row.reader_ayahFrom,
-          ayahTo:row.reader_ayahTo, text:row.reader_text})] as Document[]
-      : [toDocument(source, row)]);
-  }
+  if (source === "studyNote") return batch.map(studyNoteDocument);
+  if (source === "irab") return batch.map(irabDocument);
   return batch.map(row => {
     const doc = toDocument(source, row);
     if (source === "record" && doc.corpus === "quran") doc.passage = row.passage;

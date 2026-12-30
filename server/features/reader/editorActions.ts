@@ -1,3 +1,4 @@
+import { irabAliases } from "../quran/irab.js";
 import { bodyEditTags, isBodyRevision } from "../search/bodyEdit.js";
 import { startSimilarHadithProcess, readerUpdate, type ReaderCommand } from "./services/applyEdit.js";
 import hadithAttributions from "../hadith/services/HadithAttributions.js";
@@ -284,7 +285,7 @@ async function describe(kind: string, id: string) {
     add("hadith_virtual.del", "Remove collection entry", [], id, true);
   } else if (kind === "book") {
     const b = required((await rows("SELECT * FROM books WHERE id=?", [id]))[0]);
-    if (b.type !== "quran")
+    if (b.type !== "quran" && !irabAliases.has(b.alias))
       add("book.alias", "Book alias", [value("Alias", b.alias)]);
     for (const key of [
       "description",
@@ -308,7 +309,7 @@ async function describe(kind: string, id: string) {
           : value(label, b[key], key === "description" ? "textarea" : "text"),
       ]);
     }
-    if (["tafsir", "trans"].includes(b.type) && b.source === "local") {
+    if (!irabAliases.has(b.alias) && ["tafsir", "trans"].includes(b.type) && b.source === "local") {
       for (const lang of ["en", "ar"])
         add(
           "newCommentary." + lang,
@@ -427,8 +428,12 @@ async function describe(kind: string, id: string) {
           true,
         );
     }
-  } else if (kind === "commentary") add("commentary.revise", "Revise passage");
-  else if (kind === "sharh" || kind === "headingSharh") {
+  } else if (kind === "commentary") {
+    const row = required((await rows(
+      "SELECT b.alias FROM hadiths_commentary c JOIN books b ON b.id=c.bookId WHERE c.id=?", [id],
+    ))[0]);
+    if (!irabAliases.has(row.alias)) add("commentary.revise", "Revise passage");
+  } else if (kind === "sharh" || kind === "headingSharh") {
     const type = kind === "sharh" ? "hdith_sharh" : "hdith_toc_sharh";
     const t = kind === "sharh" ? "hdith_hadith_sharh" : "hdith_toc_sharh";
     const s = required(

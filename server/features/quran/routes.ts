@@ -1,3 +1,4 @@
+import { irabRevision } from "./irab.js";
 import { sourceRecords, sourceEntry } from "./quranpedia.js";
 import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import mushafBooks from "./services/QuranMushafBooks.js";
@@ -70,7 +71,7 @@ quranRoutes.get("/reader/quran/settings/:collection", initializeDomain, async (r
     const fields = ["alias", "slug", "lang", "languages", "shortName_en", "name_en", "name", "author_en", "author", "death", "published_year", "publisher", "ordinal", "size"];
     return books.map((book: Record<string, unknown>) =>
       Object.fromEntries(fields.map(field => [field, book[field]])));
-  }, collection === "tafsirs" ? dictionaryRevision : undefined);
+  }, collection === "tafsirs" ? dictionaryRevision + irabRevision : undefined);
 });
 quranRoutes.get("/reader/quran/drawer", initializeDomain, (_req,res) => sendCachedReader(res, ["quran", "/drawer"], quranNavigationRail.data, passageResponseVersion));
 quranRoutes.get("/reader/quran/drawer/:slug", initializeDomain, async (req, res) => {
@@ -176,7 +177,7 @@ quranRoutes.use("/reader/quran", async (req, res) => {
     }
     await sendCachedReader(res, ["quran-lookup", req.path, req.query], build,
       qiraat ? "qiraat-words-v5"
-        : kind === "ayah-study" && /\/(counts|grammar|rhetoric)$/.test(req.path) ? "ayah-jadwal-v2"
+        : kind === "ayah-study" && /\/(counts|grammar|rhetoric|gharib|abrogation)$/.test(req.path) ? irabRevision + "-study-notes-v2"
         : kind === "ayah-study" && /\/(similar|phrase-groups)$/.test(req.path) ? "related-ayah-titles-v1"
         : revision);
   }

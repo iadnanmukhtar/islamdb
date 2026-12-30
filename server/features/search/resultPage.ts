@@ -104,12 +104,11 @@ async function hydrate(
     for (const note of page.hits) {
       const refs = note.references!;
       const [surah, ayahFrom] = refs[0].split(":").map(Number);
-      // A shared thematic note may link distant ayat. Only Jadwal spans a continuous passage.
-      const ayahTo = note.id.startsWith("study_jadwal_") ? Number(refs.at(-1)!.split(":")[1]) : ayahFrom;
+      // A shared thematic note may link distant ayat. Iʿrab results each target one ayah.
       details.set(note.id, {
-        surah, ayahFrom, ayahTo,
+        surah, ayahFrom, ayahTo: ayahFrom,
         ar: note.original,
-        reference: refs[0] + (ayahTo > ayahFrom ? "-" + ayahTo : ""),
+        reference: refs[0],
         author: note.author,
         study: { category: note.category, subtype: note.subtype, tab: note.tab },
       });

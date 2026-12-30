@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+### Check Ayah Study before release
+
+- Production staging now stops if either read-only audit fails. Checks cover references, duplicate explanations, footnotes, dictionary links, combined syntax coverage and generated search documents.
+- Verified against 35,265 active notes and 18,153 Daas and Safi sections. An unreachable test database blocked staging with audits enabled. The database-free startup check still passed.
+- Checked all 234 gaps in Al-Kharrat against the scanned edition. None has a separate numbered entry. The [editorial review](docs/AYAH_STUDY_NOTES.md#ayat-without-a-concise-entry) lists the printed pages.
+
+### Edit Gloss, Rhetoric, concise Grammar and Abrogation inline
+
+- Admins can correct individual explanations without changing their links. Rhetoric shows how many ayat share an edit. Saves refresh affected reader and dictionary caches and queue individual search updates.
+- The production migration preserved the imports and verified 35,251 editable records across 37,156 ayah placements. Concise Grammar cites the source ayah for 25 shared excerpts. Rhetoric links the comparison at 2:33 and 24:29. Gloss omits a punctuation-only definition at 86:15. All 182 Abrogation entries retain their formatting without HTML in the editor.
+- A second review added 82 cited Grammar placements and consolidated six more Rhetoric pairs while preserving their source credits. Shared Grammar notes now show the affected ayah count when editing. All 6,236 ayat have syntax from at least one author. The audit verified 35,265 active notes, 37,238 placements and 10,364 Gloss lemma links.
+- Rebuild the index at release. All 34 server tests and 16 browser tests passed. Verified the search projection and individual reindex samples, inspected the four inline editors, and tested simulated saves, stale edits and cache tags. See the [editorial review](docs/AYAH_STUDY_NOTES.md).
+
+### Cite Safi on the opening letters of eight surahs
+
+Grammar now quotes Safi’s explanation and footnote from 2:1 at the start of surahs 28, 30, 31, 32, 40, 41, 45 and 46. Each entry names the source. The reader cache revision changed so previously cached responses refresh on release. Verified all eight production entries and their generated search links, confirmed six unsourced entries remain empty, and audited 18,153 sections with no errors. All eight study search tests passed. Include these entries in the planned release index rebuild.
+
+### Correct three words in the Digital Khatt Indo-Pak Quran
+
+The full ayahs and word-by-word text now agree with QUL’s December 29 update at 4:15 (word 16), 30:45 (word 5), and 39:56 (word 7). Verified all three ayahs, 47 words, and three verse markers against both source files in production and through the live surah and edition endpoints after refreshing the reader cache.
+
+### Read Daas and Safi by ayah in Ayah Study
+
+- In Quran Study and Mushaf Study, Grammar shows Ahmad Ubayd al-Daas and colleagues after the concise explanation and before Mahmoud Safi. Daas no longer appears in Tafsir listings or suggestions. Existing Daas and Safi book and ayah links open Grammar.
+- Both detailed analyses and Safi’s الصرف, الفوائد and البلاغة now use ayah-specific excerpts and footnotes. Joint explanations can appear at multiple ayat. The reader and search indexer now read stored ayah sections directly. The one-time production migration preserved all original passages and verified each saved field before commit. A review of 59 possible gaps restored 25 Safi syntax entries, including 72:10–19 previously grouped with الفوائد. A further review linked shared clauses and oaths to 14 more Safi ayat, leaving 15 Safi and 5 Daas syntax gaps in the imported text. The repeated sentences at 21:100 appear once. See the [coverage review](docs/IRAB_COVERAGE.md).
+- Admins can edit Arabic and footnotes inline in Grammar and Rhetoric. Saving refreshes the section cache and queues an individual search update. The original passages are read-only in the updated reader. Each production section now has its own ID and book association.
+- The integrity audit found no duplicate explanations, empty sections, invalid ayah references or unmatched footnotes. Ten repeated headings contain distinct text. Missing sections are allowed.
+- Rebuild the search index at release to replace the old document IDs with individual ayah results. Verified 18,145 unique results from the stored sections in memory across 6,890 source passages and checked all 7,307 Markdown footnote definitions. Inspected desktop and mobile screenshots. Eight browser tests and 27 server tests passed, including simulated inline saves, rollback and indexing checks. The client build and both TypeScript checks passed.
+
 ### Try the Notebook Sampler without signing in
 
 - Open the interactive [Notebook Sampler](/help/notebook/sampler) from Help, the Notebook guide or the Markdown guide. Edit and preview the full sampler, jump between examples, try Quran and hadith searches, open the table picker or search Help. Fullscreen, reset and Markdown download work without saving edits to Notebook or Drive. Note links use sample titles and file uploads are unavailable in the demo.
