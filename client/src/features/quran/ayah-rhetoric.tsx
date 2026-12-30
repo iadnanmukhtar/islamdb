@@ -49,7 +49,6 @@ export function AyahRhetoric(p: { reference: string }) {
                 return (
                   <AyahDisclosure
                     entryId={note.entryId}
-                    stacked
                     open={!data.sections?.length && index() === 0}
                     title={title()}
                     author={[...authors].join("، ")}

@@ -5,15 +5,15 @@ The production migration on 2026-12-30 preserved the imported JSON in `quranpedi
 | Dataset | Editable records | Ayah placements |
 | --- | ---: | ---: |
 | Gloss | 20,210 | 20,210 |
-| Rhetoric | 8,933 | 10,844 |
+| Rhetoric | 8,137 | 10,797 |
 | Concise Grammar | 5,940 | 6,002 |
 | Abrogation | 182 | 182 |
-| Total | 35,265 | 37,238 |
+| Total | 34,469 | 37,191 |
 
 ## Editorial decisions
 
 - Gloss retains the existing link keys. A change in wording no longer generates a new key. Only a vocalized corpus lemma links to dictionary entries. Definitions without a lemma remain in their ayah context. At 86:15 the Ibn al-Haʾim definition consisted only of a period. The archive retains that row. Ibn al-Jawzi’s definition is still available.
-- Rhetoric shares 1,154 notes across two or more ayat. Whitespace differences were ignored when grouping otherwise identical text. Each placement keeps its own source credits and reader key. Two versions of Fadil al-Samarrai’s comparison of 2:33 and 24:29 differed by a leading list marker. One was filed at 2:32 despite explicitly quoting 2:33. Both source IDs are credited at 2:33 and 24:29. The incorrect placement at 2:32 was removed. The audit cannot establish that every thematic cross-reference is intentional.
+- Before the attribution review, Rhetoric shared 1,154 notes across two or more ayat. Whitespace differences were ignored when grouping otherwise identical text. Each placement keeps its own source credits and reader key. Two versions of Fadil al-Samarrai’s comparison of 2:33 and 24:29 differed by a leading list marker. One was filed at 2:32 despite explicitly quoting 2:33. Both source IDs are credited at 2:33 and 24:29. The incorrect placement at 2:32 was removed. The audit cannot establish that every thematic cross-reference is intentional.
 - Al-Kharrat has 5,895 original entries. The review found no extra numbered headings embedded in those entries. The first 25 additional placements are editorial excerpts, each quoting the joint clause in the following ayah’s analysis. The reader cites the source ayah. The original entry stays intact. The excerpt is separately editable. The following review added 82 more placements.
 - Abrogation keeps the author, title and page. All 182 editable texts round-trip to the source HTML exactly. Ayah brackets retain the quotation styling. Double square brackets mark surah references. Single square brackets remain editorial text. Line breaks are preserved.
 
@@ -28,6 +28,14 @@ The scan review located verse ornaments on pages 4–1494. Excluding two closing
 The review added 20 verbatim excerpts and 62 links to existing notes. Of those links, 50 cover matching verses and 12 refer to grammatical relationships across adjacent or related ayat. The placement is an editorial decision. Each additional placement cites its actual source. For example, all 31 occurrences of the refrain in surah 55 now refer to the explanation at 55:13. The note at 18:89 points to 18:85 and was left there even though 18:92 repeats the same verse text. The [review script](../scripts/ayah-study/review.ts) lists each source and target.
 
 Six pairs of Rhetoric notes differed only in leading list markers and spacing. Their links now use one active explanation per pair. Each placement retains its sources and reader key. The six superseded records remain in the database for provenance. All 10,364 Gloss placements with dictionary links matched the vocalized corpus lemma after NFC normalization.
+
+## Rhetoric attribution review
+
+On 2026-12-30 the production review compared all 8,933 active Rhetoric notes, including occurrences across ayat. The comparison accounted for punctuation, whitespace, Arabic character and numeral variants, program headings, introductory verse labels and parenthetical author credits. Similar wording alone was insufficient. Short cross-references can point to different surahs, and passages with extra analysis can have distinct editorial value.
+
+The review consolidated 626 groups, retiring 796 records with merge pointers. Each ayah retains its own source credits. At 55:13 the surviving برنامج لمسات بيانية placement credits both source records 48100 and 49030. Where multiple copies appeared together, the earliest placement kept its reader key. A previously bookmarked key for a removed copy may no longer select a specific panel. The original imports remain unchanged.
+
+All 10,889 distinct source and ayah associations were preserved. The public API returned the expected counts and source IDs at all 47 ayat that lost a duplicate panel. Only the 626 surviving search documents and 796 retired IDs required updates. All 10,797 live search placements matched the database. This was a production data correction after migration. Restore the reviewed tables from a current backup to reproduce these editorial decisions on a fresh installation.
 
 ## Editing and operation
 

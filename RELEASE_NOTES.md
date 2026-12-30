@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Consolidate duplicate Rhetoric explanations
+
+- The production data cleanup removed repeated panels at 47 ayat, including the two copies of برنامج لمسات بيانية at 55:13. Shared explanations retain the source credits for each ayah.
+- Verified all 47 affected reader responses and all 10,797 Rhetoric search placements. The targeted update refreshed 626 documents and removed 796 retired IDs. The Ayah Study audit passed.
+
+### Match Rhetoric headers to Grammar in Ayah Study
+
+- Collapsible Rhetoric sections retain their descriptive headings and show source credits alongside them. Verified all six headers at 55:13 in Chrome at 390 and 1280 pixels, including wrapping, expansion and horizontal overflow.
+
 ### Try the Notebook Sampler without signing in
 
 - Open the interactive [Notebook Sampler](/help/notebook/sampler) from Help, the Notebook guide or the Markdown guide. Edit and preview the full sampler, jump between examples, try Quran and hadith searches, open the table picker or search Help. Fullscreen, reset and Markdown download work without saving edits to Notebook or Drive. Note links use sample titles and file uploads are unavailable in the demo.
