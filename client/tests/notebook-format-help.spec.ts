@@ -117,7 +117,7 @@ test("public help guides are linked, indexable, and readable without JavaScript"
     await page.goto("/about");
     await page.getByRole("contentinfo").getByRole("link", { name: "Help", exact: true }).click();
     const sitemap = await (await context.request.get("/sitemap-1.txt")).text();
-    for (const slug of ["markdown", "notebook", "mudhakkir", "community", "quran", "hadith"]) {
+    for (const slug of ["markdown", "notebook", "notebook/sampler", "mudhakkir", "community", "quran", "hadith"]) {
       const path = "/help/" + slug;
       await page.locator('main a[href="' + path + '"]').click();
       await expect(page.locator("main h1")).toHaveCount(1);
@@ -125,7 +125,7 @@ test("public help guides are linked, indexable, and readable without JavaScript"
       await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /\S/);
       expect(sitemap.split("\n")).toContain(new URL(path, baseURL).href);
       const crumbs = page.getByRole("navigation", {name:"Breadcrumb"});
-      await expect(crumbs.locator('[aria-current="page"]')).toHaveText(await page.locator("main h1").innerText());
+      await expect(crumbs.locator('[aria-current="page"]')).toHaveText(slug === "notebook/sampler" ? "Notebook Sampler" : await page.locator("main h1").innerText());
       await crumbs.getByRole("link", { name: "Help", exact: true }).click();
     }
     const legacy = await context.request.get("/quran/review?help", { maxRedirects: 0 });

@@ -39,6 +39,7 @@ function ExamplePreview(p: { source: string; prefix: string; notebookPreview?: b
 
 export default function MarkdownGuide() {
   return <HelpPage guide="markdown" topics={[...topics, ...htmlTopics(shortcuts), publishing]}>
+    <p><a href="/help/notebook/sampler">Try these examples in the interactive Notebook Sampler</a> without signing in.</p>
     <For each={topics}>{topic => <section>
       <h2 id={topic.id}>{topic.name}</h2>
       <For each={topic.examples}>{(example, index) => <article class="notebook-format-example">

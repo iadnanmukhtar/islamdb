@@ -42,6 +42,33 @@
   <p>After installation, launch Notebook from its icon. If your browser has no install option, bookmark the app link to open the same editor in a tab.</p>
   <p><strong>Writing offline.</strong> Open the app while online and let your notes load. You can then edit notes saved on this device without a connection. If you’ve connected Google Drive, your account notes sync when you’re back online. Notes you write while signed out stay on this device, separate from your account. Download a copy before clearing browser data.</p>
 </section>
+<section>
+  <h2 id="slash-commands">Slash commands</h2>
+  <p>In a note, type <code>/</code> at the start of a line or after a space. Keep typing to narrow the menu. Tap a suggestion or use the arrow keys and Enter. Escape keeps what you typed and stops searching until you start another command.</p>
+  <ul>
+    <li><code>/quran</code> or <code>/q</code> searches ayat in Arabic or English. Try <code>/q patience</code> or <code>/q 2:153-157</code>. Arabic digits such as <code dir="ltr">٢:١٥٣–١٥٧</code> work too. Tafsir is excluded.</li>
+    <li><code>/hadith</code> or <code>/h</code> searches hadith without shuruh. Try <code>/h intentions</code> or <code>/h bukhari 1</code>.</li>
+    <li>Quran and Hadith insert Arabic only by default. You can also choose Arabic and translation, translation only or a linked reference. Notebook remembers your choice separately for Quran and Hadith on this device.</li>
+    <li><code>/note</code> or <code>/n</code> finds a note by title and inserts an internal link.</li>
+    <li>Try <code>/h2</code> for a heading, <code>/quote</code> for a quotation or <code>/parallel</code> for Arabic and English side by side.</li>
+  </ul>
+  <p>For Arabic commands, type <code>/</code> followed by an Arabic command or use <code>؟</code> to open the Arabic menu directly. If the browser reports an Arabic keyboard layout, <code>/</code> opens that menu automatically.</p>
+  <p lang="ar" dir="rtl">اكتب <bdi dir="ltr">؟ق</bdi> ثم كلمة للبحث في القرآن، أو <bdi dir="ltr">؟ح</bdi> للبحث في الحديث. جرّب <bdi dir="ltr">/م</bdi> لربط ملاحظة، و<bdi dir="ltr">/ع٢</bdi> لعنوان من المستوى الثاني، و<bdi dir="ltr">/س</bdi> لعرض المساعدة. يمكنك كتابة <bdi dir="ltr">/قرآن</bdi> أو <bdi dir="ltr">/قران</bdi>.</p>
+  <p>The menu and <code>/help</code> group commands under Research, Basic blocks, Formatting, Media and Advanced. Type part of a category name to filter the menu. In Help, select a command to read what it inserts and how to use it. Try <code>/help media</code> to find images, attachments and links.</p>
+  <p lang="ar" dir="rtl">تُرتّب الأوامر في خمس فئات هي البحث والعناصر الأساسية والتنسيق والوسائط ومتقدم. اكتب <bdi dir="ltr">/س</bdi> ثم اسم الفئة، واختر أمرًا لقراءة طريقة استخدامه.</p>
+  <h3>Tables and writing tools</h3>
+  <p>Select <code>/table</code> or <bdi dir="ltr">/جدول</bdi> to open the grid. Point at a cell and click, tap a cell, or use the arrow keys and Enter. The grid starts at 3 × 3. Escape cancels the picker.</p>
+  <p>For a specific size, type <code>/table 3x4</code> or <bdi dir="ltr">/جدول ٣×٤</bdi> and press Enter. This makes three columns and four rows including the header. Type to replace the first heading. Move outside the table to see the formatted result. The grid goes up to 8 columns and 6 rows. Typed dimensions support up to 50 columns and 100 rows.</p>
+  <ul>
+    <li>Organize a note with <code>/todo</code>, <code>/toggle</code> or <code>/toc</code>. The contents list uses the headings in your note.</li>
+    <li>Draw attention to a passage with <code>/highlight</code>, <code>/callout</code>, <code>/tip</code> or <code>/warning</code>.</li>
+    <li>Use <code>/definition</code> for a term and its meaning, <code>/columns</code> for parallel Arabic and English, <code>/code</code> for literal text or <code>/diagram</code> for a Mermaid flowchart.</li>
+    <li>Insert the current local date or time with <code>/date</code> or <code>/time</code>. Use <code>/private</code> for an annotation omitted from sharing and printing. It remains in your note and downloaded Markdown.</li>
+  </ul>
+  <p>Search suggestions show up to 25 matches at a time. Choose <strong>Load more</strong> at the end of the list to see the next matches without losing the first ones.</p>
+  <p>Type <code>/help</code> or <code>/?</code> and press Enter to browse commands. With <code>/help footnotes</code>, press Enter for all matching topics or select a suggestion to read one section. Close Help to resume writing.</p>
+</section>
+
 <section><h2 id="start-a-note">Start a note</h2>
   <ol>
     <li>In the app, choose <strong>New note</strong> under <strong>Recent notes</strong>. You can write without signing in. To sync account notes as Markdown files, sign in and connect Google Drive in <a href="/settings">My Settings</a>. If a device note is open when you sign in, choose <strong>All notes</strong> to switch to your account.</li>

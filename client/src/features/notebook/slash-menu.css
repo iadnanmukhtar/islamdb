@@ -1,0 +1,171 @@
+.note-slash,
+.slash-help.ui-dialog {
+  color: var(--note-ink, var(--bs-body-color));
+  background: var(--note-paper, var(--bs-body-bg));
+  border: 1px solid var(--note-edge, var(--bs-border-color));
+  border-radius: 10px;
+  box-shadow: 0 6px 22px #15383226;
+  font: normal 14px/1.45 system-ui;
+  text-align: left;
+}
+.note-slash {
+  --note-paper: #f0f6ff;
+  --note-ink: #192f4a;
+  --note-edge: #a8bdd8;
+  color-scheme: light;
+  box-shadow: 0 8px 24px #14243c30;
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 0;
+  width: min(440px, 100vw - 12px);
+  max-height: 45dvh;
+}
+.note-slash:popover-open,
+.slash-help.ui-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.slash-list,
+.slash-help article {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.note-slash button,
+.slash-help button {
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+}
+.slash-list button {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  overflow-wrap: anywhere;
+}
+.slash-list button:is(.active, :hover, :focus-visible) {
+  background: color-mix(in srgb, #39bb95 16%, transparent);
+}
+.slash-list small {
+  float: right;
+  text-transform: none;
+  letter-spacing: normal;
+  color: inherit;
+  font-size: inherit;
+}
+.slash-list span {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  opacity: 0.82;
+  font-size: 13px;
+}
+.note-slash header,
+.slash-help header,
+.note-slash footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.note-slash :is(header, footer, [role="status"]) {
+  padding: 9px 14px;
+}
+.note-slash footer {
+  font-size: 12px;
+  border-top: 1px solid var(--note-edge, var(--bs-border-color));
+}
+.note-slash select,
+.slash-help input {
+  background: inherit;
+  color: inherit;
+  border: 1px solid var(--note-edge, var(--bs-border-color));
+  border-radius: 6px;
+  padding: 4px;
+}
+.slash-help.ui-dialog {
+  width: min(620px, 96vw);
+  max-height: 80dvh;
+  margin: auto;
+  gap: 12px;
+  padding: 18px;
+}
+.slash-help input {
+  width: 100%;
+  font-size: 16px;
+  padding: 8px;
+}
+.slash-help article p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.slash-help article h2 {
+  font-size: 1.25rem;
+  margin: 12px 0;
+}
+.slash-list .slash-more {
+  border-top: 1px solid var(--note-edge, var(--bs-border-color));
+  font-weight: 600;
+}
+:is(.note-slash, .slash-help.ui-dialog)[dir="rtl"],
+:is(.note-slash, .slash-help)[dir="rtl"] button {
+  text-align: right;
+  font-size: 16px;
+}
+:is(.note-slash, .slash-help)[dir="rtl"] .slash-list small {
+  float: left;
+  direction: rtl;
+}
+:is(.note-slash, .slash-help)[dir="rtl"] .slash-list span {
+  font-size: 14px;
+}
+.slash-table {
+  padding: 12px 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.note-slash .slash-table header {
+  padding: 0;
+  flex-wrap: wrap;
+}
+.slash-cells {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0;
+}
+.note-slash .slash-cells button {
+  min-width: 0;
+  height: 29px;
+  border: 1px solid var(--note-edge);
+  border-radius: 4px;
+  background: #fbfdff;
+  cursor: pointer;
+}
+.note-slash .slash-cells button.selected {
+  background: #a9ddd6;
+  border-color: #288478;
+}
+.slash-category {
+  padding: 10px 14px 4px;
+  color: color-mix(in srgb, currentColor 82%, transparent);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+}
+.slash-category:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--note-edge) 70%, transparent);
+}
+.slash-list[dir="rtl"] .slash-category,
+[dir="rtl"] .slash-category {
+  font-size: 15px;
+  letter-spacing: normal;
+}
+.slash-category + button {
+  scroll-margin-block-start: 2.4rem;
+}

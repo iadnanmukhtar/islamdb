@@ -7,6 +7,12 @@ export const helpGuides = {
     path: "/help/notebook", title: "My Notebook guide",
     description: "Write and organize notes as you read, or install Notebook to write in its own window.",
   },
+  sampler: {
+    parent: "notebook" as const,
+    path: "/help/notebook/sampler", title: "Notebook Sampler",
+    searchTitle: "Take Notes on the Quran and Hadith",
+    description: "Take Quran and Hadith notes on Hadith Unlocked. Prepare a khutbah or halaqah, compare scholarly sources, or keep a personal study journal. Try it without signing in.",
+  },
   community: {
     path: "/help/community", title: "Community guide",
     description: "Find contributors, join discussions, publish posts and articles, and manage your public profile.",

@@ -1,48 +1,21 @@
-import {
-  createEffect,
-  createResource,
-  createSignal,
-  For,
-  onCleanup,
-  Show,
-} from "solid-js";
-import { json, type Row } from "../../shared/data";
+import type { Row } from "../../shared/data";
+import { PickerResults } from "./picker-results";
 
 export function SourceLookup(p: {
   type: string;
   query: string;
   select: (row: Row) => void;
 }) {
-  const [term, setTerm] = createSignal("");
-  createEffect(() => {
-    const q = p.query.trim();
-    setTerm("");
-    if (!q) return;
-    const timer = setTimeout(() => setTerm(q), 200);
-    onCleanup(() => clearTimeout(timer));
-  });
-  const [rows] = createResource(
-    () =>
-      term() &&
-      "/admin/content/suggestions/" +
-        p.type +
-        "?q=" +
-        encodeURIComponent(term()),
-    async (path) => json(path).catch(() => []) as Promise<Row[]>,
-  );
+  const path = () => p.query.trim()
+    ? "/admin/content/suggestions/" + p.type + "?q=" + encodeURIComponent(p.query.trim())
+    : "";
   return (
-    <Show when={term() && !rows.loading}>
-      <For each={rows()}>
-        {(r) => (
-          <button
-            class="hadith-picker-result"
-            type="button"
-            onClick={() => p.select(r)}
-          >
-            {r.arabic} · {r.display || r.english}
-          </button>
-        )}
-      </For>
-    </Show>
+    <PickerResults path={path()}>
+      {(r) => (
+        <button class="hadith-picker-result" type="button" onClick={() => p.select(r)}>
+          {r.arabic} · {r.display || r.english}
+        </button>
+      )}
+    </PickerResults>
   );
 }

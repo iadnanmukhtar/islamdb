@@ -61,7 +61,7 @@ for (const width of [390, 1440]) {
         const [en, ar] = await metrics(root);
         expect(parseFloat(en.fontSize), path).toBeCloseTo(rem);
         for (const column of [en, ar]) {
-          expect(column.headings).toEqual([1.55,1.36,1.22,1.12,1.06,1]);
+          expect(column.headings).toEqual([1.8,1.46,1.22,1.08,1,1]);
         }
         expect(parseFloat(ar.fontSize)).toBeCloseTo(rem * 1.3 * 1.2);
         expect(parseFloat(ar.lineHeight)).toBeCloseTo(parseFloat(ar.fontSize) * 1.58);

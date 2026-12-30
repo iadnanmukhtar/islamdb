@@ -11,8 +11,12 @@ import "./help.css";
 export function HelpPage(p: {
   guide?: keyof typeof helpGuides;
   page?: { title: string; path: string; description: string };
+  heading?: string;
   titleArabic?: string;
   introduction?: JSX.Element;
+  activeTopic?: string;
+  onTopic?: (id: string) => void;
+  railTitle?: string;
   topics?: { id: string; name: string }[];
   children: JSX.Element;
 }) {
@@ -24,10 +28,14 @@ export function HelpPage(p: {
   const page = () => p.page ?? guide();
   const title = () => page()?.title ?? "Help";
   const description = () => page()?.description ?? "Find guides to studying the Quran and hadith, reviewing your memorization, writing notes, and taking part in Community.";
+  const pageTitle = () => {
+    const entry = guide();
+    return entry && "searchTitle" in entry ? entry.searchTitle : title();
+  };
   let content!: HTMLDivElement;
   const [active, setActive] = createSignal(p.topics?.[0]?.id);
   onMount(() => {
-    if (!p.topics?.length) return;
+    if (p.activeTopic || !p.topics?.length) return;
     const headings = content.querySelectorAll<HTMLElement>("section > h2[id]");
     if (!headings.length) return;
     onCleanup(trackVisibleHeading(
@@ -46,7 +54,10 @@ export function HelpPage(p: {
     ));
   });
   const destinations = () => (p.topics ?? []).map(topic => ({
-    label: topic.name, href: "#" + topic.id, value: topic.id, get current() { return active() === topic.id; },
+    onClick: p.onTopic && ((event: MouseEvent) => {
+      if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) p.onTopic?.(topic.id);
+    }),
+    label: topic.name, href: "#" + topic.id, value: topic.id, get current() { return (p.activeTopic ?? active()) === topic.id; },
   }));
   return <>
     <Show when={p.topics}>
@@ -54,7 +65,7 @@ export function HelpPage(p: {
         placeholder="Choose topic" locationLinks items={destinations()} />
     </Show>
     <main class="ux-system help-page" classList={{ "ui-narrow-page": !p.topics, "ui-sidebar-page section-rail-layout": !!p.topics }}>
-      <PageMetadata browserTitle={title()} title={title() + " | Hadith Unlocked"} description={description()}
+      <PageMetadata browserTitle={pageTitle()} title={pageTitle() + " | Hadith Unlocked"} description={description()}
         path={page()?.path ?? "/help"} pageType={page() ? "WebPage" : "CollectionPage"} />
       <header class="ux-page-heading">
         <Show when={guide()}><nav class="help-breadcrumb" aria-label="Breadcrumb">
@@ -64,13 +75,13 @@ export function HelpPage(p: {
           </>}</Show>
           <span aria-current="page">{title()}</span>
         </nav></Show>
-        <h1 class="ux-page-title">{title()}<Show when={p.titleArabic}> <span lang="ar" dir="rtl">{p.titleArabic}</span></Show></h1>
+        <h1 class="ux-page-title">{p.heading ?? title()}<Show when={p.titleArabic}> <span lang="ar" dir="rtl">{p.titleArabic}</span></Show></h1>
         <p>{p.introduction ?? description()}</p>
       </header>
       <Show when={p.topics}>
-        <BookHeadingRail class="section-right-rail help-rail" label={p.page ? "Page topics" : "Guide topics"} title={p.page ? "On this page" : "In this guide"}>
+        <BookHeadingRail class="section-right-rail help-rail" label={p.page ? "Page topics" : "Guide topics"} title={p.railTitle ?? (p.page ? "On this page" : "In this guide")}>
           <For each={destinations()}>{topic =>
-            <a href={topic.href} target="_self" aria-current={topic.current ? "location" : undefined}>{topic.label}</a>
+            <a href={topic.href} onClick={topic.onClick} target="_self" aria-current={topic.current ? "location" : undefined}>{topic.label}</a>
           }</For>
         </BookHeadingRail>
       </Show>

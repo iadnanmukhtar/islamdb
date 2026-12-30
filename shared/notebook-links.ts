@@ -9,14 +9,14 @@ export function normalizeNoteTitle(title?: string | null) {
 }
 
 // Use identical title matching for cached editor suggestions and API callers.
-export function matchingNoteTitles(notes: {title?: string | null; source_key?: string}[], query: string) {
+export function matchingNoteTitles(notes: {title?: string | null; source_key?: string}[], query: string, limit = 20) {
   const search = (value: string) => normalizeNoteTitle(value).normalize("NFKD").replace(/\p{M}/gu, "");
   const terms = search(query).split(/\s+/).filter(Boolean);
   return notes.flatMap(({title, source_key}) => {
     if (!title) return [];
     const normalized = search(title);
     return terms.every(term => normalized.includes(term)) ? [{title, source_key}] : [];
-  }).sort((a, b) => a.title.localeCompare(b.title)).slice(0, 20);
+  }).sort((a, b) => a.title.localeCompare(b.title)).slice(0, limit);
 }
 
 // Test the destination of a rendered anchor, so examples in code and link

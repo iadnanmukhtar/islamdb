@@ -8,6 +8,8 @@ export const notebookSampler = {
 
 Use this sampler to see how a format looks before using it in your own note. Open **Edit Markdown** to see the characters behind an example. Choose **Preview note** to see the finished page.
 
+On a blank line, type \`/\` to browse commands. Try \`/q patience\`, \`/h intentions\` or \`/note\` followed by a title. Type \`/help footnotes\` and press Enter to search Help without leaving your note.
+
 ## Shape the page
 
 Start a heading with \`#\` and a space. Add another \`#\` for each level below it. The title above is level one, and “Shape the page” is level two. The four headings below show how the remaining levels fit together.
@@ -144,6 +146,8 @@ Check the page range in the index.
 %%
 
 ## Compare entries in a table
+
+Type \`/table\` to choose a size from the grid. Try \`/table 3x4\` to insert three columns and four rows, including the header.
 
 Separate cells with vertical bars. In the separator row, \`:---\` aligns left, \`:---:\` centers, and \`---:\` aligns right. To show a vertical bar inside a cell, write \`\\|\`.
 

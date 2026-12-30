@@ -44,19 +44,8 @@ import { Icon } from "../../shared/icon";
 import { auth, db, type Row } from "../../shared/data";
 import { notebookJson as json } from "./notebook-request";
 import { LinkedText, noteBodyTags, sourceOutline } from "./note-renderer";
-import { MarkdownToolbar } from "../../shared/markdown-toolbar";
+import { MarkdownToolbar, scrollFormatting } from "../../shared/markdown-toolbar";
 
-
-// Leave horizontal gestures, browser zoom and scrolling at either end to the browser.
-function scrollFormatting(event: WheelEvent & { currentTarget: HTMLDivElement }) {
-  if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
-  const bar = event.currentTarget;
-  const before = bar.scrollLeft;
-  const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
-    event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? bar.clientWidth : 1;
-  bar.scrollLeft += event.deltaY * unit;
-  if (bar.scrollLeft !== before) event.preventDefault();
-}
 
 type Props = {
   refreshRecent: () => Promise<void>;
@@ -165,12 +154,7 @@ export function NoteDialog(p: Props) {
       };
       jumpToHeading = index => {
         const row = rows[index];
-        if (!row || row.line > view.state.doc.lines) return;
-        const pos = view.state.doc.line(row.line).from;
-        // Let CodeMirror resolve estimated offscreen heights before scrolling.
-        view.dispatch({effects: EditorView.scrollIntoView(pos, {
-          y: "start", yMargin: readingTop() - paper.getBoundingClientRect().top,
-        })});
+        if (row) mountedEditor?.scrollToLine(row.line, readingTop() - paper.getBoundingClientRect().top);
       };
       const frame = requestAnimationFrame(position);
       paper.addEventListener("scroll", position, {passive:true});
@@ -299,7 +283,7 @@ export function NoteDialog(p: Props) {
     void media.ready.catch(() => {});
     onCleanup(media.destroy);
   });
-  const searchNotes = async (q: string) => ({notes: matchingNoteTitles(p.notes, q)});
+  const searchNotes = async (q: string, limit?: number) => ({notes: matchingNoteTitles(p.notes, q, limit)});
   function leaveEditor() {
     p.tidyFootnotes();
     setEdit(false);

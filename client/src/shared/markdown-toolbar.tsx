@@ -3,6 +3,17 @@ import { For, Show } from "solid-js";
 import { IconButton } from "./icon-button";
 import { Icon } from "./icon";
 
+// Leave horizontal gestures, browser zoom and scrolling at either end to the browser.
+export function scrollFormatting(event: WheelEvent & { currentTarget: HTMLDivElement }) {
+  if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY) return;
+  const bar = event.currentTarget;
+  const before = bar.scrollLeft;
+  const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+    event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? bar.clientWidth : 1;
+  bar.scrollLeft += event.deltaY * unit;
+  if (bar.scrollLeft !== before) event.preventDefault();
+}
+
 export function MarkdownToolbar(p: {
   label: string;
   styleId?: string;

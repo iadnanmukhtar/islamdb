@@ -1,9 +1,10 @@
+import { SlashMenu, type RegisterDemo } from "../notebook/slash-menu";
 import type { NotebookSearch } from "../notebook/note-search";
 import type { MarkdownControls } from "./editor";
 import { noteFootnoteChanges, applyFootnoteChanges } from "../notebook/note-footnotes";
-import { createEffect, on, onCleanup, onMount } from "solid-js";
+import { createSignal, Show, createEffect, on, onCleanup, onMount } from "solid-js";
 import { Compartment, EditorState, Transaction } from "@codemirror/state";
-import { EditorView, keymap, placeholder, lineNumbers } from "@codemirror/view";
+import { EditorView, type ViewUpdate, keymap, placeholder, lineNumbers } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { autocompletion, completionKeymap } from "@codemirror/autocomplete";
 import { inlineImage } from "../../../../shared/notebook-media";
@@ -20,7 +21,7 @@ import type { NoteCaret } from "../notebook/preview-caret";
 export default function LiveMarkdownEditor(p: {
   body: string;
   report: (message: string) => void;
-  search?: (q: string) => Promise<{ notes: { title: string }[] }>;
+  search?: (q: string, limit?: number) => Promise<{ notes: { title: string }[] }>;
   caret?: NoteCaret;
   paper?: HTMLElement;
   publishing?: boolean;
@@ -28,6 +29,7 @@ export default function LiveMarkdownEditor(p: {
   openTag?: (label: string) => void;
   openWiki?: (title: string) => void;
   plainText?: boolean;
+  registerDemo?: RegisterDemo;
   localFile?: boolean;
   numbered?: boolean;
   label?: string;
@@ -47,6 +49,8 @@ export default function LiveMarkdownEditor(p: {
     view?: EditorView,
   ) => void;
 }) {
+  const [mounted,setMounted] = createSignal(false);
+  let refreshSlash: ((update: ViewUpdate) => void) | undefined;
   let root!: HTMLDivElement, view!: EditorView;
   let openFind!: (replace: boolean) => void;
   let picker!: HTMLInputElement;
@@ -94,6 +98,7 @@ export default function LiveMarkdownEditor(p: {
   async function toolbar(command: string, value?: string) {
     if (p.disabled) return;
     if (command === "uploadImage" || command === "uploadFile") {
+      if (p.registerDemo) return p.report("File uploads are unavailable in the demo. Try a Markdown image or file link.");
       picker.accept = command === "uploadImage" ? "image/png,image/jpeg,image/gif,image/webp,image/avif,image/bmp" : "";
       picker.click();
       return;
@@ -340,6 +345,7 @@ export default function LiveMarkdownEditor(p: {
             ...defaultKeymap,
           ]),
           EditorView.updateListener.of((update) => {
+            if (update.docChanged || update.selectionSet) refreshSlash?.(update);
             if (!update.docChanged) return;
             for (const target of uploads) {
               const touched = update.changes.touchesRange(target.from, target.to);
@@ -372,7 +378,16 @@ export default function LiveMarkdownEditor(p: {
         ],
       }),
     });
-    p.ready({ format: toolbar }, root, view);
+    setMounted(true);
+    p.ready({
+      format: toolbar,
+      scrollToLine(line, yMargin) {
+        if (line < 1 || line > view.state.doc.lines) return;
+        // Let CodeMirror resolve estimated offscreen heights before scrolling.
+        const pos = view.state.doc.line(line).from;
+        view.dispatch({effects: EditorView.scrollIntoView(pos, {y: "start", yMargin})});
+      },
+    }, root, view);
     if (p.autofocus ?? !p.publishing) view.focus();
     createEffect(on(() => p.disabled, () => view.dispatch({effects: editable.reconfigure(editing())}), {defer: true}));
     if (caret)
@@ -415,6 +430,9 @@ export default function LiveMarkdownEditor(p: {
         view.focus();
         if (files.length) void attach(files,from,to);
       }} />
+      <Show when={mounted() && p.search}>
+        {search => <SlashMenu registerDemo={p.registerDemo} view={() => view} register={fn => refreshSlash = fn} format={toolbar} search={search()} />}
+      </Show>
       <NoteFindReplace
         notebook={p.notebook}
         view={() => view}

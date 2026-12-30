@@ -8,6 +8,7 @@ export interface SectionDestination {
   value: string;
   current: boolean;
   disabled?: boolean;
+  onClick?: JSX.EventHandler<HTMLAnchorElement, MouseEvent>;
   badge?: string;
   badgeLabel?: string;
 }
@@ -25,7 +26,7 @@ export function SectionNavigation(p: {
 }) {
   const current = () => p.items.find(item => item.current && !item.disabled);
   const link = (item: SectionDestination, desktop = false) => (
-    <a href={item.href} classList={{ current: desktop && item.current }}
+    <a href={item.href} onClick={item.onClick} classList={{ current: desktop && item.current }}
       aria-current={item.current ? (p.locationLinks ? "location" : "page") : undefined}>
       {item.label}<Show when={item.badge}> <CountPill label={item.badgeLabel}>{item.badge}</CountPill></Show>
     </a>

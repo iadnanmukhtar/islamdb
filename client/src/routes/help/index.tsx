@@ -54,6 +54,7 @@ export default function HelpIndex() {
         {entry.icon()}
         <h2 class="ux-section-title" id={"help-" + key}>{guide.title}</h2>
         <p>{entry.summary ?? guide.description}</p>
+        {key === "notebook" && <a href={helpGuides.sampler.path}>Try the interactive Notebook Sampler <Icon name="arrow-right" /></a>}
         <a href={guide.path}>{entry.link} <Icon name="arrow-right" /></a>
       </section>;
     }}</For>

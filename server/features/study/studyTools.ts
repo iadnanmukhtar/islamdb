@@ -26,7 +26,7 @@ async function notebook(uid: string) {
 // Expand public source text without sending the surrounding private note.
 studyTools.get("/notebook/reference-text", async (req, res) => {
   const ref = notebookReferences.reference(req.query.reference);
-  res.json({ markdown: await notebookReferences.snapshot(ref) });
+  res.json({ markdown: await notebookReferences.snapshot(ref, req.query.format) });
 });
 // Render the submitted draft, including device-only notes. No stored note is read or written.
 studyTools.post("/notebook/print", (req, res) => {

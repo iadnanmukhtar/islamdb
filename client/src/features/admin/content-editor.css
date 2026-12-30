@@ -247,6 +247,7 @@
   gap: .25rem;
 }
 .hadith-reference-picker > :nth-child(n+3) { grid-column: 1 / -1; }
+.picker-more { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding-block:.35rem; }
 .hadith-picker-result {
   background: transparent;
   color: inherit;

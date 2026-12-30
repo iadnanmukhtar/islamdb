@@ -2,29 +2,55 @@
 
 ## Unreleased
 
-### Prioritize books for equivalent search matches
+### Try the Notebook Sampler without signing in
 
-- Results and suggestions use book priority before the indexed field and word position when word coverage, typo count, proximity and exactness match. This keeps a shorter chain from automatically placing an otherwise equivalent report first.
-- Verification covers both fresh builds and existing indexes, including repeated application of the ranking settings.
+- Open the interactive [Notebook Sampler](/help/notebook/sampler) from Help, the Notebook guide or the Markdown guide. Edit and preview the full sampler, jump between examples, try Quran and hadith searches, open the table picker or search Help. Fullscreen, reset and Markdown download work without saving edits to Notebook or Drive. Note links use sample titles and file uploads are unavailable in the demo.
+- The demo opens with editable class notes, a halaqah discussion, a Friday khutbah outline, a personal journal and a scholarly comparison table. Command buttons insert examples under the selected heading. The page and its search and sharing previews invite students, scholars and imams to take notes on Hadith Unlocked. The page includes formatted examples in its initial HTML, a canonical URL and a sitemap entry. Refreshed the public sitemap cache version.
+- Guests can sign in above or below the sampler. Both actions change to **Open My Notebook** after sign-in. The practice note stays on the page and remains separate from saved notes.
+- Verified both actions and draft retention with simulated Google sign-in on mobile and desktop. Verified guest searches and Arabic insertion in Chrome, inspected desktop and phone layouts, and tested topic navigation, preview, fullscreen, reset, download and reload. Checked the public links, no-JavaScript content, metadata and local sitemap.
 
-### Exclude backend URLs from crawling
+### Browse Notebook commands by category
 
-- Both hosts now exclude legacy reader, page, catalog, canonical contents, comment and like endpoints and the MCP transport. JSON and Markdown query options no longer override API exclusions. Public reading formats, downloads, Community images and MCP documentation remain crawlable. The reader API proxy supplies a missing noindex header for backend responses, and the MCP schema now sends noindex.
-- Verified both hosts in a local production build. Checked the rules with the Cloudflare preamble against 665,194 sitemap entries and found none blocked. All eight crawler and legacy reader tests passed.
+- The slash menu and `/help` group all 36 commands under Research, Basic blocks, Formatting, Media and Advanced in English and Arabic. Type a category name to filter commands, or try `/help media` to find instructions. Each Help entry explains how to use the command and lists its shortcuts.
+- Verified both languages in Chrome, compared the menu with Help, checked arrow-key navigation across headings and inspected the desktop and mobile layouts.
 
-### Recover Community image links missing the API prefix
+### Pick a table size and insert writing blocks in Notebook
 
-- Old image addresses now redirect to the media endpoint, which checks access. Replayed 54 distinct addresses locally against the live catalog. 38 returned images and 16 remained unavailable to guests.
+- Select `/table` or `/جدول` to open a grid with a 3 × 3 starting selection. Choose a size by mouse, touch or keyboard. Enter dimensions such as `/table 3x4` to skip the grid. The header counts as the first row, and the first heading is selected for editing.
+- Added English and Arabic commands for tasks, toggles, contents, callouts, tips, warnings, code, definitions, diagrams, private annotations, local date and time, highlighting and bilingual columns. Updated command Help, the Markdown and Notebook guides and the sampler. The popup uses a lighter Mist Blue background independent of the paper.
+- Verified with Chrome on desktop and mobile layouts, including Arabic touch selection, typed dimensions, keyboard resizing, cancellation, rendered Markdown and private annotation print output.
 
-### Make browser tabs easier to distinguish
+### Arabic slash commands in Notebook
 
-- Browser tabs and history now lead with the page, reference or search query, with the brand last except on the two homepages. Quran tabs put the translation or commentary immediately after the ayah reference. Mushaf and Practice retain non-Ḥafṣ reading names. Book chapters and introductions keep their numbers, dictionary entries keep the headword and gloss, and Community articles retain their authored titles. Notebook now identifies itself in the initial HTML. Sharing titles and page headings are unchanged.
-- Introduction titles follow the numbered article as you scroll and return to the overview at the top. The Quran library keeps its title when the contents tabs load in development. Community moderation and reader errors have distinct titles. Shared notes use “Shared note” to keep the note heading out of browser history. Empty search queries no longer show empty quotes.
-- Checked initial HTML and Chrome history, compared sharing metadata against the previous local build, and ran the client TypeScript check and browser tests for navigation, Back, reading changes, scrolling, reloads, a simulated shared note and mobile layouts. Local search returned HTTP 503, so search titles were checked on the error pages.
+- Type `؟` at a word boundary for the Arabic menu or use Arabic names after `/`. When the browser reports an Arabic keyboard layout, the slash menu opens right to left. The command language follows what you type. Use `/ق` for Quran, `/ح` for Hadith, `/م` for notes and `/س` for Help. Arabic and English commands share the same insertion preferences.
+- Verified the Arabic menu and command Help in desktop and mobile Chrome. Tested keyboard layout detection with a simulated Arabic layout, Arabic spelling variants, headings, punctuation, source insertion, note linking and switching back to English.
 
-### Restore old Hadith outline links
+### Clearer Markdown headings
 
-- Old outline links now open the public book or the chapter destination used by its contents list. Reader options carry through. Hidden books and unknown chapters still return 404. Replayed all 87 distinct outline paths from December 22–29 locally against the live catalog. Each reached HTTP 200 in one redirect. All six legacy reader tests and the TypeScript check passed.
+- Markdown headings now vary by size, weight and spacing across editors, previews, Community, reader passages, EPUB bodies and printed notes. H5 and H6 use the body text color. Arabic follows the local type scale, including reader zoom. Hadith record titles keep their previous size.
+- Verified with a local reader build, a mobile browser inspection of English, vocalized Arabic and mixed headings, and Playwright checks for editing, preview, print and bilingual reader zoom.
+
+### Load more suggestions in Notebook and admin editors
+
+- Notebook source, note and Help searches show up to 25 matches at a time. Admins can request more suggestions when adding similar hadiths, inserting or replacing virtual-book sources, or looking up narrators, graders and sharh titles. The next batch appends on request and the button shows how many remain when fewer than 25 are available.
+- Collection, grade and exclusion filters stay active across batches. Changing the query or filters starts a fresh list. The reader’s Similar Hadiths section is unchanged.
+- Verified desktop and mobile admin pickers with simulated edits, checked Notebook paging in Chrome, and compared consecutive read-only hadith, narrator and sharh lookups for missing or repeated results.
+
+### Search and insert sources while writing a note
+
+- Type `/` in Notebook to browse writing tools, link notes, or insert a source. `/q` searches Quran ayat without tafsir and `/h` searches hadith without shuruh. Both commands insert Arabic only by default. You can also choose both languages, translation only or a linked reference. Notebook remembers each source’s format separately on the device. Quran references support Arabic digits and en dashes. Escape stops searching until a new slash command starts.
+- Type `/help` or `/?` followed by a phrase to search commands and Help guides. Select a suggestion to read it or press Enter for all matches, then close Help to resume writing. Added examples to Notebook Help, Markdown Help and the Notebook Sampler.
+- Verified with local Chrome desktop and mobile layouts, scoped searches, Quran ranges, all four quotation formats, Arabic-only defaults, both Help shortcuts and cursor restoration, dismissed searches, keyboard navigation, note links, formatting and existing reference expansion.
+
+### Add tashkīl to Arabic tables of contents
+
+- Added vowel marks to 46,718 headings across 51 works, including topics, narrator names, alphabet headings and year headings. Used automated vocalization, comparisons with vocalized chains and editorial corrections. Incomplete source fragments retain their original spelling.
+- Verified all 66,570 production rows against the original letters, existing marks, English titles and outline positions. All 62,754 Arabic headings contain marks. The canonical checks passed for 26 collections. A final search comparison covered every TOC ID and found all 46,565 eligible documents current.
+
+### Simplify English tables of contents
+
+- Readers now see direct topic labels, simplified narrator names, descriptions for unnamed narrators and Arabic letters alongside their Latin names. Removed the leading ✧ from 36,977 headings, replaced translation prompts and literal readings of names, and filled 14 “null” headings in Tirmidhi plus Kharshah’s entry in Musnad Ahmad.
+- Compared all 66,570 production rows with the expected English, original Arabic and outline positions. Checked for blank labels, placeholders, stars and “Book of” or “Chapter of” wording. Verified the source checksums, topic assignments and canonical hierarchy with `npx tsx scripts/check-hadith-toc.ts` after matching the capitalization of al-Kawthar. A search index comparison found all 30,760 eligible documents current.
 
 ### Add Similar Hadith search
 
@@ -1375,6 +1401,34 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2026-12-29 · Equivalent search matches (`fe154c8a3ce2`)
+
+### Prioritize books for equivalent search matches
+
+- Results and suggestions use book priority before the indexed field and word position when word coverage, typo count, proximity and exactness match. This keeps a shorter chain from automatically placing an otherwise equivalent report first.
+- All 44 search tests passed, including fresh builds and repeated settings updates. Verified 3,497 production hits across four queries. After deployment, the public page and suggestions for الأعمال بالنيات both began with Bukhari 1, Abu Dawud 2201 and Ibn Majah 4227. The API and reader passed health checks.
+
+## 2026-12-29 · Reader links, crawler rules and browser titles (`29bcd7da16a6`)
+
+### Exclude backend URLs from crawling
+
+- Both hosts now exclude legacy reader, page, catalog, canonical contents, comment and like endpoints and the MCP transport. JSON and Markdown query options no longer override API exclusions. Public reading formats, downloads, Community images and MCP documentation remain crawlable. The reader API proxy supplies a missing noindex header for backend responses, and the MCP schema now sends noindex.
+- Verified both hosts in a local production build. Checked the rules with the Cloudflare preamble against 665,194 sitemap entries and found none blocked. All eight crawler and legacy reader tests passed. Production API health and MCP schema responses sent noindex on both hosts. Fresh production robots files passed the same sitemap check, but Cloudflare still served the previous rules at both standard URLs during validation.
+
+### Recover Community image links missing the API prefix
+
+- Old image addresses now redirect to the media endpoint, which checks access. Replayed 54 distinct addresses locally and in production. 38 returned images and 16 remained unavailable to guests.
+
+### Make browser tabs easier to distinguish
+
+- Browser tabs and history now lead with the page, reference or search query, with the brand last except on the two homepages. Quran tabs put the translation or commentary immediately after the ayah reference. Mushaf and Practice retain non-Ḥafṣ reading names. Book chapters and introductions keep their numbers, dictionary entries keep the headword and gloss, and Community articles retain their authored titles. Notebook now identifies itself in the initial HTML. Sharing titles and page headings are unchanged.
+- Introduction titles follow the numbered article as you scroll and return to the overview at the top. The Quran library keeps its title when the contents tabs load in development. Community moderation and reader errors have distinct titles. Shared notes use “Shared note” to keep the note heading out of browser history. Empty search queries no longer show empty quotes.
+- Checked initial HTML and Chrome history, compared sharing metadata against the previous local build, and ran the client TypeScript check and browser tests for navigation, Back, reading changes, scrolling, reloads, a simulated shared note and mobile layouts. Local search returned HTTP 503, so search titles were checked on the error pages.
+
+### Restore old Hadith outline links
+
+- Old outline links now open the public book or the chapter destination used by its contents list. Reader options carry through. Hidden books and unknown chapters still return 404. Replayed all 87 distinct outline paths from December 22–29 locally against the live catalog. Each reached HTTP 200 in one redirect. All six legacy reader tests and the TypeScript check passed. In production, 55 destinations initially returned 503 while the HTML cache queue was full. All 87 reached HTTP 200 in one redirect on a sequential retry.
 
 ## 2026-12-29 · Search book priority (`c2a3eeb5486a`)
 

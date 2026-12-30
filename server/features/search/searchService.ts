@@ -105,7 +105,7 @@ export interface Suggestion {
   mushaf_page?: number;
 }
 
-export async function autocompleteSuggestions(term: string, filters: Record<string, unknown>, quran: boolean, part?: unknown) {
+export async function autocompleteSuggestions(term: string, filters: Record<string, unknown>, quran: boolean, part?: unknown, page: Page = {size:10, offset:0}) {
   const source = searchModule;
   if (term.trim().length < 2 || source.isExpressionQuery(term)) return [];
   validateQuery(term);
@@ -121,7 +121,6 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
       matches.set(row.url, { ...row, fragment: snippet(row.label || "", term, true) });
     }
   }
-  const page = { size: 10, offset: 0 };
   if (part === "catalog") return [...matches.values()].slice(0, page.size);
   const mixedQuran = quran && !exact && scopes.includes("quran") && scopes.length > 1;
   const searches = mixedQuran ? [{...filters, corpus: "quran"}, filters] : [filters];

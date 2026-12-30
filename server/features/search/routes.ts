@@ -1,3 +1,4 @@
+import { suggestionLimit, suggestionPage } from "../../../shared/suggestion-page.js";
 import { cleanSearchQuery } from "../../../shared/search-query.js";
 import { quranSources } from "../../../shared/study-search.js";
 import { dictionaryVersion } from "../quran/dictionary.js";
@@ -5,7 +6,7 @@ import * as searchModule from "./catalogSuggestions.js";
 import { modalCatalog } from "./modal.js";
 import { sendCachedReader } from "../../http/readerCache.js";
 import { Router } from "express";
-import { pageOf, settings } from "../../db.js";
+import { integer, pageOf, settings } from "../../db.js";
 import { resultPage } from "./resultPage.js";
 import { autocompleteSuggestions, search } from "./searchService.js";
 
@@ -51,6 +52,23 @@ searchRoutes.get("/search/suggestions", async (req, res) => {
   if (quran && !filters.b && !filters.tafsir && !filters.corpus && !filters.book)
     filters.b = quranSources;
   const term = source.truncateQuery(String(filters.q || ""));
+  if (req.query.part === "notebook") {
+    const offset = integer(req.query.offset ?? "0", 0, 1000000);
+    const corpus = quran ? "quran" : "hadith";
+    const scope = { b: corpus, corpus };
+    await sendCachedReader(res, ["notebook-suggestions", term, corpus, offset], async () => {
+      const page = { size: suggestionLimit * 2, offset };
+      const relevant = (row: {type:string}) => row.type.toLowerCase() === (quran ? "ayah" : "hadith");
+      if (!offset) {
+        const catalog = await autocompleteSuggestions(term, scope, quran, "catalog", page);
+        const direct = catalog.filter(row => row.is_reference && relevant(row));
+        if (direct.length) return suggestionPage(direct, offset);
+      }
+      const hits = await autocompleteSuggestions(term, scope, quran, "index", page);
+      return suggestionPage(hits.filter(relevant), offset);
+    }, searchModule.catalogResponseVersion);
+    return;
+  }
   await sendCachedReader(res, ["suggestions", term, filters], async () => {
     const matches = await autocompleteSuggestions(term, filters, quran, req.query.part);
     return {items: quran && req.query.mode === "mushaf" ? await source.withQuranMushafPages(matches) : matches};

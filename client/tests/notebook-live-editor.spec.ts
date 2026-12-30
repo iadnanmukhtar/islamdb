@@ -769,8 +769,8 @@ test("Markdown uses Midnight headings and bold emphasis in edit and preview", as
     const heading = surface.locator("h1,h2,h3,h4,h5,h6").first();
     await expect(heading).toHaveCSS("color", "rgb(67, 88, 118)");
     await expect(heading).toHaveCSS("text-decoration-line", "none");
-    await expect(heading).toHaveCSS("font-weight", "700");
-    await expect(heading.locator("strong")).toHaveCSS("font-weight", "700");
+    await expect(heading).toHaveCSS("font-weight", "730");
+    await expect(heading.locator("strong")).toHaveCSS("font-weight", "730");
     await expect(surface.locator("strong").filter({hasText:"Performed hijrah"})).toHaveCSS("font-weight", "700");
   }
 });

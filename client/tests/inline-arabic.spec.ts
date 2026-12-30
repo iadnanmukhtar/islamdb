@@ -23,9 +23,15 @@ async function checkTypography(root: Locator) {
   const size = (element: Locator) =>
     element.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   const body = await size(root.locator("p,.cm-line").filter({hasText: "Words"}).first());
-  for (const [index, scale] of [1.55, 1.36, 1.22, 1.12, 1.06, 1].entries()) {
+  for (const [index, scale] of [1.8, 1.46, 1.22, 1.08, 1, 1].entries()) {
     expect((await size(headings.nth(index))) / body).toBeCloseTo(scale);
   }
+  const stylesByLevel = await headings.evaluateAll(nodes => nodes.map(node => {
+    const { fontWeight, color } = getComputedStyle(node);
+    return { fontWeight, color };
+  }));
+  expect(stylesByLevel.map(h => h.fontWeight)).toEqual(["800", "730", "700", "600", "700", "550"]);
+  expect(stylesByLevel[4].color).toBe(stylesByLevel[5].color);
   expect((await size(root.locator(".notebook-subtext"))) / body).toBeCloseTo(.8);
   expect((await size(root.locator(".footnotes p, .community-footnote-body").first())) / body).toBeCloseTo(.84);
 
@@ -47,7 +53,7 @@ async function checkTypography(root: Locator) {
     expect(style.ratio).toBeCloseTo(1.3);
     expect(style.family).toContain("Kitab");
   }
-  expect(styles.slice(0, 5).map((s) => s.weight)).toEqual(["700", "700", "400", "400", "700"]);
+  expect(styles.slice(0, 5).map((s) => s.weight)).toEqual(["730", "730", "400", "400", "700"]);
   expect(styles.slice(5, 7).map((s) => s.style)).toEqual(["italic", "normal"]);
 }
 
@@ -68,6 +74,7 @@ for (const width of [390, 1280]) {
       await checkTypography(page.locator(".notebook-live-editor"));
       await page.getByRole("button", { name: "Save note", exact: true }).click();
       await checkTypography(page.locator(".notebook-note-preview"));
+      if (width < 768) await page.getByLabel("More note actions", { exact: true }).click();
       await page.getByLabel("Print / Save as PDF").click();
       await page.locator(".notebook-print-body").waitFor({ state: "attached" });
       await page.emulateMedia({ media: "print" });
@@ -117,8 +124,8 @@ test("the formatting guide uses the shared emphasis and heading weights", async 
     "font-weight",
     "700",
   );
-  await expect(page.locator(".notebook-format-preview [data-example-heading]").first()).toHaveCSS(
+  await expect(page.locator(".notebook-format-preview [data-example-heading='1']").first()).toHaveCSS(
     "font-weight",
-    "700",
+    "800",
   );
 });

@@ -1,4 +1,4 @@
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 
 // These editor fixtures simulate the write and transform a public reader payload.
 // Fetch that payload independently of the simulated editor session.
@@ -439,6 +439,35 @@ test("editing a TOC title keeps its chapter expanded and its link in place", asy
   expect(new URL(page.url()).pathname).toBe("/bukhari");
 });
 
+function pickerPage(params: URLSearchParams) {
+  const offset = params.get("offset");
+  expect(["0", "39"]).toContain(offset);
+  const first = offset === "0";
+  return {
+    items: Array.from({length:first ? 25 : 6}, (_,i) => {
+      const number = i + (first ? 1 : 26);
+      return { id: number, ref: "bukhari:" + number, fragment: "Matching narration " + number };
+    }),
+    next:first ? 39 : null, more:first ? 6 : 0,
+  };
+}
+
+async function checkPickerPages(panel: Locator) {
+  const rows = panel.locator(".hadith-picker-result");
+  await expect(rows).toHaveCount(25);
+  const more = panel.getByRole("button", {name:"Load 6 more ↓"});
+  await more.scrollIntoViewIfNeeded();
+  if (more.page().viewportSize()?.width === 1440) {
+    await rows.last().press("ArrowDown");
+    await expect(more).toBeFocused();
+    await more.press("Enter");
+    await expect(rows.nth(25)).toBeFocused();
+  } else await more.click();
+  await expect(rows).toHaveCount(31);
+  await expect(rows.locator("strong")).toHaveText(Array.from({length:31}, (_,i) => "bukhari:" + (i + 1)));
+  await expect(more).toHaveCount(0);
+}
+
 test("replacing a virtual source refreshes the mounted collection entry", async ({
   page,
 }) => {
@@ -456,6 +485,12 @@ test("replacing a virtual source refreshes the mounted collection entry", async 
   await page.route("**/api/v1/account/admin-link", (r) =>
     r.fulfill({ json: { href: "/admin" } }),
   );
+  await page.route("**/api/v1/admin/content/hadith-picker?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    expect(params.get("exclude")).toBe("fixture");
+    expect(params.has("excludeSimilar")).toBe(false);
+    return route.fulfill({json:pickerPage(params)});
+  });
   let replaced = "";
   await page.route("**/api/v1/admin/content/actions/virtual/*", (r) => {
     const id = new URL(r.request().url()).pathname.split("/").pop()!;
@@ -503,6 +538,8 @@ test("replacing a virtual source refreshes the mounted collection entry", async 
     .first()
     .click();
   const panel = page.getByRole("dialog", { name: "Replace source hadith" });
+  await panel.getByLabel("Original hadith reference").fill("matching");
+  await checkPickerPages(panel);
   await panel.getByLabel("Original hadith reference").fill("bukhari:100");
   await page.evaluate(() => (document.body.dataset.instance = "kept"));
   const top = await page.evaluate(() => scrollY);
@@ -554,6 +591,7 @@ for (const width of [390, 1440]) {
       const params = new URL(r.request().url()).searchParams;
       expect(params.get("exclude")).toBe(parent);
       expect(params.get("excludeSimilar")).toBe("1");
+      if (params.get("q") === "many matches") return r.fulfill({json:pickerPage(params)});
       const fragment = params.get("q") === "الأعمال" ? "<mark>الأعمال</mark> بالنيات" :
         "<mark>Matching</mark> source text &amp; more<script>unsafe</script>";
       return r.fulfill({json:[{ id:original.similar[0].id, ref:reference, fragment }]});
@@ -585,6 +623,8 @@ for (const width of [390, 1440]) {
     const picker = page.getByRole("dialog",{name:"Add similar hadith"});
     const input = picker.getByRole("searchbox", {name:"Hadith text or reference"});
     const result = picker.locator(".hadith-picker-result");
+    await input.fill("many matches");
+    await checkPickerPages(picker);
     await input.fill(reference);
     await expect(result.locator("strong")).toHaveText(reference);
     await input.fill("الأعمال");

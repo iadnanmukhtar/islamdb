@@ -14,12 +14,12 @@
   grid-column: 1 / -1;
 }
 :is(.chapter-stream .hadith-record, .hadith-reading-record) > h2 {
-  font: 700 calc(var(--markdown-h2-scale) * var(--section-english))/1.35 var(--ux-font-ui);
+  font: 700 calc(1.36 * var(--section-english))/1.35 var(--ux-font-ui);
   margin: 0 0 .5rem;
 }
 :is(.chapter-stream .hadith-record, .hadith-reading-record) > h2[lang="ar"] {
   font-family: Kitab, serif;
-  font-size: calc(var(--markdown-h2-scale) * var(--section-arabic));
+  font-size: calc(1.36 * var(--section-arabic));
 }
 .hadith-reading-record .hadith-virtual-note .prose > p:not(:last-child) { margin: 0 0 .25rem; }
 :is(.chapter-stream, .hadith-reading-record) .hadith-narrator { color: var(--c-footnote-muted, var(--ux-muted)); }

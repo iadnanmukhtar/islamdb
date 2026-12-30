@@ -134,17 +134,23 @@ async function sourceItem(ref: string) {
   if (!clean(item.ar?.body) && !clean(item.en?.body)) throw createError(404, `No text is available for ${ref}.`);
   return item;
 }
-async function snapshot(value: unknown) {
+async function snapshot(value: unknown, format: unknown = 'both') {
   const ref = reference(value);
-  return loadSnapshot(ref);
+  return loadSnapshot(ref, format);
 }
-async function loadSnapshot(ref: string) {
+async function loadSnapshot(ref: string, format: unknown) {
   if (/^quran:[a-z]/.test(ref)) {
     const parts = ref.split(':');
     ref = reference(`quran:${surahs.find(parts[1])!.num}:${parts[2]}`);
   }
   const passage = /^quran:(\d+):(\d+)(?:-(\d+))?$/.exec(ref);
-  const parts = [];
+  const parts: string[] = [];
+  function passageText(arabic: string, english: string, label: string) {
+    const link = `[${label}](/${ref})`;
+    if (format === 'reference') return link;
+    if (format !== 'english') parts.push(arabic);
+    if (format !== 'arabic') parts.push(`${english} (${format === 'english' ? link : label})`);
+  }
   const items = [];
   if (passage) {
     const start = +passage[2], end = +(passage[3] || start);
@@ -154,7 +160,8 @@ async function loadSnapshot(ref: string) {
     const arabic = items.map((item, index) => `${verseScriptBody(clean(item.ar?.body_alt || item.ar?.body).replace(/^[﴿\s]+|[﴾\s]+$/g, '')) || 'النص العربي غير متوفر'} ${verseScriptEnding(start + index)}`).join(' ');
     const english = items.map((item, index) => `${items.length > 1 ? (index === 0 ? `${passage[1]}:${start}` : start + index) + ' ' : ''}${clean(item.en?.body, true) || 'English translation is unavailable.'}`).join(' ');
     const englishName = clean(items[0].en?.h1_title || items[0].h1_title_en || 'Quran');
-    parts.push(`﴿ ${arabic} ﴾ ([${label}](/${ref}))`, `${english} (${englishName} ${ref.slice(6)})`);
+    const link = passageText(`﴿ ${arabic} ﴾ ([${label}](/${ref}))`, english, `${englishName} ${ref.slice(6)}`);
+    if (link) return link;
   } else {
     const item = await sourceItem(ref);
     items.push(item);
@@ -167,11 +174,12 @@ async function loadSnapshot(ref: string) {
     const book = (runtime.books || []).find(book => book.alias === ref.split(':')[0]);
     const englishName = clean(item.book_shortName_en || book?.shortName_en || item.en?.book_shortName || ref.split(':')[0]);
     const englishLabel = englishName.charAt(0).toUpperCase() + englishName.slice(1);
-    parts.push(`«${arabic}» ([${label}](/${ref})${grade ? ` ${grade}` : ''})`, `${english || 'English translation is unavailable.'} (${englishLabel} ${ref.split(':')[1]})`);
+    const link = passageText(`«${arabic}» ([${label}](/${ref})${grade ? ` ${grade}` : ''})`, english || 'English translation is unavailable.', `${englishLabel} ${ref.split(':')[1]}`);
+    if (link) return link;
   }
   for (const item of items) {
-    if (item.ar?.footnote) parts.push(clean(item.ar.footnote));
-    if (item.en?.footnote) parts.push(clean(item.en.footnote));
+    if (format !== 'english' && item.ar?.footnote) parts.push(clean(item.ar.footnote));
+    if (format !== 'arabic' && item.en?.footnote) parts.push(clean(item.en.footnote));
   }
   return quote(parts.join('\n'));
 }

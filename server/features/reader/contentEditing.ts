@@ -1,3 +1,4 @@
+import { suggestionLimit, suggestionPage } from "../../../shared/suggestion-page.js";
 import { readingNameKey } from "../../../shared/reading-catalog.js";
 import { editQiraat, saveQiraat } from "../quran/qiraat.js";
 import { editPassages, savePassages, savePassageFields } from "../quran/passageEditing.js";
@@ -82,9 +83,10 @@ contentEditing.get("/hadith-picker", async (req, res) => {
     : book
       ? [String(book)]
       : [];
-  res.json(
-    await hadithPicker(String(req.query.q || ""), books, String(req.query.grade || ""), String(req.query.exclude || ""), req.query.excludeSimilar === "1"),
-  );
+  const offset = integer(req.query.offset ?? "0", 0, 1000000);
+  const page = await hadithPicker(String(req.query.q || ""), books, String(req.query.grade || ""),
+    String(req.query.exclude || ""), req.query.excludeSimilar === "1", offset);
+  res.json(req.query.offset == null ? page.items : page);
 });
 contentEditing.get("/hadith-picker/filters", async (_req, res) => {
   const [books, grades] = await Promise.all([
@@ -99,39 +101,25 @@ contentEditing.get("/hadith-picker/filters", async (_req, res) => {
 });
 contentEditing.get("/suggestions/:type", async (req, res) => {
   const q = String(req.query.q || "").slice(0, 250);
-  const meta = hdithMetadata;
+  const offset = integer(req.query.offset ?? "0", 0, 1000000);
+  const limit = suggestionLimit * 2;
+  function send(items: unknown[]) {
+    const page = suggestionPage(items, offset);
+    res.json(req.query.offset == null ? page.items : page);
+  }
   if (req.params.type === "narrator") {
-    const result = await meta.primaryNarratorSuggestions(q, 12);
-    return res.json(
-      result.map((r) => ({
-        arabic: r.narrator,
-        english: r.narrator_en,
-      })),
-    );
+    const result = await hdithMetadata.primaryNarratorSuggestions(q, limit, offset);
+    return send(result.map(r => ({ arabic: r.narrator, english: r.narrator_en })));
   }
   if (req.params.type === "sharh") {
-    const result = await meta.sharhTitleSuggestions(q, 12);
-    return res.json(
-      result.map((r) => ({
-        id: r.book_id,
-        arabic: r.title,
-        english: r.title_en,
-        display: r.display_title_en,
-      })),
-    );
+    const result = await hdithMetadata.sharhTitleSuggestions(q, limit, offset);
+    return send(result.map(r => ({
+      id: r.book_id, arabic: r.title, english: r.title_en, display: r.display_title_en,
+    })));
   }
   if (req.params.type !== "grader") throw new HttpError(400, "Unknown lookup");
-  const result = await hadithBilingualPairs.list(
-    "grader",
-    q,
-    12,
-  );
-  res.json(
-    result.map((r) => ({
-      arabic: r.value_ar,
-      english: r.value_en,
-    })),
-  );
+  const result = await hadithBilingualPairs.list("grader", q);
+  send(result.slice(offset, offset + limit).map(r => ({ arabic: r.value_ar, english: r.value_en })));
 });
 contentEditing.get("/preview/:heading/:start/:end", async (req, res) => {
   const { heading, start, end } = req.params;

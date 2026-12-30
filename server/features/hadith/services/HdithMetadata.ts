@@ -204,7 +204,7 @@ function localPrimaryNarrator(chain: unknown) {
 
 const normalizePrimaryNarratorSearch = HadithBilingualPairs.normalize;
 
-async function primaryNarratorSuggestions(query: unknown, limit?: string | number): Promise<NarratorSuggestion[]> {
+async function primaryNarratorSuggestions(query: unknown, limit?: string | number, offset = 0): Promise<NarratorSuggestion[]> {
 	const normalizedQuery = normalizePrimaryNarratorSearch(query);
 	const requestedLimit = Number.parseInt(String(limit), 10);
 	const resultLimit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 50) : 15;
@@ -226,7 +226,7 @@ async function primaryNarratorSuggestions(query: unknown, limit?: string | numbe
 			primaryNarratorOptionsPromise = promise;
 		}
 		await primaryNarratorOptionsPromise;
-		if (!primaryNarratorOptionsCache) return primaryNarratorSuggestions(query, limit);
+		if (!primaryNarratorOptionsCache) return primaryNarratorSuggestions(query, limit, offset);
 	}
 	const rows = primaryNarratorOptionsCache || [];
 	const seenArabicNames = new Set();
@@ -241,7 +241,7 @@ async function primaryNarratorSuggestions(query: unknown, limit?: string | numbe
 			seenArabicNames.add(item.normalizedArabic);
 			return true;
 		})
-		.slice(0, resultLimit)
+		.slice(offset, offset + resultLimit)
 		.map(item => ({
 			label: item.narrator,
 			value: item.narrator,
@@ -258,7 +258,7 @@ function invalidatePrimaryNarratorSuggestionCache() {
 	primaryNarratorOptionsExpiresAt = 0;
 }
 
-async function sharhTitleSuggestions(query: unknown, limit?: string | number) {
+async function sharhTitleSuggestions(query: unknown, limit?: string | number, offset = 0) {
 	const normalizedQuery = normalizePrimaryNarratorSearch(query);
 	const requestedLimit = Number.parseInt(String(limit), 10);
 	const resultLimit = Number.isSafeInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 50) : 15;
@@ -290,7 +290,7 @@ async function sharhTitleSuggestions(query: unknown, limit?: string | number) {
 		return Object.assign(item, { normalizedArabic, normalizedEnglish, startsWithQuery });
 	}).filter(item => !normalizedQuery || item.normalizedArabic.includes(normalizedQuery) || item.normalizedEnglish.includes(normalizedQuery))
 		.sort((a, b) => Number(b.startsWithQuery) - Number(a.startsWithQuery) || b.usage_count - a.usage_count || a.title.localeCompare(b.title, 'ar'))
-		.slice(0, resultLimit)
+		.slice(offset, offset + resultLimit)
 		.map(item => ({ book_id: item.book_id, label: item.title, value: item.title, title: item.title, title_en: item.title_en, display_title_en: item.display_title_en, usage_count: item.usage_count }));
 }
 
