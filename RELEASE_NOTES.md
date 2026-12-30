@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Correct two Ibn Uthaymin commentary placements
+
+The passage on impatience in supplication now appears at Muslim 2735c (Riyad 1499b), and the passage on living as a stranger appears at Bukhari 6416 (Riyad 470). Both retain their original IDs and text. Verified the old and new reader routes, Riyad headings, fresh export and search documents. The Fadail count changed from 3,176 to 3,174 because both corrected reports fall outside the collection. Its bilingual count remains 2,902.
+
+### Keep Community articles at full reading width and author details within reach
+
+The author sidebar and slide-out drawer share a compact profile layout with adjacent profile and follow actions, plus more articles by the author. Below 1366px, the submenu opens the drawer. On the smallest screens the avatar and chevron remain visible. The contents panel appears from 1080px and both sidebars share available space from 1366px, keeping the article at 740px when space permits.
+
+Verified in Chrome at 17 widths from 320px to 1920px. The article measured 740px at all 14 widths tested from 991px upward. Checked both breakpoints, the close button, Escape, backdrop, simulated left swipe, reading position and resizing with the drawer open. The client TypeScript check passed.
+
+### Switch Google accounts from the profile menu
+
+- Saved email addresses turn soft white on navy when hovered or focused and return to gray afterward. Verified hover at 320 and 1280 pixels in Chrome, along with keyboard focus and pointer exit.
+- Choose a saved account in one click, even if Google’s sign-in script is unavailable. Add another account using Continue with Google directly in the profile menu. The button requests the browser’s own account chooser (FedCM) where supported. Google can still require sign-in or consent.
+- Guests use One Tap first. A sign-in request reuses an active prompt. The centered dialog is reserved for an unavailable prompt, a failed sign-in or an explicit retry. Dismissing One Tap does not open a second prompt.
+- Switching accounts reloads the current URL across tabs to isolate private data and resets edit mode. Quran Study restores each tab’s reading position instead of jumping back to the first ayah. Expired saved sessions offer sign-in inside the menu. Signing in again updates the existing entry. Sign out selects the next saved account, while Sign out of all accounts revokes all saved sessions in this browser.
+- Checked the local production build, client types and Chrome flows with simulated accounts on port 3006, including blocked Google scripts, prompt cancellation, cross-tab switching, sign-out and installed-app recovery. Inspected the button and fallback at 320 and 1280 pixels. Google’s button requested FedCM but its iframe returned HTTP 403 for localhost during testing. Live account selection remains unverified.
+
 ### Consolidate duplicate Rhetoric explanations
 
 - The production data cleanup removed repeated panels at 47 ayat, including the two copies of برنامج لمسات بيانية at 55:13. Shared explanations retain the source credits for each ayah.

@@ -9,7 +9,7 @@ export function alignStudyHero(hero: HTMLElement) {
 // Prevent native restoration from competing with the initial hero position.
 export function positionInitialStudyHero(align: typeof alignStudyHero) {
   const hero = document.querySelector<HTMLElement>(".quran-study-passage .quran-study-hero");
-  if (!hero || location.hash) return;
+  if (!hero || location.hash || Number.isFinite(history.state?.accountStudyY)) return;
   if (history.scrollRestoration === "auto") {
     history.scrollRestoration = "manual";
     window.addEventListener("pageshow", () => {

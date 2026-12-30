@@ -421,7 +421,9 @@
 .site-search-result > .hadith-detail-link { border-bottom: 0; }
 
 .avatar-menu-list {
-  width: min(15rem, calc(100vw - 1rem));
+  overflow-y: auto;
+  max-height: calc(100dvh - 5rem);
+  width: min(17rem, calc(100vw - 1rem));
   padding: .35rem;
   border: 1px solid var(--line);
   border-radius: .7rem;
@@ -436,19 +438,46 @@
   background: var(--ivory-inset, var(--bs-tertiary-bg));
   overflow-wrap: anywhere;
 }
-.avatar-menu-identity small { color: var(--bs-secondary-color); }
+.avatar-menu-add {
+  display: grid;
+  gap: .5rem;
+  padding: .5rem .65rem .75rem;
+  margin-bottom: .25rem;
+  border-bottom: 1px solid var(--line);
+  font-size: .875rem;
+  white-space: normal;
+}
+.google-account-button { min-width: 0; min-height: 40px; }
+.avatar-menu-account { display: grid; min-width: 0; overflow-wrap: anywhere; white-space: normal; text-align: start; }
+.avatar-menu-list .avatar-menu-account small, .avatar-menu-list .avatar-menu-identity small[dir] {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.avatar-menu-account small, .avatar-menu-identity small { color: var(--bs-secondary-color); }
+.avatar-menu-list .dropdown-item:is(:hover, :focus, :active) .avatar-menu-account small {
+  color: inherit;
+  color: color-mix(in srgb, currentColor 82%, transparent);
+}
 .avatar-menu-signout, .avatar-menu-mode { border-top: 1px solid var(--line); }
 .avatar-menu-signout { margin-top: .25rem; padding-top: .25rem; }
 .avatar-menu-mode { padding: .5rem 1rem; }
 .avatar-menu-list .avatar-menu-admin { padding-inline-start: calc(.7rem + 20px + .65rem); }
 .unlocked-mast .avatar-menu-list button.dropdown-item { width: 100%; height: auto; }
 
-.google-sign-in-dialog[open] {
-  position: fixed;
-  inset: 4.5rem 1rem auto auto;
-  margin: 0;
-  z-index: 6;
+.ui-dialog.google-sign-in-dialog {
+  width: min(320px, calc(100vw - 2rem));
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 1rem 3rem #111b3333;
+  text-align: start;
 }
+.google-sign-in-dialog::backdrop { background: #18213755; }
+.google-sign-in-dialog .ui-dialog-heading { margin: 0 0 .4rem; }
+.google-sign-in-dialog .ui-dialog-heading h2 { font-size: 1.125rem; }
+#google-sign-in-dialog .ui-dialog-heading .btn-close { margin: -10px -12px -10px auto; }
+#google-sign-in-dialog .ui-dialog-heading .btn-close:not(:hover) { background: transparent; }
+.google-sign-in-dialog p { font-size: .875rem; line-height: 1.45; color: var(--bs-secondary-color); }
+.google-sign-in-dialog [role="alert"] { margin: .75rem 0 0; }
 
 .below-content-banner > ins {
   margin-inline: auto;

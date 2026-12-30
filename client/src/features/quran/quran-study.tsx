@@ -656,7 +656,11 @@ function StudyReader(p: { initial: StudyPage; alias: string; books: Row[] }) {
       const arrival = new ResizeObserver(() => {
         if (!main.getClientRects().length) return;
         arrival.disconnect();
-        if (!window.location.hash) scrollToHero(p.initial.path);
+        const { accountStudyY, ...state } = history.state || {};
+        if (Number.isFinite(accountStudyY)) {
+          history.replaceState(state, "");
+          window.scrollTo({ top: accountStudyY, behavior: "instant" });
+        } else if (!window.location.hash) scrollToHero(p.initial.path);
         lastY = scrollY;
       });
       arrival.observe(main);

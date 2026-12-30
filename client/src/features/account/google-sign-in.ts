@@ -1,6 +1,7 @@
 import { isNotebookApp } from "../../shared/notebook-path";
 import { restoreInstalledSession, retryInstalledSession } from "./installed-session";
-import { saveSession } from "../../shared/session-storage";
+import { activateAccount, changingAccount, reloadAccountPage, revokeSession, setChangingAccount, verifyAccount } from "./account-switcher";
+import { otherAccounts, saveSession, type SavedAccount } from "../../shared/session-storage";
 import { browserStorage, readerEditMode } from "../../shared/browser-storage";
 import { batch, createEffect, createSignal, on, startTransition } from "solid-js";
 import { auth, json, request, type Row } from "../../shared/data";
@@ -11,7 +12,7 @@ const identity = () => window.google?.accounts?.id;
 let scriptReady: Promise<void> | undefined;
 let initialized: Promise<Identity> | undefined;
 let checking: Promise<Row | null> | undefined;
-let signingIn = false;
+export const [accounts, setAccounts] = createSignal<SavedAccount[]>([]);
 export const [signInError, setSignInError] = createSignal("");
 export const [signedInUser, setSignedInUser] = createSignal<Row | null>(null);
 
@@ -39,10 +40,18 @@ async function persistentToken(token: string) {
   return data.token as string;
 }
 
-function clearSession() {
+function discardCurrent(remaining = otherAccounts()) {
+  const [next, ...others] = remaining;
+  if (next) {
+    saveSession({ uid: next.uid, token: next.token }, others);
+    reloadAccount();
+    return true;
+  }
   // Record the logout so another tab cannot restore an old tab-scoped session.
   saveSession(null);
   setSignedInUser(null);
+  setAccounts([]);
+  return false;
 }
 
 export function currentUser() {
@@ -62,18 +71,19 @@ export function currentUser() {
       });
       if (auth()?.token !== token) return null;
       if (user === null || (user?.uid && user.uid !== session.uid)) {
-        clearSession();
+        discardCurrent();
         return null;
       }
       if (!user?.uid) throw Error("Could not verify the account session.");
       if (session.admin !== (user.admin === true)) {
         saveSession({ ...session, token, admin: user.admin === true });
       }
+      setAccounts(otherAccounts());
       setSignedInUser(user);
       return user;
     } catch (error) {
       if (auth()?.token === token) {
-        if ((error as { status?: number }).status === 401) clearSession();
+        if ((error as { status?: number }).status === 401) discardCurrent();
         else retryInstalledSession();
       }
       throw error;
@@ -84,12 +94,12 @@ export function currentUser() {
 // A launch without a connection may have skipped either recovery or validation.
 let resuming = false;
 export async function resumeInstalledSession() {
-  if (resuming || signingIn || checking) return;
+  if (resuming || changingAccount() || checking) return;
   resuming = true;
   try {
     const previous = signedInUser()?.uid;
     await restoreInstalledSession();
-    if (signingIn) return;
+    if (changingAccount()) return;
     // An invalid session clears the account, including on HTTP 401. Network
     // failures keep it intact and schedule a retry in currentUser.
     await currentUser().catch(() => null);
@@ -120,15 +130,21 @@ export function loadGoogleServices() {
 }
 
 async function signIn({ credential }: { credential: string }) {
-  if (!credential || signingIn) return;
-  signingIn = true;
+  if (!credential || changingAccount()) return;
+  const before = auth();
+  setChangingAccount(true);
   setSignInError("");
   try {
     const csrf = crypto.randomUUID();
     document.cookie = "g_csrf_token=" + csrf + "; Path=/; SameSite=Strict";
     const result = await json("/login/google", "POST", { credential, g_csrf_token: csrf });
     const token = await persistentToken(result.token);
-    saveSession({ uid: result.userId, token, admin: result.admin === true });
+    if (before?.token !== auth()?.token) return;
+    const previous = signedInUser();
+    if (previous && previous.uid !== before?.uid) return;
+    activateAccount({ uid: result.userId, token, admin: result.admin === true }, previous);
+    if (before && before.uid !== result.userId) return reloadAccount();
+    setAccounts(otherAccounts());
     batch(() => {
       setSignInRequested(false);
       setSignedInUser(result.user || { uid: result.userId });
@@ -137,7 +153,7 @@ async function signIn({ credential }: { credential: string }) {
   } catch (error) {
     setSignInError(error instanceof Error ? error.message : "Google sign-in failed.");
   } finally {
-    signingIn = false;
+    setChangingAccount(false);
   }
 }
 
@@ -149,6 +165,9 @@ export function googleSignIn() {
       id.initialize({
         client_id: config.googleClientId,
         callback: signIn,
+        // Ask the browser to handle the inline button. Keep account choice
+        // explicit so adding a second account cannot auto-select the first.
+        use_fedcm_for_button: true,
         auto_select: false,
         itp_support: true,
         cancel_on_tap_outside: false,
@@ -162,11 +181,13 @@ export function googleSignIn() {
   return initialized;
 }
 
-export const [signInRequested, setSignInRequested] = createSignal(false);
+export const [signInRequested, setSignInRequested] = createSignal<false | "prompt" | "fallback">(false);
 
 export function promptGoogleSignIn() {
   setSignInError("");
-  setSignInRequested(true);
+  // Some browsers withhold One Tap status. A deliberate retry can reach
+  // the Google button without a timer opening a dialog over a live chooser.
+  setSignInRequested(previous => previous ? "fallback" : "prompt");
 }
 
 export const [accountEditMode, updateAccountEditMode] = createSignal(typeof window !== "undefined" && readerEditMode());
@@ -179,18 +200,55 @@ export function setAccountEditMode(enabled: boolean) {
     : "editMode=; Path=/; SameSite=Lax; Max-Age=0";
 }
 
-export async function signOut() {
+function reloadAccount() {
+  setAccountEditMode(false);
+  reloadAccountPage();
+}
+
+async function changeAccount(action: (token: string) => Promise<void>) {
+  const current = auth();
+  if (!current || changingAccount() || current.uid !== signedInUser()?.uid) return;
+  setChangingAccount(true);
+  setSignInError("");
   try {
-    await json("/login/logout", "POST");
+    await action(current.token);
   } catch {
-    setSignInError("Sign-out could not finish. Please try again.");
-    return;
+    setSignInError("Could not change accounts. Please try again.");
+  } finally {
+    setChangingAccount(false);
   }
-  try { identity()?.disableAutoSelect(); }
-  finally {
-    clearSession();
+}
+
+export function switchAccount(account: SavedAccount) {
+  return changeAccount(async token => {
+    const next = await verifyAccount(account);
+    if (auth()?.token !== token) return;
+    if (!next) {
+      const remaining = otherAccounts().filter(item => item.uid !== account.uid);
+      saveSession(auth(), remaining);
+      setAccounts(remaining);
+      setSignInError("This session expired. Sign in again to add the account.");
+      return;
+    }
+    activateAccount(next, signedInUser());
+    reloadAccount();
+  });
+}
+
+export function signOut(all = false) {
+  return changeAccount(async token => {
+    const remaining = otherAccounts();
+    if (all) {
+      for (const account of remaining) await revokeSession(account.token);
+      remaining.length = 0;
+    }
+    if (auth()?.token !== token) return;
+    await revokeSession(token);
+    if (auth()?.token !== token) return;
+    identity()?.disableAutoSelect();
+    if (discardCurrent(remaining)) return;
     setAccountEditMode(false);
     if (isNotebookApp(location.pathname)) return location.replace(location.pathname);
     location.replace(["/quran/review", "/mudhakkir"].includes(location.pathname) ? "/quran/review" : "/");
-  }
+  });
 }

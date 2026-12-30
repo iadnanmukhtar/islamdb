@@ -1,3 +1,6 @@
+import { Portal } from "solid-js/web";
+import { DialogHeading } from "../../shared/dialog-heading";
+import { dismissDialogBackdrop } from "../reader/dialog-events";
 import { linkPreviews } from "./link-previews";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { PageMetadata, latestRevision, PageUpdated, renderedText } from "../../shared/page-metadata";
@@ -91,6 +94,36 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
       />
     </Show>
   );
+  const [triggerHost, setTriggerHost] = createSignal<HTMLElement>();
+  const [drawerOpen, setDrawerOpen] = createSignal(false);
+  let drawer!: HTMLDialogElement;
+  let start: Touch | undefined;
+  onMount(() => {
+    setTriggerHost(document.getElementById("community-author-trigger") ?? undefined);
+    const desktop = matchMedia("(min-width: 1366px)");
+    const close = () => drawer.close();
+    desktop.addEventListener("change", close);
+    onCleanup(() => desktop.removeEventListener("change", close));
+  });
+  function authorDetails() {
+    return (
+      <>
+        <div class="community-author-identity">
+          {authorPhoto()}
+          <p>
+            <a href={"/community/@" + author.handle}><strong>{author.name}</strong></a>{" "}
+            <small>@{author.handle}</small>
+          </p>
+        </div>
+        <Show when={profile()?.bio}><p dir="auto">{profile().bio}</p></Show>
+        <div class="community-author-actions">
+          <a class="btn btn-sm btn-outline-secondary" href={"/community/@" + author.handle}>View profile</a>
+          <div class="community-reading-follow">{follow()}</div>
+        </div>
+        <ArticleLinks title="More by this author" articles={r.authorArticles} />
+      </>
+    );
+  }
   const [share, setShare] = createSignal(false),
     [expanded, setExpanded] = createSignal(false),
     [count, setCount] = createSignal(Number(r.commentCount || 0)),
@@ -201,33 +234,33 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
           image={mediaUrl(previewImage)} imageAlt={previewImage ? title : undefined} largeImage={article} article
           published={published} modified={modified}
           robots={r.status && r.status !== "published" ? "noindex,nofollow" : undefined} />
-        <aside
-          class="community-reading-author community-wall-rail"
-          aria-label="About the author"
-        >
+        <aside class="community-reading-author community-wall-rail" aria-label="About the author">
           <h2 class="ux-rail-title">About the author</h2>
-          {authorPhoto()}
-          <p>
-            <a href={"/community/@" + author.handle}>
-              <strong>{author.name}</strong>
-            </a>{" "}
-            <small>@{author.handle}</small>
-          </p>
-          <Show when={profile()?.bio}>
-            <p dir="auto">{profile().bio}</p>
-          </Show>
-          <a
-            class="btn btn-sm btn-outline-secondary"
-            href={"/community/@" + author.handle}
-          >
-            View profile
-          </a>
-          <div class="community-reading-follow">{follow()}</div>
-          <ArticleLinks
-            title="More by this author"
-            articles={r.authorArticles}
-          />
+          {authorDetails()}
         </aside>
+        <Show when={triggerHost()}>
+          {(host) => (
+            <Portal mount={host()}>
+              <button class="community-author-button" aria-label="About the author" aria-haspopup="dialog"
+                onClick={() => { setDrawerOpen(true); drawer.showModal(); }}>
+                <Avatar author={author} /><span>Author</span><Icon name="chevron-right" />
+              </button>
+            </Portal>
+          )}
+        </Show>
+        <dialog ref={drawer} class="ui-dialog community-author-drawer" aria-label="About the author"
+          onClose={() => setDrawerOpen(false)}
+          onClick={(event) => dismissDialogBackdrop(event)}
+          onTouchStart={(event) => { start = event.touches.length === 1 ? event.touches[0] : undefined; }}
+          onTouchEnd={(event) => {
+            const end = event.changedTouches[0];
+            if (start && start.clientX - end.clientX > Math.max(60, 2 * Math.abs(start.clientY - end.clientY)))
+              drawer.close();
+            start = undefined;
+          }}>
+          <DialogHeading onClose={() => drawer.close()}>About the author</DialogHeading>
+          <Show when={drawerOpen()}>{authorDetails()}</Show>
+        </dialog>
         <section class="community-wall-main">
           <article>
             <Show

@@ -1,5 +1,6 @@
 import { browserStorage, sessionKey } from "./shared/browser-storage";
 import { isInstalledApp, restoreInstalledSession, watchInstalledSession } from "./features/account/installed-session";
+import { reloadAccountPage } from "./features/account/account-switcher";
 import { resumeInstalledSession } from "./features/account/google-sign-in";
 import { watchArticleCase } from "./shared/article-prefix";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
@@ -36,7 +37,7 @@ function startReader() {
     ]);
   } catch { /* Some browsers disable storage. */ }
   window.addEventListener("storage", event => {
-    if (event.storageArea === browserStorage("localStorage") && (event.key === sessionKey || event.key === null)) location.reload();
+    if (event.storageArea === browserStorage("localStorage") && (event.key === sessionKey || event.key === null)) reloadAccountPage();
   });
   // A frozen history entry can miss the storage event when another tab signs out.
   const savedSession = () => browserStorage("localStorage")?.getItem(sessionKey);
@@ -45,7 +46,7 @@ function startReader() {
     if (event.persisted) sessionAtHide = savedSession();
   });
   window.addEventListener("pageshow", event => {
-    if (event.persisted && sessionAtHide !== savedSession()) location.reload();
+    if (event.persisted && sessionAtHide !== savedSession()) reloadAccountPage();
   });
   mount(() => <StartClient />, document.getElementById("app")!);
   const disconnect = watchArticleCase();

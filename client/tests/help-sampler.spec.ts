@@ -87,7 +87,7 @@ for (const width of [390,1280]) test("sampler topic navigation in Edit and Previ
 });
 
 for (const width of [390, 1280]) test("both sampler invitations preserve the practice note at " + width, async ({page}) => {
-  await mockGoogle(page);
+  await mockGoogle(page, "unavailable");
   const user = {uid:"sampler-reader",name:"Test Reader"};
   await page.route("**/api/v1/login/google", route => route.fulfill({json:{user,userId:user.uid,token:"fixture"}}));
   await page.route("**/api/v1/login/persistent", route => route.fulfill({json:{token:"fixture"}}));

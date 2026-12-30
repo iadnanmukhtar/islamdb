@@ -12,7 +12,7 @@ const post = {
 };
 
 async function session(page: Page, signed = false) {
-  await mockGoogle(page);
+  await mockGoogle(page, "unavailable");
   if (signed) await page.addInitScript(() => sessionStorage.setItem("islamdb-session",
     JSON.stringify({ uid: "reader", token: "fixture" })));
   await page.route("**/api/v1/login/google", route => route.fulfill({ json: { user, userId: user.uid, token: "fixture" } }));

@@ -58,6 +58,6 @@ export function CommunityNav() {
     get badge() { return badge(url); }, get badgeLabel() { return count() + " unread alerts"; },
   }));
   return <SectionNavigation label="Community sections" caption="Feed"
-    mobileAction={<Show when={/^\/(?:quran\/)?notebook$/.test(loc.pathname)}><span id="notebook-filter-trigger" /></Show>}
+    mobileAction={<Show fallback={<span id="community-author-trigger" />} when={/^\/(?:quran\/)?notebook$/.test(loc.pathname)}><span id="notebook-filter-trigger" /></Show>}
     placeholder="Choose section" items={moderator() ? destinations : destinations.slice(0, -1)} />;
 }

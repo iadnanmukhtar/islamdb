@@ -54,7 +54,7 @@ test.describe("avatar touch target", () => {
 });
 
 test("Google credentials establish a session and sign-out restores the guest header", async ({ page, browserName }) => {
-  await mockGoogle(page);
+  await mockGoogle(page, "unavailable");
   const user = { uid: "test-user", name: "Test Reader", photo: "/static/img/logo2.svg" };
   await page.route("**/api/v1/login/google", async route => {
     const { credential, g_csrf_token } = route.request().postDataJSON();
@@ -195,4 +195,65 @@ test("Mudhakkir landing presents the guide and opens progress after sign-in", as
   await landing.getByRole("button", { name: "Sign in with Google" }).click();
   await expect(page.getByRole("heading", { name: "Memorization progress" })).toBeVisible();
   await expect(landing).toHaveCount(0);
+});
+
+test("unavailable One Tap falls back to a compact centered dialog", async ({ page }) => {
+  await mockGoogle(page, "unavailable");
+  await page.goto("/about");
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.locator(".guest-avatar").click();
+    const dialog = page.getByRole("dialog", { name: "Sign in with Google" });
+    await expect(dialog.getByRole("button", { name: "Continue with Google" })).toBeVisible();
+    const box = (await dialog.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(320);
+    expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(1);
+    expect(Math.abs(box.y + box.height / 2 - 360)).toBeLessThan(1);
+    expect(await dialog.evaluate(el => el.matches(":modal"))).toBe(true);
+    expect(await page.evaluate(() => "oneTapReady" in window)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("manual One Tap completes in place without an intermediate dialog or window", async ({ page, context }) => {
+  await mockGoogle(page);
+  const user = { uid: "one-tap", name: "Reader" };
+  await page.route("**/api/v1/login/google", route => route.fulfill({ json: { user, userId: user.uid, token: "fixture" } }));
+  await page.goto("/about");
+  const start = await page.evaluate(() => performance.timeOrigin);
+  await page.locator(".guest-avatar").click();
+  await page.waitForFunction(() => "oneTapReady" in window);
+  await expect(page.locator(".google-sign-in-dialog")).toHaveCount(0);
+  await page.evaluate(() => Reflect.get(window, "signIn")({ credential: "test-credential" }));
+  await expect(page.getByRole("button", { name: "Profile menu" })).toBeVisible();
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(start);
+  expect(context.pages()).toHaveLength(1);
+});
+
+test("an explicit sign-in reuses an active One Tap prompt and respects cancellation", async ({ page }) => {
+  await mockGoogle(page);
+  const prompts: string[] = [];
+  page.on("console", msg => { if (msg.text().startsWith("prompt:")) prompts.push(msg.text()); });
+  await page.goto("/quran");
+  await page.waitForFunction(() => "oneTapReady" in window);
+  await page.locator(".guest-avatar").click();
+  await page.evaluate(() => Reflect.get(window, "notifyGoogle")({
+    isSkippedMoment: () => true, getSkippedReason: () => "user_cancel",
+  }));
+  await expect(page.locator(".google-sign-in-dialog")).toHaveCount(0);
+  expect(prompts).toHaveLength(1);
+  await page.locator(".guest-avatar").click();
+  await expect(page.locator(".google-sign-in-dialog")).toBeVisible();
+});
+
+test("a credential issuance failure offers the existing fallback", async ({ page }) => {
+  await mockGoogle(page);
+  await page.goto("/about");
+  await page.locator(".guest-avatar").click();
+  await page.waitForFunction(() => "oneTapReady" in window);
+  await page.evaluate(() => Reflect.get(window, "notifyGoogle")({
+    isSkippedMoment: () => true, getSkippedReason: () => "issuing_failed",
+  }));
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Continue with Google" })).toBeVisible();
 });

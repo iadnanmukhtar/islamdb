@@ -1,41 +1,67 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { batch, createSignal, onCleanup, onMount, Show } from "solid-js";
 import { useLocation } from "@solidjs/router";
 import { currentUser, googleSignIn, promptGoogleSignIn, signInRequested, setSignInRequested, setSignInError, signedInUser, signInError } from "./google-sign-in";
 import avatarIcon from "../../shared/icons/person-circle.svg?url";
+import { GoogleAccountButton } from "./google-account-button";
 import { AvatarMenu } from "./avatar-menu";
 
 import { DialogHeading } from "../../shared/dialog-heading";
 
-function GoogleSignInDialog() {
-  let dialog!: HTMLDialogElement, host!: HTMLDivElement;
+function GoogleSignInDialog(p: { onOpen: () => void }) {
+  let dialog!: HTMLDialogElement;
   onMount(() => {
-    dialog.show();
-    void googleSignIn().then(id => {
-      if (host.isConnected) id.renderButton(host, { type: "standard", theme: "outline", size: "large" });
-    }).catch(error => setSignInError(error instanceof Error ? error.message : "Google sign-in could not load."));
+    p.onOpen();
+    dialog.showModal();
   });
-  return <dialog class="ui-dialog google-sign-in-dialog" onKeyDown={event => { if (event.key === "Escape") dialog.close(); }} aria-labelledby="google-sign-in-heading" ref={dialog} onClose={() => setSignInRequested(false)}>
-    <DialogHeading titleId="google-sign-in-heading" onClose={() => dialog.close()}>Sign in with Google</DialogHeading>
-    <div class="p-3" ref={host} />
-    <Show when={signInError()}><p class="px-3" role="alert">{signInError()}</p></Show>
+  return <dialog id="google-sign-in-dialog" class="ui-dialog google-sign-in-dialog" aria-label="Sign in with Google"
+    ref={dialog} onClose={() => { setSignInRequested(false); setSignInError(""); }}>
+    <DialogHeading onClose={() => dialog.close()}>Sign in</DialogHeading>
+    <p>Access your notebook, bookmarks and reading progress.</p>
+    <GoogleAccountButton />
+    <Show when={signInError()}><p role="alert">{signInError()}</p></Show>
   </dialog>;
 }
 
 // Each mounted instance owns a single prompt, including a pending SDK load.
-function GoogleOneTap() {
+function GoogleOneTap(p: { unavailable: () => void }) {
   onMount(() => {
     let disposed = false;
     let identity: typeof google.accounts.id | undefined;
-    onCleanup(() => {
+    // A full document navigation can leave without unmounting the header.
+    const cancel = () => {
       disposed = true;
       identity?.cancel();
+      identity = undefined;
+    };
+    window.addEventListener("beforeunload", cancel);
+    onCleanup(() => {
+      window.removeEventListener("beforeunload", cancel);
+      cancel();
     });
     void googleSignIn().then(id => {
       if (disposed) return;
       identity = id;
-      id.prompt();
+      id.prompt(moment => {
+        if (disposed) return;
+        if (moment.isNotDisplayed?.()) return p.unavailable();
+        if (moment.isSkippedMoment?.()) {
+          const reason = moment.getSkippedReason?.();
+          if (reason === "issuing_failed") return p.unavailable();
+          // A skip can be an explicit cancellation. Never follow it with
+          // another prompt. Offer the button on the next deliberate attempt.
+          batch(() => {
+            setSignInRequested(false);
+            p.unavailable();
+          });
+        } else if (moment.isDismissedMoment?.() && moment.getDismissedReason?.() !== "credential_returned") {
+          setSignInRequested(false);
+        }
+      });
     }).catch(error => {
-      if (!disposed) console.warn("Google One Tap could not start.", error);
+      if (!disposed) {
+        console.warn("Google One Tap could not start.", error);
+        p.unavailable();
+      }
     });
   });
   return null;
@@ -51,17 +77,22 @@ export function GoogleHeader(p: { notebook?: boolean }) {
       if (error?.status === 401) setGuest(true);
     });
   });
-  const [requestedOnPage, setRequestedOnPage] = createSignal<string>();
-  const automatic = () => requestedOnPage() !== location.pathname && guest() && !/^\/about\/?$/.test(location.pathname);
+  const [unavailableOnPage, setUnavailableOnPage] = createSignal<string>();
+  const markUnavailable = () => setUnavailableOnPage(location.pathname);
+  const automatic = () => guest() && !/^\/about\/?$/.test(location.pathname);
+  const fallback = () => unavailableOnPage() === location.pathname ||
+    signInRequested() === "fallback" || !!signInError();
   return <>
     <Show when={signedInUser()} fallback={
       <button class="site-account-trigger guest-avatar" type="button" aria-label="Sign in with Google"
-        title="Sign in with Google" onClick={() => { setRequestedOnPage(location.pathname); promptGoogleSignIn(); }}>
+        title="Sign in with Google" onClick={promptGoogleSignIn}>
         <img src={avatarIcon} width="32" height="32" alt="" />
       </button>
     }>{user => <AvatarMenu user={user()} />}</Show>
-    <Show when={!signedInUser() && !signInRequested() && automatic()}><GoogleOneTap /></Show>
-    <Show when={signInRequested() && !signedInUser()}><GoogleOneTap /><GoogleSignInDialog /></Show>
-    <Show when={!signInRequested() && signInError()}><span role="alert">{signInError()}</span></Show>
+    <Show when={!signedInUser() && !fallback() && (automatic() || signInRequested())}>
+      <GoogleOneTap unavailable={markUnavailable} />
+    </Show>
+    <Show when={!signedInUser() && signInRequested() && fallback()}><GoogleSignInDialog onOpen={markUnavailable} /></Show>
+    <Show when={!signedInUser() && !signInRequested() && signInError()}><span role="alert">{signInError()}</span></Show>
   </>;
 }
