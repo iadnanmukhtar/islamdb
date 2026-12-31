@@ -112,7 +112,7 @@ export function InlineText(p: {
       cancel(restoreFocus && area?.parentElement?.contains(document.activeElement) === true);
       savedNotice(subject, result);
       try {
-        await refreshReader(undefined, result.cacheTags);
+        await refreshReader(result);
       } catch {
         editNotice(subject, "Saved. Reload the page to refresh the reader.", true);
       }

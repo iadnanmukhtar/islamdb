@@ -203,7 +203,7 @@ function Editor(p: EditorProps) {
       );
       close(false);
       savedNotice(subject, result);
-      void refreshReader(undefined, result.cacheTags).catch(() =>
+      void refreshReader(result).catch(() =>
         editNotice(subject, "Saved. Reload the page to refresh the reader.", true));
     } catch (err) {
       const message = (err as Error).message;

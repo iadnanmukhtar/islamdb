@@ -8,6 +8,11 @@ const bodyFields: Record<string, readonly string[]> = {
   item: ["title", "body", "chain", "footnote"], ayah: ["body", "body_ar_alt", "body_indopak", "body_warsh", "footnote"],
   virtual: ["note"], heading: ["intro"],
 };
+export function readableBody(kind: string, record: Record<string, unknown>) {
+  const prefix = kind === "heading" ? "intro" : "text";
+  return [prefix, prefix + "_en"].some(key => String(record[key] ?? "").trim());
+}
+
 export function bodyOnly(kind: string, fields: string[]) {
   return fields.length > 0 && fields.every(field => bodyFields[kind]?.includes(field.replace(/_en$/, "")));
 }

@@ -1,3 +1,4 @@
+import { actionResult } from "./action-result";
 import { editNotice, savedNotice } from "./save-notices";
 import { useActionMenu } from "./action-menu";
 import { Show, createSignal } from "solid-js";
@@ -56,7 +57,7 @@ export function RecordAction(p: {
         referenceId: p.referenceId,
         values,
       });
-      const result = await write.json();
+      const result = await actionResult(write);
       if (!write.ok || (result.code && result.code !== 200))
         throw Error(result.error || result.message || "Action failed.");
       committed = true;
@@ -66,8 +67,8 @@ export function RecordAction(p: {
           ? String(p.id) + "-" + p.referenceId
           : undefined;
         await refreshReader(
+          result,
           pair ? '[data-similar-pair="' + CSS.escape(pair) + '"]' : undefined,
-          result.cacheTags,
         );
       } catch (error) {
         if (

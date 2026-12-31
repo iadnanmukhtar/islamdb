@@ -141,7 +141,7 @@ function CatalogManager() {
       const result = await json(base() + "/" + command, "POST", body);
       if (result.code !== 200) throw Error(result.message || "Update failed");
       savedNotice(subject, result);
-      void refreshReader(undefined, result.cacheTags).catch(() => editNotice(subject, "Saved. Reader refresh failed.", true));
+      void refreshReader(result).catch(() => editNotice(subject, "Saved. Reader refresh failed.", true));
       setMergeRows([]);
       select();
       void Promise.resolve(refetch()).then(list => {

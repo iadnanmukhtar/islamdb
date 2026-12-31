@@ -1,3 +1,4 @@
+import { actionResult } from "./action-result";
 import { editNotice, savedNotice } from "./save-notices";
 import { PublishingMarkdown } from "../../shared/publishing-markdown";
 import { SourceLookup } from "./source-lookup";
@@ -149,12 +150,12 @@ export function ActionEditor(p: {
         sharhBookId: chosenBook(),
         pairedBilingualValue: pairedGrader(),
       });
-      const result = await r.json();
+      const result = await actionResult(r);
       if (!r.ok || (result.code && result.code !== 200))
         throw Error(result.error || result.message || "Update failed");
       setSaved(true);
       savedNotice(subject, result);
-      void refreshReader(undefined, result.cacheTags).catch(error => {
+      void refreshReader(result).catch(error => {
         if (location.href === editedPage && (error as { status?: number }).status === 404 &&
             result.redirect && /^\/(?!\/)/.test(result.redirect)) {
           location.assign(result.redirect);

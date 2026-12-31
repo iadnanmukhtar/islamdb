@@ -127,7 +127,11 @@ export function segmentLoader<T extends Row = Row>(
     return store;
   };
 }
-export async function refreshReader(anchorSelector?: string, tags?: string[]) {
+export async function refreshReader(
+  result: { cacheTags?: string[]; stableNavigation?: boolean },
+  anchorSelector?: string,
+) {
+  const tags = result.cacheTags;
   const anchor = anchorSelector && document.querySelector(anchorSelector);
   const top = anchor ? anchor.getBoundingClientRect().top : undefined;
   let interrupted = false;
@@ -135,7 +139,7 @@ export async function refreshReader(anchorSelector?: string, tags?: string[]) {
   const inputs = ["wheel", "touchstart", "keydown", "pointerdown"];
   if (anchor) for (const event of inputs) window.addEventListener(event, interrupt, { passive: true });
   try {
-    await invalidateBrowserPages(tags && contentEditTags(tags)).catch(() => {});
+    await invalidateBrowserPages(tags && contentEditTags(tags, result)).catch(() => {});
     await refreshBrowserReads(async () => {
       await revalidate(readerQueryKey);
       await Promise.all([...mounted].map((refresh) => refresh()));

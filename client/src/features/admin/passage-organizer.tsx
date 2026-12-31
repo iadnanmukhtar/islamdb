@@ -213,7 +213,7 @@ export default function PassageOrganizer(p: { page: StudyPage; focus?: string; c
       savedNotice(subject, result);
       dialog.close();
       p.close();
-      void refreshReader(undefined, result.cacheTags).catch(e => {
+      void refreshReader(result).catch(e => {
         if (location.href === url && [404,416].includes(e.status)) location.replace(fallback);
         else editNotice(subject, "Saved. Reload to refresh the reader.", true);
       });

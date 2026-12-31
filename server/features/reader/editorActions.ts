@@ -1,5 +1,6 @@
+import { revisionResponse } from "./revisionResponse.js";
 import { irabAliases } from "../quran/irab.js";
-import { bodyEditTags, isBodyRevision } from "../search/bodyEdit.js";
+import { bodyEditTags, isBodyRevision, readableBody } from "../search/bodyEdit.js";
 import { startSimilarHadithProcess, readerUpdate, type ReaderCommand } from "./services/applyEdit.js";
 import hadithAttributions from "../hadith/services/HadithAttributions.js";
 import hadithChainCategories from "../hadith/services/HadithChainCategories.js";
@@ -80,6 +81,7 @@ async function describe(kind: string, id: string) {
     throw new HttpError(400, "Invalid editor target");
   const actions: Action[] = [];
   let revision = "";
+  let hasReadableBody = false;
   const add = (
     op: string,
     label: string,
@@ -401,6 +403,7 @@ async function describe(kind: string, id: string) {
         value("Sort number", h.start0, "number"),
       ]);
     }
+    hasReadableBody = readableBody(kind, h);
     add("toc.revise", "Revise introduction");
     if (!h.quran_subdivision && h.alias === "quran" && Number(h.h1) > 0 && [2, 3].includes(h.level)) {
       // H2/H3 writes require a revision of the complete surah. Never run
@@ -437,8 +440,9 @@ async function describe(kind: string, id: string) {
     const type = kind === "sharh" ? "hdith_sharh" : "hdith_toc_sharh";
     const t = kind === "sharh" ? "hdith_hadith_sharh" : "hdith_toc_sharh";
     const s = required(
-      (await rows(`SELECT title,title_en FROM ${t} WHERE id=?`, [id]))[0],
+      (await rows(`SELECT title,title_en,text,text_en FROM ${t} WHERE id=?`, [id]))[0],
     );
+    hasReadableBody = readableBody(kind, s);
     add(type + ".title", "Explanation source", [
       value("Arabic title", s.title),
       input("pairedSharhTitle", "English title", s.title_en),
@@ -449,16 +453,17 @@ async function describe(kind: string, id: string) {
     add(type + ".revise", "Revise explanation");
     add(type + ".delete", "Delete explanation", [], id, true);
   }
-  return { actions, revision };
+  return { actions, revision, hasReadableBody };
 }
 
 export const editorActions = Router();
-editorActions.get("/:kind/:id", async (req, res) =>
-  res.json(await describe(req.params.kind, req.params.id)),
-);
+editorActions.get("/:kind/:id", async (req, res) => {
+  const { actions, revision } = await describe(req.params.kind, req.params.id);
+  res.json({ actions, revision });
+});
 editorActions.post("/:kind/:id", async (req, res, next) => {
   const { kind, id } = req.params;
-  const { actions, revision } = await describe(kind, id);
+  const { actions, revision, hasReadableBody } = await describe(kind, id);
   const action = actions.find(
     (a) => a.op === req.body?.op && a.id === req.body?.id,
   );
@@ -657,17 +662,26 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
       },
     };
   }
-  const { result, id: job } = await withIndexIntent(
-    { kind: scopeKind, id: scopeId, relatedReports, bodyOnly: scopedRevision,
-      reloadCatalog: kind === "book", refreshSubdivisions: op.startsWith("toc.") },
-    before,
-    publish => readerUpdate(req.user!, command, publish),
-  );
-  scheduleEditIndex(job);
-  res.status(Number(result.code) || 500).json({
-    ...result,
-    cacheTags: scopedRevision ? bodyEditTags(kind, id) : undefined,
-    warning: result.warning || result.refreshPending,
-    refreshPending: true,
-  });
+  // ContentRevision rejects removal of populated source fields.
+  const stableNavigation = scopedRevision && hasReadableBody;
+  const save = async () => {
+    const { result, id: job } = await withIndexIntent(
+      { kind: scopeKind, id: scopeId, relatedReports, bodyOnly: scopedRevision,
+        stableNavigation,
+        reloadCatalog: kind === "book", refreshSubdivisions: !scopedRevision && op.startsWith("toc.") },
+      before,
+      publish => readerUpdate(req.user!, command, publish),
+    );
+    scheduleEditIndex(job);
+    return {
+      ...result,
+      stableNavigation: stableNavigation || undefined,
+      cacheTags: scopedRevision ? bodyEditTags(kind, id) : undefined,
+      warning: result.warning || result.refreshPending,
+      refreshPending: true,
+    };
+  };
+  if (scopedRevision) return revisionResponse(res, save);
+  const result = await save();
+  res.status(Number(result.code) || 500).json(result);
 });

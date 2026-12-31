@@ -10,7 +10,7 @@ import { dictionaryEditId, dictionaryPath, validDictionaryEditId } from "../../.
 import { searchIndexTag } from "../../../shared/reader-body-tags.js";
 import { nextBookRevision } from "../library/services/Books.js";
 import { verseScriptBody } from "../../../shared/verse-script.js";
-import { bodyOnly, bodyEditTags } from "../search/bodyEdit.js";
+import { bodyOnly, bodyEditTags, readableBody } from "../search/bodyEdit.js";
 import { emptyEditScope } from "../search/editScope.js";
 import adminAccess from "../account/services/AdminAccess.js";
 import hdithMetadata from "../hadith/services/HdithMetadata.js";
@@ -385,11 +385,9 @@ contentEditing.patch(route, async (req, res) => {
       scoped = bodyOnly(kind, writes.map(c => c.field));
       // Empty-to-readable transitions can add a navigation destination.
       if (["heading", "sharh", "headingSharh"].includes(kind)) {
-        const prefix = kind === "heading" ? "intro" : "text";
-        const readable = (r: Record<string, unknown>) => [prefix, prefix + "_en"].some(k => String(r[k] ?? "").trim());
         const updated = {...record, ...Object.fromEntries(writes.map(c => [c.field, c.value]))};
-        const wasReadable = readable(record);
-        const nowReadable = readable(updated);
+        const wasReadable = readableBody(kind, record);
+        const nowReadable = readableBody(kind, updated);
         if (wasReadable !== nowReadable) scoped = false;
         // Only skip membership eviction when both versions have nonblank
         // text. This also keeps whitespace-only SQL TRIM edge cases conservative.
@@ -432,14 +430,14 @@ contentEditing.patch(route, async (req, res) => {
   } finally {
     conn.release();
   }
-  const cacheTags = scoped ? bodyEditTags(kind, id) : undefined;
+  const refresh = scoped ? { cacheTags: bodyEditTags(kind, id), stableNavigation: stableNavigation || undefined } : {};
   try {
     if (!job) { res.json({ saved: true, cacheTags: [], refreshPending: false }); return; }
     await publishCommittedEdit(job);
-    res.json({ saved: true, cacheTags, refreshPending: true });
+    res.json({ saved: true, ...refresh, refreshPending: true });
   } catch (err) {
     logFailure("Content refresh failed after save", err, { kind, id, jobId: job });
-    res.json({ saved: true, cacheTags, refreshPending: true, warning: true,
+    res.json({ saved: true, ...refresh, refreshPending: true, warning: true,
       message: "Saved. Reader refresh is pending." });
   } finally {
     if (job) scheduleEditIndex(job);

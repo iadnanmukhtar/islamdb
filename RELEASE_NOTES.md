@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Preserve unrelated reader pages during introduction and explanation revisions
+
+Revising existing text now keeps unrelated introduction and explanation navigation cached on the server and in the editor’s browser. Body revisions also leave Quran subdivisions alone. Empty records retain the broader navigation refresh because adding text can create a destination. Verified the editor POST job settings for Arabic, English and blank records, SQLite eviction for Shuab and Riyad, inline saves, organizer saves and both TypeScript checks. The live Riyad page recovered before deployment.
+
+### Keep long introduction revisions connected
+
+Long reader body revisions now send JSON whitespace every 20 seconds while the save runs, so the gateway can wait for the final result. If an editor action receives an unreadable response, the editor advises checking the record before retrying. Verified the timeout and subsequent save for Shuab heading 169916 against production logs and timestamps. Local HTTP tests cover repeated writes, successful completion, fast and delayed conflicts, and an HTML 504. Reader cache tests and both TypeScript checks passed.
+
 ### Flag Quran words and ayah numbers for memorization
 
 Use the flag in a word’s translation tooltip or choose Flag ayah from the ayah menu. Each yellow highlight can be removed independently. Practice and Mudhakkir reviews keep the highlights visible while concealing the words. Reviews also show flags in the previous page’s context lines. Signed-in flags sync through the profile. Open the updated Quran reader once in each browser that has older signed-in flags to import them. Guest flags stay on that device.

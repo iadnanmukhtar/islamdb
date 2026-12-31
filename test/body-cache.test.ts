@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { cacheCorpus, corpusKey, invalidateCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
 import { readerBodyTags, contentEditTags, readerResponseTags } from "../shared/reader-body-tags.js";
-import { bodyEditTags, bodyIndexScope, bodyOnly, isBodyRevision } from "../server/features/search/bodyEdit.js";
+import { bodyEditTags, bodyIndexScope, bodyOnly, isBodyRevision, readableBody } from "../server/features/search/bodyEdit.js";
 
 test("article membership changes refresh introduction chapters, redirects and reader boundaries", () => {
   const edit = contentEditTags(["heading:77"]);
@@ -184,4 +184,23 @@ test("translating an existing introduction preserves other books' introduction b
   assert(!affected({introduction: {id: 78, intro: "مقدمة"}, introductions: []}));
   assert(!affected({kind: "hadith", navigation: {prev: null}}));
   assert(contentEditTags(source).includes("reader:introductions"));
+});
+
+test("Shuab revision keeps Riyad cached while blank introductions retain boundary eviction", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "intro-revision-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const tags = (record: Record<string, unknown>) => contentEditTags(bodyEditTags("heading", "169916"), {
+    stableNavigation: readableBody("heading", record),
+  });
+  const read = (id: number, intro: string) => cacheCorpus(dir, ["intro", id], async () => ({
+    chapter: { id, intro }, heading: { id }, previous: null, next: "next",
+  }), undefined, readerBodyTags);
+  await read(169916, "old");
+  await read(115350, "warm");
+  await invalidateCorpusTags(dir, tags({ intro: "مقدمة", intro_en: null }));
+  assert.equal((await read(169916, "revised")).chapter.intro, "revised");
+  assert.equal((await read(115350, "unexpected")).chapter.intro, "warm");
+  assert(!tags({ intro_en: "Preface" }).includes("reader:introductions"));
+  await invalidateCorpusTags(dir, tags({ intro: "  ", intro_en: null }));
+  assert.equal((await read(115350, "changed")).chapter.intro, "changed");
 });

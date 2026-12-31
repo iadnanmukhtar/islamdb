@@ -67,7 +67,7 @@ export function IrabEditor(p: {
       setDraft(undefined);
       const subject = { label: "Ayah section", record: p.id };
       savedNotice(subject, result);
-      await refreshReader(undefined, result.cacheTags).catch(() =>
+      await refreshReader(result).catch(() =>
         editNotice(subject, "Saved. Refresh pending.", true),
       );
     } catch (e) {
