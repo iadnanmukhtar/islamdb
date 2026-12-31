@@ -10,6 +10,7 @@
 .notebook-live-editor .notebook-live-token { white-space:normal; cursor:text; }
 /* Include child margins in the block height CodeMirror uses for pointer and gutter positions. */
 .notebook-live-editor div.notebook-live-token { display:flow-root; padding-inline:6px 2px; }
+a.notebook-live-link { cursor:pointer; }
 .notebook-live-link { color:var(--bs-link-color); text-decoration:underline; }
 
 .notebook-live-editor .cm-line.notebook-list-line {

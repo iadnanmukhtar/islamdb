@@ -36,7 +36,20 @@
   padding-block: 0;
 }
 .book-reader-layout .chapter-heading-title { line-height: 1.18; }
+/* Share the chapter scale without resizing report text or reader controls. */
+.book-contents-layout .ux-section-title,
+.hadith-details .passage-heading > h2,
+.passage-layout .hadith-record > h2,
+.book-reader-layout :is(.sharh-commentary .content-markdown, .history-passage-text) :is(h2, h3),
+.book-reader-layout [data-article-url] > .passage-heading h2,
+.book-reader-layout [data-article-url] .content-markdown :is(h2, h3),
 .book-reader-layout .chapter-heading-title > :is(h2, h3) { font: var(--ux-emphasis-weight) calc(1rem * var(--chapter-font-scale, 1))/1.32 var(--ux-font-ui); }
+.book-contents-layout tr.chapter td[lang="ar"],
+.hadith-details .passage-heading > h2[lang="ar"],
+.passage-layout .hadith-record > h2[lang="ar"],
+.book-reader-layout :is(.sharh-commentary .content-markdown, .history-passage-text):lang(ar) :is(h2, h3),
+.book-reader-layout [data-article-url] > .passage-heading h2[lang="ar"],
+.book-reader-layout [data-article-url] section[lang="ar"] .content-markdown :is(h2, h3),
 .book-reader-layout .chapter-heading-title[lang="ar"] > :is(h2, h3) { font: 500 calc(1.28rem * var(--chapter-font-scale, 1))/1.52 Kitab, serif; }
 .chapter-intro-toolbar {
   display: flex;
@@ -50,8 +63,11 @@
   color: var(--ux-muted);
   font: var(--ux-body-weight) .75rem/1.4 var(--ux-font-ui);
 }
-.chapter-intro-toolbar > button,
-.chapter-stream .chapter-heading-title > button[data-action-count] {
+.chapter-heading-title > button[data-action-count]:not(.shuruh-button) {
+  color: var(--ux-muted);
+  vertical-align: middle;
+}
+.chapter-intro-toolbar > button {
   display: inline-flex;
   align-items: center;
   gap: .3rem;
@@ -64,6 +80,7 @@
 }
 .chapter-intro-toolbar > button:hover { color: var(--section-accent); }
 .chapter-intro-toolbar > button[data-action-count] { border-radius: 0; border-inline-start: 1px solid var(--line); padding-inline-start: .65rem; }
+.book-reader-layout [data-article-url] > .passage-columns,
 .chapter-stream .chapter-introduction {
   --section-english: calc(.75rem * var(--chapter-font-scale, 1));
   --section-arabic: calc(1.1rem * var(--chapter-font-scale, 1));

@@ -48,7 +48,9 @@ import { browserStorage } from "../../shared/browser-storage";
 import { notebookJson } from "./notebook-request";
 import "./slash-menu.css";
 
-export type RegisterDemo = (run: (command: string, line: number) => void) => void;
+export type RegisterDemo = (
+  run: (command: string, line: number) => void,
+) => void;
 
 export function SlashMenu(p: {
   view: () => EditorView;
@@ -64,7 +66,7 @@ export function SlashMenu(p: {
     dialog!: HTMLDialogElement,
     input!: HTMLInputElement,
     list!: HTMLDivElement;
-  const [context, setContext] = createSignal<{
+  const [context, setCurrent] = createSignal<{
     from: number;
     to: number;
     name: string;
@@ -97,31 +99,64 @@ export function SlashMenu(p: {
   const results = createMemo(() => matches(topics(), query()));
   const area = () => context()?.name;
   const source = () => area() === "quran" || area() === "hadith";
+  // Only track explicitly started commands. Scanning restored text could
+  // send private prose to search or consume text after an inline command.
+  const scopes = new Map<number, number>();
+  function setContext(c: NonNullable<ReturnType<typeof context>>) {
+    scopes.set(c.from, c.to);
+    setCurrent(c);
+  }
   function close() {
-    setContext(undefined);
+    setCurrent(undefined);
     if (menu.matches(":popover-open")) menu.hidePopover();
   }
   function refresh(update: ViewUpdate) {
-    // Only explicit typing can start a search. Escape, undo, restoring a draft
-    // and pasting a paragraph must never send surrounding prose to search.
-    if (
-      !update.docChanged ||
-      !update.transactions.some(
-        (tr) =>
-          tr.isUserEvent("input.type") ||
-          tr.isUserEvent("input.paste") ||
-          tr.isUserEvent("delete"),
-      )
-    )
-      return close();
     const view = p.view(),
       { doc, selection } = view.state,
       { head } = selection.main;
     const active = untrack(context);
-    let from = active?.from;
-    if (!active) {
-      if (!update.transactions.some((tr) => tr.isUserEvent("input.type")))
-        return;
+    if (update.docChanged) {
+      const editing = update.transactions.some(
+        (tr) =>
+          tr.isUserEvent("input.type") ||
+          tr.isUserEvent("input.paste") ||
+          tr.isUserEvent("delete"),
+      );
+      const before = update.startState.selection.main;
+      const previous = [...scopes];
+      scopes.clear();
+      for (const [start, end] of previous) {
+        const replacingInside =
+          !before.empty && before.from > start && before.to <= end;
+        if (
+          update.changes.touchesRange(start, end) &&
+          (!editing || (active?.from !== start && !replacingInside))
+        )
+          continue;
+        const from = update.changes.mapPos(start, 1);
+        const to = update.changes.mapPos(end, 1);
+        if (from < to && doc.lineAt(from).to >= to) scopes.set(from, to);
+      }
+      if (!editing) return close();
+    }
+    if (
+      !selection.main.empty ||
+      selection.ranges.length !== 1 ||
+      !view.hasFocus ||
+      view.state.readOnly
+    )
+      return close();
+    let from: number | undefined;
+    for (const [start, end] of scopes) {
+      if (start < head && head <= end) {
+        from = start;
+        break;
+      }
+    }
+    if (
+      from === undefined &&
+      update.transactions.some((tr) => tr.isUserEvent("input.type"))
+    ) {
       update.changes.iterChanges((_a, _b, start, end, text) => {
         if (
           end === head &&
@@ -131,20 +166,18 @@ export function SlashMenu(p: {
           from = start;
       });
     }
-    if (
-      from === undefined ||
-      from >= head ||
-      !selection.main.empty ||
-      selection.ranges.length !== 1 ||
-      !view.hasFocus ||
-      view.state.readOnly
-    )
-      return close();
+    if (from === undefined) return close();
+    const to = scopes.get(from) ?? head;
+    if (!update.docChanged && active?.from === from && active.to === to) return;
+    const discard = () => {
+      scopes.delete(from!);
+      close();
+    };
     const match =
       /^[\/؟]([a-z0-9\p{Script=Arabic}\p{M}]*|[?؟])(?: (.*))?$/iu.exec(
-        doc.sliceString(from, head),
+        doc.sliceString(from, to),
       );
-    if (!match) return close();
+    if (!match) return discard();
     if (!active) {
       const prefix = doc.sliceString(doc.lineAt(from).from, from);
       if (
@@ -174,15 +207,15 @@ export function SlashMenu(p: {
             ar !== undefined &&
             current &&
             current.from === from &&
-            current.to === head &&
+            current.to === to &&
             !current.name
           )
             setArabic(ar);
         });
     }
     if (space && name !== "table" && !commands.get(name)?.example)
-      return close();
-    setContext({ from, to: head, name, space, query: match[2]?.trim() || "" });
+      return discard();
+    setContext({ from, to, name, space, query: match[2]?.trim() || "" });
   }
   function position() {
     const c = context();
@@ -497,11 +530,13 @@ export function SlashMenu(p: {
     }
   }
   function key(e: KeyboardEvent) {
-    if (!context() || e.isComposing || e.metaKey || e.ctrlKey || e.altKey)
-      return;
+    const current = context();
+    if (!current || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
     const n = rows().length;
-    if (e.key === "Escape") close();
-    else if (grid()) {
+    if (e.key === "Escape") {
+      scopes.delete(current.from);
+      close();
+    } else if (grid()) {
       if (e.key === "Enter") insertTable(grid()!);
       else if (
         ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)
@@ -536,7 +571,8 @@ export function SlashMenu(p: {
       if (name === "help") return help();
       // Keep each example on a fresh line under the active heading.
       const pos = view.state.doc.line(line).to;
-      const from = pos + 2, to = from + command.length;
+      const from = pos + 2,
+        to = from + command.length;
       view.dispatch({
         changes: { from: pos, insert: "\n\n" + command + "\n" },
         selection: { anchor: to },
@@ -546,7 +582,11 @@ export function SlashMenu(p: {
       if (name === "table") queueMicrotask(() => setGrid(defaultTable));
     });
     const outside = (e: Event) => {
-      if (!menu.contains(e.target as Node)) close();
+      if (
+        !menu.contains(e.target as Node) &&
+        !view.contentDOM.contains(e.target as Node)
+      )
+        close();
     };
     view.dom.addEventListener("keydown", key, true);
     document.addEventListener("pointerdown", outside, true);

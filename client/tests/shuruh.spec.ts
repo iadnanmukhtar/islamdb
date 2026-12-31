@@ -120,6 +120,27 @@ for (const width of [390, 1440]) {
     await expect(links.last()).toBeInViewport();
   });
 
+  test(`heading Shurūḥ matches bookmark size and alignment at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height:850});
+    await page.goto("/abudawud/1");
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    await page.evaluate(() => document.fonts.ready);
+    const heading = page.locator(".chapter-heading-title:has(> button[data-action-count]):has(.reading-actions)").first();
+    const bookmark = heading.locator(".bi-bookmark");
+    const book = heading.locator(".bi-book");
+    const size = await bookmark.evaluate(el => getComputedStyle(el).fontSize);
+    await expect(book).toHaveCSS("font-size", size);
+    const center = (icon: Locator) => icon.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top + rect.height / 2;
+    });
+    expect(Math.abs(await center(book) - await center(bookmark))).toBeLessThan(1);
+    const count = heading.locator("button[data-action-count] span");
+    expect(await count.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(parseFloat(size));
+    await page.goto("/riyad/0.01");
+    await expect(page.locator(".chapter-intro-toolbar .bi-book").first()).toHaveCSS("font-size", size);
+  });
+
   test(`zero counts stay visible and only empty Shurūḥ is disabled at ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:850});
     await page.goto("/muslim/1/49#110d");

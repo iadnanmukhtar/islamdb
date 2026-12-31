@@ -86,17 +86,11 @@ a.hadith-detail-link {
 .book-contents-reminder > h3 { margin: 0 0 .5rem; font: var(--ux-emphasis-weight) max(16.2px, .933333rem)/1.18 var(--ux-font-ui); }
 .book-introduction [data-article-url] {
   --content-font-scale: var(--chapter-font-scale, 1);
-  margin: 1.5rem 0;
+  margin: .5rem 0 1.5rem;
+  padding-top: .45rem;
 }
 .book-introduction [data-article-url] > .book-language-controls { margin-block: 0; }
 .book-introduction [data-article-url] > .passage-heading { padding-block-end: .5rem; }
-.book-introduction [data-article-url] > .passage-heading h2 {
-  font-size: calc(var(--ux-item-size) * var(--content-font-scale));
-  line-height: 1.4;
-}
-.book-introduction [data-article-url] > .passage-heading h2[lang="ar"] {
-  font-size: calc(1.666667rem * var(--content-font-scale));
-}
 @media(max-width:991.98px) {
   .book-contents-layout {padding-inline:1.5rem;}
 }

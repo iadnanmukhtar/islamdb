@@ -478,3 +478,54 @@ for (const arabic of [false, true]) {
     },
   );
 }
+
+test("moving within and returning to a command preserves its full inline range", async ({
+  page,
+}) => {
+  const menu = page.locator(".note-slash");
+  await page.keyboard.type("Before  after");
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 7; i++) await page.keyboard.press("ArrowRight");
+  await page.keyboard.type("/help footntes");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowLeft");
+  await expect(menu).toBeVisible();
+  await page.keyboard.type("o");
+  await expect(menu).toContainText("Links & footnotes");
+  await page.keyboard.press("End");
+  await expect(menu).toBeHidden();
+  await page.keyboard.press("Home");
+  for (let i = 0; i < 9; i++) await page.keyboard.press("ArrowRight");
+  await expect(menu).toContainText("Links & footnotes");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".slash-help input")).toHaveValue("footnotes");
+  await expect(page.locator(".cm-content")).toHaveText("Before  after");
+});
+
+test("a click inside a source query retains results until Escape", async ({
+  page,
+}) => {
+  const terms: string[] = [];
+  await page.route("**/search/suggestions?**", (route) => {
+    terms.push(new URL(route.request().url()).searchParams.get("q")!);
+    return route.fulfill({
+      json: {
+        items: [{ type: "Ayah", ref: "quran:2:153", label: "Patience result" }],
+      },
+    });
+  });
+  const menu = page.locator(".note-slash");
+  await page.keyboard.type("/q patience");
+  await expect(menu).toContainText("Patience result");
+  await page
+    .locator(".cm-line")
+    .first()
+    .click({ position: { x: 36, y: 8 } });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await page.keyboard.press("End");
+  await expect(menu).toBeHidden();
+  expect(terms).toEqual(["patience"]);
+});

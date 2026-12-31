@@ -12,7 +12,7 @@ import { notebookJson } from "../notebook/notebook-request";
 import { wikiContext, wikiReplacement } from "../notebook/note-wiki";
 import { pairEmphasis, continueList, indentMarkdown } from "./live-markdown-input";
 import { noteFragmentId } from "../../../../shared/notebook-links";
-import { anchorPosition, tagLinks, expandReference, referenceAt, liveMarkdown } from "./live-decorations";
+import { liveLink, anchorPosition, tagLinks, expandReference, referenceAt, liveMarkdown } from "./live-decorations";
 import { lineNumberAlignment } from "./line-number-alignment";
 import { NoteFindReplace } from "./find-replace";
 import { formatLiveMarkdown } from "./live-markdown-format";
@@ -201,16 +201,14 @@ export default function LiveMarkdownEditor(p: {
           }),
           EditorView.domEventHandlers({
             mousedown(event) {
-              if (!(event.metaKey || event.ctrlKey) || !(event.target instanceof Element) ||
-                  !event.target.closest("a.notebook-live-link")) return false;
+              if (event.button !== 0 || !liveLink(event)) return false;
               event.preventDefault();
               return true;
             },
             click(event, editor) {
-              const link = event.target instanceof Element && event.target.closest<HTMLAnchorElement>("a.notebook-live-link");
+              const link = liveLink(event);
               if (!link) return false;
               event.preventDefault();
-              if (!(event.metaKey || event.ctrlKey)) return true;
               const href = link.getAttribute("href") || "";
               if (link.dataset.notebookTag && p.openTag) p.openTag(link.dataset.notebookTag);
               else if (link.dataset.notebookWiki && p.openWiki) p.openWiki(link.dataset.notebookWiki);

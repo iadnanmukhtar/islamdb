@@ -530,7 +530,7 @@ test("hashtags filter notes independently of heading links", async ({page}) => {
   const tag = 'a[data-notebook-tag="reading"]';
   await expect(editor.locator(tag)).toHaveCount(1);
   await expect(editor.locator('a[href^="#"]')).toHaveCount(2);
-  await editor.getByText("Return", {exact:true}).click({modifiers:["ControlOrMeta"]});
+  await editor.getByText("Return", {exact:true}).click();
   await expect(editor.locator("#reading")).toBeInViewport();
   await page.getByRole("button", {name:"Save note", exact:true}).click();
   const preview = page.getByLabel("Note preview");

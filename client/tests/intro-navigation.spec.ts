@@ -112,3 +112,24 @@ test("the Introduction menu and rail stay below the Quran header", async ({page}
     })).toBe(true);
   }
 });
+
+test("standalone introductions use book heading and compact body typography", async ({page}) => {
+  await page.goto("/abudawud/introduction/1");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+  const article = page.locator("article[data-article-url]").first();
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({width, height: 850});
+    for (const scale of [1, 1.25]) {
+      await article.evaluate((el, value) => el.style.setProperty("--chapter-font-scale", String(value)), scale);
+      const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+      for (const lang of ["en", "ar"]) {
+        const title = article.locator(lang === "ar" ? ".passage-heading h2[lang=ar]" : ".passage-heading h2:first-child");
+        const column = article.locator(`section[lang=${lang}]`);
+        const font = await title.evaluate(el => getComputedStyle(el).font);
+        expect(await column.locator(".content-markdown h2").first().evaluate(el => getComputedStyle(el).font)).toBe(font);
+        const size = await column.locator("p").first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+        expect(size).toBeCloseTo(rem * (lang === "ar" ? 1.1 : .75) * scale, 2);
+      }
+    }
+  }
+});

@@ -8,6 +8,11 @@
   margin-block-start: .5rem;
   color: var(--body-icon-ink);
 }
+.chapter-heading-title .reading-action-bar {
+  margin-block-start: 0;
+  vertical-align: middle;
+}
+.chapter-heading-title > button[data-action-count]:not(.shuruh-button),
 .reading-action-bar > :is(button, a) {
   display: inline-flex;
   align-items: center;
@@ -23,6 +28,8 @@
   font: var(--ux-emphasis-weight) .8rem/1.2 var(--ux-font-ui);
   text-decoration: none;
 }
+.shuruh-button > .bi,
+:is(.chapter-heading-title, .chapter-intro-toolbar) > button[data-action-count] > .bi,
 .reading-action-bar .bi { font-size: 1.25rem; line-height: 1; }
 .reading-action-bar > :focus-visible {
   outline: 2px solid #185d96;

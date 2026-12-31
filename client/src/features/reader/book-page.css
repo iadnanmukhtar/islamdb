@@ -99,3 +99,8 @@ main.book-contents-layout.ux-book-toc { margin-block-start: 0; padding-block-sta
   /* Share the remaining width between the four tabs' eight padding edges. */
   .book-contents-layout #quran-toc-view-tabs .ux-view-option { padding-inline: clamp(.25rem, 12.5vw - 2.15rem, .65rem); }
 }
+
+.book-contents-layout tr.chapter td[lang] {
+  padding-block: .388889rem;
+  font-weight: var(--ux-emphasis-weight);
+}

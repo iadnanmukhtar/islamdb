@@ -81,6 +81,7 @@ test("flat chapters offer chapter destinations and numbered Hadith keeps its own
   await expect(page).toHaveURL(/\/nawawi40\/2$/);
   await expect(nav.locator(".chapter-headings-current")).not.toHaveText("Deeds are by Intentions");
   await page.goto("/bukhari:1");
+  await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
   const sections = page.getByRole("navigation", {name: "Hadith sections"});
   await expect(sections.locator("summary")).toHaveText("SectionsHadith");
   await sections.locator("summary").press("Enter");
@@ -145,7 +146,9 @@ test("contents rails share their title scale, link weight and text inset", async
     await expect(row).toHaveCSS("font-size", "14px");
     await expect(row).toHaveCSS("font-weight", "300");
     const titleLeft = (await title.boundingBox())!.x;
+    if (path !== "/quran") await rail.locator(".ux-filter-trigger").click();
     const filterLeft = (await rail.getByRole("search").boundingBox())!.x;
+    await page.keyboard.press("Escape");
     const textLeft = await row.evaluate(el =>
       el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingInlineStart));
     expect(Math.abs(titleLeft - textLeft)).toBeLessThan(1);
@@ -200,6 +203,41 @@ for (const book of ["bukhari", "history", "ibnhisham"]) {
         const sections = await metrics("h3, h3 span");
         expect(sections.length).toBeGreaterThan(0);
         for (const section of sections) expect(section).toEqual(chapter);
+      }
+    }
+  });
+}
+
+for (const [path, selector] of [
+  ["/bukhari:1", ".hadith-details .passage-heading > h2"],
+  ["/history/1/1", ".hadith-record > h2"],
+  ["/ibnhisham/1/1", ".hadith-record > h2"],
+  ["/sharh/bukhari-ibnhajar/bukhari:1", ".sharh-commentary .content-markdown h2"],
+] as const) {
+  test(`${path} uses bilingual book typography for reader headings`, async ({page}) => {
+    await page.goto(path);
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    if (path.startsWith("/sharh/")) {
+      // This commentary has English headings only. Exercise the Arabic renderer without altering the source.
+      await page.locator(".sharh-commentary section[lang=ar] .content-markdown").first().evaluate(el => {
+        const heading = document.createElement("h2");
+        heading.textContent = "كتاب بدء الوحي";
+        el.prepend(heading);
+      });
+    }
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({width, height: 900});
+      const rem = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+      for (const lang of ["en", "ar"]) {
+        const heading = page.locator(selector + ":lang(" + lang + ")").first();
+        const metrics = await heading.evaluate(el => {
+          const style = getComputedStyle(el);
+          return [parseFloat(style.fontSize), parseFloat(style.lineHeight), Number(style.fontWeight)];
+        });
+        const size = rem * (lang === "ar" ? 1.28 : 1);
+        expect(metrics[0]).toBeCloseTo(size, 2);
+        expect(metrics[1]).toBeCloseTo(size * (lang === "ar" ? 1.52 : 1.32), 2);
+        expect(metrics[2]).toBe(500);
       }
     }
   });

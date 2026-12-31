@@ -541,7 +541,7 @@ body:has(.library-support) .notebook-dock { --dock-right:96px; }
 
 .notebook-format-preview.notebook-markdown a[data-notebook-tag],
 .notebook-note-preview .notebook-markdown a[data-notebook-tag],
-.cm-content a.notebook-live-link[data-notebook-tag] {
+.cm-content .notebook-live-link[data-notebook-tag] {
   --note-link: light-dark(#137368, #88e1d1);
   color: var(--note-link);
   background: light-dark(#e0f2ec, #16443e);

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Keep Markdown slash commands active while editing
+
+Moving the cursor inside a slash command or its arguments keeps the popup open. Leaving hides it and returning restores it. Esc dismisses the command so subsequent prose stays out of search. Verified in Chrome and Playwright with mouse and keyboard movement, inline edits, command completion and Esc.
+
+### Align Shurūḥ icons with reading actions
+
+The Shurūḥ book icon now matches the bookmark and note icons in size and sits level with them beside headings. Book titles, introduction articles and introduction toolbars use the same icon size. Counts stay smaller and empty counts remain muted. Verified in Chrome on desktop and mobile and with five Playwright checks for sizing, alignment, disabled counts and opening commentary.
+
+### Match reader headings and book contents to chapter typography
+
+Hadith detail sections, report titles, Shurūḥ, History and Sirah now share the English and Arabic chapter heading styles. Book contents use more compact chapter rows, and introduction titles sit closer to the preceding heading, including in Quran and Tafsir. Verified in Chrome at 390px and 1280px across eight pages, checking wrapping, spacing and horizontal overflow.
+
+### Follow links while editing Markdown
+
+Click links, note titles, headings, tags and Quran or hadith references directly in the live editor. Move inside a link with the arrow keys to edit it while other links remain clickable. The editor tips and Notebook help explain the change. Verified visually in Chrome and with six Playwright checks covering navigation, table links, caret placement, tags and reference expansion. TypeScript checks passed.
+
+### Match standalone introductions to book browsing
+
+Introduction article titles and internal section headings now use the same English and Arabic typography as chapter headings. The body shares the compact sizing of inline introductions and follows reader zoom. Verified visually on the Abu Dawud introduction in Chrome at desktop and mobile widths and with Playwright checks at 100% and 125% zoom.
+
 ### Compact book headings and collapsible introductions
 
 Book pages place bilingual breadcrumbs above smaller chapter titles and enlarge the Arabic trail. Blue section and subsection headings now match chapter sizing, weight and line spacing in each language across book types. Shurūḥ uses a book icon and count. Inline introductions open by default with smaller text. Each Show or Hide button identifies the chapter, section or subsection intro it controls. Language toggles sit above the bar and remain available alongside commentary when the intro is closed. Verified in Chrome on desktop and mobile with Riyad, Bukhari, History and Ibn Hisham, nine focused Playwright tests covering heading typography, zoom, keyboard toggling and commentary, and the client TypeScript check.

@@ -14,14 +14,8 @@
   align-items: baseline;
 }
 .hadith-details .passage-heading h2 {
-  font: var(--ux-emphasis-weight) max(15px, 0.85rem)/1.4 var(--ux-font-ui);
   margin: 0;
   color: var(--reminder-link);
-}
-.hadith-details .passage-heading h2[lang="ar"] {
-  font:
-    500 1.05rem/1.5 Kitab,
-    serif;
 }
 .hadith-details #grades .passage-heading:not(:first-child) {
   font-size: 0.75rem;
@@ -181,9 +175,6 @@
   }
 }
 .hadith-source-record .discussion-disclosure { margin-top: 2.4rem; }
-.hadith-details .passage-heading h2 {
-  line-height: 1.18;
-}
 .hadith-details .hadith-grade-opinion {
   font-size: 13.5px;
 }
@@ -274,10 +265,6 @@
 }
 .hadith-parallel-reference .hadith-source-location {
   color: var(--reminder-link);
-}
-.hadith-details .passage-heading h2[lang="ar"] {
-  font-size: max(18px, 1.033rem);
-  line-height: 1.18;
 }
 @media (max-width: 767px) {
   .hadith-explanation-columns > div + div {

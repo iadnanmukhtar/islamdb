@@ -1,3 +1,4 @@
+import { citationUrl } from "../../../../shared/notebook-links";
 import { inlineTags, tagHref } from "../../../../shared/notebook-tags";
 import { readerApiPath } from "../../shared/api-path";
 import { hasInlineArabic } from "../../../../shared/markdown-inline-arabic";
@@ -47,7 +48,14 @@ type Token = Tokens.Generic;
 // Source ranges always refer to the authored document. Decorations never enter it.
 const mountedImages = new WeakMap<HTMLElement, () => void>();
 
+export function liveLink(event: Event) {
+  return event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a.notebook-live-link") : null;
+}
+
 class FormattedToken extends WidgetType {
+  ignoreEvent(event: Event) {
+    return !liveLink(event);
+  }
   destroy(element: HTMLElement) {
     mountedImages.get(element)?.();
     mountedImages.delete(element);
@@ -156,6 +164,11 @@ class FormattedToken extends WidgetType {
         el.classList.add("notebook-numbered-widget");
       }
     }
+    if (token.type !== "contents") {
+      for (const link of el.querySelectorAll("a[href]")) {
+        if (safeLink(link.getAttribute("href"))) link.classList.add("notebook-live-link");
+      }
+    }
     for (const details of el.querySelectorAll("details")) {
       details.addEventListener("toggle", () => view.requestMeasure());
       const summary = details.querySelector(":scope > summary");
@@ -170,6 +183,7 @@ class FormattedToken extends WidgetType {
       if (
         !(event instanceof MouseEvent) ||
         event.button !== 0 ||
+        liveLink(event) ||
         event.shiftKey
       )
         return;
@@ -184,7 +198,9 @@ class FormattedToken extends WidgetType {
         selection: { anchor: start + Math.min(offset, this.source.length) },
       });
     });
-    el.addEventListener("click", (event) => event.preventDefault());
+    el.addEventListener("click", (event) => {
+      if (!liveLink(event)) event.preventDefault();
+    });
     return el;
   }
 }
@@ -229,6 +245,7 @@ class ReferenceButton extends WidgetType {
 }
 
 type Piece = {
+  link?: boolean;
   reference?: string;
   anchorId?: string;
   from: number;
@@ -354,9 +371,11 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
       if (allowTags && t.type === "text") {
         for (const match of inlineTags(raw)) {
           const start = from + match.index, end = start + match[0].length;
+          const attributes = {"data-notebook-tag":match[1]};
           const mark = Decoration.mark({tagName:"a", class:"notebook-live-link",
-            attributes:{href:tagHref(match[1]), "data-notebook-tag":match[1], title:"⌘/Ctrl-click to filter notes"}}).range(start,end);
-          pieces.push({from:start, to:end, decorations:[mark], active:[mark]});
+            attributes:{...attributes, href:tagHref(match[1]), title:"Click to filter notes"}}).range(start,end);
+          const editable = Decoration.mark({class:"notebook-live-link", attributes}).range(start,end);
+          pieces.push({from:start, to:end, link:true, decorations:[mark], active:[editable]});
         }
       }
       const matches = t.type === "escape" ? [Object.assign([raw], {index:0})] :
@@ -422,7 +441,9 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
           for (const match of child.raw.matchAll(/(?<![\w/:.\\-])(?:quran:(?:\d{1,3}|[a-z][a-z0-9_-]*):\d{1,3}(?:-\d{1,3})?|(?!quran:)[a-z][a-z0-9_-]*:\d+[a-z]?)(?![\w:–-])/gi)) {
             const start = pos + match.index, end = start + match[0].length;
             const icon = Decoration.widget({widget:new ReferenceButton(match[0]),side:1}).range(end);
-            pieces.push({from:start,to:end,reference:match[0],decorations:[icon],active:[icon]});
+            const link = Decoration.mark({tagName:"a", class:"notebook-live-link",
+              attributes:{href:citationUrl(match[0]), title:"Click to follow link"}}).range(start,end);
+            pieces.push({from:start,to:end,reference:match[0],link:true,decorations:[link,icon],active:[icon]});
           }
         }
         visit(child, pos, false);
@@ -482,7 +503,7 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
       const colorStyle = t.type === "textColor" ? {attributes: {style: "color:" + t.color}} : {};
       const decorations = [
         Decoration.mark({ ...colorStyle, tagName: href ? "a" : tag, class: cls,
-          ...(href && {attributes: {href, title: (t.title ? t.title + " · " : "") + "⌘/Ctrl-click to follow link",
+          ...(href && {attributes: {href, title: (t.title ? t.title + " · " : "") + "Click to follow link",
             ...(noteLink && {"data-notebook-wiki": t.target})}}),
         }).range(start, end),
       ];
@@ -508,6 +529,7 @@ function parsePieces(doc: Text, tags: boolean, quoteDepth = 0): Piece[] {
         from,
         to,
         decorations,
+        link: !!href,
         active: [
           Decoration.mark({ ...colorStyle, tagName: tag, class: cls }).range(from, to),
           ...decorations.filter(
@@ -715,7 +737,7 @@ export const liveMarkdown = [
     }));
     const result = state.field(pieces).flatMap((piece) => {
       const active = (piece.revealOnLine ? lines : selection).some(
-        (r) => r.from <= piece.to && r.to >= piece.from,
+        (r) => piece.link ? r.from < piece.to && r.to > piece.from : r.from <= piece.to && r.to >= piece.from,
       );
       return active ? (piece.active ?? []) : piece.decorations;
     });

@@ -586,7 +586,7 @@ test("wiki links open their saved target and reference links open Notebook", asy
     const root = preview ? page.getByLabel("Note preview") : editor;
     await expect(root.getByRole("link", {name:"Reading list"})).toHaveAttribute("href","/notebook?note=Reading%20list");
     await expect(root.getByRole("link", {name:"Hadith reference"})).toHaveAttribute("href","/bukhari:1");
-    await root.getByRole("link", {name:"My sources | notes"}).click(preview ? {} : {modifiers:["ControlOrMeta"]});
+    await root.getByRole("link", {name:"My sources | notes"}).click();
     await expect(editor).toContainText("Saved target body");
   }
 
@@ -822,3 +822,28 @@ for (const path of ["/notebook", "/notebook/app"]) {
     await expect(page.getByLabel("Note preview").locator("a[data-notebook-tag]")).toHaveText(tags);
   });
 }
+
+test("only the link containing the caret stays editable", async ({page}) => {
+  await page.addInitScript(() => sessionStorage.setItem("sunnah-seen", "1"));
+  await page.goto("/notebook?title=Links");
+  const editor = page.getByLabel("Live Markdown note");
+  await editor.fill("See [Notes](/notebook) and [[bukhari:1|Hadith]] plus quran:2:255.\n\n| Study |\n|---|\n| [Reading](/reading) |\n\nEnd");
+  await editor.press("ControlOrMeta+Home");
+  for (let i = 0; i < 6; i++) await editor.press("ArrowRight");
+  const source = editor.locator("span.notebook-live-link");
+  await expect(source).toHaveText("[Notes](/notebook)");
+  await page.evaluate(() => {
+    window.open = url => {
+      document.body.dataset.opened = String(url);
+      return null;
+    };
+  });
+  await source.click();
+  const body = page.locator("body");
+  await expect(body).not.toHaveAttribute("data-opened", /./);
+  for (const path of ["/bukhari:1", "/quran:2:255", "/reading", "/notebook"]) {
+    if (path === "/notebook") await editor.press("ControlOrMeta+Home");
+    await editor.locator(`a[href="${path}"]`).click();
+    await expect(body).toHaveAttribute("data-opened", new URL(path, page.url()).href);
+  }
+});

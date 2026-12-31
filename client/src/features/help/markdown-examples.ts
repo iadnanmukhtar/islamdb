@@ -47,7 +47,7 @@ export const formatTopics: FormatTopic[] = [
       name:"Hashtags and heading links in My Notebook",
       notebookPreview:true,
       source:"## Reading list {#reading}\n\nTag this note with #reading.\n\n[Return to reading list](#reading) or [#reading](#reading)",
-      hint:"The green #reading tag filters your notes. Both blue links jump to the Reading list heading, even when the link text is #reading. Only the standalone hashtag adds a tag. In a saved note, click a link to follow it. While editing, hold ⌘ on Mac or Ctrl on Windows or Linux and click."
+      hint:"The green #reading tag filters your notes. Both blue links jump to the Reading list heading, even when the link text is #reading. Only the standalone hashtag adds a tag. Click a link to follow it. To edit it, use the arrow keys to move the cursor inside it."
     },
     {name:"Internal links in My Notebook", source:"[[Reading list]] · [[Reading list|My sources]]",hint:"Type two opening brackets followed by at least two letters of a note title. A pipe lets you supply a different link label."},
     {name:"Scripture references", source:"bukhari:1\n\nquran:17:18-20",hint:"Put a reference on its own line and press Enter to expand it. Use ![[quran:1:1]] for an embedded citation."},
