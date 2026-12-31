@@ -43,6 +43,14 @@ async function verifyGoogle(req: express.Request, res: express.Response, next: e
   }
 }
 
+router.get('/quran-flags', verifyGoogle, async (req, res) => {
+  res.json({ flags: await UserSettings.getQuranFlags(req.user!.uid) });
+});
+
+router.post('/quran-flags', verifyGoogle, async (req, res) => {
+  res.json({ flags: await UserSettings.updateQuranFlags(req.user!, req.body) });
+});
+
 router.get('/history', verifyGoogle, async (req, res) => {
   res.json(await UserSettings.getHistory(req.user!.uid));
 });

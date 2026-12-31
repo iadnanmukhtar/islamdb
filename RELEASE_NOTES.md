@@ -4,9 +4,9 @@
 
 ### Flag Quran words and ayah numbers for memorization
 
-Use the flag in a word’s translation tooltip or choose Flag ayah from the ayah menu. Each yellow highlight can be removed independently. Practice and Mudhakkir reviews keep the highlights visible while concealing the words. Reviews also show flags in the previous page’s context lines. Flags stay in the current browser, separately for each account and for guests.
+Use the flag in a word’s translation tooltip or choose Flag ayah from the ayah menu. Each yellow highlight can be removed independently. Practice and Mudhakkir reviews keep the highlights visible while concealing the words. Reviews also show flags in the previous page’s context lines. Signed-in flags sync through the profile. Open the updated Quran reader once in each browser that has older signed-in flags to import them. Guest flags stay on that device.
 
-Verified in desktop and touch browser tests covering both toggles, persistence across page loads, concealed words, dictionary access, Practice assessments and review menus. Tested regular and cross-page reviews before and after reveal. Visually checked the tooltip, ayah menu, Practice page and desktop and mobile reviews.
+Verified in desktop and touch browser tests covering both toggles, persistence across page loads, concealed words, dictionary access, Practice assessments and review menus. Tested regular and cross-page reviews before and after reveal. Visually checked the tooltip, ayah menu, Practice page and desktop and mobile reviews. Verified migration, removals and offline retries in separate desktop and phone browser contexts with a simulated profile API. Checked flag updates, account isolation and preservation of history and preferences using a temporary MySQL table.
 
 ### Correct five Ibn Uthaymin commentary placements
 

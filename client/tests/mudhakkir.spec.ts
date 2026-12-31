@@ -1,9 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 async function seedReviewFlags(page: Page, references: string[]) {
-  await page.addInitScript(refs => {
-    localStorage.setItem("quran-flags:user:memorization-fixture", JSON.stringify(refs));
-  }, references);
+  await page.route("**/api/v1/user-settings/quran-flags", r => r.fulfill({ json: { flags: references } }));
 }
 
 test.beforeEach(async ({ page }) => {

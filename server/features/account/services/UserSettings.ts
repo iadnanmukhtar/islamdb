@@ -1,3 +1,4 @@
+import { flagBatchSize, flagReferences, isFlagReference } from "../../../../shared/quran-flags.js";
 import { readerHistory, recentSearches, validPage } from "../../../../shared/reader-history.js";
 import type { RowDataPacket } from "mysql2";
 import { normalizeNotebookTheme } from "../../../../shared/notebook-theme.js";
@@ -67,6 +68,7 @@ function normalizeQuranScript(value: unknown) {
 
 function normalizeSettings(settings: unknown) {
   const source = object(settings);
+  delete source.quranFlags;
   delete source.readerHistory; // Private activity has its own endpoint and update lifecycle.
   const quran = object(source.quran);
   delete quran.dismissedHelpTours;
@@ -288,7 +290,35 @@ async function recordHistory(user: User, input: unknown) {
   if (!(validPage(page) && search === undefined || href && page === undefined))
     throw httpErrors(400, "Invalid reader history entry.");
 
-  // Lock only this account while merging concurrent visits from different devices.
+  return updateAccountField(user, "readerHistory", saved => {
+    const history = readerHistory(object(saved));
+    if (validPage(page)) history.page = page;
+    else history.searches = recentSearches([href, ...history.searches]);
+    return history;
+  });
+}
+
+async function getQuranFlags(uid: string) {
+  const rows = await runtime.query(`SELECT JSON_EXTRACT(settings_json, '$.quranFlags') AS flags
+    FROM ${TABLE} WHERE user_uid=${MySQL.escape(uid)}`);
+  return flagReferences(parseSettings(rows[0]?.flags));
+}
+
+async function updateQuranFlags(user: User, input: unknown) {
+  const { add, remove } = object(input);
+  if (!Array.isArray(add) || !Array.isArray(remove) || !add.every(isFlagReference) ||
+      !remove.every(isFlagReference) || add.length + remove.length > flagBatchSize)
+    throw httpErrors(400, "Invalid Quran flag changes.");
+  return updateAccountField(user, "quranFlags", saved => {
+    const flags = new Set(flagReferences(saved));
+    for (const ref of add) flags.add(ref);
+    for (const ref of remove) flags.delete(ref);
+    return [...flags];
+  });
+}
+
+// Lock only this account while merging concurrent changes from different devices.
+async function updateAccountField<T>(user: User, field: "readerHistory" | "quranFlags", merge: (saved: unknown) => T) {
   const connection = await runtime.dbPool.promise().getConnection();
   try {
     await connection.beginTransaction();
@@ -296,14 +326,12 @@ async function recordHistory(user: User, input: unknown) {
       VALUES (?, ?, JSON_OBJECT()) ON DUPLICATE KEY UPDATE user_uid=user_uid`, [user.uid, user.email || null]);
     const [rows] = await connection.execute<RowDataPacket[]>(
       `SELECT settings_json FROM ${TABLE} WHERE user_uid=? FOR UPDATE`, [user.uid]);
-    const history = readerHistory(parseSettings(rows[0].settings_json).readerHistory);
-    if (validPage(page)) history.page = page;
-    else history.searches = recentSearches([href, ...history.searches]);
+    const next = merge(parseSettings(rows[0].settings_json)[field]);
     await connection.execute(`UPDATE ${TABLE} SET settings_json=JSON_SET(
-      COALESCE(settings_json, JSON_OBJECT()), '$.readerHistory', CAST(? AS JSON)) WHERE user_uid=?`,
-      [JSON.stringify(history), user.uid]);
+      COALESCE(settings_json, JSON_OBJECT()), '$.${field}', CAST(? AS JSON)) WHERE user_uid=?`,
+      [JSON.stringify(next), user.uid]);
     await connection.commit();
-    return history;
+    return next;
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -326,6 +354,7 @@ async function saveSettings(loginUser: User | string, settings: unknown) {
     ON DUPLICATE KEY UPDATE
       user_email=VALUES(user_email),
       settings_json=JSON_SET(VALUES(settings_json),
+        '$.quranFlags', COALESCE(JSON_EXTRACT(settings_json, '$.quranFlags'), JSON_ARRAY()),
         '$.readerHistory', COALESCE(JSON_EXTRACT(settings_json, '$.readerHistory'), JSON_OBJECT()),
         '$.notebookFloating', COALESCE(JSON_EXTRACT(settings_json, '$.notebookFloating'), CAST('null' AS JSON)))
   `);
@@ -337,6 +366,8 @@ export default {
   getSettings,
   isAdminUser,
   normalizeSettings,
+  getQuranFlags,
+  updateQuranFlags,
   getHistory,
   recordHistory,
   saveNotebookFloating,
