@@ -720,15 +720,14 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
         "chapter-hide-ar-notes": p.language === "en" && hasLanguage("_en"),
       }}
     >
-      <Show when={showChapterHeading()} fallback={breadcrumbs()}>
+      {breadcrumbs()}
+      <Show when={showChapterHeading()}>
         <ChapterHeading
           book={book()}
           language={p.language} heading={chapter()}
           contextOnly={!showChapterIntro()}
           languageControls={() => introControls(chapter())}
-        >
-          {breadcrumbs()}
-        </ChapterHeading>
+        />
       </Show>
       <Show when={p.data.passageHref}>
         <h1 class="h4">{book().shortName_en} {sequence().items[0].num}</h1>

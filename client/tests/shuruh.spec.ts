@@ -22,7 +22,7 @@ test.beforeEach(async ({page}) => {
 });
 
 for (const width of [390, 1440]) {
-  test(`Introductions and hadith match commentary typography and zoom at ${width}px`, async ({page}) => {
+  test(`Standalone introductions and hadith scale with reader zoom at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height:850});
     const metrics = async (root: string) => {
       const columns = page.locator(root).first();
@@ -51,7 +51,7 @@ for (const width of [390, 1440]) {
       ["/quran/12/introduction", ["main .passage-columns"]],
       ["/hisn/introduction/1", ["main .passage-columns"]],
       ["/bukhari:1", [".hadith-reading-record .passage-columns"]],
-      ["/bukhari/1/1", [".passage-columns.chapter-introduction", ".chapter-stream .hadith-record .passage-columns"]],
+      ["/bukhari/1/1", [".chapter-stream .hadith-record .passage-columns"]],
     ] as const) {
       await page.goto(path);
       await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
@@ -135,9 +135,9 @@ for (const width of [390, 1440]) {
     await expect(bar.locator(".bi-bookmark").locator("..")).toHaveCSS("opacity", "1");
 
     await page.goto("/bukhari/1/1");
-    const heading = page.locator("#heading-27837 .shuruh-button");
+    const heading = page.locator('#heading-27837 button[aria-label^="Shurūḥ for"]');
     await expect(heading).toBeVisible();
-    await expect(heading).toHaveText("Shurūḥ 0");
+    await expect(heading).toHaveText("0");
     await expect(heading).toBeDisabled();
     await expect(heading).toHaveCSS("opacity", "0.55");
     await expect(page.locator('article[id="1"] button[aria-label^="Shurūḥ"]')).toHaveCSS("opacity", "1");
@@ -217,7 +217,7 @@ test("book, article and chapter use their own commentary sources", async ({page}
   await expect(dialog.locator(".hadith-explanation-columns > div")).toHaveAttribute("lang","en");
   await page.keyboard.press("Escape");
   await page.goto("/riyad/0.01");
-  await page.locator(".chapter-heading-block .shuruh-button").first().click();
+  await page.locator(".chapter-intro-toolbar button[data-action-count]").first().click();
   await expect(dialog.locator("#note-heading-sharh-1506")).toBeVisible();
   await expect(dialog.locator(".hadith-explanation-columns > div")).toHaveCount(2);
 });

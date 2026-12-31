@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Compact book headings and collapsible introductions
+
+Book pages place bilingual breadcrumbs above smaller chapter titles and enlarge the Arabic trail. Blue section and subsection headings now match chapter sizing, weight and line spacing in each language across book types. Shurūḥ uses a book icon and count. Inline introductions open by default with smaller text. Each Show or Hide button identifies the chapter, section or subsection intro it controls. Language toggles sit above the bar and remain available alongside commentary when the intro is closed. Verified in Chrome on desktop and mobile with Riyad, Bukhari, History and Ibn Hisham, nine focused Playwright tests covering heading typography, zoom, keyboard toggling and commentary, and the client TypeScript check.
+
 ### Preserve unrelated reader pages during introduction and explanation revisions
 
 Revising existing text now keeps unrelated introduction and explanation navigation cached on the server and in the editor’s browser. Body revisions also leave Quran subdivisions alone. Empty records retain the broader navigation refresh because adding text can create a destination. Verified the editor POST job settings for Arabic, English and blank records, SQLite eviction for Shuab and Riyad, inline saves, organizer saves and both TypeScript checks. The live Riyad page recovered before deployment.

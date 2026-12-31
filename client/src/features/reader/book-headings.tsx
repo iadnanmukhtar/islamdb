@@ -4,7 +4,7 @@ import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
 import { chapterNumber } from "./book-heading-number";
 export { chapterNumber } from "./book-heading-number";
-import { For, Show, Suspense } from "solid-js";
+import { createSignal, createUniqueId, For, Show, Suspense } from "solid-js";
 import type { Row } from "../../shared/data";
 import { ExplanationActions } from "../hadith/explanation-actions";
 import { ShuruhButton } from "../hadith/shuruh";
@@ -64,15 +64,31 @@ export function ChapterHeading(p: {
   const actions = () => (
     <ReadingActions item={h()} book={p.book} headingUrl={url()} bookmarkLocation={p.bookmarkLocation || (h().locationKey ? {key:h().locationKey, title:h().title_en, type:"canonical-heading"} : undefined)} headingOnly />
   );
+  const [collapsed, setCollapsed] = createSignal(false);
+  const panelId = createUniqueId();
+  const introLevel = () => chapter() ? "chapter" : Number(h().level) === 3 ? "subsection" : "section";
+  const bookIntro = () => p.languageControls && hasIntro();
+  const shuruh = () => (
+    <Show when={!p.commentary && !p.continued && !p.contextOnly}>
+      <ShuruhButton compact={!!p.languageControls} entries={h().explanations} heading reference={p.book.shortName_en + " · Heading " + number()} />
+    </Show>
+  );
   const inlineActions = () => <>
     <Show when={!hasIntro() || p.commentary}>{actions()}</Show>
-    <Show when={!p.commentary && !p.continued && !p.contextOnly}>
-      <ShuruhButton entries={h().explanations} heading reference={p.book.shortName_en + " · Heading " + number()} />
-    </Show>
+    <Show when={!bookIntro()}>{shuruh()}</Show>
   </>;
   const introduction = () => <>
-        {p.languageControls?.()}
-        <div class="chapter-introduction-panel">
+        <Show when={bookIntro()}>
+          {p.languageControls?.()}
+          <div class="chapter-intro-toolbar">
+            <button type="button" aria-expanded={!collapsed()} aria-controls={panelId} onClick={() => setCollapsed(value => !value)}>
+              <i aria-hidden="true" class={collapsed() ? "bi bi-chevron-right" : "bi bi-chevron-down"} />
+              {collapsed() ? "Show" : "Hide"} {introLevel()} intro
+            </button>
+            {shuruh()}
+          </div>
+        </Show>
+        <div class="chapter-introduction-panel" id={panelId} hidden={collapsed()}>
           <div class="passage-columns chapter-introduction" id={(p.commentary ? p.commentary + "-" : "") + "note-intro-" + h().id}>
             <Show when={h().intro_en}>
               <section lang="en">

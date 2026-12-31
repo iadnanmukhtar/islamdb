@@ -152,3 +152,55 @@ test("contents rails share their title scale, link weight and text inset", async
     expect(Math.abs(titleLeft - filterLeft)).toBeLessThan(1);
   }
 });
+
+for (const [path, level] of [["/riyad/0.01", 1], ["/bukhari/1/1", 2]] as const) {
+  test(`inline introduction at level ${level} scales and collapses separately from reader controls`, async ({page}) => {
+    await page.setViewportSize({width: level === 1 ? 1440 : 390, height: 900});
+    await page.goto(path);
+    const heading = page.locator(`[data-reading-level="${level}"]`).filter({has: page.locator(".chapter-intro-toolbar")}).first();
+    const toggle = heading.locator(".chapter-intro-toolbar button[aria-expanded]");
+    const label = level === 1 ? "chapter intro" : "section intro";
+    await expect(toggle).toHaveAccessibleName("Hide " + label);
+    await expect(heading.locator(".book-language-controls + .chapter-intro-toolbar")).toBeVisible();
+    const intro = heading.locator(".chapter-introduction");
+    const sizes = () => intro.locator("section").evaluateAll(nodes => nodes.map(node =>
+      parseFloat(getComputedStyle(node.querySelector("p") || node).fontSize) /
+      parseFloat(getComputedStyle(document.documentElement).fontSize)));
+    await expect(intro).toBeVisible();
+    for (const scale of [1, 1.2]) {
+      await page.evaluate(value => document.documentElement.style.setProperty("--chapter-font-scale", String(value)), scale);
+      const [en, ar] = await sizes();
+      expect(en).toBeCloseTo(.75 * scale);
+      expect(ar).toBeCloseTo(1.1 * scale);
+    }
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toHaveAccessibleName("Show " + label);
+    await expect(intro).toBeHidden();
+    await expect(heading.locator(".book-language-controls")).toBeVisible();
+    await expect(heading.locator("button[data-action-count]").first()).toBeVisible();
+    await toggle.press("Enter");
+    await expect(intro).toBeVisible();
+  });
+}
+
+for (const book of ["bukhari", "history", "ibnhisham"]) {
+  test(`${book} section titles match chapter typography in both languages`, async ({page}) => {
+    await page.goto(`/${book}/1/1`);
+    await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
+    for (const width of [390, 1350]) {
+      await page.setViewportSize({width, height:900});
+      for (const lang of ["en", "ar"]) {
+        const titles = page.locator(`.chapter-heading-title[lang="${lang}"]`);
+        const metrics = (selector: string) => titles.locator(selector).evaluateAll(nodes => nodes.map(node => {
+          const style = getComputedStyle(node);
+          return [style.fontSize, style.fontWeight, style.lineHeight, style.fontFamily];
+        }));
+        const [chapter] = await metrics("h2");
+        const sections = await metrics("h3, h3 span");
+        expect(sections.length).toBeGreaterThan(0);
+        for (const section of sections) expect(section).toEqual(chapter);
+      }
+    }
+  });
+}
