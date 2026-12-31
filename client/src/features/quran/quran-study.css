@@ -460,8 +460,8 @@
 .quran-word-translation:popover-open {
   position:fixed;inset:auto;margin:0;max-width:min(14rem,80vw);pointer-events:auto;
   overflow:visible;
-  display:flex;align-items:center;gap:.7rem;cursor:pointer;min-height:44px;
-  padding:.42rem 1rem .42rem .58rem;border:1px solid #ffffff29;border-radius:4px;background:#1f2933;
+  display:flex;align-items:center;min-height:44px;
+  padding:0;border:1px solid #ffffff29;border-radius:4px;background:#1f2933;
   color:white;font:var(--ux-body-weight) .82rem/1.25 var(--ux-font-ui);text-align:left;box-shadow:0 8px 22px #0003;
 }
 /* Keep the gap between the word and popup inside the hover target.
@@ -558,7 +558,6 @@
   width: min(18rem, 90vw);
   max-width: none;
   box-sizing: border-box;
-  padding: .7rem .9rem;
   line-height: 1.45;
 }
 .riwayah-tip { width: 100%; max-height: calc(100dvh - 3rem); overflow-y: auto; }
@@ -652,3 +651,30 @@
   font: .9rem/1.5 system-ui, sans-serif;
 }
 :is(.ayah-irab,.gharib-entry) .irab-edit > button { justify-self: end; }
+
+.quran-word-translation > button {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-width: 0;
+  min-height: 44px;
+  padding: .42rem .65rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.quran-word-translation > .quran-word-flag {
+  flex: none;
+  justify-content: center;
+  width: 42px;
+  border-inline-start: 1px solid #ffffff40;
+}
+.quran-word-flag:hover { color: #ffc340; }
+.ayah-marker > button[data-flagged],
+.quran-corpus-word[data-flagged],
+.quran-mushaf-sheet [data-flagged] {
+  background-color: color-mix(in srgb, #ffc107 43%, transparent) !important;
+  border-radius: .16em;
+}

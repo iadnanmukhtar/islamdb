@@ -2,9 +2,15 @@
 
 ## Unreleased
 
-### Correct two Ibn Uthaymin commentary placements
+### Flag Quran words and ayah numbers for memorization
 
-The passage on impatience in supplication now appears at Muslim 2735c (Riyad 1499b), and the passage on living as a stranger appears at Bukhari 6416 (Riyad 470). Both retain their original IDs and text. Verified the old and new reader routes, Riyad headings, fresh export and search documents. The Fadail count changed from 3,176 to 3,174 because both corrected reports fall outside the collection. Its bilingual count remains 2,902.
+Use the flag in a word’s translation tooltip or choose Flag ayah from the ayah menu. Each yellow highlight can be removed independently. Practice and Mudhakkir reviews keep the highlights visible while concealing the words. Reviews also show flags in the previous page’s context lines. Flags stay in the current browser, separately for each account and for guests.
+
+Verified in desktop and touch browser tests covering both toggles, persistence across page loads, concealed words, dictionary access, Practice assessments and review menus. Tested regular and cross-page reviews before and after reveal. Visually checked the tooltip, ayah menu, Practice page and desktop and mobile reviews.
+
+### Correct five Ibn Uthaymin commentary placements
+
+The reader, search results and exports now place the passages on supplication at Muslim 2735c (Riyad 1499b), living as a stranger at Bukhari 6416 (470), Hakim’s refusal of gifts at Bukhari 1472 (523a), asking to accumulate wealth at Muslim 1041 (531), and the reward and spoils associated with horses at Muslim 1873a (1329b). Verified the old and new reader routes, Riyad headings, fresh exports, search documents and unchanged commentary IDs and text. All five corrected reports fall outside Fadail, so its total changed from 3,176 to 3,171 while its bilingual count remains 2,902.
 
 ### Keep Community articles at full reading width and author details within reach
 

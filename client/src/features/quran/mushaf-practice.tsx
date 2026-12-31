@@ -1,3 +1,4 @@
+import { AyahFlagAction } from "./quran-flags";
 import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
 import { Portal } from "solid-js/web";
 import { createMushafText, wordRef as ref } from "./mushaf-text";
@@ -72,6 +73,7 @@ export function MushafPage(p: {
   const { edition, field, reading, narratorName } = useReaderScript();
   const [selected, setSelected] = createSignal<Row>();
   const tip = createWordTranslation();
+  const flagged = tip.flagged;
   createEffect(() => {
     audio.scope();
     audio.currentRef();
@@ -449,7 +451,7 @@ export function MushafPage(p: {
   function previewWord(w: Row, button: HTMLElement, delay?: number) {
     const meaning = w.source_meaning_en || w.meaning_en;
     const rule = ruleFor(w);
-    if (meaning || rule) tip.preview(button, meaning || "", delay, rule);
+    tip.preview(button, meaning || "", delay, rule);
   }
   function tap(w: Row, button: HTMLElement) {
     p.onSelect?.(w);
@@ -719,6 +721,7 @@ export function MushafPage(p: {
               >
                 {(w) => {
                   const marker = !!Number(w.is_ayah_marker);
+                  const flagRef = marker ? ref(w) : ref(w) + ":" + w.word;
                   const label = () =>
                     marker
                       ? ending(w)
@@ -738,6 +741,7 @@ export function MushafPage(p: {
                                   "quran-mushaf-hover": hover() === ref(w),
                                 }}
                                 class="quran-mushaf-word"
+                                data-flagged={flagged(flagRef) || undefined}
                                 onClick={() => pick(w)}
                               >
                                 {label()}
@@ -788,6 +792,8 @@ export function MushafPage(p: {
                               onBlur={tip.leave}
                               data-dictionary-word={w.dictionary_word || w.text || w.source_text}
                               data-dictionary-ref={ref(w)}
+                              data-flag-ref={flagRef}
+                              data-flagged={flagged(flagRef) || undefined}
                               data-dictionary-path={w.dictionary_url}
                               class="quran-mushaf-word quran-practice-word"
                               aria-label={"Select word in Quran " + ref(w)}
@@ -804,7 +810,15 @@ export function MushafPage(p: {
                       >
                         <Show
                           when={!p.continuity}
-                          fallback={<span data-riwayah-layer={variant(w)?.layer} data-quran-copy={marker ? undefined : copyText(w)}>{printedWord(w, label())}</span>}
+                          fallback={
+                            <span
+                              data-flagged={flagged(flagRef) || undefined}
+                              data-riwayah-layer={variant(w)?.layer}
+                              data-quran-copy={marker ? undefined : copyText(w)}
+                            >
+                              {printedWord(w, label())}
+                            </span>
+                          }
                         >
                           <Show
                             when={!marker}
@@ -818,6 +832,7 @@ export function MushafPage(p: {
                                   classList={{
                                     "quran-mushaf-tone": passageTone(w),
                                   }}
+                                  data-flagged={flagged(flagRef) || undefined}
                                   aria-label={"Toggle ayah " + ref(w)}
                                   onClick={() => {
                                     const items = words().filter((a) =>
@@ -902,9 +917,15 @@ export function MushafPage(p: {
                               class="quran-practice-word"
                               data-dictionary-word={w.dictionary_word || w.text || w.source_text}
                               data-dictionary-ref={ref(w)}
+                              data-flag-ref={flagRef}
+                              data-flagged={flagged(flagRef) || undefined}
                               data-dictionary-path={w.dictionary_url}
                               data-riwayah-layer={visible(w) ? variant(w)?.layer : undefined}
                               data-quran-copy={visible(w) ? copyText(w) : undefined}
+                              onPointerEnter={e => {
+                                if (visible(w) && e.pointerType !== "touch") previewWord(w, e.currentTarget);
+                              }}
+                              onPointerLeave={tip.leave}
                               data-memorization-state={assessment?.record(ref(w))?.lifecycle_state}
                               classList={{
                                 concealed: !marker && !visible(w),
@@ -1039,6 +1060,7 @@ export function MushafPage(p: {
           >
             <Icon name="arrow-repeat" /> Mudhakkir
           </button>
+          <AyahFlagAction reference={markerRef()} close={closeMarkerMenu} />
           <Show when={markerState()}>
             <For each={stateChoices()}>
               {(choice) => (

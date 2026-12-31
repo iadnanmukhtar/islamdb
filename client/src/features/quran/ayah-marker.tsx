@@ -1,3 +1,4 @@
+import { useFlags, AyahFlagAction } from "./quran-flags";
 import { SignInButton } from "../account/sign-in-button";
 import {
   createSignal,
@@ -41,6 +42,7 @@ export function AyahMarker(p: {
 }) {
   const id = "ayah-actions-" + createUniqueId();
   const audio = useQuranAudio();
+  const flagged = useFlags();
   const [open, setOpen] = createSignal(false);
   const [tafsir,setTafsir]=createSignal(defaultTafsir);
   const [resolvedId,setResolvedId]=createSignal<number>();
@@ -91,6 +93,7 @@ export function AyahMarker(p: {
     return (
       <button
         type="button"
+        data-flagged={!caret && flagged(p.reference) || undefined}
         class={caret ? "ayah-marker-caret" : "quran-study-ending"}
         aria-haspopup="menu"
         aria-controls={id}
@@ -195,6 +198,7 @@ export function AyahMarker(p: {
         >
           <Icon name="sticky" /> Note
         </button>
+        <AyahFlagAction reference={p.reference} close={close} />
       </div>
       <Show when={noteError()}><span role="alert">{noteError()}</span></Show>
       <Show when={note()}>

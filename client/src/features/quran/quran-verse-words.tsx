@@ -1,3 +1,4 @@
+import { useFlags, FlagIcon, toggleFlag } from "./quran-flags";
 import type { ReadingRule } from "../../../../shared/riwayah-words";
 import { Portal } from "solid-js/web";
 import {
@@ -118,7 +119,7 @@ export function RuleLines(p: { rule: ReadingRule }) {
 }
 
 export function VerseTokens(p: { reference: string; tokens: { text: JSX.Element; word?: Row; rule?: ReadingRule; selectRule?: () => void; highlight?: boolean }[] }) {
-  const { preview, hide, leave, open, Tooltip } = createWordTranslation();
+  const { flagged, preview, hide, leave, open, Tooltip } = createWordTranslation();
   return (
     <>
       <For each={p.tokens}>
@@ -131,6 +132,8 @@ export function VerseTokens(p: { reference: string; tokens: { text: JSX.Element;
           >
             <span
               class="quran-corpus-word"
+              data-flag-ref={token.word?.word && p.reference + ":" + token.word.word}
+              data-flagged={token.word?.word && flagged(p.reference + ":" + token.word.word) || undefined}
               data-dictionary-ref={p.reference}
               data-dictionary-path={token.word?.dictionary_url}
               data-dictionary-word={
@@ -175,6 +178,7 @@ export function VerseTokens(p: { reference: string; tokens: { text: JSX.Element;
 
 export function createWordTranslation() {
   const id = createUniqueId();
+  const flagged = useFlags();
   const [tip, setTip] = createSignal<{
     target: HTMLElement;
     meaning: string;
@@ -227,6 +231,8 @@ export function createWordTranslation() {
       </Show>
       <Show when={tip()} keyed>
         {(active) => {
+          const reference = active.target.dataset.flagRef;
+          const label = () => flagged(reference) ? "Unflag word" : "Flag word";
           const close = (event: Event) => {
             if (event.target instanceof Element && event.target.closest(".quran-word-translation")) return;
             hide();
@@ -243,16 +249,10 @@ export function createWordTranslation() {
             <Portal
               mount={active.target.closest("dialog[open]") ?? document.body}
             >
-              <button
+              <div
                 id={id}
-                type="button"
                 title={active.rule ? undefined : "View word details"}
-                aria-label={`Look up word: ${active.meaning || active.target.textContent}`}
-                aria-haspopup="dialog"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  open(active.target);
-                }}
+                onClick={e => e.stopPropagation()}
                 onPointerEnter={() => clearTimeout(timer)}
                 onPointerLeave={leave}
                 onFocusIn={() => clearTimeout(timer)}
@@ -285,19 +285,30 @@ export function createWordTranslation() {
                   })
                 }
               >
-                <Show when={active.rule} fallback={<><span>{active.meaning}</span><Icon name="info-circle" /></>}>
-                  {rule => <span class="riwayah-tip">
-                    <span>{active.meaning || active.target.textContent}<Icon name="info-circle" /></span>
-                    <strong>{rule().name}</strong>
-                    <RuleLines rule={rule()} />
-                  </span>}
+                <button type="button" aria-haspopup="dialog"
+                  aria-label={`Look up word: ${active.meaning || active.target.textContent}`}
+                  onClick={() => open(active.target)}>
+                  <Show when={active.rule} fallback={<><span>{active.meaning || "Word details"}</span><Icon name="info-circle" /></>}>
+                    {rule => <span class="riwayah-tip">
+                      <span>{active.meaning || active.target.textContent}<Icon name="info-circle" /></span>
+                      <strong>{rule().name}</strong>
+                      <RuleLines rule={rule()} />
+                    </span>}
+                  </Show>
+                </button>
+                <Show when={reference}>
+                  {ref => <button type="button" class="quran-word-flag" tabIndex={-1}
+                    aria-label={label()} title={label()} aria-pressed={flagged(ref())}
+                    onClick={() => toggleFlag(ref())}>
+                    <FlagIcon active={flagged(ref())} />
+                  </button>}
                 </Show>
-              </button>
+              </div>
             </Portal>
           );
         }}
       </Show>
     </>
   );
-  return { preview, hide, leave, open, Tooltip, target: () => tip()?.target };
+  return { flagged, preview, hide, leave, open, Tooltip, target: () => tip()?.target };
 }

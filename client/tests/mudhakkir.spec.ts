@@ -1,4 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function seedReviewFlags(page: Page, references: string[]) {
+  await page.addInitScript(refs => {
+    localStorage.setItem("quran-flags:user:memorization-fixture", JSON.stringify(refs));
+  }, references);
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -76,6 +82,10 @@ for (const width of [390, 1280])
         "Good",
         "Easy",
       ]);
+      await menu.getByRole("menuitem", { name: "Flag ayah", exact: true }).click();
+      await expect(sheet.locator('[aria-label="Toggle ayah 2:49"]')).toHaveAttribute("data-flagged", "true");
+      await trigger.click();
+      await expect(menu.getByRole("menuitem", { name: "Unflag ayah" })).toBeVisible();
       const anchor = await trigger.boundingBox(),
         bounds = await menu.boundingBox();
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -168,13 +178,21 @@ test("Cross-page review restores the entire passage, skips, undoes and pauses", 
     else if (path.endsWith("/stats")) response = { stats: {} };
     await r.fulfill({ json: response });
   });
+  await seedReviewFlags(page, ["58:6:1", "58:7", "58:7:1"]);
   await page.goto("/quran/page/542?review=58:6");
   const next = page.locator('[data-mushaf-page="543"]');
   await expect(
     next.locator('[data-ayah="58:7"].concealed').first(),
   ).toBeVisible();
+  for (const item of [
+    page.locator('[data-flag-ref="58:6:1"]'),
+    next.locator('[data-flag-ref="58:7:1"]'),
+    next.locator('[aria-label="Toggle ayah 58:7"]'),
+  ]) await expect(item).toHaveAttribute("data-flagged", "true");
+  await expect(next.locator('[data-flag-ref="58:7:1"]')).toHaveCSS("color", "rgba(0, 0, 0, 0)");
   await page.getByRole("button", { name: "Reveal", exact: true }).click();
   await expect(next.locator('[data-ayah="58:7"].concealed')).toHaveCount(0);
+  await expect(next.locator('[data-flag-ref="58:7:1"]')).toHaveAttribute("data-flagged", "true");
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await expect(page).toHaveURL(/page\/543\?review=58:8/);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -471,6 +489,7 @@ test("Regular Review announces launch and centers the Mushaf and its context", a
       response = { session_id: "regular", attempt_token: "current" };
     await route.fulfill({ json: response });
   });
+  await seedReviewFlags(page, ["2:37:10", "2:37", "2:40:1", "2:40"]);
   await page.goto("/quran/review");
   await page.getByRole("button", { name: "Start Review", exact: true }).click();
   await page
@@ -484,6 +503,8 @@ test("Regular Review announces launch and centers the Mushaf and its context", a
   await expect(page).toHaveURL(/page\/7\?review=2:40/);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator(".quran-practice-continuity [data-flagged]")).toHaveCount(2);
+    await expect(page.locator('[data-mushaf-page="7"] [data-flagged]')).toHaveCount(2);
     for (const element of [
       page.locator(".quran-practice-continuity .quran-mushaf-sheet"),
       page.locator('[data-mushaf-page="7"]'),
@@ -534,7 +555,7 @@ test("Mid-review ayah menu opens a passage and saves the selected ayah state", a
   const menu = page.getByRole("menu", {
     name: "Memorization actions for Quran 2:38",
   });
-  await expect(menu.getByRole("menuitem")).toHaveText(["Play", "Mudhakkir"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Play", "Mudhakkir", "Flag ayah"]);
   await expect(menu.getByRole("menuitemradio")).toHaveText([
     "Easy",
     "Pause learning",
