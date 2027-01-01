@@ -1,7 +1,7 @@
 import { BookHeadingRail } from "./book-heading-rail";
 import { For, Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
-import { formatHeadingNumber } from "./book-heading-number";
+import { formatHeadingNumber, headingNumber } from "./book-heading-number";
 const label = (h: Row) => h.level === 1 ? "Chapter" : h.level >= 3 ? "Subsection" : "Section";
 
 export function SourceHeadingRail(p: {book: Row;label?:string;bookHref?:string; bookLinks?: JSX.Element; chapter?: Row;heading: Row;items: Row[];activeId: number;href:(h:Row)=>string;previous?: Row;next?: Row;flat?: boolean;inPage?:boolean}) {
@@ -38,7 +38,7 @@ export function SourceHeadingRail(p: {book: Row;label?:string;bookHref?:string; 
                 lang={!h.title_en && h.title ? "ar" : undefined}
                 href={p.href(h)}
                 onClick={(e) => {
-                  if (!p.inPage || h.level !== 3) return;
+                  if (!p.inPage || h.level < 3) return;
                   const target = document.getElementById("heading-" + h.id);
                   if (target) {
                     e.preventDefault();
@@ -46,7 +46,7 @@ export function SourceHeadingRail(p: {book: Row;label?:string;bookHref?:string; 
                   }
                 }}
               >
-                {h.locationKey ? (h.level === 4 ? "↳ " : h.code + " ") : h.level !== 3 ? formatHeadingNumber(h.level === 1 ? h.h1 : h.h2) + " " : ""}
+                {h.locationKey ? (h.level === 4 ? "↳ " : h.code + " ") : h.level === 4 ? headingNumber(h) + " " : h.level !== 3 ? formatHeadingNumber(h.level === 1 ? h.h1 : h.h2) + " " : ""}
                 {h.title_en || h.title || label(h)}
               </a>
             )}

@@ -84,13 +84,13 @@ export async function loadHadithDetail(alias: string, num: string) {
   const match = await findReport(owner, num);
   // Some virtual entries preserve their own Arabic text without a linked source report.
   if (!match && owner.virtual) {
-    const [entry] = await rows(`SELECT id virtualId,num displayNumber,num,textActual body,note,note_en,h1,h2,h3
+    const [entry] = await rows(`SELECT id virtualId,num displayNumber,num,textActual body,note,note_en,tocId,h1,h2,h3
       FROM hadiths_virtual WHERE bookId=? AND num=? AND hadithId IS NULL AND NULLIF(textActual,'') IS NOT NULL
       ORDER BY ordinal,id LIMIT 1`, [owner.id,num]);
     if (entry) {
-      const context = await rows(`SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=?
+      const context = await rows(`SELECT level,h1,h2,h3,h4,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level<4 OR id=?)
         AND (level=1 OR (h2=? AND (level=2 OR h3=?))) ORDER BY level,ordinal`,
-        [owner.id,entry.h1,entry.h2,entry.h3]);
+        [owner.id,entry.h1,entry.tocId,entry.h2,entry.h3]);
       await attachCanonicalPaths([entry]);
       renderHadith(entry);
       return {book: owner, item:entry, grades:[], opinions:[], legacyGrades:[], narrators:[], sharh:[],

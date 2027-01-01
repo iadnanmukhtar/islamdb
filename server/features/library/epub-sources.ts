@@ -47,18 +47,19 @@ async function chapterHeadings(conn: PoolConnection, book: ExportBook, headingBo
   const ids = sharh ? headingBooks : [usesQuran(book) ? 0 : book.id];
   const headings = new Map<string, string>();
   if (ids.length) {
-    const levels = usesQuran(book) ? "level=1" : "level IN (1,2,3) AND " + readingHeading;
+    const levels = usesQuran(book) ? "level=1" : "level IN (1,2,3,4) AND " + readingHeading;
     const [rows] = await conn.query<RowDataPacket[]>(
-      `SELECT bookId,level,h1,h2,h3,title_en,title FROM toc t
+      `SELECT bookId,level,h1,h2,h3,h4,title_en,title FROM toc t
        WHERE bookId IN (?) AND ${levels} ORDER BY ordinal,id`, [ids]);
     for (const h of rows) {
       let key = epubChapterKey(h.h1, sharh ? h.bookId : undefined);
       if (h.level >= 2) key += "/" + Number(h.h2);
-      if (h.level === 3) key += "/" + Number(h.h3);
+      if (h.level >= 3) key += "/" + Number(h.h3);
+      if (h.level === 4) key += "/" + Number(h.h4);
       const title = h.title_en || h.title || "";
       // Some collections use the same generic label for consecutive sections.
       const generic = h.level > 1 && (!title || title === "Section" || title === "Subsection");
-      headings.set(key, generic ? (title || "Section") + " " + Number(h.level === 2 ? h.h2 : h.h3) : title);
+      headings.set(key, generic ? (title || "Section") + " " + Number(h["h" + h.level]) : title);
     }
   }
   return headings;

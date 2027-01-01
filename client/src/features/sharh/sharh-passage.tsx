@@ -15,7 +15,7 @@ import { PassageField } from "../reader/passage-text";
 import { SharhLanguageColumns } from "./sharh-language-columns";
 import { ExplanationActions } from "../hadith/explanation-actions";
 
-import { headingNumber, chapterNumber } from "../reader/book-heading-number";
+import { headingNumber, nativeHeadingHref } from "../reader/book-heading-number";
 import { ChapterHeading, BookBreadcrumbs } from "../reader/book-headings";
 import { BookHeadingMenu } from "../reader/book-heading-menu";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
@@ -88,17 +88,17 @@ export function SharhPassage(p: {data: Row; url: string}) {
     const rows: Row[] = (rail()?.items || []).filter((h: Row) => h.hasReaderTarget !== false);
     const missing = current().context.filter((h: Row) => h.level > 1 && !rows.some(row => Number(row.id) === Number(h.id)));
     if (!missing.length) return rows;
-    return [...rows,...missing.map((h:Row) => ({...h,path:"/"+h.sourceAlias+"/"+chapterNumber(h).join("/")}))]
-      .sort((a,b) => Number(a.h2)-Number(b.h2) || Number(a.h3)-Number(b.h3));
+    return [...rows,...missing.map((h:Row) => ({...h,path:nativeHeadingHref(h.sourceAlias, h)}))]
+      .sort((a,b) => Number(a.h2)-Number(b.h2) || Number(a.h3)-Number(b.h3) || Number(a.h4)-Number(b.h4));
   };
   const flat = () => !!rail() && !sectionRows().length;
   const items = (): Row[] => flat() ? chapters()?.items || [] : sectionRows();
   const selected = () => current().context.at(-1);
   const sourceBook = () => ({alias:chapter()?.sourceAlias, shortName_en:chapter()?.sourceName});
   const railHref = (h: Row) => {
-    if (h.level !== 3) return h.path || h.href;
+    if (h.level < 3) return h.path || h.href;
     const offset = Math.floor((h.itemOffset || 0)/50)*50;
-    return h.path.split("/").slice(0,4).join("/") + (offset ? "?o="+offset : "") + "#heading-"+h.id;
+    return nativeHeadingHref(sourceBook().alias, {...h, level: 2}) + (offset ? "?o="+offset : "") + "#heading-"+h.id;
   };
   const chapterIndex = () => (chapters()?.items || []).findIndex((h:Row) => Number(h.h1)===Number(chapter()?.h1));
   publishBookPagination(() => ({chapterReader:true, previous:current().navigation.prev, next:current().navigation.next,

@@ -1,7 +1,7 @@
 import { crumbSeparator, leafFirst } from "../reader/breadcrumbs";
 import { For, Show } from "solid-js";
 import type { Row } from "../../shared/data";
-import { chapterNumber, numberedHeading } from "../reader/book-heading-number";
+import { nativeHeadingHref, numberedHeading } from "../reader/book-heading-number";
 import "./canonical-location.css";
 
 export const topicHref = (alias: string, id: string) => "/" + encodeURIComponent(alias) + "/canonical/" + encodeURIComponent(id);
@@ -25,7 +25,7 @@ export function SourceLocation(p: LocationProps & { headings: Row[]; class?: str
     <Show when={p.headings.length}>§{" "}</Show>
     <For each={p.headings}>{(h, index) => {
       const title = () => sourceHeadingTitle(h, p.arabic);
-      return <>{index() > 0 && crumbSeparator}<a href={h.href || "/" + p.book.alias + "/" + chapterNumber(h).join("/")} title={title()}>
+      return <>{index() > 0 && crumbSeparator}<a href={h.href || nativeHeadingHref(p.book.alias, h)} title={title()}>
         {p.shorten && title().length > 30 ? title().slice(0, 29).replace(/\s+\S*$/, "") + "..." : title()}
       </a></>;
     }}</For>

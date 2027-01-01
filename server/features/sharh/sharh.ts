@@ -69,7 +69,7 @@ async function loadSharhPassage(alias: string, heading: boolean, params: string[
   const [context, available, navigation] = await Promise.all([
     rows(`SELECT ${headingFields}, b.alias sourceAlias,b.shortName_en sourceName
       FROM toc h JOIN toc t ON t.bookId=h.bookId AND t.h1=h.h1
-        AND (t.level=1 OR (t.level=2 AND h.level>=2 AND t.h2=h.h2) OR t.id=h.id)
+        AND (t.level=1 OR (t.level=2 AND h.level>=2 AND t.h2=h.h2) OR (t.level=3 AND h.level=4 AND t.h2=h.h2 AND t.h3=h.h3) OR t.id=h.id)
       JOIN books b ON b.id=t.bookId WHERE h.id=? ORDER BY t.level`, [entry.tocId]),
     works.availableBooks({owner: parent, kind}),
     works.readerNavigation({book: owner, owner: parent, entry, kind}),

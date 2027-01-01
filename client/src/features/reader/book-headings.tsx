@@ -3,7 +3,7 @@ import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
-import { chapterNumber, headingDigits, numberedHeading } from "./book-heading-number";
+import { chapterNumber, headingDigits, numberedHeading, nativeHeadingHref } from "./book-heading-number";
 export { chapterNumber, headingDigits } from "./book-heading-number";
 import { createSignal, createUniqueId, Show, Suspense } from "solid-js";
 import type { Row } from "../../shared/data";
@@ -52,7 +52,7 @@ export function ChapterHeading(p: {
 }) {
   const h = () => p.heading;
   const numbers = () => chapterNumber(h());
-  const url = () => p.headingHref || (h().locationKey && h().href) || "/" + p.book.alias + "/" + numbers().join("/");
+  const url = () => p.headingHref || (h().locationKey && h().href) || nativeHeadingHref(p.book.alias, h());
   const chapter = () => Number(h().level) === 1;
   const number = () => numbers().join(".");
   const arabicNumber = () => headingDigits(numbers().join("۔"));
@@ -65,7 +65,7 @@ export function ChapterHeading(p: {
   );
   const [collapsed, setCollapsed] = createSignal(false);
   const panelId = createUniqueId();
-  const introLevel = () => chapter() ? "chapter" : Number(h().level) === 3 ? "subsection" : "section";
+  const introLevel = () => chapter() ? "chapter" : h().level === 4 ? "topic" : h().level === 3 ? "subsection" : "section";
   const bookIntro = () => p.languageControls && hasIntro();
   const shuruh = () => (
     <Show when={!p.commentary && !p.continued && !p.contextOnly}>

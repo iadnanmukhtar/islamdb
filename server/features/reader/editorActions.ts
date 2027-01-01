@@ -339,7 +339,7 @@ async function describe(kind: string, id: string) {
       const headings = state.headings.map((h: Record<string, any>) => ({
         ...h,
         label:
-          [h.h1, h.h2, h.h3].slice(0, h.level).map(Number).join(".") +
+          [h.h1, h.h2, h.h3, h.h4].slice(0, h.level).map(Number).join(".") +
           " · " +
           (h.title_en || h.title || ""),
       }));
@@ -353,6 +353,7 @@ async function describe(kind: string, id: string) {
         [1, "chapter"],
         [2, "section"],
         [3, "subsection"],
+        [4, "topic"],
       ] as const) {
         const parent = options(
           headings.filter((h: Record<string, any>) => h.level === level - 1),

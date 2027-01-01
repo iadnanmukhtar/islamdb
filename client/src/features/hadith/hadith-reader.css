@@ -132,3 +132,6 @@ a.hadith-detail-link {
 
 /* Scroll tracking and browser history must settle on the selected page immediately. */
 html:has(.chapter-stream, .book-introduction) { scroll-behavior: auto; }
+
+.hadith-contents-table .book-outline-number .toc-expand-btn { font-size: 15px; }
+.hadith-contents-table .book-outline-number .toc-expand-spacer { display: inline-block; }

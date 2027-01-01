@@ -41,6 +41,7 @@ type TocState = {
   filter: string;
   expanded: OutlineKey[];
   collapsed: OutlineKey[];
+  sections?: string[];
   canonicalBranches?: Record<string, boolean>;
   details: boolean;
   outlineLanguage?: ColumnLanguage;
@@ -81,6 +82,7 @@ function BookContents(p: { data: Row }) {
   const chapters = (): Row[] => roots()?.items || [];
   const [filter, setFilter] = createSignal(""),
     [expanded, setExpanded] = createSignal<OutlineKey[]>([]);
+  const [sections, setSections] = createSignal<string[]>([]);
   const [collapsed, setCollapsed] = createSignal<OutlineKey[]>([]),
     [details, setDetails] = createSignal(false);
   const [canonicalBranches, setCanonicalBranches] = createSignal<Record<string, boolean>>({});
@@ -146,6 +148,7 @@ function BookContents(p: { data: Row }) {
       filter: filter(),
       expanded: expanded(),
       collapsed: collapsed(),
+      sections: sections(),
       canonicalBranches: canonicalBranches(),
       details: details(),
       outlineLanguage: outlineLanguage(),
@@ -164,6 +167,7 @@ function BookContents(p: { data: Row }) {
         setFilter(previous.filter);
         setExpanded(previous.expanded);
         setCollapsed(previous.collapsed);
+        setSections(previous.sections || []);
         setCanonicalBranches(previous.canonicalBranches || {});
         setDetails(previous.details);
         setOutlineLanguage(previous.outlineLanguage);
@@ -214,7 +218,7 @@ function BookContents(p: { data: Row }) {
     const id = row.id;
     return <Show when={editorEnabled("book", book.id)}>
       <ActionMenu label="Heading actions">
-      <Show when={row.level < 3}><ContentEditor kind="book" id={book.id} preset={{parentId:String(id)}} action={"structure.add" + (Number(row.level)+1)} actionLabel={row.level === 1 ? "Add section under this chapter" : "Add subsection under this section"} icon="plus"/></Show>
+      <Show when={row.level < 4}><ContentEditor kind="book" id={book.id} preset={{parentId:String(id)}} action={"structure.add" + (Number(row.level)+1)} actionLabel={row.level === 1 ? "Add section under this chapter" : row.level === 2 ? "Add subsection under this section" : "Add topic under this subsection"} icon="plus"/></Show>
       <ContentEditor kind="book" id={book.id} underHeading={String(id)} action="structure.assign" actionLabel="Move items under this heading" icon="list-ul"/>
       <Show when={!Number(book.virtual)}>
         <For each={["up","down"]}>{direction => <RecordAction kind="book" id={book.id} op="structure.moveHeading" preset={{headingId:String(id),direction}} label={"Move heading " + direction} icon={"chevron-" + direction}/>}</For>
@@ -231,12 +235,48 @@ function BookContents(p: { data: Row }) {
       readOutline,
       { initialValue: {} as Row },
     );
+    const rows = (): Row[] => open() && !term() ? sub.latest?.items || [] : [];
+    const keyFor = (r: Row, level = Number(r.level)) =>
+      [id, r.h2, r.h3, r.h4].slice(0, level).join(":");
+    const branches = createMemo(() => {
+      const parents = new Set(rows().map(r => keyFor(r)));
+      const keys = new Set<string>();
+      for (const r of rows()) {
+        const parent = keyFor(r, r.level - 1);
+        if (r.level > 2 && parents.has(parent)) keys.add(parent);
+      }
+      return keys;
+    });
+    const visible = createMemo(() => {
+      if (term()) return matching().get(id);
+      const expanded = new Set(sections());
+      return rows().filter(r => {
+        // Standalone headings remain visible when an intermediate parent is missing.
+        for (let level = 2; level < r.level; level++) {
+          const key = keyFor(r, level);
+          if (branches().has(key) && !expanded.has(key)) return false;
+        }
+        return true;
+      });
+    });
     function row(r: Row, root: boolean) {
+      const key = keyFor(r);
+      const branch = () => !root && branches().has(key);
+      const expandedRow = () => root ? open() : branch() && sections().includes(key);
+      function toggleRow() {
+        if (!root) {
+          setSections(list => list.includes(key) ? list.filter(k => k !== key) : [...list, key]);
+          return;
+        }
+        if (!term() && open()) setSections(list => list.filter(k => !k.startsWith(id + ":")));
+        toggle(id);
+      }
       const href = root && !r.start ? undefined : r.href;
       return (
-        <BookOutlineRow heading={r} chapterId={root ? id : undefined} open={open()}
-          disclosureLabel={root && c.firstSection != null ? "chapter " + id : undefined}
-          toggle={() => toggle(id)}>
+        <BookOutlineRow heading={r} chapterId={root ? id : undefined} open={expandedRow()}
+          disclosureLabel={root && c.firstSection != null ? "chapter " + id : branch() ? "section " + code(r).slice(1) : undefined}
+          reserveDisclosure={!root && branches().size > 0}
+          toggle={toggleRow}>
           <BookOutlineTitles english={r.title_en || (!r.title ? (root ? "Chapter" : "Passage") : "")} arabic={r.title}
             id={r.id} href={href} count={book.type === "hadith" ? r.count : undefined} only={outlineLanguage()} tools={() => headingTools(r)} />
         </BookOutlineRow>
@@ -263,7 +303,7 @@ function BookContents(p: { data: Row }) {
           </tr>
         </Show>
         <Show when={open()}>
-          <For each={term() ? matching().get(id) : sub.latest?.items}>
+          <For each={visible()}>
             {(r) => row(r, false)}
           </For>
         </Show>

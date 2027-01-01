@@ -10,7 +10,7 @@ import { PageMetadata, latestRevision, PageUpdated } from "../../shared/page-met
 import { CountPill } from "../../shared/count-pill";
 import { BookPage } from "../reader/book-page";
 import { searchBookContext } from "../search/search-book-context";
-import { formatHeadingNumber } from "../reader/book-heading-number";
+import { formatHeadingNumber, nativeHeadingHref } from "../reader/book-heading-number";
 import { BookHeadingMenu, ReaderSectionsMenu } from "../reader/book-heading-menu";
 import { SourceHeadingRail } from "../reader/source-heading-rail";
 import { BookHeadingRail } from "../reader/book-heading-rail";
@@ -229,7 +229,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     return items;
   };
   function railUrl(h: Row) {
-    if (h.locationKey || h.level !== 3) return h.path;
+    if (h.locationKey || h.level < 3) return h.path;
     const size = active().pageSize || 50;
     const offset = Math.floor((h.itemOffset || 0) / size) * size;
     const params = new URLSearchParams(active().passageHref ? "" : p.url.split("?")[1]);
@@ -237,7 +237,7 @@ function ChapterStream(p: { initial: Row; url: string; focusNumber?: string; sec
     if (offset) params.set("o", String(offset));
     else params.delete("o");
     return (
-      h.path.split("/").slice(0, 4).join("/") +
+      nativeHeadingHref(active().book.alias, {...h, level: 2}) +
       (params.size ? "?" + params : "") +
       "#heading-" +
       h.id
@@ -657,12 +657,14 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
   const breadcrumbs = () => <BookBreadcrumbs book={book()} href={p.data.contentsHref || "/" + book().alias} canonical={!!p.data.contentsHref && book().alias !== "index"}
     headings={p.data.trail || (section() ? [chapter(), heading()] : [chapter()])}
     headingHref={h => p.data.contextHref && h.id === heading().id ? p.data.contextHref
-      : h.locationKey ? h.href : "/" + book().alias + "/" + chapterNumber(h).join("/")} />;
+      : h.locationKey ? h.href : nativeHeadingHref(book().alias, h)} />;
   function reportHeadings(r: Row) {
     if (p.data.trail) return r.originalSections;
     const children = (p.data.subheadings || []).filter((h: Row) =>
       h.level === 2 ? !section() && Number(h.h2) === Number(r.readingH2)
-        : h.level === 3 && Number(h.id) === Number(r.readingHeadingId));
+        : h.level === 3 && r.readingH3 != null
+          ? Number(h.h2) === Number(r.readingH2) && Number(h.h3) === Number(r.readingH3)
+          : Number(h.id) === Number(r.readingHeadingId));
     return section() ? [chapter(), heading(), ...children] : [chapter(), ...children];
   }
   const sequence = createMemo(() => {
@@ -672,7 +674,7 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
       tail: Row[] = [];
     for (const sub of children) {
       if (
-        sub.level === 3 &&
+        sub.level >= 3 &&
         !Number(sub.count) &&
         !sub.explanations?.length &&
         !items.some((r) => Number(r.readingHeadingId) === Number(sub.id))
@@ -757,7 +759,7 @@ function ChapterPage(p: { url: string; data: Row; showChapter: boolean; focusNum
                   language={p.language} heading={sub}
                   languageControls={() => introControls(sub)}
                   hideTitle={
-                    sub.level === 3 &&
+                    sub.level >= 3 &&
                     book().type === "sirah" &&
                     !!(r.title || r.title_en) &&
                     r.readingHeadingId === sub.id

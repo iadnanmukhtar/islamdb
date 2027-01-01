@@ -4,7 +4,7 @@ import { publicDescription } from "../quran/translationAccess.js";
 import { attachHadithExplanations, attachHeadingExplanations } from "../sharh/readerExplanations.js";
 import { renderHadith, renderPassageFields } from "./renderedPassages.js";
 import { HttpError, list, required, rows, type Page } from "../../db.js";
-import { chapterRedirectId, decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
+import { hadithOutline, chapterRedirectId, decorateHadiths, headingPath, neighboringHeading } from "../hadith/hadithNavigation.js";
 import { historySequence, adjacentHistoryChapter } from "../hadith/historySequence.js";
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { authoredIntroduction, readingHeading } from "../search/sources.js";
@@ -61,7 +61,10 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     const headings = await canonicalReaderHeadings(owner);
     return {canonicalHref: required(headings.find(h => h.code === code)).href};
   }
-  if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
+  const nativeBook = !role && ["hadith", "sirah"].includes(owner.type) && owner.alias !== "index";
+  const original = nativeBook && parts[0] === "original" && parts.length === 5;
+  if (original) parts = parts.slice(1);
+  if ((!original && parts.length > 3) || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
     throw new HttpError(404, "Unknown heading");
   if (role === "trans" || role === "tafsir") {
     // The chapter/section numbers are Quran Study headings. A commentary
@@ -137,6 +140,14 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
         )[0],
       )
     : null;
+  // Subsections and topics share their section's paginated reading stream.
+  if (nativeBook && heading && heading.level >= 3) {
+    const outline = await hadithOutline(alias, parts[0]);
+    const target = required(outline.items.find(h => h.id === heading.id));
+    const offset = Math.floor((target.itemOffset || 0) / page.size) * page.size;
+    const section = headingPath(alias, {...heading, level: 2});
+    return {canonicalHref: section + "?o=" + offset + "#heading-" + heading.id};
+  }
   // A source link from a commentary can identify an authored article by its
   // section number. Such an article need not have a parent reading chapter.
   if (heading && Number(heading.bookArticle) === 1) {
@@ -191,7 +202,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     : where.replace(" AND t.quran_subdivision IS NULL", "") +
       (chapterOpening ? " AND t.tocId=? AND t.ordinal BETWEEN ? AND ?" : "");
   const items = await list(
-    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2${owner.virtual ? `,${sourceBookFields},t.num displayNumber,t.id virtualId,t.ref_num virtualReference,t.note,t.note_en` : "," + editorialFields} FROM ${table} t
+    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2,t.h3 readingH3${owner.virtual ? `,${sourceBookFields},t.num displayNumber,t.id virtualId,t.ref_num virtualReference,t.note,t.note_en` : "," + editorialFields} FROM ${table} t
     JOIN hadiths h ON h.id=t.${owner.virtual ? "hadithId" : "id"} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : editorialJoin} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
     subsection ? [owner.id, parts[0], parts[1], subsection.start, subsection.end]
       : chapterOpening ? [...args, heading.id, current.firstOrdinal, current.lastOrdinal] : args,
@@ -239,7 +250,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     let subheadings: Awaited<ReturnType<typeof rows>> = [];
     if (parts.length === 2) {
       subheadings = await rows(
-        `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND t.h1=? AND t.h2=? AND t.level=3 ORDER BY t.ordinal,t.id`,
+        `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND t.h1=? AND t.h2=? AND t.level IN (3,4) ORDER BY t.ordinal,t.id`,
         args,
       );
     } else if (parts.length === 1 && !canonical && !chapterOpening) {
@@ -252,7 +263,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       ];
       if (pageSections.length)
         subheadings = await rows(
-          `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND t.h1=? AND t.level IN (2,3)
+          `SELECT ${headingFields} FROM toc t WHERE t.bookId=? AND t.h1=? AND t.level IN (2,3,4)
          AND t.h2 IN (${pageSections.map(() => "?").join(",")}) ORDER BY t.ordinal,t.id`,
           [...args, ...pageSections],
         );

@@ -30,7 +30,7 @@ canonicalTest("numeric canonical routes resolve only the selected collection's p
       return [ids.map(topic => ({topic, count:1}))];
     }
     if (sql.includes("FROM toc t WHERE")) {
-      assert.doesNotMatch(sql, /t\.h4/);
+      assert.doesNotMatch(sql, /t\.h4=\?/);
       native.push(args);
       return [[]];
     }

@@ -7,6 +7,11 @@ export function canonicalCode(numbers: string[]) {
   return numbers.map(Number).join(".");
 }
 
+// Bare four-number addresses already identify canonical topics.
+export function nativeHeadingPath(alias: string, coordinates: string[]) {
+  return "/" + alias + (coordinates.length === 4 ? "/original/" : "/") + coordinates.join("/");
+}
+
 // Bare one-to-three-part addresses belong to native books, except in the Index.
 export function canonicalHeadingPath(path: string) {
   const [prefix, alias, ...parts] = path.split("/");

@@ -1,3 +1,4 @@
+import { nativeHeadingPath } from "../../../../shared/hadith-toc/paths";
 import type { Row } from "../../shared/data";
 
 export function formatHeadingNumber(value: unknown) {
@@ -8,6 +9,8 @@ export function formatHeadingNumber(value: unknown) {
 export function chapterNumber(h: Row) {
   return [h.h1, h.h2, h.h3, h.h4].slice(0, h.level).map(formatHeadingNumber);
 }
+
+export const nativeHeadingHref = (alias: string, h: Row) => nativeHeadingPath(alias, chapterNumber(h));
 
 export const headingNumber = (h: Row) => chapterNumber(h).join(".");
 

@@ -14,7 +14,7 @@ export async function canonicalHeadings(alias: string) {
   const owner = await book(alias);
   if (!canonicalModel().sources.includes(owner.alias)) throw new HttpError(404, "No canonical heading map for this book");
   return rows(
-    `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.title,t.title_en,m.topic_id topic,${editionNote} editionNote
+    `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.h4,t.title,t.title_en,m.topic_id topic,${editionNote} editionNote
        FROM toc t JOIN books b ON b.id=t.bookId LEFT JOIN hadith_canonical_assignments m ON m.toc_id=t.id WHERE t.bookId=? ORDER BY t.ordinal,t.id`,
     [owner.id],
   );

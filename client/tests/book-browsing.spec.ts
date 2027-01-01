@@ -777,3 +777,22 @@ test("parallel and direct Mishkat references keep the same native subsection", a
     }
   }
 });
+
+test("Suyuti opens one contents level at a time", async ({ page }) => {
+  await page.goto("/suyuti");
+  const chapter = page.locator('#toc [data-chapter="2"] .toc-expand-btn');
+  const section = page.locator("#toc tr").filter({ hasText: /S2\.1\s*Abu Bakr/ }).locator(".toc-expand-btn");
+  const child = page.locator("#toc .book-outline-number").filter({ hasText: /^S2\.1\.2$/ });
+  await chapter.click();
+  await expect(section).toBeVisible();
+  await expect(child).toHaveCount(0);
+  await section.click();
+  await expect(child).toBeVisible();
+  await chapter.click();
+  await chapter.click();
+  await expect(section).toHaveAttribute("aria-expanded", "false");
+  await expect(child).toHaveCount(0);
+  await page.getByRole("button", { name: "Search chapters" }).click();
+  await page.getByRole("searchbox", { name: "Search chapters" }).fill("S2.1.2");
+  await expect(child).toBeVisible();
+});

@@ -10,6 +10,7 @@ main.ux-book-toc { margin-block-start: var(--ux-page-start); }
 .ux-book-toc .ux-toc-table { --toc-section-indent: 1.5rem; --toc-subsection-indent: 3rem; }
 .ux-book-toc :is(#toc, #toc-surahs, #toc-intros) .toc-section-row td.toc-outline-cell { padding-inline-start: var(--toc-section-indent); }
 .ux-book-toc :is(#toc, #toc-surahs) .toc-subsection-row td.toc-outline-cell { padding-inline-start: var(--toc-subsection-indent); }
+.ux-book-toc #toc tr[data-level="4"] td.toc-outline-cell { padding-inline-start: calc(var(--toc-subsection-indent) + var(--toc-section-indent)); }
 @media (max-width: 991.98px) {
   .ux-book-toc .ux-book-heading:has(> .toc-arabic-title) { display: block; }
 

@@ -2,7 +2,7 @@ import crypto from "crypto";
 import createError from "http-errors";
 import { editTransaction, type EditQueries } from "../../../editTransaction.js";
 import type { RowDataPacket } from "mysql2";
-type Position = { h1: number | null; h2: number | null; h3: number | null };
+type Position = { h1: number | null; h2: number | null; h3: number | null; h4?: number | null };
 type Heading = Position & { id: number; ordinal: number; level: number; title: string; title_en: string };
 type Entry = Position & { id: number; ordinal: number; tocId: number; num: string; num0: number; numInChapter: number; hadithId?: number; ref_num?: string };
 type Command = { action: string; id?: unknown; revision?: string; level?: number; parentId?: number; headingId?: number; title?: string; title_en?: string; direction?: string };
@@ -11,20 +11,30 @@ function id(value: unknown) {
   if (!/^[1-9]\d*$/.test(String(value)) || !Number.isSafeInteger(Number(value))) throw createError(400, 'Invalid ID');
   return Number(value);
 }
+const coordinates = ["h1", "h2", "h3", "h4"] as const;
+function samePrefix(a: Position, b: Position, depth: number) {
+  for (let i = 0; i < depth; i++) {
+    const field = coordinates[i];
+    if (a[field] == null || b[field] == null || Number(a[field]) !== Number(b[field])) return false;
+  }
+  return true;
+}
 function contains(parent: Heading, child: Position) {
-  return Number(parent.h1) === Number(child.h1) && (parent.level < 2 || Number(parent.h2) === Number(child.h2)) && (parent.level < 3 || Number(parent.h3) === Number(child.h3));
+  return samePrefix(parent, child, parent.level);
 }
 function siblings(a: Heading, b: Heading) {
-  return a.level === b.level && (a.level === 1 || Number(a.h1) === Number(b.h1)) && (a.level < 3 || Number(a.h2) === Number(b.h2));
+  return a.level === b.level && samePrefix(a, b, a.level - 1);
 }
 function revision(state: {headings: Heading[]; items: Entry[]}) { return crypto.createHash('sha256').update(JSON.stringify([state.headings,state.items])).digest('hex'); }
 async function read(query: EditQueries["rows"], bookId: unknown, lock = false) {
   const [book] = await query('SELECT id,alias,type,books.virtual FROM books WHERE id=?' + (lock ? ' FOR UPDATE' : ''), [id(bookId)]);
   if (!book) throw createError(404, 'Book not found');
   if (book.alias === 'quran' || !['hadith','sirah'].includes(book.type)) throw createError(400, 'Use the Quran or commentary heading editor for this book');
-  const headings = await query<RowDataPacket & Heading>('SELECT id,ordinal,level,h1,h2,h3,title,title_en,lastmod,count,start,end,start0,end0 FROM toc WHERE bookId=? ORDER BY ordinal,id' + (lock ? ' FOR UPDATE' : ''), [book.id]);
+  const headings = await query<RowDataPacket & Heading>('SELECT id,ordinal,level,h1,h2,h3,h4,title,title_en,lastmod,count,start,end,start0,end0 FROM toc WHERE bookId=? ORDER BY ordinal,id' + (lock ? ' FOR UPDATE' : ''), [book.id]);
   const table = Number(book.virtual) === 1 ? 'hadiths_virtual' : 'hadiths';
   const items = await query<RowDataPacket & Entry>(`SELECT ${fields}${table === 'hadiths_virtual' ? ',hadithId,ref_num' : ''} FROM ${table} WHERE bookId=? ORDER BY ordinal,id${lock ? ' FOR UPDATE' : ''}`, [book.id]);
+  const topics = new Map(headings.filter(h => h.level === 4).map(h => [h.id,h.h4]));
+  for (const item of items) item.h4 = topics.get(item.tocId) ?? null;
   const state = { book, headings, items };
   return {...state, revision:revision(state)};
 }
@@ -38,13 +48,13 @@ function plan(state: Awaited<ReturnType<typeof read>>, command: Command) {
   let deleted: Heading | null = null, added: Heading | null = null;
   if (command.action === 'add') {
     const level = Number(command.level);
-    if (![1,2,3].includes(level)) throw createError(400, 'Choose H1, H2 or H3');
+    if (![1,2,3,4].includes(level)) throw createError(400, 'Choose H1, H2, H3 or H4');
     const parent = level > 1 ? find(headings, command.parentId) : null;
     if (parent && parent.level !== level - 1) throw createError(400, 'Choose a parent one level above the new heading');
     const title = String(command.title || '').trim(), title_en = String(command.title_en || '').trim();
     if ((!title && !title_en) || title.length > 4000 || title_en.length > 4000) throw createError(400, 'Enter an Arabic or English heading title (up to 4000 characters)');
-    added = { id: -1, ordinal: 0, level, h1: parent ? parent.h1 : null, h2: level === 3 ? parent!.h2 : null, h3: null, title, title_en };
-    const field = ('h' + level) as keyof Position;
+    added = { id: -1, ordinal: 0, level, h1: parent ? parent.h1 : null, h2: level >= 3 ? parent!.h2 : null, h3: level === 4 ? parent!.h3 : null, h4: null, title, title_en };
+    const field = coordinates[level - 1];
     added[field] = Math.floor(Math.max(0,...headings.filter(h => siblings(h,added!)).map(h => Number(h[field])))) + 1;
     let position = headings.length;
     if (parent) position = Math.max(...headings.map((h,i) => contains(parent,h) ? i : -1)) + 1;
@@ -56,7 +66,7 @@ function plan(state: Awaited<ReturnType<typeof read>>, command: Command) {
     headings.splice(headings.indexOf(deleted),1);
   } else if (command.action === 'assign') {
     const item = find(items,command.id), heading = find(headings,command.headingId);
-    Object.assign(item,{tocId:heading.id,h1:heading.h1,h2:heading.h2,h3:heading.h3});
+    Object.assign(item,{tocId:heading.id,h1:heading.h1,h2:heading.h2,h3:heading.h3,h4:heading.h4});
     if (!virtual) {
       items.splice(items.indexOf(item),1);
       let position = items.reduce((last,row,i) => contains(heading,row) ? i + 1 : last, -1);
@@ -125,7 +135,7 @@ async function mutate(bookId: unknown, command: Command, userId: string) {
     }
     if (change.added) {
       const h=change.added;
-      const result=await write('INSERT INTO toc (bookId,ordinal,level,h1,h2,h3,title,title_en,lastmod_user,lastfixed) VALUES (?,?,?,?,?,?,?,?,?,NOW())',[state.book.id,h.ordinal,h.level,h.h1,h.h2,h.h3,h.title,h.title_en,userId]);
+      const result=await write('INSERT INTO toc (bookId,ordinal,level,h1,h2,h3,h4,title,title_en,lastmod_user,lastfixed) VALUES (?,?,?,?,?,?,?,?,?,?,NOW())',[state.book.id,h.ordinal,h.level,h.h1,h.h2,h.h3,h.h4,h.title,h.title_en,userId]);
       h.id=result.insertId;
     }
     const oldItems=new Map(state.items.map(i=>[i.id,i]));

@@ -1,3 +1,4 @@
+import { nativeHeadingPath } from "../../../shared/hadith-toc/paths.js";
 import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import utils from "../reader/services/Utils.js";
 import hdithMetadata from "./services/HdithMetadata.js";
@@ -5,10 +6,10 @@ import { gradeDocumentId, indexedGradeFields } from "./gradeIndex.js";
 import { rows, required } from "../../db.js";
 import { readingHeading, sharhJoin } from "../search/sources.js";
 export function headingPath(alias: string, row: Record<string, any>) {
-  const parts = [row.h1, row.h2, row.h3]
+  const parts = [row.h1, row.h2, row.h3, row.h4]
     .slice(0, row.level)
     .map((v) => utils.formatHadithHeadingNumber(v));
-  return "/" + alias + "/" + parts.join("/");
+  return nativeHeadingPath(alias, parts);
 }
 
 // For a chapter (toc r) without its own opening, the first section must
@@ -33,10 +34,10 @@ export async function attachOriginalSections(items: Record<string, any>[], owner
   for (const item of items) item.originalSections = [];
   if (!byId.size) return;
   const headings = await rows(
-    `SELECT e.id entryId,t.level,t.h1,t.h2,t.h3,t.title,t.title_en
+    `SELECT e.id entryId,t.level,t.h1,t.h2,t.h3,t.h4,t.title,t.title_en
        FROM ${table} e LEFT JOIN toc leaf ON leaf.id=e.tocId AND leaf.bookId=e.bookId
        JOIN toc t ON t.bookId=e.bookId AND t.h1=COALESCE(leaf.h1,e.h1)
-        AND (leaf.id IS NULL OR t.level<leaf.level OR t.id=leaf.id)
+        AND (t.id=leaf.id OR t.level<COALESCE(leaf.level,4))
         AND (t.level=1 OR (t.h2=COALESCE(leaf.h2,e.h2) AND
              (t.level=2 OR t.h3=COALESCE(leaf.h3,e.h3))))
       WHERE e.id IN (${[...byId.keys()].map(() => "?").join(",")})
@@ -60,13 +61,13 @@ export async function hadithOutline(alias: string, chapter?: string) {
     ? "EXISTS(SELECT 1 FROM hadiths h WHERE h.tocId=t.id AND h.num=t.start)"
     : "0";
   const headings = await rows(
-    `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.title,t.title_en,t.start,t.end,t.count,
+    `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.h4,t.title,t.title_en,t.start,t.end,t.count,
     ${chapterOpening} chapterOpening,
     ${chapters ? `(SELECT s.h2 FROM toc s WHERE s.bookId=t.bookId AND s.level=2 AND s.h1=t.h1 AND ${readingHeading.replaceAll("t.", "s.")} ORDER BY s.ordinal,s.id LIMIT 1)` : "NULL"} firstSection
-    FROM toc t WHERE t.bookId=? AND ${readingHeading} AND ${chapters ? "t.level=1 AND (t.h1<>0 OR t.count>0)" : childrenOnly ? "t.level IN (2,3)" : "t.h1=? AND t.level IN (2,3)"} ORDER BY t.h1,t.h2,t.h3,t.ordinal,t.id`,
+    FROM toc t WHERE t.bookId=? AND ${readingHeading} AND ${chapters ? "t.level=1 AND (t.h1<>0 OR t.count>0)" : childrenOnly ? "t.level IN (2,3,4)" : "t.h1=? AND t.level IN (2,3,4)"} ORDER BY t.h1,t.h2,t.h3,t.h4,t.ordinal,t.id`,
     chapters || childrenOnly ? [book.id] : [book.id, chapter!],
   );
-  if (!chapters && !childrenOnly && headings.some((h) => h.level === 3)) {
+  if (!chapters && !childrenOnly && headings.some((h) => h.level >= 3)) {
     const table = book.virtual ? "hadiths_virtual" : "hadiths";
     const positions = await rows(
       `SELECT h2,num,tocId,ROW_NUMBER() OVER (PARTITION BY h2 ORDER BY ${book.virtual ? "num0" : "numInChapter"},ordinal,id)-1 itemOffset
@@ -83,7 +84,7 @@ export async function hadithOutline(alias: string, chapter?: string) {
       firstOwned.set(row.tocId, Math.min(firstOwned.get(row.tocId) ?? offset, offset));
       lastInSection.set(row.h2, Math.max(lastInSection.get(row.h2) ?? 0, offset));
     }
-    const empty = headings.filter(h => h.level === 3 && !Number(h.count) && !firstOwned.has(h.id));
+    const empty = headings.filter(h => h.level >= 3 && !Number(h.count) && !firstOwned.has(h.id));
     const explanations = book.type === "hadith" && empty.length ? await rows(
       `SELECT DISTINCT s.toc_id FROM hdith_toc_sharh s ${sharhJoin}
        WHERE s.toc_id IN (${empty.map(() => "?").join(",")})
@@ -92,7 +93,7 @@ export async function hadithOutline(alias: string, chapter?: string) {
     ) : [];
     const explained = new Set(explanations.map(row => row.toc_id));
     for (const h of headings) {
-      if (h.level !== 3) continue;
+      if (h.level < 3) continue;
       const owned = firstOwned.get(h.id);
       const start = offsets.get(h.h2 + ":" + h.start);
       h.itemOffset = owned === undefined ? start : Math.min(owned, start ?? owned);
@@ -104,11 +105,11 @@ export async function hadithOutline(alias: string, chapter?: string) {
     }
   }
   return {
-    items: headings.map((h) => ({
+    items: headings.map((h): Record<string, any> => ({
       ...h,
       path: headingPath(alias, h),
       href:
-        book.type === "sirah" && h.level === 3 && h.start
+        book.type === "sirah" && h.level >= 3 && h.start
           ? "/" + alias + ":" + h.start
           : headingPath(
               alias,

@@ -1,13 +1,13 @@
 import runtime from "../../../runtime.js";
 
 function title(heading: Record<string, unknown> = {}, book: Record<string, unknown> = {}) {
-  const level = Number(heading.level || (heading.h3 ? 3 : heading.h2 ? 2 : 1));
+  const level = Number(heading.level || (heading.h4 ? 4 : heading.h3 ? 3 : heading.h2 ? 2 : 1));
   const name = book.shortName_en || book.name_en || book.shortName || book.name
     || heading.book_shortName_en || heading.book_name_en || heading.book_shortName || heading.book_alias || book.alias;
   const headingTitle = heading.title_en || heading.title || heading[`h${level}_title_en`] || heading[`h${level}_title`];
-  const numbers = [heading.h1, ...(level >= 2 ? [heading.h2] : []), ...(level >= 3 ? [heading.h3] : [])];
+  const numbers = [heading.h1, heading.h2, heading.h3, heading.h4].slice(0, level);
   const number = numbers.filter(value => value !== null && value !== undefined && value !== '').join('.');
-  const context = number ? `${level === 1 ? 'Chapter' : level === 3 ? 'Subsection' : 'Section'} ${number}` : heading.path;
+  const context = number ? `${level === 1 ? 'Chapter' : level === 4 ? 'Topic' : level === 3 ? 'Subsection' : 'Section'} ${number}` : heading.path;
   return ['Introduction', name, [context, headingTitle].filter(Boolean).join(' — ')].filter(Boolean).join(' — ').slice(0, 500);
 }
 

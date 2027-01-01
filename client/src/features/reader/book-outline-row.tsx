@@ -70,15 +70,16 @@ export function BookOutlineRow(p: {
   code?: string;
   compact?: boolean;
   disclosureLabel?: string;
+  reserveDisclosure?: boolean;
   open?: boolean;
   toggle?: () => void;
   children: JSX.Element;
 }) {
   return <tr id={p.id} data-chapter={p.chapterId} data-level={p.heading.level}
-    classList={{chapter: p.heading.level === 1, "toc-section-row": p.heading.level !== 1, "toc-subsection-row": Number(p.heading.level) === 3}}>
+    classList={{chapter: p.heading.level === 1, "toc-section-row": p.heading.level !== 1, "toc-subsection-row": Number(p.heading.level) >= 3}}>
     <Show when={!p.compact}><td class="hadith-start-number">{p.heading.start}</td></Show>
     <td class="book-outline-number toc-outline-cell">
-      <Show when={p.disclosureLabel}>
+      <Show when={p.disclosureLabel} fallback={p.reserveDisclosure && <i class="toc-expand-spacer" aria-hidden="true" />}>
         <button type="button" class="toc-expand-btn" aria-expanded={p.open}
           aria-label={(p.open ? "Hide" : "Show") + " sections for " + p.disclosureLabel}
           onClick={p.toggle}><Icon name={p.open ? "chevron-down" : "chevron-right"} /></button>

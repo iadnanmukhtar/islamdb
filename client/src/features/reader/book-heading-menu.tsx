@@ -44,7 +44,7 @@ export function ReaderSectionsMenu(p: {
 }
 
 export function BookHeadingMenu(p: {navRef?: (element: HTMLElement) => void; current: string; activeId: number; items: Row[]; href:(h:Row)=>string; reference?: (heading: Row) => string; tools?:JSX.Element; loading?:boolean; canOpen?: (heading: Row) => boolean}) {
-  const canOpen = (h: Row) => p.canOpen ? p.canOpen(h) : !!h.start || h.level === 3;
+  const canOpen = (h: Row) => p.canOpen ? p.canOpen(h) : !!h.start || h.level >= 3;
   return (
       <ReaderSectionsMenu
         navRef={p.navRef}

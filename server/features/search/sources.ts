@@ -34,7 +34,7 @@ export const articleNumber = `CASE WHEN t.bookId=0 THEN
 export const tafsirSlug = "REGEXP_REPLACE(b.alias,'^((en|ar)-)?(tafsir-)?','')";
 export const bookPrefix = `CASE b.type WHEN 'tafsir' THEN CONCAT('/quran/tafsir/',${tafsirSlug})
   WHEN 'trans' THEN CONCAT('/quran/',b.alias) WHEN 'sharh' THEN CONCAT('/sharh/',b.alias) ELSE CONCAT('/',b.alias) END`;
-const headingPath = [1, 2, 3]
+const headingPath = [1, 2, 3, 4]
   .map(
     (i) =>
       `IF(t.level>=${i},CONCAT('/',TRIM(TRAILING '.' FROM TRIM(TRAILING '0' FROM CAST(t.h${i} AS CHAR)))), '')`,
@@ -117,7 +117,7 @@ export const indexSources: Record<string, Source> = {
     // Sharh books have their own public catalog even when hidden from the main shelf.
     where: `((b.hidden=0 AND (m.topic_id IS NOT NULL OR COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'' OR ${editionNoteText} IS NOT NULL))
       OR (b.type='sharh' AND ${authoredIntroduction}))`,
-    fields: `IF(COALESCE(t.intro,'')='' AND COALESCE(t.intro_en,'')='', 'toc', 'intro') corpus,b.alias book,b.ordinal bookOrdinal,CONCAT(${bookPrefix},IF(${authoredIntroduction},CONCAT('/introduction/',${articleNumber}),CONCAT(${headingPath}))) url,
+    fields: `IF(COALESCE(t.intro,'')='' AND COALESCE(t.intro_en,'')='', 'toc', 'intro') corpus,b.alias book,b.ordinal bookOrdinal,CONCAT(${bookPrefix},IF(${authoredIntroduction},CONCAT('/introduction/',${articleNumber}),CONCAT(IF(t.level=4,'/original',''),${headingPath}))) url,
       m.topic_id canonicalTopic,m.topic_id category,ct.title canonicalTitle,ct.title_en canonicalTitleEn,
       CONCAT_WS(' ',t.title,t.title_en) title,CONCAT_WS('\n',t.intro,t.intro_en,${editionNoteText}) original`,
   },

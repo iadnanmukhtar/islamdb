@@ -181,8 +181,8 @@ async function coveredBooks(book: Book) {
 // the physical hadith. Resolve each placement before grouping by heading.
 async function sourceContents(book: Book, source: Book) {
 	const [headings, passages] = await Promise.all([
-		runtime.query(`SELECT id, level, h1, h2, h3, start, title, title_en FROM toc
-			WHERE bookId=${mysql.escape(source.id)} ORDER BY h1, h2, h3, level, id`),
+		runtime.query(`SELECT id, level, h1, h2, h3, h4, start, title, title_en FROM toc
+			WHERE bookId=${mysql.escape(source.id)} ORDER BY h1, h2, h3, h4, level, id`),
 		runtime.query(`SELECT COALESCE(hv.tocId,h.tocId) AS toc_id, 'hadith' AS kind,
 			CONCAT(b.alias, ':', h.num) AS reference, COALESCE(hv.num0,h.num0) AS position, hs.id
 			FROM (${contentsEntries(book, 'hadith')}) hs JOIN hadiths h ON h.id=hs.hadith_id JOIN books b ON b.id=h.bookId
@@ -212,7 +212,7 @@ async function sourceContents(book: Book, source: Book) {
 		}
 	}
 	for (const heading of headings) {
-		if (!heading.href || heading.level !== 3) continue;
+		if (!heading.href || heading.level < 3) continue;
 		const section = sections.get(`${heading.h1}.${heading.h2}`);
 		if (section) section.href ||= heading.href;
 	}

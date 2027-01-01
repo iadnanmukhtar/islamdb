@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Four levels in original book contents
+
+- Original hadith and history contents support numbered fourth-level topics in physical and virtual books. Readers can expand each level, follow a topic to its page within the section, and see the hierarchy in breadcrumbs, search links and EPUB navigation. Editors can add topics under subsections. Existing four-number canonical links retain their meaning. Suyuti’s prepared migration groups Abu Bakr, Umar, Uthman and Ali under Rightly Guided Caliphs and retains both topics under Abu Bakr. Verified all 7,780 report references and assignments on a local copy, tested virtual links, checked the desktop and mobile TOC in Chrome, and passed both TypeScript checks and 319 tests with seven skipped.
+
+  Rollout requires the nullable column in `server/sql/native-heading-depth.sql` (already present on production), then `node scripts/extend-native-toc-view.mjs` and the updated readers before `node scripts/nest-suyuti-caliphs.mjs`. Refresh Suyuti’s reader caches and heading search entries after migration.
+
+### Chapter expansion
+
+- Hadith and history contents now open one level at a time. Sections with subsections use the same chevron as chapters. Closing a chapter resets its sections. Verified visually in Chrome on Suyuti C2 and with Playwright checks for nested expansion and filtered navigation in History and Bukhari.
+
+### Suyuti’s Jam al-Jawami
+
+- Abbreviated “ibn” to “b.” and “bint” to “bt.” in 543 English contents headings. Compared all 841 headings with their originals, verified Arabic titles were unchanged, and checked both abbreviations live and all three affected search entries.
+- Sayings and Actions now appear as chapters with the existing headings nested beneath them. The introduction and addendum remain separate. Heading URLs changed, while report references stayed the same. Verified all 45,909 report assignments and chapter positions, checked both live openings (1a and 1-1b), and confirmed search coverage and the three updated introduction links.
+
+### Hadith footnote and page markers
+
+- Removed 15,910 bracketed numeric markers from Arabic and English hadith chains and bodies, plus nine Arabic page numbers in Suyuti. Preserved bracketed wording, Surah Sad citations and report numbers. Verified all 8,885 changed production records against the planned text, checked Arabic search fields and queued reader and search refreshes.
+
 ### Preserve cached reader pages during bulk text updates
 
 - Both hadith translation commands and the surah introduction importer now mark text-only batches. The index worker refreshes dependent reader pages and search results without clearing the entire reader cache before and after each batch. Structural and unmarked jobs keep their existing behavior. Verified with 30 cache tests, TypeScript checks and a simulated 1,001-record import with virtual references.

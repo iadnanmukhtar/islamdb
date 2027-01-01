@@ -74,7 +74,7 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
     // passage URL belong to the original report. Keep repeated placements.
     const fields = "s.id,s.ordinal,s.title,s.title_en,s.page_num,s.text,s.text_en";
     sql = `SELECT e.id,e.kind,e.parentId,e.sourceBookId,hb.alias sourceAlias,e.parentOrdinal,e.num,
-        v.id virtualId,v.bookId virtualBookId,v.num virtualNumber,t.h1,t.h2,t.h3,
+        v.id virtualId,v.bookId virtualBookId,v.num virtualNumber,t.h1,t.h2,t.h3,t.h4,
         e.ordinal,e.title,e.title_en,e.page_num,e.text,e.text_en
       FROM (
         SELECT ${fields},'heading' kind,p.id parentId,p.bookId sourceBookId,p.ordinal parentOrdinal,
@@ -88,7 +88,7 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
       LEFT JOIN hadiths_virtual v ON v.id=vl.virtual_id AND v.hadithId=e.parentId
       JOIN books src ON src.id=COALESCE(v.bookId,e.sourceBookId)
       LEFT JOIN toc t ON t.id=COALESCE(v.tocId,e.tocId)
-      ORDER BY src.ordinal,src.id,t.h1,COALESCE(t.h2,0),COALESCE(t.h3,0),e.kind DESC,
+      ORDER BY src.ordinal,src.id,t.h1,COALESCE(t.h2,0),COALESCE(t.h3,0),COALESCE(t.h4,0),e.kind DESC,
         COALESCE(v.num0,e.numberOrder),e.ordinal,e.id`;
     args = [book.id, book.id];
   } else if (book.alias === "index") {
@@ -108,11 +108,11 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
     }
     return;
   } else if (book.virtual) {
-    sql = `SELECT v.id,v.num,v.ordinal,v.h1,v.h2,v.h3,h.id sourceId,h.bookId sourceBookId,h.num sourceNumber,
-      v.note,v.note_en,${texts} FROM hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId
+    sql = `SELECT v.id,v.num,v.ordinal,v.h1,v.h2,v.h3,leaf.h4,h.id sourceId,h.bookId sourceBookId,h.num sourceNumber,
+      v.note,v.note_en,${texts} FROM hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId LEFT JOIN toc leaf ON leaf.id=v.tocId
       WHERE v.bookId=? ORDER BY v.ordinal,v.id`;
   } else {
-    sql = `SELECT h.id,h.num,h.ordinal,h.h1,h.h2,h.h3,${editorialFields},${texts} FROM hadiths h ${editorialJoin} WHERE h.bookId=? ORDER BY h.ordinal,h.id`;
+    sql = `SELECT h.id,h.num,h.ordinal,h.h1,h.h2,h.h3,leaf.h4,${editorialFields},${texts} FROM hadiths h LEFT JOIN toc leaf ON leaf.id=h.tocId ${editorialJoin} WHERE h.bookId=? ORDER BY h.ordinal,h.id`;
   }
   // mysql2 exposes the callback connection behind its promise wrapper for row streaming.
   const raw = conn.connection as unknown as Connection;
