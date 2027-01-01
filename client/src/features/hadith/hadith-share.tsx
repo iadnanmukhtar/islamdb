@@ -1,3 +1,4 @@
+import { crumbSeparator } from "../reader/breadcrumbs";
 import { OverflowMenu } from "../../shared/overflow-menu";
 import { ShareSize } from "./share-size";
 import { fitShareCard, overflows } from "./share-fit";
@@ -129,7 +130,7 @@ export default function HadithShare(p: {
   const grade = () => item().primaryGrades?.[0];
   const report = () =>
     !quran() && p.book.type !== "sirah" && !Number(item().remark);
-  const headings = () => (p.context || []).filter((h) => Number(h.level) <= 2);
+  const headings = () => (p.context || []);
   const sourceTitle = () => {
     if (quran())
       return [
@@ -138,7 +139,7 @@ export default function HadithShare(p: {
         item().h2_title_en && "Passage " + shortHeading(item().h2_title_en),
       ]
         .filter(Boolean)
-        .join(" > ");
+        .reverse().join(crumbSeparator);
     const context = headings().map(
       (h) =>
         (Number(h.level) === 2 ? "§ " : "") +
@@ -146,7 +147,7 @@ export default function HadithShare(p: {
           h.title_en || (Number(h.level) === 2 ? "Section" : "Chapter"),
         ),
     );
-    return [p.book.shortName_en, ...context].filter(Boolean).join(" > ");
+    return [p.book.shortName_en, ...context].filter(Boolean).reverse().join(crumbSeparator);
   };
   function narrator(arabic: boolean) {
     if (!report()) return "";

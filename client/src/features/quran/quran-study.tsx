@@ -1,3 +1,4 @@
+import { ReadingBreadcrumbs } from "../reader/breadcrumbs";
 import { ayahTitleRange, BrowserTitle } from "../../shared/browser-title";
 import { onTranslationSession, signedInUser } from "../account/google-sign-in";
 import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
@@ -163,32 +164,15 @@ function StudyPassage(p: {
         </ActionMenu>
         <QuranSurahHeading chapter={d.chapter} surah={d.address.surah} />
       </Show>
-      <nav
-        class="passage-context chapter-breadcrumbs"
-        aria-label="Reading location"
-      >
-        <For each={["en", "ar"]}>
-          {(lang) => (
-            <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-              <a href={"/quran/" + p.alias}>
-                {lang === "ar" ? d.book.shortName : d.book.shortName_en}
-              </a>{" "}
-              ›{" "}
-              <a href={"/quran/" + p.alias + "/" + d.address.surah}>
-                {lang === "ar"
-                  ? digits(d.address.surah) + " " + d.chapter.title
-                  : d.address.surah + " " + d.chapter.title_en}
-              </a>{" "}
-              ›{" "}
-              <a href={sectionHref(d, d.parent)}>
-                {lang === "ar"
-                  ? "مقطع " + digits(Number(d.parent.h2))
-                  : "Passage " + Number(d.parent.h2)}
-              </a>
-            </div>
-          )}
-        </For>
-      </nav>
+      <ReadingBreadcrumbs links={lang => {
+        const ar = lang === "ar";
+        return [
+          { href: "/quran/" + p.alias, label: ar ? d.book.shortName : d.book.shortName_en },
+          { href: "/quran/" + p.alias + "/" + d.address.surah,
+            label: ar ? digits(d.address.surah) + " " + d.chapter.title : d.address.surah + " " + d.chapter.title_en },
+          { href: sectionHref(d, d.parent), label: ar ? "مقطع " + digits(Number(d.parent.h2)) : "Passage " + Number(d.parent.h2) },
+        ];
+      }} />
       <div class="quran-study-section-header">
         <ChapterHeading
           book={{ alias: "quran" }}

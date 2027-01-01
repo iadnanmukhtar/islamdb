@@ -731,3 +731,32 @@ test("book breadcrumbs share one divider with the following heading", async ({ p
   await expect(next.locator(".chapter-breadcrumbs")).toHaveCSS("border-bottom-width", "0px");
   await expect(next.locator(".passage-section-heading").first()).toHaveCSS("border-top-width", "1px");
 });
+
+test("source and canonical breadcrumbs lead from the leaf back to the book", async ({ page }) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.goto("/abudawud/2/101");
+  const source = ["/abudawud/2/101", "/abudawud/2", "/abudawud"];
+  const canonical = ["straightening-rows", "lead", "worship", "prayer"]
+    .map(id => "/abudawud/canonical/" + id);
+  const report = page.locator("article").filter({hasText: "abudawud:672"}).first();
+  const locations = report.locator("details:has(.hadith-canonical-location[lang=en])");
+  await expect(locations.locator("summary")).toContainText("Straightening the rows › Congregational prayer");
+  await locations.locator("summary").click();
+  for (const [selector, paths] of [
+    [".hadith-source-location", source],
+    [".hadith-canonical-location", [...canonical, "/abudawud?view=canonical"]],
+  ] as const) {
+    const links = locations.locator(selector + " a");
+    await expect(links).toHaveCount(paths.length);
+    for (const [i, href] of paths.entries()) await expect(links.nth(i)).toHaveAttribute("href", href);
+  }
+  for (const paths of [source, [...canonical, "/abudawud?view=canonical&topic=straightening-rows"]]) {
+    if (paths !== source) await page.goto(paths[0]);
+    for (const lang of ["en", "ar"]) {
+      const trail = page.locator(".chapter-breadcrumbs").first().locator('[lang="' + lang + '"]');
+      await expect(trail.locator("a")).toHaveCount(paths.length);
+      await expect(trail).toContainText(" › ");
+      for (const [i, href] of paths.entries()) await expect(trail.locator("a").nth(i)).toHaveAttribute("href", href);
+    }
+  }
+});

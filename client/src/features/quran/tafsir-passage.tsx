@@ -1,3 +1,4 @@
+import { ReadingBreadcrumbs } from "../reader/breadcrumbs";
 import { ayahTitleRange } from "../../shared/browser-title";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
 import { textColorStyles } from "../../../../shared/markdown-color";
@@ -158,38 +159,19 @@ function Passage(p: { data: Row; url: string; previous?: { data: Row; url: strin
   return (
     <section class="tafsir-passage" data-passage-url={d.canonicalHref}>
       <Show when={!sameChapter()}><QuranSurahHeading chapter={d.chapter} surah={d.surah} /></Show>
-      <nav
-        class="passage-context chapter-breadcrumbs"
-        aria-label="Reading location"
-      >
-        <For each={["en", "ar"]}>
-          {(lang) => {
-            const ar = lang === "ar";
-            return (
-              <div lang={lang} dir={ar ? "rtl" : "ltr"}>
-                <a href={workPath(d)} title={ar ? book.name : book.name_en}>
-                  {ar ? book.shortName : book.shortName_en}
-                </a>{" "}
-                ›{" "}
-                <a href={workPath(d) + "/" + d.surah} title={ar ? d.chapter.title : d.chapter.title_en}>
-                  {ar
-                    ? digits(d.surah) + " " + d.chapter.title
-                    : d.surah + " " + d.chapter.title_en}
-                </a>
-                <Show when={activeSection}>
-                  {" "}
-                  ›{" "}
-                  <a href={d.canonicalHref} title={ar ? activeSection.title || activeSection.title_en : activeSection.title_en || activeSection.title}>
-                    {ar
-                      ? "مقطع " + digits(Number(activeSection.h2))
-                      : "Passage " + Number(activeSection.h2)}
-                  </a>
-                </Show>
-              </div>
-            );
-          }}
-        </For>
-      </nav>
+      <ReadingBreadcrumbs links={lang => {
+        const ar = lang === "ar";
+        return [
+          { href: workPath(d), title: ar ? book.name : book.name_en, label: ar ? book.shortName : book.shortName_en },
+          { href: workPath(d) + "/" + d.surah, title: ar ? d.chapter.title : d.chapter.title_en,
+            label: ar ? digits(d.surah) + " " + d.chapter.title : d.surah + " " + d.chapter.title_en },
+          ...(activeSection ? [{
+            href: d.canonicalHref,
+            title: ar ? activeSection.title || activeSection.title_en : activeSection.title_en || activeSection.title,
+            label: ar ? "مقطع " + digits(Number(activeSection.h2)) : "Passage " + Number(activeSection.h2),
+          }] : []),
+        ];
+      }} />
       <Show when={showHeading()}>
         <ChapterHeading book={{ alias: "quran" }} heading={heading}
           headingHref={headingPath(d, heading)}

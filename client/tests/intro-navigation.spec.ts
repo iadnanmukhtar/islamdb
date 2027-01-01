@@ -15,7 +15,7 @@ for (const [base, count] of [["/hisn/introduction", 2], ["/sharh/sharh-hisn/intr
       const title = page.locator(`.passage-section-heading .chapter-heading-title[lang="${lang}"] h2 a`).first();
       await expect(title).toHaveText(label);
       await expect(title).toHaveAttribute("href", base);
-      await expect(breadcrumbs.locator(`[lang="${lang}"] a`).last()).toHaveAttribute("href", base);
+      await expect(breadcrumbs.locator(`[lang="${lang}"] a`).first()).toHaveAttribute("href", base);
     }
     const menu = page.getByRole("navigation", {name: "Book navigation"});
     const rail = page.locator("aside.chapter-rail");

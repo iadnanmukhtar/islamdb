@@ -27,7 +27,7 @@ export function chapterRedirectId(mode: "reader" | "sitemap") {
         AND d.h1>r.h1 AND d.h1<r.h1+1 AND d.count>0 ${order} LIMIT 1),NULL))`;
 }
 
-export async function attachOriginalSections(items: Record<string, any>[], owner?: {alias: string; virtual?: number | boolean}) {
+export async function attachOriginalSections(items: Record<string, any>[], owner?: {alias?: string; virtual?: number | boolean}) {
   const table = owner?.virtual ? "hadiths_virtual" : "hadiths";
   const byId = new Map(items.map(item => [String(item.virtualId ?? item.id), item]));
   for (const item of items) item.originalSections = [];

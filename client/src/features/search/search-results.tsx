@@ -1,3 +1,4 @@
+import { leafFirst } from "../reader/breadcrumbs";
 import { matchesSearchTerm, normalize, searchTerms } from "../../../../shared/search-query";
 import { studyLabel } from "../../../../shared/study-search";
 import { visibleSearchParams } from "./search-params";
@@ -160,13 +161,13 @@ function SearchResult(p: {
         <Show when={r.corpus === "quran" && f.lang === "ar" && r.quranReference}>{ending(r.reference)}</Show>
       </div>
     </Show>
-    <Show when={r.context?.[f.lang === "ar" ? "ar" : "en"]}>
+    <Show when={r.originalSections?.length || r.context?.[f.lang === "ar" ? "ar" : "en"]}>
       <Show when={r.corpus === "hadith"} fallback={<a class="passage-context" href={readerHref(r.context.href)}
         title={r.context.repeated?.[f.lang] ? r.context[f.lang] : undefined}>
         § {r.context.repeated?.[f.lang] ? (f.lang === "ar" ? "القسم" : "Section") : highlight(r.context[f.lang])}
       </a>}>
         <SourceLocation class="passage-context" book={book} arabic={f.lang === "ar"}
-          headings={[{href:r.context.href, title:r.context.ar, title_en:r.context.en}]} />
+          headings={r.originalSections?.length ? leafFirst<Row>(r.originalSections) : [{href:r.context.href, title:r.context.ar, title_en:r.context.en}]} />
       </Show>
     </Show>
     <CanonicalLocation path={r.canonicalPath} book={book} arabic={f.lang === "ar"} />
@@ -250,7 +251,7 @@ function SearchResult(p: {
                     </h2>
                   )}
                 </Show>
-                <Show when={!fullWidthBody && (f.html || f.ayahs || r.context || r.canonicalPath?.length || r.classification || r.grade)}>
+                <Show when={!fullWidthBody && (f.html || f.ayahs || r.context || r.originalSections?.length || r.canonicalPath?.length || r.classification || r.grade)}>
                   <div class="search-result-body">{body(f)}</div>
                 </Show>
               </div>

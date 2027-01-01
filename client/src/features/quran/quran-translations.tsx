@@ -1,3 +1,4 @@
+import { ReadingBreadcrumbs } from "../reader/breadcrumbs";
 import { ayahTitleRange, BrowserTitle } from "../../shared/browser-title";
 import { onTranslationSession } from "../account/google-sign-in";
 import { defaultTranslationAlias } from "../../../../shared/quran-translation";
@@ -131,13 +132,14 @@ function TranslationReader(p: { books: Row[]; data: Awaited<ReturnType<typeof lo
       modified={latestRevision([verse.lastfixed])} />
     <h1 class="visually-hidden">{title}</h1>
     <QuranSurahHeading chapter={study.chapter} surah={surah}/>
-    <nav class="passage-context chapter-breadcrumbs" aria-label="Reading location">
-      <For each={["en","ar"]}>{lang => <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-        <a href="/quran">{lang === "ar" ? "القرآن" : "Quran"}</a> ›{" "}
-        <a href={"/quran/" + surah}>{lang === "ar" ? digits(surah) + " " + study.chapter.title : surah + " " + study.chapter.title_en}</a> ›{" "}
-        <a href={"/quran/" + headingPath(study.parent)}>{lang === "ar" ? "مقطع " + digits(+study.parent.h2) : "Passage " + Number(study.parent.h2)}</a>
-      </div>}</For>
-    </nav>
+    <ReadingBreadcrumbs links={lang => {
+        const ar = lang === "ar";
+        return [
+          { href: "/quran", label: ar ? "القرآن" : "Quran" },
+          { href: "/quran/" + surah, label: ar ? digits(surah) + " " + study.chapter.title : surah + " " + study.chapter.title_en },
+          { href: "/quran/" + headingPath(study.parent), label: ar ? "مقطع " + digits(+study.parent.h2) : "Passage " + Number(study.parent.h2) },
+        ];
+      }} />
     <ReadingActions book={{alias:"quran",type:"quran"}} item={verse} quranTranslation={preference.preferred()} ayahDiscussion
       ayahHero={{play: selection?.play, study: () => (<>
         <AyahDialog refNum={reference} references={study.source.map(v => v.num)}

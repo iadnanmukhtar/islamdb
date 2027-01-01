@@ -187,7 +187,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     : parts.length === 1 && reference?.length === 1 ? "book-contents-intros-v1-" + canonicalModel().revision
     : reference?.length === 2 && reference[0] === standaloneHistoryAlias ? "history-passage-v2-" + appSettings.search.itemsPerPage
     : reference?.length !== 2 ? "hadith-location-shuruh-v1-" + canonicalModel().revision
-    : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-shuruh-v1-" : "hadith-detail-shuruh-v1-") + canonicalModel().revision;
+    : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-shuruh-v2-" : "hadith-detail-shuruh-v2-") + canonicalModel().revision;
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));
   else if (parts[0] === "index" && parts.length > 1) await sendCachedReader(res, ["index-page", parts, page, source], build, responseVersion);
   else await sendCachedReader(res, ["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion);

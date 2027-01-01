@@ -53,7 +53,7 @@ test("a numbered History citation identifies one passage before and after naviga
   await page.keyboard.press("ArrowLeft");
   await expect(page).toHaveURL(baseURL + ref);
   await expect(page.locator('article.hadith-record')).toHaveAttribute("id", "2174");
-  await page.locator('.chapter-breadcrumbs [lang="en"] a').last().click();
+  await page.locator('.chapter-breadcrumbs [lang="en"] a').first().click();
   await expect(page).toHaveURL(baseURL + "/history/4/1?o=50#2174");
   await expect(page.locator('article[id="2174"]')).toBeInViewport();
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/history/4/1?o=50");

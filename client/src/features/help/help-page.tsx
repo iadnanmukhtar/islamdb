@@ -4,7 +4,7 @@ import { BookHeadingRail } from "../reader/book-heading-rail";
 import { SectionNavigation } from "../../shared/section-navigation";
 import { For, Show, createSignal, onMount, onCleanup, type JSX } from "solid-js";
 import { helpGuides } from "../../../../shared/help-guides";
-import { Icon } from "../../shared/icon";
+import { crumbSeparator } from "../reader/breadcrumbs";
 import { PageMetadata } from "../../shared/page-metadata";
 import "./help.css";
 
@@ -69,11 +69,11 @@ export function HelpPage(p: {
         path={page()?.path ?? "/help"} pageType={page() ? "WebPage" : "CollectionPage"} />
       <header class="ux-page-heading">
         <Show when={guide()}><nav class="help-breadcrumb" aria-label="Breadcrumb">
-          <a href="/help">Help</a> <Icon name="chevron-right" />
+          <span aria-current="page">{title()}</span>{crumbSeparator}
           <Show when={parent()}>{entry => <>
-            <a href={entry().path}>{entry().title}</a> <Icon name="chevron-right" />
+            <a href={entry().path}>{entry().title}</a>{crumbSeparator}
           </>}</Show>
-          <span aria-current="page">{title()}</span>
+          <a href="/help">Help</a>
         </nav></Show>
         <h1 class="ux-page-title">{p.heading ?? title()}<Show when={p.titleArabic}> <span lang="ar" dir="rtl">{p.titleArabic}</span></Show></h1>
         <p>{p.introduction ?? description()}</p>

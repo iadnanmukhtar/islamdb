@@ -20,7 +20,7 @@ import {
 } from "./searchService.js";
 import { projectSearchHits, scopedSearch, type SearchHit } from "./hadithSearch.js";
 import { initialize } from "../study/studyGateway.js";
-import { decorateHadiths, headingPath } from "../hadith/hadithNavigation.js";
+import { attachOriginalSections, decorateHadiths, headingPath } from "../hadith/hadithNavigation.js";
 import { searchText } from "./searchText.js";
 import { sources, supportedCommentary } from "./sources.js";
 
@@ -152,7 +152,7 @@ async function hydrate(
           const byId = new Map(hits.filter(hit => hit.corpus === "hadith" && hit.id.startsWith(type + "_")).map(hit => [String(hit.sourceId),hit]));
           const reports = data.filter(row => byId.has(String(row.id))).map(row => {
             const hit = byId.get(String(row.id))!;
-            return {id: row.recordId, hitId: hit.id, book_alias:hit.book,
+            return {id: row.recordId, hitId: hit.id, alias: hit.book, book_alias:hit.book,
               virtualId:type === "virtual" ? hit.sourceId : undefined};
           });
           const grades = new Map<string, Record<string, any> | null>();
@@ -160,7 +160,10 @@ async function hydrate(
             const grade = byId.get(String(row.id))?.primaryGrade;
             if (grade !== undefined) grades.set(String(row.recordId),grade);
           }
-          await decorateHadiths(reports, grades);
+          await Promise.all([
+            decorateHadiths(reports, grades),
+            attachOriginalSections(reports, {virtual: type === "virtual"}),
+          ]);
           const metadata = new Map(reports.map(report => [report.hitId,report]));
           for (const row of data) row.report = metadata.get(type + "_" + row.id);
         }
@@ -305,6 +308,7 @@ async function hydrate(
               ar: repeatsTitle(titleAr, context.ar),
             },
           } : context,
+          originalSections: meta?.originalSections,
           canonicalPath: meta?.canonicalPath,
           sourceReference,
           narrator: meta?.hdithNarrator,

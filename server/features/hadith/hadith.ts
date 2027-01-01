@@ -157,15 +157,12 @@ export async function loadHadithDetail(alias: string, num: string) {
     book_alias: alias,
     virtualReferences: [] as VirtualReference[],
   };
-  const [metadata, , context] = await Promise.all([
+  const [metadata] = await Promise.all([
     metadataOwner.forHadith(item.id, { opinions: gradeData.opinions, includeLinks: false }),
     hadithVirtualReferences.addVirtualReferences([
       virtualLookup,
     ]),
-    rows(
-      "SELECT level,h1,h2,h3,title,title_en FROM toc WHERE bookId=? AND h1=? AND (level=1 OR (level=2 AND h2=?)) ORDER BY level",
-      [owner.id, item.viewH1 ?? item.h1, item.viewH2 ?? item.h2],
-    ),
+    attachOriginalSections([item], {alias, virtual: owner.virtual}),
   ]);
   await decorateHadiths([item], new Map([[String(item.id), primaryGrade(item.id, gradeData.legacy)]]));
   const primary = legacyGrades[0] || {};
@@ -242,7 +239,7 @@ export async function loadHadithDetail(alias: string, num: string) {
     also,
     similar: [],
     similarPath: "/reader/hadith/" + encodeURIComponent(alias) + "/similar/" + encodeURIComponent(String(item.displayNumber)),
-    context: context.map((h) => ({ ...h, href: headingPath(alias, h) })),
+    context: item.originalSections,
     explanations,
     definitions: metadata?.gharib || [],
     isnad: metadata?.sourceIsnadHtml,

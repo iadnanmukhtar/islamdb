@@ -115,5 +115,5 @@ test("History passages and grouped Sirah readings use their own sitemap destinat
   await expect(page.locator('article[id="734"]')).toBeInViewport();
   await expect(page).toHaveURL(baseURL + "/history:734");
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", baseURL + "/history:734");
-  await expect(page.locator('.chapter-breadcrumbs [lang="en"] a').last()).toHaveAttribute("href", "/history/2?passage=734#734");
+  await expect(page.locator('.chapter-breadcrumbs [lang="en"] a').first()).toHaveAttribute("href", "/history/2?passage=734#734");
 });

@@ -1,3 +1,4 @@
+import { crumbSeparator, leafFirst } from "../reader/breadcrumbs";
 import { CanonicalLocation, SourceLocation } from "./canonical-location";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
@@ -93,11 +94,17 @@ export function HadithCard(p: {
     const hasSource = () => p.context?.length && !(p.context[0].topic && r().canonicalPath?.length);
     const headings = () => (p.context || []).filter(h => p.reminder || p.full || h["title" + suffix]).reverse();
     const otherBooks = () => arabic ? [] : alsoIn();
-    const locationPreview = () => [
-      hasSource() && (headings()[0]?.["title" + suffix] || p.book["name" + suffix] || p.book.alias),
-      r().canonicalPath?.map((topic: Row) => topic["title" + suffix]).join(" › "),
-      otherBooks().length && "also in: " + otherBooks().map(b => b.alias).join(" "),
-    ].filter(Boolean).join(" · ");
+    const locationPreview = () => {
+      const label = (h: Row) => h["title" + suffix];
+      const source = hasSource() ? headings().map(label).filter(Boolean) : [];
+      const canonical = leafFirst<Row>(r().canonicalPath).map(label).filter(Boolean);
+      const sameLeaf = source.length && source[0].toLowerCase() === canonical[0]?.toLowerCase();
+      return [
+        !sameLeaf && hasSource() && (source.join(crumbSeparator) || p.book["name" + suffix] || p.book.alias),
+        canonical.join(crumbSeparator),
+        otherBooks().length && "also in: " + otherBooks().map(b => b.alias).join(" "),
+      ].filter(Boolean).join(" · ");
+    };
     const locations = () => (
       <>
         <Show when={hasSource()}>

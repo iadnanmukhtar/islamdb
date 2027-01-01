@@ -21,7 +21,7 @@ import type { Surah } from "../quran/services/Surahs.js";
 import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
-export const catalogResponseVersion = "catalog-references-v15-canonical";
+export const catalogResponseVersion = "catalog-references-v16-canonical";
 export const searchRevision = () => catalogResponseVersion + "-" + canonicalModel().revision;
 
 type Lang = "ar" | "en";

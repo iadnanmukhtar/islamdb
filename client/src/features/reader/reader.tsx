@@ -1,3 +1,4 @@
+import { crumbSeparator } from "./breadcrumbs";
 import { BrowserTitle } from "../../shared/browser-title";
 import { onTranslationSession } from "../account/google-sign-in";
 import { defaultTranslationAlias, khattabAlias } from "../../../../shared/quran-translation";
@@ -601,27 +602,12 @@ export function Reader() {
                   </Show>
                   <Show when={study() && activeSection()}>
                     {(h) => (
-                      <nav class="passage-context">
-                        <a href={"/quran/" + translation()}>
-                          {translationName()}
-                        </a>{" "}
-                        <Icon name="chevron-right" />{" "}
-                        <a href={"/quran/" + chapter()}>
-                          {chapterInfo()?.heading?.title_en}
-                        </a>{" "}
-                        <Icon name="chevron-right" />{" "}
-                        <a
-                          href={
-                            "/quran/" +
-                            translation() +
-                            "/" +
-                            chapter() +
-                            "/" +
-                            Number(h().h2)
-                          }
-                        >
+                      <nav class="passage-context" aria-label="Reading location">
+                        <a href={"/quran/" + translation() + "/" + chapter() + "/" + Number(h().h2)}>
                           Passage {Number(h().h2)}
-                        </a>
+                        </a>{crumbSeparator}
+                        <a href={"/quran/" + chapter()}>{chapterInfo()?.heading?.title_en}</a>{crumbSeparator}
+                        <a href={"/quran/" + translation()}>{translationName()}</a>
                       </nav>
                     )}
                   </Show>

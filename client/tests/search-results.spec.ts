@@ -533,3 +533,23 @@ test("canonical titles match in both search modes and stay within the selected c
   const combined = await request.get("/api/v1/search?view=results&headings=1&b=hadith&q=Faith%20and%20the%20unseen");
   expect((await combined.json()).items[0].url).toBe("/index/canonical/faith");
 });
+
+for (const alias of ["bukhari", "mishkat"]) {
+  test(alias + " search breadcrumbs link to the closest heading first in both languages", async ({ page }) => {
+    await page.goto("/?q=intentions&b=" + alias + "&limit=4");
+    const report = page.locator('[data-result-kind="hadith"]').first();
+    for (const lang of ["en", "ar"]) {
+      const column = report.locator('section[lang="' + lang + '"]');
+      const source = column.locator(".hadith-source-location a");
+      await expect(source.last()).toHaveAttribute("href", "/" + alias);
+      const paths = await source.evaluateAll(links => links.map(a => a.getAttribute("href")!));
+      expect(paths.length).toBeGreaterThanOrEqual(3);
+      for (let i = 1; i < paths.length; i++)
+        expect(paths[i]).toBe(paths[i-1].slice(0, paths[i-1].lastIndexOf("/")));
+      const topics = column.locator(".hadith-canonical-location a");
+      await expect(topics.first()).toHaveAttribute("href", new RegExp("^/" + alias + "/canonical/"));
+      await expect(topics.last()).toHaveAttribute("href", "/" + alias + "?view=canonical");
+      await expect(column.locator(".hadith-canonical-location")).toContainText(" › ");
+    }
+  });
+}

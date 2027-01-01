@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Most specific heading first in breadcrumbs
+
+English and Arabic breadcrumbs now start at the closest heading and use chevrons up to the book. Hadith cards keep the original and canonical trails separate when expanded and avoid repeating matching leaf titles in the preview. Hadith search results include the source heading’s parents, with links to the matching physical or virtual collection. Page breadcrumbs, introductions, Help, and shared reading references follow the same order.
+
+Inspected both languages in Chrome on desktop and mobile, including Abu Dawud 672, Bukhari and Mishkat results, Quran Study, tafsir and Help. Eleven browser checks passed for link destinations, four-level trails, introductions, History, Quran translations and search. The server suite passed with 315 tests and seven skips.
+
 ### Four-level canonical hadith contents
 
 The bilingual canonical contents now support up to four levels. An indented arrow marks fourth-level topics such as Straightening the rows. Parent pages keep reports grouped by topic. The database crosswalk covers 52,254 source headings in 33 physical and virtual collections, with 558 topics including 82 fourth-level categories. The second review reassigned 2,174 headings across 30 collections. Witr now has separate topics for timing, rak‘ah counts and recitation. Chapters on custody, divorce and nursing no longer appear under wedding feasts in al-Matalib. Native headings and original references remain intact. The Index JSON and EPUB exports retain the fourth level.
@@ -26,7 +32,7 @@ The first reader request reads existing bilingual labels without waiting for a t
 
 Arabic honorifics in the reader and Arabic quotations in translations now use ﷺ, ؓ, ؒ, ؑ, ﷻ and ﷿. The cleanup distinguishes honorifics from greetings, quoted instructions and extended prayers. The two Adam topic records remain distinct as آدم and آدم (ؑ).
 
-Checked changed fields against their saved originals, verified the derived hadith search fields, and compared all 506 affected Qiraat search documents with the reader data.
+Checked saved text and derived search fields, verified all 34,270 compilation entries against their source notes and links, and confirmed the teaching examples on [Al-Adhkar 535](/adhkar:535) live. Both search verification passes and the separate check of 506 Qiraat documents found no differences from the database.
 
 ### Chapter and section heading actions
 

@@ -1,10 +1,11 @@
+import { ReadingBreadcrumbs } from "./breadcrumbs";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
 import { chapterNumber } from "./book-heading-number";
 export { chapterNumber } from "./book-heading-number";
-import { createSignal, createUniqueId, For, Show, Suspense } from "solid-js";
+import { createSignal, createUniqueId, Show, Suspense } from "solid-js";
 import type { Row } from "../../shared/data";
 import { ExplanationActions } from "../hadith/explanation-actions";
 import { ShuruhButton } from "../hadith/shuruh";
@@ -24,18 +25,20 @@ type BreadcrumbTrail =
   | { location: { href: string; en: string; ar: string }; headings?: never; headingHref?: never };
 
 export function BookBreadcrumbs(p: { book: Row; href: string; canonical?: boolean } & BreadcrumbTrail) {
-  return <nav class="passage-context chapter-breadcrumbs" aria-label="Reading location">
-    <For each={["en", "ar"] as const}>{lang => <div lang={lang} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <a href={p.href} title={lang === "ar" ? p.book.breadcrumbTitle : p.book.name_en}>{lang === "ar" ? p.book.shortName : p.book.shortName_en}{p.canonical && (lang === "ar" ? " · الفهرس الموحّد" : " · Canonical")}</a>
-      <Show when={p.location}>{location => <> &gt; <a href={location().href}>{location()[lang]}</a></>}</Show>
-      <For each={p.headings}>{h => {
-        const part = () => chapterNumber(h).at(-1)!;
-        return <> &gt; <a href={p.headingHref?.(h)} title={lang === "ar" ? h.title : h.title_en}>{lang === "ar"
-          ? (h.level === 1 ? "كتاب " : "باب ") + headingDigits(part())
-          : (h.level === 1 ? "Chapter " : h.level === 4 ? "Topic " : h.level === 3 ? "Subsection " : "Section ") + part()}</a></>;
-      }}</For>
-    </div>}</For>
-  </nav>;
+  return <ReadingBreadcrumbs links={lang => {
+    const ar = lang === "ar";
+    const book = {
+      href: p.href, title: ar ? p.book.breadcrumbTitle : p.book.name_en,
+      label: ((ar ? p.book.shortName : p.book.shortName_en) || p.book.alias) + (p.canonical ? ar ? " · الفهرس الموحّد" : " · Canonical" : ""),
+    };
+    if (p.location) return [book, { href: p.location.href, label: p.location[lang] }];
+    return [book, ...p.headings.map(h => {
+      const part = chapterNumber(h).at(-1)!;
+      const label = ar ? (h.level === 1 ? "كتاب " : "باب ") + headingDigits(part)
+        : (h.level === 1 ? "Chapter " : h.level === 4 ? "Topic " : h.level === 3 ? "Subsection " : "Section ") + part;
+      return { href: p.headingHref(h), title: ar ? h.title : h.title_en, label };
+    })];
+  }} />;
 }
 export function ChapterHeading(p: {
   book: Row;

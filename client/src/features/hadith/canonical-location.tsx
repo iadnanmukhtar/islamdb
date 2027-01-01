@@ -1,3 +1,4 @@
+import { crumbSeparator, leafFirst } from "../reader/breadcrumbs";
 import { For, Show } from "solid-js";
 import type { Row } from "../../shared/data";
 import { chapterNumber } from "../reader/book-heading-number";
@@ -15,26 +16,25 @@ function BookContentsLink(p: LocationProps & { canonical?: boolean }) {
 }
 
 export function SourceLocation(p: LocationProps & { headings: Row[]; class?: string; shorten?: boolean; showBook?: boolean }) {
-  const connector = () => p.arabic ? " في " : " in ";
-  return <div class={"hadith-source-location " + (p.class || "")}>
+  return <div class={"hadith-source-location " + (p.class || "")} dir={p.arabic ? "rtl" : "ltr"}>
     <Show when={p.headings.length}>§{" "}</Show>
     <For each={p.headings}>{(h, index) => {
       const title = () => h[p.arabic ? "title" : "title_en"] || (h.level === 1 ? "Chapter" : "Section");
-      return <>{index() > 0 && connector()}<a href={h.href || "/" + p.book.alias + "/" + chapterNumber(h).join("/")} title={title()}>
+      return <>{index() > 0 && crumbSeparator}<a href={h.href || "/" + p.book.alias + "/" + chapterNumber(h).join("/")} title={title()}>
         {p.shorten && title().length > 30 ? title().slice(0, 29).replace(/\s+\S*$/, "") + "..." : title()}
       </a></>;
     }}</For>
-    <Show when={p.showBook !== false}>{p.headings.length > 0 && connector()}<BookContentsLink {...p} /></Show>
+    <Show when={p.showBook !== false}>{p.headings.length > 0 && crumbSeparator}<BookContentsLink {...p} /></Show>
   </div>;
 }
 
 export function CanonicalLocation(p: LocationProps & { path?: Row[] }) {
   return <Show when={p.path?.length}>
     <div class="hadith-canonical-location" lang={p.arabic ? "ar" : "en"} dir={p.arabic ? "rtl" : "ltr"}>
-      §{" "}<For each={p.path}>{(topic, index) => <>
-        {index() > 0 && " › "}<a href={topicHref(p.book.alias, topic.id)}>{p.arabic ? topic.title : topic.title_en}</a>
+      §{" "}<For each={leafFirst(p.path)}>{(topic, index) => <>
+        {index() > 0 && crumbSeparator}<a href={topicHref(p.book.alias, topic.id)}>{p.arabic ? topic.title : topic.title_en}</a>
       </>}</For>
-      {p.arabic ? " في " : " in "}<BookContentsLink {...p} canonical />
+      {crumbSeparator}<BookContentsLink {...p} canonical />
     </div>
   </Show>;
 }
