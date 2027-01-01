@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+### Four-level canonical hadith contents
+
+The bilingual canonical contents now support up to four levels. An indented arrow marks fourth-level topics such as Straightening the rows. Parent pages keep reports grouped by topic. The database crosswalk covers 52,254 source headings in 33 physical and virtual collections, with 558 topics including 82 fourth-level categories. The second review reassigned 2,174 headings across 30 collections. Witr now has separate topics for timing, rak‘ah counts and recitation. Chapters on custody, divorce and nursing no longer appear under wedding feasts in al-Matalib. Native headings and original references remain intact. The Index JSON and EPUB exports retain the fourth level.
+
+Numeric links now resolve all four levels in the Index and under `/<book>/canonical/`. Physical and virtual books also accept `/<book>/h1/h2/h3/h4` directly. Shorter bare links keep their native meanings. Numeric links lead to the stable topic address and preserve reader options and anchors. Copied canonical links also accept a trailing slash or encoded spaces. Browser copies of canonical pages and outlines refresh when the TOC revision changes. Virtual outlines now look up the physical report only when they need its topic as a fallback.
+
+Checked numeric redirects, four-level breadcrumbs, original section links and pagination over local HTTP using live reports and database assignments for Bukhari, Mishkat and the Index. Tested browser cache keys, copied links and virtual fallback behavior. Checked 6,170 populated numeric paths against live membership and the database mappings across 32 visible collections, including 912 fourth-level paths in 29 books. Tested the Index, missing topics, hidden books and native path handling. Verified all 52,254 assignments against live source headings, checked that every topic has entries and tested that each heading has one destination across collections. Tested physical and virtual assignments, hierarchy depth, Index membership and both download formats. Inspected the outline and tested collapse in Chrome at 390 and 1000 pixels.
+
+The reader, search and Index downloads now use MySQL for canonical topics, numbering, source collections and heading assignments. Editors can change the hierarchy without rebuilding the application. The API checks the revision every 15 seconds and refreshes the derived paths, search titles and cache keys together. The audit flags unregistered books, empty sources and topics with no assigned headings anywhere in their branch. It exports JSON backups and bilingual CSV crosswalks. JSON is only used for bootstrap, preview and regression tests.
+
+Compared the MySQL export with the reviewed snapshot, checked all 6,724 populated paths including the Index and verified that Abu Dawud 672 appears under Straightening the rows. Tested transactional revision changes, rollback, cache refresh and rejection of a malformed hierarchy. The four-level data is staged in separate production tables. The running production reader retains its previous tables. Coordinate the application release with the scoped Meilisearch update. Scoped reindexing checks previously indexed headings as well as current mappings so removed assignments cannot leave stale search categories. Tested pagination and incomplete scans. The dry run identified 14,273 heading documents to refresh and zero deletions. Verified canonical coverage for 175,593 physical reports and 34,270 virtual placements across the 32 visible collections.
+
+### Single divider below book breadcrumbs
+
+Book introductions and sections reached by scrolling now keep one full-width divider below the breadcrumbs. Chapter openings retain their existing inset divider. Verified in Chrome at 390 and 1280 pixels with Abu Dawud’s introduction and Chapter 2, Sections 101–102. The new Playwright regression test passed.
+
+### First hadith page after startup
+
+The first reader request reads existing bilingual labels without waiting for a table-creation lock. A missing table still initializes automatically. Verified a cold Mishkat page over local HTTP and tested existing, missing and inaccessible tables.
+
+### Arabic honorific notation
+
+Arabic honorifics in the reader and Arabic quotations in translations now use ﷺ, ؓ, ؒ, ؑ, ﷻ and ﷿. The cleanup distinguishes honorifics from greetings, quoted instructions and extended prayers. The two Adam topic records remain distinct as آدم and آدم (ؑ).
+
+Checked changed fields against their saved originals, verified the derived hadith search fields, and compared all 506 affected Qiraat search documents with the reader data.
+
+### Chapter and section heading actions
+
+- Reading and commentary icons now sit on their own row below the heading, leaving the full title width available. Visually checked Abu Dawud in Chrome at 390px and 1440px. Playwright passed at both widths for row placement, icon alignment and introduction icon sizing.
+
+### Arabic spacing before الله
+
+Names and possessive phrases such as عبد الله, عبيد الله and رسول الله now use a space before الله across the corrected production entries. Vowel marks and attached particles such as بالله and والله are unchanged.
+
+Verified the saved text against the original values for 578 rows, checked linked hadith references and confirmed the corrected narrator lookup keys. All 305 compilation notes matched their reader snapshots, and all 867 search documents checked matched the database.
+
 ### Find canonical hadith titles
 
 Regular search, Headings only and autocomplete now include English and Arabic canonical titles, including parent topics. A selected collection links to its own canonical chapter. Broader searches use the combined Index so each topic appears once alongside the original source results.

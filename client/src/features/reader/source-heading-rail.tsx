@@ -2,7 +2,7 @@ import { BookHeadingRail } from "./book-heading-rail";
 import { For, Show, type JSX } from "solid-js";
 import type { Row } from "../../shared/data";
 import { formatHeadingNumber } from "./book-heading-number";
-const label = (h: Row) => h.level === 1 ? "Chapter" : h.level === 3 ? "Subsection" : "Section";
+const label = (h: Row) => h.level === 1 ? "Chapter" : h.level >= 3 ? "Subsection" : "Section";
 
 export function SourceHeadingRail(p: {book: Row;label?:string;bookHref?:string; bookLinks?: JSX.Element; chapter?: Row;heading: Row;items: Row[];activeId: number;href:(h:Row)=>string;previous?: Row;next?: Row;flat?: boolean;inPage?:boolean}) {
   return <BookHeadingRail class="col-lg-3 chapter-rail" label={p.label || "Chapter headings"} listClass="book-heading-list ux-menu-list chapter-rail-list" header={<>
@@ -28,7 +28,7 @@ export function SourceHeadingRail(p: {book: Row;label?:string;bookHref?:string; 
             {(h) => (
               <a
                 classList={{
-                  "chapter-rail-subheading": h.level === 3,
+                  "chapter-rail-subheading": h.level >= 3,
                   "chapter-rail-parent": h.level === 2 && Number(h.h2) === Number(p.heading.h2),
                 }}
                 aria-current={
@@ -46,7 +46,7 @@ export function SourceHeadingRail(p: {book: Row;label?:string;bookHref?:string; 
                   }
                 }}
               >
-                {h.locationKey ? h.code + " " : h.level !== 3 ? formatHeadingNumber(h.level === 1 ? h.h1 : h.h2) + " " : ""}
+                {h.locationKey ? (h.level === 4 ? "↳ " : h.code + " ") : h.level !== 3 ? formatHeadingNumber(h.level === 1 ? h.h1 : h.h2) + " " : ""}
                 {h.title_en || h.title || label(h)}
               </a>
             )}

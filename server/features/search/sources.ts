@@ -112,8 +112,8 @@ export const indexSources: Record<string, Source> = {
   },
   intro: {
     id: "t.id",
-    from: `toc t JOIN books b ON b.id=t.bookId LEFT JOIN hadith_toc_canonical m ON m.toc_id=t.id
-      LEFT JOIN hadith_canonical_topics ct ON ct.id=m.topic_id`,
+    from: `toc t JOIN books b ON b.id=t.bookId LEFT JOIN hadith_canonical_assignments m ON m.toc_id=t.id
+      LEFT JOIN hadith_canonical_nodes ct ON ct.id=m.topic_id`,
     // Sharh books have their own public catalog even when hidden from the main shelf.
     where: `((b.hidden=0 AND (m.topic_id IS NOT NULL OR COALESCE(t.intro,'')<>'' OR COALESCE(t.intro_en,'')<>'' OR ${editionNoteText} IS NOT NULL))
       OR (b.type='sharh' AND ${authoredIntroduction}))`,

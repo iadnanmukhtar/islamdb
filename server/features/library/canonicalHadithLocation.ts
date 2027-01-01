@@ -1,28 +1,31 @@
+import { canonicalModel } from "./canonicalModel.js";
 import { rows } from "../../db.js";
-import data from "../../../shared/hadith-toc/canonical.json" with { type: "json" };
 
-export const canonicalTopics = data.topics;
-export const canonicalSources = Object.keys(data.sources);
+export function indexCoordinates() {
+  return canonicalModel().coordinates;
+}
 
-export function projection(virtual: boolean) {
+export function projection(virtual: boolean, mode: "topics" | "reports" = "topics") {
+  // A virtual heading wins. Only fetch the linked report when its text is
+  // requested or when we need its native heading as a fallback.
+  const sourceId = mode === "reports" ? "v.hadithId" : "CASE WHEN vm.topic_id IS NULL THEN v.hadithId END";
   return virtual ? {
     from: `hadiths_virtual v LEFT JOIN toc vt ON vt.id=v.tocId AND vt.bookId=v.bookId
-      LEFT JOIN hadith_toc_canonical vm ON vm.toc_id=vt.id
-      LEFT JOIN hadiths h ON h.id=v.hadithId
+      LEFT JOIN hadith_canonical_assignments vm ON vm.toc_id=vt.id
+      LEFT JOIN hadiths h ON h.id=${sourceId}
       LEFT JOIN toc st ON st.id=h.tocId AND st.bookId=h.bookId
-      LEFT JOIN hadith_toc_canonical sm ON sm.toc_id=st.id`,
+      LEFT JOIN hadith_canonical_assignments sm ON sm.toc_id=st.id`,
     topic: "COALESCE(vm.topic_id,sm.topic_id)", entry: "v", order: "v.num0,v.ordinal,v.id",
   } : {
     from: `hadiths h LEFT JOIN toc t ON t.id=h.tocId AND t.bookId=h.bookId
-      LEFT JOIN hadith_toc_canonical m ON m.toc_id=t.id`,
+      LEFT JOIN hadith_canonical_assignments m ON m.toc_id=t.id`,
     topic: "m.topic_id", entry: "h", order: "h.ordinal,h.id",
   };
 }
 
-const topicsById = new Map(canonicalTopics.map(t => [t.id, t]));
 export function ancestors(id: string) {
   const result: string[] = [];
-  for (let key: string | null = id; key; key = topicsById.get(key)?.parent ?? null) result.push(key);
+  for (let key: string | null = id; key; key = canonicalModel().topicsById.get(key)?.parent ?? null) result.push(key);
   return result;
 }
 
@@ -39,8 +42,8 @@ export async function attachCanonicalPaths(items: Record<string, any>[]) {
     const topics = new Map(mapped.map(row => [String(row.id), row.topic]));
     for (const item of group) {
       const topic = item.canonicalTopic ?? topics.get(String(entryId(item)));
-      if (topicsById.has(topic))
-        item.canonicalPath = ancestors(topic).reverse().map(id => topicsById.get(id)!);
+      if (canonicalModel().topicsById.has(topic))
+        item.canonicalPath = ancestors(topic).reverse().map(id => canonicalModel().topicsById.get(id)!);
     }
   }));
 }

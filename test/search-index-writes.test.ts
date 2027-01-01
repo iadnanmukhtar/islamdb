@@ -5,7 +5,7 @@ import type { Index } from "meilisearch";
 import type { Document } from "../server/features/search/searchService.js";
 
 process.env.ISLAMDB_MYSQL_URL ||= "mysql://test@127.0.0.1/islamdb_test";
-const { buildIndexDocuments, indexDocumentsById, indexedVirtualOwners } =
+const { buildIndexDocuments, indexDocumentsById, indexedCanonicalHeadings, indexedVirtualOwners } =
   await import("../server/features/search/indexDocuments.js");
 const { toDocument } = await import("../server/features/search/searchService.js");
 
@@ -99,4 +99,19 @@ test("every book-backed bulk and admin projection reads the current catalog ordi
   }]);
   assert.equal(sections.length, 1);
   assert.equal(sections[0].bookOrdinal, 106);
+});
+
+test("canonical refresh also checks formerly mapped headings and excludes unrelated introductions", async () => {
+  const index = {
+    async getDocuments({ filter, offset }: { filter: string; offset: number }) {
+      assert.equal(filter, 'corpus IN ["intro","toc"] AND category IS NOT EMPTY');
+      return { total: 3, results: offset ? [{ sourceId: "77" }] : [{ sourceId: "10" }, {sourceId: "42"}] };
+    },
+  } as unknown as Index<Document>;
+  assert.deepEqual(await indexedCanonicalHeadings(index), new Set(["10", "42", "77"]));
+});
+
+test("canonical refresh stops when the index scan is truncated", async () => {
+  const index = { getDocuments: async () => ({total: 1, results: []}) } as unknown as Index<Document>;
+  await assert.rejects(indexedCanonicalHeadings(index), /Incomplete indexed source scan/);
 });

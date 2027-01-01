@@ -1,3 +1,4 @@
+import { canonicalHeadingPath } from "../../../shared/hadith-toc/paths.js";
 import { parseRef, quranStudyPath } from "@hadithdb/quran-review-core";
 
 // These documents are served from the reader bundle, independently of the catalog.
@@ -50,8 +51,10 @@ function legacyQuranPath(path: string, search: string) {
 // Resolve old reader URLs before choosing the host for the destination.
 export function readerAlias(pathname: string, search: string) {
   const path = pathname.replace(/\/+$/, "");
-  const copied = /^(\/[a-z][\w-]*(?:[/:]\d+){1,3}[a-z]?)(?:%20)+$/.exec(path);
-  if (copied) return { path: copied[1] + search, status: 301 };
+  const trimmed = path.replace(/(?:%20)+$/, "");
+  const copied = trimmed !== path && /^\/[a-z][\w-]*(?:[/:]\d+){1,3}[a-z]?$/.test(trimmed);
+  if (copied || (trimmed !== pathname && canonicalHeadingPath(trimmed)))
+    return { path: trimmed + search, status: 301 };
   if (/^\/(?:recent|highlights|commented|titled|liked)$/.test(path))
     return { path: "/community" + search, status: 301 };
   if (/^\/(?:blog|recent|highlights|commented|titled|liked)\/(?:feed|rss)$/.test(path))

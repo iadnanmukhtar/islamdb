@@ -1,11 +1,10 @@
+import { canonicalModel } from "./canonicalModel.js";
 import { attachHadithExplanations } from "../sharh/readerExplanations.js";
-import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { indexCounts, indexOccurrences } from "./hadithIndex.js";
 import { editorialFields, editorialJoin, textFields, sourceBookFields } from "../reader/fields.js";
 import { renderHadith } from "../reader/renderedPassages.js";
 import { attachOriginalSections, decorateHadiths } from "../hadith/hadithNavigation.js";
-import { canonicalTopics, canonicalSources, ancestors, projection } from "./canonicalHadithLocation.js";
-export { canonicalTopics, canonicalSources };
+import { indexCoordinates, ancestors, projection } from "./canonicalHadithLocation.js";
 import { HttpError, list, rows, type Page } from "../../db.js";
 import { editionNote } from "../search/sources.js";
 import { cachedReader } from "../../http/readerCache.js";
@@ -13,18 +12,16 @@ import { book } from "./books.js";
 
 export async function canonicalHeadings(alias: string) {
   const owner = await book(alias);
-  if (!canonicalSources.includes(owner.alias)) throw new HttpError(404, "No canonical heading map for this book");
+  if (!canonicalModel().sources.includes(owner.alias)) throw new HttpError(404, "No canonical heading map for this book");
   return rows(
     `SELECT t.id,t.level,t.h1,t.h2,t.h3,t.title,t.title_en,m.topic_id topic,${editionNote} editionNote
-       FROM toc t JOIN books b ON b.id=t.bookId LEFT JOIN hadith_toc_canonical m ON m.toc_id=t.id WHERE t.bookId=? ORDER BY t.ordinal,t.id`,
+       FROM toc t JOIN books b ON b.id=t.bookId LEFT JOIN hadith_canonical_assignments m ON m.toc_id=t.id WHERE t.bookId=? ORDER BY t.ordinal,t.id`,
     [owner.id],
   );
 }
 
-// Reader controls use numeric DOM identities. Keep projected headings outside the native TOC ID space.
-const readerIds = new Map(canonicalTopics.map((t, i) => [t.id, -(i + 1)]));
 const supported = (owner: Awaited<ReturnType<typeof book>>) =>
-  owner.type === "hadith" && (owner.virtual || canonicalSources.includes(owner.alias));
+  owner.type === "hadith" && (owner.virtual || canonicalModel().sources.includes(owner.alias));
 
 type SourceBook = Awaited<ReturnType<typeof book>>;
 export const canonicalOutlineKey = (alias: string) => ["canonical-outline", alias];
@@ -38,13 +35,9 @@ async function sourceOutline(owner: SourceBook) {
   const counts = new Map<string, number>();
   for (const row of used) for (const id of ancestors(row.topic))
     counts.set(id, (counts.get(id) ?? 0) + Number(row.count));
-  const counters = new Map<string | null, number>();
-  const codes = new Map<string,string>();
-  return {topics: canonicalTopics.flatMap(t => {
-    const n = (counters.get(t.parent) ?? 0) + 1;
-    counters.set(t.parent,n);
-    const code = t.parent ? codes.get(t.parent) + "." + n : String(n);
-    codes.set(t.id,code);
+  const coordinates = indexCoordinates();
+  return {topics: canonicalModel().topics.flatMap(t => {
+    const code = coordinates.get(t.id)!.join(".");
     return counts.has(t.id) ? [{...t,code,count: counts.get(t.id)!}] : [];
   })};
 }
@@ -53,9 +46,9 @@ export async function canonicalChapter(alias: string, topic: string, page: Page)
   return topicEntries(await book(alias), topic, page);
 }
 async function topicEntries(owner: SourceBook, topic: string, page: Page) {
-  const heading = canonicalTopics.find(t => t.id === topic);
+  const heading = canonicalModel().topicsById.get(topic);
   if (!heading || !supported(owner)) throw new HttpError(404, "Unknown canonical heading");
-  const ids = canonicalTopics.filter(t => ancestors(t.id).includes(topic)).map(t => t.id);
+  const ids = canonicalModel().topics.filter(t => ancestors(t.id).includes(topic)).map(t => t.id);
   if (owner.alias === "index") {
     const occurrences = await indexOccurrences(ids, page);
     if (!occurrences.length) throw new HttpError(page.offset ? 416 : 404, "No entries at this heading");
@@ -74,11 +67,11 @@ async function topicEntries(owner: SourceBook, topic: string, page: Page) {
     items.forEach(row => renderHadith(row));
     return {book:owner, heading, itemOrder:"canonical", items, nextOffset:occurrences.length > page.size ? page.offset + page.size : null};
   }
-  const p = projection(!!owner.virtual);
+  const p = projection(!!owner.virtual, "reports");
   const result = await list(`SELECT ${textFields},h.books,h.remark,${p.topic} canonicalTopic
     ${owner.virtual ? ",v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en," + sourceBookFields : "," + editorialFields}
     FROM ${p.from} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : editorialJoin}
-    JOIN hadith_canonical_topics ct ON ct.id=${p.topic}
+    JOIN hadith_canonical_nodes ct ON ct.id=${p.topic}
     WHERE ${p.entry}.bookId=? AND ct.id IN (${ids.map(() => "?").join(",")})
     ORDER BY ct.ordinal,${p.order}`, [owner.id,...ids],page);
   if (!result.items.length) throw new HttpError(page.offset ? 416 : 404, "No entries at this heading");
@@ -102,13 +95,13 @@ export async function canonicalEntries(alias: string) {
   }
   return {
     alias: owner.alias,
-    groups: canonicalTopics.filter(t => groups.has(t.id)).map(t => ({ topic: t.id, entries: groups.get(t.id) })),
+    groups: canonicalModel().topics.filter(t => groups.has(t.id)).map(t => ({ topic: t.id, entries: groups.get(t.id) })),
     unmapped: groups.get(null) ?? [],
   };
 }
 
-export async function canonicalReaderHeadings(alias: string) {
-  return readerHeadings(await book(alias));
+export async function canonicalReaderHeadings(source: string | SourceBook) {
+  return readerHeadings(typeof source === "string" ? await book(source) : source);
 }
 export function selectCanonicalHeadings(headings: Awaited<ReturnType<typeof canonicalReaderHeadings>>, chapter?: string) {
   return headings.filter(h => chapter === undefined ? h.level === 1
@@ -117,12 +110,12 @@ export function selectCanonicalHeadings(headings: Awaited<ReturnType<typeof cano
 async function readerHeadings(owner: SourceBook) {
   const {alias} = owner;
   // Share the full outline with the outline endpoint across pages and menu levels.
-  const {topics} = await cachedReader(canonicalOutlineKey(alias), () => sourceOutline(owner), canonicalTocRevision);
+  const {topics} = await cachedReader(canonicalOutlineKey(alias), () => sourceOutline(owner), canonicalModel().revision);
   return topics.map(t => {
     const coordinates = t.code.split(".").map(Number);
     const href = "/" + encodeURIComponent(alias) + "/canonical/" + t.id;
-    return {...t, topic: t.id, id: readerIds.get(t.id)!,
-      level: coordinates.length, h1: coordinates[0], h2: coordinates[1], h3: coordinates[2],
+    return {...t, topic: t.id, id: canonicalModel().readerIds.get(t.id)!,
+      level: coordinates.length, h1: coordinates[0], h2: coordinates[1], h3: coordinates[2], h4: coordinates[3],
       path: href, href, locationKey: "canonical-heading:" + alias + ":" + t.id};
   });
 }
@@ -140,7 +133,7 @@ export async function canonicalReadingPage(alias: string, topic: string, page: P
   if (!heading) throw new HttpError(404, "Unknown canonical heading");
   const result = {...entries, items: entries.items.map(item => ({...item}))};
   await attachOriginalSections(result.items, owner.alias === "index" ? undefined : {alias: owner.alias, virtual: owner.virtual});
-  for (const item of result.items) item.canonicalHeadingId = readerIds.get(item.canonicalTopic);
+  for (const item of result.items) item.canonicalHeadingId = canonicalModel().readerIds.get(item.canonicalTopic);
   const trail = ancestors(topic).reverse().map(id => outline.find(h => h.topic === id)!);
   // A parent already contains all its descendants' reports. Continue at the same
   // depth to avoid replaying that material as the reader crosses headings.
@@ -156,7 +149,7 @@ export async function canonicalReadingPage(alias: string, topic: string, page: P
   const back = peers[index-1], ahead = peers[index+1];
   const previous = page.offset ? pageUrl(heading,Math.max(0,page.offset-page.size))
     : back ? pageUrl(back,Math.floor((back.count-1)/page.size)*page.size) : null;
-  return {...result, canonicalTocRevision, heading, chapter: trail[0], trail, contentsHref: "/" + encodeURIComponent(alias)
+  return {...result, canonicalTocRevision: canonicalModel().revision, heading, chapter: trail[0], trail, contentsHref: "/" + encodeURIComponent(alias)
     + "?view=canonical&topic=" + topic, outlineBase: "/books/" + encodeURIComponent(alias) + "/canonical-toc/reader-outline",
     offset: page.offset, pageSize: page.size, previous,
     previousTitle: (page.offset ? heading : back)?.title_en,

@@ -31,15 +31,15 @@ searchRoutes.get("/search", async (req, res) => {
       limit: filters.limit ?? String(settings.search.itemsPerPage),
       offset: filters.offset ?? filters.o,
     });
-    const revision = searchModule.catalogResponseVersion + "-ayahs-v3-dictionary-" + await dictionaryVersion();
+    const revision = searchModule.searchRevision() + "-ayahs-v3-dictionary-" + await dictionaryVersion();
     await sendCachedReader(res, ["search-results", filters, page], () => resultPage(filters.q, filters, page), revision);
     return;
   }
-  await sendCachedReader(res, ["search", filters], () => search(filters.q, filters, pageOf(filters)), searchModule.catalogResponseVersion);
+  await sendCachedReader(res, ["search", filters], () => search(filters.q, filters, pageOf(filters)), searchModule.searchRevision());
 });
 searchRoutes.get("/reader/autocomplete", async (req, res) => {
   const filters = searchParams(req.query);
-  await sendCachedReader(res, ["autocomplete", filters], () => search(filters.q, filters, { size: 8, offset: 0 }), searchModule.catalogResponseVersion);
+  await sendCachedReader(res, ["autocomplete", filters], () => search(filters.q, filters, { size: 8, offset: 0 }), searchModule.searchRevision());
 });
 
 searchRoutes.get("/search/filters", async (_req, res) =>
@@ -66,11 +66,11 @@ searchRoutes.get("/search/suggestions", async (req, res) => {
       }
       const hits = await autocompleteSuggestions(term, scope, quran, "index", page);
       return suggestionPage(hits.filter(relevant), offset);
-    }, searchModule.catalogResponseVersion);
+    }, searchModule.searchRevision());
     return;
   }
   await sendCachedReader(res, ["suggestions", term, filters], async () => {
     const matches = await autocompleteSuggestions(term, filters, quran, req.query.part);
     return {items: quran && req.query.mode === "mushaf" ? await source.withQuranMushafPages(matches) : matches};
-  }, source.catalogResponseVersion);
+  }, searchModule.searchRevision());
 });

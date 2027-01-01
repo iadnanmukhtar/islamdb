@@ -30,7 +30,8 @@ export async function reader(
     if (rest[0] === "introduction" && /^\d+$/.test(second))
       return contents(first, ["introduction", second], page);
   }
-  if (second === "canonical" && rest.length === 1) return canonicalReadingPage(first,rest[0],page);
+  if (second === "canonical" && rest.length === 1 && !/^\d/.test(rest[0]))
+    return canonicalReadingPage(first, rest[0], page);
   if (!first || (first === "books" && !second)) return catalog(page);
   if (first === "sharh" && rest[0] === "introduction")
     return contents(second, rest, page, "sharh");

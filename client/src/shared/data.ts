@@ -1,3 +1,4 @@
+import { canonicalTocResource } from "../../../shared/hadith-toc/paths";
 import { khattabAlias, translationCollection } from "../../../shared/quran-translation";
 import { standaloneHistoryAlias } from "../../../shared/book-path";
 import { dictionaryResource, dictionaryRevision } from "../../../shared/dictionary-key";
@@ -334,6 +335,7 @@ async function readPage(path: string): Promise<Row> {
   const cacheable = !isServer && !privateTranslationRead(path) && !readerEditMode() && sharedRead;
   const revision = cacheable ? await pageRevision().catch(() => undefined) : undefined;
   const cached = revision !== undefined ? await db.pages.get(path).catch(() => undefined) : undefined;
+  const canonical = canonicalTocResource(path);
   const expectedRevision = dictionaryResource(path) ? readerRevision + dictionaryRevision :
     translationCollection(path) ? readerRevision + "-guest-translations-v2" : readerRevision;
   const current = cached?.readerRevision === expectedRevision &&
@@ -346,7 +348,7 @@ async function readPage(path: string): Promise<Row> {
     }).catch(() => {});
   }
   const publicationList = path === "/library/articles" || path.startsWith("/blog/archive/cards");
-  if (current && cached.contentPolicy && !publicationList && cached.expires > Date.now() &&
+  if (!canonical && current && cached.contentPolicy && !publicationList && cached.expires > Date.now() &&
       !missingBookNavigation(path, cached.data)) return cached.data;
   let response: Awaited<ReturnType<typeof request>>;
   try {
@@ -354,7 +356,7 @@ async function readPage(path: string): Promise<Row> {
     // so temporary responses can expire in the browser's own cache.
     const options: Pick<RequestInit, "cache" | "headers"> | undefined = current && cached.etag
       ? { cache: "no-store", headers: { "If-None-Match": cached.etag, "Cache-Control": "max-age=0" } }
-      : dictionaryResource(path) ? {cache: "no-store"} : undefined;
+      : (canonical && !isServer) || dictionaryResource(path) ? {cache: "no-store"} : undefined;
     response = await request(path, "GET", undefined, options);
     if (response.notModified && current && response.retention !== "lru" && !response.cache.includes("no-store")) {
       await db.transaction("rw", db.pages, db.pageEpoch, async () => {

@@ -1,3 +1,4 @@
+import { canonicalTest } from "./canonicalFixture.js";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -203,7 +204,7 @@ test("one chapter can span XHTML files, with each section linked once and the or
   assert.equal((await get("json")).inode, json.inode);
 });
 
-test("index headings share the canonical coordinates and use distinct source anchors", async t => {
+canonicalTest("index headings share the canonical coordinates and use distinct source anchors", async t => {
   const {epub} = await fixture(t, "hadith", [
     {topic:"belief", sourceId:815, body_en:"First"},
     {topic:"hypocrisy", sourceId:456, body_en:"Second"},
@@ -544,4 +545,18 @@ test("history EPUBs retain the narrative structure and both languages", async t 
   assert.match($(".epub-part").text(), /Part/);
   assert.equal($('[lang="en"] .epub-body p').length, 2);
   assert.match($('[lang="ar"] .epub-body').text(), /نص/);
+});
+
+canonicalTest("index JSON and EPUB retain distinct fourth-level leaves", async t => {
+  const {get, epub} = await fixture(t, "hadith", [
+    {topic:"straightening-rows", sourceId:28316, body_en:"First"},
+    {topic:"row-gaps", sourceId:134081, body_en:"Second"},
+  ], "index");
+  const entries = JSON.parse((await get("json")).data.toString()).entries;
+  assert.deepEqual(entries.map((row: {h4:number}) => row.h4), [1, 2]);
+  const {nav} = await epub();
+  const leaves = nav("[data-level='4']");
+  assert.equal(leaves.eq(0).text(), "Straightening the rows");
+  assert.equal(leaves.eq(1).text(), "Closing gaps in the rows");
+  assert.notEqual(leaves.eq(0).attr("href"), leaves.eq(1).attr("href"));
 });

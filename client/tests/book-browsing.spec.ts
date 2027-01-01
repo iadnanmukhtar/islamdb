@@ -712,3 +712,22 @@ for (const [alias, last] of [["hisn", 2], ["sharh/sharh-hisn", 11]] as const) {
     await expect(page.locator("#article-2")).toBeVisible();
   });
 }
+
+test("book breadcrumbs share one divider with the following heading", async ({ page }) => {
+  await page.goto("/abudawud/introduction");
+  const breadcrumbs = page.locator(".chapter-breadcrumbs").first();
+  await expect(breadcrumbs).toHaveCSS("border-bottom-width", "0px");
+  await expect(page.locator(".chapter-breadcrumbs + header").first()).toHaveCSS("border-top-width", "1px");
+
+  await page.goto("/abudawud/2/101");
+  await expect(breadcrumbs).toHaveCSS("border-bottom-width", "1px");
+  await expect(page.locator('[data-reading-level="1"] > .passage-section-heading').first())
+    .toHaveCSS("border-top-width", "0px");
+
+  await page.locator("[data-section-url]").first().evaluate(section =>
+    section.scrollIntoView({ block: "end", behavior: "instant" })
+  );
+  const next = page.locator('[data-section-url$="/2/102"]');
+  await expect(next.locator(".chapter-breadcrumbs")).toHaveCSS("border-bottom-width", "0px");
+  await expect(next.locator(".passage-section-heading").first()).toHaveCSS("border-top-width", "1px");
+});

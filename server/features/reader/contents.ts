@@ -1,3 +1,4 @@
+import { canonicalCode } from "../../../shared/hadith-toc/paths.js";
 import { introductionPath } from "../../../shared/book-path.js";
 import { publicDescription } from "../quran/translationAccess.js";
 import { attachHadithExplanations, attachHeadingExplanations } from "../sharh/readerExplanations.js";
@@ -51,6 +52,15 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       ...(introduction && { tafsirIntroduction: introduction, next: introduction.first?.href }),
     };
   }
+  // Native headings own bare H1–H3. Only the Index and four-part paths
+  // are unambiguous without the explicit canonical namespace.
+  const scoped = parts[0] === "canonical";
+  if (!role && owner.type === "hadith" && parts.length &&
+      (scoped || owner.alias === "index" || parts.length === 4)) {
+    const code = required(canonicalCode(scoped ? parts.slice(1) : parts));
+    const headings = await canonicalReaderHeadings(owner);
+    return {canonicalHref: required(headings.find(h => h.code === code)).href};
+  }
   if (parts.length > 3 || parts.some((p) => !/^\d+(\.\d+)?$/.test(p)))
     throw new HttpError(404, "Unknown heading");
   if (role === "trans" || role === "tafsir") {
@@ -99,11 +109,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     };
   }
   if (owner.alias === "index") {
-    const canonicalHeadings = await canonicalReaderHeadings(alias);
-    if (parts.length) {
-      const code = parts.map(Number).join(".");
-      return {canonicalHref: required(canonicalHeadings.find(h => h.code === code)).href};
-    }
+    const canonicalHeadings = await canonicalReaderHeadings(owner);
     const chapters = selectCanonicalHeadings(canonicalHeadings);
     const [details] = await rows(`SELECT ${bookDetails} FROM books b WHERE b.id=?`, [owner.id]);
     const end = page.offset + page.size;

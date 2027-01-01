@@ -1,3 +1,4 @@
+import { canonicalModel } from "../canonicalModel.js";
 import { attachCanonicalPaths } from "../canonicalHadithLocation.js";
 import { rows as query } from "../../../db.js";
 import type { RowDataPacket } from "mysql2";
@@ -19,7 +20,7 @@ function choose(rows: RowDataPacket[], options: Options, day: number) {
 function get(options: Options) {
   const day = sunnahDay();
   if (options.another || options.day === String(day) && options.id) return selectReminder(options, day);
-  return cachedReader(["sunnah-day", day], () => selectReminder({}, day), "formatted-v1");
+  return cachedReader(["sunnah-day", day], () => selectReminder({}, day), "formatted-v1-" + canonicalModel().revision);
 }
 
 async function selectReminder(options: Options, day: number) {

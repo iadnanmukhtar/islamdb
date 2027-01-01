@@ -114,7 +114,7 @@ async function removeHeadings(conn: PoolConnection, chapter: Chapter, removed: s
   const [attached] = await conn.query<RowDataPacket[]>(`SELECT hadithId FROM hadiths_comments WHERE type='toc' AND hadithId IN (?)
     UNION ALL SELECT hadithId FROM hadiths_likes WHERE type='toc' AND hadithId IN (?)
     UNION ALL SELECT toc_id FROM hdith_toc_sharh WHERE toc_id IN (?)
-    UNION ALL SELECT toc_id FROM hadith_toc_canonical WHERE toc_id IN (?)
+    UNION ALL SELECT toc_id FROM hadith_canonical_assignments WHERE toc_id IN (?)
     UNION ALL SELECT t.id FROM toc t JOIN books b ON b.id=t.bookId WHERE t.id IN (?) AND ${editionNote} IS NOT NULL
     LIMIT 1`, [removed, removed, removed, removed, removed]);
   if (attached.length || chapter.records.some(h => removed.includes(String(h.id)) && (h.intro || h.intro_en)))

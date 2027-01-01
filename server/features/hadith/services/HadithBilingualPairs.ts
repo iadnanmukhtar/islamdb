@@ -221,9 +221,16 @@ async function list(typeValue: unknown, queryValue?: unknown, limitValue?: unkno
 async function managed(typeValues: unknown, query: Select = runtime.query) {
 	const types = [...new Set((Array.isArray(typeValues) ? typeValues : [typeValues]).map(pairType))];
 	const load = async () => {
-		await ensureSchema(query);
-		return query(`SELECT pair_type,pair_key,value_ar,value_en FROM hdith_bilingual_pairs
-			WHERE hidden=0 AND pair_type IN (${types.map(value => MySQL.escape(value)).join(',')})`);
+		// A cold reader should not need a schema lock to read existing labels.
+		const sql = `SELECT pair_type,pair_key,value_ar,value_en FROM hdith_bilingual_pairs
+			WHERE hidden=0 AND pair_type IN (${types.map(value => MySQL.escape(value)).join(',')})`;
+		try {
+			return await query(sql);
+		} catch (error) {
+			if ((error as {code?: string})?.code !== "ER_NO_SUCH_TABLE") throw error;
+			await ensureSchema(query);
+			return query(sql);
+		}
 	};
 	if (query !== runtime.query) return load();
 	await pairRefresh.ensureCurrent(async () => { managedReads.clear(); });

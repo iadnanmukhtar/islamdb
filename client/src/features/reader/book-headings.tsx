@@ -16,7 +16,7 @@ export const headingDigits = (s: string) =>
   s.replace(/\d/g, (c) => String.fromCharCode(1632 + Number(c)));
 export const headingLabel = (r: Row) =>
   r.title_en ||
-  { 1: "Chapter", 2: "Section", 3: "Subsection" }[Number(r.level)] ||
+  { 1: "Chapter", 2: "Section", 3: "Subsection", 4: "Topic" }[Number(r.level)] ||
   "Section";
 
 type BreadcrumbTrail =
@@ -32,7 +32,7 @@ export function BookBreadcrumbs(p: { book: Row; href: string; canonical?: boolea
         const part = () => chapterNumber(h).at(-1)!;
         return <> &gt; <a href={p.headingHref?.(h)} title={lang === "ar" ? h.title : h.title_en}>{lang === "ar"
           ? (h.level === 1 ? "كتاب " : "باب ") + headingDigits(part())
-          : (h.level === 1 ? "Chapter " : h.level === 3 ? "Subsection " : "Section ") + part()}</a></>;
+          : (h.level === 1 ? "Chapter " : h.level === 4 ? "Topic " : h.level === 3 ? "Subsection " : "Section ") + part()}</a></>;
       }}</For>
     </div>}</For>
   </nav>;
@@ -73,7 +73,7 @@ export function ChapterHeading(p: {
       <ShuruhButton compact={!!p.languageControls} entries={h().explanations} heading reference={p.book.shortName_en + " · Heading " + number()} />
     </Show>
   );
-  const inlineActions = () => <>
+  const headingActions = () => <>
     <Show when={!hasIntro() || p.commentary}>{actions()}</Show>
     <Show when={!bookIntro()}>{shuruh()}</Show>
   </>;
@@ -134,7 +134,6 @@ export function ChapterHeading(p: {
         <div class="passage-heading passage-section-heading">
           <Show when={english()}>
             <div class="chapter-heading-title" lang="en">
-              <Show when={!chapter()}>{inlineActions()}</Show>
               <Show
                 when={chapter()}
                 fallback={
@@ -152,7 +151,7 @@ export function ChapterHeading(p: {
                   </a></InlineText>
                 </h2>
               </Show>
-              <Show when={chapter()}>{inlineActions()}</Show>
+              {headingActions()}
             </div>
           </Show>
           <Show when={h().title}><div class="chapter-heading-title" dir="rtl" lang="ar">
@@ -170,7 +169,7 @@ export function ChapterHeading(p: {
                 </a></InlineText>
               </h2>
             </Show>
-            <Show when={!english()}>{inlineActions()}</Show>
+            <Show when={!english()}>{headingActions()}</Show>
           </div></Show>
         </div>
       </Show>

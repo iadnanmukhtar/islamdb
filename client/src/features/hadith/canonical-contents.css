@@ -4,6 +4,7 @@
 .canonical-number > span { display: inline-flex; align-items: center; font-variant-numeric: tabular-nums; }
 .canonical-toc [data-level="2"] .canonical-number > span { margin-inline-start: .85rem; }
 .canonical-toc [data-level="3"] .canonical-number > span { margin-inline-start: 1.7rem; }
+.canonical-toc [data-level="4"] .canonical-number > span { margin-inline-start: 2.55rem; }
 @media (max-width: 991.98px) {
   .canonical-toc .canonical-number { width: auto; grid-row: span 2; }
   .ux-book-toc .canonical-toc tr > td { padding-block: 0; border: 0; }

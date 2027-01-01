@@ -61,21 +61,33 @@ export function* documentBatches(documents: Document[]) {
   if (batch.length) yield batch;
 }
 
+async function collectSourceIds(index: Index<Document>, filter: string, ids: Set<string>, limit = 500) {
+  for (let offset = 0; ; ) {
+    const { results, total } = await index.getDocuments({
+      filter, fields: ["sourceId"], offset, limit,
+    });
+    for (const doc of results) ids.add(doc.sourceId);
+    offset += results.length;
+    if (offset >= total) return;
+    if (!results.length) throw Error("Incomplete indexed source scan");
+  }
+}
+
+// Include removed mappings so reindexing clears obsolete category fields or
+// removes the heading document if it no longer has any searchable content.
+export async function indexedCanonicalHeadings(index: Index<Document>) {
+  const ids = new Set<string>();
+  await collectSourceIds(index, 'corpus IN ["intro","toc"] AND category IS NOT EMPTY', ids, 5000);
+  return ids;
+}
+
 // SQL has only the current owner. The index also knows the previous owner
 // after a move, deletion or interrupted write.
 export async function indexedVirtualOwners(
   index: Index<Document>, selection: { ids: string[] } | { book: string },
 ) {
   const owners = new Set<string>();
-  const collect = async (filter: string) => {
-    for (let offset = 0; ; offset += 500) {
-      const { results, total } = await index.getDocuments({
-        filter, fields: ["sourceId"], offset, limit: 500,
-      });
-      for (const doc of results) owners.add(doc.sourceId);
-      if (!results.length || offset + results.length >= total) break;
-    }
-  };
+  const collect = (filter: string) => collectSourceIds(index, filter, owners);
   if ("book" in selection) {
     await collect("virtualReferences.book = " + JSON.stringify(selection.book));
   } else {

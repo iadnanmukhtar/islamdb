@@ -56,14 +56,15 @@ export class EpubChapter {
       }
       return;
     }
-    if (row.h2 == null) return;
-    const key = this.group + "/" + Number(row.h2);
-    const title = headings.get(key);
-    if (!title) return;
-    const children = link(this.sections, Number(row.h2), title, href);
-    if (row.h3 == null) return;
-    const subtitle = headings.get(key + "/" + Number(row.h3));
-    if (subtitle) link(children, Number(row.h3), subtitle, href);
+    let key = this.group;
+    let sections = this.sections;
+    for (const number of [row.h2, row.h3, row.h4]) {
+      if (number == null) break;
+      key += "/" + Number(number);
+      const title = headings.get(key);
+      if (!title) break;
+      sections = link(sections, Number(number), title, href);
+    }
   }
 
   navigation() {

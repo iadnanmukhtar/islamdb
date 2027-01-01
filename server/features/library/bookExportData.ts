@@ -1,11 +1,11 @@
+import { canonicalModel } from "./canonicalModel.js";
 import { editorialFields, editorialJoin } from "../reader/fields.js";
 import { khattabAlias } from "../../../shared/quran-translation.js";
 import type { Connection, RowDataPacket } from "mysql2";
 import type { PoolConnection } from "mysql2/promise";
 import { HttpError } from "../../db.js";
-import { canonicalTopics } from "./canonicalHadithLocation.js";
+import { indexCoordinates } from "./canonicalHadithLocation.js";
 import { indexSourceRows, indexOrder } from "./hadithIndex.js";
-import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { isReverseSurahOrder } from "../../../shared/tafsir-order.js";
 import { numberArticles } from "./introductions.js";
 import { bookPath, introductionPath } from "../../../shared/book-path.js";
@@ -41,7 +41,7 @@ export async function exportBook(conn: PoolConnection, alias: string) {
       COUNT(*) entries,HEX(BIT_XOR(UNHEX(SHA2(JSON_ARRAY(s.entryId,s.topic,s.number,s.sourceOrdinal),256)))) membership
       FROM (${source.sql}) s JOIN books b ON b.id=s.bookId
       GROUP BY s.alias,s.bookOrdinal,b.content_lastmod ORDER BY s.bookOrdinal,s.alias`, source.args);
-    books[0].revision += canonicalTocRevision + JSON.stringify(sources);
+    books[0].revision += canonicalModel().revision + JSON.stringify(sources);
   }
   return books[0];
 }
@@ -60,19 +60,6 @@ export async function sourceRevisions(conn: PoolConnection, ids: number[]) {
   const [books] = await conn.query<RowDataPacket[]>(
     "SELECT id,CAST(content_lastmod AS CHAR) revision FROM books WHERE id IN (?) ORDER BY id", [ids]);
   return JSON.stringify(books);
-}
-
-// The index has a projected outline instead of rows in the toc table. Use the
-// same coordinates for its JSON records and the EPUB's links to those records.
-export function indexCoordinates() {
-  const counters = new Map<string | null, number>();
-  const coordinates = new Map<string, number[]>();
-  for (const t of canonicalTopics) {
-    const n = (counters.get(t.parent) ?? 0) + 1;
-    counters.set(t.parent, n);
-    coordinates.set(t.id, [...(coordinates.get(t.parent ?? "") ?? []), n]);
-  }
-  return coordinates;
 }
 
 export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
@@ -110,14 +97,14 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
     const raw = conn.connection as unknown as Connection;
     const stream = raw.query(`SELECT s.alias collection,s.number collectionNumber,s.topic, h.id sourceId,
       h.bookId sourceBookId,h.num sourceNumber,${texts}
-      FROM (${source.sql}) s JOIN hadith_canonical_topics t ON t.id=s.topic
+      FROM (${source.sql}) s JOIN hadith_canonical_nodes t ON t.id=s.topic
       JOIN hadiths h ON h.id=s.entryId
       ORDER BY ${indexOrder}`, source.args).stream({highWaterMark:8});
     let ordinal = 0;
     for await (const entry of stream) {
       const row = entry as Record<string, any>;
-      const [h1,h2,h3] = coordinates.get(row.topic)!;
-      yield {...row, ordinal: ++ordinal, num: String(ordinal), h1,h2,h3};
+      const [h1,h2,h3,h4] = coordinates.get(row.topic)!;
+      yield {...row, ordinal: ++ordinal, num: String(ordinal), h1,h2,h3,h4};
     }
     return;
   } else if (book.virtual) {

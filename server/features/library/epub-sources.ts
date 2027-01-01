@@ -1,6 +1,7 @@
+import { canonicalModel } from "./canonicalModel.js";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
-import { indexCoordinates, type ExportBook } from "./bookExportData.js";
-import { canonicalTopics } from "./canonicalHadithLocation.js";
+import type { ExportBook } from "./bookExportData.js";
+import { indexCoordinates } from "./canonicalHadithLocation.js";
 import { readingHeading } from "../search/sources.js";
 
 export type EpubEntry = Record<string, any>;
@@ -40,7 +41,7 @@ export function epubChapterKey(h1: unknown, sourceBookId?: number) {
 async function chapterHeadings(conn: PoolConnection, book: ExportBook, headingBooks: number[]) {
   if (book.alias === "index") {
     const coordinates = indexCoordinates();
-    return new Map(canonicalTopics.map(t => [coordinates.get(t.id)!.join("/"), t.title_en]));
+    return new Map(canonicalModel().topics.map(t => [coordinates.get(t.id)!.join("/"), t.title_en]));
   }
   const sharh = book.type === "sharh";
   const ids = sharh ? headingBooks : [usesQuran(book) ? 0 : book.id];

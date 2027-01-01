@@ -1,3 +1,4 @@
+import { canonicalTest } from "./canonicalFixture.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -233,7 +234,7 @@ test("committed edits schedule indexing without waiting for an earlier job", asy
   assert.deepEqual(jobs, ["first", "second"]);
 });
 
-test("Quran suggestions query only the scoped Meilisearch index", async t => {
+canonicalTest("Quran suggestions query only the scoped Meilisearch index", async t => {
   const { autocompleteSuggestions } = await import("../server/features/search/searchService.js");
   const previous = settings.search.meilisearch;
   settings.search.meilisearch = {...previous, host: "http://meili.test", searchKey: "fixture"};
@@ -338,7 +339,7 @@ test("indexed reader rows retain SQL order and fall back for an incomplete or st
   assert.equal(sql, 2);
 });
 
-test("general hadith pagination requests only the current page and needs no SQL deduplication", async t => {
+canonicalTest("general hadith pagination requests only the current page and needs no SQL deduplication", async t => {
   const { search, toDocument } = await import("../server/features/search/searchService.js");
   const previous = settings.search.meilisearch;
   settings.search.meilisearch = {...previous, host: "http://meili.test", searchKey: "fixture"};
@@ -361,7 +362,7 @@ test("general hadith pagination requests only the current page and needs no SQL 
   assert.equal(sql.mock.callCount(), 0);
 });
 
-test("a typo in the second Arabic note selects that entry using the indexed byte offsets", async t => {
+canonicalTest("a typo in the second Arabic note selects that entry using the indexed byte offsets", async t => {
   const { search, toDocument } = await import("../server/features/search/searchService.js");
   const previous = settings.search.meilisearch;
   settings.search.meilisearch = { ...previous, host: "http://meili.test", searchKey: "fixture" };

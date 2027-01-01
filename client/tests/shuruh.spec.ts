@@ -125,6 +125,13 @@ for (const width of [390, 1440]) {
     await page.goto("/abudawud/1");
     await expect(page.locator("html")).not.toHaveAttribute("data-reader-starting");
     await page.evaluate(() => document.fonts.ready);
+    for (const tag of ["h2", "h3"]) {
+      const title = page.locator(`.chapter-heading-title[lang="en"]:has(> ${tag}):has(.reading-action-bar)`).first();
+      const bounds = await title.locator(tag).evaluate(el => el.getBoundingClientRect().toJSON());
+      const bar = await title.locator(".reading-action-bar").boundingBox();
+      expect(bar!.y).toBeGreaterThanOrEqual(bounds.bottom);
+      expect(bar!.x).toBeCloseTo(bounds.left, 0);
+    }
     const heading = page.locator(".chapter-heading-title:has(> button[data-action-count]):has(.reading-actions)").first();
     const bookmark = heading.locator(".bi-bookmark");
     const book = heading.locator(".bi-book");

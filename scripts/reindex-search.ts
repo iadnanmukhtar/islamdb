@@ -1,4 +1,4 @@
-import { documentBatches, indexDocumentsById, indexedVirtualOwners } from "../server/features/search/indexDocuments.js";
+import { documentBatches, indexDocumentsById, indexedCanonicalHeadings, indexedVirtualOwners } from "../server/features/search/indexDocuments.js";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import type { RowDataPacket } from "mysql2/promise";
@@ -185,7 +185,10 @@ async function main() {
         const prior = await indexedVirtualOwners(index, { book: values.book });
         for (const id of prior) owners.add(id);
       }
-      const keys = [...owners];
+      await includeSourceIds(owners);
+    }
+    async function includeSourceIds(ids: Set<string>) {
+      const keys = [...ids];
       for (let i = 0; i < keys.length; i += 500) {
         const batch = keys.slice(i, i + 500);
         await conn.execute(`INSERT IGNORE INTO recent_search_ids VALUES ${batch.map(() => "(?)")}`, batch);
@@ -200,7 +203,8 @@ async function main() {
       if (values.source === "virtual") {
         await includeVirtualOwners();
       } else if (values["canonical-toc"]) {
-        await conn.query("INSERT INTO recent_search_ids SELECT toc_id FROM hadith_toc_canonical");
+        await conn.query("INSERT INTO recent_search_ids SELECT toc_id FROM hadith_canonical_assignments");
+        await includeSourceIds(await indexedCanonicalHeadings(index));
       } else if (values.id) {
         await conn.execute("INSERT INTO recent_search_ids VALUES (?)", [
           values.id,

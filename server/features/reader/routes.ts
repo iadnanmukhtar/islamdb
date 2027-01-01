@@ -1,10 +1,11 @@
+import { canonicalModel } from "../library/canonicalModel.js";
 import { irabRevision } from "../quran/irab.js";
 import { standaloneHistoryAlias } from "../../../shared/book-path.js";
 import { bookExplanations } from "../sharh/readerExplanations.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import shell from "../../../shared/cache-policy/reader-shell.json" with { type: "json" };
 import { createHash } from "node:crypto";
-import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
+import { canonicalHeadingPath } from "../../../shared/hadith-toc/paths.js";
 import { queryRequest } from "../../slowQuery.js";
 import googleAuth from "../account/services/GoogleAuth.js";
 import blogFeed from "../community/services/BlogFeed.js";
@@ -18,7 +19,7 @@ import { similarHadithCards } from "../hadith/hadith.js";
 import { hadithOutline } from "../hadith/hadithNavigation.js";
 import { book, bookIdentity, catalog } from "../library/books.js";
 import { readerRedirect } from "./legacyReaderPath.js";
-import { catalogResponseVersion } from "../search/catalogSuggestions.js";
+import { searchRevision } from "../search/catalogSuggestions.js";
 import { search } from "../search/searchService.js";
 import { sharhOutline } from "../sharh/sharh.js";
 import { communityPage, communityReading, initialize } from "../study/studyGateway.js";
@@ -46,7 +47,7 @@ readerRoutes.get("/reader/hadith/:alias/outline{/:chapter}", async (req, res) =>
   const outline = async () => alias === "index"
     ? {items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}
     : hadithOutline(alias, chapter);
-  await sendCachedReader(res, ["hadith-outline", alias, chapter], outline, alias === "index" ? canonicalTocRevision : undefined);
+  await sendCachedReader(res, ["hadith-outline", alias, chapter], outline, alias === "index" ? canonicalModel().revision : undefined);
 });
 readerRoutes.get("/reader/hadith/:alias/shuruh", async (req, res) => {
   const owner = await book(req.params.alias);
@@ -55,7 +56,7 @@ readerRoutes.get("/reader/hadith/:alias/shuruh", async (req, res) => {
 });
 readerRoutes.get("/reader/hadith/:alias/similar/:num", async (req, res) => {
   await initialize();
-  await sendCachedReader(res, ["similar-hadith", req.params.alias, req.params.num], () => similarHadithCards(req.params.alias, req.params.num), "parent-tag-v1");
+  await sendCachedReader(res, ["similar-hadith", req.params.alias, req.params.num], () => similarHadithCards(req.params.alias, req.params.num), "parent-tag-v1-" + canonicalModel().revision);
 });
 readerRoutes.get("/reader/book-redirect", async (req,res) => {
   await initialize();
@@ -65,7 +66,10 @@ readerRoutes.get("/reader/book-redirect", async (req,res) => {
   res.json({ path, knownBook: !!path || runtime.booksByAlias.has(alias) });
 });
 readerRoutes.get("/pages{/*path}", async (req, res) => {
-  const parts = req.params.path || [];
+  // Express includes a final empty wildcard segment for a trailing slash.
+  const path = req.params.path || [];
+  const parts = path.at(-1) === "" && canonicalHeadingPath("/" + path.slice(0, -1).join("/"))
+    ? path.slice(0, -1) : path;
   await initialize();
   const canonical = await readerRedirect("/" + parts.join("/"));
   if (canonical) return res.json({canonicalHref:canonical});
@@ -98,7 +102,7 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
   ) {
     const filters = parts[0] === "quran" && !req.query.b && !req.query.tafsir && !req.query.corpus && !req.query.book
       ? { ...req.query, b: ["quran", "tafsir"] } : req.query;
-    await sendCachedReader(res, ["search", filters, page], () => search(req.query.q, filters, page), catalogResponseVersion);
+    await sendCachedReader(res, ["search", filters, page], () => search(req.query.q, filters, page), searchRevision());
     return;
   }
   if (parts.join("/") === "books" && req.query.type !== undefined) {
@@ -179,11 +183,11 @@ readerRoutes.get("/pages{/*path}", async (req, res) => {
     : parts[0] === "sharh" ? "sharh-introduction-navigation-v4"
     : parts[0] === "quran" && (/^\d+$/.test(parts[1]) || parts.at(-2) === "juz") ? passageResponseVersion
     : parts[0] === "quran" ? (parts[1] === "tafsir" ? irabRevision : parts.length === 2 ? "quran-book-details-v2" : "public-markdown")
-    : bookHeading && parts[1] !== "canonical" ? "book-heading-introductions-v4-" + canonicalTocRevision
-    : parts.length === 1 && reference?.length === 1 ? "book-contents-intros-v1-" + canonicalTocRevision
+    : bookHeading && parts[1] !== "canonical" ? "book-heading-introductions-v4-" + canonicalModel().revision
+    : parts.length === 1 && reference?.length === 1 ? "book-contents-intros-v1-" + canonicalModel().revision
     : reference?.length === 2 && reference[0] === standaloneHistoryAlias ? "history-passage-v2-" + appSettings.search.itemsPerPage
-    : reference?.length !== 2 ? "hadith-location-shuruh-v1-" + canonicalTocRevision
-    : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-shuruh-v1-" : "hadith-detail-shuruh-v1-") + canonicalTocRevision;
+    : reference?.length !== 2 ? "hadith-location-shuruh-v1-" + canonicalModel().revision
+    : (runtime.booksByAlias.get(reference[0])?.virtual ? "virtual-report-shuruh-v1-" : "hadith-detail-shuruh-v1-") + canonicalModel().revision;
   if (sheet) await sendCachedReader(res, ...mushafCacheEntry(parts[2]));
   else if (parts[0] === "index" && parts.length > 1) await sendCachedReader(res, ["index-page", parts, page, source], build, responseVersion);
   else await sendCachedReader(res, ["page", parts, page, source, ...(deferSimilar ? ["defer-similar"] : [])], build, responseVersion);

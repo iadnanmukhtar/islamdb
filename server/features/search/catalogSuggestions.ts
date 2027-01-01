@@ -1,3 +1,4 @@
+import { canonicalModel } from "../library/canonicalModel.js";
 import { visibleTranslation } from "../quran/translationAccess.js";
 import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import { bookPath } from "../../../shared/book-path.js";
@@ -21,6 +22,7 @@ import { escapeHtml } from "./html.js";
 import type { Suggestion } from "./searchService.js";
 
 export const catalogResponseVersion = "catalog-references-v15-canonical";
+export const searchRevision = () => catalogResponseVersion + "-" + canonicalModel().revision;
 
 type Lang = "ar" | "en";
 type CatalogRow = (typeof runtime.books)[number];

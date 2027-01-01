@@ -29,7 +29,7 @@ export async function headingMatches(query: string, filters: Record<string, unkn
       FROM toc t JOIN books b ON b.id=t.bookId
       WHERE t.bookId IN (${slots(toc)}) AND t.level BETWEEN 1 AND 3
       AND t.quran_subdivision IS NULL AND (t.h1>0 OR (b.type='hadith' AND t.count>0 AND ${readingHeading}))
-      ${category ? "AND EXISTS (SELECT 1 FROM hadith_toc_canonical m WHERE m.toc_id=t.id AND m.topic_id=?)" : ""}`);
+      ${category ? "AND EXISTS (SELECT 1 FROM hadith_canonical_assignments m WHERE m.toc_id=t.id AND m.topic_id=?)" : ""}`);
     params.push(...toc);
     if (category) params.push(String(category));
   }

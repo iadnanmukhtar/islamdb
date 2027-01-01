@@ -18,6 +18,13 @@
   color: #185d96;
   font: var(--ux-body-weight) calc(.777778rem * var(--chapter-font-scale, 1))/1.25 var(--ux-font-ui);
 }
+/* Introductions and sections supply their own divider. Chapter titles have none. */
+.book-reader-layout .chapter-breadcrumbs:has(
+  + .passage-section-heading,
+  + .chapter-heading-block:not([data-reading-level="1"]) > .passage-section-heading
+) {
+  border-bottom: 0;
+}
 .book-reader-layout .chapter-breadcrumbs a { color: inherit; text-decoration: none; }
 .book-reader-layout .chapter-breadcrumbs a:hover { text-decoration: underline; }
 .book-reader-layout .chapter-breadcrumbs [lang="ar"] { font: 400 1.5em/1.25 Kitab, serif; }

@@ -1,7 +1,7 @@
+import { canonicalModel } from "./canonicalModel.js";
 import { irabRevision } from "../quran/irab.js";
 import { restrictedTranslation } from "../../../shared/quran-translation.js";
 import { dictionaryRevision } from "../../../shared/dictionary-key.js";
-import { canonicalTocRevision } from "../../../shared/hadith-toc/revision.js";
 import { sendPublic, setReaderPolicy } from "../../http/sendPublic.js";
 import { pipeline } from "node:stream/promises";
 import { bookDownload } from "./bookDownloads.js";
@@ -15,24 +15,24 @@ import { bookCatalog } from "./bookCatalog.js";
 import { bookCover } from "./bookCover.js";
 import { bookReminder, libraryShelves, latestHomeArticles, randomReading } from "./libraryHome.js";
 
-import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutlineKey, canonicalOutline, canonicalEntries, canonicalHeadings, canonicalSources, canonicalTopics } from "./canonicalHadithToc.js";
+import { selectCanonicalHeadings, canonicalReaderHeadings, canonicalChapter, canonicalOutlineKey, canonicalOutline, canonicalEntries, canonicalHeadings } from "./canonicalHadithToc.js";
 
 export const libraryRoutes = Router();
 const translationShelfRevision = "default-translation-v2";
 
-libraryRoutes.get("/hadith-toc", (_req, res) => sendCachedReader(res, ["hadith-toc"], async () => ({ topics: canonicalTopics, sources: canonicalSources }), canonicalTocRevision));
+libraryRoutes.get("/hadith-toc", (_req, res) => sendCachedReader(res, ["hadith-toc"], async () => ({ topics: canonicalModel().topics, sources: canonicalModel().sources }), canonicalModel().revision));
 libraryRoutes.get("/books/:alias/canonical-toc/reader-outline{/:chapter}", async (req,res) => {
   const {alias,chapter} = req.params;
-  await sendCachedReader(res, ["canonical-reader-outline", alias, chapter], async () => ({items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}), canonicalTocRevision);
+  await sendCachedReader(res, ["canonical-reader-outline", alias, chapter], async () => ({items: selectCanonicalHeadings(await canonicalReaderHeadings(alias), chapter)}), canonicalModel().revision);
 });
 libraryRoutes.get("/books/:alias/canonical-toc/outline", async (req, res) =>
-  sendCachedReader(res, canonicalOutlineKey(req.params.alias), () => canonicalOutline(req.params.alias), canonicalTocRevision));
+  sendCachedReader(res, canonicalOutlineKey(req.params.alias), () => canonicalOutline(req.params.alias), canonicalModel().revision));
 libraryRoutes.get("/books/:alias/canonical-toc/topic/:topic", async (req, res) =>
-  sendCachedReader(res, ["canonical-topic", req.params.alias, req.params.topic, pageOf(req.query)], () => canonicalChapter(req.params.alias,req.params.topic,pageOf(req.query)), canonicalTocRevision));
+  sendCachedReader(res, ["canonical-topic", req.params.alias, req.params.topic, pageOf(req.query)], () => canonicalChapter(req.params.alias,req.params.topic,pageOf(req.query)), canonicalModel().revision));
 libraryRoutes.get("/books/:alias/canonical-toc/headings", async (req, res) =>
-  sendCachedReader(res, ["canonical-headings", req.params.alias], () => canonicalHeadings(req.params.alias), canonicalTocRevision));
+  sendCachedReader(res, ["canonical-headings", req.params.alias], () => canonicalHeadings(req.params.alias), canonicalModel().revision));
 libraryRoutes.get("/books/:alias/canonical-toc", async (req, res) =>
-  sendCachedReader(res, ["canonical-entries", req.params.alias], () => canonicalEntries(req.params.alias), canonicalTocRevision));
+  sendCachedReader(res, ["canonical-entries", req.params.alias], () => canonicalEntries(req.params.alias), canonicalModel().revision));
 
 libraryRoutes.get("/books/:alias/cover.png", async (req, res) => {
   const png = await bookCover(req.params.alias);

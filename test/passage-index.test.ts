@@ -246,6 +246,10 @@ test("full builds repair only staging and recheck a concurrent passage edit befo
   const { indexName } = await import("../server/features/search/client.js");
   const { pool } = await import("../server/db.js");
   const events: string[] = [];
+  t.mock.method(pool, "query", async (sql: string) => {
+    assert.match(sql, /CREATE TABLE IF NOT EXISTS quran_qiraat_edits/);
+    return [[]];
+  });
   t.mock.method(console, "log", () => {});
   t.mock.method(pool, "getConnection", async () => ({
     async query(sql: string) {
@@ -279,7 +283,9 @@ test("full builds repair only staging and recheck a concurrent passage edit befo
   docs.set("intro_5002", {
     id: "intro_5002", sourceId: "5002", book: "quran", corpus: "intro", url: "/quran/1/introduction",
   } as Document);
-  t.mock.method(pool, "execute", async (sql: string) => [sql.startsWith("SELECT STRAIGHT_JOIN h.id")
+  t.mock.method(pool, "execute", async (sql: string, args: number[]) => [sql.includes("FROM quran_qiraat_rules")
+    ? Array.from({ length: args[2] - args[1] + 1 }, (_, i) => ({ ayah: args[1] + i, readings: [] }))
+    : sql.startsWith("SELECT STRAIGHT_JOIN h.id")
     ? [{ sourceId: "1", book: "history", corpus: "sirah", url: "/history:1", original: "Text" }] : []]);
   const documents = globalThis.fetch;
   let stage = "", wrongMarker = false;
@@ -287,6 +293,7 @@ test("full builds repair only staging and recheck a concurrent passage edit befo
     const request = new Request(input, init), path = new URL(request.url).pathname;
     if (path === "/indexes") stage = (await request.json()).uid;
     else if (path === "/indexes/" + indexName) return Response.json({ uid: indexName });
+    else if (path === "/indexes/" + stage + "/settings/ranking-rules") return Response.json(["words", "attribute"]);
     else if (path === "/swap-indexes") {
       events.push("swap");
       assert.deepEqual((await request.json())[0].indexes, [indexName, stage]);
