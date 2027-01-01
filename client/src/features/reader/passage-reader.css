@@ -137,18 +137,20 @@
 }
 /* Reading text uses the site rem and the user's passage zoom once.
    Keep the same language metrics in standalone pages and portaled dialogs. */
-:where(.book-reader-layout, .ayah-dialog, .shuruh-reader, .hadith-reading-record, .passage-columns, .reader-commentary) {
+:where(.book-reader-layout, .ayah-dialog, .shuruh-reader, .hadith-reading-record, .passage-columns, .reader-commentary, .search-result) {
   --section-english: calc(.833333rem * var(--chapter-font-scale, 1));
   --section-arabic: calc(1.3rem * var(--chapter-font-scale, 1));
   --section-body-leading: var(--markdown-leading);
   --shared-note-scale: var(--chapter-font-scale, 1);
 }
 .passage-columns > section,
+:is(.search-result-columns > section, .search-result-full-body, .search-result-source-preview:not(.search-result-ayahs)),
 .reader-commentary .prose,
 .reader-commentary [lang="en"] .reminder-explanation-body {
   font: var(--ux-body-weight) var(--section-english)/var(--section-body-leading) var(--ux-font-ui);
 }
 .passage-columns > section[lang="ar"],
+:is(.search-result-columns > section, .search-result-full-body, .search-result-source-preview:not(.search-result-ayahs))[lang="ar"],
 .reader-commentary .prose.arabic,
 .reader-commentary [lang="ar"] .reminder-explanation-body {
   font: 400 var(--section-arabic)/1.58 Kitab, serif;

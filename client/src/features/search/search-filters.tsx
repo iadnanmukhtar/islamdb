@@ -32,16 +32,21 @@ export const broad: Filter[] = sources.map(([value, label]) => ({
   field: "b",
 }));
 export const quranScopeFilters = broad.filter(f => quranSources.includes(f.value));
-export const filterKeys = ["b", "tafsir", "book", "corpus", "category"];
+export const headingsOnly: Filter = { field: "headings", value: "1", label: "Headings only" };
+export const filterKeys = ["b", "tafsir", "book", "corpus", "category", headingsOnly.field];
 export function searchFilters(params: URLSearchParams, pathname: string): Filter[] {
   const filters = filterKeys.flatMap(field =>
-    params.getAll(field).map(value => ({ field, value, label: value === "ayah_study" ? "Ayah Study" : value }))
+    field === headingsOnly.field
+      ? (params.get(field) === headingsOnly.value ? [headingsOnly] : [])
+      : params.getAll(field).map(value => ({ field, value, label: value === "ayah_study" ? "Ayah Study" : value }))
   );
-  return !filters.length && /^\/quran\/?$/.test(pathname) ? quranScopeFilters : filters;
+  return filters.every(f => f.field === headingsOnly.field) && /^\/quran\/?$/.test(pathname)
+    ? [...quranScopeFilters, ...filters] : filters;
 }
 
 export function isQuranScope(filters: Filter[]) {
-  return filters.length > 0 && filters.every(f =>
+  const scopes = filters.filter(f => f.field !== headingsOnly.field);
+  return scopes.length > 0 && scopes.every(f =>
     f.field === "tafsir" || (f.field === "b" && (quranSources.includes(f.value) || !!studyFilter(f.value)))
   );
 }
@@ -126,6 +131,9 @@ export function SearchFilters(p: {
         >
           {(o) => checkbox(o, "b")}
         </For>
+      </div>
+      <div class="command-search-heading-filter">
+        {checkbox(headingsOnly, headingsOnly.field)}
       </div>
       <Show when={p.error}>
         <button type="button" onClick={p.retry}>

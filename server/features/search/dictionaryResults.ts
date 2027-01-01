@@ -1,4 +1,4 @@
-import { gharibLemma } from "../quran/gharib.js";
+import { gharibSearchEntries } from "../quran/gharib.js";
 import mushafBooks from "../quran/services/QuranMushafBooks.js";
 import { logFailure } from "../../logFailure.js";
 import { dictionaryCommentary } from "../../../shared/dictionary-commentary.js";
@@ -108,7 +108,7 @@ async function baseDocuments(latest: Catalog) {
 async function refresh() {
   const latest = await dictionaryCatalog();
   if (snapshot?.catalog === latest.catalog && snapshot.edits === latest.edits) return;
-  const base = await baseDocuments(latest);
+  const [base, glossary] = await Promise.all([baseDocuments(latest), gharibSearchEntries()]);
   const updated = new Map<string, WordDocument[]>();
   for (const [path, changes] of latest.edits) {
     const existing = corrected.get(path);
@@ -126,11 +126,11 @@ async function refresh() {
   }
   // Index the citation gloss against this sense only. Keep the original
   // document for searches by Quran spelling and occurrence translation.
-  citationHeadings = [];
+  const headings: WordDocument[] = [];
   for (const choice of latest.citationHeadings()) {
     const doc = base.get(choice.word);
     if (!doc) continue;
-    citationHeadings.push({
+    headings.push({
       ...doc,
       path: choice.path,
       spelling: foldHamzah(dictionaryKey(choice.headword)),
@@ -141,12 +141,13 @@ async function refresh() {
     });
   }
   for (const group of latest.gharibGroups()) {
-    const gharib = await gharibLemma(group.lemma);
+    const gharib = glossary.get(group.lemma.normalize("NFC"));
     const item = latest.catalog.get(group.primary);
-    if (!item || !gharib.length || updated.has(group.path)) continue;
+    if (!item || !gharib?.length || updated.has(group.path)) continue;
     const doc = dictionaryDocument({ ...item, path: group.path, gharib });
-    citationHeadings.push({ ...doc, primary: "", glosses: [], details: searchableFields(gharib.map(g => g.meaning)) });
+    headings.push({ ...doc, primary: "", glosses: [], details: searchableFields(gharib.map(g => g.meaning)) });
   }
+  citationHeadings = headings;
   documents = base;
   corrected = updated;
   snapshot = latest;
@@ -299,11 +300,11 @@ export function wordResult(doc: WordDocument, query: string) {
 
 // Place the first word on the first page without letting common dictionary
 // terms displace all scripture hits. Merge before pagination for stable offsets.
-export function interleaveWords<T, U>(hits: T[], words: U[]) {
+export function interleaveWords<T, U>(hits: T[], words: U[], leadingHits = 0) {
   const result: ({ hit: T } | { word: U })[] = [];
   let i = 0;
   for (const hit of hits) {
-    if (result.length % 10 === 0 && i < words.length)
+    if (result.length % 10 === leadingHits && i < words.length)
       result.push({ word: words[i++] });
     result.push({ hit });
   }

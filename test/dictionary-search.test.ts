@@ -198,3 +198,13 @@ test("dictionary search ranks exact spelling before hamzah equivalents and infix
   assert.deepEqual(matches("ملايكة"), ["الملائكة"]);
   assert.deepEqual(matches("ابراهيم"), ["إبراهيم", "بإبراهيم"]);
 });
+
+test("Quran scope leads with ayat and keeps dictionary matches across page boundaries", () => {
+  const hits = Array.from({length: 25}, (_, i) => i);
+  const words = ["a", "b", "c"];
+  const merged = interleaveWords(hits, words, 3);
+  assert.deepEqual(merged.slice(0, 4), [{hit: 0}, {hit: 1}, {hit: 2}, {word: "a"}]);
+  assert.deepEqual(merged.flatMap(item => "hit" in item ? [item.hit] : []), hits);
+  assert.deepEqual(merged.flatMap(item => "word" in item ? [item.word] : []), words);
+  assert.deepEqual(interleaveWords([0], words, 1).slice(0, 2), [{hit: 0}, {word: "a"}]);
+});

@@ -209,6 +209,19 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
   const previewImage = article ? articleCover : r.coverUrl || r.social?.cover;
   const title = r.title || r.shareTitle || "Community post";
   const authorUrl = author.handle ? "/community/@" + encodeURIComponent(author.handle) : undefined;
+  const byline = () => (
+    <div class="community-cover-byline" classList={{ "community-reading-note-byline": !article }}>
+      {authorPhoto()}
+      <a href={authorUrl}>
+        {author.name}
+        <small>
+          @{author.handle}
+          <Show when={!article && date}> · <time datetime={r.publishedAt}>{dateLabel}</time></Show>
+        </small>
+      </a>
+      {follow()}
+    </div>
+  );
   const forumPost = !article && !r.blogCommentSlug;
   const images = new Set<string>();
   function addPostImage(src: string) {
@@ -267,19 +280,10 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
               when={article}
               fallback={
                 <header>
-                  <div class="community-reading-note-byline">
-                    <a href={"/community/@" + author.handle}>
-                      <Avatar author={author} /> {author.name}{" "}
-                      <small>@{author.handle}</small>
-                    </a>{" "}
-                    {follow()}
-                  </div>
+                  {byline()}
                   <Show when={r.title}>
                     <h1 dir="auto">{r.title}</h1>
                   </Show>
-                  <p>
-                    Post · Community contribution {date && "· " + dateLabel}
-                  </p>
                   <Show when={r.coverUrl}>
                     <CommunityImage
                       src={mediaUrl(r.coverUrl)}
@@ -310,14 +314,7 @@ export function CommunityReading(p: { post: Row; signed: boolean }) {
                     {r.category}
                   </span>
                 </Show>
-                <div class="community-cover-byline">
-                  {authorPhoto()}
-                  <a href={"/community/@" + author.handle}>
-                    {author.name}
-                    <small>@{author.handle}</small>
-                  </a>
-                  {follow()}
-                </div>
+                {byline()}
                 <h1 dir="auto">{title}</h1>
                 <p classList={{ "community-article-excerpt": article }} dir="auto">{r.subtitle}</p>
                 <time datetime={r.publishedAt}>{dateLabel}</time>

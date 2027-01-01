@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 async function signedInSession(page: Page, uid: string, token: string) {
@@ -23,6 +23,31 @@ test.beforeEach(async ({ page }) => {
 
 function chooser(page: Page) {
   return page.getByRole("dialog", { name: "Share", exact: true });
+}
+
+async function expectEnglishSpacing(editor: Locator) {
+  const paragraph = editor.locator('.hadith-share-body section[lang="en"] .hadith-share-text p').first();
+  // Inline paragraphs can report the right line-height while the parent pushes lines apart.
+  const { spacing, expected } = await paragraph.evaluate(element => {
+    const range = document.createRange();
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const gaps: number[] = [];
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      const lines = Array.from(range.getClientRects());
+      for (let i = 1; i < lines.length; i++) {
+        const gap = lines[i].top - lines[i - 1].top;
+        if (gap > 0) gaps.push(gap);
+      }
+    }
+    const inner = element.closest(".hadith-share-card-inner")!;
+    gaps.sort((a, b) => a - b);
+    return {
+      spacing: gaps[Math.floor(gaps.length / 2)] / Number(getComputedStyle(inner).zoom),
+      expected: parseFloat(getComputedStyle(element).fontSize) * 1.34,
+    };
+  });
+  expect(Math.abs(spacing - expected)).toBeLessThan(1);
 }
 
 async function copiedFrom(page: Page, button: string) {
@@ -108,7 +133,8 @@ test("an edited image retains its preview on reopen and omits a hidden language 
   await chooser(page).getByRole("button", { name: "Image", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "Share hadith" });
   await expect(editor).toContainText("Agreed Upon");
-  await expect(editor).toContainText("Beginning of Waḥī");
+  await expect(editor).toContainText("Beginning of Wahi");
+  await expectEnglishSpacing(editor);
   await editor.getByRole("button", { name: "Edit text", exact: true }).click();
   await editor.locator("h2[contenteditable=true]").fill("My edited excerpt");
   await editor.getByRole("button", { name: "Remove logo" }).click();
@@ -193,6 +219,7 @@ test("the Quran range hero exports every selected ayah in one image", async ({ p
   const editor = page.getByRole("dialog", { name: "Share selected ayahs", exact: true });
   await expect(editor.locator(".quran-study-ending")).toHaveText(["۝١٥٩", "۝١٦٠"]);
   await expect(editor.locator('section[lang="en"] sup')).toHaveText(["3:159", "160"]);
+  await expectEnglishSpacing(editor);
   await expect(editor.locator(".hadith-share-body article")).toBeInViewport({ ratio: 0.99 });
   await editor.getByRole("button", { name: "Decrease Arabic text size" }).click();
   await expect(editor.getByRole("spinbutton", { name: "Arabic text size" })).toHaveText("95%");

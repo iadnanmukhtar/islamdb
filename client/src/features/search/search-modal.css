@@ -161,6 +161,13 @@
   margin-bottom: 0.65rem;
 }
 
+.command-search-heading-filter {
+  border-block: 1px solid var(--ux-border);
+  margin-block: .35rem .6rem;
+  padding-block: .4rem;
+}
+.command-search-heading-filter label { margin: 0; }
+
 .command-search-book-list {
   display: grid;
   gap: 0.25rem 0.75rem;

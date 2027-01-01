@@ -13,7 +13,8 @@
 .hadith-record .passage-columns > section:only-child {
   grid-column: 1 / -1;
 }
-:is(.chapter-stream .hadith-record, .hadith-reading-record) > h2 {
+:is(.chapter-stream .hadith-record, .hadith-reading-record) > h2,
+.search-result-content > h2 {
   font: 700 calc(1.36 * var(--section-english))/1.35 var(--ux-font-ui);
   margin: 0 0 .5rem;
 }
@@ -23,22 +24,26 @@
 }
 .hadith-reading-record .hadith-virtual-note .prose > p:not(:last-child) { margin: 0 0 .25rem; }
 :is(.chapter-stream, .hadith-reading-record) .hadith-narrator { color: var(--c-footnote-muted, var(--ux-muted)); }
-.hadith-reading-record .hadith-card-footer {
+.hadith-reading-record .hadith-card-footer,
+.search-result :is(.passage-context, .hadith-canonical-location, .search-result-grading) {
   color: #2c9be5;
   margin-top: .65rem;
 }
-.hadith-record .passage-columns > section {
+.hadith-record .passage-columns > section,
+:is(.search-result-columns > section, .search-result-full-body) {
   --hadith-detail-size: 100%;
   --markdown-footnote-size: var(--hadith-detail-size);
   --reader-note-size: 100%;
   --reader-note-arabic-size: var(--hadith-detail-size);
   --shared-note-scale: 1;
 }
-.hadith-record .passage-columns > section[lang="ar"] {
+.hadith-record .passage-columns > section[lang="ar"],
+:is(.search-result-columns > section, .search-result-full-body)[lang="ar"] {
   --hadith-detail-size: 82%;
 }
 /* Linked footnotes can also be rendered inside a separate editor footer. */
-.hadith-record .passage-columns > section :is(.hadith-card-footer, .hadith-editorial-note, .footnote, .hadith-virtual-note, .passage-endnote, .footnotes) {
+.hadith-record .passage-columns > section :is(.hadith-card-footer, .hadith-editorial-note, .footnote, .hadith-virtual-note, .passage-endnote, .footnotes),
+.search-result :is(.passage-context, .hadith-canonical-location, .search-result-grading) {
   font-size: var(--hadith-detail-size);
   line-height: var(--markdown-leading);
 }

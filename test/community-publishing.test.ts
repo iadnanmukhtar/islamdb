@@ -80,3 +80,18 @@ test("drafts skip search and public saves commit a recoverable job without waiti
   assert.ok(requests.some(url => url.includes("article_42")));
   assert.equal(jobs.size, 0);
 });
+
+test("Community feed and detail preserve public sampler links and strip private destinations", async () => {
+  const { default: community } = await import("../server/features/community/services/Community.js");
+  const sampler = "https://hadithunlocked.com/help/notebook/sampler";
+  const links = [sampler, "/help/notebook/sampler", "/notebook/app", sampler + "?note_source=private",
+    "https://drive.google.com/file/d/private", "https://docs.google.com/document/d/private"];
+  const view = community.postView({ kind: "note", id: 42, handle: "writer",
+    public_markdown: links.map((url, i) => `[link${i}](${url})`).join(" ") });
+  for (const html of [view.feedHtml, view.html]) {
+    assert.ok(html.includes(`href="${sampler}"`));
+    assert.ok(html.includes('href="/help/notebook/sampler"'));
+    assert.doesNotMatch(html, /private|notebook\/app/);
+    assert.match(html, /link2 link3 link4 link5/);
+  }
+});

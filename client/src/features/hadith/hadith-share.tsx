@@ -185,6 +185,8 @@ export default function HadithShare(p: {
     stage.append(snapshot);
     dialog.append(stage);
     try {
+      // The cloned surah artwork needs its intrinsic size before we fit the text.
+      await Promise.all(Array.from(snapshot.querySelectorAll("img"), image => image.decode()));
       const content = snapshot.querySelector<HTMLElement>(".hadith-share-card-inner")!;
       if (!manual || overflows(content)) fitShareCard(snapshot, content);
       if (overflows(content)) throw Error("Shorten the text to fit this image.");

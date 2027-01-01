@@ -191,7 +191,9 @@ function content(markdown: unknown, excerptLimit = 280, { linkPreviews = true } 
   // Published HTML must never expose private Drive files or notebook destinations.
   $('a').each((_, el) => {
     const href = $(el).attr('href') || '';
-    if (/drive\.google\.com|docs\.google\.com|(?:^|\/)notebook(?:[/?#]|$)|[?&]note_source=/i.test(href)) $(el).replaceWith($(el).contents());
+    const publicSampler = /^(?:https:\/\/hadithunlocked\.com)?\/help\/notebook\/sampler\/?(?:#.*)?$/.test(href);
+    if (/drive\.google\.com|docs\.google\.com|[?&]note_source=/i.test(href) ||
+        (!publicSampler && /(?:^|\/)notebook(?:[/?#]|$)/i.test(href))) $(el).replaceWith($(el).contents());
     else $(el).attr('rel', 'ugc nofollow noopener');
   });
   $('img').each((_, el) => { if (/drive\.google\.com|docs\.google\.com/i.test($(el).attr('src') || '')) $(el).remove(); });

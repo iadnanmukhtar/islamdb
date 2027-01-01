@@ -1,3 +1,5 @@
+import { canonicalMatches, prefixPage } from "./canonicalSearch.js";
+import { matchesSearchTerm, searchTerms } from "../../../shared/search-query.js";
 import { studyFilter, studyLabel } from "../../../shared/study-search.js";
 import { canonicalIntroductionPath } from "../../../shared/book-path.js";
 import { escapeHtml } from "./html.js";
@@ -9,6 +11,7 @@ import { createHash } from "node:crypto";
 import { HttpError, rows, type Page } from "../../db.js";
 import { publicArticle } from "../notebook/publicArticle.js";
 import { referenceParts } from "../library/services/Books.js";
+import { headingMatches } from "./headingSearch.js";
 import { expandModalFilters } from "./modal.js";
 import { searchText, normalize } from "./searchText.js";
 import { sources } from "./sources.js";
@@ -20,7 +23,7 @@ export const maxSearchResults = 1000;
 
 export { normalize };
 export function snippet(text: string, query: string, full = false) {
-  const terms: string[] = normalize(query).match(/[\p{L}\p{N}]+/gu) || [];
+  const terms = searchTerms(query);
   const findPhrase = !full && terms.length > 1;
   const tokens: RegExpExecArray[] = [];
   const words: string[] = [];
@@ -38,7 +41,7 @@ export function snippet(text: string, query: string, full = false) {
         tokens.push(token);
         words.push(word);
       }
-      if (terms.some(term => word.includes(term))) {
+      if (matchesSearchTerm(word, terms)) {
         if (!matches.length) {
           matchStart = token.index;
           if (!full && !findPhrase) scanUntil = excerptStart(matchStart) + excerptLength;
@@ -109,6 +112,16 @@ export async function autocompleteSuggestions(term: string, filters: Record<stri
   const source = searchModule;
   if (term.trim().length < 2 || source.isExpressionQuery(term)) return [];
   validateQuery(term);
+  if (filters.headings === "1") {
+    if (part === "catalog") return [];
+    const result = await search(term, filters, page, "suggestions");
+    return result.items.map<Suggestion>(hit => ({
+      type: "Heading", url: hit.url, label: hit.title, fragment: hit.snippet,
+      lang: /\p{Script=Arabic}/u.test(term) ? "ar" : "en",
+      metadata_ar: runtime.booksByAlias.get(hit.book)?.shortName,
+      metadata_en: runtime.booksByAlias.get(hit.book)?.shortName_en || hit.book,
+    }));
+  }
   const { books, commentaries } = await expandModalFilters(filters);
   const scopes = books.map(book => book === "tafsir" ? "commentaries" : book);
   if (commentaries.length && !scopes.includes("commentaries")) scopes.push("commentaries");
@@ -235,6 +248,8 @@ function validateQuery(q: unknown) {
 
 export async function searchFilters(q: unknown, filters: Record<string, unknown>) {
   validateQuery(q);
+  if (filters.headings !== undefined && filters.headings !== "1")
+    throw new HttpError(400, "Invalid heading filter");
   const filter: string[] = [];
   for (const field of ["corpus", "book", "category"]) {
     if (filters[field] === undefined) continue;
@@ -245,10 +260,12 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
   }
   let articleScope = "";
   const allowHadith = (!filters.corpus || filters.corpus === "hadith") && !filters.category;
-  const needsCatalog = filters.b !== undefined || filters.tafsir !== undefined ||
+  const needsCatalog = filters.headings === "1" || filters.b !== undefined || filters.tafsir !== undefined ||
     filters.book !== undefined || (allowHadith && referenceParts(String(q)));
   const { books, commentaries } = needsCatalog
     ? await expandModalFilters(filters) : { books: [], commentaries: [] };
+  if (filters.headings === "1")
+    return { articleScope, books, commentaries, hadith: hadithSearchScope(String(q), null) };
   const aliases: string[] = [];
   if (books.length || commentaries.length) {
     const clauses = new Set<string>();
@@ -318,12 +335,22 @@ export async function searchFilters(q: unknown, filters: Record<string, unknown>
 }
 
 export async function search(q: unknown, filters: Record<string, unknown>, page: Page, mode?: "suggestions") {
-  const { articleScope, hadith } = await searchFilters(q, filters);
+  const { articleScope, hadith, books, commentaries } = await searchFilters(q, filters);
+  const headingHit = (hit: Awaited<ReturnType<typeof canonicalMatches>>[number]) => {
+    const title = (/\p{Script=Arabic}/u.test(String(q)) ? hit.titleAr : hit.titleEn) || hit.titleEn || hit.titleAr;
+    return { ...hit, title, snippet: snippet(title, String(q), true), references: undefined, category: "" };
+  };
+  if (filters.headings === "1") {
+    const result = await headingMatches(String(q), filters, books, commentaries, page, maxSearchResults);
+    return { ...result, facets: undefined, items: result.items.map(headingHit) };
+  }
+  const canonical = (await canonicalMatches(String(q), filters, books, commentaries)).slice(0, maxSearchResults);
+  const rest = prefixPage(canonical, page);
   const searchIndex = scopedSearch(mode || "search", hadith);
-  const start = articleScope ? 0 : page.offset;
-  const end = page.offset - start + page.size;
+  const start = articleScope ? 0 : rest.offset;
+  const end = rest.offset - start + rest.size;
   const target = end + (mode ? 0 : 1);
-  let batchSize = Math.min(maxSearchResults, target);
+  let batchSize = Math.min(maxSearchResults, Math.max(1, target));
   const fetchHits = (offset: number) =>
     searchIndex({
       matchingStrategy: mode ? "all" : undefined,
@@ -359,8 +386,9 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
     batchSize = Math.min(maxSearchResults - offset, batchSize * 2);
     result = await fetchHits(offset);
   }
-  const hits = await projectSearchHits(eligible.slice(end - page.size, end), hadith);
-  const nextOffset = eligible.length > end ? start + end : null;
+  const hits = await projectSearchHits(eligible.slice(end - rest.size, end), hadith);
+  const next = page.offset + page.size;
+  const nextOffset = next < maxSearchResults && (next < canonical.length || eligible.length > end) ? next : null;
   // An article can be edited or withdrawn between index generations.
   const articles = hits.filter((hit) => hit.corpus === "community");
   const current = new Map<string, string | undefined>();
@@ -375,7 +403,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
       current.set(String(row.sourceId), toDocument("article", row).revision);
   }
   return {
-    items: hits
+    items: [...rest.items.map(headingHit), ...hits
       .filter(
         (h) =>
           h.corpus !== "community" ||
@@ -392,7 +420,7 @@ export async function search(q: unknown, filters: Record<string, unknown>, page:
         references: h.references,
         title: searchText(h.title),
         snippet: snippet(searchText(h.original), String(q)),
-      })),
+      }))],
     facets: result.facetDistribution,
     nextOffset,
   };

@@ -53,9 +53,11 @@
 }
 .hadith-share-settings {
   overflow: auto;
-  padding: 24px;
-  font-size: 17px;
+  padding: 20px;
+  font-size: 16px;
 }
+.hadith-share-settings strong { font-weight: 600; }
+.share-size [role="spinbutton"] { font-size: 16px; }
 .share-formats {
   margin-top: 14px;
   background: #f3f6f4;
@@ -74,7 +76,7 @@
   color: #205d43;
 }
 .share-size-heading {
-  margin: 24px 0 6px;
+  margin: 20px 0 6px;
   border-top: 1px solid #dde4df;
   padding-top: 10px;
 }
@@ -96,8 +98,8 @@
 .share-edition { margin-top: 10px; }
 .share-edition select { min-width: 0; flex: 1; font-size: 14px; }
 .hadith-share-exports {
-  margin: 0 24px;
-  padding: 12px 0 24px;
+  margin: 0 20px;
+  padding: 12px 0 20px;
   border-top: 1px solid #dde4df;
   flex-direction: column;
   align-items: stretch;
@@ -127,7 +129,8 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.85rem;
+  font-size: 14px;
+  font-weight: 500;
 }
 .hadith-share-english-toggle input.form-check-input {
   flex: none;
@@ -184,7 +187,10 @@
   text-align: start;
   overflow-wrap: anywhere;
 }
+.hadith-share-english-only { --share-base: 24px; }
 .hadith-share-card-inner {
+  --share-english-size: calc(var(--share-base, 18px) * var(--share-scale) * var(--share-en));
+  --share-leading: 1.34;
   box-sizing: border-box;
   min-height: 0;
   zoom: var(--share-content-zoom, 1);
@@ -200,7 +206,7 @@
 }
 .hadith-share-dialog .hadith-share-card .hadith-share-title {
   margin: 0 0 calc(16px * var(--share-scale));
-  font: var(--ux-emphasis-weight) calc(25px * var(--share-scale) * var(--share-en))/1.18
+  font: var(--ux-emphasis-weight) calc(1.35 * var(--share-english-size))/1.25
     var(--ux-font-ui);
   letter-spacing: normal;
   color: #111;
@@ -238,7 +244,8 @@
 }
 .hadith-share-ref {
   margin-bottom: calc(7px * var(--share-scale));
-  font: var(--ux-body-weight) 14px/1.3 var(--ux-font-ui);
+  font: var(--ux-body-weight) calc(.9 * var(--share-english-size))/1.35 var(--ux-font-ui);
+  text-wrap: pretty;
   color: #45494b;
 }
 .hadith-share-section[lang="ar"] .hadith-share-ref {
@@ -246,8 +253,10 @@
     400 calc(16px * var(--share-scale) * var(--share-ar))/1.3 Kitab,
     serif;
 }
+/* Inline Quran translations share the section’s line box with the attribution. */
+.hadith-share-quran .hadith-share-section:lang(en),
 :is(.hadith-share-text, .hadith-share-text-editor) {
-  font: var(--ux-body-weight) calc(18px * var(--share-scale) * var(--share-en))/1.34
+  font: var(--ux-body-weight) var(--share-english-size)/var(--share-leading)
     var(--ux-font-ui);
   color: #111;
 }
@@ -280,13 +289,13 @@
   unicode-bidi: isolate;
   white-space: nowrap;
 }
-.hadith-share-english-only .hadith-share-section :is(.hadith-share-text, .hadith-share-text-editor) {
-  font-size: calc(24px * var(--share-scale) * var(--share-en));
-}
 .hadith-share-quran:has(.hadith-share-section[hidden]:not([lang="ar"]))
   .hadith-share-section[lang="ar"]
   :is(.hadith-share-text, .hadith-share-text-editor) {
   font-size: calc(31px * var(--share-scale) * var(--share-ar));
+}
+.hadith-share-section:lang(en) .hadith-share-text {
+  --markdown-leading: var(--share-leading);
 }
 .hadith-share-dialog .hadith-share-text p {
   margin: 0 0 0.45em;
@@ -299,14 +308,14 @@
 .hadith-share-dialog .hadith-share-footer {
   display: grid;
   align-items: stretch;
-  gap: 8px;
+  gap: .55em;
   margin: auto 0 0;
   padding: calc(15px * var(--share-scale)) 0 0;
   border: 0;
   border-top: 1px solid #705d3838;
   background: transparent;
   color: #333;
-  font: var(--ux-body-weight) 14px/1.25 var(--ux-font-ui);
+  font: var(--ux-body-weight) calc(15.3px * var(--share-scale))/1.3 var(--ux-font-ui);
 }
 .hadith-share-brand {
   display: flex;
@@ -368,7 +377,7 @@
     padding-block: max(4px, env(safe-area-inset-top)) 4px;
   }
   .hadith-share-dialog .hadith-share-body { grid-row: 2; padding: 12px 10px; }
-  .hadith-share-settings { padding: 10px 16px; font-size: 16px; }
+  .hadith-share-settings { padding: 10px 16px; }
   .hadith-share-settings > strong, .share-secondary { display: none; }
   .share-formats { margin: 0; }
   .share-size-heading { margin: 0; border: 0; padding: 0; }
@@ -395,9 +404,6 @@
     box-shadow: 0 4px 16px #0002;
   }
 }
-@media (max-width: 575.98px) {
-  .hadith-share-dialog .hadith-share-footer { font-size: 12px; }
-}
 @media (max-height: 700px) and (max-width: 799px) {
   .share-edition { margin-top: 6px; }
   .hadith-share-settings { padding-block: 6px; }
@@ -420,9 +426,9 @@
 .hadith-share-attribution {
   margin-inline-start: .3em;
   color: #59636c;
-  font: var(--ux-body-weight) calc(15px * var(--share-scale) * var(--share-en))/1.35 var(--ux-font-ui);
+  font: var(--ux-body-weight) calc(.85 * var(--share-english-size))/1.3 var(--ux-font-ui);
   white-space: nowrap;
 }
 
-.hadith-share-grade, .hadith-share-location { color: #2c9be5; }
+.hadith-share-grade, .hadith-share-location, .hadith-share-location a { color: #406687; }
 .hadith-share-grade { font-weight: 700; }

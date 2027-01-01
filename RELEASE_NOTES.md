@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+### Find canonical hadith titles
+
+Regular search, Headings only and autocomplete now include English and Arabic canonical titles, including parent topics. A selected collection links to its own canonical chapter. Broader searches use the combined Index so each topic appears once alongside the original source results.
+
+Verified both languages and search modes in Chrome and through the API. Opened Bukhari’s “Faith and the unseen” chapter from the results and checked combined Index matches, Sirah exclusion, suggestions and pagination across the transition to original results.
+
+### Search references and bilingual spacing
+
+History and Sirah results use a short section link when its wording repeats the title. Matches in visible references, source labels, author names and translator credits now receive highlighting. When one bilingual heading runs about two lines longer, each excerpt starts below its own heading.
+
+Repeated 135 searches across 27 groups in Chrome at 390 and 1400 pixels. Checked 757 cards at each width, including 26 compact section links. No horizontal overflow was detected. Playwright covered navigation targets, highlights and uneven headings.
+
+### Quran search order and dictionary startup
+
+Quran searches show up to three leading ayat before the first dictionary entry. Dictionary search loads glossary meanings in one database read per refresh. Verified the ordering in five Quran searches and tested pagination, glossary matches and the read count. A fresh local API process returned the first search in 4.6 seconds and the next in 0.22 seconds.
+
+### Community post bylines
+
+Posts show the author’s name above the handle and date, with Follow on the right. Posts and articles share the same author controls. Visually checked the announcement in Chrome at 320, 420 and 1440 pixels and ran the client type check.
+
+### Community links to the Notebook sampler
+
+The public Notebook sampler stays clickable in the Community feed and on individual posts. Private Notebook and Google Drive links still appear as plain text. Verified both renderings with the published announcement in Chrome using local server output and added regression tests for public and private links.
+
+### Search headings within selected sources
+
+Choose **Headings only** below the categories in the search dialog or results filters to search English and Arabic chapter and section titles within selected categories, groups or books. Sharh matches use the heading being explained. Blog and Community match published article titles. Suggestions, shareable links and subsequent pages retain the selection. The reader queries the source outlines directly, including headings without a canonical mapping.
+
+Verified on the local reader with Chrome at desktop and phone widths. Checked Arabic and English heading matches, book and category restrictions, autocomplete and pagination against the search API.
+
+### Consistent reading sizes across search results
+
+Search excerpts and source previews now follow the hadith detail page’s English and Arabic text sizes. Quran verses use Hafs at 116% of the regular Arabic size. Side-by-side results align references and titles, with first lines aligned for similar-height headings, while phone results stay stacked. Headings, introductions, shuruh, History & Sirah, catalog and dictionary entries, and community articles share consistent title spacing. Arabic search titles now use 110% of the Arabic body size, while English titles retain the reader’s 136% scale. Heading-only matches show “Heading” and skip empty body space. Section links use the same blue footer styling, and hadith classification and grading appear in bold.
+
+Verified in Chrome at desktop and phone widths at 100% and 125% passage size using Bukhari 6689, tafsir, translation, Sirah and blog results. Checked headings, introductions, shuruh, Ayah Study, Quran verses, community posts, catalog and dictionary results at desktop and phone widths. Playwright coverage includes mixed titles and padding, full-width excerpts, bilingual footer sizes, grading weight and proportional verse scaling.
+
+### Clearer Hadith and Quran share images
+
+English lines now use 1.34× spacing, including inline Quran translations. Titles, narrator lines, translator credits and subdued source details scale with the card. Arabic line spacing and paragraph margins stay unchanged. The modal has more consistent labels, percentages and spacing, and Quran downloads wait for the surah artwork before fitting the text.
+
+Verified in Chrome on desktop and mobile using Bukhari 2 and Quran 2:255 previews and PNG downloads. Playwright checks measured rendered line spacing and covered editing, sizing, language changes and portrait and square exports.
+
 ### Keep Markdown slash commands active while editing
 
 Moving the cursor inside a slash command or its arguments keeps the popup open. Leaving hides it and returning restores it. Esc dismisses the command so subsequent prose stays out of search. Verified in Chrome and Playwright with mouse and keyboard movement, inline edits, command completion and Esc.

@@ -1,3 +1,5 @@
+import { canonicalMatches } from "./canonicalSearch.js";
+import { headingMatches } from "./headingSearch.js";
 import { corpusSearch } from "./client.js";
 import { canonicalIntroductionPath } from "../../../shared/book-path.js";
 import { dictionaryResults, interleaveWords, wordResult } from "./dictionaryResults.js";
@@ -21,6 +23,14 @@ import { initialize } from "../study/studyGateway.js";
 import { decorateHadiths, headingPath } from "../hadith/hadithNavigation.js";
 import { searchText } from "./searchText.js";
 import { sources, supportedCommentary } from "./sources.js";
+
+// Preserve word boundaries and numbers when comparing a passage to its section.
+function repeatsTitle(title: string | null, section: string | null) {
+  const key = (text: string) => text.normalize("NFKD").toLowerCase()
+    .replace(/[\p{M}ـ]/gu, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const normalized = title && key(title);
+  return !!normalized && !!section && normalized === key(section);
+}
 
 const recordFields = (
   number: string,
@@ -244,6 +254,8 @@ async function hydrate(
           };
         }
         const meta = row.report;
+        const titleEn = row.titleEn && searchText(row.titleEn);
+        const titleAr = row.titleAr && searchText(row.titleAr);
         const context =
           row.level && (row.contextAr || row.contextEn)
             ? {
@@ -287,7 +299,12 @@ async function hydrate(
             );
         }
         return {
-          context,
+          context: context && hit.corpus === "sirah" ? {
+            ...context, repeated: {
+              en: repeatsTitle(titleEn, context.en),
+              ar: repeatsTitle(titleAr, context.ar),
+            },
+          } : context,
           canonicalPath: meta?.canonicalPath,
           sourceReference,
           narrator: meta?.hdithNarrator,
@@ -317,8 +334,8 @@ async function hydrate(
             ? ayahs.map(v => ({ ref: v.ref, html: snippet(v.text, highlight ? q : "", true) }))
             : hit.corpus === "translation" ? ayahs : [],
           sourcePreviews,
-          titleEn: row.titleEn && snippet(searchText(row.titleEn), q, true),
-          titleAr: row.titleAr && snippet(searchText(row.titleAr), q, true),
+          titleEn: titleEn && snippet(titleEn, q, true),
+          titleAr: titleAr && snippet(titleAr, q, true),
           postKind: row.postKind,
           isBlog: Boolean(Number(row.isBlog)),
           author: row.author,
@@ -405,6 +422,14 @@ export async function resultPage(
     q,
     filters,
   );
+  const headingResult = (hit: Awaited<ReturnType<typeof canonicalMatches>>[number]) => ({
+    ...hit, alias: hit.book, book: hit.bookName, fragments: [], ayahs: [],
+    titleEn: snippet(hit.titleEn, String(q), true), titleAr: snippet(hit.titleAr, String(q), true),
+  });
+  if (filters.headings === "1") {
+    const result = await headingMatches(String(q), filters, books, commentaries, page, maxSearchResults);
+    return { ...result, items: result.items.map(headingResult) };
+  }
   const searchIndex = scopedSearch("result_page", hadith);
   const attributesToRetrieve = [
     "id",
@@ -479,11 +504,19 @@ export async function resultPage(
   const query = String(q);
   const includeWords = !hadith.reference && !filters.category &&
     catalogScope(filters, books, commentaries)("quran", "quran");
-  const [catalog, dictionary] = await Promise.all([
+  const [canonical, catalog, dictionary] = await Promise.all([
+    canonicalMatches(query, filters, books, commentaries),
     catalogMatches(query, filters, books, commentaries),
     includeWords ? dictionaryResults(query) : { query, words: [] },
   ]);
-  const merged = interleaveWords(hits, dictionary.words);
+  catalog.push(...canonical.map(headingResult));
+  // Lead with a short run of ayat in Quran scope. Keep dictionary entries
+  // reachable even if the query fills the entire 1,000-result window.
+  const quranScope = filters.area === "quran" || filters.corpus === "quran" ||
+    (selections.length === 1 && selections[0] === "quran");
+  let leadingAyahs = 0;
+  while (quranScope && leadingAyahs < 3 && hits[leadingAyahs]?.corpus === "quran") leadingAyahs++;
+  const merged = interleaveWords(hits, dictionary.words, leadingAyahs);
   const total = Math.min(maxSearchResults, catalog.length + merged.length);
   const end = Math.min(page.offset + page.size, total);
   const prefix = catalog.slice(page.offset, end);

@@ -19,7 +19,7 @@ import {
 import { useBeforeLeave, useLocation, useNavigate } from "@solidjs/router";
 import { suggestionHtml } from "./suggestion-html";
 import { json, type Row } from "../../shared/data";
-import { toggleFilter, SearchFilters, sources, broad, searchFilters, isQuranScope, quranScopeFilters, type Section, type Filter } from "./search-filters";
+import { headingsOnly, toggleFilter, SearchFilters, sources, broad, searchFilters, isQuranScope, quranScopeFilters, type Section, type Filter } from "./search-filters";
 import { devicePreferences } from "../settings/preferences";
 import "./search-modal.css";
 
@@ -88,7 +88,7 @@ export function SearchModal(p: {
     // Full-screen search selects a Mushaf page. Other scopes must include
     // Quran text for a dictionary entry to be a valid result.
     const filters = selected();
-    if (bookMode() || filters.some(f => f.field === "category" ||
+    if (bookMode() || filters.some(f => f.field === headingsOnly.field || f.field === "category" ||
         (["book", "corpus"].includes(f.field) && f.value !== "quran"))) return false;
     const sources = filters.filter(f => f.field === "b" || f.field === "tafsir");
     if (sources.length && !sources.some(f => f.field === "b" && f.value === "quran")) return false;
@@ -177,7 +177,8 @@ export function SearchModal(p: {
     remember();
   }
   function pick(value: string) {
-    choose(value === "quran" ? quranScopeFilters : broad.filter(f => f.value === value));
+    const sources = value === "quran" ? quranScopeFilters : broad.filter(f => f.value === value);
+    choose([...sources, ...selected().filter(f => f.field === headingsOnly.field)]);
     requestAnimationFrame(() => { if (dialog.open) input.focus(); });
   }
   function toggle(option: Filter, section?: string) {

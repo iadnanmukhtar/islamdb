@@ -1,3 +1,4 @@
+import { matchesSearchTerm, normalize, searchTerms } from "../../../../shared/search-query";
 import { studyLabel } from "../../../../shared/study-search";
 import { visibleSearchParams } from "./search-params";
 import { onTranslationSession } from "../account/google-sign-in";
@@ -51,6 +52,7 @@ const kinds: Record<string, string> = {
   sharh: "Sharh",
   sirah: "History & Sirah",
   intro: "Introduction",
+  toc: "Heading",
 };
 type ResultPage = {
   items: Row[];
@@ -63,11 +65,32 @@ function isSearchLanguage(fragment: Row) {
   return fragment.lang === "en" || fragment.lang === "ar";
 }
 
+// Compare the actual wrapped heights after font loading and every resize.
+// Only separate the excerpts when alignment would leave two lines of empty space.
+function observeTitles(columns: HTMLElement) {
+  const titles = [...columns.querySelectorAll("h2")];
+  if (!titles.length) return;
+  const update = () => {
+    const heights = titles.map(title => title.getBoundingClientRect().height);
+    const gap = Math.abs(heights[0] - (heights[1] || 0));
+    const line = Math.min(...titles.map(title => parseFloat(getComputedStyle(title).lineHeight)));
+    columns.classList.toggle("independent-excerpts", gap >= 2 * line - 1);
+  };
+  const observer = new ResizeObserver(update);
+  titles.forEach(title => observer.observe(title));
+  update();
+  onCleanup(() => observer.disconnect());
+}
+
 function SearchResult(p: {
   row: Row;
+  terms: string[];
   only?: ColumnLanguage;
 }) {
   const r = p.row;
+  // Metadata is plain text. Keep it out of the excerpt HTML pipeline.
+  const highlight = (value: string) => String(value ?? "").split(/([\p{L}\p{M}\p{N}]+)/gu)
+    .map((part, i) => i % 2 && matchesSearchTerm(normalize(part), p.terms) ? <mark>{part}</mark> : part);
   const href = readerHref(r.url);
   const book = { alias: r.alias, type: r.corpus, shortName_en: r.book, shortName: r.bookAr, name_en: r.name_en, name: r.name };
   const article = r.corpus === "community";
@@ -125,6 +148,10 @@ function SearchResult(p: {
     </div>
   );
   const fullWidthBody = bodies.length === 1 && fragments.length > 1 ? bodies[0] : undefined;
+  let columns!: HTMLDivElement;
+  createEffect(() => {
+    if (bodies.length === 2 && !p.only) observeTitles(columns);
+  });
   const body = (f: Row) => <>
     <Show when={f.ayahs}>{ayahs()}</Show>
     <Show when={f.html}>
@@ -134,8 +161,9 @@ function SearchResult(p: {
       </div>
     </Show>
     <Show when={r.context?.[f.lang === "ar" ? "ar" : "en"]}>
-      <Show when={r.corpus === "hadith"} fallback={<a class="passage-context" href={readerHref(r.context.href)}>
-        § {f.lang === "ar" ? r.context.ar : r.context.en}
+      <Show when={r.corpus === "hadith"} fallback={<a class="passage-context" href={readerHref(r.context.href)}
+        title={r.context.repeated?.[f.lang] ? r.context[f.lang] : undefined}>
+        § {r.context.repeated?.[f.lang] ? (f.lang === "ar" ? "القسم" : "Section") : highlight(r.context[f.lang])}
       </a>}>
         <SourceLocation class="passage-context" book={book} arabic={f.lang === "ar"}
           headings={[{href:r.context.href, title:r.context.ar, title_en:r.context.en}]} />
@@ -144,7 +172,7 @@ function SearchResult(p: {
     <CanonicalLocation path={r.canonicalPath} book={book} arabic={f.lang === "ar"} />
     <Show when={r.classification || r.grade}>
       <small class="search-result-grading">
-        {[
+        {highlight([
           r.classification?.attribution,
           ...(r.classification?.chainCategories || []),
         ]
@@ -153,7 +181,7 @@ function SearchResult(p: {
           .concat(
             r.grade?.[f.lang === "ar" ? "grade" : "grade_en"] || [],
           )
-          .join(" · ")}
+          .join(" · "))}
       </small>
     </Show>
   </>;
@@ -162,10 +190,10 @@ function SearchResult(p: {
       <header class="search-result-header">
         <span class="ux-pill">{r.study ? studyLabel(r.study.category) : kind}</span>
         <Show when={r.study}>
-          <a href={href}>{r.quranReference?.en || r.reference}</a>
+          <a href={href}>{highlight(r.quranReference?.en || r.reference)}</a>
         </Show>
         <Show when={!r.study && r.author}>
-          <span dir="auto">{r.author}</span>
+          <span dir="auto">{highlight(r.author)}</span>
         </Show>
         <Show when={r.publishedAt}>
           <time datetime={r.publishedAt}>
@@ -187,18 +215,18 @@ function SearchResult(p: {
       <Show when={r.ayahs?.length && !parallelAyahs && (p.only !== "en" || r.study)}>
         {ayahs()}
       </Show>
-      <div class="ui-reading-columns search-result-columns" dir="ltr">
+      <div ref={columns} class="ui-reading-columns search-result-columns" dir="ltr">
         <For each={fragments.filter((f) => visible(f.lang))}>
           {(f: Row) => (
             <section lang={f.lang} dir={f.lang === "en" ? "ltr" : "rtl"}>
               <Show when={!article && r.corpus !== "catalog"}>
                 <div class="search-result-reference">
                   <a href={href}>
-                    <bdi>{label(f.lang)}</bdi>
+                    <bdi>{highlight(label(f.lang))}</bdi>
                   </a>
-                  <Show when={r.study && r.author}><span class="text-secondary">{r.author}</span></Show>
+                  <Show when={r.study && r.author}><span class="text-secondary">{highlight(r.author)}</span></Show>
                   <Show when={r.sourceReference}>{source =>
-                    <a href={readerHref(source().href)} class="search-result-source-reference"><bdi>({f.lang === "ar" ? source().ar : source().en})</bdi></a>
+                    <a href={readerHref(source().href)} class="search-result-source-reference"><bdi>({highlight(f.lang === "ar" ? source().ar : source().en)})</bdi></a>
                   }</Show>
                   <Show when={r.corpus === "hadith" && f.lang === "en"}>
                     <HadithDetailLink href={href} />
@@ -206,22 +234,26 @@ function SearchResult(p: {
                   <Show
                     when={r.narrator?.[f.lang === "ar" ? "name" : "name_en"]}
                   >
-                    {(name) => <span>– {name()}</span>}
+                    {(name) => <span>– {highlight(name())}</span>}
                   </Show>
                 </div>
               </Show>
-              <Show
-                when={
-                  f.lang === "en" ? r.titleEn : f.lang === "ar" ? r.titleAr : ""
-                }
-              >
-                {(title) => (
-                  <h2>
-                    <a href={href} dir="auto" innerHTML={html(title())} />
-                  </h2>
-                )}
-              </Show>
-              <Show when={!fullWidthBody}>{body(f)}</Show>
+              <div class="search-result-content">
+                <Show
+                  when={
+                    f.lang === "en" ? r.titleEn : f.lang === "ar" ? r.titleAr : ""
+                  }
+                >
+                  {(title) => (
+                    <h2>
+                      <a href={href} dir="auto" innerHTML={html(title())} />
+                    </h2>
+                  )}
+                </Show>
+                <Show when={!fullWidthBody && (f.html || f.ayahs || r.context || r.canonicalPath?.length || r.classification || r.grade)}>
+                  <div class="search-result-body">{body(f)}</div>
+                </Show>
+              </div>
             </section>
           )}
         </For>
@@ -252,10 +284,12 @@ function SearchResult(p: {
 
 function ResultStream(p: {
   endpoint: string;
+  query: string;
   first?: ResultPage;
   filters: () => JSX.Element;
   sort: () => JSX.Element;
 }) {
+  const terms = createMemo(() => searchTerms(p.query));
   const [only, setOnly] = createSignal<ColumnLanguage>();
   const [pages, setPages] = createSignal<ResultPage[]>([]);
   const [busy, setBusy] = createSignal(false),
@@ -362,14 +396,14 @@ function ResultStream(p: {
             >
               <For each={data().items}>
                 {(row) => (
-                  <SearchResult row={row} only={only()} />
+                  <SearchResult row={row} terms={terms()} only={only()} />
                 )}
               </For>
               <For each={pages()}>
                 {(page) => (
                   <For each={page.items}>
                     {(row) => (
-                      <SearchResult row={row} only={only()} />
+                      <SearchResult row={row} terms={terms()} only={only()} />
                     )}
                   </For>
                 )}
@@ -516,6 +550,7 @@ export function SearchResults() {
           {(key) => (
             <ResultStream
               endpoint={key}
+              query={term()}
               first={current()?.page}
               filters={() => (
                 <SelectedFilterPills items={selected()} label={f => f.label}

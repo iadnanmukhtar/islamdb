@@ -31,12 +31,20 @@ test("a release without local files serves the published dictionary with corpus 
   ];
   const originalDetails = structuredClone(details);
   const batches: string[][] = [];
+  let glossaryReads = 0;
   const edits: { entry_path: string; field: string; content: string }[] = [];
   t.mock.method(pool, "query", async (sql: string) => {
     assert.match(sql, /^CREATE TABLE IF NOT EXISTS quran_dictionary_edits/);
     return [{}];
   });
   t.mock.method(pool, "execute", async (sql: string, params: string[]) => {
+    if (sql.includes("FROM quran_study_links")) {
+      if (sql.includes("SELECT l.lemma")) {
+        glossaryReads++;
+        return [[{ surah: 19, ayah: 4, lemma: "وَهَنَ".normalize("NFC"), details: { text: "وَهَنَ", source: "معجم" }, content: "فَتَرَ" }]];
+      }
+      return [[]];
+    }
     if (sql.includes("FROM quranpedia_records")) return [[]];
     if (sql.includes("FROM quran_dictionary_edits")) return [edits];
     if (sql.startsWith("INSERT INTO quran_dictionary_edits")) {
@@ -55,7 +63,7 @@ test("a release without local files serves the published dictionary with corpus 
       return [
         [
           {
-            surah: 19,
+            id: 1, surah: 19,
             ayah: 4,
             word: 4,
             text: "وَهَنَ",
@@ -69,7 +77,7 @@ test("a release without local files serves the published dictionary with corpus 
             meaning_en: "weakened",
           },
           {
-            surah: 11,
+            id: 2, surah: 11,
             ayah: 72,
             word: 2,
             text: "يَاوَيْلَتَى",
@@ -77,7 +85,7 @@ test("a release without local files serves the published dictionary with corpus 
             meaning_en: "woe to me",
           },
           {
-            surah: 74, ayah: 3, word: 2, text: "فَكَبِّرْ", simple: "فكبر",
+            id: 3, surah: 74, ayah: 3, word: 2, text: "فَكَبِّرْ", simple: "فكبر",
             lemma: "كَبِّرْ", root: "ك ب ر", stem: "كَبِّرْ", pos: "V",
             grammar_stem: "V IMPV (II) 2MS", parts_of_speech: "فَ + كَبِّرْ",
             meaning_en: "magnify",
@@ -132,6 +140,8 @@ test("a release without local files serves the published dictionary with corpus 
   assert.equal(lookup.entry?.corpus_source?.name, "Quranic Arabic Corpus");
   const matches = await dictionaryResults("القوة");
   assert.equal(matches.words[0]?.word, "وهن");
+  assert.equal((await dictionaryResults("فتر")).words[0]?.word, "وهن");
+  assert.equal(glossaryReads, 1);
   assert.deepEqual(batches.at(-1), ["وهن", "طغى"]);
   const { saveDictionaryField } = await import("../server/features/quran/dictionary-edits.js");
   const path = dictionaryPath("كبّر");
