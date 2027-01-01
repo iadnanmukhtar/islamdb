@@ -1,6 +1,6 @@
 import { contentEditTags, searchIndexTag } from "../../../shared/reader-body-tags.js";
 import type { EditQueries } from "../../editTransaction.js";
-import { bodyIndexScope, bodyEditTags } from "./bodyEdit.js";
+import { batchBodyTags, bodyIndexScope, bodyEditTags } from "./bodyEdit.js";
 import virtualHadithSnapshot from "../hadith/services/VirtualHadithSnapshot.js";
 import sharhBooks from "../sharh/services/SharhBooks.js";
 import model from "../library/services/Model.js";
@@ -57,7 +57,7 @@ export function queueCommunityIndex(write: EditQueries["write"], postId: number 
 
 export async function queueEditIndex(
   conn: Pick<PoolConnection, "execute">,
-  scope: EditScope,
+  scope: EditScope & { bodyBatch?: boolean },
   selector?: EditSelector,
   cachePublished = false,
 ) {
@@ -101,7 +101,8 @@ async function publishJob(conn: PoolConnection, job: string) {
       }
       const grades = selector?.kind === "grades" ? payload.before as EditScope : undefined;
       const documents = grades?.record.map(gradeDocumentId);
-      const tags = payload.cacheTags ?? (selector?.bodyOnly ? contentEditTags(bodyEditTags(selector.kind, selector.id), selector) : undefined);
+      const bodyTags = selector?.bodyOnly ? bodyEditTags(selector.kind, selector.id) : batchBodyTags(payload);
+      const tags = payload.cacheTags ?? (bodyTags && contentEditTags(bodyTags, selector));
       await publishReaderEdit(job, tags, documents);
       await conn.execute("UPDATE islamdb_content_index_jobs SET scope=JSON_SET(scope,'$.cachePublished',1) WHERE id=?", [job]);
     }
@@ -209,7 +210,7 @@ export async function runEditIndex(id: string) {
       // the index lock or Meilisearch is down.
       const [locked] = await conn.execute<RowDataPacket[]>("SELECT GET_LOCK(?,0) ok", [key]);
       if (Number(locked[0].ok) !== 1) return false;
-      const bodyOnly = payload.selector?.bodyOnly === true;
+      const bodyOnly = payload.selector?.bodyOnly === true || !!batchBodyTags(payload);
       if (payload.selector?.kind === "studyReading") {
         const { readingDocuments } = await import("./studyDocuments.js");
         const [surah, ayah] = payload.selector.id.split(":").map(Number);
@@ -225,7 +226,7 @@ export async function runEditIndex(id: string) {
         const { repairPassageIndex } = await import("./passageIntegrity.js");
         await repairPassageIndex(conn, Number(payload.selector.id), payload.before.intro);
       } else {
-        const scope = bodyOnly ? await bodyIndexScope(payload.selector.kind, payload.selector.id) : payload.selector
+        const scope = payload.selector?.bodyOnly ? await bodyIndexScope(payload.selector.kind, payload.selector.id) : payload.selector
           ? combineScopes(
               payload.before,
               await editScope(

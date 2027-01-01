@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Preserve cached reader pages during bulk text updates
+
+- Both hadith translation commands and the surah introduction importer now mark text-only batches. The index worker refreshes dependent reader pages and search results without clearing the entire reader cache before and after each batch. Structural and unmarked jobs keep their existing behavior. Verified with 30 cache tests, TypeScript checks and a simulated 1,001-record import with virtual references.
+
+### Arabic vowel marks in book introductions
+
+- Added tashkīl to 28 hadith, commentary and tafsir introduction entries, including the brief Shamail notice. Al-Adab al-Mufrad and Mishkat already had vocalization. Compared all 30 production entries with the saved originals to verify that only vowel marks were added and English stayed unchanged. All 30 reader entries and search documents matched the saved Arabic. The vocalization is machine-assisted, with selected manual corrections and some uncertain vowels left open.
+
+### Al-Suyuti’s introduction to Jam‘ al-Jawami‘
+
+- Readers can read the Arabic introduction and English translation with the source symbols emphasized and four linked manuscript notes. Verified both texts against the saved record and reader output, checked all 25 symbols and four notes per language, and confirmed the live article returns HTTP 200. Verified that all 20 English title occurrences render in ordinary italics and only the closing prophetic quotation receives speech styling in each language.
+
+### Missing English hadith translations and translation CLI
+
+Filled the missing English matns for Sunan al-Daraqutni and the remaining collections except Jam al-Jawami (Suyuti, still open): 37,719 reports in total, including all 34,066 of Musannaf Ibn Abi Shaybah plus Daraqutni (3,279), Miscellaneous (161), Mujam Kabir Tabarani (109), Sahih Ibn Hibban (40), al-Sunan al-Kubra Nasai (29), Mustadrak al-Hakim (17), Musnad Ahmad (8), al-Zuhd Ahmad (5), Musannaf Abd al-Razzaq (2), Musnad al-Bazzar (2) and Sunan al-Darimi (1). Existing translations were left untouched, only empty `body_en` values were written, new English is marked as machine translation, and Arabic source text, chains, footnotes and headings were preserved. The batched translator used DeepSeek, fell back to OpenAI while the DeepSeek balance was empty, then returned to DeepSeek to finish.
+
+The reusable hadith translation utilities now live in this project as `scripts/translate-hadiths.mjs` (batched by count and character length, resumable, concurrent), `scripts/translate-hadith.mjs` (single record) and `scripts/bulk-translations.mjs`, with `npm run translate:hadiths` and `npm run translate:hadith` aliases. They skip already-translated rows, avoid overwriting concurrent edits, stop cleanly on billing or auth errors and queue chunked content-index jobs for affected records and virtual placements.
+
+Verified every covered book now has English for all reports with an Arabic body; only Suyuti remains missing (44,460). The 153,547 English rows across the affected books contain no AI markers, and the newly translated rows passed the Arabic-script and honorific checks. Ran dry-run selection checks on the ported scripts and queued content-index jobs for the translated records and virtual placements.
+
 ### Most specific heading first in breadcrumbs
 
 English and Arabic breadcrumbs now start at the closest heading and use chevrons up to the book. Hadith cards keep the original and canonical trails separate when expanded and avoid repeating matching leaf titles in the preview. Hadith search results include the source heading’s parents, with links to the matching physical or virtual collection. Page breadcrumbs, introductions, Help, and shared reading references follow the same order. “Also found in” includes the linked collection’s subsection. A missing source title falls back to the numbered heading in the reader’s language.

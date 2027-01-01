@@ -76,7 +76,7 @@ try {
         "/quran/" +
           articles.find((a) => String(a.id) === String(d.sourceId)).n + "/introduction",
       );
-    job = await queueEditIndex(conn, scope);
+    job = await queueEditIndex(conn, { ...scope, bodyBatch: true });
     await conn.commit();
     console.log("Committed and verified", docs.length, "search job", job);
   } else await conn.rollback();

@@ -1,5 +1,5 @@
 import { rows } from "../../db.js";
-import { emptyEditScope } from "./editScope.js";
+import { emptyEditScope, type EditScope } from "./editScope.js";
 
 const bodyFields: Record<string, readonly string[]> = {
   studyNote: ["content"],
@@ -38,4 +38,18 @@ export async function bodyIndexScope(kind: string, id: string) {
     default: throw Error("Unknown body edit " + kind);
   }
   return scope;
+}
+
+// Only producers that know the changes are text-only may opt in. An
+// unmarked scope with the same IDs could describe a structural edit.
+export function batchBodyTags(scope: EditScope & { bodyBatch?: boolean }) {
+  if (scope.bodyBatch !== true || scope.books.length || scope.sharh.length ||
+      scope.headingSharh.length || scope.commentary.length || scope.irab?.length ||
+      scope.studyNote?.length) return undefined;
+  const tags = [
+    ...scope.record.map(id => "item:" + id),
+    ...scope.virtual.map(id => "virtual:" + id),
+    ...scope.intro.map(id => "heading:" + id),
+  ];
+  return tags.length ? tags : undefined;
 }

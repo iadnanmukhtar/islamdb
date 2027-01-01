@@ -5,7 +5,8 @@ import { join } from "node:path";
 import test from "node:test";
 import { cacheCorpus, corpusKey, invalidateCorpus, invalidateCorpusTags } from "../server/http/corpusCache.js";
 import { readerBodyTags, contentEditTags, readerResponseTags } from "../shared/reader-body-tags.js";
-import { bodyEditTags, bodyIndexScope, bodyOnly, isBodyRevision, readableBody } from "../server/features/search/bodyEdit.js";
+import { emptyEditScope } from "../server/features/search/editScope.js";
+import { batchBodyTags, bodyEditTags, bodyIndexScope, bodyOnly, isBodyRevision, readableBody } from "../server/features/search/bodyEdit.js";
 
 test("article membership changes refresh introduction chapters, redirects and reader boundaries", () => {
   const edit = contentEditTags(["heading:77"]);
@@ -203,4 +204,14 @@ test("Shuab revision keeps Riyad cached while blank introductions retain boundar
   assert(!tags({ intro_en: "Preface" }).includes("reader:introductions"));
   await invalidateCorpusTags(dir, tags({ intro: "  ", intro_en: null }));
   assert.equal((await read(115350, "changed")).chapter.intro, "changed");
+});
+
+test("bulk translations and introduction text refresh only their reader dependencies", () => {
+  const scope = { ...emptyEditScope(), record: ["7"], virtual: ["8"], intro: ["9"] };
+  assert.equal(batchBodyTags(scope), undefined);
+  const batch = { ...scope, bodyBatch: true };
+  assert.equal(batchBodyTags({ ...batch, books: ["1"] }), undefined);
+  const tags = contentEditTags(batchBodyTags(batch)!);
+  assert.deepEqual(tags, ["item:7", "virtual:8", "heading:9", "reader:content-edit", "reader:introductions"]);
+  assert(!readerBodyTags({ items: [{id: 10, body: "unrelated"}] }).some(tag => tags.includes(tag)));
 });
