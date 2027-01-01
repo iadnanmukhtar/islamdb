@@ -760,3 +760,20 @@ test("source and canonical breadcrumbs lead from the leaf back to the book", asy
     }
   }
 });
+
+test("parallel and direct Mishkat references keep the same native subsection", async ({page}) => {
+  const expected = ["/mishkat/1/4/1", "/mishkat/1/4", "/mishkat/1", "/mishkat"];
+  for (const [path, scope] of [
+    ["/bukhari:6675", '#also .hadith-parallel-reference:has(a[href="/mishkat/1/4#50"])'],
+    ["/mishkat:50", "article.hadith-record"],
+  ]) {
+    await page.goto(path);
+    const report = page.locator(scope).first();
+    for (const lang of ["en", "ar"]) {
+      const links = report.locator('[lang="' + lang + '"] .hadith-source-location a');
+      await expect(links).toHaveCount(expected.length);
+      expect(await links.evaluateAll(items => items.map(a => a.getAttribute("href")))).toEqual(expected);
+      if (lang === "en") await expect(links.first()).toHaveText("Sihah Section");
+    }
+  }
+});

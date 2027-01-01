@@ -3,8 +3,8 @@ import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
 import { ContentEditor } from "../admin/content-editor";
-import { chapterNumber } from "./book-heading-number";
-export { chapterNumber } from "./book-heading-number";
+import { chapterNumber, headingDigits, numberedHeading } from "./book-heading-number";
+export { chapterNumber, headingDigits } from "./book-heading-number";
 import { createSignal, createUniqueId, Show, Suspense } from "solid-js";
 import type { Row } from "../../shared/data";
 import { ExplanationActions } from "../hadith/explanation-actions";
@@ -13,8 +13,6 @@ import type { ColumnLanguage } from "../hadith/language-columns";
 import { ReadingActions } from "./reading-actions";
 import { PassageText } from "./passage-text";
 
-export const headingDigits = (s: string) =>
-  s.replace(/\d/g, (c) => String.fromCharCode(1632 + Number(c)));
 export const headingLabel = (r: Row) =>
   r.title_en ||
   { 1: "Chapter", 2: "Section", 3: "Subsection", 4: "Topic" }[Number(r.level)] ||
@@ -33,9 +31,7 @@ export function BookBreadcrumbs(p: { book: Row; href: string; canonical?: boolea
     };
     if (p.location) return [book, { href: p.location.href, label: p.location[lang] }];
     return [book, ...p.headings.map(h => {
-      const part = chapterNumber(h).at(-1)!;
-      const label = ar ? (h.level === 1 ? "كتاب " : "باب ") + headingDigits(part)
-        : (h.level === 1 ? "Chapter " : h.level === 4 ? "Topic " : h.level === 3 ? "Subsection " : "Section ") + part;
+      const label = numberedHeading(h, ar);
       return { href: p.headingHref(h), title: ar ? h.title : h.title_en, label };
     })];
   }} />;

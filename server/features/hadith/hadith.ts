@@ -173,32 +173,21 @@ export async function loadHadithDetail(alias: string, num: string) {
     grade_grade_en: primary.grade_en,
     grader_shortName_en: primary.shortName_en,
   });
-  const also = virtualLookup.virtualReferences.map((ref) => {
-    const chapter = "/" + ref.path.split("/").slice(0, 2).join("/");
-    const context = [];
-    if (Number(ref.h2))
-      context.push({
-        href: "/" + ref.path,
-        title: ref.h2_title,
-        title_en: ref.h2_title_en || "Section " + ref.h2,
-      });
-    context.push({
-      href: chapter,
-      title: ref.h1_title,
-      title_en: ref.h1_title_en || "Chapter " + ref.h1,
-    });
-    return {
-      virtualId: ref.virtualId,
-      alias: ref.book_alias,
-      name: ref.book_name, name_en: ref.book_name_en,
-      shortName: ref.book_shortName,
-      shortName_en: ref.book_shortName_en,
-      num: ref.num,
-      href: "/" + ref.referencePath,
-      context,
-    };
-  });
-  await attachCanonicalPaths(also);
+  const placements = virtualLookup.virtualReferences.map(ref => ({
+    virtualId: ref.virtualId,
+    alias: ref.book_alias,
+    name: ref.book_name, name_en: ref.book_name_en,
+    shortName: ref.book_shortName, shortName_en: ref.book_shortName_en,
+    num: ref.num,
+    href: "/" + ref.referencePath,
+    originalSections: [] as Record<string, unknown>[],
+  }));
+  await Promise.all([
+    attachCanonicalPaths(placements),
+    attachOriginalSections(placements, {virtual: true}),
+  ]);
+  // Parallel references have always exposed the closest heading first.
+  const also = placements.map(({originalSections, ...ref}) => ({...ref, context: originalSections.reverse()}));
   const explanations = (metadata?.sharh || []).map(
     (entry: Record<string, any>) => {
       const source = entry.sharh_book;

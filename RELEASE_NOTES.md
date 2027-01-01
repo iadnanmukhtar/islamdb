@@ -4,9 +4,9 @@
 
 ### Most specific heading first in breadcrumbs
 
-English and Arabic breadcrumbs now start at the closest heading and use chevrons up to the book. Hadith cards keep the original and canonical trails separate when expanded and avoid repeating matching leaf titles in the preview. Hadith search results include the source heading’s parents, with links to the matching physical or virtual collection. Page breadcrumbs, introductions, Help, and shared reading references follow the same order.
+English and Arabic breadcrumbs now start at the closest heading and use chevrons up to the book. Hadith cards keep the original and canonical trails separate when expanded and avoid repeating matching leaf titles in the preview. Hadith search results include the source heading’s parents, with links to the matching physical or virtual collection. Page breadcrumbs, introductions, Help, and shared reading references follow the same order. “Also found in” includes the linked collection’s subsection. A missing source title falls back to the numbered heading in the reader’s language.
 
-Inspected both languages in Chrome on desktop and mobile, including Abu Dawud 672, Bukhari and Mishkat results, Quran Study, tafsir and Help. Eleven browser checks passed for link destinations, four-level trails, introductions, History, Quran translations and search. The server suite passed with 315 tests and seven skips.
+Inspected both languages in Chrome on desktop and mobile, including Abu Dawud 672, Bukhari and Mishkat results, Quran Study, tafsir and Help. Eleven browser checks passed for link destinations, four-level trails, introductions, History, Quran translations and search. A follow-up run passed six browser checks, including the English and Arabic links from Bukhari 6675 to Mishkat 50 and the direct Mishkat page. The server suite passed with 315 tests and seven skips.
 
 ### Four-level canonical hadith contents
 

@@ -1,7 +1,6 @@
-export interface VirtualReference { virtualId: number; book_alias: string; book_name: string; book_name_en: string; book_shortName_en: string; book_shortName: string; num_ar: string; num: string; h1: number; h1_title_en: string; h1_title: string; h2: number; h2_title_en: string; h2_title: string; path: string; referencePath: string }
+export interface VirtualReference { virtualId: number; book_alias: string; book_name: string; book_name_en: string; book_shortName_en: string; book_shortName: string; num: string; referencePath: string }
 interface LinkedItem { id?: number; hId?: number; actual?: Record<string, unknown>; book_alias?: string; num?: unknown; virtualReferences?: VirtualReference[] }
 import Utils from "../../reader/services/Utils.js";
-import Arabic from "../../reader/services/Arabic.js";
 import runtime from "../../../runtime.js";
 
 async function addVirtualReferences(items: LinkedItem[]) {
@@ -12,12 +11,9 @@ async function addVirtualReferences(items: LinkedItem[]) {
         SELECT DISTINCT hv.id, hv.hadithId AS hId_ref, hv.num, hv.ordinal,
             b.id AS book_id, b.alias AS book_alias, b.hidden AS book_hidden,
             b.name AS book_name, b.name_en AS book_name_en, b.shortName_en AS book_shortName_en, b.shortName AS book_shortName,
-            hv.h1, ch.title_en AS h1_title_en, ch.title AS h1_title,
-            hv.h2, sec.title_en AS h2_title_en, sec.title AS h2_title
+            hv.h1, hv.h2
         FROM hadiths_virtual hv
         JOIN books b ON b.id=hv.bookId
-        LEFT JOIN toc ch ON ch.bookId=hv.bookId AND ch.level=1 AND ch.h1=hv.h1
-        LEFT JOIN toc sec ON sec.bookId=hv.bookId AND sec.level=2 AND sec.h1=hv.h1 AND sec.h2=hv.h2
         WHERE hv.hadithId IN (${ids.join(',')})
         ORDER BY b.id, hv.ordinal, hv.id`);
     const byId = new Map<number, VirtualReference[]>();
@@ -32,10 +28,7 @@ async function addVirtualReferences(items: LinkedItem[]) {
             virtualId: row.id,
             book_name: row.book_name, book_name_en: row.book_name_en,
             book_alias: row.book_alias, book_shortName_en: row.book_shortName_en,
-            book_shortName: row.book_shortName, num_ar: Arabic.toArabicDigits(row.num),
-            num: row.num, h1: row.h1, h1_title_en: row.h1_title_en, h1_title: row.h1_title,
-            h2: row.h2, h2_title_en: row.h2_title_en, h2_title: row.h2_title,
-            path: parts.join('/'),
+            book_shortName: row.book_shortName, num: row.num,
             referencePath: `${parts.join('/')}#${encodeURIComponent(String(row.num).replace(/:/g, '-'))}`
         };
         if (!byId.has(Number(row.hId_ref))) byId.set(Number(row.hId_ref), []);

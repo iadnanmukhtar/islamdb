@@ -1,7 +1,7 @@
 import { crumbSeparator, leafFirst } from "../reader/breadcrumbs";
 import { For, Show } from "solid-js";
 import type { Row } from "../../shared/data";
-import { chapterNumber } from "../reader/book-heading-number";
+import { chapterNumber, numberedHeading } from "../reader/book-heading-number";
 import "./canonical-location.css";
 
 export const topicHref = (alias: string, id: string) => "/" + encodeURIComponent(alias) + "/canonical/" + encodeURIComponent(id);
@@ -15,11 +15,16 @@ function BookContentsLink(p: LocationProps & { canonical?: boolean }) {
   </a>;
 }
 
+export function sourceHeadingTitle(h: Row, arabic: boolean) {
+  const title = h[arabic ? "title" : "title_en"]?.trim();
+  return title && title.toLowerCase() !== "null" ? title : numberedHeading(h, arabic);
+}
+
 export function SourceLocation(p: LocationProps & { headings: Row[]; class?: string; shorten?: boolean; showBook?: boolean }) {
   return <div class={"hadith-source-location " + (p.class || "")} dir={p.arabic ? "rtl" : "ltr"}>
     <Show when={p.headings.length}>§{" "}</Show>
     <For each={p.headings}>{(h, index) => {
-      const title = () => h[p.arabic ? "title" : "title_en"] || (h.level === 1 ? "Chapter" : "Section");
+      const title = () => sourceHeadingTitle(h, p.arabic);
       return <>{index() > 0 && crumbSeparator}<a href={h.href || "/" + p.book.alias + "/" + chapterNumber(h).join("/")} title={title()}>
         {p.shorten && title().length > 30 ? title().slice(0, 29).replace(/\s+\S*$/, "") + "..." : title()}
       </a></>;

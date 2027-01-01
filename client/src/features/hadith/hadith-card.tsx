@@ -1,5 +1,5 @@
 import { crumbSeparator, leafFirst } from "../reader/breadcrumbs";
-import { CanonicalLocation, SourceLocation } from "./canonical-location";
+import { CanonicalLocation, SourceLocation, sourceHeadingTitle } from "./canonical-location";
 import { ActionMenu } from "../admin/action-menu";
 import { RecordAction } from "../admin/record-action";
 import { InlineText } from "../admin/inline-text";
@@ -92,11 +92,11 @@ export function HadithCard(p: {
       noteOpen, setNoteOpen, editorialNote,
     );
     const hasSource = () => p.context?.length && !(p.context[0].topic && r().canonicalPath?.length);
-    const headings = () => (p.context || []).filter(h => p.reminder || p.full || h["title" + suffix]).reverse();
+    const headings = () => leafFirst(p.context);
     const otherBooks = () => arabic ? [] : alsoIn();
     const locationPreview = () => {
       const label = (h: Row) => h["title" + suffix];
-      const source = hasSource() ? headings().map(label).filter(Boolean) : [];
+      const source = hasSource() ? headings().map(h => sourceHeadingTitle(h, arabic)) : [];
       const canonical = leafFirst<Row>(r().canonicalPath).map(label).filter(Boolean);
       const sameLeaf = source.length && source[0].toLowerCase() === canonical[0]?.toLowerCase();
       return [

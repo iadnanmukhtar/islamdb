@@ -10,3 +10,13 @@ export function chapterNumber(h: Row) {
 }
 
 export const headingNumber = (h: Row) => chapterNumber(h).join(".");
+
+export const headingDigits = (s: string) =>
+  s.replace(/\d/g, c => String.fromCharCode(1632 + Number(c)));
+
+export function numberedHeading(h: Row, arabic: boolean) {
+  const part = chapterNumber(h).at(-1);
+  const label = arabic ? (h.level === 1 ? "كتاب" : "باب")
+    : h.level === 1 ? "Chapter" : h.level === 4 ? "Topic" : h.level === 3 ? "Subsection" : "Section";
+  return !part || part === "NaN" ? label : label + " " + (arabic ? headingDigits(part) : part);
+}
