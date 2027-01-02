@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Mixed collection compatibility
+
+- Old Misc report and commentary links now use each collection’s registered prefixes in `books.properties.legacyMiscPrefixes`. A collection can continue to supply topics for a linked source through `canonicalIndexSourceId` after it gains physical reports. Verified physical and linked redirects, missing and ambiguous prefixes, and mixed collection indexing with regression tests and rolled-back database checks.
+
 ### Physical hadith collections
 
 - Physical books now offer **Insert original hadith** and **Link existing hadith** after either kind of entry. Cancelling a draft leaves no placeholder. Original and linked entries share the book’s ordering and numbering. Notes in Arabic and English start collapsed, separate from source footnotes. Linked entries have their own collection controls, and removing a link keeps the source. Updated chapter and canonical navigation, catalog counts, reminders, search, MCP lookups and exports. Verified both admin actions and note behavior in Chrome, exercised bilingual saves, numbering conflicts, reordering, replacement and removal in isolated MySQL fixtures, and ran search and download regression tests. No existing entries were migrated.

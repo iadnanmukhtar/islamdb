@@ -7,21 +7,19 @@ import { exportableBook } from "../library/bookExportData.js";
 import { canonicalBookPath } from "../library/books.js";
 import { sharhJoin } from "../search/sources.js";
 
-// Old Misc identifiers carry the collection number, not necessarily the
-// number of the source report currently linked to that collection.
-const collections = new Map([
-  ["sat", "ahmad-topical"], ["blg", "bulugh"], ["mishkat", "mishkat"],
-  ["adhkar", "adhkar"], ["hisn", "hisn"], ["mujtaba", "mujtaba"],
-]);
-
-async function virtualReportPath(alias: string, number: string, commentary?: string) {
-  const [entry] = await rows(
-    `SELECT v.num,h.num sourceNumber,source.alias sourceAlias,h.id
+async function collectionReportPath(alias: string, number: string, commentary?: string) {
+  const entries = await rows(
+    `SELECT h.num,h.num sourceNumber,owner.alias sourceAlias,h.id
+     FROM books owner JOIN hadiths h ON h.bookId=owner.id
+     WHERE owner.alias=? AND owner.hidden=0 AND owner.type='hadith' AND owner.virtual=0 AND h.num=?
+     UNION ALL
+     SELECT v.num,h.num sourceNumber,source.alias sourceAlias,h.id
      FROM books owner JOIN hadiths_virtual v ON v.bookId=owner.id
      LEFT JOIN hadiths h ON h.id=v.hadithId LEFT JOIN books source ON source.id=h.bookId
      WHERE owner.alias=? AND owner.hidden=0 AND owner.type='hadith'
-       AND v.num=? AND ${canonicalVirtualReport("v")}`, [alias, number]);
-  if (!entry) return "";
+       AND v.num=? AND ${canonicalVirtualReport("v")}`, [alias, number, alias, number]);
+  if (entries.length !== 1) return "";
+  const [entry] = entries;
   if (commentary) {
     if (!entry.id || entry.sourceAlias === "misc") return "";
     const links = await rows(`SELECT 1 FROM hdith_hadith_sharh s ${sharhJoin}
@@ -34,10 +32,13 @@ async function virtualReportPath(alias: string, number: string, commentary?: str
 export async function readerRedirect(path: string) {
   const canonical = canonicalBookPath(path);
   if (canonical) return canonical;
-  const misc = /^\/(?:sharh\/([\w-]+)\/)?misc:([a-z]+)-(\d+[a-z]?)\/?$/.exec(path);
+  const misc = /^\/(?:sharh\/([\w-]+)\/)?misc:([a-z][a-z0-9_-]*?)-(\d+(?:[a-z]+|-\d+)?)\/?$/.exec(path);
   if (misc) {
-    const alias = collections.get(misc[2]);
-    if (alias) return virtualReportPath(alias, misc[3], misc[1]);
+    // Only registered prefixes are historical addresses. Never guess a source
+    // from a similar alias or choose between two collections sharing a prefix.
+    const owners = await rows(`SELECT alias FROM books WHERE type='hadith' AND hidden=0
+      AND JSON_CONTAINS(properties,JSON_QUOTE(?),'$.legacyMiscPrefixes') LIMIT 2`, [misc[2]]);
+    if (owners.length === 1) return collectionReportPath(owners[0].alias, misc[3], misc[1]);
   }
   const outline = /^\/reader\/hadith\/([a-z][\w-]*)\/outline(?:\/([1-9]\d{0,4}))?\/?$/.exec(path);
   if (outline && outline[1] !== "index") {
@@ -55,9 +56,7 @@ export async function readerRedirect(path: string) {
   const similar = /^\/reader\/hadith\/([a-z][\w-]*)\/similar\/(i?\d[\da-z.-]{0,14})\/?$/.exec(path);
   if (similar) {
     const [, alias, number] = similar;
-    const [entry] = await rows(`SELECT h.num FROM books b JOIN hadiths h ON h.bookId=b.id
-      WHERE b.alias=? AND b.hidden=0 AND b.type='hadith' AND b.virtual=0 AND h.num=? LIMIT 1`, [alias, number]);
-    const target = entry ? "/" + alias + ":" + entry.num : await virtualReportPath(alias, number);
+    const target = await collectionReportPath(alias, number);
     if (target) return target + "#similar";
   }
   const epub = /^\/(?:sharh\/|quran\/(?:tafsir\/)?)?([a-z][\w-]*)\.epub$/.exec(path);

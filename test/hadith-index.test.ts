@@ -15,6 +15,7 @@ test("the index follows new original heading mappings without borrowing virtual 
     CREATE TABLE hadiths_virtual(id INTEGER, bookId INTEGER, tocId INTEGER, hadithId INTEGER, ordinal INTEGER);
     INSERT INTO books VALUES (1,1,'new-source',0,'hadith',0),(2,2,'compiler',1,'hadith',0),
       (3,3,'private',0,'hadith',1),(4,4,'commentary',0,'sharh',0);
+    ALTER TABLE books ADD COLUMN properties TEXT;
     INSERT INTO toc VALUES (11,1),(22,2),(33,3),(44,4);
     INSERT INTO hadiths VALUES (100,1,11,'1',1),(200,2,22,'1',1),(300,3,33,'1',1),(400,4,44,'1',1);
     INSERT INTO hadiths_virtual VALUES (5,2,22,100,1);
@@ -31,7 +32,8 @@ test("the index follows new original heading mappings without borrowing virtual 
   assert.deepEqual(ids(["faith", "prayer"]), [100]);
 
   db.exec(`
-    INSERT INTO books VALUES (5,5,'ahmad',0,'hadith',0),(6,6,'ahmad-topical',1,'hadith',0);
+    INSERT INTO books (id,ordinal,alias,virtual,type,hidden) VALUES (5,5,'ahmad',0,'hadith',0),(6,6,'ahmad-topical',1,'hadith',0);
+    UPDATE books SET properties='{"canonicalIndexSourceId":5}' WHERE id=6;
     INSERT INTO toc VALUES (55,5),(66,6),(67,6);
     INSERT INTO hadiths VALUES (500,5,55,'42',1),(501,5,55,'43',2);
     INSERT INTO hadith_canonical_assignments VALUES (66,'faith'),(67,'prayer');
@@ -41,11 +43,14 @@ test("the index follows new original heading mappings without borrowing virtual 
   assert.deepEqual(ids(), [100,500]);
   assert.deepEqual(ids(["faith"]), [500]);
   assert.deepEqual(ids(["prayer"]), [100]);
-  db.exec("UPDATE books SET hidden=1 WHERE alias='ahmad-topical'");
+  db.exec("UPDATE books SET virtual=0,alias='mixed-compiler' WHERE id=6; INSERT INTO hadiths VALUES (600,6,67,'3',3)");
+  assert.deepEqual(ids(["faith"]), [500]);
+  assert.deepEqual(ids(["prayer"]), [100,600]);
+  db.exec("UPDATE books SET hidden=1 WHERE id=6");
   assert.deepEqual(ids(), [100]);
   db.exec("INSERT INTO hadith_canonical_assignments VALUES (55,'prayer'); UPDATE books SET hidden=0 WHERE id=6");
   assert.deepEqual(ids(["faith"]), []);
-  assert.deepEqual(ids(["prayer"]), [100,500,501]);
+  assert.deepEqual(ids(["prayer"]).sort(), [100,500,501,600]);
 });
 
 canonicalTest("all canonical paths have one to four levels and unique coordinates", async () => {

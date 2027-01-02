@@ -16,14 +16,16 @@ export function indexSourceRows(topics?: string[]) {
     SELECT ${fields}
     FROM (
       SELECT v.hadithId,c.topic_id,
-        ROW_NUMBER() OVER (PARTITION BY v.hadithId ORDER BY v.ordinal,v.id) AS occurrence
+        ROW_NUMBER() OVER (PARTITION BY v.hadithId ORDER BY a.ordinal,a.id,v.ordinal,v.id) AS occurrence
       FROM books a JOIN hadiths_virtual v ON v.bookId=a.id
+      JOIN hadiths target ON target.id=v.hadithId
+        AND target.bookId=JSON_EXTRACT(a.properties,'$.canonicalIndexSourceId')
       JOIN toc t ON t.id=v.tocId AND t.bookId=a.id
       JOIN hadith_canonical_assignments c ON c.toc_id=t.id
-      WHERE a.alias='ahmad-topical' AND a.virtual=1 AND a.type='hadith' AND a.hidden=0
+      WHERE a.type='hadith' AND a.hidden=0
     ) m JOIN hadiths h ON h.id=m.hadithId
     JOIN books b ON b.id=h.bookId
-    WHERE ${visible} AND b.alias='ahmad' AND m.occurrence=1
+    WHERE ${visible} AND m.occurrence=1
       AND NOT EXISTS (SELECT 1 FROM toc t JOIN hadith_canonical_assignments c ON c.toc_id=t.id
         WHERE t.id=h.tocId AND t.bookId=h.bookId)${filter}`;
   return {sql, args: topics ? [...topics, ...topics] : []};

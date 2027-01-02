@@ -3,6 +3,11 @@ import { expect, test } from "@playwright/test";
 test("old reader addresses redirect to verified reports and preserve options", async ({ request }) => {
   for (const [path, target] of [
     ["/misc:adhkar-241", "/adhkar:241"],
+    ["/misc:mishkat-167", "/mishkat:167"],
+    ["/sharh/mishkat-qari/misc:mishkat-167", "/sharh/mishkat-qari/mishkat:167"],
+    ["/misc:adhkar-281", "/adhkar:281"],
+    ["/misc:blg-106", "/bulugh:106"],
+    ["/misc:sat-6210", "/ahmad-topical:6210"],
     ["/misc:sat-4650?lang=ar", "/ahmad-topical:4650?lang=ar"],
     ["/sharh/sharh-100432/misc:adhkar-307", "/sharh/sharh-100432/darimi:3515"],
     ["/reader/hadith/bukhari/similar/1?lang=en", "/bukhari:1?lang=en#similar"],
