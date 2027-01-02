@@ -194,6 +194,8 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                   <ActionMenu label={title + " actions"}>
                   <Show when={id === "grades"}>
                     <RecordAction kind="item" id={d().item.id} op="hdith_grade.add" icon="plus" label="Add scholarly grade"/>
+                    <ContentEditor kind="item" id={d().item.id} action="hadith.gradeId" icon="gear" actionLabel="Legacy grade"/>
+                    <ContentEditor kind="item" id={d().item.id} action="hadith.graderId" icon="person" actionLabel="Legacy grader"/>
                     <Show when={entries().filter((g: Row) => g.id).length > 1}><ContentEditor kind="item" id={d().item.id} action="hdith_grade.reorder" icon="list-nested" actionLabel="Reorder scholarly grades"/></Show>
                   </Show>
                   <Show when={id === "narrators"}><ContentEditor kind="item" id={d().item.id} action="hdith_narrator.add" icon="plus" actionLabel="Add chain narrator"/></Show>
@@ -226,16 +228,13 @@ export function HadithDetails(p: { data: Row; reminder?: boolean }) {
                   <div>
                     {id === "grades" ? (
                       <div class="passage-heading hadith-grade-opinion">
-                        <ActionMenu label="Grade actions">
                         <Show when={r.id}>
-                          <ContentEditor kind="item" id={d().item.id} target={r.id} action="hdith_grade.grader_en" icon="person-badge" actionLabel="Choose bilingual grader"/>
-                          <ContentEditor kind="item" id={d().item.id} target={r.id} action="hdith_grade.grade_category_id" icon="palette" actionLabel="Grade category"/>
-                          <RecordAction kind="item" id={d().item.id} target={r.id} op="hdith_grade.delete" icon="trash" label="Remove scholarly grade"/>
+                          <ActionMenu label="Grade actions">
+                            <ContentEditor kind="item" id={d().item.id} target={r.id} action="hdith_grade.grader_en" icon="person-badge" actionLabel="Choose bilingual grader"/>
+                            <ContentEditor kind="item" id={d().item.id} target={r.id} action="hdith_grade.grade_category_id" icon="palette" actionLabel="Grade category"/>
+                            <RecordAction kind="item" id={d().item.id} target={r.id} op="hdith_grade.delete" icon="trash" label="Remove scholarly grade"/>
+                          </ActionMenu>
                         </Show>
-                        <Show when={r.primary || !r.id}><ContentEditor kind="item" id={d().item.id} action="hadith.graderId" icon="person" actionLabel="Legacy grader"/></Show>
-                        <Show when={r.primary || !r.id}><ContentEditor kind="item" id={d().item.id} label="scholarly grade" icon="gear"
-                          action="hadith.gradeId"/></Show>
-                        </ActionMenu>
                         <Show
                           when={(r.grade_en && (r.grader_en || r.shortName_en)) || (r.id && editorEnabled("item", d().item.id))}
                         >

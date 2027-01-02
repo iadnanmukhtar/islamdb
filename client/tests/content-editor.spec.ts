@@ -777,3 +777,43 @@ test("a background save can fail while another field stays editable", async ({ p
   await modal.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator(".admin-save-toast")).toHaveCount(0, {timeout: 15000});
 });
+
+for (const width of [390, 1440]) {
+  test(`legacy grade controls belong to the section at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await enableBookEditing(page);
+    await page.route("**/api/v1/admin/content/actions/item/*", r => {
+      const id = new URL(r.request().url()).pathname.split("/").pop();
+      return r.fulfill({json:{revision:"fixture",actions:["grade","grader"].map(key => ({
+        op: "hadith." + key + "Id", id, label: "Legacy " + key,
+        fields: [{key:"value", label:key, type:"select", value:"-1", options:[{value:"-1",label:"Current " + key}]}],
+      }))}});
+    });
+    if (width === 390) {
+      await page.route("**/api/v1/pages/suyuti:4a*", async route => {
+        const data = await (await publicFixture(page, route)).json();
+        await route.fulfill({ json: { ...data, opinions: [], grades: [], legacyGrades: [] } });
+      });
+      await page.goto("/suyuti:3a");
+      await page.locator('a[href="/suyuti:4a"]:visible').first().click({timeout:5000});
+      await expect(page).toHaveURL(/suyuti:4a/);
+      await expect(page.locator(".hadith-grade-opinion")).toHaveCount(0);
+    } else {
+      await page.goto("/suyuti:4a");
+      await expect(page.locator(".hadith-grade-opinion").first()).toBeVisible();
+    }
+    const grades = page.locator("#grades");
+    const menu = grades.getByRole("button", { name: "Scholarly Grades actions" });
+    await menu.scrollIntoViewIfNeeded();
+    for (const name of ["Legacy grade", "Legacy grader"]) {
+      await menu.click();
+      const action = grades.getByRole("button", { name, exact:true });
+      await expect(action).toBeVisible();
+      await expect(grades.locator(".hadith-grade-opinion").getByRole("button", { name, exact:true })).toHaveCount(0);
+      await action.click();
+      const dialog = page.getByRole("dialog", { name, exact:true });
+      await expect(dialog.locator("select")).toBeVisible();
+      await dialog.getByRole("button", { name:"Cancel" }).click();
+    }
+  });
+}

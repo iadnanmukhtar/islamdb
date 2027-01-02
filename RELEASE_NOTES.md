@@ -12,7 +12,7 @@
 
 ### Hadith editing
 
-- Saving a legacy grade or grader now updates the primary grade shown to readers in the same transaction. Verified with temporary MySQL tables reproducing Suyuti 4a, including a missing row, preserved comments and secondary grades, invalid choices and duplicate protection. Server type checking passed.
+- In edit mode, the Scholarly Grades section menu now offers Legacy grade and Legacy grader even when there are no grade rows. Verified both editors in Chrome at mobile and desktop widths, including an empty grade list. Saving a legacy grade or grader now updates the primary grade shown to readers in the same transaction. Verified with temporary MySQL tables reproducing Suyuti 4a, including a missing row, preserved comments and secondary grades, invalid choices and duplicate protection. Server type checking passed.
 
 ### Reader performance
 
