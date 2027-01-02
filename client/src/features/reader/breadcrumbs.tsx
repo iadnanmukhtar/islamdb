@@ -1,6 +1,6 @@
 import { For } from "solid-js";
 
-export const crumbSeparator = " › ";
+export const crumbSeparator = " ‹ ";
 
 // Reader data stays in outline order. Only the displayed trail is leaf first.
 export function leafFirst<T>(path?: readonly T[]): T[] {

@@ -549,7 +549,7 @@ for (const alias of ["bukhari", "mishkat"]) {
       const topics = column.locator(".hadith-canonical-location a");
       await expect(topics.first()).toHaveAttribute("href", new RegExp("^/" + alias + "/canonical/"));
       await expect(topics.last()).toHaveAttribute("href", "/" + alias + "?view=canonical");
-      await expect(column.locator(".hadith-canonical-location")).toContainText(" › ");
+      await expect(column.locator(".hadith-canonical-location")).toContainText(" ‹ ");
     }
   });
 }

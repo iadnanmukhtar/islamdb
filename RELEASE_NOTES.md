@@ -2,17 +2,39 @@
 
 ## Unreleased
 
+### Breadcrumb direction
+
+- Reversed shared breadcrumb chevrons so they point from parent to child on pages, beneath hadiths, in search results and in shared hadith references. Link order and spacing are unchanged. Visually checked the Abu Dawud page and hadith trails in Chrome and passed all three bilingual breadcrumb tests.
+
+### Canonical surah names
+
+- Updated 63 English Tafsir headings to match the Quran’s primary names, including “66. Surat al-Tahrim”. Verified all 114 names against the production Quran contents and confirmed all 1,195 linked search documents were current after reindexing.
+
 ### Mixed collection compatibility
 
 - Old Misc report and commentary links now use each collection’s registered prefixes in `books.properties.legacyMiscPrefixes`. A collection can continue to supply topics for a linked source through `canonicalIndexSourceId` after it gains physical reports. Verified physical and linked redirects, missing and ambiguous prefixes, and mixed collection indexing with regression tests and rolled-back database checks.
 
-### Physical hadith collections
+### Al-Mukhtarah classification
 
-- Physical books now offer **Insert original hadith** and **Link existing hadith** after either kind of entry. Cancelling a draft leaves no placeholder. Original and linked entries share the book’s ordering and numbering. Notes in Arabic and English start collapsed, separate from source footnotes. Linked entries have their own collection controls, and removing a link keeps the source. Updated chapter and canonical navigation, catalog counts, reminders, search, MCP lookups and exports. Verified both admin actions and note behavior in Chrome, exercised bilingual saves, numbering conflicts, reordering, replacement and removal in isolated MySQL fixtures, and ran search and download regression tests. No existing entries were migrated.
+- Added Al-Mukhtarah to Sihah while retaining Masanid and Compilations. Verified all three memberships in production and confirmed the live hadith catalog and library shelf list eight Sihah books.
 
-### Al-Mukhtarah
+### English headings across collections
 
-- Added al-Maqdisi’s al-Mukhtarah to Masanid and Compilations as a virtual collection with continuous numbering across 13 volumes. Arabic footnotes give the printed location for every entry and separate source citations from chains and commentary. Matching against the cited books redirected 636 placements, including 100 previously in Misc and 96 in Suyuti. A second comparison of all 5,394 entries against the EPUB and corpus changed 258 collection links and six references within the same collection. This moved 134 placements out of Misc and added 101 footnote locators. The audit flagged 281 possible source discrepancies for review. In total, 352 placements link to Suyuti and 1,503 remain in Misc. Verified the rendered footnotes, checked all references and notes against the search index and confirmed the reader snapshot has no complete linked body repeated in its note.
+- Standardized “Abdullah” and “Ubaydullah” in 907 contents headings and 13 individual entry titles across 14 more books. Verified the canonical contents mappings, reader snapshot and search documents, and checked Ahmad, al-Bazzar, Ahmad Topical and YQ Sirah in Chrome.
+
+### Al-Mukhtarah section headings
+
+- Standardized “Abdullah” and “Ubaydullah” in 357 English headings. Checked all 938 contents rows and the virtual reader snapshot for remaining spaced forms and verified chapters 5 and 125 and section 2.36 in Chrome.
+- Filled 712 missing English headings with narrator names and translations, using non-diacritic ALA-LC spelling and “b.” and “bt.” for lineage. Normalized suffixed ؓ forms in headings and the collection’s own reports and notes. Verified all 742 titles before reorganization and checked sample headings in Chrome.
+- Reorganized Al-Mukhtarah into 127 narrator chapters with transmitter sections and subsections. Printed volume references remain in footnotes. Old chapter and section URLs now use the new numbering. Checked all 127 chapter titles in Chrome, sampled single-report and nested pages, verified all 5,394 report numbers, source IDs, ordering and export assignments, and checked the reader snapshot and search index.
+
+### Al-Mukhtarah honorifics
+
+- Standardized Arabic honorifics in Al-Mukhtarah’s own text, notes, citations, introduction and 304 headings. Kept greetings, extended prayers and page markers intact. Checked the saved fields, refreshed reader caches and search, verified all 5,394 export entries and checked the live reader at numbers 1 and 10.
+
+### Al-Mukhtarah citation review
+
+- Rechecked 185 flagged placements. Changed 77 links covering 63 reports to cited sources after comparing Arabic wording and transmission routes. Kept 34 internal continuations with their principal reports and converted all 36 unresolved placements to physical entries with their own chains and printed references. Numbers 3269, 4446 and 4991 preserve the chain-switch marker and identify the following matn in a note. Verified numbering, chapter order and source text against the pre-conversion records. Verified the export, reader snapshot and live examples including Mukhtarah 54, 421 and 5158. Rebuilt the local indexing service and verified all 5,394 search entries, including the mixed-book markers, references and notes on all 3,699 remaining links.
 
 ### Mujtaba commentaries
 
@@ -1622,6 +1644,21 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2027-01-02 · Mixed collection compatibility (`4d95119`)
+
+- Old Misc report and commentary links now use each collection’s registered prefixes in `books.properties.legacyMiscPrefixes`. A collection can continue to supply topics for a linked source through `canonicalIndexSourceId` after it gains physical reports. Verified physical and linked redirects, missing and ambiguous prefixes, and mixed collection indexing with regression tests and rolled-back database checks.
+- Converted Mishkat, al-Adhkar, Ahmad Topical and Bulugh to mixed collections. They now own 185 former Misc reports and retain 26,439 linked entries. Verified all 26,624 placements against the export and search index, all 185 legacy destinations, 292 commentary URLs and 11,072 Ahmad topical assignments. No virtual entry references Misc.
+
+## 2027-01-02 · Mixed physical books and Al-Mukhtarah (`9bc20bf`)
+
+### Physical hadith collections
+
+- Physical books now offer **Insert original hadith** and **Link existing hadith** after either kind of entry. Cancelling a draft leaves no placeholder. Original and linked entries share the book’s ordering and numbering. Notes in Arabic and English start collapsed, separate from source footnotes. Linked entries have their own collection controls, and removing a link keeps the source. Updated chapter and canonical navigation, catalog counts, reminders, search, MCP lookups and exports. Verified both admin actions and note behavior in Chrome, exercised bilingual saves, numbering conflicts, reordering, replacement and removal in isolated MySQL fixtures, and ran search and download regression tests.
+
+### Al-Mukhtarah
+
+- Converted Al-Maqdisi’s collection in Masanid and Compilations to a physical book with 1,659 originals, 3,575 links to other collections and 160 transmission continuations linked inside the book. All 5,394 numbers and 734 contents records retain their order and references. There are no remaining Misc links. Entry 2519 preserves the chain and editorial explanation where the edition lacks a connected matn. Compared the EPUB and corpus, checked the migration against the original placement and source records, verified all 5,394 export and search entries, refreshed reader caches and tested collapsed notes and separate footnotes in Chrome. The migration audit flags uncertain matches and source boundaries for editorial review.
 
 ## 2027-01-01 · Four levels in original book contents (`ebb28ce`)
 

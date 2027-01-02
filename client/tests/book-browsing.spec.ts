@@ -740,7 +740,7 @@ test("source and canonical breadcrumbs lead from the leaf back to the book", asy
     .map(id => "/abudawud/canonical/" + id);
   const report = page.locator("article").filter({hasText: "abudawud:672"}).first();
   const locations = report.locator("details:has(.hadith-canonical-location[lang=en])");
-  await expect(locations.locator("summary")).toContainText("Straightening the rows › Congregational prayer");
+  await expect(locations.locator("summary")).toContainText("Straightening the rows ‹ Congregational prayer");
   await locations.locator("summary").click();
   for (const [selector, paths] of [
     [".hadith-source-location", source],
@@ -755,7 +755,7 @@ test("source and canonical breadcrumbs lead from the leaf back to the book", asy
     for (const lang of ["en", "ar"]) {
       const trail = page.locator(".chapter-breadcrumbs").first().locator('[lang="' + lang + '"]');
       await expect(trail.locator("a")).toHaveCount(paths.length);
-      await expect(trail).toContainText(" › ");
+      await expect(trail).toContainText(" ‹ ");
       for (const [i, href] of paths.entries()) await expect(trail.locator("a").nth(i)).toHaveAttribute("href", href);
     }
   }
