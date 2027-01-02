@@ -49,10 +49,12 @@ function readOptions(args) {
     missingAny: args.includes("--missing-any-english"),
     footnotes: args.includes("--footnotes"),
     noIndex: args.includes("--no-index"),
+    overwrite: args.includes("--overwrite"),
     provider: null,
     model: null,
     limit: 0,
     books: [],
+    ids: [],
     batchSize: DEFAULT_BATCH_SIZE,
     maxChars: DEFAULT_MAX_CHARS,
     concurrency: DEFAULT_CONCURRENCY,
@@ -67,6 +69,12 @@ function readOptions(args) {
         .split(",")
         .map(value => value.trim())
         .filter(Boolean);
+      i++;
+    } else if (arg === "--ids" && args[i + 1]) {
+      options.ids = String(args[i + 1])
+        .split(",")
+        .map(value => Number(value.trim()))
+        .filter(value => Number.isInteger(value) && value > 0);
       i++;
     } else if (arg === "--batch-size" && args[i + 1]) {
       options.batchSize = Number(args[i + 1]);
@@ -120,6 +128,9 @@ function bookContext(book) {
     author: trimToEmpty(book.author_en || book.author || ""),
   };
 }
+
+const PREAMBLE =
+  /^(?:✧\s*)?(?:here is|here's|sure|certainly|of course|below is|translation|the translation|i'll translate)/i;
 
 const FOOTNOTE_RULES = `
 Some items include a "footnote" with Suyuti's source references, bracketed book codes, narrator attributions, grading, and scholarly commentary.
@@ -206,6 +217,8 @@ function parseTranslations(content, rows, providerLabel, options) {
         throw new Error(`Body translation still contains Arabic script for hadith id ${id}`);
       if (/\[(?:AI|Machine)\]/i.test(value))
         throw new Error(`Body translation contains a raw AI marker for hadith id ${id}`);
+      if (PREAMBLE.test(value))
+        throw new Error(`Body translation contains a chat preamble for hadith id ${id}`);
       value = normalizeArabicHonorifics(`✧ ${value.replace(/^✧\s*/, "")}`);
       for (const mark of ["ﷺ", "ؓ"])
         if (row.body.includes(mark) && !value.includes(mark))
@@ -219,6 +232,8 @@ function parseTranslations(content, rows, providerLabel, options) {
         throw new Error(`Footnote translation still contains Arabic script for hadith id ${id}`);
       if (/\[(?:AI|Machine)\]/i.test(value))
         throw new Error(`Footnote translation contains a raw AI marker for hadith id ${id}`);
+      if (PREAMBLE.test(value))
+        throw new Error(`Footnote translation contains a chat preamble for hadith id ${id}`);
       out.footnote_en = normalizeArabicHonorifics(`✧ ${value.replace(/^✧\s*/, "")}`);
     }
     if (Object.keys(out).length) translations.set(row.id, out);
@@ -262,7 +277,7 @@ async function requestTranslations(rows, book, options) {
   );
 }
 
-async function saveTranslations(book, translations) {
+async function saveTranslations(book, translations, options) {
   for (const column of ["body_en", "footnote_en"]) {
     const entries = [];
     for (const [id, fields] of translations) {
@@ -271,13 +286,13 @@ async function saveTranslations(book, translations) {
     if (!entries.length) continue;
     const clauses = entries.map(([id, text]) => `WHEN ${id} THEN ${escape(text)}`);
     const ids = entries.map(([id]) => id);
+    const guard = options.overwrite ? "" : ` AND (${column} IS NULL OR TRIM(${column})='')`;
     await query(`
       UPDATE hadiths
       SET ${column}=CASE id ${clauses.join(" ")} END,
         temp_trans=1,
         lastmod=NOW()
-      WHERE id IN (${ids.join(",")})
-        AND (${column} IS NULL OR TRIM(${column})='')`);
+      WHERE id IN (${ids.join(",")})${guard}`);
   }
 }
 
@@ -311,11 +326,13 @@ async function loadRows(book, options) {
     "(h.body IS NOT NULL AND TRIM(h.body)<>'' AND (h.body_en IS NULL OR TRIM(h.body_en)=''))";
   const missingFootnote =
     "(h.footnote IS NOT NULL AND TRIM(h.footnote)<>'' AND (h.footnote_en IS NULL OR TRIM(h.footnote_en)=''))";
-  const predicate = options.missingAny
-    ? `(${missingBody} OR ${missingFootnote})`
-    : options.missingEnglish
-      ? missingBody
-      : "h.lastfixed IS NULL AND h.body IS NOT NULL AND TRIM(h.body)<>''";
+  const predicate = options.ids.length
+    ? `h.id IN (${options.ids.join(",")})`
+    : options.missingAny
+      ? `(${missingBody} OR ${missingFootnote})`
+      : options.missingEnglish
+        ? missingBody
+        : "h.lastfixed IS NULL AND h.body IS NOT NULL AND TRIM(h.body)<>''";
   const sql = `
     SELECT h.id, h.num, h.body, h.body_en, h.footnote, h.footnote_en,
       b.alias AS book_alias, b.shortName_en AS book_shortName_en, b.name_en AS book_name_en, b.author_en AS book_author_en,
@@ -341,7 +358,7 @@ async function translateBatch(book, rows, options, progress, failures) {
     if (fatal) return;
     try {
       const translations = await requestTranslations(rows, book, options);
-      await saveTranslations(book, translations);
+      await saveTranslations(book, translations, options);
       markDone(book.alias, rows.map(row => Number(row.id)));
       for (const id of translations.keys()) progress.ids.add(Number(id));
       progress.done += translations.size;
@@ -378,7 +395,7 @@ async function translateBatch(book, rows, options, progress, failures) {
       if (fatal) return;
       try {
         const translations = await requestTranslations([row], book, options);
-        await saveTranslations(book, translations);
+        await saveTranslations(book, translations, options);
         markDone(book.alias, [Number(row.id)]);
         for (const id of translations.keys()) progress.ids.add(Number(id));
         progress.done += 1;
@@ -407,11 +424,17 @@ async function translateBatch(book, rows, options, progress, failures) {
 }
 
 async function processBook(book, options) {
-  const done = options.missingEnglish || options.missingAny ? new Set() : loadDone(book.alias);
+  const done =
+    options.missingEnglish || options.missingAny || options.ids.length
+      ? new Set()
+      : loadDone(book.alias);
   const rows = await loadRows(book, options);
   const pending = rows.filter(row => !done.has(Number(row.id)));
   for (const row of pending) {
-    if (options.missingEnglish || options.missingAny) {
+    if (options.overwrite) {
+      row._needBody = !!trimToEmpty(row.body);
+      row._needFootnote = !!options.footnotes && !!trimToEmpty(row.footnote);
+    } else if (options.missingEnglish || options.missingAny) {
       row._needBody =
         !!trimToEmpty(row.body) && !trimToEmpty(row.body_en);
       row._needFootnote =
