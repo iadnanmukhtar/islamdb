@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Al-Mukhtarah
+
+- Added al-Maqdisi’s al-Mukhtarah to Masanid and Compilations as a virtual collection with continuous numbering across 13 volumes. Arabic footnotes give the printed location for every entry and separate source citations from chains and commentary. Matching against the cited books redirected 636 placements, including 100 previously in Misc and 96 in Suyuti. A second comparison of all 5,394 entries against the EPUB and corpus changed 258 collection links and six references within the same collection. This moved 134 placements out of Misc and added 101 footnote locators. The audit flagged 281 possible source discrepancies for review. In total, 352 placements link to Suyuti and 1,503 remain in Misc. Verified the rendered footnotes, checked all references and notes against the search index and confirmed the reader snapshot has no complete linked body repeated in its note.
+
+### Mujtaba commentaries
+
+- Corrected 16 misplaced Mujtaba commentaries, including three Riyad entries, two Hisn references, the Adhkar 63 note and a Mirqat numbering shift. Mujtaba 1 and 303 now show the matching explanations. Archived redundant placements with their original IDs and links. Verified the public pages, native and virtual references, and Arabic text against the retained copies.
+
+### Hadith editing
+
+- Saving a legacy grade or grader now updates the primary grade shown to readers in the same transaction. Verified with temporary MySQL tables reproducing Suyuti 4a, including a missing row, preserved comments and secondary grades, invalid choices and duplicate protection. Server type checking passed.
+
 ### Reader performance
 
 - Collections such as Suyuti skip the full hadith commentary lookup when all links belong to virtual books. Heading commentary remains available. Verified the indexed check against production Suyuti and Bukhari data (193 ms and 57 ms respectively) and ran 16 reader cache and commentary citation tests.
@@ -32,6 +44,14 @@
 
 - Readers can read the Arabic introduction and English translation with the source symbols emphasized and four linked manuscript notes. Verified both texts against the saved record and reader output, checked all 25 symbols and four notes per language, and confirmed the live article returns HTTP 200. Verified that all 20 English title occurrences render in ordinary italics and only the closing prophetic quotation receives speech styling in each language.
 
+### Replaced shared English matns with direct translations and linked their source reports
+
+3,259 hadith carried an English matn copied from another collection and ending with a note such as “(Using translation from Bukhārī 5886)”. They were retranslated from their own Arabic text in Suyuti (1,072), Musnad Ahmad (868), al-Sunan al-Kubra Nasai (647), Sahih Ibn Hibban (309), Mujam Kabir Tabarani (180), Mustadrak al-Hakim (101), Sunan al-Darimi (71) and al-Zuhd Ahmad (11). The new bodies are marked as machine translation and the note is gone.
+
+Each report named in that note is now linked as a similar hadith to the report that used its translation: 2,916 pairs were added to `hadiths_sim` with source `using-translation`, and 335 pairs that already existed were left alone. Seven references that exist only as split reports (such as Tirmidhi 1554a/1554b) were linked to both parts, one markdown-mangled Abu Dawud 1518 reference was resolved, and three unusable references (two Qur'an verses and one collection name without a report number) were skipped. Competing similarity candidates for the new pairs were removed and the reader content cache was refreshed for similar-hadith pages.
+
+Verified no report still contains the note, the new English text has no Arabic script, AI markers or dropped honorifics, the live similar list for Ahmad 3458 opens with the referenced Bukhari 5886, and content-index jobs were queued for the retranslated reports.
+
 ### Missing English hadith translations and translation CLI
 
 Filled the missing English matns and source footnotes across every hadith collection.
@@ -42,7 +62,7 @@ Jam al-Jawami (Suyuti) followed, adding 44,460 English matns and 45,362 English 
 
 Existing translations were left untouched, only empty English values were written, new English is marked as machine translation, and Arabic source text, chains, footnotes and headings were preserved. The batched translator used DeepSeek, fell back to OpenAI while the DeepSeek balance was empty, then resumed DeepSeek after top-up to finish both Sunan al-Daraqutni and Suyuti.
 
-The reusable hadith translation utilities now live in this project as `scripts/translate-hadiths.mjs` (batched by count and character length, resumable, concurrent, `--footnotes` for source footnotes, `--ids`/`--overwrite` for targeted fixes), `scripts/translate-hadith.mjs` (single record) and `scripts/bulk-translations.mjs`, with `npm run translate:hadiths` and `npm run translate:hadith` aliases. They skip already-translated rows, avoid overwriting concurrent edits, stop cleanly on billing or auth errors and queue chunked content-index jobs for affected records and virtual placements.
+The reusable hadith translation utilities now live in this project as `scripts/translate-hadiths.mjs` (batched by count and character length, resumable, concurrent, `--footnotes` for source footnotes, `--body-en-contains` for rows holding a given English fragment, `--ids`/`--overwrite` for targeted fixes), `scripts/translate-hadith.mjs` (single record) and `scripts/bulk-translations.mjs`, with `npm run translate:hadiths` and `npm run translate:hadith` aliases. They skip already-translated rows, avoid overwriting concurrent edits, stop cleanly on billing or auth errors and queue chunked content-index jobs for affected records and virtual placements.
 
 Verified every collection now has English for all reports with an Arabic body, and Suyuti also has an English footnote for every Arabic footnote (zero missing). Across Suyuti's English fields there are no Arabic-script leftovers, no AI markers and no dropped ﷺ or ؓ honorifics; spot-checked live reader pages 1a, 2a, 3a, 51a and 140a show both English fields, and content-index jobs were queued for all translated and repaired records.
 

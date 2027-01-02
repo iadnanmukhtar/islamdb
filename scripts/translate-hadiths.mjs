@@ -2,9 +2,10 @@
 // Ported from the HadithDB utility; writes to the IslamDB database and queues
 // the app's content-index worker so search and reader caches refresh.
 // npx tsx scripts/translate-hadiths.mjs [--books a,b] [--missing-english]
-//   [--missing-any-english] [--footnotes] [--limit N] [--batch-size N]
-//   [--max-chars N] [--concurrency N] [--provider deepseek|openai]
-//   [--model NAME] [--dry-run] [--no-index]
+//   [--missing-any-english] [--footnotes] [--body-en-contains TEXT]
+//   [--ids a,b] [--overwrite] [--limit N] [--batch-size N] [--max-chars N]
+//   [--concurrency N] [--provider deepseek|openai] [--model NAME]
+//   [--dry-run] [--no-index]
 import fs from "node:fs";
 import path from "node:path";
 import { enqueueIndexJob } from "./translation-index.mjs";
@@ -50,6 +51,7 @@ function readOptions(args) {
     footnotes: args.includes("--footnotes"),
     noIndex: args.includes("--no-index"),
     overwrite: args.includes("--overwrite"),
+    bodyEnContains: null,
     provider: null,
     model: null,
     limit: 0,
@@ -69,6 +71,9 @@ function readOptions(args) {
         .split(",")
         .map(value => value.trim())
         .filter(Boolean);
+      i++;
+    } else if (arg === "--body-en-contains" && args[i + 1]) {
+      options.bodyEnContains = args[i + 1];
       i++;
     } else if (arg === "--ids" && args[i + 1]) {
       options.ids = String(args[i + 1])
@@ -129,6 +134,7 @@ function bookContext(book) {
   };
 }
 
+const USING_TRANSLATION = /\(Using translation from /i;
 const PREAMBLE =
   /^(?:✧\s*)?(?:here is|here's|sure|certainly|of course|below is|translation|the translation|i'll translate)/i;
 
@@ -219,6 +225,8 @@ function parseTranslations(content, rows, providerLabel, options) {
         throw new Error(`Body translation contains a raw AI marker for hadith id ${id}`);
       if (PREAMBLE.test(value))
         throw new Error(`Body translation contains a chat preamble for hadith id ${id}`);
+      if (USING_TRANSLATION.test(value))
+        throw new Error(`Body translation kept the external translation note for hadith id ${id}`);
       value = normalizeArabicHonorifics(`✧ ${value.replace(/^✧\s*/, "")}`);
       for (const mark of ["ﷺ", "ؓ"])
         if (row.body.includes(mark) && !value.includes(mark))
@@ -286,7 +294,10 @@ async function saveTranslations(book, translations, options) {
     if (!entries.length) continue;
     const clauses = entries.map(([id, text]) => `WHEN ${id} THEN ${escape(text)}`);
     const ids = entries.map(([id]) => id);
-    const guard = options.overwrite ? "" : ` AND (${column} IS NULL OR TRIM(${column})='')`;
+    const guard =
+      options.overwrite || options.bodyEnContains !== null
+        ? ""
+        : ` AND (${column} IS NULL OR TRIM(${column})='')`;
     await query(`
       UPDATE hadiths
       SET ${column}=CASE id ${clauses.join(" ")} END,
@@ -328,7 +339,9 @@ async function loadRows(book, options) {
     "(h.footnote IS NOT NULL AND TRIM(h.footnote)<>'' AND (h.footnote_en IS NULL OR TRIM(h.footnote_en)=''))";
   const predicate = options.ids.length
     ? `h.id IN (${options.ids.join(",")})`
-    : options.missingAny
+    : options.bodyEnContains !== null
+      ? `h.body IS NOT NULL AND TRIM(h.body)<>'' AND h.body_en LIKE ${escape(`%${options.bodyEnContains}%`)}`
+      : options.missingAny
       ? `(${missingBody} OR ${missingFootnote})`
       : options.missingEnglish
         ? missingBody
@@ -425,13 +438,13 @@ async function translateBatch(book, rows, options, progress, failures) {
 
 async function processBook(book, options) {
   const done =
-    options.missingEnglish || options.missingAny || options.ids.length
+    options.missingEnglish || options.missingAny || options.ids.length || options.bodyEnContains !== null
       ? new Set()
       : loadDone(book.alias);
   const rows = await loadRows(book, options);
   const pending = rows.filter(row => !done.has(Number(row.id)));
   for (const row of pending) {
-    if (options.overwrite) {
+    if (options.overwrite || options.bodyEnContains !== null) {
       row._needBody = !!trimToEmpty(row.body);
       row._needFootnote = !!options.footnotes && !!trimToEmpty(row.footnote);
     } else if (options.missingEnglish || options.missingAny) {

@@ -1,3 +1,5 @@
+import { editTransaction } from "../../../editTransaction.js";
+import { editLegacyGrade } from "../../hadith/services/legacyGradeEdit.js";
 import { refreshEditedHadith } from "../../hadith/services/refreshEditedHadith.js";
 import { editExplanation } from "../../sharh/services/explanationEditing.js";
 import { editCommentary } from "../../quran/services/commentaryEditing.js";
@@ -289,6 +291,9 @@ async function applyEdit(
             body_en: revised.item.body_en,
             footnote_en: revised.item.footnote_en,
           };
+        } else if (col === "gradeId" || col === "graderId") {
+          const field = col;
+          await editTransaction(query => editLegacyGrade(query, ids[0], userId, field, status.value));
         } else {
           result = await write(
             `UPDATE hadiths SET lastmod_user='${userId}', lastfixed=CURRENT_TIMESTAMP(), ${col}=${sql(status.value)} WHERE id=${ids[0]}`,
