@@ -19,7 +19,7 @@ function samePrefix(a: Position, b: Position, depth: number) {
   }
   return true;
 }
-function contains(parent: Heading, child: Position) {
+export function contains(parent: Position & {level: number}, child: Position) {
   return samePrefix(parent, child, parent.level);
 }
 function siblings(a: Heading, b: Heading) {
@@ -33,6 +33,12 @@ async function read(query: EditQueries["rows"], bookId: unknown, lock = false) {
   const headings = await query<RowDataPacket & Heading>('SELECT id,ordinal,level,h1,h2,h3,h4,title,title_en,lastmod,count,start,end,start0,end0 FROM toc WHERE bookId=? ORDER BY ordinal,id' + (lock ? ' FOR UPDATE' : ''), [book.id]);
   const table = Number(book.virtual) === 1 ? 'hadiths_virtual' : 'hadiths';
   const items = await query<RowDataPacket & Entry>(`SELECT ${fields}${table === 'hadiths_virtual' ? ',hadithId,ref_num' : ''} FROM ${table} WHERE bookId=? ORDER BY ordinal,id${lock ? ' FOR UPDATE' : ''}`, [book.id]);
+  if (!book.virtual && book.type === "hadith") {
+    // Negative IDs are local to the TOC plan. The two tables can share an ID.
+    const links = await query<RowDataPacket & Entry>(`SELECT ${fields},hadithId,ref_num FROM hadiths_virtual WHERE bookId=? ORDER BY ordinal,id${lock ? ' FOR UPDATE' : ''}`, [book.id]);
+    for (const link of links) items.push({...link, id: -link.id});
+    if (links.length) items.sort((a,b) => a.ordinal-b.ordinal || a.id-b.id);
+  }
   const topics = new Map(headings.filter(h => h.level === 4).map(h => [h.id,h.h4]));
   for (const item of items) item.h4 = topics.get(item.tocId) ?? null;
   const state = { book, headings, items };
@@ -44,7 +50,12 @@ async function list(bookId: unknown) {
 function plan(state: Awaited<ReturnType<typeof read>>, command: Command) {
   const headings: Heading[] = state.headings.map(h => ({ ...h })), items = state.items.map(i => ({ ...i }));
   const virtual = Number(state.book.virtual) === 1;
-  const find = <T extends {id: number}>(rows: T[], value: unknown) => { const row = rows.find(r => Number(r.id) === id(value)); if (!row) throw createError(404, 'Item or heading does not belong to this book'); return row; };
+  const find = <T extends {id: number}>(rows: T[], value: unknown, linked = false) => {
+    const key = linked && /^v[1-9]\d*$/.test(String(value)) ? -id(String(value).slice(1)) : id(value);
+    const row = rows.find(r => Number(r.id) === key);
+    if (!row) throw createError(404, 'Item or heading does not belong to this book');
+    return row;
+  };
   let deleted: Heading | null = null, added: Heading | null = null;
   if (command.action === 'add') {
     const level = Number(command.level);
@@ -65,7 +76,7 @@ function plan(state: Awaited<ReturnType<typeof read>>, command: Command) {
       throw createError(409, 'Move the items and delete the child headings first');
     headings.splice(headings.indexOf(deleted),1);
   } else if (command.action === 'assign') {
-    const item = find(items,command.id), heading = find(headings,command.headingId);
+    const item = find(items,command.id,true), heading = find(headings,command.headingId);
     Object.assign(item,{tocId:heading.id,h1:heading.h1,h2:heading.h2,h3:heading.h3,h4:heading.h4});
     if (!virtual) {
       items.splice(items.indexOf(item),1);
@@ -82,7 +93,7 @@ function plan(state: Awaited<ReturnType<typeof read>>, command: Command) {
     if (!['up','down'].includes(command.direction || '')) throw createError(400, 'Invalid direction');
     const delta = command.direction === 'up' ? -1 : 1;
     if (command.action === 'moveItem') {
-      const item = find(items,command.id), position = items.indexOf(item), neighbor = items[position+delta];
+      const item = find(items,command.id,true), position = items.indexOf(item), neighbor = items[position+delta];
       if (!neighbor || neighbor.tocId !== item.tocId) throw createError(409, 'End of this heading; use Move to heading to change its heading');
       [items[position],items[position+delta]] = [neighbor,item];
     } else {
@@ -114,8 +125,9 @@ function plan(state: Awaited<ReturnType<typeof read>>, command: Command) {
       if(item.id!==state.items[i].id) { changedChapters.add(String(item.h1)); changedChapters.add(String(state.items[i].h1)); }
     });
     if(command.action==='assign') {
-      changedChapters.add(String(state.items.find(i=>Number(i.id)===Number(command.id))!.h1));
-      changedChapters.add(String(items.find(i=>Number(i.id)===Number(command.id))!.h1));
+      const assignedId = find(items,command.id,true).id;
+      changedChapters.add(String(state.items.find(i=>i.id===assignedId)!.h1));
+      changedChapters.add(String(items.find(i=>i.id===assignedId)!.h1));
     }
     const chapters=new Map();
     items.forEach(item=>{const key=String(item.h1); const n=(chapters.get(key)||0)+1; chapters.set(key,n); if(changedChapters.has(key)) item.numInChapter=n;});
@@ -127,7 +139,7 @@ async function mutate(bookId: unknown, command: Command, userId: string) {
   return editTransaction(async ({rows: query, write}) => {
     const state = await read(query, bookId, true);
     if (command.revision !== state.revision) throw createError(409, 'The TOC changed. Reload the page before trying again.');
-    const change = plan(state,command), virtual = Number(state.book.virtual) === 1, table = virtual ? 'hadiths_virtual' : 'hadiths';
+    const change = plan(state,command), virtual = Number(state.book.virtual) === 1;
     if (change.deleted) {
       const attached = await query('SELECT id FROM hdith_toc_sharh WHERE toc_id=? LIMIT 1', [change.deleted.id]);
       if (attached.length) throw createError(409, 'This heading has commentary attached; move or remove its commentary before deleting it');
@@ -141,17 +153,18 @@ async function mutate(bookId: unknown, command: Command, userId: string) {
     const oldItems=new Map(state.items.map(i=>[i.id,i]));
     const updated=change.items.filter(i=>['ordinal','tocId','h1','h2','h3','numInChapter'].some(k=>i[k]!==oldItems.get(i.id)![k]));
     // Virtual-row triggers recalculate memberships; preserve the source's exact metadata.
-    const sourceIds=[...new Set(updated.map(i=>virtual?i.hadithId:i.id).filter((id): id is number => !!id))].sort((a,b)=>a-b);
-    const originals=virtual && sourceIds.length ? await query('SELECT id,books FROM hadiths WHERE id IN (?) ORDER BY id FOR UPDATE',[sourceIds]) : [];
-    if (virtual) {
-      for (const item of updated) {
+    const sourceIds=[...new Set(updated.map(i=>virtual || i.id<0 ? i.hadithId : i.id).filter((id): id is number => !!id))].sort((a,b)=>a-b);
+    const links = updated.filter(item => virtual || item.id < 0);
+    const originals=links.length && sourceIds.length ? await query('SELECT id,books FROM hadiths WHERE id IN (?) ORDER BY id FOR UPDATE',[sourceIds]) : [];
+    if (links.length) {
+      for (const item of links) {
         if (!item.hadithId) throw createError(409, 'This virtual entry has no original item; repair its source before moving it');
         if (!item.ref_num) continue;
         const [source] = await query("SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId WHERE CONCAT(b.alias,':',h.num)=?", [item.ref_num]);
         if (!source || Number(source.id)!==Number(item.hadithId)) throw createError(409, 'This virtual reference needs repair before moving it');
       }
     }
-    for (const item of updated) await write(`UPDATE ${table} SET ordinal=?,tocId=?,h1=?,h2=?,h3=?,numInChapter=?,lastmod_user=?,lastfixed=NOW() WHERE id=? AND bookId=?`,[item.ordinal,item.tocId,item.h1,item.h2,item.h3,item.numInChapter,userId,item.id,state.book.id]);
+    for (const item of updated) await write(`UPDATE ${virtual || item.id < 0 ? "hadiths_virtual" : "hadiths"} SET ordinal=?,tocId=?,h1=?,h2=?,h3=?,numInChapter=?,lastmod_user=?,lastfixed=NOW() WHERE id=? AND bookId=?`,[item.ordinal,item.tocId,item.h1,item.h2,item.h3,item.numInChapter,userId,Math.abs(item.id),state.book.id]);
     for (const original of originals) await write('UPDATE hadiths SET books=? WHERE id=? AND NOT (books <=> ?)',[original.books,original.id,original.books]);
     for (const h of change.headings) {
       const members=change.items.filter(i=>contains(h,i));

@@ -56,6 +56,7 @@ export interface VirtualReference {
   book: string;
   num: string;
   title: string;
+  physicalBook?: boolean;
   notes: { ar: string | null; en: string | null };
 }
 
@@ -107,6 +108,9 @@ export function indexHadith(doc: Document, row: Row) {
   // Search the common report once, and keep each edition's title and notes
   // in its own searchable field. The original remains intact for snippets.
   if (!hidden) doc.sourceText = { [row.book]: normalize([doc.references[0], doc.title, notes].join("\n")) };
+  // Physical book filters already search sourceText.<alias> on deployed indexes.
+  const physical = new Set(placements.filter(entry => entry.physicalBook).map(entry => entry.book));
+  for (const alias of physical) (doc.sourceText ??= {})[alias] = virtualText[alias].join("\n");
 }
 
 // Fetch placements in reader order without aggregating (and potentially truncating)
@@ -115,7 +119,7 @@ export async function attachVirtualReferences(reports: Row[], query = rows, with
   if (!reports.length) return;
   const byId = new Map(reports.map(row => [String(row.sourceId), row]));
   const placements = await query(
-    `SELECT v.hadithId,v.id,v.num,vb.alias book,vb.ordinal bookOrdinal,CONCAT_WS(' ',vb.shortName_en,v.num,h.title,h.title_en) title,
+    `SELECT v.hadithId,v.id,v.num,vb.alias book,vb.virtual,vb.ordinal bookOrdinal,CONCAT_WS(' ',vb.shortName_en,v.num,h.title,h.title_en) title,
        v.note,v.note_en${withSource ? `,${reportBody} original,${reportNotes} sourceNotes,${reportTitle} sourceTitle` : ""}
      FROM hadiths_virtual v JOIN books vb ON vb.id=v.bookId JOIN hadiths h ON h.id=v.hadithId
      ${withSource ? "JOIN books b ON b.id=h.bookId" : ""}
@@ -133,6 +137,7 @@ export async function attachVirtualReferences(reports: Row[], query = rows, with
       addSourceNotes(report, row.sourceNotes, true);
     }
     report.virtualReferences.push({
+      ...(Number(row.virtual) === 0 ? {physicalBook: true} : {}),
       id: String(row.id), book: row.book, num: String(row.num), title: row.title,
       notes: { ar: row.note, en: row.note_en },
     } satisfies VirtualReference);

@@ -264,6 +264,8 @@ async function applyEdit(
           };
         }
         return { code: 200, message: "Item moved" };
+      } else if (col === "num") {
+        await VirtualHadithEditing.editSourceNumber(ids[0], status.value, userId);
       } else if (col === "tocId") {
         result = await write(
           `UPDATE hadiths SET lastmod_user='${userId}', lastfixed=CURRENT_TIMESTAMP(), tocId=${status.value} WHERE id=${ids[0]}`,
@@ -1091,6 +1093,7 @@ async function applyEdit(
         replace_delete: "Hadith replaced and placeholder deleted",
         replace_selected: "Hadith replaced",
         add_selected: "Hadith added",
+        add_after_item: "Hadith added",
         num: "Collection reference updated",
         num0: "Collection sort number updated",
       }[action] ?? "";

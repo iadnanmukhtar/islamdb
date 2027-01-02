@@ -74,9 +74,9 @@ export function HadithCard(p: {
       <PassageField row={r()} field={"note"+suffix} preserveLines={p.chapter}
         prefix={p.chapter ? `${r().virtualId ? "virtual" : "hadith"}-${r().virtualId || r().id}-${lang}-note` : "note-" + (r().virtualId || r().id) + lang} />
     );
-    const editorialNote = () => r().virtualId
-      ? <InlineText block kind="virtual" id={r().virtualId} field={"note"+suffix}>{noteContent()}</InlineText>
-      : r()["note" + suffix]?.trim() && noteContent();
+    const editorialNote = () => r().virtualId || r()["note" + suffix]?.trim()
+      ? <InlineText block kind={r().virtualId ? "virtual" : "item"} id={r().virtualId || r().id} field={"note"+suffix}>{noteContent()}</InlineText>
+      : null;
     const disclosure = (label: string, preview: string, open: () => boolean, toggle: (value: boolean) => void, content: () => JSX.Element) => (
       <details class="hadith-disclosure" open={open()} onToggle={event => toggle(event.currentTarget.open)}>
         <summary aria-label={label}>
@@ -277,13 +277,22 @@ export function HadithCard(p: {
   }
   const hasEnglishTitle = () => r().title_en && en();
   const hasArabicTitle = () => (showRuling() || p.chapter) && ar() && r().title;
+  const physicalBook = () => !p.similar && p.book.type === "hadith" && !Number(p.book.virtual);
   const adminActions = (edge = false) => (
       <ActionMenu label="Passage actions" edge={edge}>
-      <ContentEditor kind="item" id={r().id} label={historyBook() ? "passage" : p.book.virtual ? "source hadith" : "hadith"}/>
+      <ContentEditor kind="item" id={r().id} label={historyBook() ? "passage" : r().virtualId ? "source hadith" : "hadith"}/>
       <ContentEditor kind="virtual" id={r().virtualId}/>
-      <ContentEditor kind="virtual" id={r().virtualId} action="hadith_virtual.num" icon="list-ol" actionLabel="Collection numbering" options={["hadith_virtual.num","hadith_virtual.num0"]}/>
+      <ContentEditor kind="virtual" id={r().virtualId} action="hadith_virtual.num" icon="list-ol" actionLabel="Collection numbering" options={physicalBook() ? undefined : ["hadith_virtual.num","hadith_virtual.num0"]}/>
       <ContentEditor kind="virtual" id={r().virtualId} icon="arrow-repeat" actionLabel="Replace source hadith" action="hadith_virtual.replace_selected"/>
-      <ContentEditor kind="virtual" id={r().virtualId} icon="plus" actionLabel="Insert hadith after this entry" action="hadith_virtual.add_selected"/>
+      <Show when={physicalBook()}>
+        <ContentEditor kind="item" id={r().virtualId || r().id} insertAfter={r().virtualId ? "virtual" : "item"}
+          icon="plus" actionLabel="Insert original hadith"/>
+      </Show>
+      <Show when={r().virtualId || physicalBook()}>
+        <ContentEditor kind={r().virtualId ? "virtual" : "item"} id={r().virtualId || r().id}
+          icon={physicalBook() ? "link-45deg" : "plus"} actionLabel={physicalBook() ? "Link existing hadith" : "Insert hadith after this entry"}
+          action={r().virtualId ? "hadith_virtual.add_selected" : "hadith_virtual.add_after_item"}/>
+      </Show>
       <Show when={r().virtualId && String(r().virtualReference).startsWith("misc:" + p.book.alias + "-")}>
         <ContentEditor kind="virtual" id={r().virtualId} icon="signpost-split" actionLabel="Replace and delete placeholder" action="hadith_virtual.replace_delete"/>
       </Show>
@@ -309,7 +318,7 @@ export function HadithCard(p: {
         <ContentEditor kind="item" id={r().id} action="hadith.tocId" icon="list-nested" actionLabel="Assign source heading"/>
         <RecordAction kind="item" id={r().id} op="hadith.delete" confirmation={"Permanently delete " + ref() + " and its attached grades, narrators, and explanations?"} icon="trash" label="Delete source passage" removedFallback={p.full ? "/" + encodeURIComponent(p.book.alias) : undefined}/>
       </Show>
-      <Show when={p.chapter && !p.book.virtual}>
+      <Show when={p.chapter && !p.book.virtual && !r().virtualId}>
         <RecordAction kind="item" id={r().id} op="hadith.moveup" icon="chevron-up" label="Move passage up"/>
         <RecordAction kind="item" id={r().id} op="hadith.movedn" icon="chevron-down" label="Move passage down"/>
       </Show>

@@ -7,6 +7,13 @@ export interface EditQueries {
   write(sql: string, values?: QueryValues): Promise<ResultSetHeader>;
 }
 
+export function editQueries(connection: import("mysql2/promise").PoolConnection): EditQueries {
+  return {
+    rows: async <Row extends RowDataPacket>(sql: string, values?: QueryValues) => (await connection.query<Row[]>(sql, values))[0],
+    write: async (sql, values) => (await connection.query<ResultSetHeader>(sql, values))[0],
+  };
+}
+
 export async function editTransaction<T>(work: (queries: EditQueries) => Promise<T>, lock?: string) {
   const connection = await pool.getConnection();
   let locked = false;
@@ -17,10 +24,7 @@ export async function editTransaction<T>(work: (queries: EditQueries) => Promise
       if (!locked) throw new Error("Unable to lock " + lock);
     }
     await connection.beginTransaction();
-    const result = await work({
-      rows: async <Row extends RowDataPacket>(sql: string, values?: QueryValues) => (await connection.query<Row[]>(sql, values))[0],
-      write: async (sql, values) => (await connection.query<ResultSetHeader>(sql, values))[0],
-    });
+    const result = await work(editQueries(connection));
     await connection.commit();
     return result;
   } catch (error) {

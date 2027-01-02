@@ -1,9 +1,10 @@
+import { entryTable } from "../entries.js";
 import Utils from "../../reader/services/Utils.js";
 import createError from "http-errors";
 import runtime from "../../../runtime.js";
 
 async function getReference(book: (typeof runtime.books)[number], num: string) {
-  if (!book || book.virtual != 1)
+  if (!book || (!Number(book.virtual) && book.type !== "hadith"))
     return [];
 
   var candidateNums = [num];
@@ -39,11 +40,13 @@ async function getReference(book: (typeof runtime.books)[number], num: string) {
 
   // Resolve adjacent linked entries in the same order as the virtual reader.
   // Source numbers and insertion order must not control this navigation.
-  const sequence = await runtime.query(`SELECT hv.id, hv.num
+  const sequence = Number(book.virtual) ? await runtime.query(`SELECT hv.id, hv.num
     FROM hadiths_virtual hv JOIN hadiths h ON h.id=hv.hadithId
-    WHERE hv.bookId=${Number(book.id)} ORDER BY hv.num0, hv.ordinal, hv.id`);
+    WHERE hv.bookId=${Number(book.id)} ORDER BY hv.num0, hv.ordinal, hv.id`)
+    : await runtime.query(`SELECT virtualId id,num FROM ${entryTable({id:book.id,mixed:true})} e ORDER BY e.ordinal,e.id`);
   const position = sequence.findIndex(row => Number(row.id) === id);
   const item = items[0];
+  item.book_virtual = 1;
   item.ref = `${book.alias}:${item.num}`;
   item.prev_ref = position > 0 ? `${book.alias}:${sequence[position - 1].num}` : null;
   item.next_ref = position >= 0 && position + 1 < sequence.length ? `${book.alias}:${sequence[position + 1].num}` : null;

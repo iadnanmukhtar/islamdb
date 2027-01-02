@@ -224,3 +224,17 @@ test("book ordinal breaks catalog ties before the suggestion cutoff", t => {
   assert.deepEqual(bookSuggestions("Reports", all).map(book => book.url),
     expected.slice(0, 10).map(alias => "/" + alias));
 });
+
+test("a physical collection searches its linked notes independently of the original", async () => {
+  const { toDocument } = await import("../server/features/search/searchService.js");
+  const doc = toDocument("record", {
+    sourceId:42, corpus:"hadith", book:"source", url:"/source:7", title:"Source 7",
+    original:"Shared text", sourceNotes:"Original annotation",
+    virtualReferences:[{id:"3",book:"mixed",physicalBook:true,num:"1a",title:"Mixed 1a",
+      notes:{ar:null,en:"Collection annotation"}}],
+  });
+  assert.deepEqual(doc.references, ["source:7","mixed:1a"]);
+  assert.match(doc.sourceText!.mixed, /collection annotation/);
+  assert.doesNotMatch(doc.sourceText!.mixed, /original annotation/);
+  assert.doesNotMatch(doc.sourceText!.source, /collection annotation/);
+});

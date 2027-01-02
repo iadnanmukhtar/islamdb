@@ -19,7 +19,7 @@ async function virtualReportPath(alias: string, number: string, commentary?: str
     `SELECT v.num,h.num sourceNumber,source.alias sourceAlias,h.id
      FROM books owner JOIN hadiths_virtual v ON v.bookId=owner.id
      LEFT JOIN hadiths h ON h.id=v.hadithId LEFT JOIN books source ON source.id=h.bookId
-     WHERE owner.alias=? AND owner.hidden=0 AND owner.type='hadith' AND owner.virtual=1
+     WHERE owner.alias=? AND owner.hidden=0 AND owner.type='hadith'
        AND v.num=? AND ${canonicalVirtualReport("v")}`, [alias, number]);
   if (!entry) return "";
   if (commentary) {

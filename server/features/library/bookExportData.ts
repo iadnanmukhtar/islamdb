@@ -1,3 +1,4 @@
+import { mixedFlag, entryTable, placementJoin, placementFields } from "../hadith/entries.js";
 import { canonicalModel } from "./canonicalModel.js";
 import { editorialFields, editorialJoin } from "../reader/fields.js";
 import { khattabAlias } from "../../../shared/quran-translation.js";
@@ -26,7 +27,7 @@ export interface ExportBook extends RowDataPacket {
 export const exportableBook = "((hidden=0 AND type IN ('hadith','sirah','trans','tafsir')) OR type='sharh')";
 
 export async function exportBook(conn: PoolConnection, alias: string) {
-  const [books] = await conn.execute<ExportBook[]>(`SELECT id,alias,type,name,name_en,author,author_en,b.virtual,b.surah_dir,
+  const [books] = await conn.execute<ExportBook[]>(`SELECT id,alias,type,name,name_en,author,author_en,b.virtual,${mixedFlag},b.surah_dir,
     COALESCE(CAST(content_lastmod AS CHAR),'') revision FROM books b
     WHERE alias=? AND ${exportableBook} LIMIT 1`, [alias]);
   if (!books.length || (books[0].alias === khattabAlias && alias !== khattabAlias)) throw new HttpError(404, "Book not found");
@@ -107,9 +108,9 @@ export async function* exportEntries(conn: PoolConnection, book: ExportBook) {
       yield {...row, ordinal: ++ordinal, num: String(ordinal), h1,h2,h3,h4};
     }
     return;
-  } else if (book.virtual) {
+  } else if (book.virtual || book.mixed) {
     sql = `SELECT v.id,v.num,v.ordinal,v.h1,v.h2,v.h3,leaf.h4,h.id sourceId,h.bookId sourceBookId,h.num sourceNumber,
-      v.note,v.note_en,${texts} FROM hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId LEFT JOIN toc leaf ON leaf.id=v.tocId
+      ${placementFields(book,"v")},${texts} FROM ${entryTable(book)} v JOIN hadiths h ON h.id=v.hadithId ${placementJoin(book,"v")} LEFT JOIN toc leaf ON leaf.id=v.tocId
       WHERE v.bookId=? ORDER BY v.ordinal,v.id`;
   } else {
     sql = `SELECT h.id,h.num,h.ordinal,h.h1,h.h2,h.h3,leaf.h4,${editorialFields},${texts} FROM hadiths h LEFT JOIN toc leaf ON leaf.id=h.tocId ${editorialJoin} WHERE h.bookId=? ORDER BY h.ordinal,h.id`;

@@ -120,6 +120,7 @@ async function describe(kind: string, id: string) {
       ),
     ]);
     if (h.type === "hadith") {
+      add("hadith_virtual.add_after_item", "Link existing hadith", [sourceRef()]);
       const [grades, legacyGrades, graders, narrators, meta, explanations] =
         await Promise.all([
           rows(
@@ -258,7 +259,7 @@ async function describe(kind: string, id: string) {
     const v = required(
       (
         await rows(
-          "SELECT v.*,b.alias FROM hadiths_virtual v JOIN books b ON b.id=v.bookId WHERE v.id=?",
+          "SELECT v.*,b.alias,b.virtual FROM hadiths_virtual v JOIN books b ON b.id=v.bookId WHERE v.id=?",
           [id],
         )
       )[0],
@@ -266,10 +267,10 @@ async function describe(kind: string, id: string) {
     add("hadith_virtual.num", "Collection reference", [
       value("Display number", v.num),
     ]);
-    add("hadith_virtual.num0", "Collection sort number", [
+    if (Number(v.virtual)) add("hadith_virtual.num0", "Collection sort number", [
       value("Sort number", v.num0, "number"),
     ]);
-    add("hadith_virtual.add_selected", "Insert after this entry", [
+    add("hadith_virtual.add_selected", Number(v.virtual) ? "Insert after this entry" : "Link existing hadith", [
       sourceRef(),
     ]);
     add("hadith_virtual.replace_selected", "Replace source hadith", [
@@ -344,7 +345,7 @@ async function describe(kind: string, id: string) {
           (h.title_en || h.title || ""),
       }));
       const items = state.items.map((i: Record<string, any>) => ({
-        value: String(i.id),
+        value: i.id < 0 ? "v" + -i.id : String(i.id),
         label: String(i.num),
         heading: String(i.tocId),
       }));
@@ -516,7 +517,7 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     if (selectedId !== undefined && !positive(selectedId))
       throw new HttpError(400, "Invalid source hadith");
     const matches = await rows(
-      "SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.type='hadith' AND b.virtual=0 AND b.alias=? AND h.num=?" +
+      "SELECT h.id FROM hadiths h JOIN books b ON b.id=h.bookId WHERE b.type='hadith' AND b.virtual=0 AND b.hidden=0 AND b.alias=? AND h.num=?" +
         (selectedId === undefined ? "" : " AND h.id=?"),
       selectedId === undefined
         ? [match[1], match[2]]
@@ -556,7 +557,7 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     kind === "virtual"
       ? "hadiths_virtual"
       : kind === "item" &&
-          ["hadith.tocId", "hadith.moveup", "hadith.movedn"].includes(op)
+          ["hadith.tocId", "hadith.moveup", "hadith.movedn", "hadith_virtual.add_after_item"].includes(op)
         ? "hadiths"
         : null;
   const virtualBook = table
@@ -605,8 +606,8 @@ editorActions.post("/:kind/:id", async (req, res, next) => {
     );
     for (const row of candidates) relatedReports.push(String(row.id));
   }
-  if (kind === "virtual") {
-    if (positive(revision)) relatedReports.push(revision);
+  if (kind === "virtual" || op === "hadith_virtual.add_after_item") {
+    if (kind === "virtual" && positive(revision)) relatedReports.push(revision);
     if (args.reference) relatedReports.push(args.value);
   }
   const scopedRevision = isBodyRevision(kind, op);

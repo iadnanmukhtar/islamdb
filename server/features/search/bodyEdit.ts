@@ -5,7 +5,7 @@ const bodyFields: Record<string, readonly string[]> = {
   studyNote: ["content"],
   irab: ["content","notes"],
   sharh: ["text"], headingSharh: ["text"], commentary: ["text", "footnotes"],
-  item: ["title", "body", "chain", "footnote"], ayah: ["body", "body_ar_alt", "body_indopak", "body_warsh", "footnote"],
+  item: ["title", "body", "chain", "footnote", "note"], ayah: ["body", "body_ar_alt", "body_indopak", "body_warsh", "footnote"],
   virtual: ["note"], heading: ["intro"],
 };
 export function readableBody(kind: string, record: Record<string, unknown>) {

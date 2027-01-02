@@ -36,9 +36,9 @@ const recordFields = (
   number: string,
   note: string,
 ) => `h.id recordId,h.likes,h.commented,h.title_en titleEn,h.title titleAr,
-  CONCAT_WS('\n',h.body_en,h.chain_en,${note}_en) en,CONCAT_WS('\n',h.body,h.chain,${note}) ar,${number} reference`;
+  CONCAT_WS('\n',h.body_en,h.chain_en,h.footnote_en,${note}_en) en,CONCAT_WS('\n',h.body,h.chain,h.footnote,${note}) ar,${number} reference`;
 const fields: Record<string, string> = {
-  record: recordFields("h.num", "h.footnote"),
+  record: recordFields("h.num", "editorial.note"),
   virtual: recordFields("v.num", "v.note"),
   intro: "t.title_en titleEn,t.title titleAr,t.intro_en en,t.intro ar",
   commentary:

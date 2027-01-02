@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Physical hadith collections
+
+- Physical books now offer **Insert original hadith** and **Link existing hadith** after either kind of entry. Cancelling a draft leaves no placeholder. Original and linked entries share the book’s ordering and numbering. Notes in Arabic and English start collapsed, separate from source footnotes. Linked entries have their own collection controls, and removing a link keeps the source. Updated chapter and canonical navigation, catalog counts, reminders, search, MCP lookups and exports. Verified both admin actions and note behavior in Chrome, exercised bilingual saves, numbering conflicts, reordering, replacement and removal in isolated MySQL fixtures, and ran search and download regression tests. No existing entries were migrated.
+
 ### Al-Mukhtarah
 
 - Added al-Maqdisi’s al-Mukhtarah to Masanid and Compilations as a virtual collection with continuous numbering across 13 volumes. Arabic footnotes give the printed location for every entry and separate source citations from chains and commentary. Matching against the cited books redirected 636 placements, including 100 previously in Misc and 96 in Suyuti. A second comparison of all 5,394 entries against the EPUB and corpus changed 258 collection links and six references within the same collection. This moved 134 placements out of Misc and added 101 footnote locators. The audit flagged 281 possible source discrepancies for review. In total, 352 placements link to Suyuti and 1,503 remain in Misc. Verified the rendered footnotes, checked all references and notes against the search index and confirmed the reader snapshot has no complete linked body repeated in its note.

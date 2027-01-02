@@ -27,13 +27,16 @@ async function scripture(alias: string, number: string) {
 }
 
 async function scriptureItems(owner: NonNullable<ReturnType<typeof runtime.booksByAlias.get>>, alias: string, number: string) {
-  const virtual = Number(owner.virtual) === 1;
+  // A physical book can contain both kinds. Resolve exact numbers against
+  // the placement table so stale catalog metadata cannot hide a new link.
+  const virtual = Number(owner.virtual) === 1 || (owner.type === "hadith" &&
+    (await rows("SELECT 1 FROM hadiths_virtual WHERE bookId=? AND num=? AND hadithId IS NOT NULL LIMIT 1", [owner.id,number])).length > 0);
   const source = virtual ? sources.virtual : sources.record;
   const entry = virtual ? "v" : "h";
   const items = await rows(
     `SELECT h.id,h.part,h.gradeId,h.title,h.title_en,h.chain,h.chain_en,
     ${alias === "quran" ? "COALESCE(NULLIF(h.body_ar_alt,''),h.body)" : "h.body"} body,h.body_en,
-    ${virtual ? "v.note footnote,v.note_en footnote_en" : "h.footnote,h.footnote_en"},
+    h.footnote,h.footnote_en,${virtual ? "v.note,v.note_en" : "editorial.note,editorial.note_en"},
     ${entry}.num,${entry}.numInChapter,${entry}.h1,${entry}.h2,${entry}.h3
     FROM ${source.from} WHERE ${entry}.bookId=? AND ${entry}.num=? ORDER BY ${entry}.ordinal,${entry}.id`,
     [owner.id, number],

@@ -1,3 +1,4 @@
+import { mixedFlag } from "../hadith/entries.js";
 import { defaultTranslationAlias } from "../../../shared/quran-translation.js";
 import { irabAliases } from "../quran/irab.js";
 import { visibleTranslation } from "../quran/translationAccess.js";
@@ -51,7 +52,7 @@ async function readBook(alias: string, role: string | undefined, withPublication
   return required(
     (
       await rows(
-        `SELECT ${bookFields},b.title breadcrumbTitle,b.surah_dir ${withPublicationDetails ? ",b.author,b.author_en,b.death,b.published_year,b.publisher" : ""} FROM books b WHERE ${predicates.join(" AND ")} ORDER BY (b.alias=?) DESC,b.ordinal,b.id LIMIT 1`,
+        `SELECT ${bookFields},${mixedFlag},b.title breadcrumbTitle,b.surah_dir ${withPublicationDetails ? ",b.author,b.author_en,b.death,b.published_year,b.publisher" : ""} FROM books b WHERE ${predicates.join(" AND ")} ORDER BY (b.alias=?) DESC,b.ordinal,b.id LIMIT 1`,
         [...args, alias],
       )
     )[0],

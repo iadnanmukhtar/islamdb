@@ -1,4 +1,4 @@
-import { commentaryFields, commentaryStamp, readerProjection, verseFields, verseStamp } from "../reader/fields.js";
+import { editorialJoin, commentaryFields, commentaryStamp, readerProjection, verseFields, verseStamp } from "../reader/fields.js";
 // The same ownership joins are used by direct readers and the indexer.
 export const sharhJoin = `JOIN hdith_sharh_sources ss ON ss.id=s.source_id
   LEFT JOIN sharh_book_mappings m ON m.source_id=ss.id
@@ -136,7 +136,7 @@ export const indexSources: Record<string, Source> = {
 // SQL hydration still addresses a specific placement, including its own TOC and notes.
 export const sources: Record<string, Omit<Source, "fields"> & { fields?: string }> = {
   ...indexSources,
-  record: { ...indexSources.record, where: visibleRecord },
+  record: { ...indexSources.record, from: indexSources.record.from + " " + editorialJoin, where: visibleRecord },
   virtual: {
     id: "v.id",
     from: "hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId JOIN books b ON b.id=v.bookId",

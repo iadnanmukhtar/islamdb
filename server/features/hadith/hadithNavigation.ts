@@ -1,3 +1,4 @@
+import { entryTable, mixedFlag } from "./entries.js";
 import { nativeHeadingPath } from "../../../shared/hadith-toc/paths.js";
 import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import utils from "../reader/services/Utils.js";
@@ -29,6 +30,13 @@ export function chapterRedirectId(mode: "reader" | "sitemap") {
 }
 
 export async function attachOriginalSections(items: Record<string, any>[], owner?: {alias?: string; virtual?: number | boolean}) {
+  if (!owner?.virtual && items.some(item => item.virtualId)) {
+    await Promise.all([
+      attachOriginalSections(items.filter(item => item.virtualId), {...owner, virtual:true}),
+      attachOriginalSections(items.filter(item => !item.virtualId), owner),
+    ]);
+    return;
+  }
   const table = owner?.virtual ? "hadiths_virtual" : "hadiths";
   const byId = new Map(items.map(item => [String(item.virtualId ?? item.id), item]));
   for (const item of items) item.originalSections = [];
@@ -51,7 +59,7 @@ export async function attachOriginalSections(items: Record<string, any>[], owner
 
 export async function hadithOutline(alias: string, chapter?: string) {
   const [book] = await rows(
-    "SELECT b.id,b.type,b.virtual FROM books b WHERE alias=? AND type IN ('hadith','sirah') AND hidden=0",
+    `SELECT b.id,b.type,b.virtual,${mixedFlag} FROM books b WHERE alias=? AND type IN ('hadith','sirah') AND hidden=0`,
     [alias],
   );
   required(book);
@@ -68,10 +76,10 @@ export async function hadithOutline(alias: string, chapter?: string) {
     chapters || childrenOnly ? [book.id] : [book.id, chapter!],
   );
   if (!chapters && !childrenOnly && headings.some((h) => h.level >= 3)) {
-    const table = book.virtual ? "hadiths_virtual" : "hadiths";
+    const table = entryTable(book);
     const positions = await rows(
       `SELECT h2,num,tocId,ROW_NUMBER() OVER (PARTITION BY h2 ORDER BY ${book.virtual ? "num0" : "numInChapter"},ordinal,id)-1 itemOffset
-      FROM ${table} WHERE bookId=? AND h1=?`,
+      FROM ${table} entries WHERE bookId=? AND h1=?`,
       [book.id, chapter!],
     );
     const offsets = new Map(

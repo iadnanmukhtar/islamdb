@@ -1,3 +1,5 @@
+import { editQueries } from "../../editTransaction.js";
+import { insertOriginal, restoreMembership } from "../hadith/services/VirtualHadithEditing.js";
 import { studyProblem } from "../quran/studyNotes.js";
 import { irabProblem, irabTextKey } from "../quran/irabIntegrity.js";
 import { suggestionLimit, suggestionPage } from "../../../shared/suggestion-page.js";
@@ -27,6 +29,7 @@ import { HttpError, integer, pool, required, rows } from "../../db.js";
 import { bookIntro, sharhJoin } from "../search/sources.js";
 import { normalizeSharhCitations } from "../sharh/quranCitations.js";
 
+const isNote = (field: string) => field === "note" || field === "note_en";
 const bilingual = (...fields: string[]) =>
   fields.flatMap((field) => [field + "_en", field]);
 const specs = {
@@ -46,7 +49,7 @@ const specs = {
   heading: { table: "toc", fields: bilingual("title", "intro") },
   item: {
     table: "hadiths",
-    fields: bilingual("body", "title", "chain", "footnote", "part"),
+    fields: bilingual("body", "title", "chain", "footnote", "part", "note"),
   },
   ayah: {
     table: "hadiths",
@@ -218,6 +221,7 @@ contentEditing.get("/passage-checks/:id", async (req, res) => {
 });
 
 const route = "/:kind/:id";
+const insertKind = (kind:string) => kind === "insert-item" || kind === "insert-virtual";
 function target(kind: string, id: string) {
   if (
     !Object.hasOwn(specs, kind) ||
@@ -245,12 +249,16 @@ function target(kind: string, id: string) {
       : kind === "item"
         ? " AND b.type IN ('hadith','sirah','history')"
         : "";
-  const select = `SELECT ${fields.map((f) => "s." + f).join(",")},${owner} ownerId${kind === "book" ? ", s.type AS catalogType" : ""}${kind === "commentary" ? ", b.type AS commentaryType" : ""}
-    FROM ${table} s ${joins} WHERE s.id=?${condition}`;
+  const select = `SELECT ${fields.map((f) => (kind === "item" && isNote(f) ? "editorial." : "s.") + f).join(",")},${owner} ownerId${kind === "book" ? ", s.type AS catalogType" : ""}${kind === "commentary" ? ", b.type AS commentaryType" : ""}
+    FROM ${table} s ${joins} ${kind === "item" ? "LEFT JOIN hadith_editorial_notes editorial ON editorial.hadith_id=s.id" : ""} WHERE s.id=?${condition}`;
   return { table, fields, select };
 }
 contentEditing.get(route, async (req, res) => {
   const { kind, id } = req.params;
+  if (insertKind(kind)) {
+    target("item",id);
+    return res.json({fields:Object.fromEntries(specs.item.fields.map(field => [field,null]))});
+  }
   const { select } = target(kind, id);
   const { ownerId, catalogType, commentaryType, ...fields } = required((await rows(select, [id]))[0]);
   if (commentaryType === "tafsir") {
@@ -260,7 +268,9 @@ contentEditing.get(route, async (req, res) => {
   res.json({ fields });
 });
 contentEditing.patch(route, async (req, res) => {
-  const { kind, id } = req.params;
+  const inserting = insertKind(req.params.kind);
+  const kind = inserting ? "item" : req.params.kind;
+  let id = req.params.id;
   const { table, fields, select } = target(kind, id);
   const { changes } = req.body || {};
   if (
@@ -276,6 +286,9 @@ contentEditing.patch(route, async (req, res) => {
     )
   )
     throw new HttpError(400, "Invalid content fields");
+  if (inserting && (!changes.some(c => ["body","body_en"].includes(c.field) && c.value.trim()) ||
+      changes.some(c => c.original !== null)))
+    throw new HttpError(400,"Enter the hadith text in Arabic or English.");
   if (kind === "heading") {
     const passage = await savePassageFields(id, changes, req.user!.uid);
     if (passage) return res.json(passage);
@@ -285,8 +298,8 @@ contentEditing.patch(route, async (req, res) => {
   );
   const { editScope } = await import("../search/editScope.js");
   await prepareEditIndex();
-  const candidate = bodyOnly(kind, changes.map(c => c.field));
-  const scope = candidate || kind === "reading" ? emptyEditScope() : await editScope(kind, id);
+  const candidate = !inserting && bodyOnly(kind, changes.map(c => c.field));
+  const scope = inserting || candidate || kind === "reading" ? emptyEditScope() : await editScope(kind, id);
   let scoped = candidate;
   let stableNavigation = false;
   const conn = await pool.getConnection();
@@ -294,6 +307,10 @@ contentEditing.patch(route, async (req, res) => {
   let quranHeading = false;
   try {
     await conn.beginTransaction();
+    if (inserting) {
+      const created = await insertOriginal(editQueries(conn),id,req.params.kind === "insert-item",req.user!.uid);
+      id = created.id;
+    }
     const audited = ["toc", "hadiths", "hadiths_virtual"].includes(table);
     const [records] = await conn.execute<RowDataPacket[]>(
       select + " FOR UPDATE",
@@ -325,8 +342,8 @@ contentEditing.patch(route, async (req, res) => {
           throw new HttpError(400, "Include tashkil in the Arabic name.");
       }
     }
-    const writes = changes.filter((c) => record[c.field] !== c.value);
-    if ((kind === "irab" ? changes : writes).some((c) => record[c.field] !== c.original))
+    const writes = changes.filter((c) => inserting || record[c.field] !== c.value);
+    if (!inserting && (kind === "irab" ? changes : writes).some((c) => record[c.field] !== c.original))
       throw new HttpError(
         409,
         "Another editor changed this field. Copy your draft before reopening the editor.",
@@ -382,7 +399,7 @@ contentEditing.patch(route, async (req, res) => {
       }
       // Forms can also submit unchanged metadata. Only fields actually
       // written by this transaction determine the invalidation scope.
-      scoped = bodyOnly(kind, writes.map(c => c.field));
+      scoped = !inserting && bodyOnly(kind, writes.map(c => c.field));
       // Empty-to-readable transitions can add a navigation destination.
       if (["heading", "sharh", "headingSharh"].includes(kind)) {
         const updated = {...record, ...Object.fromEntries(writes.map(c => [c.field, c.value]))};
@@ -393,8 +410,18 @@ contentEditing.patch(route, async (req, res) => {
         // text. This also keeps whitespace-only SQL TRIM edge cases conservative.
         stableNavigation = scoped && wasReadable && nowReadable;
       }
-      const assignments = writes.map((c) => c.field + "=?");
-      const values = writes.map((c) => c.value);
+      const direct = kind === "item" ? writes.filter(c => !isNote(c.field)) : writes;
+      if (direct.length !== writes.length) {
+        const notes = writes.filter(c => isNote(c.field));
+        // Preserve imported provenance and the untouched language on updates.
+        await conn.execute(
+          `INSERT INTO hadith_editorial_notes (hadith_id,source_url,${notes.map(c => c.field)})
+           VALUES (?,'',${notes.map(() => "?")}) ON DUPLICATE KEY UPDATE ${notes.map(c => c.field + "=?")}`,
+          [id, ...notes.map(c => c.value), ...notes.map(c => c.value)],
+        );
+      }
+      const assignments = direct.map((c) => c.field + "=?");
+      const values = direct.map((c) => c.value);
       const body = writes.find((c) => c.field === "body_en");
       if (kind === "item" && body) {
         assignments.push(
@@ -409,15 +436,26 @@ contentEditing.patch(route, async (req, res) => {
       }
       if (kind === "sharh" || kind === "headingSharh")
         assignments.push("content_updated_at=CURRENT_TIMESTAMP");
+      const query = editQueries(conn);
+      const [linkedSource] = kind === "virtual" ? await query.rows(
+        "SELECT h.id,h.books FROM hadiths_virtual v JOIN hadiths h ON h.id=v.hadithId WHERE v.id=? FOR UPDATE",[id],
+      ) : [];
       await conn.execute(
         `UPDATE ${table} SET ${assignments.join(",")} WHERE ${kind === "reading" ? "name_key" : "id"}=?`,
         [...values, id],
       );
+      if (linkedSource) {
+        const [saved] = await query.rows("SELECT hadithId FROM hadiths_virtual WHERE id=?",[id]);
+        if (saved?.hadithId !== linkedSource.id) throw new HttpError(409,"The linked source changed. Reopen the editor.");
+        await restoreMembership(query,linkedSource);
+      }
       if (kind !== "reading" && kind !== "studyNote") await conn.execute(
         `UPDATE books SET content_lastmod=${nextBookRevision} WHERE id=?`,
         [record.ownerId],
       );
-      job = await queueEditIndex(conn, scope, {
+      job = await queueEditIndex(conn, scope, inserting ? {
+        kind:"book", id:String(record.ownerId), structural:true, reloadCatalog:true,
+      } : {
         kind, id, structural: false, bodyOnly: scoped,
         stableNavigation,
         reloadCatalog: kind === "book" || kind === "reading", refreshSubdivisions: quranHeading, reloadSurahs: quranHeading,

@@ -46,11 +46,12 @@ export async function attachHeadingExplanations(headings: RecordRow[]) {
 export async function bookExplanations(owner: RecordRow) {
   const source = owner.virtual
     ? "JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id JOIN hadiths_virtual v ON v.id=vl.virtual_id AND v.hadithId=h.id"
-    : "LEFT JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id";
-  const ownership = owner.virtual ? "v.bookId=?" : "h.bookId=? AND vl.sharh_id IS NULL";
+    : "LEFT JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id" +
+      (owner.mixed ? " LEFT JOIN hadiths_virtual v ON v.id=vl.virtual_id AND v.hadithId=h.id" : "");
+  const ownership = owner.virtual ? "v.bookId=?" : owner.mixed ? "IF(vl.sharh_id IS NULL,h.bookId,v.bookId)=?" : "h.bookId=? AND vl.sharh_id IS NULL";
   // Probe the covering index first. Some physical books have only virtual
   // links, so there is no need to scan passage text or resolve source titles.
-  const hasCandidates = owner.virtual || (await rows(`SELECT 1 FROM hadiths h
+  const hasCandidates = owner.virtual || owner.mixed || (await rows(`SELECT 1 FROM hadiths h
     STRAIGHT_JOIN hdith_hadith_sharh s ON s.hadith_id=h.id ${source}
     WHERE ${ownership} LIMIT 1`, [owner.id])).length > 0;
   const [headings, hadiths] = await Promise.all([

@@ -97,6 +97,7 @@ type EditorProps = {
   label?: string;
   action?: string;
   actionLabel?: string;
+  insertAfter?: "item" | "virtual";
   options?: string[];
   target?: unknown;
   preset?: Record<string,string>;
@@ -134,7 +135,7 @@ function Editor(p: EditorProps) {
   const [created, setCreated] = createSignal<{ kind: Kind; id: string }>();
   const path = () =>
     "/admin/content/" +
-    (created()?.kind || p.kind) +
+    (p.insertAfter ? "insert-" + p.insertAfter : created()?.kind || p.kind) +
     "/" +
     (created()?.id || p.id);
   const [original, { refetch }] = createResource(
@@ -253,7 +254,7 @@ function Editor(p: EditorProps) {
             <Suspense>
               <span class="content-editor-bar">
                 <strong>{label()}</strong>
-                <Show when={p.kind !== "ayah"}>
+                <Show when={p.kind !== "ayah" && !p.insertAfter}>
                   <button
                     type="button"
                     class="content-editor-trigger"

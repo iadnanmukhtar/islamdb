@@ -9,6 +9,7 @@ import { historySequence, adjacentHistoryChapter } from "../hadith/historySequen
 import { canonicalReaderHeadings, selectCanonicalHeadings } from "../library/canonicalHadithToc.js";
 import { authoredIntroduction, readingHeading } from "../search/sources.js";
 import { book } from "../library/books.js";
+import { entryTable, placementFields, placementJoin } from "../hadith/entries.js";
 import { editorialFields, editorialJoin, headingFields, sourceBookFields, textFields } from "./fields.js";
 import { passage } from "../quran/passages.js";
 import { passageHeading, quranHeadingOrder } from "../quran/studyOutline.js";
@@ -170,7 +171,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     const details: Record<string, unknown> = ["hadith", "sirah"].includes(owner.type)
       ? (
           await rows(
-            `SELECT ${bookDetails},(SELECT COUNT(*) FROM ${owner.virtual ? "hadiths_virtual" : "hadiths"} h WHERE h.bookId=b.id) total FROM books b WHERE b.id=?`,
+            `SELECT ${bookDetails},(SELECT COUNT(*) FROM ${entryTable(owner)} h WHERE h.bookId=b.id) total FROM books b WHERE b.id=?`,
             [owner.id],
           )
         )[0]
@@ -182,7 +183,10 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       introductions: introductions.map(({ id, h2, title, title_en }) => ({ id, h2, title, title_en })),
     };
   }
-  const table = owner.virtual ? "hadiths_virtual" : "hadiths";
+  const table = entryTable(owner);
+  const placements = owner.virtual || owner.mixed;
+  const annotationFields = placements ? sourceBookFields + "," + placementFields(owner,"t") : editorialFields;
+  const annotationJoin = placements ? "JOIN books source ON source.id=h.bookId " + placementJoin(owner,"t") : editorialJoin;
   const readingBook = ["hadith", "sirah"].includes(owner.type);
   const sequence = owner.type === "sirah" && parts.length <= 2
     ? await historySequence(owner.id, alias, parts[0])
@@ -202,8 +206,8 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
     : where.replace(" AND t.quran_subdivision IS NULL", "") +
       (chapterOpening ? " AND t.tocId=? AND t.ordinal BETWEEN ? AND ?" : "");
   const items = await list(
-    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2,t.h3 readingH3${owner.virtual ? `,${sourceBookFields},t.num displayNumber,t.id virtualId,t.ref_num virtualReference,t.note,t.note_en` : "," + editorialFields} FROM ${table} t
-    JOIN hadiths h ON h.id=t.${owner.virtual ? "hadithId" : "id"} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : editorialJoin} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
+    `SELECT ${textFields},h.books,h.remark,t.tocId readingHeadingId,t.h2 readingH2,t.h3 readingH3,${annotationFields} FROM ${table} t
+    JOIN hadiths h ON h.id=t.${placements ? "hadithId" : "id"} ${annotationJoin} WHERE ${itemConditions} ORDER BY ${owner.virtual ? "t.num0," : parts.length >= 2 ? "t.numInChapter," : ""}t.ordinal,t.id`,
     subsection ? [owner.id, parts[0], parts[1], subsection.start, subsection.end]
       : chapterOpening ? [...args, heading.id, current.firstOrdinal, current.lastOrdinal] : args,
     page,
@@ -301,7 +305,7 @@ async function loadContents(owner: Awaited<ReturnType<typeof book>>, alias: stri
       if (owner.type === "sirah" && coords.length === 1)
         conditions.push("h2 IS NULL");
       const [count] = await rows(
-        `SELECT COUNT(*) total FROM ${table} WHERE ${conditions.join(" AND ")}`,
+        `SELECT COUNT(*) total FROM ${table} t WHERE ${conditions.join(" AND ")}`,
         [owner.id, ...coords],
       );
       const lastOffset =

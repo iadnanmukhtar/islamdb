@@ -45,12 +45,15 @@ for (const width of [390, 1440]) {
               body: "النص",
               footnote_en: null,
               footnote: null,
+              note_en: null,
+              note: null,
             },
           },
         });
       expect(r.request().postDataJSON()).toEqual({
         changes: [{ field: "body", original: "النص", value: "نص جديد" },
-          { field: "footnote_en", original: null, value: "Source note" }],
+          { field: "footnote_en", original: null, value: "Source note" },
+          { field: "note", original: null, value: "تعليق" }],
       });
       saves++;
       await r.fulfill({
@@ -63,6 +66,7 @@ for (const width of [390, 1440]) {
       .getByRole("button", { name: "Edit hadith", exact: true })
       .first();
     await page.getByRole("button", {name:"Passage actions",exact:true}).first().click();
+    await expect(page.getByRole("button", {name:"Link existing hadith"}).first()).toBeVisible();
     await trigger.click();
     const panel = page.getByRole("dialog", { name: "Edit hadith", exact: true });
     await expect(panel.getByLabel("English text", {exact:true})).toHaveText("English source");
@@ -74,6 +78,7 @@ for (const width of [390, 1440]) {
     const footnote = panel.getByLabel("English footnotes", {exact:true});
     await expect(panel.getByRole("combobox")).toHaveCount(0);
     await footnote.fill("Source note");
+    await panel.getByLabel("Arabic note", {exact:true}).fill("تعليق");
     await expect(arabic).toHaveText("نص جديد");
     await panel.getByRole("button", { name: "Save" }).click();
     await expect(panel.getByRole("alert")).toContainText("Another editor");
@@ -816,4 +821,116 @@ for (const width of [390, 1440]) {
       await dialog.getByRole("button", { name:"Cancel" }).click();
     }
   });
+}
+
+test("physical notes start collapsed separately from source footnotes", async ({page}) => {
+  await enableHadithEditor(page);
+  await page.route("**/api/v1/pages/bukhari:100*", async route => {
+    const response = await publicFixture(page, route);
+    const data = await response.json();
+    Object.assign(data.item, {note_en:"Editorial preview\n\nExpanded paragraph", footnote_en:"Printed footnote"});
+    delete data.item.rendered;
+    await route.fulfill({response, json:data});
+  });
+  await page.route("**/api/v1/admin/content/item/*", route => {
+    if (route.request().method() === "GET")
+      return route.fulfill({json:{fields:{note_en:null,footnote_en:"Printed footnote"}}});
+    return route.fulfill({json:{saved:true}});
+  });
+  await page.goto("/bukhari:100");
+  await page.getByRole("button", {name:"Passage actions",exact:true}).first().click();
+  await page.getByRole("button", {name:"Edit hadith",exact:true}).first().click();
+  const dialog = page.getByRole("dialog",{name:"Edit hadith"});
+  await dialog.getByLabel("English note",{exact:true}).fill("Editorial preview\n\nExpanded paragraph");
+  await dialog.getByRole("button",{name:"Save",exact:true}).click();
+  const article = page.locator("#reading .hadith-record").first();
+  const note = article.locator('footer[lang="en"] details:has(summary[aria-label="Note"])');
+  await expect(note).toHaveJSProperty("open",false);
+  await expect(article).toContainText("Printed footnote");
+  await expect(note.locator("summary")).toContainText("Editorial preview");
+  await note.locator("summary").click();
+  await expect(note).toHaveJSProperty("open",true);
+  await expect(note).toContainText("Expanded paragraph");
+});
+
+test("physical passage actions insert originals and link sources without editing the anchor", async ({page}) => {
+  await enableHadithEditor(page);
+  const original = "A new original report";
+  let inserts = 0, links = 0;
+  await page.route("**/api/v1/admin/content/**", async r => {
+    const request = r.request();
+    const path = new URL(request.url()).pathname;
+    const id = path.split("/").at(-1)!;
+    if (path.includes("/insert-item/")) {
+      if (request.method() === "GET") return r.fulfill({json:{fields:{body_en:null,body:null,footnote_en:null,footnote:null,note_en:null,note:null}}});
+      expect(request.postDataJSON().changes).toEqual([
+        {field:"body_en",original:null,value:original},
+        {field:"footnote_en",original:null,value:"Footnote"},
+        {field:"note",original:null,value:"تعليق"},
+      ]);
+      inserts++;
+      return r.fulfill({json:{saved:true}});
+    }
+    if (path.includes("/actions/item/")) {
+      const op = "hadith_virtual.add_after_item";
+      if (request.method() === "GET") return r.fulfill({json:{revision:"",actions:[{op,id,label:"Link existing hadith",
+        fields:[{type:"reference",key:"reference",label:"Original hadith reference",value:""}]}]}});
+      expect(request.postDataJSON()).toMatchObject({id,op,values:{reference:"muslim:1"}});
+      links++;
+      return r.fulfill({json:{code:200}});
+    }
+    if (path.endsWith("/hadith-picker")) return r.fulfill({json:{items:[],nextOffset:null}});
+    return r.abort();
+  });
+  await page.route("**/api/v1/pages/bukhari:100*", async route => {
+    const data = await (await publicFixture(page,route)).json();
+    if (links) {
+      data.book.mixed = 1;
+      Object.assign(data.item, {virtualId:12345,sourceAlias:"muslim",displayNumber:"100a",num:"1",note_en:"Collection note"});
+    }
+    return route.fulfill({json:data});
+  });
+  await page.goto("/bukhari:100");
+  const menu = page.getByRole("button",{name:"Passage actions",exact:true}).first();
+  const create = page.getByRole("button",{name:"Insert original hadith",exact:true}).first();
+  const dialog = page.getByRole("dialog",{name:"Insert original hadith"});
+  await menu.click();
+  await create.click();
+  await expect(dialog.getByLabel("English text",{exact:true})).toHaveText("");
+  await dialog.getByRole("button",{name:"Cancel"}).click();
+  expect(inserts).toBe(0);
+  await menu.click();
+  await create.click();
+  await dialog.getByLabel("English text",{exact:true}).fill(original);
+  await dialog.getByLabel("English footnotes",{exact:true}).fill("Footnote");
+  await dialog.getByLabel("Arabic note",{exact:true}).fill("تعليق");
+  await dialog.getByRole("button",{name:"Save"}).click();
+  await expect.poll(()=>inserts).toBe(1);
+  await menu.click();
+  await page.getByRole("button",{name:"Link existing hadith"}).first().click();
+  const link = page.getByRole("dialog",{name:"Link existing hadith"});
+  await link.getByLabel("Original hadith reference").fill("muslim:1");
+  await link.getByRole("button",{name:"Link existing hadith"}).click();
+  await expect.poll(()=>links).toBe(1);
+  await expect(page.locator("#reading .hadith-record").first()).toContainText("Collection note");
+  await menu.click();
+  const actions = page.getByRole("group",{name:"Passage actions"}).first();
+  for (const name of ["Edit collection note","Edit source hadith","Replace source hadith","Collection numbering","Insert original hadith","Link existing hadith","Remove virtual entry"])
+    await expect(actions.getByRole("button",{name,exact:true})).toBeVisible();
+  await expect(actions.getByRole("button",{name:"Delete source passage"})).toHaveCount(0);
+  await page.route("**/api/v1/admin/content/insert-virtual/12345", r =>
+    r.fulfill({json:{fields:{body_en:null,body:null}}}));
+  await create.click();
+  await expect(dialog.getByLabel("English text",{exact:true})).toHaveText("");
+  await dialog.getByRole("button",{name:"Cancel"}).click();
+});
+
+async function enableHadithEditor(page: Page) {
+  await page.addInitScript(() => {
+    sessionStorage.setItem("sunnah-seen","1");
+    sessionStorage.setItem("islamdb-session", JSON.stringify({uid:"editor",token:"fixture"}));
+    localStorage.setItem("hadithdb_edit_mode","1");
+  });
+  await page.route("**/api/v1/login/session", r => r.fulfill({json:{user:{uid:"editor",admin:true}}}));
+  await page.route("**/api/v1/account/admin-link", r => r.fulfill({json:{href:"/admin"}}));
 }

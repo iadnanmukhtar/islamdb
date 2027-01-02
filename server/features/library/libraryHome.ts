@@ -1,3 +1,4 @@
+import { entryTable } from "../hadith/entries.js";
 import { visibleTranslation } from "../quran/translationAccess.js";
 import { cachedReader } from "../../http/readerCache.js";
 import { renderHadith } from "../reader/renderedPassages.js";
@@ -148,9 +149,9 @@ export async function bookReminder(alias: string) {
   const owner = await book(alias);
   if (!["hadith", "sirah"].includes(owner.type)) return {};
   // Virtual collections sample their members, while the reminder cites the original report.
-  const members = owner.virtual ? "hadiths_virtual" : "hadiths";
-  const identifier = owner.virtual ? "hadithId" : "id";
-  const candidates = (await rows(`SELECT ${identifier} id FROM ${members} WHERE bookId=? AND num IS NOT NULL AND num<>''`, [owner.id]))
+  const members = entryTable(owner);
+  const identifier = owner.virtual || owner.mixed ? "hadithId" : "id";
+  const candidates = (await rows(`SELECT ${identifier} id FROM ${members} e WHERE bookId=? AND num IS NOT NULL AND num<>''`, [owner.id]))
       .map(row => row.id);
   const id = candidates[Math.floor(Math.random()*candidates.length)];
   if (id == null) return {};

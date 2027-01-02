@@ -177,7 +177,7 @@ function heading(item: CorpusRow, level: number) {
 
 function combinedLanguageText(language: LanguageText) {
   return (
-    ["title", "chain", "body", "footnote"]
+    ["title", "chain", "body", "footnote", "note"]
       .map((key) => text(language && language[key]))
       .filter(Boolean)
       .join("\n\n") || null
@@ -221,6 +221,8 @@ function cleanSearchScriptureItem(item: CorpusRow) {
     chain_en: cleanSearchField(item.chain_en),
     body_en: cleanSearchField(item.body_en),
     footnote_en: cleanSearchField(item.footnote_en),
+    note_en: cleanSearchField(item.note_en),
+    note: cleanSearchField(item.note),
     title: cleanSearchField(item.title),
     chain: cleanSearchField(item.chain),
     body: cleanSearchField(item.body),
@@ -510,12 +512,14 @@ function normalizeScriptureItem(
     chain: text(item.chain_en),
     body: text(item.body_en),
     footnote: text(item.footnote_en),
+    ...(item.note_en && {note:text(item.note_en)}),
   };
   const arabic = {
     title: text(item.title),
     chain: text(item.chain),
     body: text(item.body),
     footnote: text(item.footnote),
+    ...(item.note && {note:text(item.note)}),
   };
   const result = {
     id: item.hId == null ? (item.id == null ? null : item.id) : item.hId,

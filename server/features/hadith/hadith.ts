@@ -1,3 +1,4 @@
+import { entryTable, placementFields, placementJoin } from "./entries.js";
 import { confirmedSimilar } from "./confirmedSimilar.js";
 import { attachCanonicalPaths } from "../library/canonicalHadithLocation.js";
 import { renderHadith, renderPassageFields } from "../reader/renderedPassages.js";
@@ -27,12 +28,13 @@ export function relatedHadiths(item: { id: number; part?: string }) {
 }
 
 async function findReport(owner: Awaited<ReturnType<typeof book>>, num: string) {
-  const numberColumn = owner.virtual ? "v.num" : "h.num";
-  const select = owner.virtual
-    ? `SELECT ${textFields},h.books,h.remark,${sourceBookFields},v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en,v.ordinal displayOrdinal FROM hadiths_virtual v
-       JOIN hadiths h ON h.id=v.hadithId JOIN books source ON source.id=h.bookId WHERE v.bookId=?`
+  const placements = owner.virtual || owner.mixed;
+  const numberColumn = placements ? "v.num" : "h.num";
+  const select = placements
+    ? `SELECT ${textFields},h.books,h.remark,${sourceBookFields},v.num0 viewNum0,v.h1 viewH1,v.h2 viewH2,v.h3 viewH3,${placementFields(owner,"v")},v.ordinal displayOrdinal FROM ${entryTable(owner)} v
+       JOIN hadiths h ON h.id=v.hadithId JOIN books source ON source.id=h.bookId ${placementJoin(owner,"v")} WHERE v.bookId=?`
     : `SELECT ${textFields},h.books,h.remark,h.num displayNumber,${editorialFields} FROM hadiths h ${editorialJoin} WHERE h.bookId=?`;
-  const order = owner.virtual ? "v.ordinal,v.id" : "h.ordinal,h.id";
+  const order = placements ? "v.ordinal,v.id" : "h.ordinal,h.id";
   let [match] = await rows(
     `${select} AND ${numberColumn}=? ORDER BY ${order} LIMIT 1`,
     [owner.id, num],
@@ -113,7 +115,7 @@ export async function loadHadithDetail(alias: string, num: string) {
   ]);
   const grades = gradeData.grades;
   const legacyGrades = gradeData.legacy.map(({name, name_en, ...grade}) => grade);
-  const table = owner.virtual ? "hadiths_virtual" : "hadiths";
+  const table = entryTable(owner);
   const ordinal = item.displayOrdinal ?? item.ordinal;
   const id = item.virtualId ?? item.id;
   async function neighbor(forward: boolean) {
@@ -126,7 +128,7 @@ export async function loadHadithDetail(alias: string, num: string) {
           [owner.id, item.viewNum0, ordinal, id],
         )
       : await rows(
-          `SELECT num FROM ${table} WHERE bookId=? AND (ordinal ${op} ? OR (ordinal=? AND id ${op} ?))
+          `SELECT num FROM ${table} entries WHERE bookId=? AND (ordinal ${op} ? OR (ordinal=? AND id ${op} ?))
        ORDER BY ordinal ${order},id ${order} LIMIT 1`,
           [owner.id, ordinal, ordinal, id],
         );

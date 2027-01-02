@@ -67,3 +67,26 @@ test("renumbering locks the collection, checks siblings, and preserves source me
   assert.deepEqual(writes[2], ["editor", "num0", "86.001", 65694]);
   assert.equal(commits, 2);
 });
+
+test("mixed books reserve physical and linked numbers under the same book lock", async t => {
+  const writes: unknown[][] = [];
+  t.mock.method(pool, "getConnection", async () => ({
+    async beginTransaction() {},
+    async query(sql: string, args: unknown[]) {
+      if (sql.includes("FROM books")) {
+        assert.match(sql, /FOR UPDATE/);
+        return [[{id: 9, virtual: 0}]];
+      }
+      if (sql.startsWith("SELECT hadithId")) return [[{hadithId: 12}]];
+      if (sql.includes("id<>?")) return [[]];
+      if (sql.includes("FROM hadiths_virtual")) return [[{id: 3}]];
+      if (sql.includes("FROM hadiths ")) return [[{id: 3}]];
+      writes.push(args);
+      return [{affectedRows:1}];
+    },
+    async rollback() {}, async commit() {}, release() {},
+  }));
+  await assert.rejects(editing.editNumber(3,"num","2","editor"), {status:409});
+  await assert.rejects(editing.editSourceNumber(3,"2a","editor"), {status:409});
+  assert.deepEqual(writes, []);
+});

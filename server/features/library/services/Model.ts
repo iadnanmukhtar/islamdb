@@ -304,15 +304,14 @@ class Item extends CorpusRecord {
 		if (colon < 1 || !book) throw new ReferenceError(`Not found: Item ${ref}`);
 		const number = ref.slice(colon + 1);
 		const load = async () => {
-			if (Number(book.virtual) === 1) {
-				const [row] = await virtualHadithReference.getReference(book, number);
-				if (row?.ref === ref) return row;
-			} else {
+			if (!Number(book.virtual)) {
 				const [row] = await runtime.query(`SELECT id FROM hadiths WHERE bookId=${Number(book.id)}
 					AND num=${runtime.dbPool.escape(number)} ORDER BY ordinal,id LIMIT 1`);
 				const record = row && await translationRecords.byId(row.id);
 				if (record) return record;
 			}
+			const [entry] = await virtualHadithReference.getReference(book, number);
+			if (entry?.ref === ref) return entry;
 			throw new ReferenceError(`Not found: Item ${ref}`);
 		};
 		const record = await load();
@@ -577,7 +576,7 @@ class Library {
 			SELECT b.*,
 				COALESCE(physical.chapter_count, 0) AS chapter_count,
 				CASE WHEN b.virtual=1 THEN COALESCE(virtual_counts.hadith_count, 0)
-					ELSE COALESCE(physical.total_count, 0) - COALESCE(remarks.remark_count, 0)
+					ELSE COALESCE(physical.total_count, 0) - COALESCE(remarks.remark_count, 0) + COALESCE(virtual_counts.hadith_count, 0)
 				END AS hadith_count
 			FROM books b
 			LEFT JOIN (

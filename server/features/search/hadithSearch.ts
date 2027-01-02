@@ -2,6 +2,7 @@ import { khattabAlias } from "../../../shared/quran-translation.js";
 import { memberTranslations } from "../quran/translationAccess.js";
 import type { SearchParams } from "meilisearch";
 import { rows } from "../../db.js";
+import { entryTable } from "../hadith/entries.js";
 import { reportSuffix } from "../hadith/virtualReport.js";
 import runtime from "../../runtime.js";
 import books from "../library/services/Books.js";
@@ -54,7 +55,7 @@ export function scopedSearch(operation: string, scope: Scope) {
     if (!book) return result;
     const virtual = Number(book.virtual) === 1;
     const [first] = await rows(
-      `SELECT num FROM ${virtual ? "hadiths_virtual" : "hadiths"}
+      `SELECT num FROM ${entryTable({id:book.id, virtual, mixed:!virtual})} entries
        WHERE bookId=? AND num LIKE ? AND num REGEXP ?
          ${virtual ? "AND hadithId IS NOT NULL" : ""}
        ORDER BY ordinal,id LIMIT 1`,

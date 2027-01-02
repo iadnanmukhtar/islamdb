@@ -1,3 +1,4 @@
+import { entryTable, placementFields, placementJoin } from "../hadith/entries.js";
 import { canonicalModel } from "./canonicalModel.js";
 import { attachHadithExplanations } from "../sharh/readerExplanations.js";
 import { indexCounts, indexOccurrences } from "./hadithIndex.js";
@@ -20,6 +21,10 @@ export async function canonicalHeadings(alias: string) {
   );
 }
 
+function bookProjection(owner: SourceBook, mode: "topics" | "reports" = "topics") {
+  return projection(!!(owner.virtual || owner.mixed), mode, entryTable(owner));
+}
+
 const supported = (owner: Awaited<ReturnType<typeof book>>) =>
   owner.type === "hadith" && (owner.virtual || canonicalModel().sources.includes(owner.alias));
 
@@ -30,7 +35,7 @@ export async function canonicalOutline(alias: string) {
 }
 async function sourceOutline(owner: SourceBook) {
   if (!supported(owner)) return {topics: []};
-  const p = projection(!!owner.virtual);
+  const p = bookProjection(owner);
   const used = owner.alias === "index" ? await indexCounts() : await rows(`SELECT ${p.topic} topic,COUNT(*) count FROM ${p.from} WHERE ${p.entry}.bookId=? AND ${p.topic} IS NOT NULL GROUP BY topic`, [owner.id]);
   const counts = new Map<string, number>();
   for (const row of used) for (const id of ancestors(row.topic))
@@ -67,10 +72,10 @@ async function topicEntries(owner: SourceBook, topic: string, page: Page) {
     items.forEach(row => renderHadith(row));
     return {book:owner, heading, itemOrder:"canonical", items, nextOffset:occurrences.length > page.size ? page.offset + page.size : null};
   }
-  const p = projection(!!owner.virtual, "reports");
+  const p = bookProjection(owner,"reports");
   const result = await list(`SELECT ${textFields},h.books,h.remark,${p.topic} canonicalTopic
-    ${owner.virtual ? ",v.num displayNumber,v.id virtualId,v.ref_num virtualReference,v.note,v.note_en," + sourceBookFields : "," + editorialFields}
-    FROM ${p.from} ${owner.virtual ? "JOIN books source ON source.id=h.bookId" : editorialJoin}
+    ${owner.virtual || owner.mixed ? "," + placementFields(owner,"v") + "," + sourceBookFields : "," + editorialFields}
+    FROM ${p.from} ${owner.virtual || owner.mixed ? "JOIN books source ON source.id=h.bookId " + placementJoin(owner,"v") : editorialJoin}
     JOIN hadith_canonical_nodes ct ON ct.id=${p.topic}
     WHERE ${p.entry}.bookId=? AND ct.id IN (${ids.map(() => "?").join(",")})
     ORDER BY ct.ordinal,${p.order}`, [owner.id,...ids],page);
@@ -83,7 +88,7 @@ async function topicEntries(owner: SourceBook, topic: string, page: Page) {
 export async function canonicalEntries(alias: string) {
   const owner = await book(alias);
   if (!supported(owner)) throw new HttpError(404, "No canonical contents for this book");
-  const p = projection(!!owner.virtual);
+  const p = bookProjection(owner);
   const entries = owner.alias === "index"
     ? (await indexOccurrences()).map(row => ({id: row.entryId, num: row.number, topic: row.topic, alias: row.alias}))
     : await rows(`SELECT ${p.entry}.id,${p.entry}.num,${p.topic} topic FROM ${p.from} WHERE ${p.entry}.bookId=? ORDER BY ${p.order}`, [owner.id]);
