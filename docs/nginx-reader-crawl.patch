@@ -1,0 +1,21 @@
+--- a/etc/nginx/sites-enabled/default
++++ b/etc/nginx/sites-enabled/default
+@@ -74,5 +74,16 @@
+- map "$quran_identified_bot:$hadithdb_auto_block_exempt_user_agent:$hadithdb_auto_block_exempt_address:$hadithdb_community_write_exempt:$hadithdb_search_exempt" $hadithdb_crawler_rate_key {
++ # Pool rotating addresses only for the observed Linux Chrome crawl.
++ geo $reader_crawl_network {
++     default 0;
++     104.232.209.0/24 1;
++     172.121.235.0/24 1;
++ }
++ map "$reader_crawl_network:$http_user_agent" $reader_crawl {
++     default 0;
++     "1:Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36" 1;
++ }
++ map "$quran_identified_bot:$hadithdb_auto_block_exempt_user_agent:$hadithdb_auto_block_exempt_address:$hadithdb_community_write_exempt:$hadithdb_search_exempt:$reader_crawl" $hadithdb_crawler_rate_key {
+      default "";
+-     "1:0:0:0:0" $binary_remote_addr;
++     "1:0:0:0:0:0" $binary_remote_addr;
++     ~^[01]:0:0:0:0:1$ reader_crawl;
+  }
+  limit_req_zone $hadithdb_crawler_rate_key zone=bounded_crawlers:20m rate=10r/m;

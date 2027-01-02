@@ -47,16 +47,22 @@ export async function bookExplanations(owner: RecordRow) {
   const source = owner.virtual
     ? "JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id JOIN hadiths_virtual v ON v.id=vl.virtual_id AND v.hadithId=h.id"
     : "LEFT JOIN hdith_virtual_sharh_links vl ON vl.sharh_id=s.id";
+  const ownership = owner.virtual ? "v.bookId=?" : "h.bookId=? AND vl.sharh_id IS NULL";
+  // Probe the covering index first. Some physical books have only virtual
+  // links, so there is no need to scan passage text or resolve source titles.
+  const hasCandidates = owner.virtual || (await rows(`SELECT 1 FROM hadiths h
+    STRAIGHT_JOIN hdith_hadith_sharh s ON s.hadith_id=h.id ${source}
+    WHERE ${ownership} LIMIT 1`, [owner.id])).length > 0;
   const [headings, hadiths] = await Promise.all([
     rows(`SELECT ${preview},t.title_en passageTitle,t.title passageTitleAr,
       CONCAT('/sharh/',b.alias,'/heading/',s.id) href
       FROM hdith_toc_sharh s ${sharhJoin} JOIN toc t ON t.id=s.toc_id
       WHERE t.bookId=? AND ${readable} ORDER BY t.ordinal,t.id,s.ordinal,s.id`, [owner.id]),
-    rows(`SELECT ${preview},CONCAT(hb.alias,':',h.num) passageTitle,
+    !hasCandidates ? [] : rows(`SELECT ${preview},CONCAT(hb.alias,':',h.num) passageTitle,
       CONCAT('/sharh/',b.alias,'/',hb.alias,':',h.num) href
       FROM (SELECT b.id workId,MIN(s.id) sample FROM hdith_hadith_sharh s ${sharhJoin}
         JOIN hadiths h ON h.id=s.hadith_id ${source}
-        WHERE ${owner.virtual ? "v.bookId=?" : "h.bookId=? AND vl.sharh_id IS NULL"} AND ${readable}
+        WHERE ${ownership} AND ${readable}
         GROUP BY b.id) samples JOIN books b ON b.id=samples.workId
       JOIN hdith_hadith_sharh s ON s.id=samples.sample JOIN hadiths h ON h.id=s.hadith_id
       JOIN books hb ON hb.id=h.bookId ORDER BY b.ordinal,b.id`, [owner.id]),

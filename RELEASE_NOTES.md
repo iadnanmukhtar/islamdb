@@ -2,11 +2,10 @@
 
 ## Unreleased
 
-### Four levels in original book contents
+### Reader performance
 
-- Original hadith and history contents support numbered fourth-level topics in physical and virtual books. Readers can expand each level, follow a topic to its page within the section, and see the hierarchy in breadcrumbs, search links and EPUB navigation. Editors can add topics under subsections. Existing four-number canonical links retain their meaning. Suyuti’s prepared migration groups Abu Bakr, Umar, Uthman and Ali under Rightly Guided Caliphs and retains both topics under Abu Bakr. Verified all 7,780 report references and assignments on a local copy, tested virtual links, checked the desktop and mobile TOC in Chrome, and passed both TypeScript checks and 319 tests with seven skipped.
-
-  Rollout requires the nullable column in `server/sql/native-heading-depth.sql` (already present on production), then `node scripts/extend-native-toc-view.mjs` and the updated readers before `node scripts/nest-suyuti-caliphs.mjs`. Refresh Suyuti’s reader caches and heading search entries after migration.
+- Collections such as Suyuti skip the full hadith commentary lookup when all links belong to virtual books. Heading commentary remains available. Verified the indexed check against production Suyuti and Bukhari data (193 ms and 57 ms respectively) and ran 16 reader cache and commentary citation tests.
+- Operators can apply `docs/nginx-reader-crawl.patch` to share the existing crawler limit across two rotating networks for the observed Linux Chrome signature. Verified the patch applies to a local copy of the production configuration. Live Nginx validation is pending.
 
 ### Chapter expansion
 
@@ -1589,6 +1588,11 @@ The [README](README.md) now combines repeated feature descriptions, clarifies wh
 - Quran references in translation and tafsir EPUBs now link directly to quran.islamunlocked.com in downloaded books and the web reader. Checked all 7,413 passage and ayah links in the Khattab and Iji exports, including 15:43 and 73:1–19. Verified cached downloads and opened both books in Chrome using the production hostnames locally and a single local origin.
 - Previous and next links in virtual Hadith collections skip empty and repeated report numbers. The sitemap uses the same selection rule and excludes chapters that redirect to a section or decimal chapter. Compared the local sitemaps with production and verified the removal of 1,353 redirecting chapter entries, seven missing reports, five alternate forms and seven repeated entries. Tested navigation in both directions in Riyad and Ibn Rajab.
 - History and Sirah passage links still open at the selected passage. Their canonical and preview URLs now identify the containing section or chapter page. The Hadith site lists these pages in `/sitemap-history.txt` and uses the same destinations for recent updates. Checked all 9,692 passages in History, Ibn Hisham and YQ Sirah against the reader’s order. They map to 2,076 distinct pages, including chapter openings, passages between sections and later pages. Verified all 25 destinations with a page offset or passage parameter and tested passage focus, navigation and sharing in the browser.
+
+## 2027-01-01 · Four levels in original book contents (`ebb28ce`)
+
+- Original hadith and history contents support numbered fourth-level topics in physical and virtual books. Editors can add topics under subsections. Reader links, breadcrumbs, search and EPUB navigation preserve the hierarchy. Existing four-number canonical links keep their meaning.
+- In Suyuti’s Actions chapter, expand Rightly Guided Caliphs to see Abu Bakr, Umar, Uthman and Ali. Abu Bakr retains both child headings. Applied the production view and hierarchy migrations, verified all 7,780 report references and assignments, refreshed the reader cache and confirmed both levels in live Chrome. Checked the fourth-level page destination and all four indexed introduction links. Local checks covered virtual books, desktop and mobile layouts, both TypeScript checks and 319 passing tests with seven skipped.
 
 ## 2026-12-30 · Ayah Study improvements (`e9bd3686f247`)
 
